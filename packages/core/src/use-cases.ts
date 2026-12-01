@@ -168,6 +168,7 @@ import {
   listMemberNames,
   listMembers,
   removeMember,
+  resendInvitation,
   revokeKey,
   updateMember,
 } from './operators/service.js';
@@ -403,6 +404,7 @@ export const useCases = {
   listMembers,
   listMemberNames,
   inviteMember,
+  resendInvitation,
   updateMember,
   removeMember,
   listKeys,

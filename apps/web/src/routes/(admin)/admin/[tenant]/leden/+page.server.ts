@@ -4,7 +4,8 @@
 // always taken, so `requires` and their inputs are unchanged. API keys moved to Settings, API
 // access (#101: "members" are people). A refusal by an entitlement or a suspension is a message
 // that names what, never a price (ADR 015 rule 3); the mapping lives in
-// lib/server/admin/admin-actions.ts.
+// lib/server/admin/admin-actions.ts. An invitation mails the person; "Send again" mails
+// an open invitation once more, at most once per address per day, and a refusal says which.
 import { offeredCapabilities, Role, useCases, type Capability } from '@mycel/core';
 import { act, loaded, text } from '#lib/server/admin/admin-actions.js';
 import { postedCapabilities } from '#lib/server/admin/roles.js';
@@ -32,6 +33,24 @@ export const actions: Actions = {
       });
       return { action: 'invite', done: 'admin.done.invited' as const, email: member.email };
     }),
+  resend: (event) =>
+    act(
+      event,
+      'resend',
+      {
+        conflict: 'admin.error.resendLimited',
+        issues: {
+          'operators.invite.used': 'admin.error.inviteUsed',
+          'operators.invite.resendLimited': 'admin.error.resendLimited',
+        },
+      },
+      async (principal, data) => {
+        await runtime().invoker.run(useCases.resendInvitation, principal, {
+          operatorId: text(data, 'operatorId'),
+        });
+        return { action: 'resend', done: 'admin.done.resent' as const };
+      }
+    ),
   update: (event) =>
     act(event, 'update', { conflict: 'admin.error.lastAdmin' }, async (principal, data) => {
       const r = await runtime().invoker.run(useCases.updateMember, principal, {
