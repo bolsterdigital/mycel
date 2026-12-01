@@ -67,6 +67,7 @@ export async function exerciseInvitation(page: Page, browser: Browser, project: 
       await expect(row().getByRole('button', { name: 'Opnieuw sturen' })).toBeVisible();
       await layoutGate(page, `team with an open invitation at ${text}`, 'main');
     }
+    await row().screenshot({ path: '../../.scratch/team-invitation-320-200.png' });
   } finally {
     await withInvoker(async (invoker) => {
       const system = systemPrincipal(probe, 'e2e');
