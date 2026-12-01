@@ -24,6 +24,7 @@ import { forwarded, login } from './lib/login';
 import { exerciseSupporterGrants } from './lib/access/grants';
 import { exerciseSupporterExport } from './lib/supporters/export';
 import { exerciseCampaignParticipants } from './lib/campaigns/participants';
+import { exerciseInvitation } from './lib/team/invitation';
 import {
   type ChromePaintFixture,
   exerciseChromePaint,
@@ -1795,6 +1796,15 @@ test.describe('admin-shell', () => {
 // The supporter list and one supporter's page (MY-251): who signed up and what they did, for a
 // reader of `supporters:read` only. The list, its filter and its search are plain GET and the
 // page's one change, a grant, is a plain form post, so both projects walk the same pages.
+// The team screen's invitation: the mail, "Send again", "Last active", and the row of three actions.
+test.describe('team-invitation', () => {
+  test.use({ locale: 'nl-NL' });
+  test('an invitation mails the person, can be sent again once a day, and fits at 320 px', async ({
+    page,
+    browser,
+  }) => exerciseInvitation(page, browser, test.info().project.name));
+});
+
 test.describe('supporters', () => {
   // One editor per admin language: an operator keeps the language of their first sign-in.
   const editor = (locale: string) => `supporters-editor-${locale}@probe.test`;

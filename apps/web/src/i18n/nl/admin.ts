@@ -187,7 +187,7 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.invite.capabilities': 'Bevoegdheden',
   'admin.invite.submit': 'Uitnodigen',
   'admin.invite.hint':
-    'Er gaat geen uitnodigingsmail uit: vraag de persoon om met dit adres in te loggen op {url}.',
+    'Er gaat een uitnodiging per mail naar dit adres. Inloggen gaat met dat adres, op {url}.',
   'admin.keys.title': 'API-sleutels',
   'admin.keys.none': 'Nog geen API-sleutels.',
   'admin.keys.prefix': 'Begint met',
@@ -210,6 +210,7 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.keys.token.title': 'Je nieuwe API-sleutel',
   'admin.keys.token.body': 'Daarna staan alleen de eerste tekens in de lijst.',
   'admin.done.invited': '{email} is uitgenodigd.',
+  'admin.done.resent': 'De uitnodiging is opnieuw gestuurd.',
   'admin.done.updated': 'Rol opgeslagen.',
   'admin.done.removed': 'Uit het team verwijderd.',
   'admin.done.revokedKeys': 'Daarmee ingetrokken API-sleutels: {n}.',
@@ -239,6 +240,9 @@ export const admin: Partial<Record<UiKey, string>> = {
     'Controleer het formulier: geef een geldig e-mailadres of een naam en minstens één bevoegdheid.',
   'admin.error.inviteConflict':
     'Dat adres zit al in het team, of meerdere accounts loggen ermee in.',
+  'admin.error.inviteUsed': 'Deze persoon is al ingelogd; de uitnodiging is gebruikt.',
+  'admin.error.resendLimited':
+    'Er ging vandaag al een uitnodiging naar dit adres. Probeer het morgen opnieuw.',
   'admin.error.lastAdmin': 'Een site heeft minstens één teamlid met tenant:admin nodig.',
   'admin.error.notFound': 'Dat teamlid of die sleutel bestaat niet meer. Laad de pagina opnieuw.',
   'admin.error.forbidden': 'Je hebt daar de bevoegdheid niet voor.',
@@ -471,6 +475,7 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.audit.op.tenant.key.create': 'API-sleutel aangemaakt',
   'admin.audit.op.tenant.key.revoke': 'API-sleutel ingetrokken',
   'admin.audit.op.tenant.member.invite': 'Teamlid uitgenodigd',
+  'admin.audit.op.tenant.invitation.resend': 'Uitnodiging opnieuw gestuurd',
   'admin.audit.op.tenant.member.remove': 'Teamlid verwijderd',
   'admin.audit.op.tenant.member.update': 'Rol van teamlid gewijzigd',
   'admin.status.diagnosis.title': 'Diagnose om te delen',

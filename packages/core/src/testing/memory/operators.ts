@@ -65,6 +65,8 @@ export function memoryMembers(
           name: o.name,
           capabilities: [...m.capabilities],
           pending: o.lastLoginAt === null,
+          lastLoginAt: iso(o.lastLoginAt),
+          invitedAt: m.createdAt.toISOString(),
         }
       : null;
   };

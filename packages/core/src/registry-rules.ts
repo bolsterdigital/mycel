@@ -99,6 +99,9 @@ const VERBS = [
   ...['complete', 'signout'],
   // ADR 005 rule 6: a subscription is cancelled, never deleted; its ledger stays.
   'cancel',
+  // A team invitation's mail sent again. Not `send`: that is the ADR 018 effect of an
+  // edition, with its own capability; this one stays `tenant:admin` and leaves only an outbox event.
+  'resend',
 ];
 
 function checkVocabulary(name: string, fail: (rule: string) => void): void {
