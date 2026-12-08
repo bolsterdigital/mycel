@@ -182,7 +182,7 @@ export const admin = {
   'admin.invite.capabilities': 'Capabilities',
   'admin.invite.submit': 'Invite',
   'admin.invite.hint':
-    'No invitation e-mail is sent: ask the person to log in at {url} with this address.',
+    'An invitation goes to this address by e-mail. They log in with that address, at {url}.',
   'admin.keys.title': 'API keys',
   'admin.keys.none': 'No API keys yet.',
   'admin.keys.prefix': 'Starts with',
@@ -205,6 +205,7 @@ export const admin = {
   'admin.keys.token.title': 'Your new API key',
   'admin.keys.token.body': 'After this, only its first characters are listed.',
   'admin.done.invited': '{email} is invited.',
+  'admin.done.resent': 'The invitation has been sent again.',
   'admin.done.updated': 'Role saved.',
   'admin.done.removed': 'Removed from the team.',
   'admin.done.revokedKeys': 'API keys revoked with it: {n}.',
@@ -234,6 +235,9 @@ export const admin = {
     'Check the form: give a valid e-mail address or name and at least one capability.',
   'admin.error.inviteConflict':
     'That address is already on the team, or several accounts log in with it.',
+  'admin.error.inviteUsed': 'This person has logged in already; the invitation has been used.',
+  'admin.error.resendLimited':
+    'An invitation went to this address today already. Try again tomorrow.',
   'admin.error.lastAdmin': 'A site needs at least one team member with tenant:admin.',
   'admin.error.notFound': 'That team member or key no longer exists. Reload the page.',
   'admin.error.forbidden': 'You do not have the capability for this.',
@@ -493,6 +497,7 @@ export const admin = {
   'admin.audit.op.tenant.key.create': 'API key created',
   'admin.audit.op.tenant.key.revoke': 'API key revoked',
   'admin.audit.op.tenant.member.invite': 'Team member invited',
+  'admin.audit.op.tenant.invitation.resend': 'Invitation sent again',
   'admin.audit.op.tenant.member.remove': 'Team member removed',
   'admin.audit.op.tenant.member.update': 'Role of a team member changed',
   'admin.status.diagnosis.title': 'Diagnosis to share',

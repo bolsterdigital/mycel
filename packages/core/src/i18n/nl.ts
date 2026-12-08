@@ -106,6 +106,23 @@ export const nl: Partial<Messages> = {
   'mail.signin.button': 'Inloggen',
   'mail.signin.expires': 'De link werkt één keer en 15 minuten lang.',
   'mail.signin.ignore': 'Heb je hier niet om gevraagd? Dan kun je deze mail negeren.',
+  'mail.invite.subject': 'Je bent uitgenodigd voor {tenant}',
+  'mail.invite.heading': 'Werk mee aan {tenant}',
+  'mail.invite.intro.by':
+    '{inviter} heeft je uitgenodigd om mee te werken aan {tenant}, als {role}.',
+  'mail.invite.intro': 'Je bent uitgenodigd om mee te werken aan {tenant}, als {role}.',
+  'mail.invite.login':
+    'Log in met dit e-mailadres ({email}). Je hebt geen apart wachtwoord voor deze site nodig.',
+  'mail.invite.button': 'Naar het beheer',
+  'mail.invite.ignore':
+    'Verwachtte je deze uitnodiging niet? Dan kun je deze mail negeren; zonder in te loggen gebeurt er niets.',
+  'mail.invite.role.author': 'auteur',
+  'mail.invite.role.editor': 'redacteur',
+  'mail.invite.role.admin': 'beheerder',
+  'mail.invite.role.custom': 'teamlid met eigen rechten',
+  'operators.invite.used': 'Deze persoon is al ingelogd; de uitnodiging is gebruikt.',
+  'operators.invite.resendLimited':
+    'Er ging vandaag al een uitnodiging naar dit adres. Probeer het morgen opnieuw.',
   'mail.giving.per.month': 'per maand',
   'mail.giving.per.year': 'per jaar',
   'mail.giving.button': 'Beheer je gift',

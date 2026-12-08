@@ -54,10 +54,18 @@ export function membershipRepository(trx: Trx, tenantId: string): MembershipRepo
     trx
       .selectFrom('tenant_memberships as m')
       .innerJoin('operators as o', 'o.id', 'm.operator_id')
-      .select(['m.operator_id', 'm.capabilities', 'o.email', 'o.name', 'o.last_login_at']);
+      .select([
+        'm.operator_id',
+        'm.capabilities',
+        'm.created_at',
+        'o.email',
+        'o.name',
+        'o.last_login_at',
+      ]);
   const toMember = (r: {
     operator_id: string;
     capabilities: string[];
+    created_at: Date | string;
     email: string;
     name: string | null;
     last_login_at: Date | string | null;
@@ -67,6 +75,8 @@ export function membershipRepository(trx: Trx, tenantId: string): MembershipRepo
     name: r.name,
     capabilities: r.capabilities as Capability[],
     pending: r.last_login_at === null,
+    lastLoginAt: toIso(r.last_login_at),
+    invitedAt: new Date(r.created_at).toISOString(),
   });
   return {
     async lock() {

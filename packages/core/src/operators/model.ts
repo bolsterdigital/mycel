@@ -43,15 +43,41 @@ export const Operator = z.object({
 });
 export type Operator = z.infer<typeof Operator>;
 
-/** A row of the member list of one tenant. `pending`: the operator has never logged in. */
+/**
+ * A row of the member list of one tenant. `pending`: the operator has never logged in.
+ * `lastLoginAt` is the operator's last login anywhere on the installation (the team screen's
+ * "Last active"); `invitedAt` is when this membership was made, which the invitation mail reads
+ * to tell an open invitation from a used or replaced one.
+ */
 export const Member = z.object({
   operatorId: z.string().guid(),
   email: z.string().email(),
   name: z.string().nullable(),
   capabilities: z.array(Capability),
   pending: z.boolean(),
+  lastLoginAt: z.string().datetime().nullable(),
+  invitedAt: z.string().datetime(),
 });
 export type Member = z.infer<typeof Member>;
+
+/**
+ * Whether an invitation is still open: the person has not logged in since the membership was
+ * made. An operator who already had an account and is added to a second site gets the mail too,
+ * until their next login. Rejected: `pending` alone, which would leave that operator unaware.
+ */
+export const invitationOpen = (m: Pick<Member, 'lastLoginAt' | 'invitedAt'>): boolean =>
+  m.lastLoginAt === null || Date.parse(m.lastLoginAt) < Date.parse(m.invitedAt);
+
+/** The outbox event of an invitation, sent and sent again. */
+export const MEMBER_INVITED = 'tenant.member.invited';
+
+/** What the outbox carries: the membership's operator id, never the address. */
+export interface MemberInvitedProps {
+  operatorId: string;
+}
+
+/** One invitation mail per address per day beyond the first, like the reader's sign-in link. */
+export const INVITE_RESEND_COOLDOWN_SECONDS = 24 * 60 * 60;
 
 /** What the key list shows. Never the hash, never the token. */
 export const ApiKeySummary = z.object({

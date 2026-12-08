@@ -103,6 +103,22 @@ export const en = {
   'mail.signin.button': 'Sign in',
   'mail.signin.expires': 'The link works once and for 15 minutes.',
   'mail.signin.ignore': 'Did not ask for this? Then you can ignore this e-mail.',
+  'mail.invite.subject': 'You are invited to {tenant}',
+  'mail.invite.heading': 'Work on {tenant}',
+  'mail.invite.intro.by': '{inviter} has invited you to work on {tenant}, as {role}.',
+  'mail.invite.intro': 'You have been invited to work on {tenant}, as {role}.',
+  'mail.invite.login':
+    'Log in with this e-mail address ({email}). You do not need a separate password for this site.',
+  'mail.invite.button': 'Go to the admin',
+  'mail.invite.ignore':
+    'Not expecting this invitation? Then you can ignore this e-mail; nothing happens unless you log in.',
+  'mail.invite.role.author': 'author',
+  'mail.invite.role.editor': 'editor',
+  'mail.invite.role.admin': 'administrator',
+  'mail.invite.role.custom': 'team member with custom rights',
+  'operators.invite.used': 'This person has logged in already; the invitation has been used.',
+  'operators.invite.resendLimited':
+    'An invitation went to this address today already. Try again tomorrow.',
   'mail.giving.per.month': 'per month',
   'mail.giving.per.year': 'per year',
   'mail.giving.button': 'Manage your gift',

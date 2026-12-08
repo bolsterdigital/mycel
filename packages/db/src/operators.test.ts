@@ -208,6 +208,9 @@ describe.skipIf(skip)('operator and key conformance', () => {
       email: addr('pending'),
       capabilities: ['content:write'],
     });
+    // The membership's own moment, and no login yet.
+    expect(invited.lastLoginAt).toBeNull();
+    expect(Date.parse(invited.invitedAt)).not.toBeNaN();
     const unverified = await identity.login({
       issuer: ISSUER,
       subject: `u-${run}`,
@@ -234,7 +237,10 @@ describe.skipIf(skip)('operator and key conformance', () => {
     expect(listed.members.find((m) => m.operatorId === verified.id)).toMatchObject({
       pending: false,
       name: 'Pending',
+      invitedAt: invited.invitedAt,
     });
+    const member = listed.members.find((m) => m.operatorId === verified.id)!;
+    expect(Date.parse(member.lastLoginAt!)).toBeGreaterThanOrEqual(Date.parse(member.invitedAt));
   });
 
   it('keeps preferences per operator, behind mycel_auth only (#88)', async () => {
