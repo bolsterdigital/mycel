@@ -730,18 +730,48 @@ export type Person = z.infer<typeof Person>;
 export const Author = Person;
 export type Author = Person;
 
-export const SectionInput = z
-  .object({
-    title: localized(z.string().min(1).max(200)),
-    description: localized(z.string().min(1).max(2000)).optional(),
-    order: z.number().int().min(0).max(10_000).default(0),
-  })
-  .strict();
+export const SectionLinkKind = z.enum([
+  'apple-podcasts',
+  'spotify',
+  'youtube',
+  'pocket-casts',
+  'overcast',
+  'rss',
+  'website',
+  'other',
+]);
+export const MAX_SECTION_LINKS = 8;
+const SectionLinks = z
+  .array(
+    z
+      .strictObject({
+        kind: SectionLinkKind,
+        url: CanonicalUrl,
+        label: localized(z.string().trim().min(1).max(100)).optional(),
+      })
+      .refine(({ kind, label }) => kind !== 'other' || label !== undefined, {
+        path: ['label'],
+        message: 'content.section.link-label-required',
+      })
+  )
+  .max(MAX_SECTION_LINKS);
+
+export const SectionInput = z.strictObject({
+  title: localized(z.string().min(1).max(200)),
+  description: localized(z.string().min(1).max(2000)).optional(),
+  order: z.number().int().min(0).max(10_000).default(0),
+  imageId: z.string().guid().nullish(),
+  imagePlacement: ImagePlacement.nullish(),
+  links: SectionLinks.optional(),
+});
 export const Section = SectionInput.extend({
   id: z.string().guid(),
   slug: Slug,
   createdAt: Timestamp,
   updatedAt: Timestamp,
+  imageId: z.string().guid().optional(),
+  imagePlacement: ImagePlacement.optional(),
+  links: SectionLinks.default([]),
 });
 export type Section = z.infer<typeof Section>;
 

@@ -37,6 +37,7 @@ export function sourceContract({ corpus, seed, matrixSource, workflow, lock }) {
       '43a-v10',
       '43a-v11',
       '43a-v12',
+      '43a-v13',
     ].includes(manifest.fixtureVersion) ||
     manifest.schemaVersion !== 1
   )
@@ -81,6 +82,7 @@ export function expectedShards(contract, event, selection) {
       '43a-v10',
       '43a-v11',
       '43a-v12',
+      '43a-v13',
     ].includes(contract.fixtureVersion) ||
     !hash(contract.fixtureHash)
   )

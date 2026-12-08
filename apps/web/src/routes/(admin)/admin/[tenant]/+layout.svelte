@@ -109,6 +109,13 @@
       });
     if (has('content:read'))
       content.push({
+        href: `${base}/sections`,
+        label: t('admin.sections.title'),
+        icon: 'folder-open',
+        current: within('sections'),
+      });
+    if (has('content:read'))
+      content.push({
         href: `${base}/people`,
         label: t('admin.people.title'),
         icon: 'users',

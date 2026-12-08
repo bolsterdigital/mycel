@@ -48,3 +48,15 @@ export function returnPath(raw: string, tenant: string): string | null {
   if (path !== pathOf(tenant) && !path.startsWith(`${pathOf(tenant)}/`)) return null;
   return `${path}${url.search}`;
 }
+
+/** Replace the active translation while keeping every other language. */
+export function localizedEdit(
+  previous: Record<string, string> | undefined,
+  locale: string,
+  value: string
+) {
+  const next = { ...previous };
+  if (value.trim()) next[locale] = value.trim();
+  else delete next[locale];
+  return next;
+}

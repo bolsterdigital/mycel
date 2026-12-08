@@ -11,6 +11,7 @@
 import { seedFormActions } from './form-actions.fixture.js';
 import { checkLegacyActorImport } from './legacy-actors.fixture.js';
 import { checkLegacyPeopleImport, seedGroupedPerson } from './legacy-people.fixture.js';
+import { seedSectionCover } from './fixtures/section-cover.js';
 import { seedCampaign } from './campaigns.fixture.js';
 import { expectVideoArchive, seedVideo } from './video.fixture.js';
 import { seedPayment } from './payments.fixture.js';
@@ -195,7 +196,6 @@ describe.skipIf(skip)('tenant export and import', () => {
     await invoker.run(useCases.resumeBulk, admin, { planId: bulk.id, version: 1 });
     await invoker.run(useCases.withdrawBulk, admin, { planId: bulk.id, version: 1 });
     await seedGroupedPerson(invoker, admin, `Redactie ${n}`);
-    await invoker.run(useCases.createSection, admin, { slug: 'nieuws', title: { nl: 'Nieuws' } });
     await invoker.run(useCases.createPattern, admin, {
       name: { nl: 'Patroon' },
       intendedType: 'page',
@@ -215,9 +215,7 @@ describe.skipIf(skip)('tenant export and import', () => {
       admin,
       useCases.uploadMedia.examples[0].input
     );
-    await uow.run(admin, (ctx) =>
-      ctx.media.replaceUsages(`item:${run}:rev:${n}`, [{ mediaId: media.id, blockId: 'b1' }])
-    );
+    await seedSectionCover(invoker, admin, media.id);
     await seedVideo(uow, admin, blobs, media.id);
     const email = `supporter-${t.slug}@example.org`;
     const submitted = await invoker.run(useCases.submitForm, admin, {

@@ -25,6 +25,8 @@ export const ADMIN_ROUTES: GateRoute[] = [
     within: 'main',
     folds: true,
   })),
+  { path: '/admin/probe/sections', within: 'main' },
+  { path: '/admin/probe/sections/new', within: 'main', folds: true },
   { path: '/admin/probe/beheer', menu: true },
   { path: '/admin/probe/leden', within: 'main', folds: true },
   { path: '/admin/probe/domeinen', within: 'main', folds: true },

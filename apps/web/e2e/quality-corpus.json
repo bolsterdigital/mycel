@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "fixtureVersion": "43a-v12",
+  "fixtureVersion": "43a-v13",
   "tenant": "probe",
   "themeProfiles": {
     "default": {
@@ -243,6 +243,18 @@
       {
         "name": "person-group-form",
         "path": "/admin/probe/people/groups/new",
+        "state": "creating",
+        "indexable": false
+      },
+      {
+        "name": "section-list",
+        "path": "/admin/probe/sections",
+        "state": "populated",
+        "indexable": false
+      },
+      {
+        "name": "section-form",
+        "path": "/admin/probe/sections/new",
         "state": "creating",
         "indexable": false
       },
