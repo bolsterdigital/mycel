@@ -116,7 +116,7 @@
       <div class="section-link" id="section-link-{index}">
         <Fieldset
           legend={fill(t('admin.sections.link'), { n: index + 1 })}
-          collapsed={url || label ? undefined : false}
+          collapsed={url || label ? undefined : true}
         >
           <Select
             id="{name}-kind"
