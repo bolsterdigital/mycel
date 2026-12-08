@@ -682,22 +682,6 @@
     background: var(--color-body-bg);
     border-color: currentColor;
   }
-  /* Keep the archive's subscription override in the button layer so labels wrap by word.
-     The span only breaks an unbroken label when the word itself is wider than the line. */
-  .section-subscribe .button {
-    box-sizing: border-box;
-    gap: 0.5rem;
-    hyphens: none;
-    overflow-wrap: normal;
-    text-transform: none;
-  }
-  .section-subscribe .button svg {
-    flex: none;
-  }
-  .section-subscribe .button span {
-    min-inline-size: 0;
-    overflow-wrap: anywhere;
-  }
   /* FAQ bars soften along one checked sRGB path (`--color-primary-active-*`, tokens.ts). Only
      pointer/keyboard/open progress animates; theme changes and initial stylesheet application set
      their pairs at once. Without registered-property animation support the feedback changes
