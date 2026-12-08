@@ -26,7 +26,7 @@ interface Side {
 function probe() {
   const where = (el: Element) => {
     if (el.matches('.cards-item :is(h2, h3, h4, h5, h6)')) return 'cards-title';
-    if (el.matches('.page-meta a')) return 'byline-link';
+    if (el.matches('.page-meta a:not(.section-link)')) return 'byline-link';
     if (el.matches('.person-portrait img')) return 'profile-portrait';
     if (el.closest('.overview-card')) return 'card';
     if (el.closest('.page-hero')) return 'header';
@@ -235,7 +235,7 @@ export async function exerciseCardsPair(page: Page) {
   // A text-only byline is still readable, without a link for the pairing script to pick up.
   await page.getByRole('link', { name: 'Lees over stadsnatuur' }).click();
   await expect(page.locator('.page-meta')).toContainText('Bo de Vries');
-  await expect(page.locator('.page-meta a')).toHaveCount(0);
+  await expect(page.locator('.page-meta a:not(.section-link)')).toHaveCount(0);
   await expectSides(page, cardTitle, articleTitle);
   await page.goBack();
   await expect(cta).toBeVisible();

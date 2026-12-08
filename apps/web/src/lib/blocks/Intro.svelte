@@ -58,7 +58,7 @@
 {/snippet}
 
 {#snippet sectionName(name: string, href: string | undefined)}
-  {#if href}<a {href}>{name}</a>{:else}{name}{/if}
+  {#if href}<a class="section-link" {href}>{name}</a>{:else}{name}{/if}
 {/snippet}
 
 {#snippet meta()}
