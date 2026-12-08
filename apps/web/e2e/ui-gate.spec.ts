@@ -101,11 +101,31 @@ test.describe('ui-gate', () => {
   for (const locale of ADMIN_LOCALES) {
     test(`sections can be created and edited (${locale})`, async ({ page }) => {
       const base = '/admin/probe/sections';
-      const language = locale.split('-')[0];
+      const language = locale === 'nl-NL' ? 'nl' : 'en';
       const alternate = language === 'nl' ? 'en' : 'nl';
       const title = `Section ${test.info().project.name} ${locale} ${Date.now()}`;
+      const email = `section-editor-${language}@probe.test`;
+      await withInvoker(async (invoker) => {
+        try {
+          await invoker.run(useCases.inviteMember, systemPrincipal(await tenantId(), 'e2e'), {
+            email,
+            capabilities: ['tenant:admin'],
+          });
+        } catch (e) {
+          if (!(e instanceof UseCaseError && e.code === 'conflict')) throw e;
+        }
+      });
+      // A preference from another browser test takes precedence over Accept-Language.
+      await asOwner((owner) =>
+        owner
+          .updateTable('operators')
+          .set({ ui_locale: language })
+          .where('email', '=', email)
+          .execute()
+      );
       const save = page.getByRole('main').locator('button[type=submit]');
-      await login(page, `${base}/new?locale=${language}`, undefined, { 'accept-language': locale });
+      await login(page, `${base}/new?locale=${language}`, email, { 'accept-language': locale });
+      await expect(page.locator('html')).toHaveAttribute('lang', language);
       await page.locator('#section-title').fill(title);
       await page.locator('#section-description').fill('First description');
       await page.locator('[data-section-links] > summary').click();
