@@ -44,3 +44,4 @@ The contract the code is built against. How a decision gets here, and when one i
 | 037 | [The launch checklist is advisory: steps in code, state per site](037-launch-checklist.md)                                             | accepted |
 | 038 | [A campaign is presented one way in two structures: landing page and card](038-campaign-presentation.md)                               | accepted |
 | 039 | [Managed video is reusable media published through content](039-managed-video.md)                                                      | accepted |
+| 040 | [Podcast audio and feeds follow episode publication](040-podcast-audio-and-feeds.md)                                                   | accepted |
