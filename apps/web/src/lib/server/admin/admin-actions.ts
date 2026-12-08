@@ -92,6 +92,10 @@ export const text = (data: FormData, name: string) => {
   return typeof v === 'string' ? v : '';
 };
 
+export const fields = (data: FormData): Record<string, string> =>
+  Object.fromEntries(
+    [...data.entries()].filter((entry): entry is [string, string] => typeof entry[1] === 'string')
+  );
 /**
  * Run one action as the operator; a UseCaseError becomes a form failure with catalog copy.
  * `details` adds values to a failure (the usage count of media that is in use).

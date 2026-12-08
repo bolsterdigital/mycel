@@ -525,6 +525,9 @@ export interface Database {
     title: Json<Record<string, string>>;
     description: Json<Record<string, string>> | null;
     sort_order: number;
+    image_id: string | null;
+    image_placement: Json<unknown> | null;
+    links: Json<unknown[]>;
     created_at: Timestamp;
     updated_at: Timestamp;
   };

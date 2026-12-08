@@ -4,20 +4,8 @@ import { slugFromTitle, type Person, type PersonGroup } from '@mycel/core';
 import { placementFrom } from '../../admin/header-fields/placement-fields.js';
 import { text } from '../admin/admin-actions.js';
 
-export const fields = (data: FormData): Record<string, string> =>
-  Object.fromEntries(
-    [...data.entries()].filter((entry): entry is [string, string] => typeof entry[1] === 'string')
-  );
-function localizedEdit(
-  previous: Record<string, string> | undefined,
-  locale: string,
-  value: string
-) {
-  const next = { ...previous };
-  if (value.trim()) next[locale] = value.trim();
-  else delete next[locale];
-  return next;
-}
+import { localizedEdit } from '../content/content-locale.js';
+export { fields } from '../admin/admin-actions.js';
 export const personSlug = (data: FormData) =>
   text(data, 'slug').trim() || slugFromTitle(text(data, 'name'));
 export function personFields(data: FormData, locale: string, current?: Person) {

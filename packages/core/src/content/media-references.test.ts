@@ -127,6 +127,65 @@ describe('media references of blocks', () => {
     foreign = await upload(other);
   });
 
+  it('keeps a section cover and ordered links until explicitly cleared', async () => {
+    const title = { nl: 'Poldernieuws' };
+    const links = [
+      { kind: 'rss' as const, url: 'https://example.org/feed' },
+      {
+        kind: 'other' as const,
+        url: 'https://example.org/',
+        label: { nl: 'Luister', en: 'Listen' },
+      },
+    ];
+    const imagePlacement = { mediaId: photo, framing: { mode: 'full' as const } };
+    const create = { slug: 'poldernieuws', title };
+    for (const [imageId, badLinks] of [
+      [foreign, links],
+      [pdf, links],
+      [photo, [{ kind: 'other' as const, url: 'https://example.org/' }]],
+      [photo, [{ kind: 'rss' as const, url: 'javascript:void(0)' }]],
+      [photo, Array.from({ length: 9 }, () => links[0]!)],
+    ] as const) {
+      await expect(
+        invoker.run(useCases.createSection, system, { ...create, imageId, links: [...badLinks] })
+      ).rejects.toMatchObject({ code: 'invalid_input' });
+    }
+    const section = await invoker.run(useCases.createSection, system, {
+      ...create,
+      imageId: photo,
+      imagePlacement,
+      links,
+    });
+    expect(usages(photo)).toEqual([`section:${section.id} cover`]);
+    await expect(remove(photo)).rejects.toMatchObject({ code: 'conflict' });
+
+    const retained = await invoker.run(useCases.updateSection, system, {
+      sectionId: section.id,
+      baseUpdatedAt: section.updatedAt,
+      title: { nl: 'Nieuws' },
+    });
+    expect(retained).toMatchObject({ imageId: photo, imagePlacement, links });
+    await expect(
+      invoker.run(useCases.updateSection, system, {
+        sectionId: section.id,
+        baseUpdatedAt: section.updatedAt,
+        title,
+        imageId: photo2,
+      })
+    ).rejects.toMatchObject({ code: 'conflict' });
+    expect(usages(photo2)).toEqual([]);
+    const cleared = await invoker.run(useCases.updateSection, system, {
+      sectionId: section.id,
+      baseUpdatedAt: retained.updatedAt,
+      title,
+      imageId: null,
+      links: [],
+    });
+    expect(cleared.links).toEqual([]);
+    expect(cleared.imagePlacement).toBeUndefined();
+    await expect(remove(photo)).resolves.toMatchObject({ id: photo });
+  });
+
   it('a sound slot takes a sound file and refuses an image or a document, and the reverse', async () => {
     const sound = await upload(
       system,

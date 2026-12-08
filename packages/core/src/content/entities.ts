@@ -28,6 +28,7 @@ import type { SluggedRepository } from './ports.js';
 import {
   DEFAULT_PAGE_SIZE,
   blockReferenceIssues,
+  imageIssue,
   recordMediaUsages,
   requireBlockTypes,
 } from './service.js';
@@ -78,13 +79,13 @@ export async function updateEntity<T extends { id: string; slug: string; updated
   what: string,
   id: string,
   baseUpdatedAt: string,
-  build: (current: T, updatedAt: string) => T
+  build: (current: T, updatedAt: string) => T | Promise<T>
 ): Promise<T> {
   const current = await repo.get(id);
   if (!current) throw notFound(what);
   if (Date.parse(current.updatedAt) !== Date.parse(baseUpdatedAt))
     throw entityConflict(what, current.updatedAt);
-  const next = build(current, nextStamp(ctx, current.updatedAt));
+  const next = await build(current, nextStamp(ctx, current.updatedAt));
   if (await repo.update(next, current.updatedAt)) return next;
   const now = await repo.get(id);
   if (!now) throw notFound(what);
@@ -211,10 +212,44 @@ export const listPeople = defineUseCase({
   },
 });
 
+// A cover and its usage travel in one transaction. The media lock also serialises trashing
+// against the section write, including a replacement that releases the former cover.
+async function recordSectionCover(ctx: TransactionContext, section: Section): Promise<void> {
+  const { id, imageId } = section;
+  const issue = imageId ? await imageIssue(ctx, imageId, 'imageId') : null;
+  if (issue) throw new UseCaseError('invalid_input', 'invalid section cover', [issue]);
+  await recordMediaUsages(
+    ctx,
+    `section:${id}`,
+    [],
+    imageId ? [{ slot: 'cover', mediaId: imageId }] : []
+  );
+}
+
+function sectionFields(fields: z.infer<typeof SectionInput>, current?: Section) {
+  const { imageId: postedId, imagePlacement: postedPlacement, links, ...details } = fields;
+  const imageId = postedId === undefined ? current?.imageId : (postedId ?? undefined);
+  const imagePlacement = placementFor(
+    postedPlacement === undefined ? current?.imagePlacement : (postedPlacement ?? undefined),
+    imageId
+  );
+  return {
+    ...details,
+    ...(imageId ? { imageId } : {}),
+    ...(imagePlacement ? { imagePlacement } : {}),
+    links:
+      links?.map(({ kind, url, label }) =>
+        kind === 'other' ? { kind, url, label } : { kind, url }
+      ) ??
+      current?.links ??
+      [],
+  };
+}
+
 export const createSection = defineUseCase({
   name: 'content.section.create',
   kind: 'command',
-  description: 'Create a section that articles can belong to, with its own archive page later.',
+  description: 'Create a section for articles, with optional cover and subscription links.',
   requires: 'content:write',
   consumes: null,
   input: SectionInput.extend({ slug: Slug }),
@@ -224,12 +259,14 @@ export const createSection = defineUseCase({
     await assertFreeSlug(ctx.sections, slug, 'a section');
     const now = stamp(ctx);
     const section: Section = {
-      ...fields,
+      ...sectionFields(fields),
       id: ctx.ids.next(),
       slug,
       createdAt: now,
       updatedAt: now,
     };
+    await ctx.media.lock();
+    await recordSectionCover(ctx, section);
     if (!(await ctx.sections.insert(section))) throw slugTaken('a section', slug);
     return section;
   },
@@ -239,7 +276,7 @@ export const updateSection = defineUseCase({
   name: 'content.section.update',
   kind: 'command',
   description:
-    'Replace the title, description and order of a section; the slug stays as it is. baseUpdatedAt is the updatedAt you read: when the section changed since, the update fails with conflict naming when.',
+    'Replace the title, description and order of a section. Omit cover and links to retain them, send null to clear a cover or crop and [] to clear links. The slug stays fixed. baseUpdatedAt must match the current version.',
   requires: 'content:write',
   input: SectionInput.extend({ sectionId: z.string().guid(), baseUpdatedAt: BaseUpdatedAt }),
   output: Section,
@@ -252,14 +289,29 @@ export const updateSection = defineUseCase({
       },
     },
   ],
-  handler: (ctx, { sectionId, baseUpdatedAt, ...fields }) =>
-    updateEntity(ctx, ctx.sections, 'section', sectionId, baseUpdatedAt, (current, updatedAt) => ({
-      ...fields,
-      id: current.id,
-      slug: current.slug,
-      createdAt: current.createdAt,
-      updatedAt,
-    })),
+  async handler(ctx, { sectionId, baseUpdatedAt, ...fields }) {
+    await ctx.media.lock();
+    // Check the base before touching usages. Validate the image before writing the FK.
+    const section = await updateEntity(
+      ctx,
+      ctx.sections,
+      'section',
+      sectionId,
+      baseUpdatedAt,
+      async (current, updatedAt) => {
+        const next = {
+          ...sectionFields(fields, current),
+          id: current.id,
+          slug: current.slug,
+          createdAt: current.createdAt,
+          updatedAt,
+        };
+        await recordSectionCover(ctx, next);
+        return next;
+      }
+    );
+    return section;
+  },
 });
 
 export const getSection = defineUseCase({

@@ -486,6 +486,7 @@ export const STORAGE = {
     copies: [
       FREE_TEXT('title', ['content.section.update']),
       FREE_TEXT('description', ['content.section.update']),
+      FREE_TEXT('links', ['content.section.update']),
     ],
     retention: SITE_KEPT,
   },

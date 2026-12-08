@@ -98,6 +98,68 @@ test.describe('ui-gate', () => {
         });
     });
 
+  for (const locale of ADMIN_LOCALES) {
+    test(`sections can be created and edited (${locale})`, async ({ page }) => {
+      const base = '/admin/probe/sections';
+      const language = locale.split('-')[0];
+      const alternate = language === 'nl' ? 'en' : 'nl';
+      const title = `Section ${test.info().project.name} ${locale} ${Date.now()}`;
+      const save = page.getByRole('main').locator('button[type=submit]');
+      await login(page, `${base}/new?locale=${language}`, undefined, { 'accept-language': locale });
+      await page.locator('#section-title').fill(title);
+      await page.locator('#section-description').fill('First description');
+      await page.locator('[data-section-links] > summary').click();
+      await page.locator('#section-link-0 summary').click();
+      await page.locator('#section-link-1 summary').click();
+      const label = page.locator('[name="link.0.label"]');
+      await expect(label).toBeHidden();
+      await page.locator('[name="link.0.kind"]').selectOption('other');
+      await expect(label).toBeVisible();
+      await label.fill('Listen');
+      await page.locator('[name="link.0.url"]').fill('https://example.org/');
+      await page.locator('[name="link.1.kind"]').selectOption('rss');
+      await page.locator('[name="link.1.url"]').fill('https://example.org/feed');
+      await page.locator('#section-cover button[command="show-modal"]').click();
+      const picker = page.locator('#section-cover-dialog');
+      const image = picker.locator('input[name=imageId]:not([value=""])').first();
+      const imageId = await image.getAttribute('value');
+      await image.check();
+      await picker.locator('button[command=close]').last().click();
+      await save.click();
+      await expect(page).toHaveURL(/sections\/[0-9a-f-]{36}\?saved=1/);
+      const edit = new URL(page.url()).pathname;
+      await expect(page.locator('#section-title')).toHaveValue(title);
+      await expect(label).toHaveValue('Listen');
+      await expect(page.locator('input[name=imageId]:checked')).toHaveValue(imageId!);
+
+      if (isA11y()) {
+        await expectNoAxeViolations(page);
+        await setTextSize(page, '200%');
+        await layoutGate(page, `Section form at 320px and 200% (${locale})`, 'main');
+        const path = test.info().outputPath(`sections-${locale}-320-text200.png`);
+        await page.screenshot({ path, fullPage: true });
+        await test
+          .info()
+          .attach('Section form at 320 px and 200% text', { path, contentType: 'image/png' });
+      }
+
+      await page.goto(`${edit}?locale=${alternate}`);
+      await page.locator('#section-title').fill('Translated section');
+      await page.locator('#section-description').fill('Translated description');
+      await label.fill('Translated link');
+      await save.click();
+      await expect(page.locator('#section-title')).toHaveValue('Translated section');
+      await expect(page.locator('[name="link.1.url"]')).toHaveValue('https://example.org/feed');
+
+      await page.goto(`${edit}?locale=${language}`);
+      await expect(page.locator('#section-title')).toHaveValue(title);
+      await expect(page.locator('#section-description')).toHaveValue('First description');
+      await expect(label).toHaveValue('Listen');
+      await page.goto(base);
+      await expect(page.locator(`main a[href="${edit}"]`)).toBeVisible();
+    });
+  }
+
   // The sign-out button is one of the menu's lines: its label starts where the links' labels
   // start. A border from the public button rule once pushed it 2px to the right.
   test('the sign-out line aligns with the menu links', async ({ page }) => {
@@ -1370,6 +1432,7 @@ test.describe('admin-shell', () => {
           'Dossiers',
           'Zones',
           'Campaigns',
+          'Sections',
           'People and organisations',
         ],
       ],
@@ -1419,6 +1482,8 @@ test.describe('admin-shell', () => {
     await expect(page.locator('.admin-site-name')).toHaveAttribute('href', '/admin/probe');
     if (isA11y()) await expectNoAxeViolations(page, { dark: true });
 
+    await nav.getByRole('link', { name: 'Sections', exact: true }).click();
+    await checkShell(page, 'Probe', 'Sections');
     await nav.getByRole('link', { name: 'Articles' }).click();
     await checkShell(page, 'Probe', 'Articles');
     if (isA11y()) await expectNoAxeViolations(page, { dark: true });

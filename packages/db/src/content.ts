@@ -676,6 +676,9 @@ export function sectionRepository(trx: Trx, tenantId: string): SluggedRepository
       title: r.title,
       ...(r.description ? { description: r.description } : {}),
       order: r.sort_order,
+      ...(r.image_id ? { imageId: r.image_id } : {}),
+      ...(r.image_placement ? { imagePlacement: r.image_placement } : {}),
+      links: r.links,
       createdAt: toIso(r.created_at),
       updatedAt: toIso(r.updated_at),
     });
@@ -683,6 +686,9 @@ export function sectionRepository(trx: Trx, tenantId: string): SluggedRepository
     title: JSON.stringify(s.title),
     description: s.description ? JSON.stringify(s.description) : null,
     sort_order: s.order,
+    image_id: s.imageId ?? null,
+    image_placement: s.imagePlacement ? JSON.stringify(s.imagePlacement) : null,
+    links: JSON.stringify(s.links),
     updated_at: s.updatedAt,
   });
   const rows = () => trx.selectFrom('sections').selectAll();

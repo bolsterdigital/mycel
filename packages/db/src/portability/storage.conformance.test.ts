@@ -39,6 +39,7 @@ describe.skipIf(skip)('storage catalog against the schema', () => {
         'site_settings.integrations',
         'switched-on catalogue entries and a tag container id, no person',
       ],
+      ['sections.image_placement', 'an asset id and crop coordinates for the section cover'],
       ['media.focal', 'a point in the image, no person'],
       ['media.variants', 'derivative names, formats and sizes, no person'],
       ['connections.consent_scopes', 'scope names of a connection, no person'],
