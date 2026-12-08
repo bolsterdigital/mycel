@@ -46,20 +46,6 @@
 .section-page .page-hero img {
   object-fit: var(--frame-fit, cover);
 }
-.section-subscribe .button {
-  box-sizing: border-box;
-  gap: 0.5rem;
-  hyphens: none;
-  overflow-wrap: normal;
-  text-transform: none;
-}
-.section-subscribe .button svg {
-  flex: none;
-}
-.section-subscribe .button span {
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
-}
 .section-page .archive-articles {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
 }

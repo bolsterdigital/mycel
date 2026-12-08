@@ -34,6 +34,20 @@ export async function exerciseSectionArchive(page: Page) {
       await page.setViewportSize(NARROW);
       await setTextSize(page, '200%');
       await layoutGate(page, `section-${locale}-320-200`, 'main');
+      const brokenWords = await links.locator('span').evaluateAll((labels) =>
+        labels.flatMap((label) => {
+          const text = label.firstChild!;
+          return [...(text.textContent ?? '').matchAll(/\p{L}+/gu)].flatMap((word) => {
+            const range = document.createRange();
+            range.setStart(text, word.index);
+            range.setEnd(text, word.index + word[0].length);
+            return [...range.getClientRects()].filter((rect) => rect.width > 0).length > 1
+              ? [word[0]]
+              : [];
+          });
+        })
+      );
+      expect(brokenWords, `${locale} subscription labels wrap between words`).toEqual([]);
       await expectNoAxeViolations(page);
       await page.screenshot({
         path: test.info().outputPath(`section-${locale}-320-200.png`),
