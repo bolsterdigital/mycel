@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "fixtureVersion": "43a-v13",
+  "fixtureVersion": "43a-v14",
   "tenant": "probe",
   "themeProfiles": {
     "default": {
@@ -160,6 +160,29 @@
         "minImages": 2,
         "font": "Inter",
         "headings": [1, 2]
+      }
+    },
+    "section": {
+      "slug": "e2e-stad",
+      "routeClass": "section",
+      "independentImages": true,
+      "indexable": true,
+      "state": "populated",
+      "locales": {
+        "nl": {
+          "path": "/probe/sections/e2e-stad",
+          "title": "Stad"
+        },
+        "en": {
+          "path": "/probe/en/sections/e2e-stad",
+          "title": "City"
+        }
+      },
+      "expected": {
+        "status": 200,
+        "minImages": 2,
+        "font": "Inter",
+        "headings": [1, 2, 3]
       }
     },
     "search": {

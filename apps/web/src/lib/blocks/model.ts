@@ -129,6 +129,7 @@ export interface RenderMeta {
   /** Structured public links; previews can keep the plain-text byline. */
   bylineParts?: { text: string; href?: string }[];
   section: string | null;
+  sectionHref?: string;
 }
 
 /**

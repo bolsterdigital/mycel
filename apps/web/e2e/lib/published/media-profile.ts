@@ -129,7 +129,9 @@ export async function exerciseMediaProfile(page: Page) {
     const result = page
       .locator('.search-results > li')
       .filter({ has: page.locator(`h2 a[href="${path(locale)}"]`) });
-    await expect(result.locator('.overview-kind')).toHaveText(section);
+    const archive = `/probe/${locale === 'en' ? 'en/' : ''}sections/${slug}`;
+    const programme = result.getByRole('link', { name: section, exact: true });
+    await expect(programme).toHaveAttribute('href', archive);
     await expect(result.locator('.overview-recording')).toHaveText('Video · 1 min');
     await expect(result.locator('.overview-excerpt')).toHaveCount(0);
     const moment = result.locator('.search-moments a');
@@ -152,7 +154,14 @@ export async function exerciseMediaProfile(page: Page) {
       await moment.click();
       await expect(page).toHaveURL(new RegExp(`${path(locale)}\\?t=2$`));
       await expect(stage.locator('input[name="t"]')).toHaveValue('2');
+      await page.goto(`/probe/${locale === 'en' ? 'en/' : ''}search?q=${word}`);
     }
+    await programme.click();
+    await expect(page).toHaveURL(new RegExp(`${archive}$`));
+    const episode = page
+      .locator('.archive-article')
+      .filter({ has: page.locator(`h3 a[href="${path(locale)}"]`) });
+    await expect(episode.locator('.overview-recording')).toHaveText('Video · 1 min');
   }
   await page.goto(path('nl'));
 

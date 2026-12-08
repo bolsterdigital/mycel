@@ -31,7 +31,7 @@
   const kinds = $derived(
     SectionLinkKind.options.map((kind) => ({
       value: kind,
-      label: t(`admin.sections.kind.${kind}`),
+      label: t(`public.sections.kind.${kind}`),
     }))
   );
 </script>

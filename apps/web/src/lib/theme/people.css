@@ -21,26 +21,47 @@
   white-space: pre-line;
 }
 .person-contact,
-.person-pagination {
+.archive-pagination {
   display: flex;
   flex-wrap: wrap;
   gap: 1rem;
 }
 .person-contact a,
-.person-pagination a {
+.archive-pagination a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
   min-width: 44px;
   overflow-wrap: anywhere;
 }
-.person-articles {
+.archive-articles {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
   gap: 2rem;
 }
-.person-article {
+.archive-article {
   container-type: inline-size;
+}
+
+.section-page .page-hero img {
+  object-fit: var(--frame-fit, cover);
+}
+.section-subscribe .button {
+  box-sizing: border-box;
+  gap: 0.5rem;
+  hyphens: none;
+  overflow-wrap: normal;
+  text-transform: none;
+}
+.section-subscribe .button svg {
+  flex: none;
+}
+.section-subscribe .button span {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.section-page .archive-articles {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
 }
 
 /* Cap the tracks as well as the photos so a two-person team stays compact on a wide page.

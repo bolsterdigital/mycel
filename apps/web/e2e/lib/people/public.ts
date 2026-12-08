@@ -57,7 +57,7 @@ export async function exercisePublicPeople(page: Page) {
       await setTextSize(page, '100%');
       await page.setViewportSize({ width: 1280, height: 900 });
     }
-    const card = page.locator('.person-articles .overview-card').first();
+    const card = page.locator('.archive-articles .overview-card').first();
     await expect(card.getByRole('link')).toHaveCount(1);
     const link = card.locator('h3.overview-card-title a');
     await expect(link).toHaveAccessibleName(/\S/);
@@ -113,7 +113,7 @@ export async function exercisePublicPeople(page: Page) {
     await expect(page.locator('main article')).toHaveCount(9);
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\?offset=9$/);
     await expect(page.locator('link[hreflang]')).toHaveCount(0);
-    await expect(page.locator('.person-pagination a')).toHaveCount(2);
+    await expect(page.locator('.archive-pagination a')).toHaveCount(2);
     if (isA11y()) {
       await page.setViewportSize(NARROW);
       await setTextSize(page, '200%');

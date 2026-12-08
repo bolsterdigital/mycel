@@ -85,6 +85,18 @@ describe.skipIf(skip)('read more in Postgres (MY-304)', () => {
         ['stad-oud', false],
         ['los-nieuw', false],
       ]);
+      const archive = await invoker.run(
+        useCases.getPublicSection,
+        anonymousPrincipal(tenant, ['content:read']),
+        { slug: 'stad', locale: 'nl', offset: 1, limit: 1 }
+      );
+      expect(archive.articles).toHaveLength(1);
+      expect(archive.articles[0]).toMatchObject({
+        slug: 'leden',
+        restricted: true,
+        summary: 'Voor leden.',
+      });
+      expect(archive.nextOffset).toBe(2);
     } finally {
       await Promise.all([operatorDb.destroy(), appDb.destroy()]);
     }

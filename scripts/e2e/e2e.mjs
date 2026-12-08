@@ -34,6 +34,7 @@ import {
   probeFixtures,
   seedManagedVideo,
   seedSampleArticle,
+  seedSectionArchive,
 } from './probe-fixtures.mjs';
 
 const root = `${ROOT}/`;
@@ -761,6 +762,14 @@ run('npm', ['run', '-s', 'seed', '-w', '@mycel/db'], root, {
       if (pages[slug].campaign) await openLanding(invoker, admin, useCases, item.id);
     }
   }
+  await seedSectionArchive(
+    invoker,
+    admin,
+    useCases,
+    uow,
+    qualityCorpus.public.article.slug,
+    qualityCorpus.public.section.slug
+  );
   // The #46A information composition reuses the published campaign's resolved blocks.
   // Keep its existing identity: no hero/form, the same prose repeated as a distinct closing block.
   const information = qualityCorpus.public.information;
