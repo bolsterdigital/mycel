@@ -6,6 +6,7 @@
 //
 // Skips without the three database URLs; in CI that is a failure.
 
+import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { systemPrincipal, useCases } from '@mycel/core';
 import { createDb, createTenant, getTenantBySlug, uuidv7 } from '@mycel/db';
@@ -77,6 +78,14 @@ describe.skipIf(skip)('mycel setup against Postgres', () => {
         pending: true,
       }),
     ]);
+    // The first admin gets the same invitation mail as anyone invited on the team screen:
+    // one outbox event naming the membership, never the address.
+    const invited = async () =>
+      (
+        await sql<{ props: { operatorId: string } }>`select props from outbox
+          where tenant_id = ${first.tenant.id} and type = 'tenant.member.invited'`.execute(db)
+      ).rows.map((r) => r.props);
+    expect(await invited()).toEqual([{ operatorId: members[0]!.operatorId }]);
     const { hostnames } = await runtime.invoker.run(useCases.listHostnames, admin, {});
     const custom = hostnames.find((h) => h.kind === 'custom')!;
     expect(custom).toMatchObject({ hostname: input.hostname, verifiedAt: null });
@@ -90,6 +99,7 @@ describe.skipIf(skip)('mycel setup against Postgres', () => {
     expect(second.changed).toBe(false);
     expect(second.tenant.id).toBe(first.tenant.id);
     expect(second.lines.at(-1)).toBe('nothing changed');
+    expect(await invited()).toHaveLength(1);
     expect((await runtime.invoker.run(useCases.listMembers, admin, {})).members).toEqual(members);
     expect((await runtime.invoker.run(useCases.listHostnames, admin, {})).hostnames).toEqual(
       hostnames

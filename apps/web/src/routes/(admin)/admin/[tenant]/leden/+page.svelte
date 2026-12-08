@@ -9,7 +9,10 @@
      role happen in a dialog (an invoker button), removing asks in the row. On a narrow screen the
      table stacks its rows (Table `stack`); the UI gate measures this page at 320 CSS px and 200%
      text (e2e/routes.ts). Rejected: a `⋯` menu for the row actions on a narrow screen (two
-     actions stack as whole buttons, a menu would hide them behind one more step). -->
+     actions stack as whole buttons, a menu would hide them behind one more step).
+     An invitation mails the person; an open invitation has a third action, "Send again"
+     (three whole buttons that wrap, the same `Actions` row), and "Last active" is the operator's
+     last login, in the admin's own date format. -->
 <script lang="ts">
   import type { Role } from '@mycel/core';
   import {
@@ -25,6 +28,7 @@
     RolePicker,
     Table,
   } from '#lib/admin/ui/index.js';
+  import { formatWhen } from '#lib/admin/format.js';
   import { fill, ui, refusalCopy } from '../../../../../i18n/index.js';
   import type { PageProps } from './$types';
 
@@ -42,8 +46,17 @@
   const columns = $derived([
     { key: 'name', label: t('admin.members.column.name') },
     { key: 'role', label: t('admin.members.column.role') },
+    { key: 'lastActive', label: t('admin.members.column.lastActive') },
     { key: 'actions', label: t('admin.members.column.actions') },
   ]);
+  const now = new Date();
+  const when = (iso: string) =>
+    formatWhen(iso, {
+      locale: data.locale,
+      zone: data.timeZone,
+      now,
+      relative: data.dateFormat !== 'absolute',
+    });
 </script>
 
 <svelte:head>
@@ -71,8 +84,19 @@
       {/if}
       {#if m.pending}<Badge tone="warning">{t('admin.members.pending')}</Badge>{/if}
     </td>
+    <td data-label={t('admin.members.column.lastActive')}>
+      {#if m.lastLoginAt}{@const at = when(m.lastLoginAt)}<time datetime={at.iso} title={at.full}
+          >{at.text}</time
+        >{:else}{t('admin.members.never')}{/if}
+    </td>
     <td>
       <Actions>
+        {#if m.pending}
+          <form method="post" action="?/resend">
+            <input type="hidden" name="operatorId" value={m.operatorId} />
+            <Button variant="secondary">{t('admin.members.resend')}</Button>
+          </form>
+        {/if}
         <Dialog
           id="change-{m.operatorId}"
           title={fill(t('admin.members.roleOf'), { email: m.email })}
@@ -169,7 +193,7 @@
       {#each active as m (m.operatorId)}{@render member(m)}{/each}
       {#if pending.length > 0}
         <tr>
-          <th scope="colgroup" colspan="3">{t('admin.members.pendingTitle')}</th>
+          <th scope="colgroup" colspan="4">{t('admin.members.pendingTitle')}</th>
         </tr>
         {#each pending as m (m.operatorId)}{@render member(m)}{/each}
       {/if}

@@ -31,13 +31,19 @@ import {
   ApiKeyView,
   Capabilities,
   Email,
+  INVITE_RESEND_COOLDOWN_SECONDS,
   KeyCapabilities,
+  MEMBER_INVITED,
   Member,
   MemberView,
   generateApiKey,
+  invitationOpen,
   withRole,
+  type MemberInvitedProps,
 } from './model.js';
 import './ports.js';
+import '../forms/ports.js';
+import { emailKey } from '../supporters/email-key.js';
 import { exampleId } from '../util/ids.js';
 
 const OperatorId = z.string().guid();
@@ -77,6 +83,23 @@ async function ensureAdminRemains(ctx: TransactionContext, losing: string): Prom
   );
   if (admins.length === 0)
     throw new UseCaseError('conflict', 'a site needs at least one member with tenant:admin');
+}
+
+/**
+ * One outbox event per invitation mail. It names the membership by operator id and
+ * nothing else: the mail subscriber (operators/mail.ts) reads the row, so the address sits in no
+ * event, job or log, and an invitation that was used or withdrawn meanwhile sends nothing.
+ */
+async function publishInvitation(ctx: TransactionContext, operatorId: string): Promise<void> {
+  const props: MemberInvitedProps = { operatorId };
+  await ctx.events.publish({
+    id: ctx.ids.next(),
+    type: MEMBER_INVITED,
+    tenantId: ctx.principal.tenantId,
+    occurredAt: ctx.clock.now(),
+    actor: ctx.principal.actor,
+    props: { ...props },
+  });
 }
 
 /** Revoke the keys `operatorId` made that `remaining` no longer covers; returns how many. */
@@ -163,7 +186,48 @@ export const inviteMember = defineUseCase({
     if (await ctx.members.get(target.id))
       throw new UseCaseError('conflict', 'that operator is already a member of this site');
     await ctx.members.insert(target.id, capabilities, ctx.clock.now());
+    await publishInvitation(ctx, target.id);
     return withRole(await requireMember(ctx, target.id));
+  },
+});
+
+/**
+ * Send the invitation mail again. Only while the invitation is open (the person has not
+ * logged in since), and at most once per address per day, as the reader's sign-in link: the
+ * first mail of `tenant.member.invite` does not count, so a resend right after an invitation that
+ * went to a spam folder works. The bucket holds a keyed hash, never the address.
+ * Rejected: a new token or link per resend (the mail carries no secret; access is the login with
+ * the verified address, ADR 002 rule 3) and resending to every member (an active member needs no
+ * invitation).
+ */
+export const resendInvitation = defineUseCase({
+  name: 'tenant.invitation.resend',
+  kind: 'command',
+  description:
+    'Send the invitation mail to a member who has not logged in since they were invited; at most once per address per day.',
+  requires: 'tenant:admin',
+  input: z.object({ operatorId: OperatorId }),
+  output: z.object({ operatorId: OperatorId }),
+  examples: [{ input: { operatorId: exampleId(0x1) } }],
+  async handler(ctx, { operatorId }) {
+    await lockAsCurrentActor(ctx);
+    const member = await requireMember(ctx, operatorId);
+    if (!invitationOpen(member))
+      throw new UseCaseError('conflict', 'that invitation has been used: they logged in', [
+        { path: 'operatorId', message: 'operators.invite.used' },
+      ]);
+    const key = await emailKey(ctx.principal.tenantId, member.email, 'rate-limit');
+    if (
+      !(await ctx.rateLimits.cooldown(
+        `tenant.member.invite:${key}`,
+        INVITE_RESEND_COOLDOWN_SECONDS
+      ))
+    )
+      throw new UseCaseError('conflict', 'an invitation went to that address today already', [
+        { path: 'operatorId', message: 'operators.invite.resendLimited' },
+      ]);
+    await publishInvitation(ctx, operatorId);
+    return { operatorId };
   },
 });
 
