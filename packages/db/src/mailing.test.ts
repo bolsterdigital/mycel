@@ -508,8 +508,10 @@ describe.skipIf(skip)('mailing conformance', () => {
     expect(await uow.run(principal, (ctx) => ctx.formMail.reserveBudget('2026-12', 1, 1))).toBe(
       true
     );
+    // The shared tenant sends real mail in the wall-clock month, so probe it with a month no
+    // submission can carry; a calendar month here broke on 2026-12-01.
     expect(
-      await uow.run(adminOf(tenantId), (ctx) => ctx.formMail.reserveBudget('2026-12', 0, 0))
+      await uow.run(adminOf(tenantId), (ctx) => ctx.formMail.reserveBudget('2000-01', 0, 0))
     ).toBe(true);
     await closeTenantWork(operatorDb, [id]);
   });
