@@ -42,6 +42,7 @@
 // RLS condition fixes, and filters them; the GIN index over every site is not chosen, so a short
 // prefix never walks another site's words. A query costs about 20 ms on a site of 1,000 items
 // and 120 to 300 ms on one of 20,000, rising with the size of that site only.
+import { sectionPath } from '../../public/section-path.js';
 import { createHash } from 'node:crypto';
 import type { Cookies } from '@sveltejs/kit';
 import {
@@ -189,6 +190,9 @@ export async function loadSearchPage(site: Site, locale: string, url: URL, cooki
       label:
         item.section?.name ??
         (item.kind === 'media' && recording ? null : t(`public.search.kind.${item.kind}`)),
+      sectionHref: item.section
+        ? sitePath(site, sectionPath(item.section.slug, locale, defaultLocale))
+        : null,
       excerpt: onlyMoments ? [] : item.excerpt,
       date: { iso: item.publishedAt, label: date.format(new Date(item.publishedAt)) },
       image: await image(item),

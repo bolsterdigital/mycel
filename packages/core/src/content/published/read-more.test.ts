@@ -102,6 +102,35 @@ describe('read more under an article (MY-304)', () => {
     expect(JSON.stringify(card)).not.toContain('SENTINEL-BODY');
   });
 
+  it('pages a public archive by first publication in the requested locale, using teaser cards', async () => {
+    const city = await section('stad');
+    await section('leeg');
+    await item('stad-oud', { sectionId: city });
+    await item('engels', { sectionId: city }, ['en']);
+    await item('concept', { sectionId: city }, []);
+    await item('los', {});
+    await item('leden', {
+      sectionId: city,
+      lead: { nl: 'Alleen de inleiding.' },
+      access: { level: 'members', teaser: 'lead' },
+      blocks: [{ type: 'heading', version: 1, props: { text: { nl: 'SENTINEL-BODY' } } }],
+    });
+    const archive = (slug: string, locale: string, offset = 0) =>
+      invoker.run(useCases.getPublicSection, visitor, { slug, locale, offset, limit: 1 });
+    const first = await archive('stad', 'nl');
+    expect(first.nextOffset).toBe(1);
+    expect(first.articles).toMatchObject([{ slug: 'leden', restricted: true }]);
+    expect(JSON.stringify(first)).not.toContain('SENTINEL-BODY');
+    expect(await archive('stad', 'nl', 1)).toMatchObject({
+      articles: [{ slug: 'stad-oud' }],
+      nextOffset: null,
+    });
+    expect(await archive('stad', 'en')).toMatchObject({ articles: [{ slug: 'engels' }] });
+    expect(await archive('leeg', 'nl')).toMatchObject({ articles: [], nextOffset: null });
+    await expect(archive('stad', 'nl', 2)).rejects.toMatchObject({ code: 'not_found' });
+    await expect(archive('onbekend', 'nl')).rejects.toMatchObject({ code: 'not_found' });
+  });
+
   it('shows nothing on a page, on a site that switched it off, or alone', async () => {
     await item('alleen', {});
     expect((await read('alleen')).readMore).toBeUndefined();

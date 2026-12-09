@@ -98,6 +98,8 @@ export const PUBLIC_ROUTES: GateRoute[] = [
   { path: '/probe/artikel' },
   { path: '/probe/people/e2e-auteur' },
   { path: '/probe/en/people/e2e-auteur' },
+  { path: '/probe/sections/e2e-stad' },
+  { path: '/probe/en/sections/e2e-stad' },
 ];
 
 export const ADMIN_LOCALES = ['nl-NL', 'en-GB'] as const;

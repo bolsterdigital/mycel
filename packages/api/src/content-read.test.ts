@@ -181,3 +181,46 @@ describe('GET /v1/sites/{tenant}/content/{type}/{slug}', () => {
     expect((await read('probe/content/page/story')).status).toBe(404);
   });
 });
+
+describe('GET /v1/sites/{tenant}/sections/{slug}', () => {
+  it('uses the public archive in one locale and revalidates whenever a card is published', async () => {
+    const { invoker, publish, read } = await setup();
+    const section = await invoker.run(useCases.createSection, systemPrincipal(A, 'test'), {
+      slug: 'city',
+      title: { nl: 'Stad', en: 'City' },
+    });
+    const path = 'probe/sections/city';
+    const empty = await read(path);
+    expect(empty.status).toBe(200);
+    expect(await empty.json()).toMatchObject({
+      section: { title: 'Stad' },
+      locale: 'nl',
+      articles: [],
+    });
+    const headers = { 'if-none-match': empty.headers.get('etag')! };
+    expect((await read(path, headers)).status).toBe(304);
+    await publish(
+      A,
+      'one',
+      doc('Leden', {
+        type: 'article',
+        sectionId: section.id,
+        lead: { nl: 'Introductie' },
+        access: { level: 'members', teaser: 'lead' },
+      })
+    );
+    const changed = await read(path, headers);
+    expect(changed.status).toBe(200);
+    expect(await changed.json()).toMatchObject({
+      articles: [{ slug: 'one', summary: 'Introductie', restricted: true }],
+    });
+    expect(await (await read(`${path}?locale=en`)).json()).toMatchObject({
+      section: { title: 'City' },
+      locale: 'en',
+      articles: [],
+    });
+    const miss = await read('other/sections/city', { authorization: 'Bearer key-of-a' });
+    expect(miss.status).toBe(404);
+    expect(miss.headers.get('cache-control')).toBe('no-store');
+  });
+});

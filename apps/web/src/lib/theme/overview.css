@@ -128,6 +128,10 @@
   line-height: 1.4;
   color: var(--overview-card-meta, var(--color-surface-caption-fg));
 }
+.overview-meta a {
+  color: inherit;
+  pointer-events: auto;
+}
 .overview-meta:dir(rtl) {
   clip-path: inset(0 var(--overview-meta-gap) 0 0);
 }

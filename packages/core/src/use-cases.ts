@@ -113,6 +113,7 @@ import {
 import { convertHero, getHeroConversion } from './content/header/hero-conversion.js';
 import { getPublished } from './content/public.js';
 import { deleteRedirect, listRedirects, resolveRedirect } from './content/address/redirects.js';
+import { getPublicSection, listPublicSections } from './content/published/section.js';
 import { listPublished } from './content/published/list.js';
 import { getOverview } from './content/published/overview.js';
 import { getFeed } from './content/published/feed.js';
@@ -295,6 +296,8 @@ export const useCases = {
   findPublished,
   getPublicPerson,
   listPublicPeople,
+  getPublicSection,
+  listPublicSections,
   createItem,
   duplicateItem,
   updateItem,

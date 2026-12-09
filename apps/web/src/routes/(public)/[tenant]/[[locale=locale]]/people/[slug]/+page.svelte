@@ -58,9 +58,9 @@
   {#if data.articles.length}
     <section aria-labelledby="person-articles">
       <h2 id="person-articles">{t('public.people.articles')}</h2>
-      <div class="person-articles">
+      <div class="archive-articles">
         {#each data.articles as article (article.id)}
-          <div class="person-article">
+          <div class="archive-article">
             <ArticleCard
               title={article.title}
               href={article.href}
@@ -80,7 +80,7 @@
     </section>
   {/if}
   {#if data.previous || data.next}<nav
-      class="person-pagination"
+      class="archive-pagination"
       aria-label={t('public.people.articles')}
     >
       {#if data.previous}<a href={data.previous} rel="prev">{t('public.people.previous')}</a>{/if}

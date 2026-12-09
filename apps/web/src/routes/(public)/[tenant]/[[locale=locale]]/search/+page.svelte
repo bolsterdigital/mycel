@@ -124,7 +124,12 @@
                   fragment={result.excerpt}
                 >
                   {#snippet metadata()}
-                    {#if result.label}<span class="overview-kind">{result.label}</span>{/if}
+                    {#if result.label}
+                      <span class="overview-kind">
+                        {#if result.sectionHref}<a href={result.sectionHref}>{result.label}</a>
+                        {:else}{result.label}{/if}
+                      </span>
+                    {/if}
                     <time class="overview-date" datetime={result.date.iso}>{result.date.label}</time
                     >
                   {/snippet}

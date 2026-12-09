@@ -251,3 +251,37 @@ export async function seedManagedVideo({
     });
   });
 }
+
+// The same probe section lists the seeded sample and quality articles. Giving it a cover and
+// real link shapes here keeps the archive's useful state in both the browser and Lighthouse runs.
+export async function seedSectionArchive(invoker, admin, useCases, uow, articleSlug, sectionSlug) {
+  const section = await uow.run(admin, (ctx) => ctx.sections.findBySlug(sectionSlug));
+  if (section.imageId && section.links.length) return;
+  const { items } = await invoker.run(useCases.listItems, admin, {
+    type: 'article',
+    slug: articleSlug,
+  });
+  const { revision } = await invoker.run(useCases.getItem, admin, { itemId: items[0].id });
+  const imageId = revision.document.featuredImageId;
+  if (!imageId) throw new Error('The quality article has no image for the section archive');
+  await invoker.run(useCases.updateSection, admin, {
+    sectionId: section.id,
+    baseUpdatedAt: section.updatedAt,
+    title: section.title,
+    order: section.order,
+    description: { nl: 'Verhalen uit de stad.', en: 'Stories from the city.' },
+    imageId,
+    links: [
+      { kind: 'apple-podcasts', url: 'https://example.org/apple-podcasts' },
+      { kind: 'spotify', url: 'https://example.org/spotify' },
+      {
+        kind: 'other',
+        url: 'https://example.org/radio',
+        label: {
+          nl: 'Luister naar de hele reeks bij onze lokale omroep',
+          en: 'Find the complete series on our local community radio station',
+        },
+      },
+    ],
+  });
+}

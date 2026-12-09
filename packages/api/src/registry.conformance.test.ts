@@ -15,7 +15,7 @@ import {
 import { MemoryUnitOfWork, principal } from '@mycel/core/testing';
 import { createApp } from './app.js';
 import { flatQueryFields, methodsOf } from './http-shape.js';
-import { CONTENT_READ_PATH } from './content-read.js';
+import { CONTENT_READ_PATH, SECTION_READ_PATH } from './content-read.js';
 import { openApiDocument } from './openapi.js';
 
 const registry = buildRegistry();
@@ -169,7 +169,10 @@ describe('OpenAPI document', () => {
         ? [`get /v1/${u.name} ${u.name}`, `post /v1/${u.name} ${u.name}.post`]
         : [`post /v1/${u.name} ${u.name}`]
     );
-    expected.push(`get ${CONTENT_READ_PATH} sites.content.read`);
+    expected.push(
+      `get ${CONTENT_READ_PATH} sites.content.read`,
+      `get ${SECTION_READ_PATH} sites.section.read`
+    );
     expect(operations.sort()).toEqual(expected.sort());
   });
 

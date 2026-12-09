@@ -26,6 +26,7 @@ import { arrivesFetchedAhead } from './lib/navigation/speculation';
 import { type LocaleMetadata, localeMetadata, localeMetadataProblems } from './lib/metadata';
 import { login } from './lib/login';
 import { isA11y, onlyA11y } from './lib/project';
+import { exerciseSectionArchive } from './lib/published/section-archive';
 import { callApi, requireApi } from './lib/api';
 
 // Only the default set: scripts/e2e/e2e.mjs seeds the demo page and article under --quality alone,
@@ -78,7 +79,7 @@ for (const entry of entries)
       await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
         'href',
         new RegExp(
-          `${locale === 'en' ? '/en' : ''}/${entry.routeClass === 'article' ? 'articles/' : entry.routeClass === 'person' ? 'people/' : ''}${entry.slug}$`
+          `${locale === 'en' ? '/en' : ''}/${entry.routeClass === 'article' ? 'articles/' : entry.routeClass === 'person' ? 'people/' : entry.routeClass === 'section' ? 'sections/' : ''}${entry.slug}$`
         )
       );
       await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
@@ -748,3 +749,6 @@ test('axe remeasures a scroll-obscured target without exempting undersized contr
   await expect(expectNoAxeViolations(page)).rejects.toThrow('button-name');
   expect(await page.evaluate(() => ({ x: scrollX, y: scrollY }))).toEqual(before);
 });
+
+test('a public section archive links articles, subscriptions and feeds', async ({ page }) =>
+  exerciseSectionArchive(page));

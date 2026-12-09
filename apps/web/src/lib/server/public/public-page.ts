@@ -74,6 +74,7 @@ import {
 import type { ContentRoute } from './content-route.js';
 import { runtime } from '../runtime.js';
 import { articleData, eventData } from '../../public/structured-data.js';
+import { sectionPath } from '../../public/section-path.js';
 import { personPath } from '../../public/person-path.js';
 import { ui } from '../../../i18n/index.js';
 import { READER_COOKIE, READER_PATH, readerOfRequest } from './reader.js';
@@ -262,6 +263,11 @@ export async function loadPublicItem(
     item.readerMedia
   );
   const { intro, model } = placeRecording(header, resolved, item.articleView);
+  if (intro.meta && item.section)
+    intro.meta.sectionHref = sitePath(
+      site,
+      sectionPath(item.section.slug, locale, tenant.defaultLocale)
+    );
   if (!intro.article && intro.meta && item.authors?.length) {
     const parts = new Intl.ListFormat(locale, { type: 'conjunction' }).formatToParts(
       item.authors.map((a) => a.name)

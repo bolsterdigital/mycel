@@ -57,6 +57,10 @@
   {/if}
 {/snippet}
 
+{#snippet sectionName(name: string, href: string | undefined)}
+  {#if href}<a class="section-link" {href}>{name}</a>{:else}{name}{/if}
+{/snippet}
+
 {#snippet meta()}
   {#if intro.article}
     <div class="page-meta article-meta" class:expanded={intro.article.portraits}>
@@ -78,7 +82,9 @@
       {/if}
       {#if intro.meta?.date}<time datetime={intro.meta.date.iso}>{intro.meta.date.label}</time>{/if}
       {#if intro.article.readingTime}<span>{intro.article.readingTime}</span>{/if}
-      {#if intro.meta?.section}<span>{intro.meta.section}</span>{/if}
+      {#if intro.meta?.section}<span
+          >{@render sectionName(intro.meta.section, intro.meta.sectionHref)}</span
+        >{/if}
     </div>
   {:else if intro.meta}
     <p class="page-meta">
@@ -88,8 +94,10 @@
           ? intro.meta.byline
           : ''}{#if intro.meta.bylineParts}{#each intro.meta.bylineParts as part, i (i)}{#if part.href}<a
                 href={part.href}>{part.text}</a
-              >{:else}{part.text}{/if}{/each}{/if}{/if}{#if intro.meta.section}{#if intro.meta.date || intro.meta.byline}{' · '}{/if}{intro
-          .meta.section}{/if}
+              >{:else}{part.text}{/if}{/each}{/if}{/if}{#if intro.meta.section}{#if intro.meta.date || intro.meta.byline}{' · '}{/if}{@render sectionName(
+          intro.meta.section,
+          intro.meta.sectionHref
+        )}{/if}
     </p>
   {/if}
 {/snippet}
