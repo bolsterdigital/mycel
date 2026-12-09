@@ -960,12 +960,28 @@ stop();
 // crowd recovery.test's claim (TODO #32); its other jobs, hostname checks, stay. A red run leaves
 // those jobs just the same, so this runs after one too (TODO #175), and a failure here never
 // turns the run's own red into another exit code.
+//
+// The export specs leave probe's archives behind (MY-317): every run asks for up to four, each a
+// tar of all of probe's media, and the daily expiry only deletes them after the retention, when a
+// worker happens to run on this database then. With one shared store per clone (`blobRoot`), a
+// week of runs filled 83 GB of `.scratch/blob/exports`. So expire them as the daily job would on
+// the day the last of them runs out: rows become `expired`, files go, nothing else is touched.
+// Rejected: a temporary BLOB_DIR for the run (the seeded media must stay in the store the next
+// run reuses), a shorter EXPORT_RETENTION_DAYS (the spec reads the 7 days on the page, and a day
+// is still a day of archives), and deleting under `exports/` directly (rows would offer dead
+// links).
 try {
-  const { createDb, createTenantDirectory } = await import('@mycel/db');
+  const { createDb, createTenantDirectory, expireExports } = await import('@mycel/db');
   const { closeTenantWork } = await import('@mycel/db/testing');
+  const { blobStoreFor, loadConfig } = await import('@mycel/api/compose');
   const operatorDb = createDb(process.env.DATABASE_URL);
   const probe = await createTenantDirectory(operatorDb).findBySlug('probe');
-  if (probe) await closeTenantWork(operatorDb, [probe.id], { jobTypes: ['mail.reconcile'] });
+  if (probe) {
+    await closeTenantWork(operatorDb, [probe.id], { jobTypes: ['mail.reconcile'] });
+    const config = loadConfig();
+    const pastRetention = new Date(Date.now() + (config.EXPORT_RETENTION_DAYS + 1) * 86_400_000);
+    await expireExports(operatorDb, blobStoreFor(config), probe.id, pastRetention);
+  }
   await operatorDb.destroy();
 } catch (error) {
   console.error(`e2e: could not close the work of tenant probe: ${error.message}`);
