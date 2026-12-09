@@ -17,6 +17,16 @@ import { NARROW, layoutGate, setTextSize } from '../layout';
 import { isA11y } from '../project';
 import { shareCardOf } from './share-cards';
 
+/** Episode "drie" carries one long word, as Dutch titles do, so the 320 px and 200% text gate
+ *  sees a title that cannot wrap between words (the Tegenmacht proof of MY-306 found one). */
+const title = (locale: 'nl' | 'en', slug: string) =>
+  `${locale === 'nl' ? 'Aflevering' : 'Episode'} ${slug}` +
+  (slug === 'drie'
+    ? locale === 'nl'
+      ? ' verantwoordelijkheidsgevoel'
+      : ' counterrevolutionaries'
+    : '');
+
 async function episode(principal: Principal, slug: string, sectionId?: string) {
   await withInvoker(async (invoker) => {
     const { item, revision } = await invoker.run(useCases.createItem, principal, {
@@ -25,7 +35,7 @@ async function episode(principal: Principal, slug: string, sectionId?: string) {
         type: 'article',
         defaultLocale: 'nl',
         locales: ['nl', 'en'],
-        title: { nl: `Aflevering ${slug}`, en: `Episode ${slug}` },
+        title: { nl: title('nl', slug), en: title('en', slug) },
         lead: { nl: `Over ${slug}.`, en: `About ${slug}.` },
         presentation: { profile: 'media' },
         blocks: [],
@@ -88,16 +98,15 @@ export async function exerciseEpisodes(page: Page, request: APIRequestContext) {
       `/${slug}/en/sections/revolte`,
     ],
   ] as const) {
-    const title = (episode: string) => `${locale === 'nl' ? 'Aflevering' : 'Episode'} ${episode}`;
     await page.goto(path(locale, 'twee'));
     const episodes = page.getByRole('navigation', { name: nav });
     await expect(episodes.locator('.episode-nav-previous')).toHaveText(
-      new RegExp(`^\\s*${before}\\s+${title('een')}\\s*$`)
+      new RegExp(`^\\s*${before}\\s+${title(locale, 'een')}\\s*$`)
     );
     await expect(episodes.locator('.episode-nav-next')).toHaveText(
-      new RegExp(`^\\s*${after}\\s+${title('drie')}\\s*$`)
+      new RegExp(`^\\s*${after}\\s+${title(locale, 'drie')}\\s*$`)
     );
-    await expect(episodes.getByRole('link', { name: title('een') })).toHaveAttribute(
+    await expect(episodes.getByRole('link', { name: title(locale, 'een') })).toHaveAttribute(
       'href',
       path(locale, 'een')
     );
@@ -106,7 +115,7 @@ export async function exerciseEpisodes(page: Page, request: APIRequestContext) {
       page
         .getByRole('region', { name: locale === 'nl' ? 'Lees verder' : 'Read more' })
         .getByRole('heading', { level: 3 })
-    ).toHaveText([title('los')]);
+    ).toHaveText([title(locale, 'los')]);
     if (isA11y()) {
       await expectNoAxeViolations(page, { label: `episode navigation ${locale}` });
       await page.setViewportSize(NARROW);
@@ -128,7 +137,7 @@ export async function exerciseEpisodes(page: Page, request: APIRequestContext) {
     // The first episode has no older side; its section link leads to the archive.
     await page.goto(path(locale, 'een'));
     await expect(episodes.locator('.episode-nav-previous')).toHaveCount(0);
-    await expect(episodes.locator('.episode-nav-next')).toContainText(title('twee'));
+    await expect(episodes.locator('.episode-nav-next')).toContainText(title(locale, 'twee'));
     await episodes.getByRole('link', { name: all }).click();
     await expect(page).toHaveURL(new RegExp(`${archive}$`));
   }

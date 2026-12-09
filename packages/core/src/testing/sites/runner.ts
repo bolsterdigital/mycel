@@ -11,13 +11,15 @@
 // their gifts and a newsletter edition follow last (`activity.ts`), only when the caller gives
 // what lies outside the use cases: signing a confirmation, draining the outbox, paying. A
 // site's look (theme, logo, footer text) is set only while the tenant still has the default,
-// that is a document nobody ever saved, so a run never undoes what an editor chose since.
+// that is a document nobody ever saved, so a run never undoes what an editor chose since. A
+// section's cover and subscription links likewise: set on an existing section only while it has
+// neither, so a programme added before covers existed gets them on the next run.
 // Rejected: SQL or a repository write (skips the checks a use case makes), a WXR file through the
 // importer (knows nothing of campaigns, forms or navigation), and one script per feature (not
 // repeatable, not reviewed, never complete).
 
 import type { z } from 'zod';
-import type { ContentItem, ContentType } from '../../content/model.js';
+import type { ContentItem, ContentType, SectionInput } from '../../content/model.js';
 import type { NavigationDocument } from '../../navigation/model.js';
 import type { Invoker } from '../../invoke.js';
 import type { Principal } from '../../principal.js';
@@ -84,6 +86,10 @@ export interface SectionDef {
   slug: string;
   title: L;
   description?: L;
+  /** A media key: the section's cover on its public page (MY-306). */
+  image?: string;
+  /** Where to follow it elsewhere, in order (`content.section.create`). */
+  links?: z.input<typeof SectionInput>['links'];
 }
 
 export interface TierDef {
@@ -492,14 +498,35 @@ async function seedRegister(run: Run) {
     const page = await invoker.run(useCases.listSections, principal, { after, limit: 100 });
     return { rows: page.sections, next: page.next };
   });
+  const cover = ({ image, links }: SectionDef) => ({
+    ...(image && { imageId: refs.media(image) }),
+    ...(links && { links }),
+  });
   await ensure(
     run,
     'section',
     site.sections,
     (d) => sections.find((s) => s.slug === d.slug)?.id,
-    async ({ key: _key, ...input }) =>
-      (await invoker.run(useCases.createSection, principal, input)).id
+    async (d) => {
+      const { key: _key, image: _image, links: _links, ...input } = d;
+      return (await invoker.run(useCases.createSection, principal, { ...input, ...cover(d) })).id;
+    }
   );
+  for (const d of site.sections) {
+    const section = sections.find((s) => s.slug === d.slug);
+    if (!section || section.imageId || section.links.length || !(d.image || d.links)) continue;
+    await named(`section ${d.key} cover`, () =>
+      invoker.run(useCases.updateSection, principal, {
+        sectionId: section.id,
+        baseUpdatedAt: section.updatedAt,
+        title: section.title,
+        order: section.order,
+        ...(section.description && { description: section.description }),
+        ...cover(d),
+      })
+    );
+    (run.created.section ??= []).push(`${d.key} cover`);
+  }
 }
 
 async function seedTiers(run: Run) {
