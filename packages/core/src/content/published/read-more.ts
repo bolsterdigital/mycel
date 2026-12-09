@@ -5,8 +5,8 @@
 //
 // What shows is what an overview would show: published in this locale, outside the trash, a
 // restricted article as its teaser card (`cardEntry` reads `cardDocument`). Never the article
-// itself, and never an article a dossier box under it already lists, so no card appears twice on
-// one page. A site switches it off with `SiteGeneral.readMore: 'off'`; pages, events and campaign
+// itself, and never an article a dossier box or the episode navigation (`episodes.ts`) under it
+// already shows, so no card appears twice on one page. A site switches it off with `SiteGeneral.readMore: 'off'`; pages, events and campaign
 // landings never have it. Two queries at most.
 //
 // Rejected: choosing by tags or reading behaviour (until an editorial team asks), a per-article
@@ -28,12 +28,13 @@ export async function readMore(
   doc: ContentDocument,
   itemId: string,
   locale: string,
-  dossiers: readonly PublishedDossier[]
+  dossiers: readonly PublishedDossier[],
+  episodes: readonly string[] = []
 ): Promise<OverviewEntry[]> {
   if (doc.type !== 'article') return [];
   const general = (await ctx.siteSettings.general()).value;
   if (general.readMore === 'off') return [];
-  const exclude = [itemId, ...dossiers.flatMap((d) => d.members.map((m) => m.id))];
+  const exclude = [itemId, ...episodes, ...dossiers.flatMap((d) => d.members.map((m) => m.id))];
   const base = { locale, type: 'article' as const, order: 'newest' as const, restricted: true };
   const rows = doc.sectionId
     ? await ctx.content.publishedCards(

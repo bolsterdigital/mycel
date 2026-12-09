@@ -36,6 +36,7 @@ import { PublishedEvent, projectEvent } from './published/event.js';
 import { PublishedDossier, dossierBoxes } from './published/dossier.js';
 import { OverviewEntry } from './published/overview.js';
 import { readMore } from './published/read-more.js';
+import { Episodes, episodeNeighbours } from './published/episodes.js';
 import { EffectiveView, effectiveOf } from './header/effective.js';
 import { statusOf } from './lifecycle.js';
 import { personPageEnabled } from './people/public.js';
@@ -148,6 +149,13 @@ export const PublishedItem = z.object({
    * nothing to show. Never an article a dossier box above already lists.
    */
   readMore: z.array(OverviewEntry).optional(),
+  /**
+   * The previous and next episode under a Video/audio article in a section (MY-306): its
+   * section's articles on either side of it by first publication in this locale, as cards;
+   * absent on every other item. Either side is null where there is none; the renderer then still
+   * links the section (`section`). "Read more" never repeats them.
+   */
+  episodes: Episodes.optional(),
 });
 export type PublishedItem = z.infer<typeof PublishedItem>;
 /** A split page header's button in one locale, its target as stored. */
@@ -216,7 +224,9 @@ export const getPublished = defineUseCase({
       : {};
     const effective = effectiveOf(doc, chosen, (await ctx.siteSettings.images()).value);
     const dossiers = await dossierBoxes(ctx, doc, item.id, chosen);
-    const more = await readMore(ctx, doc, item.id, chosen, dossiers);
+    const episodes = await episodeNeighbours(ctx, doc, item.id, chosen, state.firstPublishedAt!);
+    const shown = [episodes?.previous?.id, episodes?.next?.id].filter((id) => id !== undefined);
+    const more = await readMore(ctx, doc, item.id, chosen, dossiers, shown);
     const base = {
       id: item.id,
       type: item.type,
@@ -252,6 +262,7 @@ export const getPublished = defineUseCase({
       ...(doc.prefooter === false ? { prefooter: false as const } : {}),
       ...(dossiers.length ? { dossiers } : {}),
       ...(more.length ? { readMore: more } : {}),
+      ...(episodes ? { episodes } : {}),
     };
     if (doc.type !== 'article') {
       const event = projectEvent(doc, chosen, (await ctx.siteSettings.general()).value.timeZone);

@@ -14,6 +14,7 @@
   import Prefooter from '#lib/components/public/Prefooter.svelte';
   import DossierBox from '#lib/components/public/DossierBox.svelte';
   import ReadMore from '#lib/components/public/ReadMore.svelte';
+  import EpisodeNav from '#lib/components/public/EpisodeNav.svelte';
   import ReaderGate from '#lib/components/public/ReaderGate.svelte';
   import ConsentBanner from '#lib/components/public/ConsentBanner.svelte';
   import { placeEmbeds } from '#lib/blocks/embeds.js';
@@ -174,6 +175,7 @@
     {/if}
     {#if data.corrections}<Corrections corrections={data.corrections} />{/if}
     {#if data.gate}<ReaderGate gate={data.gate} />{/if}
+    {#if data.episodes}<EpisodeNav episodes={data.episodes} base={data.model.base} />{/if}
     {#if data.dossiers}<DossierBox dossiers={data.dossiers} base={data.model.base} />{/if}
     {#if data.readMore}<ReadMore
         more={data.readMore}

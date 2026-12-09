@@ -2,7 +2,9 @@
 // section, `exclude`, `restricted` and locale filters of the adapter and its `newest` order, on a
 // tenant of its own so other suites' articles cannot fill the row. The cases one by one are the
 // memory suite (packages/core/src/content/published/read-more.test.ts); this proves the adapter
-// answers the same. Rejected: a case in `content.test.ts`, which stands at the file-size limit.
+// answers the same. The previous and next episode (MY-306) are the same query's `beside` side,
+// here with equal first-publication times, which only the id orders.
+// Rejected: a case in `content.test.ts`, which stands at the file-size limit.
 
 import { describe, expect, it } from 'vitest';
 import { Invoker, anonymousPrincipal, buildRegistry, useCases } from '@mycel/core';
@@ -97,6 +99,39 @@ describe.skipIf(skip)('read more in Postgres (MY-304)', () => {
         summary: 'Voor leden.',
       });
       expect(archive.nextOffset).toBe(2);
+
+      // Episodes: three published at the same moment in a section of their own, between an older
+      // and a newer one; every pair follows the archive's order, and Read more skips the pair.
+      const show = (
+        await invoker.run(useCases.createSection, admin, { slug: 'show', title: { nl: 'Show' } })
+      ).id;
+      const media = { sectionId: show, presentation: { profile: 'media' } };
+      await item('ep-eerst', media);
+      await item('ep-a', media);
+      clock.advance(-HOUR);
+      await item('ep-b', media);
+      clock.advance(-HOUR);
+      await item('ep-c', media);
+      await item('ep-laatst', media);
+      const visitor = anonymousPrincipal(tenant, ['content:read']);
+      const order = (
+        await invoker.run(useCases.getPublicSection, visitor, { slug: 'show', locale: 'nl' })
+      ).articles.map((a) => a.slug);
+      expect(order[0]).toBe('ep-laatst');
+      expect(order[4]).toBe('ep-eerst');
+      for (const [i, slug] of order.entries()) {
+        const { episodes, readMore } = await invoker.run(useCases.getPublished, visitor, {
+          type: 'article',
+          slug,
+          locale: 'nl',
+        });
+        expect([episodes?.previous?.slug ?? null, episodes?.next?.slug ?? null]).toEqual([
+          order[i + 1] ?? null,
+          order[i - 1] ?? null,
+        ]);
+        const pair = [episodes?.previous?.id, episodes?.next?.id].filter(Boolean);
+        expect(readMore?.filter((e) => pair.includes(e.id)) ?? []).toEqual([]);
+      }
     } finally {
       await Promise.all([operatorDb.destroy(), appDb.destroy()]);
     }

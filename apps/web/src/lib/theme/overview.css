@@ -239,3 +239,49 @@
 .overview-pages a:only-child {
   margin-inline-start: auto;
 }
+
+/* The previous and next episode under a Video/audio article (MY-306): the older one at the start,
+   the newer one at the end, each a word above the title and the card's play mark and length
+   under it; side by side from 40rem, stacked below so a long title keeps its whole line. The
+   section link closes the box. A rule above parts it from the body like the boxes after it. */
+.episode-nav {
+  clear: both;
+  padding-block-start: var(--space-2);
+  border-block-start: 1px solid currentColor;
+}
+.episode-nav-items {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+.episode-nav-items li {
+  display: grid;
+  gap: 0.25rem;
+  align-content: start;
+}
+.episode-nav-kind,
+.episode-nav-meta {
+  font-size: var(--step--1);
+}
+.episode-nav-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-1);
+}
+@media (min-width: 40rem) {
+  .episode-nav-items {
+    grid-template-columns: 1fr 1fr;
+  }
+  .episode-nav-previous {
+    grid-column: 1;
+  }
+  .episode-nav-next {
+    grid-column: 2;
+    text-align: end;
+  }
+  .episode-nav-next .episode-nav-meta {
+    justify-content: flex-end;
+  }
+}

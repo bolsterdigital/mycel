@@ -137,6 +137,13 @@ export interface PublishedCardFilter {
    */
   events?: { when: 'upcoming' | 'past'; now: string } | undefined;
   /**
+   * The rows on one side of a position in the `newest` order (first publication in this locale
+   * descending, item id ascending), nearest first: `older` continues that order after the
+   * position, `newer` walks it backwards from there, so the nearest newer row is the one the
+   * order lists just above. Replaces `order`; the item at the position itself never matches.
+   */
+  beside?: { firstPublishedAt: Date; itemId: string; side: 'older' | 'newer' } | undefined;
+  /**
    * Also restricted items (ADR 016). Off by default: a row carries the whole published document,
    * so a caller that asks for these projects each one (`cardDocument`) before it shows anything.
    */

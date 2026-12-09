@@ -113,6 +113,7 @@ export function publishedCards(trx: Kysely<Database>): ContentRepository['publis
       exclude,
       order,
       events,
+      beside,
       restricted,
     },
     offset,
@@ -123,6 +124,18 @@ export function publishedCards(trx: Kysely<Database>): ContentRepository['publis
     const end = sql`coalesce(r.document->'event'->>'endsAt', r.document->'event'->>'startsAt') collate "C"`;
     const at = events ? start : sql`date_trunc('milliseconds', l.first_published_at)`;
     const direction = (events ? events.when === 'past' : order === 'newest') ? sql`desc` : sql`asc`;
+    // `beside`: one side of a position in the `newest` order (first publication descending, id
+    // ascending), nearest first, so `newer` is that order reversed from the position.
+    const older = beside?.side === 'older';
+    const position = beside && {
+      at: sql`date_trunc('milliseconds', ${beside.firstPublishedAt.toISOString()}::timestamptz)`,
+      id: sql`${beside.itemId}::uuid`,
+    };
+    const ordering = position
+      ? older
+        ? sql`${at} desc, l.item_id asc`
+        : sql`${at} asc, l.item_id desc`
+      : sql`${at} ${direction}, l.item_id asc`;
     const { rows } = await sql<CardRow>`
       select l.item_id, i.type, i.slug, r.id as revision_id, l.first_published_at, r.document
       from content_item_locales l
@@ -146,7 +159,14 @@ export function publishedCards(trx: Kysely<Database>): ContentRepository['publis
                 and ${end} ${events.when === 'upcoming' ? sql`>=` : sql`<`} ${events.now} collate "C"`
             : sql``
         }
-      order by ${at} ${direction}, l.item_id asc
+        ${
+          position
+            ? older
+              ? sql`and (${at} < ${position.at} or (${at} = ${position.at} and l.item_id > ${position.id}))`
+              : sql`and (${at} > ${position.at} or (${at} = ${position.at} and l.item_id < ${position.id}))`
+            : sql``
+        }
+      order by ${ordering}
       offset ${offset}
       limit ${limit}
     `.execute(trx);
