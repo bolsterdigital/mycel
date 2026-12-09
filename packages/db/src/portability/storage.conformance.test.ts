@@ -41,6 +41,7 @@ describe.skipIf(skip)('storage catalog against the schema', () => {
       ],
       ['sections.image_placement', 'an asset id and crop coordinates for the section cover'],
       ['media.focal', 'a point in the image, no person'],
+      ['managed_videos.watch_pages', 'an item id per locale, no person'],
       ['media.variants', 'derivative names, formats and sizes, no person'],
       ['connections.consent_scopes', 'scope names of a connection, no person'],
       ['form_feed_settings.value', 'feed configuration: ids, scopes and field mappings'],

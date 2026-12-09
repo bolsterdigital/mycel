@@ -39,13 +39,26 @@ export const load: PageServerLoad = async ({ parent, locals, url }) => {
           language,
         }
       : null;
+  // The watch page is a publication choice (ADR 039 rule 6): only who may publish sees it.
+  const canPublish = can(principal, 'content:publish');
+  const watchPage =
+    canPublish && id && tenant.locales.includes(language)
+      ? {
+          ...(await loaded(
+            rt.invoker.run(useCases.getWatchPage, principal, { id, locale: language })
+          )),
+          id,
+          language,
+        }
+      : null;
   locals.videoUploadPage = write && bound;
   return {
     tenant,
     locale: langOf(locals),
     videos,
     transcript,
-    canPublish: can(principal, 'content:publish'),
+    watchPage,
+    canPublish,
     canUpload: write && bound,
     canWrite: write,
     licences: LICENCE_CODES.filter((code) => code !== 'other'),
@@ -105,6 +118,24 @@ const transcriptAction =
 export const actions: Actions = {
   saveTranscript: transcriptAction(false),
   publishTranscript: transcriptAction(true),
+  watchPage: async ({ locals, url, params, request }) => {
+    const { principal } = await requireTenantPrincipal(locals, url, params.tenant);
+    const data = await request.formData();
+    const choice = text(data, 'itemId');
+    try {
+      await runtime().invoker.run(useCases.updateWatchPage, principal, {
+        id: text(data, 'id'),
+        locale: text(data, 'language'),
+        itemId: choice === 'none' ? null : choice,
+      });
+      return { ok: true, watchSaved: true };
+    } catch (e) {
+      const { status, body } = failureOf(refusalOf(e), 'watchPage', {
+        conflict: 'admin.video.watchPage.refused',
+      });
+      return fail(status, { ok: false, error: body.error });
+    }
+  },
   check: async ({ locals, url, params, request }) => {
     const { principal } = await requireTenantPrincipal(locals, url, params.tenant);
     try {

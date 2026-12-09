@@ -11,7 +11,7 @@ import {
   videoSourceKey,
   type VideoProvider,
 } from '../index.js';
-import { expectCode, FakeClock, MemoryUnitOfWork, TENANT } from '../testing/index.js';
+import { expectCode, FakeClock, MemoryUnitOfWork, principal, TENANT } from '../testing/index.js';
 import { EXAMPLE_PNG } from './service.js';
 import { runVideoCreate } from './video-service.js';
 
@@ -370,6 +370,81 @@ describe('managed video', () => {
         chapters: '0:00 Opening\n10:01 Na afloop',
       }),
       'invalid_input'
+    );
+  });
+
+  it('selects a watch page per locale only where the video is the public, indexable recording on top (MY-306)', async () => {
+    const { invoker, admin, input } = await fixture();
+    const video = await invoker.run(useCases.createVideo, admin, input);
+    const block = {
+      id: 'top',
+      type: 'video' as const,
+      version: 1 as const,
+      props: { videoId: video.id },
+    };
+    const publish = async (slug: string, document: Record<string, unknown>) => {
+      const { item, revision } = await invoker.run(useCases.createItem, admin, {
+        slug,
+        document: {
+          type: 'article',
+          defaultLocale: 'en',
+          locales: ['en'],
+          title: { en: slug },
+          presentation: { profile: 'media' },
+          blocks: [block],
+          ...document,
+        },
+      });
+      await invoker.run(useCases.publishItem, admin, {
+        itemId: item.id,
+        revisionId: revision.id,
+        locale: 'en',
+      });
+      return item.id;
+    };
+    const watch = await publish('watch', {});
+    const restricted = await publish('members', {
+      access: { level: 'members', teaser: 'lead' },
+      lead: { en: 'Lead' },
+    });
+    const hidden = await publish('hidden', { seo: { noindex: true } });
+    const body = await publish('body', { presentation: { profile: 'post' } });
+    const target = { id: video.id, locale: 'en' };
+    const reasons = (view: { candidates: { itemId: string; reason: string | null }[] }) =>
+      Object.fromEntries(view.candidates.map((c) => [c.itemId, c.reason]));
+    const listed = await invoker.run(useCases.getWatchPage, admin, target);
+    expect(listed.selected).toBeNull();
+    expect(reasons(listed)).toEqual({
+      [watch]: null,
+      [restricted]: 'restricted',
+      [hidden]: 'noindex',
+      [body]: 'not-on-top',
+    });
+    for (const itemId of [restricted, hidden, body])
+      await expectCode(
+        invoker.run(useCases.updateWatchPage, admin, { ...target, itemId }),
+        'conflict'
+      );
+    // Not published in Dutch: the same document cannot be the Dutch watch page.
+    await expectCode(
+      invoker.run(useCases.updateWatchPage, admin, { ...target, locale: 'nl', itemId: watch }),
+      'conflict'
+    );
+    expect(
+      await invoker.run(useCases.updateWatchPage, admin, { ...target, itemId: watch })
+    ).toMatchObject({ selected: watch });
+    // The selection is an id resolved on read: unpublishing keeps it, now with its reason.
+    await invoker.run(useCases.unpublishItem, admin, { itemId: watch, locale: 'en' });
+    const after = await invoker.run(useCases.getWatchPage, admin, target);
+    expect(after.selected).toBe(watch);
+    expect(reasons(after)[watch]).toBe('unpublished');
+    expect(
+      await invoker.run(useCases.updateWatchPage, admin, { ...target, itemId: null })
+    ).toMatchObject({ selected: null });
+    // Choosing is a publication decision: an author without content:publish is refused.
+    await expectCode(
+      invoker.run(useCases.getWatchPage, principal({ capabilities: ['media:write'] }), target),
+      'forbidden'
     );
   });
 });

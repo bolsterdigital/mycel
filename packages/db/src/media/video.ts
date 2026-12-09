@@ -29,6 +29,7 @@ function record(row: Selectable<Database['managed_videos']>): VideoRecord {
     publishedTracks: row.published_tracks,
     draftChapters: row.draft_chapters,
     publishedChapters: row.published_chapters,
+    watchPages: row.watch_pages,
     createdAt: row.created_at,
     trashedAt: row.trashed_at,
   };
@@ -78,6 +79,7 @@ export function videoRepository(db: Kysely<Database>, tenantId: string): VideoRe
           published_tracks: JSON.stringify(video.publishedTracks),
           draft_chapters: JSON.stringify(video.draftChapters ?? {}),
           published_chapters: JSON.stringify(video.publishedChapters ?? {}),
+          watch_pages: JSON.stringify(video.watchPages ?? {}),
           duration_seconds: video.durationSeconds,
           has_source: video.hasSource,
           created_at: video.createdAt,
@@ -95,6 +97,7 @@ export function videoRepository(db: Kysely<Database>, tenantId: string): VideoRe
           transcript_lexemes: patch.publishedTracks && indexedTracks(patch.publishedTracks),
           draft_chapters: JSON.stringify(patch.draftChapters),
           published_chapters: JSON.stringify(patch.publishedChapters),
+          watch_pages: JSON.stringify(patch.watchPages),
           has_source: patch.hasSource,
           trashed_at: patch.trashedAt,
         })

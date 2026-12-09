@@ -26,6 +26,8 @@ export interface VideoRecord {
   /** Chapters per locale (MY-305), a WebVTT chapters track beside the transcript of that locale. */
   draftChapters?: Partial<Record<string, string>>;
   publishedChapters?: Partial<Record<string, string>>;
+  /** The selected watch page per locale (ADR 039 rule 6), an item id resolved on every read. */
+  watchPages?: Partial<Record<string, string>>;
   createdAt: Date;
   trashedAt: Date | null;
 }

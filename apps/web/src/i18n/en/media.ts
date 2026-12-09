@@ -2,7 +2,24 @@
 
 export const media = {
   'video.transcript': 'Transcript',
-  'admin.video.transcript.edit': 'Edit transcript',
+  'admin.video.transcript.edit': 'Transcript and watch page',
+  'admin.video.watchPage.title': 'Watch page',
+  'admin.video.watchPage.legend': 'On which page do search engines find this video?',
+  'admin.video.watchPage.hint':
+    'Only this page gets the video data for search engines. You can choose a published, public and indexable Video/audio article with this video on top.',
+  'admin.video.watchPage.none': 'No watch page',
+  'admin.video.watchPage.save': 'Save watch page',
+  'admin.video.watchPage.saved': 'Watch page saved.',
+  'admin.video.watchPage.refused':
+    'This page cannot be the watch page. Reload the screen and choose a page from the list.',
+  'admin.video.watchPage.stale':
+    'The chosen watch page no longer qualifies, so search engines get no video data. Choose another or none.',
+  'admin.video.watchPage.unavailable': 'Cannot be chosen',
+  'admin.video.watchPage.empty': 'This video is not on any published page yet.',
+  'admin.video.watchPage.reason.unpublished': 'not published in this language',
+  'admin.video.watchPage.reason.restricted': 'restricted',
+  'admin.video.watchPage.reason.noindex': 'hidden from search engines',
+  'admin.video.watchPage.reason.not-on-top': 'the video is not on top',
   'admin.video.transcript.text': 'Draft text',
   'admin.video.transcript.hint':
     'Use WebVTT, SRT or one line per start time, for example 00:03 Along the river.',

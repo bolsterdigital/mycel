@@ -4,7 +4,24 @@ import type { UiKey } from '../en.js';
 
 export const media: Partial<Record<UiKey, string>> = {
   'video.transcript': 'Transcript',
-  'admin.video.transcript.edit': 'Transcript bewerken',
+  'admin.video.transcript.edit': 'Transcript en kijkpagina',
+  'admin.video.watchPage.title': 'Kijkpagina',
+  'admin.video.watchPage.legend': 'Op welke pagina vinden zoekmachines deze video?',
+  'admin.video.watchPage.hint':
+    'Alleen deze pagina krijgt de videogegevens voor zoekmachines. Kiesbaar is een gepubliceerd, openbaar en vindbaar Video/audio-artikel met deze video bovenaan.',
+  'admin.video.watchPage.none': 'Geen kijkpagina',
+  'admin.video.watchPage.save': 'Kijkpagina opslaan',
+  'admin.video.watchPage.saved': 'Kijkpagina opgeslagen.',
+  'admin.video.watchPage.refused':
+    'Deze pagina kan niet de kijkpagina zijn. Laad het scherm opnieuw en kies een pagina uit de lijst.',
+  'admin.video.watchPage.stale':
+    'De gekozen kijkpagina is niet meer geschikt, dus zoekmachines krijgen geen videogegevens. Kies een andere of geen.',
+  'admin.video.watchPage.unavailable': 'Niet te kiezen',
+  'admin.video.watchPage.empty': 'Deze video staat nog op geen gepubliceerde pagina.',
+  'admin.video.watchPage.reason.unpublished': 'niet gepubliceerd in deze taal',
+  'admin.video.watchPage.reason.restricted': 'besloten',
+  'admin.video.watchPage.reason.noindex': 'verborgen voor zoekmachines',
+  'admin.video.watchPage.reason.not-on-top': 'de video staat er niet bovenaan',
   'admin.video.transcript.text': 'Concepttekst',
   'admin.video.transcript.hint':
     'WebVTT, SRT of één regel per begintijd, bijvoorbeeld 00:03 Langs de rivier.',

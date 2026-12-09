@@ -457,6 +457,7 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.audit.op.media.video.check': 'Videoverwerking gecontroleerd',
   'admin.audit.op.media.video.resume': 'Video-upload hervat',
   'admin.audit.op.media.video.delete': 'Video naar de prullenbak',
+  'admin.audit.op.media.watch_page.update': 'Kijkpagina van een video gekozen',
   'admin.audit.op.media.restore': 'Bestand hersteld',
   'admin.audit.op.media.bulk.delete': 'Bestanden naar de prullenbak',
   'admin.audit.op.media.delete': 'Bestand verwijderd',

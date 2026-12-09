@@ -151,6 +151,7 @@ import {
   listVideos,
   deleteVideo,
 } from './media/video-service.js';
+import { getWatchPage, updateWatchPage } from './media/watch-page.js';
 import { listAutomations, testAutomation, updateAutomation } from './mailing/automation.js';
 import {
   bulkDeleteMedia,
@@ -431,6 +432,8 @@ export const useCases = {
   publishTranscript,
   listVideos,
   deleteVideo,
+  getWatchPage,
+  updateWatchPage,
   getMedia,
   listMedia,
   updateMedia,
