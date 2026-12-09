@@ -2,6 +2,7 @@
 
 - **Status**: accepted
 - **Date**: 2026-11-23
+- **Amended**: 2026-12-09 by [ADR 040](040-podcast-audio-and-feeds.md#amendment-2026-12-09-watch-or-listen-in-one-player) (rule 4: the placement grant also yields the video's audio rendition, the listening mode of the player; its URL is checked again on every request, so withdrawal stops it at once rather than at expiry)
 - **Builds on**: [ADR 002](002-single-postgres-rls-tenancy.md) (site isolation and portability), [ADR 018](018-precise-editorial-operations.md) (publication, access and caching), [ADR 022](022-managed-extensions-and-site-integrations.md) (managed integrations) and [ADR 024](024-managed-integrations-and-external-ownership.md) (provider ownership and reconciliation)
 
 ## Context
