@@ -3,6 +3,7 @@
 - **Status**: accepted
 - **Date**: 2026-12-08
 - **Builds on**: [ADR 012](012-content-types-and-publishing.md), [ADR 018](018-precise-editorial-operations.md), [ADR 039](039-managed-video.md)
+- **Amended**: 2026-12-09, the rendition is also the listening mode of the article's player and the audio version the app plays (MY-310), see [Amendment](#amendment-2026-12-09-watch-or-listen-in-one-player).
 
 ## Context
 
@@ -27,5 +28,18 @@ A section can represent a programme. Podcast clients need a durable feed and dow
 - Keep the regular audio block and existing article feeds compatible. Podcast clients get files through the new publication check even if they saved the link before a change.
 - Public distribution tests need both XML validation and real HEAD and range requests, including after withdrawal. The Podcast Namespace is progressive metadata, with client support verified independently.
 - Archive migration and imported legacy GUIDs need an explicit cutover plan per section. This ADR introduces no redirects from existing feeds.
+
+## Amendment 2026-12-09: watch or listen in one player
+
+A recording of a programme usually exists as video and as audio. On the site the two played in separate players with separate positions, and the app assumed that an article's first `audio` block was the audio of its video. The owner chose one player with a mode, as in the app (MY-310, decision of 2026-11-28).
+
+1. **The audio version of a video is its rendition under rule 2, and nothing else.** It is in step with the picture by construction, because it is derived from the same retained source version; nobody declares that it is. An `audio` block in an article stays independent content: it is never read as the version of a video, and an article with a video and an audio block shows both as before. A podcast with its own intro or adverts is such a block, not a version.
+2. **Listening is granted where watching is.** The placement grant of ADR 039 rule 4 also yields the rendition, under the same check: the published document in the requested locale, its access decision and the site's delivery policy, in the same request. The rendition gets a same-site URL scoped to the placement (article, locale, block), served by the ranged byte path of rule 4, `private, no-store`, and only while the rendition of the current source version is ready. It is never addressable as an ordinary media file; a restricted placement grants neither mode.
+3. **The player offers the mode only when both exist.** In an article with the Video/audio profile (ADR 025) whose recording on top has a ready rendition, the player is a choice of two, watching and listening. Switching continues at the current moment; listening detaches the video source, so no further video segments are requested. Chapters, the read-along transcript and `?t=` address one timeline and work in both modes. Without JavaScript both stay playable: the video as now, the rendition as a native audio element behind the same deliberate play action. No choice appears for a video without a ready rendition, nor for audio alone (step 4 of MY-306).
+4. **The app gets the version from the playback route.** The grant answers with the rendition's URL and duration next to the video's, so a client never infers a version from the block tree.
+
+Rejected: an uploaded audio file the editor declares to be in step with the video (a second source for the same recording; the claim cannot be checked and silently breaks when the podcast cut differs), the first audio block as the version (the app's interim assumption; it pairs by position, not by origin), and hiding the picture while the video stream keeps playing (no saving in data or battery, which is the reason to listen on a phone).
+
+Consequences: the player change builds on the rendition (MY-306 step 2 A) and ranged delivery (step 2 B); the rendition record needs its source version, readiness and duration readable from the grant. The `Ook als podcast` audio blocks in existing demo content stay until an editor removes them.
 
 References: [Apple podcast RSS requirements](https://podcasters.apple.com/support/823-podcast-requirements), [Podcast Namespace](https://github.com/Podcastindex-org/podcast-namespace/blob/main/docs/1.0.md), [HTTP Semantics, range requests](https://www.rfc-editor.org/rfc/rfc9110.html#name-range-requests).
