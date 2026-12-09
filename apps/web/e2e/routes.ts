@@ -62,7 +62,7 @@ export const ADMIN_ROUTES: GateRoute[] = [
   { path: '/admin/probe/media/video', within: 'main' },
   {
     path: `/admin/probe/media/video?recording=${EXAMPLE_IDS.video}&language=nl`,
-    within: '#transcript',
+    within: 'main',
   },
   // The seed holds one pattern, so a card with its rename fold and delete confirmation is measured.
   { path: '/admin/probe/patterns', within: 'main', folds: true },

@@ -173,6 +173,7 @@ export interface VideoRepository {
         | 'publishedTracks'
         | 'draftChapters'
         | 'publishedChapters'
+        | 'watchPages'
       >
     >
   ): Promise<void>;

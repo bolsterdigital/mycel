@@ -451,6 +451,7 @@ export const admin = {
   'admin.audit.op.media.video.check': 'Video processing checked',
   'admin.audit.op.media.video.resume': 'Video upload resumed',
   'admin.audit.op.media.video.delete': 'Video moved to the trash',
+  'admin.audit.op.media.watch_page.update': 'Watch page of a video chosen',
   'admin.audit.op.media.restore': 'File restored',
   'admin.audit.op.media.bulk.delete': 'Files moved to the trash',
   'admin.audit.op.media.delete': 'File deleted',

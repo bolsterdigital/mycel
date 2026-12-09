@@ -805,6 +805,7 @@ export interface Database {
     published_tracks: ColumnType<Record<string, string>, string | undefined, string>;
     draft_chapters: ColumnType<Record<string, string>, string | undefined, string>;
     published_chapters: ColumnType<Record<string, string>, string | undefined, string>;
+    watch_pages: ColumnType<Record<string, string>, string | undefined, string>;
     duration_seconds: number | null;
     has_source: boolean;
     created_at: Timestamp;
