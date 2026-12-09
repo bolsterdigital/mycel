@@ -15,6 +15,7 @@ import { tenantId, withInvoker } from '../invoker';
 import { NARROW, layoutGate, setTextSize } from '../layout';
 import { login } from '../login';
 import { isA11y } from '../project';
+import { exerciseEpisodes } from '../published/episodes';
 import { exerciseReadMore } from '../published/read-more';
 
 async function measure(page: Page, label: string, within: string) {
@@ -89,7 +90,9 @@ export async function exerciseDossierPicker(page: Page) {
 
 /**
  * The box under the seeded member: the dossier's title as a link, and its lead. Then what follows
- * it under an article, "Read more" (MY-304), on a tenant of its own (`published/read-more.ts`).
+ * it under an article, "Read more" (MY-304), on a tenant of its own (`published/read-more.ts`),
+ * and above both under a Video/audio article, the previous and next episode (MY-306,
+ * `published/episodes.ts`).
  */
 export async function exerciseDossierBox(page: Page, request: APIRequestContext) {
   await page.goto('/probe/articles/e2e-dossier-lid');
@@ -106,4 +109,5 @@ export async function exerciseDossierBox(page: Page, request: APIRequestContext)
     'Part of the dossier'
   );
   await exerciseReadMore(page, request);
+  await exerciseEpisodes(page, request);
 }

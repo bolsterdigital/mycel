@@ -154,6 +154,7 @@ export const load: PageServerLoad = async ({
     prefooter: view.prefooter,
     dossiers: view.dossiers,
     readMore: view.readMore,
+    episodes: view.episodes,
     gate: view.gate,
     intro: withMoment(view.intro, url.search),
     corrections: view.corrections,

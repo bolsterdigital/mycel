@@ -46,6 +46,10 @@
 .section-page .page-hero img {
   object-fit: var(--frame-fit, cover);
 }
+/* The subscription links stand under the centred title and lead, so they centre with them. */
+.section-page .section-subscribe {
+  justify-content: center;
+}
 .section-page .archive-articles {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
 }

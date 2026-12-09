@@ -137,6 +137,7 @@ function memoryPublished(
         exclude,
         order,
         events,
+        beside,
         restricted,
       },
       offset,
@@ -185,6 +186,18 @@ function memoryPublished(
         const start = (r: PublishedCardRow) => starts.get(r.itemId)!;
         return rows
           .sort((a, b) => sign * start(a).localeCompare(start(b)) || byId(a, b))
+          .slice(offset, offset + limit);
+      }
+      if (beside) {
+        // The `newest` order's comparison; `newer` reads it in reverse from the position.
+        const at = beside.firstPublishedAt.getTime();
+        const newest = (a: PublishedCardRow, b: PublishedCardRow) =>
+          b.firstPublishedAt.getTime() - a.firstPublishedAt.getTime() || byId(a, b);
+        const self = { itemId: beside.itemId, firstPublishedAt: new Date(at) } as PublishedCardRow;
+        const sign = beside.side === 'older' ? 1 : -1;
+        return rows
+          .filter((r) => sign * newest(r, self) > 0)
+          .sort((a, b) => sign * newest(a, b))
           .slice(offset, offset + limit);
       }
       const sign = order === 'newest' ? -1 : 1;

@@ -87,6 +87,7 @@ import { sitePlacement } from './scripts/integrations.js';
 import { refuse } from '#lib/server/http/refuse.js';
 import { renderDossiers, type RenderDossiers } from './related/dossier-box.js';
 import { renderReadMore, type RenderReadMore } from './related/read-more.js';
+import { renderEpisodes, type RenderEpisodes } from './related/episodes.js';
 
 export interface PublicHead {
   /** The item's own address, or the editor's explicit canonical URL (`seo.canonical`). */
@@ -141,6 +142,8 @@ export interface PublicItem {
   dossiers: RenderDossiers | null;
   /** "Read more" under an article (MY-304), after the dossier boxes, or null. */
   readMore: RenderReadMore | null;
+  /** The previous and next episode under a Video/audio article (MY-306), or null. */
+  episodes: RenderEpisodes | null;
   /** The zone between the content and the footer, or null. */
   prefooter: PublicZone | null;
   /** Set when the body was left out for this request; the page shows it after the teaser. */
@@ -348,6 +351,7 @@ export async function loadPublicItem(
   const gate = item.gate ? gateOf(site, item, locale) : null;
   const dossiers = renderDossiers(item, locale, tenant.defaultLocale, timeZone);
   const readMore = await renderReadMore(item, source, locale, tenant.defaultLocale, timeZone);
+  const episodes = renderEpisodes(item, locale, tenant.defaultLocale);
   const page = {
     tenant,
     item,
@@ -360,6 +364,7 @@ export async function loadPublicItem(
     structured,
     dossiers,
     readMore,
+    episodes,
     prefooter,
     gate,
     restricted,
@@ -392,6 +397,7 @@ export async function loadPublicItem(
         brand,
         dossiers,
         readMore,
+        episodes,
         prefooter,
         gate,
         tracker,
