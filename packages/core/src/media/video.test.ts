@@ -447,4 +447,64 @@ describe('managed video', () => {
       'forbidden'
     );
   });
+
+  it('marks only the selected, eligible watch page in its locale in the published read (MY-306)', async () => {
+    const { invoker, admin, input } = await fixture();
+    const video = await invoker.run(useCases.createVideo, admin, input);
+    const document = (extra: Record<string, unknown> = {}) => ({
+      type: 'article' as const,
+      defaultLocale: 'en',
+      locales: ['en', 'nl'],
+      title: { en: 'Watch', nl: 'Kijk' },
+      presentation: { profile: 'media' as const },
+      blocks: [
+        { id: 'top', type: 'video' as const, version: 1 as const, props: { videoId: video.id } },
+      ],
+      ...extra,
+    });
+    const publish = async (slug: string) => {
+      const { item, revision } = await invoker.run(useCases.createItem, admin, {
+        slug,
+        document: document(),
+      });
+      for (const locale of ['en', 'nl'])
+        await invoker.run(useCases.publishItem, admin, {
+          itemId: item.id,
+          revisionId: revision.id,
+          locale,
+        });
+      return { id: item.id, revisionId: revision.id };
+    };
+    const watch = await publish('watch');
+    await publish('other');
+    const read = (slug: string, locale: string) =>
+      invoker.run(useCases.getPublished, admin, { type: 'article', slug, locale });
+    expect((await read('watch', 'en')).watchPage).toBeUndefined();
+    await invoker.run(useCases.updateWatchPage, admin, {
+      id: video.id,
+      locale: 'en',
+      itemId: watch.id,
+    });
+    const selected = await read('watch', 'en');
+    expect(selected.watchPage).toEqual({
+      videoId: video.id,
+      blockId: 'top',
+      uploadDate: expect.any(String),
+    });
+    // Another placement of the same video, and the same page in a locale it is not selected in.
+    expect((await read('other', 'en')).watchPage).toBeUndefined();
+    expect((await read('watch', 'nl')).watchPage).toBeUndefined();
+    // A later published revision that makes the page non-indexable withdraws it at once.
+    const { revision } = await invoker.run(useCases.updateItem, admin, {
+      itemId: watch.id,
+      baseRevisionId: watch.revisionId,
+      document: document({ seo: { noindex: true } }),
+    });
+    await invoker.run(useCases.publishItem, admin, {
+      itemId: watch.id,
+      revisionId: revision.id,
+      locale: 'en',
+    });
+    expect((await read('watch', 'en')).watchPage).toBeUndefined();
+  });
 });

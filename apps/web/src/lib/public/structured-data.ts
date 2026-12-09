@@ -3,6 +3,8 @@
 import type { PublishedItem, PublicPerson } from '@mycel/core';
 import { fromLocalInput } from './wall-clock.js';
 import { personPath } from './person-path.js';
+import { isoDuration } from '../blocks/recording.js';
+import type { RenderBlock } from '../blocks/model.js';
 
 export function jsonLd(value: unknown): string {
   return JSON.stringify(value)
@@ -76,12 +78,60 @@ export function eventData(item: PublishedItem, canonical: string, locale: string
   };
 }
 
+/**
+ * The recording of a watch page as schema.org `VideoObject` (ADR 039 rule 6 and its amendment,
+ * MY-306 step 3 D): only where core marked the item the selected, eligible watch page of the
+ * recording its header shows, and only for a recording a visitor can play here. Thumbnail and
+ * key moments come from what the page already publishes: the poster's public variant and this
+ * locale's published chapters, each a `Clip` that opens the page at its moment (`?t=`). No
+ * `contentUrl` until search delivery is on for the site (amendment point 6), and never a grant.
+ * Null everywhere else, so another placement of the same video describes no video.
+ */
+export function videoData(
+  item: PublishedItem,
+  recording: Extract<RenderBlock, { type: 'video' }> | undefined,
+  canonical: string,
+  locale: string,
+  absolute: (path: string) => string
+) {
+  const watch = item.watchPage;
+  const shown = recording?.id === watch?.blockId ? recording : undefined;
+  if (!watch || !shown?.play || !shown.poster || !shown.title) return null;
+  const at = (seconds: number) => {
+    const url = new URL(canonical);
+    url.searchParams.set('t', String(seconds));
+    return url.href;
+  };
+  return {
+    '@type': 'VideoObject',
+    name: shown.title,
+    ...(item.lead ? { description: item.lead } : {}),
+    thumbnailUrl: absolute(shown.poster.src),
+    uploadDate: watch.uploadDate,
+    ...(shown.duration ? { duration: isoDuration(shown.duration) } : {}),
+    inLanguage: locale,
+    ...(shown.chapters.length
+      ? {
+          hasPart: shown.chapters.map((chapter) => ({
+            '@type': 'Clip',
+            name: chapter.title,
+            startOffset: Math.floor(chapter.start),
+            endOffset: Math.ceil(chapter.end),
+            url: at(Math.floor(chapter.start)),
+          })),
+        }
+      : {}),
+  };
+}
+
 export function articleData(
   item: PublishedItem,
   canonical: string,
   locale: string,
   defaultLocale: string,
-  absolute: (path: string) => string
+  absolute: (path: string) => string,
+  /** The watch page's recording (`videoData`), the article's main video. */
+  video: ReturnType<typeof videoData> = null
 ) {
   if (item.type !== 'article') return null;
   // NewsArticle: free access follows the served revision's level, the section is its public
@@ -126,5 +176,6 @@ export function articleData(
         ? { url: absolute(personPath(person.slug, locale, defaultLocale)) }
         : {}),
     })),
+    ...(video ? { video } : {}),
   };
 }

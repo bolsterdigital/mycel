@@ -4,6 +4,8 @@
 // its body is listed as not choosable, with its reason. Each project works in its own language,
 // so the two never overwrite each other's choice for the shared recording. A plain form, so the
 // no-JS project proves it works without a script; the a11y project measures it at 320 and 200%.
+// Then the public side (step 3 D): the chosen page describes its recording to search as a
+// `VideoObject` under the NewsArticle, without a file address; the other placement describes none.
 import { randomUUID } from 'node:crypto';
 import { EXAMPLE_IDS, systemPrincipal, useCases } from '@mycel/core';
 import { expect, test, type Page } from '@playwright/test';
@@ -61,13 +63,31 @@ export async function exerciseWatchPage(page: Page) {
   await expect(section.getByRole('status')).toHaveText('Kijkpagina opgeslagen.');
   await page.goto(path);
   await expect(section.getByLabel(watch, { exact: true })).toBeChecked();
-  if (!isA11y()) return;
-  await page.setViewportSize(NARROW);
-  await setTextSize(page, '200%');
-  await layoutGate(page, 'watch page choice at 320 and 200%', '#watch-page');
-  await expectNoAxeViolations(page, { label: 'watch page choice at 320 and 200%' });
-  await page.screenshot({
-    path: test.info().outputPath('watch-page-320-200-nl.png'),
-    fullPage: true,
+  if (isA11y()) {
+    await page.setViewportSize(NARROW);
+    await setTextSize(page, '200%');
+    await layoutGate(page, 'watch page choice at 320 and 200%', '#watch-page');
+    await expectNoAxeViolations(page, { label: 'watch page choice at 320 and 200%' });
+    await page.screenshot({
+      path: test.info().outputPath('watch-page-320-200-nl.png'),
+      fullPage: true,
+    });
+  }
+
+  const prefix = `/probe/${language === 'nl' ? '' : `${language}/`}articles`;
+  const schema = async (slug: string) => {
+    await page.goto(`${prefix}/${slug}`);
+    return JSON.parse(await page.locator('script[type="application/ld+json"]').innerHTML());
+  };
+  const chosen = await schema(`watch-${tag}`);
+  expect(chosen).toMatchObject({
+    '@type': 'NewsArticle',
+    video: { '@type': 'VideoObject', inLanguage: language, uploadDate: expect.any(String) },
   });
+  expect(chosen.video.thumbnailUrl).toMatch(/^https?:\/\//);
+  expect(chosen.video).not.toHaveProperty('contentUrl');
+  expect(chosen.video).not.toHaveProperty('embedUrl');
+  for (const clip of chosen.video.hasPart ?? [])
+    expect(clip.url).toMatch(new RegExp(`/articles/watch-${tag}\\?t=\\d+$`));
+  expect(await schema(`body-${tag}`)).not.toHaveProperty('video');
 }

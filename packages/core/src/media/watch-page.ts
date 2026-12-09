@@ -6,25 +6,16 @@
 // table of its own, for one id per locale beside the transcripts and chapters the record already
 // keys by locale; and storing eligibility, which a later edit to the document would make stale.
 import { z } from 'zod';
-import { mediaRecording } from '../content/header/article-profile.js';
 import { statusOf } from '../content/lifecycle.js';
 import { ContentType } from '../content/model.js';
 import type { ItemRecord } from '../content/ports.js';
 import { projectDocument } from '../content/public.js';
-import { indexable } from '../content/published/feed.js';
+import { WatchPageReason, servedReason } from '../content/published/watch-page.js';
 import { UseCaseError, notFound } from '../errors.js';
 import { Locale } from '../i18n/locale.js';
 import type { TransactionContext } from '../ports.js';
 import { defineUseCase } from '../registry.js';
 import { MAX_PAGE_SIZE } from '../util/page-size.js';
-
-/**
- * Why a document cannot be the watch page in a locale, in the order the checks run: not
- * published there (or gone), not public, not indexable (`noindex` or canonical elsewhere), or
- * the video is not its recording on top (ADR 025: the media profile's first `video` block).
- */
-export const WatchPageReason = z.enum(['unpublished', 'restricted', 'noindex', 'not-on-top']);
-export type WatchPageReason = z.infer<typeof WatchPageReason>;
 
 const Id = z.string().guid();
 const Target = z.object({ id: Id, locale: Locale }).strict();
@@ -55,13 +46,10 @@ async function reasonFor(
     return 'unpublished';
   const revision = await ctx.content.revision(item.id, state.publishedRevisionId!);
   if (!revision) return 'unpublished';
-  const doc = revision.document;
-  if (doc.access.level !== 'public') return 'restricted';
-  if (!indexable(doc)) return 'noindex';
   // The recording the reader of this locale is served: a block without the locale's values is
   // not on the page, so it cannot be the one on top.
-  const served = { ...doc, blocks: projectDocument(doc, locale).blocks };
-  return mediaRecording(served)?.props.videoId === videoId ? null : 'not-on-top';
+  const doc = revision.document;
+  return servedReason({ ...doc, blocks: projectDocument(doc, locale).blocks }, videoId);
 }
 
 async function liveVideo(ctx: TransactionContext, id: string) {

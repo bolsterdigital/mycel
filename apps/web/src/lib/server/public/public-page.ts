@@ -73,7 +73,7 @@ import {
 } from '../../blocks/resolve.js';
 import type { ContentRoute } from './content-route.js';
 import { runtime } from '../runtime.js';
-import { articleData, eventData } from '../../public/structured-data.js';
+import { articleData, eventData, videoData } from '../../public/structured-data.js';
 import { sectionPath } from '../../public/section-path.js';
 import { personPath } from '../../public/person-path.js';
 import { ui } from '../../../i18n/index.js';
@@ -335,8 +335,11 @@ export async function loadPublicItem(
   // The JSON-LD `url` is the same canonical as the link and og:url, explicit or not: three
   // answers to "which address is this" must agree. Rejected: the item's own address here, which
   // would tell search one URL in the link and another in the structured data.
+  // The watch page's `VideoObject` hangs in the same hash as the rest (`digest` below), so a
+  // change of selection or of the recording changes the ETag of every page it is on or off.
+  const video = videoData(item, intro.recording, head.canonical, locale, url);
   const structured =
-    articleData(item, head.canonical, locale, tenant.defaultLocale, url) ??
+    articleData(item, head.canonical, locale, tenant.defaultLocale, url, video) ??
     eventData(item, head.canonical, locale);
   const prefooter =
     item.prefooter === false
