@@ -49,6 +49,7 @@ import { exerciseOwnGifts } from './lib/forms/own-gifts';
 import { exerciseMembership } from './lib/forms/membership';
 import { exerciseMollieConnection } from './lib/forms/mollie';
 import { exerciseFundraiser } from './lib/forms/fundraiser';
+import { exerciseFollowByMail } from './lib/mail/follow';
 import { exerciseWelcomeMails } from './lib/mail/welcome';
 import { exerciseLaunchChecklist } from './lib/launch/checklist';
 
@@ -880,6 +881,12 @@ test('a membership: prompt, join, sign-in link, read, cancel, and read through t
 test('welcome mails: set two steps, confirm switching on, send the test to me', async ({
   page,
 }, testInfo) => exerciseWelcomeMails(page, testInfo.project.name));
+
+// MY-318 PR 2: follow a section by mail: switch it on, sign up on the section page, confirm, one
+// announcement for a new article, nothing for its correction, the test to me.
+test('follow a section by mail: switch on, sign up, confirm, one announcement, no second', async ({
+  page,
+}, testInfo) => exerciseFollowByMail(page, testInfo.project.name));
 
 // MY-262 PR 2: the launch checklist: tick with a note, switch off and on, a colleague's save stands.
 test('the launch checklist: tick a step with a note, switch it off and on, keep a later save', async ({

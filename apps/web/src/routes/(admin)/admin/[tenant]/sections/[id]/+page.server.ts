@@ -1,11 +1,16 @@
 // The native form saves one section update on the timestamp it displayed. An error keeps that
 // timestamp and the submitted fields, so a failed save cannot overwrite a concurrent correction.
+// Below it, following by mail (MY-318) has forms of its own: `follow` names the signup form and
+// switches it through `mailing.follow.update`, `followTest` posts `mailing.follow.test`; both use
+// cases hold the authorization (`mailing:send`). Switching on asks once more, as a welcome series
+// does, because from then on every article first published here mails the list.
 import { can, MAX_SECTION_LINKS, slugFromTitle, useCases, type Section } from '@mycel/core';
 import { fail, redirect } from '@sveltejs/kit';
 import { placementFrom } from '#lib/admin/header-fields/placement-fields.js';
-import { fields, loaded, failureOf, text } from '#lib/server/admin/admin-actions.js';
+import { act, fields, loaded, failureOf, text } from '#lib/server/admin/admin-actions.js';
 import { requireTenantPrincipal } from '#lib/server/admin/admin.js';
 import { mediaChoices } from '#lib/server/content/content-blocks.js';
+import { FOLLOW_ISSUES, followPanel } from '#lib/server/mail/follow.js';
 import { contentLocale, localizedEdit } from '#lib/server/content/content-locale.js';
 import { refusalOf, refuse } from '#lib/server/http/refuse.js';
 import { runtime } from '#lib/server/runtime.js';
@@ -22,8 +27,10 @@ function subscriptionLinks(data: FormData, locale: string, previous: Section['li
   }).filter(({ url }) => url);
 }
 
+const followCopy = { conflict: 'admin.follow.refused.other', issues: FOLLOW_ISSUES } as const;
+
 export const load: PageServerLoad = async ({ parent, locals, params, url }) => {
-  const { tenant } = await parent();
+  const { tenant, locale } = await parent();
   const principal = locals.principal!;
   if (!can(principal, 'content:write')) refuse(403);
   const section =
@@ -40,11 +47,12 @@ export const load: PageServerLoad = async ({ parent, locals, params, url }) => {
       ? await mediaChoices(principal, section?.imageId ? [section.imageId] : [])
       : null,
     upload: can(principal, 'media:write'),
+    follow: section ? await followPanel(principal, tenant, section, locale) : null,
   };
 };
 
 export const actions: Actions = {
-  default: async ({ request, locals, url, params, cookies }) => {
+  save: async ({ request, locals, url, params, cookies }) => {
     const { principal, tenant } = await requireTenantPrincipal(locals, url, params.tenant);
     if (!can(principal, 'content:write')) refuse(403);
     const data = await request.formData();
@@ -105,5 +113,44 @@ export const actions: Actions = {
       });
     }
     redirect(303, `/admin/${tenant.slug}/sections/${id}?saved=1&locale=${locale}`);
+  },
+  follow: async ({ request, locals, url, params }) => {
+    const { principal, tenant } = await requireTenantPrincipal(locals, url, params.tenant);
+    const data = await request.formData();
+    const values = fields(data);
+    const enabled = data.get('enabled') === 'on';
+    const formId = text(data, 'formId');
+    if (!formId)
+      return fail(400, { action: 'follow', error: 'admin.follow.refused.noForm' as const, values });
+    try {
+      const { invoker } = runtime();
+      const { follows } = await invoker.run(useCases.listFollows, principal, {});
+      const current = follows.find((f) => f.sectionId === params.id);
+      if (enabled && !current?.enabled && data.get('confirmed') !== '1')
+        return { action: 'follow', confirm: true, values };
+      await invoker.run(useCases.updateFollow, principal, {
+        sectionId: params.id,
+        formId,
+        enabled,
+      });
+    } catch (e) {
+      const { status, body } = failureOf(refusalOf(e), 'follow', followCopy);
+      return fail(status, { ...body, values });
+    }
+    redirect(303, `/admin/${tenant.slug}/sections/${params.id}?followSaved=1#follow-by-mail`);
+  },
+  followTest: async (event) => {
+    const result = await act(event, 'followTest', followCopy, (principal, data) =>
+      runtime().invoker.run(useCases.testFollow, principal, {
+        sectionId: event.params.id,
+        itemId: text(data, 'itemId'),
+      })
+    );
+    if ('status' in result && result.status === 'queued')
+      redirect(
+        303,
+        `/admin/${event.params.tenant}/sections/${event.params.id}?followTested=1#follow-by-mail`
+      );
+    return result;
   },
 };

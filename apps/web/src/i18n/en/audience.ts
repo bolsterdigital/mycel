@@ -406,4 +406,41 @@ export const audience = {
   'admin.mailchimp.status.pending': 'Waiting for Mailchimp confirmation',
   'admin.mailchimp.status.transactional': 'Transactional only',
   'admin.mailchimp.status.archived': 'Archived',
+  'admin.follow.title': 'Follow by email',
+  'admin.follow.intro':
+    'Whoever signs up through the chosen signup form gets a short email for every new article in this section, with its title, image, lead and a link. The form shows on the section page while this is on.',
+  'admin.follow.form': 'Signup form',
+  'admin.follow.form.hint': 'Signup forms only; their list gets the emails.',
+  'admin.follow.form.none': 'Choose a form',
+  'admin.follow.noForms': 'There is no signup form yet. Create one under Forms first.',
+  'admin.follow.enabled': 'Email followers about a new article',
+  'admin.follow.enabled.hint':
+    'Only articles first published after switching this on. A correction, a later translation and restricted articles send nothing.',
+  'admin.follow.save': 'Save',
+  'admin.follow.turnOn': 'Turn on follow by email',
+  'admin.follow.confirm':
+    'From now on the list {list} gets an email for every article first published in this section. Turn it on?',
+  'admin.follow.saved': 'Follow by email saved.',
+  'admin.follow.followers.one': '{n} confirmed follower',
+  'admin.follow.followers.other': '{n} confirmed followers',
+  'admin.follow.state.on': 'On since',
+  'admin.follow.state.off': 'Off.',
+  'admin.follow.state.none': 'Not set up yet.',
+  'admin.follow.latest': 'Latest announcement',
+  'admin.follow.latest.view': 'View the email',
+  'admin.follow.skipped.no_recipients': 'not sent, the list had no confirmed members yet',
+  'admin.follow.skipped.monthly_limit': 'not sent, the monthly mail limit was reached',
+  'admin.follow.readOnly':
+    'Only people who may send mail can switch follow by email on or change it.',
+  'admin.follow.test': 'Test',
+  'admin.follow.test.intro':
+    'Sends the announcement of an article in this section to your own address now, with [Test] in the subject. Nobody else gets anything.',
+  'admin.follow.test.item': 'Article',
+  'admin.follow.test.send': 'Send test to me',
+  'admin.follow.tested': 'Test sent to your own address.',
+  'admin.follow.refused.other': 'That did not work. Reload the page and try again.',
+  'admin.follow.refused.noForm': 'Choose a signup form.',
+  'admin.follow.refused.notSignup': 'That form is not a signup form. Choose a signup form.',
+  'admin.follow.refused.notMailable':
+    'This article cannot be announced: it is not published as public content or it is in another section.',
 } as const;

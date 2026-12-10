@@ -414,4 +414,42 @@ export const audience: Partial<Record<UiKey, string>> = {
   'admin.mailchimp.status.pending': 'Wacht op Mailchimpbevestiging',
   'admin.mailchimp.status.transactional': 'Alleen transactioneel',
   'admin.mailchimp.status.archived': 'Gearchiveerd',
+  'admin.follow.title': 'Volgen per mail',
+  'admin.follow.intro':
+    'Wie zich via het gekozen aanmeldformulier aanmeldt, krijgt bij elk nieuw artikel in deze rubriek een korte mail met titel, beeld, inleiding en een link. Het formulier staat op de rubriekpagina zolang dit aan staat.',
+  'admin.follow.form': 'Aanmeldformulier',
+  'admin.follow.form.hint': 'Alleen aanmeldformulieren; hun lijst krijgt de mails.',
+  'admin.follow.form.none': 'Kies een formulier',
+  'admin.follow.noForms': 'Er is nog geen aanmeldformulier. Maak er eerst een bij Formulieren.',
+  'admin.follow.enabled': 'Volgers mailen bij een nieuw artikel',
+  'admin.follow.enabled.hint':
+    'Alleen artikelen die na het aanzetten voor het eerst verschijnen. Een correctie, een vertaling later en besloten artikelen sturen niets.',
+  'admin.follow.save': 'Opslaan',
+  'admin.follow.turnOn': 'Volgen per mail aanzetten',
+  'admin.follow.confirm':
+    'Vanaf nu krijgt de lijst {list} een mail bij elk artikel dat voor het eerst in deze rubriek verschijnt. Aanzetten?',
+  'admin.follow.saved': 'Volgen per mail opgeslagen.',
+  'admin.follow.followers.one': '{n} bevestigde volger',
+  'admin.follow.followers.other': '{n} bevestigde volgers',
+  'admin.follow.state.on': 'Aan sinds',
+  'admin.follow.state.off': 'Uit.',
+  'admin.follow.state.none': 'Nog niet ingesteld.',
+  'admin.follow.latest': 'Laatste aankondiging',
+  'admin.follow.latest.view': 'Bekijk de mail',
+  'admin.follow.skipped.no_recipients': 'niet verstuurd, de lijst had nog geen bevestigde leden',
+  'admin.follow.skipped.monthly_limit': 'niet verstuurd, de maandlimiet voor mail was bereikt',
+  'admin.follow.readOnly':
+    'Alleen wie mails mag versturen kan volgen per mail aanzetten of wijzigen.',
+  'admin.follow.test': 'Testen',
+  'admin.follow.test.intro':
+    'Stuurt de aankondiging van een artikel uit deze rubriek nu naar je eigen adres, met [Test] in het onderwerp. Verder krijgt niemand iets.',
+  'admin.follow.test.item': 'Artikel',
+  'admin.follow.test.send': 'Test naar mij sturen',
+  'admin.follow.tested': 'Test verstuurd naar je eigen adres.',
+  'admin.follow.refused.other': 'Dat lukte niet. Laad de pagina opnieuw en probeer het nog eens.',
+  'admin.follow.refused.noForm': 'Kies een aanmeldformulier.',
+  'admin.follow.refused.notSignup':
+    'Dat formulier is geen aanmeldformulier. Kies een aanmeldformulier.',
+  'admin.follow.refused.notMailable':
+    'Dit artikel kan niet worden aangekondigd: het is niet openbaar gepubliceerd of staat in een andere rubriek.',
 };

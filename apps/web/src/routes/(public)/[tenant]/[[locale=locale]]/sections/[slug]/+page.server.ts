@@ -1,21 +1,52 @@
 // An archive is the same public HTML for all visitors. Its locale and offset come from the URL.
+// A section that can be followed by mail (MY-318) shows its signup form, which posts here: the
+// shared public form post (`public/forms/form-submit.ts`), and a thank-you on the same page (`?followed`), all
+// `no-store` because the form carries a timing token. Rejected: a thank-you page of its own per
+// section, a second address that says what the form's own thank-you text already says.
+import { redirect } from '@sveltejs/kit';
 import { Slug } from '@mycel/core';
 import { localeOf } from '#lib/server/public/content-route.js';
+import { refusedPost, submitPublicForm, thanked } from '#lib/server/public/forms/form-submit.js';
 import { loadSectionPage, SECTION_PAGE_SIZE } from '#lib/server/public/section-page.js';
-import { requireSite } from '#lib/server/site.js';
+import { sectionPath } from '#lib/public/section-path.js';
+import { requireSite, sitePath, type Site } from '#lib/server/site.js';
 import { refuse } from '#lib/server/http/refuse.js';
-import { PUBLIC_CACHE } from '#lib/server/http/http-cache.js';
-import type { PageServerLoad } from './$types';
+import { NO_STORE, PUBLIC_CACHE } from '#lib/server/http/http-cache.js';
+import type { Actions, PageServerLoad } from './$types';
+
+function target(locals: App.Locals, params: { locale?: string; slug: string }) {
+  const site: Site = requireSite(locals);
+  const locale = localeOf(params.locale, site.tenant);
+  if (!locale || !Slug.safeParse(params.slug).success) refuse(404);
+  return { site, locale };
+}
 
 export const load: PageServerLoad = async ({ locals, params, url, setHeaders }) => {
-  const site = requireSite(locals);
-  const locale = localeOf(params.locale, site.tenant);
+  const { site, locale } = target(locals, params);
   const offsetText = url.searchParams.get('offset') ?? '0';
-  if (!locale || !Slug.safeParse(params.slug).success || !/^\d{1,7}$/.test(offsetText)) refuse(404);
+  if (!/^\d{1,7}$/.test(offsetText)) refuse(404);
   const offset = Number(offsetText);
   if (offset > 100_000 || offset % SECTION_PAGE_SIZE !== 0) refuse(404);
   const { view, etag } = await loadSectionPage(site, params.slug, locale, offset);
   locals.lang = locale;
-  setHeaders({ etag, 'cache-control': PUBLIC_CACHE });
-  return view;
+  setHeaders(etag ? { etag, 'cache-control': PUBLIC_CACHE } : { 'cache-control': NO_STORE });
+  return { ...view, followed: Boolean(view.follow) && url.searchParams.has('followed') };
+};
+
+export const actions: Actions = {
+  default: async ({ locals, params, request, getClientAddress }) => {
+    const { site, locale } = target(locals, params);
+    const data = await request.formData();
+    const here = sectionPath(params.slug, locale, site.tenant.defaultLocale);
+    const submitted = await submitPublicForm({
+      site,
+      locale,
+      data,
+      here,
+      clientAddress: getClientAddress(),
+    });
+    if ('failure' in submitted) return submitted.failure;
+    if (thanked(submitted.result)) redirect(303, `${sitePath(site, here)}?followed`);
+    return refusedPost(submitted, data, locale);
+  },
 };

@@ -1,8 +1,9 @@
 // Every content path of a site (brief #8c § 8): pages, the homepage, articles and the thank-you
 // page after a form post, with the locale prefix for a non-default locale. The grammar is
-// `parseContentPath` (lib/server/public/content-route.ts); this file only turns it into a response, and
-// runs the native form post of a page's form (ADR 009: works without JavaScript; validation
-// happens on the server, in the core use case). The tenant is `locals.site` (hooks.server.ts):
+// `parseContentPath` (lib/server/public/content-route.ts); this file only turns it into a
+// response, and runs the native form post of a page's form (`public/forms/form-submit.ts`; ADR 009: works
+// without JavaScript; validation happens on the server, in the core use case). The tenant is
+// `locals.site` (hooks.server.ts):
 // the hostname, or the dev path form; `params.tenant` is the slug the reroute hook put there and
 // is never read (ADR 014). `confirm`, `media` and `_theme` are routes of their own and win over
 // this one. A path that serves nothing may be an item's old address (`forwardOldAddress`).
@@ -13,15 +14,8 @@
 // `no-store`. A public item reads no cookie. A restricted item reads the reader cookie, varies
 // on it, and answers a request that carries one `private, no-store` (`itemCacheHeaders`).
 
-import { fail, isHttpError, redirect } from '@sveltejs/kit';
-import {
-  OVERVIEW_MAX_PAGE,
-  anonymousPrincipal,
-  contentPath,
-  translate,
-  useCases,
-} from '@mycel/core';
-import { currentContext } from '@mycel/observability';
+import { isHttpError, redirect } from '@sveltejs/kit';
+import { OVERVIEW_MAX_PAGE, contentPath } from '@mycel/core';
 import { ui } from '../../../../../i18n/index.js';
 import {
   donationPath,
@@ -31,15 +25,14 @@ import {
   thanksPath,
 } from '#lib/server/public/content-route.js';
 import { campaignThanksPath, shareLinks } from '#lib/server/public/campaigns/thanks.js';
-import { failureFor } from '#lib/server/public/form-post.js';
+import { refusedPost, submitPublicForm, thanked } from '#lib/server/public/forms/form-submit.js';
 import { NO_STORE, itemCacheHeaders } from '#lib/server/http/http-cache.js';
 import { forwardOldAddress } from '#lib/server/public/old-address.js';
 import { loadPublicItem } from '#lib/server/public/public-page.js';
 import { pageviewTag } from '#lib/server/public/scripts/analytics.js';
 import { pagePlacement } from '#lib/server/public/scripts/integrations.js';
 import { withMoment } from '#lib/blocks/recording.js';
-import { runtime } from '#lib/server/runtime.js';
-import { absoluteSiteUrl, requireSite, sitePath, siteTenant } from '#lib/server/site.js';
+import { absoluteSiteUrl, requireSite, sitePath } from '#lib/server/site.js';
 import type { Actions, PageServerLoad } from './$types';
 import { refuse } from '#lib/server/http/refuse.js';
 
@@ -170,77 +163,25 @@ export const load: PageServerLoad = async ({
   };
 };
 
-const text = (data: FormData, name: string): string => {
-  const v = data.get(name);
-  return typeof v === 'string' ? v : '';
-};
-
 export const actions: Actions = {
   default: async ({ params, request, locals, getClientAddress, cookies }) => {
-    const rt = runtime();
     const { site, route, locale } = target(locals, params);
     if (route.thanks) refuse(404);
     const { tenant } = site;
     const data = await request.formData();
-    const formId = text(data, 'formId');
-
-    // Field values are read by name from the definition; the core validates them. Unchecked
-    // checkboxes are absent from the post, which the core reads as "not given".
-    const values: Record<string, string | string[]> = {};
-    for (const [name, value] of data)
-      if (
-        typeof value === 'string' &&
-        !name.startsWith('_') &&
-        name !== 'formId' &&
-        name !== 'locale' &&
-        name !== 'website'
-      )
-        values[name] =
-          data.getAll(name).length > 1
-            ? data.getAll(name).filter((v): v is string => typeof v === 'string')
-            : value;
-
-    // Tenant from the site being visited, identity from the connection: nothing in the posted
-    // body can choose a tenant or raise capabilities (ADR 002 rule 3). The locale is the path's.
-    const visitor = anonymousPrincipal(
-      siteTenant(site),
-      ['forms:write'],
-      rt.signer.hashIp(getClientAddress())
-    );
     const here = contentPath(route, locale, tenant.defaultLocale);
-    let result;
-    try {
-      result = await rt.invoker.run(useCases.submitForm, visitor, {
-        formId,
-        formVersion: text(data, '_formVersion') || undefined,
-        values,
-        locale,
-        // Provenance in the site's canonical address (ADR 014 rule 6), not the request's.
-        pageUrl: await absoluteSiteUrl(site, here),
-        // Only a donation form reads it: where the provider sends the visitor back, in the
-        // page's locale, with the page to try again from (`donation/[token]`).
-        returnUrl: `${await absoluteSiteUrl(site, donationPath(locale, tenant.defaultLocale))}{token}?back=${encodeURIComponent(here)}`,
-        // An absent honeypot field is not an empty one: the core refuses a post without it.
-        spam: {
-          honeypot: data.has('website') ? text(data, 'website') : undefined,
-          startedToken: text(data, '_started'),
-          // Empty without JavaScript: the core then takes the stricter `unproven` route.
-          proof: text(data, '_proof') || undefined,
-        },
-      });
-    } catch (e) {
-      const failure = failureFor(e, locale, currentContext().requestId ?? '-');
-      if (failure.report === 'error') {
-        rt.errors.capture(e, { tags: { operation: 'form.submit' } });
-        rt.log.error('form.submit failed', { formId });
-      } else if (failure.report === 'info') rt.log.info('form.submit malformed', { formId });
-      return fail(failure.status, {
-        formId,
-        errors: [],
-        message: failure.message,
-        values,
-      });
-    }
+    const submitted = await submitPublicForm({
+      site,
+      locale,
+      data,
+      here,
+      clientAddress: getClientAddress(),
+      // Only a donation form reads it: where the provider sends the visitor back, in the
+      // page's locale, with the page to try again from (`donation/[token]`).
+      returnUrl: `${await absoluteSiteUrl(site, donationPath(locale, tenant.defaultLocale))}{token}?back=${encodeURIComponent(here)}`,
+    });
+    if ('failure' in submitted) return submitted.failure;
+    const { formId, result } = submitted;
 
     // A gift goes to its return page, which sends the visitor on to the provider's checkout
     // (`?pay=1`): CSP `form-action 'self'` refuses a form post that redirects to another origin,
@@ -254,39 +195,14 @@ export const actions: Actions = {
         )
       );
 
-    // A tripped honeypot and a recipient in cooldown get the same thank-you as a person, so a
-    // bot learns nothing, and nobody learns whether an address was just used. A campaign's form
-    // thanks on its landing page (ADR 038 rule 8), read from the page as the visitor saw it.
-    if (
-      result.status === 'accepted' ||
-      (result.status === 'rejected' &&
-        (result.reason === 'spam' || result.reason === 'recipient-limited'))
-    ) {
+    // A campaign's form thanks on its landing page (ADR 038 rule 8), read from the page as the
+    // visitor saw it.
+    if (thanked(result)) {
       const view = await loadPublicItem(site, route, locale, 1, cookies).catch(() => null);
       const campaign =
         view && campaignThanksPath(view.model, view.prefooter?.model.blocks ?? [], formId, here);
       redirect(303, sitePath(site, campaign ?? thanksPath(route, locale, tenant.defaultLocale)));
     }
-
-    if (result.status === 'invalid')
-      return fail(400, {
-        formId,
-        errors: result.errors.map((e) => ({
-          field: e.field,
-          message: translate(locale, e.message),
-        })),
-        message: null,
-        values,
-      });
-
-    return fail(
-      result.reason === 'unavailable' ? 503 : result.reason === 'rate-limited' ? 429 : 400,
-      {
-        formId,
-        errors: [],
-        message: translate(locale, result.message),
-        values,
-      }
-    );
+    return refusedPost(submitted, data, locale);
   },
 };
