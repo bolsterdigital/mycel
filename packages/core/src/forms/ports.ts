@@ -12,7 +12,16 @@ export interface FormRepository {
 }
 
 export interface SubmissionRepository {
-  list(formId: string): Promise<Submission[]>;
+  page(
+    filter: {
+      formId: string;
+      q?: string | undefined;
+      status?: 'confirmed' | 'unconfirmed' | undefined;
+      from?: string | undefined;
+      until?: string | undefined;
+    },
+    options: { after?: { createdAt: string; id: string } | undefined; limit: number }
+  ): Promise<{ rows: Submission[]; total: number }>;
   insert(submission: Submission): Promise<void>;
   findById(id: string): Promise<Submission | null>;
   findByFeedBusinessId(id: string): Promise<Submission | null>;

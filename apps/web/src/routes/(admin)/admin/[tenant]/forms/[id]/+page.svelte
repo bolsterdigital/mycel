@@ -39,6 +39,11 @@
       ><p>{refusalCopy(t, form)}</p></Notice
     >{:else if form && 'done' in form}<Notice tone="success"><p>{t('admin.forms.saved')}</p></Notice
     >{/if}
+  {#if data.submissionCount !== null}<p>
+      <a href="/admin/{data.tenant.slug}/forms/{definition.id}/submissions"
+        >{t('admin.forms.submissions')} ({data.submissionCount})</a
+      >
+    </p>{/if}
   <Definition
     form={definition}
     version={data.definition.version}
@@ -112,40 +117,6 @@
           {feed.id}: {feed.failure ??
             t(feed.matches ? 'admin.forms.matches' : 'admin.forms.noMatch')}
         </p>{/each}
-    </section>
-  {/if}
-  {#if allowed('supporters:read')}
-    <section>
-      <h2>{t('admin.forms.status')}</h2>
-      {#if !data.submissions.length}<p>{t('admin.forms.empty')}</p>{/if}
-      {#each data.submissions as submission}
-        <details>
-          <summary
-            ><time datetime={submission.createdAt}>{submission.createdAt}</time> · {submission.id}</summary
-          >
-          <p>{t(submission.confirmed ? 'admin.forms.confirmed' : 'admin.forms.unconfirmed')}</p>
-          {#each data.deliveries.find((d) => d.submissionId === submission.id)?.actions ?? [] as action}
-            <article>
-              <h3>{action.actionId}</h3>
-              <p>
-                {t(`admin.forms.${action.state}` as const)}{#if action.state !== 'expired'}
-                  · {t('admin.forms.attempts')}: {action.attempts}{/if}
-              </p>
-              {#if action.lastError}<p>{action.lastError}</p>{/if}
-              <p>{action.version}</p>
-              {#if allowed('mailing:send') && !['sent', 'abandoned', 'expired'].includes(action.state)}
-                <form method="post" action="?/replay">
-                  <input type="hidden" name="submissionId" value={submission.id} /><input
-                    type="hidden"
-                    name="eventId"
-                    value={action.eventId}
-                  /><Actions><Button>{t('admin.forms.replay')}</Button></Actions>
-                </form>
-              {/if}
-            </article>
-          {/each}
-        </details>
-      {/each}
     </section>
   {/if}
 </main>

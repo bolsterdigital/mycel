@@ -30,13 +30,38 @@ export function memoryForms(s: TenantStore): FormRepository {
 
 export function memorySubmissions(s: TenantStore): SubmissionRepository {
   return {
-    list: async (formId) =>
-      structuredClone(
-        [...s.submissions.values()]
-          .filter((s) => s.formId === formId)
-          .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
-          .slice(0, 100)
-      ),
+    async page({ formId, q, status, from, until }, { limit, after }) {
+      const matches = [...s.submissions.values()].filter((row) => {
+        if (
+          row.formId !== formId ||
+          (from && row.createdAt < new Date(from)) ||
+          (until && row.createdAt >= new Date(until))
+        )
+          return false;
+        if (
+          status &&
+          Boolean(row.confirmedAt || row.participationConfirmedAt) !== (status === 'confirmed')
+        )
+          return false;
+        const key =
+          row.evaluation?.definition.fields.find((f) => f.type === 'email')?.name ?? 'email';
+        return (
+          !q ||
+          String(row.values[key] ?? '')
+            .toLowerCase()
+            .startsWith(q.toLowerCase())
+        );
+      });
+      const rows = matches
+        .filter(
+          (row) =>
+            !after ||
+            row.createdAt < new Date(after.createdAt) ||
+            (row.createdAt.getTime() === Date.parse(after.createdAt) && row.id > after.id)
+        )
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || a.id.localeCompare(b.id));
+      return { rows: structuredClone(rows.slice(0, limit)), total: matches.length };
+    },
     insert: async (sub) => void s.submissions.set(sub.id, structuredClone(sub)),
     // A copy, like a row from Postgres: a caller mutating it changes nothing stored.
     findById: async (id) => structuredClone(s.submissions.get(id) ?? null),

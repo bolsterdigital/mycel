@@ -26,18 +26,11 @@ export const load: PageServerLoad = async ({ parent, locals, params }) => {
   const connections = can(p, 'connections:read')
     ? (await loaded(run().run(useCases.listConnections, p, {}))).connections
     : [];
-  const submissions = can(p, 'supporters:read')
-    ? (await loaded(run().run(useCases.listFormSubmissions, p, { formId: params.id }))).submissions
-    : [];
-  const deliveries = can(p, 'mailing:read')
-    ? await Promise.all(
-        submissions.map(async (s) => ({
-          submissionId: s.id,
-          ...(await loaded(run().run(useCases.getFormMailStatus, p, { submissionId: s.id }))),
-        }))
-      )
-    : [];
-  return { definition, mail, feeds, connections, submissions, deliveries };
+  const submissionCount = can(p, 'supporters:read')
+    ? (await loaded(run().run(useCases.listFormSubmissions, p, { formId: params.id, limit: 1 })))
+        .total
+    : null;
+  return { definition, mail, feeds, connections, submissionCount };
 };
 const done = () => ({ done: true });
 async function mailChange(p: Principal, data: FormData, formId: string) {
@@ -187,20 +180,5 @@ export const actions: Actions = {
         }))
       );
       return { preview: { mail, feeds: results } };
-    }),
-  replay: (event) =>
-    act(event, 'replay', copy, async (p, data) => {
-      // Bind replay to this form as well as the tenant, rather than accepting another form's id.
-      const { submissions } = await run().run(useCases.listFormSubmissions, p, {
-        formId: event.params.id,
-      });
-      const id = text(data, 'submissionId');
-      if (!submissions.some((s) => s.id === id)) return { done: false };
-      return {
-        replay: await run().run(useCases.replayFormMail, p, {
-          submissionId: id,
-          eventId: text(data, 'eventId'),
-        }),
-      };
     }),
 };

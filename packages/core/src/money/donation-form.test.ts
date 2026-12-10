@@ -164,9 +164,12 @@ describe('a donation form', () => {
         errors: [{ field: 'amount', message: 'forms.error.value' }],
       });
     expect((await payments()).donations).toEqual([]);
-    expect(await uow.run(admin, async (ctx) => (await ctx.submissions.list(form.id)).length)).toBe(
-      0
-    );
+    expect(
+      await uow.run(
+        admin,
+        async (ctx) => (await ctx.submissions.page({ formId: form.id }, { limit: 1 })).total
+      )
+    ).toBe(0);
   });
 
   it('refuses a gift below the payment minimum when the field allows it', async () => {
@@ -198,7 +201,7 @@ describe('a donation form', () => {
     expect(
       await none.uow.run(
         none.admin,
-        async (ctx) => (await ctx.submissions.list(none.form.id)).length
+        async (ctx) => (await ctx.submissions.page({ formId: none.form.id }, { limit: 1 })).total
       )
     ).toBe(0);
   });

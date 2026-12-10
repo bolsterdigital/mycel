@@ -856,6 +856,7 @@ export interface Database {
     result: string;
     request_id: string | null;
     subject_id: string | null;
+    exported_rows: number | null;
   };
   /** The erasure register (0019): permanent, the hash of the address, never the address. */
   supporter_lifecycles: {

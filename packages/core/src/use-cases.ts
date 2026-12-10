@@ -1,12 +1,11 @@
 import { getMailchimpCallback } from './connections/mailchimp/callback.js';
 import { inspectMailchimpAccount } from './connections/mailchimp/service.js';
+import { listForms, getFormForAuthoring, createForm, updateForm } from './forms/authoring.js';
 import {
-  listForms,
-  getFormForAuthoring,
-  createForm,
-  updateForm,
   listFormSubmissions,
-} from './forms/authoring.js';
+  getFormSubmission,
+  exportFormSubmissions,
+} from './forms/submissions.js';
 // Every use case in the system, in one list (ADR 009). Fronts call `buildRegistry()`; nothing
 // registers itself as an import side effect, so what is exposed is exactly what is listed here.
 
@@ -252,6 +251,8 @@ export const useCases = {
   createForm,
   updateForm,
   listFormSubmissions,
+  getFormSubmission,
+  exportFormSubmissions,
   getFormFeeds,
   updateFormFeeds,
   testFormFeed,

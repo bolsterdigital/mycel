@@ -205,6 +205,13 @@ async function auditEntry(
     result,
     requestId,
     subjectId: auditSubject(output),
+    ...(useCase.name === 'form.submission.export' &&
+    output &&
+    typeof output === 'object' &&
+    'rows' in output &&
+    typeof output.rows === 'number'
+      ? { exportedRows: output.rows }
+      : {}),
   };
 }
 
