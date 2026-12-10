@@ -13,10 +13,10 @@
     "apps/*"
   ],
   "scripts": {
-    "typecheck": "tsc -b packages/api packages/mcp packages/import-wordpress && tsc -p tsconfig.tests.json && npm run typecheck --workspace apps/web",
+    "typecheck": "tsc -b packages/api packages/mcp packages/import-wordpress packages/chart && tsc -p tsconfig.tests.json && tsc -p packages/chart/tsconfig.test.json && npm run typecheck --workspace apps/web",
     "test": "vitest run",
     "test:collect": "node scripts/test-collect.mjs",
-    "build": "tsc -b packages/api packages/mcp packages/import-wordpress && npm run build --workspace apps/web",
+    "build": "tsc -b packages/api packages/mcp packages/import-wordpress packages/chart && npm run build --workspace apps/web",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint:deps": "node scripts/gates/check-dependency-rules.mjs && node --test scripts/gates/check-dependency-rules.test.mjs",

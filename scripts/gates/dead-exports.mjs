@@ -34,12 +34,20 @@ import { ROOT as root, isTest, readAll, readJson, walk, workspaces } from '../li
 
 export const BASELINE = 'scripts/gates/dead-exports.baseline.json';
 
+/**
+ * A copy of another project's source, changed only by copying it again (packages/chart/README.md):
+ * its exports are that project's interface, and pruning one would break the next straight copy.
+ * What the copy offers and Mycel does not use stays; the English entry beside it is checked.
+ */
+const VENDORED = /^packages\/chart\/src\/datavis\//;
+
 /** Whether `path` is a file whose exports are checked. */
 export const checked = (path) =>
   path.endsWith('.ts') &&
   !isTest(path) &&
   !path.endsWith('.d.ts') &&
   !path.includes('/fixtures/') &&
+  !VENDORED.test(path) &&
   (/^packages\/[^/]+\/src\//.test(path) || path.startsWith('apps/web/src/lib/'));
 
 /** Every source file that can use or export something, as `{ path: text }`. */

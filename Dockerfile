@@ -15,6 +15,7 @@ FROM node:${NODE_VERSION}-bookworm-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY packages/core/package.json packages/core/
+COPY packages/chart/package.json packages/chart/
 COPY packages/db/package.json packages/db/
 COPY packages/api/package.json packages/api/
 COPY packages/mail-tem/package.json packages/mail-tem/
@@ -43,6 +44,7 @@ ENV NODE_ENV=production \
 WORKDIR /app
 COPY --from=build /app/package.json /app/package-lock.json ./
 COPY --from=build /app/packages/core/package.json packages/core/
+COPY --from=build /app/packages/chart/package.json packages/chart/
 COPY --from=build /app/packages/db/package.json packages/db/
 COPY --from=build /app/packages/api/package.json packages/api/
 COPY --from=build /app/packages/mail-tem/package.json packages/mail-tem/
@@ -61,6 +63,7 @@ COPY --from=build /app/apps/web/package.json apps/web/
 RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
 
 COPY --from=build /app/packages/core/dist packages/core/dist
+COPY --from=build /app/packages/chart/dist packages/chart/dist
 COPY --from=build /app/packages/db/dist packages/db/dist
 COPY --from=build /app/packages/db/migrations packages/db/migrations
 COPY --from=build /app/packages/api/dist packages/api/dist

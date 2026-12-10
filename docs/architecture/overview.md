@@ -36,20 +36,22 @@ Short map; the reasoning is in [`../adr/`](../adr/).
 
    beside        packages/observability: logs, request context, error
                  reporting, metrics; imported by the fronts, never by core
+
+   below         packages/chart: pure chart rules, SVG
 ```
 
 **Rules of the picture** (enforced by `npm run lint:deps`):
 
-- Arrows point down only. `core` imports nothing from the other workspaces and no I/O library.
-- Fronts call use cases from `core`'s registry. They do not call adapters directly; they receive adapter instances through composition in `packages/api/src/runtime/compose.ts` (and the equivalent in `apps/web`).
+- Arrows point down only. `core` imports nothing from the other workspaces and no I/O library, except `@mycel/chart/check` (ADR 001).
+- Fronts call use cases from `core`'s registry. They do not call adapters directly; they receive adapter instances through composition in `packages/api/src/runtime/compose.ts` (and its equivalent in `apps/web`).
 - Adapters implement ports from `core`. They do not import each other.
-- `packages/observability` (logs, request context, error reporting, metrics) imports only `core`; the fronts import it, `core` never does. Core code logs through `ctx.log` (the `Logger` port) and scrubs error text it stores with `scrubText` (`core/util/scrub.ts`), which the package reuses.
+- `packages/observability` imports only `core`, and only the fronts import it. Core code logs through `ctx.log` (the `Logger` port) and scrubs error text it stores with `scrubText` (`core/util/scrub.ts`), which the package reuses.
 
-**Accepted extension direction, not current implementation** ([ADRs 022 to 024](extensibility.md)). A trusted operator-installed extension will declare its core/schema compatibility, owner, capabilities, render and admin contracts, locale, preview, export, fallback and migrations. Activation and browser asset loading can be scoped to a site or page, but do not isolate code executing in the host process. Core remains framework-free and exposes typed ports; untrusted backend execution stays across an authenticated external service boundary. Site-only tenants may keep an external CRM, mail platform or subscription owner through registered connections. The composition root, block registry, theme and outbox do not implement a general extension loader. Forms, webhook/Mailchimp connections and [integrations](../reference/integrations.md) use typed ports and tenant-scoped registries.
+**Accepted extension direction, not current implementation** ([ADRs 022 to 024](extensibility.md)). A trusted operator-installed extension will declare its core/schema compatibility, owner, capabilities, render and admin contracts, locale, preview, export, fallback and migrations. Activation and asset loading may be scoped to a site or page but do not isolate code in the host process. Core remains framework-free and exposes typed ports; untrusted backend execution stays across an authenticated external service boundary. Site-only tenants may keep an external CRM, mail platform or subscription owner through registered connections. The composition root, block registry, theme and outbox do not implement a general extension loader. Forms, webhook/Mailchimp connections and [integrations](../reference/integrations.md) use typed ports and tenant-scoped registries.
 
 **Running it** (PR #28). One image, several entrypoints (`Dockerfile`, `docker/entrypoint.sh`); `compose.yml` runs them on one box with Postgres and Caddy, each process with only the database login ADR 011 gives it (`docs/self-hosting.md`). The `mycel` CLI (`packages/api/src/runtime/cli.ts`) is the self-hoster's front: platform functions on the owner connection, and `setup`, which creates a tenant there and then invites and adds hostnames through the registry like any front. A tag `vX.Y.Z` publishes that image to GHCR (`.github/workflows/release.yml`, cut with `npm run release`); what an upgrade may rely on is `docs/upgrading.md` (PR #29).
 
-**One registry, many fronts.** Every use case registers with a name, an input schema, an output schema and a required capability. `packages/api` turns the registry into HTTP routes plus an OpenAPI document; `packages/mcp` turns it into MCP tools and resources; `apps/web` calls it in `+page.server.ts` actions. Adding a use case touches `core` once.
+**One registry, many fronts.** Every use case registers with a name, an input schema, an output schema and a required capability. `packages/api` turns the registry into HTTP routes plus an OpenAPI document; `packages/mcp` turns it into MCP tools and resources; `apps/web` calls it in `+page.server.ts` actions. A new use case touches `core` once.
 
 **Adding a use case** takes three steps, and the rest follows:
 
