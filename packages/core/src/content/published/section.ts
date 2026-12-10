@@ -1,6 +1,10 @@
 // The archive uses the published card query so the site, API and MCP share the same locale and
 // teaser rules. Rejected: filtering editorial list rows, which can reflect an unpublished draft.
+// It names the section's signup form while following by mail is on (MY-318), so every front
+// offers the same way to follow; rejected: a front reading the follow itself, which would need
+// `supporters:read` for a public page.
 import { z } from 'zod';
+import { entitled } from '../../entitlements/guards.js';
 import { notFound } from '../../errors.js';
 import { Locale, pickAny } from '../../i18n/locale.js';
 import { defineUseCase } from '../../registry.js';
@@ -8,13 +12,14 @@ import { MAX_PAGE_SIZE } from '../../util/page-size.js';
 import { Section, SectionLinkKind, Slug } from '../model.js';
 import { cardEntry, OverviewEntry } from './overview.js';
 import { cardRecordings } from './recording.js';
+import '../../mailing/ports.js';
 
 export const getPublicSection = defineUseCase({
   name: 'content.public_section.get',
   kind: 'query',
   requires: 'content:read',
   description:
-    'Read a section and its newest published article cards, including teasers, in one locale.',
+    'Read a section and its newest published article cards, including teasers, in one locale, and the signup form to follow it by mail while that is on.',
   input: z.object({
     slug: Slug,
     locale: Locale,
@@ -32,6 +37,8 @@ export const getPublicSection = defineUseCase({
           label: z.string().nullable(),
         })
       ),
+      /** The signup form whose list hears of new articles here; null while following is off. */
+      follow: z.object({ formId: z.string().guid() }).nullable(),
     }),
     locale: Locale,
     articles: z.array(OverviewEntry),
@@ -51,6 +58,9 @@ export const getPublicSection = defineUseCase({
     const page = rows.slice(0, limit);
     const images = (await ctx.siteSettings.images()).value;
     const { timeZone } = (await ctx.siteSettings.general()).value;
+    const follow = entitled(ctx.principal, 'mailing.enabled')
+      ? await ctx.mailFollows.get(section.id)
+      : null;
     const recordings = await cardRecordings(
       ctx,
       page.map((row) => row.document)
@@ -67,6 +77,7 @@ export const getPublicSection = defineUseCase({
           url,
           label: kind === 'other' && label ? (pickAny(label, locale) ?? null) : null,
         })),
+        follow: follow?.enabled ? { formId: follow.formId } : null,
       },
       locale,
       articles: page.map((row) => cardEntry(row, false, locale, images, timeZone, recordings)),

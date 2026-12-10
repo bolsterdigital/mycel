@@ -1,7 +1,10 @@
 <!-- A section is a public archive with ordinary links. Rejected: an embedded subscribe widget
-     that adds third-party requests and needs JavaScript just to show a link. -->
+     that adds third-party requests and needs JavaScript just to show a link. Following by mail
+     (MY-318) is the section's own signup form below the links, a native form like any other;
+     after a post the form's own thank-you takes its place. -->
 <script lang="ts">
   import ArticleCard from '#lib/blocks/ArticleCard.svelte';
+  import Blocks from '#lib/blocks/Blocks.svelte';
   import Picture from '#lib/blocks/Picture.svelte';
   import Credit from '#lib/blocks/Credit.svelte';
   import { IMAGE_SIZES } from '#lib/blocks/sizes.js';
@@ -9,9 +12,12 @@
   import { ui } from '../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
 
-  let { data }: PageProps = $props();
+  let { data, form }: PageProps = $props();
   const t = $derived(ui(data.locale));
   const description = $derived(data.section.description ?? data.section.title);
+  const followForm = $derived(
+    data.follow?.blocks[0]?.type === 'form' ? data.follow.blocks[0].form : null
+  );
 </script>
 
 <svelte:head>
@@ -72,6 +78,16 @@
         </a>
       {/each}
     </nav>
+  {/if}
+  {#if data.follow}
+    <section class="section-follow" aria-labelledby="follow-by-mail-title">
+      <h2 id="follow-by-mail-title">{t('public.sections.follow')}</h2>
+      {#if data.followed}
+        <p role="status">{followForm?.thankYou || t('public.sections.followed')}</p>
+      {:else}
+        <Blocks model={data.follow} formState={form ?? null} />
+      {/if}
+    </section>
   {/if}
   {#if data.articles.length}
     <section class="layout-wide" aria-labelledby="latest-episodes">

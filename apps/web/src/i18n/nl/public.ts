@@ -10,6 +10,9 @@ export const publicSite: Partial<Record<UiKey, string>> = {
   'public.sections.latest': 'Laatste afleveringen',
   'public.sections.empty': 'Nog geen artikelen.',
   'public.sections.subscribe': 'Abonneren',
+  'public.sections.follow': 'Volg per mail',
+  'public.sections.followed':
+    'Bedankt. Bevestig je aanmelding met de link in de mail die we je net stuurden.',
   'public.sections.kind.apple-podcasts': 'Apple Podcasts',
   'public.sections.kind.spotify': 'Spotify',
   'public.sections.kind.youtube': 'YouTube',

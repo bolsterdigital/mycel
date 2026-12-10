@@ -106,6 +106,8 @@ export interface FormDef {
   name: L;
   /** A membership form: the key of the paid tier it sells. */
   tier?: string;
+  /** The list a signup form subscribes to; `news`, as a new form has it, when absent. */
+  list?: string;
   /**
    * The fields as the definition wants them, from the fields the form has now. It must return
    * its input unchanged once applied (add what is missing, by name), because it also runs on a
@@ -187,6 +189,11 @@ export interface SiteDefinition {
   supporters?: SupporterDef[];
   /** Item keys sent once as a newsletter to the confirmed subscribers of their list. */
   editions?: string[];
+  /**
+   * Sections followed by mail (MY-318): the key of the section and of its signup form. Switched
+   * on at the end of the run, after the items, so the site's own articles announce nothing.
+   */
+  follows?: { section: string; form: string }[];
 }
 
 export interface SeededItem {
@@ -316,6 +323,7 @@ export async function seedSite(
     });
   }
   await seedNavigation(run);
+  await seedFollows(run);
   if (activity) await seedActivity(run, activity);
 
   const byKey = new Map([...kept, ...seeded].map((s) => [s.key, s]));
@@ -572,11 +580,13 @@ async function seedForms(run: Run) {
     const { form, version } = await invoker.run(useCases.getFormForAuthoring, principal, { id });
     const fields = def.fields ? def.fields(form.fields) : form.fields;
     const kept = form.name && nameIn(run, form.name) === nameIn(run, def.name);
-    if (kept && JSON.stringify(fields) === JSON.stringify(form.fields)) continue;
+    const list = def.list ?? form.list;
+    if (kept && list === form.list && JSON.stringify(fields) === JSON.stringify(form.fields))
+      continue;
     await named(`form ${def.key}`, () =>
       invoker.run(useCases.updateForm, principal, {
         baseVersion: version,
-        value: { ...form, name: def.name, fields },
+        value: { ...form, name: def.name, list, fields },
       })
     );
     if (kept) (run.created['form fields'] ??= []).push(def.key);
@@ -601,6 +611,25 @@ async function seedForms(run: Run) {
     })
   );
   (run.created['form mail'] ??= []).push(...missing.map((d) => d.key));
+}
+
+/** A section without a follow gets the definition's, switched on; an existing one stays. */
+async function seedFollows(run: Run) {
+  const { invoker, principal, refs } = run;
+  if (!run.site.follows?.length) return;
+  const { follows } = await invoker.run(useCases.listFollows, principal, {});
+  for (const def of run.site.follows) {
+    const sectionId = refs.section(def.section);
+    if (follows.some((f) => f.sectionId === sectionId)) continue;
+    await named(`follow ${def.section}`, () =>
+      invoker.run(useCases.updateFollow, principal, {
+        sectionId,
+        formId: refs.form(def.form),
+        enabled: true,
+      })
+    );
+    (run.created['follow'] ??= []).push(def.section);
+  }
 }
 
 interface Fresh {

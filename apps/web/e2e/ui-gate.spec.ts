@@ -124,7 +124,7 @@ test.describe('ui-gate', () => {
           .where('email', '=', email)
           .execute()
       );
-      const save = page.getByRole('main').locator('button[type=submit]');
+      const save = page.locator('main form[action="?/save"] button[type=submit]');
       await login(page, `${base}/new?locale=${language}`, email, { 'accept-language': locale });
       await expect(page.locator('html')).toHaveAttribute('lang', language);
       await page.locator('#section-title').fill(title);

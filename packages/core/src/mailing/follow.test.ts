@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_ACCESS, type TenantAccess } from '../entitlements/model.js';
 import { Invoker } from '../invoke.js';
 import type { Subscriber } from '../ports.js';
-import { systemPrincipal } from '../principal.js';
+import { anonymousPrincipal, systemPrincipal } from '../principal.js';
 import { ingest, supporterIngestSubscriber } from '../supporters/service.js';
 import { SupporterEvent } from '../supporters/events.js';
 import {
@@ -352,5 +352,20 @@ describe('mailing.follow', () => {
       ),
       'forbidden'
     );
+  });
+  it('names the signup form on the public section only while following is on', async () => {
+    const visitor = anonymousPrincipal(TENANT, ['content:read']);
+    const shown = async () =>
+      (
+        await invoker.run(useCases.getPublicSection, visitor, {
+          slug: 'de-revolte',
+          locale: 'nl',
+        })
+      ).section.follow;
+    expect(await shown()).toBeNull();
+    await follow();
+    expect(await shown()).toEqual({ formId: FORM });
+    await follow(false);
+    expect(await shown()).toBeNull();
   });
 });

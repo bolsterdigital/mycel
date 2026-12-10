@@ -1,8 +1,16 @@
 // The registry projects the archive. This adapter resolves images, site URLs and validators;
 // rejected: reading editorial revisions or projecting teasers again in the web application.
+// While the section can be followed by mail (MY-318) its signup form renders as an ordinary form
+// block, so the page has a fresh timing token per visit and no ETag, like an item with a form
+// (public-page.ts).
 import { createHash } from 'node:crypto';
 import { anonymousPrincipal, contentPath, useCases, type ImagePlacement } from '@mycel/core';
-import { resolveIntro, runtimeSource, overviewWhen } from '../../blocks/resolve.js';
+import {
+  resolveDocument,
+  resolveIntro,
+  runtimeSource,
+  overviewWhen,
+} from '../../blocks/resolve.js';
 import { cardRecording } from '../../blocks/recording.js';
 import { languageLinks } from '../../public/language-links.js';
 import { sectionPath } from '../../public/section-path.js';
@@ -10,6 +18,7 @@ import { refusalOf, refuse } from '../http/refuse.js';
 import { runtime } from '../runtime.js';
 import { sitePath, siteTenant, siteUrls, type Site } from '../site.js';
 import { feedLinks } from './text/feed.js';
+import { hasForm } from './has-form.js';
 import { ogLocales } from './share-locale.js';
 import { cardPlaceholder } from './chrome.js';
 import { siteBrand, siteChrome, siteNavigation, siteTheme } from './theme.js';
@@ -19,7 +28,7 @@ export const SECTION_PAGE_SIZE = 9;
 export async function loadSectionPage(site: Site, slug: string, locale: string, offset: number) {
   const { invoker, uow } = runtime();
   const { defaultLocale, locales, name } = site.tenant;
-  const reader = anonymousPrincipal(siteTenant(site), ['content:read', 'media:read']);
+  const reader = anonymousPrincipal(siteTenant(site), ['content:read', 'forms:read', 'media:read']);
   const result = await invoker
     .run(useCases.getPublicSection, reader, { slug, locale, offset, limit: SECTION_PAGE_SIZE })
     .catch((error: unknown) => {
@@ -64,6 +73,24 @@ export async function loadSectionPage(site: Site, slug: string, locale: string, 
       siteNavigation(site, locale),
       siteBrand(site),
     ]);
+  const follow = section.follow
+    ? await resolveDocument(
+        source,
+        {
+          locale,
+          title: section.title,
+          blocks: [
+            {
+              id: 'follow-by-mail',
+              type: 'form',
+              version: 1,
+              props: { formId: section.follow.formId, variant: 'card', width: 'content' },
+            },
+          ],
+        },
+        { base, fallbackLocale: defaultLocale, timeZone }
+      )
+    : null;
   const path = (lang: string) => sectionPath(slug, lang, defaultLocale);
   const pageHref = (start: number) =>
     `${sitePath(site, path(locale))}${start ? `?offset=${start}` : ''}`;
@@ -78,6 +105,7 @@ export async function loadSectionPage(site: Site, slug: string, locale: string, 
     locale,
     cover,
     articles,
+    follow: follow && hasForm(follow) ? follow : null,
     placeholder,
     base,
     head: {
@@ -94,6 +122,7 @@ export async function loadSectionPage(site: Site, slug: string, locale: string, 
     previous: offset ? pageHref(offset - SECTION_PAGE_SIZE) : null,
     next: result.nextOffset === null ? null : pageHref(result.nextOffset),
   };
+  if (view.follow) return { view, etag: null };
   const digest = createHash('sha256')
     .update(
       JSON.stringify({ view, theme: theme.hash, chrome, navigation, brand, access: site.access })
