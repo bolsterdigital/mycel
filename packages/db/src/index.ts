@@ -90,6 +90,7 @@ import {
 import {
   mailAutomationsRepository,
   mailEditionsRepository,
+  mailFollowsRepository,
   mailSendsRepository,
 } from './mailing.js';
 import { rateLimiter } from './operations/rate-limit.js';
@@ -336,6 +337,7 @@ export function createUnitOfWork(db: Kysely<Database>, deps: UnitOfWorkDeps): Un
           mailSends: mailSendsRepository(trx, tenantId),
           mailEditions: mailEditionsRepository(trx, tenantId),
           mailAutomations: mailAutomationsRepository(trx, tenantId),
+          mailFollows: mailFollowsRepository(trx, tenantId),
           operators: operatorRepository(trx),
           members: membershipRepository(trx, tenantId),
           attentionReads: attentionReadsRepository(trx),

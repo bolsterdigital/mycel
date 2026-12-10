@@ -138,3 +138,23 @@ The first automation of ADR 010 rule 10 (MY-258, `packages/core/src/mailing/auto
 **Test.** `mailing.automation.test` publishes one `mailing.automation.test_requested` per step whose item can be mailed; the subscriber `mailing.automation.test` renders it when it is sent, in the site's default locale where the item has it, and sends it on the `transactional` stream to the operator who asked, with the footer link to the plain unsubscribe page, as a newsletter test does. It starts no run and works on a series that is off.
 
 An erasure deletes the erased supporter's runs and the intents of their due events (`applyErasures`). The series and its steps travel in a tenant export; runs do not.
+
+## Follow a section
+
+The second automation of ADR 010 rule 10 (MY-318, `packages/core/src/mailing/follow.ts`, migration 0097): a section names a signup form, and the confirmed members of that form's list hear of each new article in the section.
+
+| Use case                | Needs             | Does                                                                                                                           |
+| ----------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `mailing.follow.list`   | `supporters:read` | per followed section: form, list, on or off and since when, confirmed followers, the latest announcement or skip; no addresses |
+| `mailing.follow.update` | `mailing:send`    | names the signup form of a section and switches announcements on or off; refuses an unknown section and any other form kind    |
+| `mailing.follow.test`   | `mailing:send`    | the announcement of one published article to the operator's own address, `[Test]` in the subject; records nothing              |
+
+**Trigger.** Every route that publishes (the use cases, the `content.publish` job, a bulk run) publishes `content.item.first_published` (item id, locale, `firstPublishedAt`) when a locale gets its first publication. The outbox subscriber `mailing.follow` locks the article, reads the section of that locale's published revision and its follow, and announces when the follow is on, the first publication is strictly after `enabled_since`, the form is still a signup form and at least one published locale of the article is public and in that section.
+
+**Once.** `mail_follow_announcements` has one row per article: the subscriber inserts it before it stores the edition, in the same transaction, so a correction, a republication, a translation published later and a trigger handled twice send nothing. Switching off and on again sets `enabled_since` anew: nothing published while it was off is announced. An import that keeps an older `firstPublishedAt` (#530) is never announced.
+
+**The mail.** Per public published locale in the section: the article's hero image, title and lead, then a panel "Nieuw in {section}" with one button to the article ("Bekijk de aflevering" for the media profile, else "Lees het artikel"); subject `{section}: {title}`. It is stored as an edition (`storeEdition`, the same function `mailing.edition.send` uses) and delivered by `mailing.edition.deliver`: throughput, each recipient's unsubscribe link and RFC 8058 headers, locale choice, `mail.reconcile` and erasure are the newsletter's. The article's list of editions shows it.
+
+**Skips.** An empty list records `no_recipients`, a send past `mail.monthly_max` records `monthly_limit`; neither stores an edition, and neither is tried again. `mailing.follow.list` shows the latest.
+
+Both tables hold no person and travel in a tenant export, the announcements too, so an imported site does not announce an article twice.

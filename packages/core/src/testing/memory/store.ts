@@ -34,6 +34,8 @@ import type {
   MailAutomation,
   MailAutomationRun,
   MailEdition,
+  MailFollow,
+  MailFollowAnnouncement,
   MailSend,
 } from '../../mailing/ports.js';
 import type { NewMedia } from '../../media/model.js';
@@ -138,6 +140,10 @@ export interface TenantStore {
   mailAutomations: Map<string, MailAutomation>;
   /** `mail_automation_runs`, keyed by `<automationId>:<supporterId>`. */
   mailAutomationRuns: Map<string, MailAutomationRun>;
+  /** `mail_follows` (0097), keyed by section id. */
+  mailFollows: Map<string, MailFollow>;
+  /** `mail_follow_announcements` (0097), keyed by item id. */
+  mailFollowAnnouncements: Map<string, MailFollowAnnouncement>;
   /** `launch_steps` (0085), keyed by step id. */
   launchSteps: Map<string, import('../../launch/ports.js').LaunchStepRecord>;
   /** `reader_signin_links` and `reader_sessions` (0069), keyed by id. */
@@ -246,6 +252,8 @@ const emptyTenant = (): TenantStore => ({
   mailEditions: new Map(),
   mailAutomations: new Map(),
   mailAutomationRuns: new Map(),
+  mailFollows: new Map(),
+  mailFollowAnnouncements: new Map(),
   launchSteps: new Map(),
   signinLinks: new Map(),
   readerSessions: new Map(),

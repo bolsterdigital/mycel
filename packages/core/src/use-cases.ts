@@ -153,6 +153,7 @@ import {
 } from './media/video-service.js';
 import { getWatchPage, updateWatchPage } from './media/watch-page.js';
 import { listAutomations, testAutomation, updateAutomation } from './mailing/automation.js';
+import { listFollows, testFollow, updateFollow } from './mailing/follow.js';
 import {
   bulkDeleteMedia,
   deleteMedia,
@@ -383,6 +384,9 @@ export const useCases = {
   sendEdition,
   listAutomations,
   updateAutomation,
+  listFollows,
+  updateFollow,
+  testFollow,
   testAutomation,
   getSupporter,
   listSupporters,

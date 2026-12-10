@@ -20,6 +20,7 @@ import {
   toContentItem,
   writeRevision,
 } from '../service.js';
+import { publishFirstPublications } from '../publication/first-published.js';
 import { preserveTranslationReview } from '../translation-review.js';
 import {
   BulkStep,
@@ -192,11 +193,13 @@ async function apply(
   if (op.kind !== 'save' || op.publish) {
     // The content lock is still held: no save can enter between the comparison and this pointer.
     if (result.status !== 'awaiting_editor') {
+      const before = item;
       item = {
         ...item,
         publication: item.publication.map((s) => (s.locale === plan.locale ? publication : s)),
       };
       await ctx.content.save(item);
+      await publishFirstPublications(ctx, before, item);
     }
   }
   result.after = toContentItem(item);

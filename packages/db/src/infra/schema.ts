@@ -694,6 +694,22 @@ export interface Database {
     started_at: Timestamp;
     through: Generated<number>;
   };
+  mail_follows: {
+    tenant_id: string;
+    section_id: string;
+    form_id: string;
+    enabled: Generated<boolean>;
+    enabled_since: Timestamp | null;
+    updated_at: Timestamp;
+  };
+  mail_follow_announcements: {
+    tenant_id: string;
+    item_id: string;
+    section_id: string;
+    edition_id: string | null;
+    skipped: string | null;
+    announced_at: Timestamp;
+  };
   launch_steps: {
     tenant_id: string;
     step_id: string;

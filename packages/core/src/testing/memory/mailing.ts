@@ -2,6 +2,7 @@
 
 import type {
   MailAutomationsRepository,
+  MailFollowsRepository,
   MailDayCount,
   MailEditionsRepository,
   MailSend,
@@ -188,6 +189,34 @@ export function memoryMailAutomations(s: TenantStore): MailAutomationsRepository
         started: runs.length,
         reached: Array.from({ length: steps }, (_, i) => runs.filter((r) => r.through >= i).length),
       };
+    },
+  };
+}
+
+/** `mail_follows` and `mail_follow_announcements` in memory (0097): one follow per section. */
+export function memoryMailFollows(s: TenantStore): MailFollowsRepository {
+  return {
+    list: async () =>
+      [...s.mailFollows.values()]
+        .sort((a, b) => (a.sectionId < b.sectionId ? -1 : 1))
+        .map((f) => structuredClone(f)),
+    get: async (sectionId) => {
+      const row = s.mailFollows.get(sectionId);
+      return row ? structuredClone(row) : null;
+    },
+    async save(follow) {
+      s.mailFollows.set(follow.sectionId, structuredClone(follow));
+    },
+    async announce(announcement) {
+      if (s.mailFollowAnnouncements.has(announcement.itemId)) return false;
+      s.mailFollowAnnouncements.set(announcement.itemId, structuredClone(announcement));
+      return true;
+    },
+    latest: async (sectionId) => {
+      const rows = [...s.mailFollowAnnouncements.values()]
+        .filter((a) => a.sectionId === sectionId)
+        .sort((a, b) => b.announcedAt.getTime() - a.announcedAt.getTime());
+      return rows[0] ? structuredClone(rows[0]) : null;
     },
   };
 }

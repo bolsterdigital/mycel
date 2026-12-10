@@ -142,6 +142,8 @@ export * from './mailing/unsubscribe.js';
 export * from './mailing/edition.js';
 export * from './mailing/edition-delivery.js';
 export * from './mailing/automation.js';
+export * from './mailing/follow.js';
+export * from './content/publication/first-published.js';
 export * from './operators/model.js';
 export * from './operators/ports.js';
 export * from './operators/service.js';
