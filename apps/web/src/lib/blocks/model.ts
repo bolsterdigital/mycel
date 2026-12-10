@@ -10,6 +10,8 @@
 // storing finished hrefs, which would make the Markdown of a dev request carry the dev prefix.
 
 import type { framingAttributes } from './framing.js';
+import type { ChartLanguage } from '@mycel/chart';
+import type { ChartSpec } from '@mycel/chart/check';
 import { bunnyStreamVideoUrl, type EmbedId } from '@mycel/core';
 import type {
   BlockProps,
@@ -379,6 +381,12 @@ export type RenderBlock = { id: string } & (
       origin: string | null;
       /** The page's `?t=` moment in whole seconds, on the recording on top only (MY-305). */
       start?: number;
+    }
+  | {
+      type: 'chart';
+      /** The chart in this locale, checked; null when it does not pass (a stored draft of a newer build). */
+      spec: ChartSpec | null;
+      language: ChartLanguage;
     }
   | {
       type: 'social-conversation';

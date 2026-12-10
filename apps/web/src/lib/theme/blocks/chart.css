@@ -1,0 +1,218 @@
+/* The chart block (MY-324): the chart core's figure (`@mycel/chart`), in the site's colours and
+   letters. The drawing is in the figure twice; which one shows is the figure's own width, in em,
+   so 200% text counts as narrow (datavis grafiek.css). The table under the drawing scrolls in its
+   own box when it is wider than the column.
+
+   Colour: every coloured element of the SVG carries a class by its role beside its hex, and the
+   rules at the end (generated, see below) tie those classes to the `--chart-*` variables. They
+   are derived here from the theme's validated pairs, so they follow the dark palette by
+   themselves; under forced colours they are system colours, and every colour stands beside a
+   word. MY-324 PR C makes the series colours theme values of their own behind the same names.
+   Rejected: `colourCss` in the theme stylesheet route (its output has a checked grammar of
+   tenant values, and these rules hold none) and a style attribute (the CSP refuses it). */
+.block.chart {
+  --chart-surface: var(--color-body-bg);
+  --chart-ink: var(--color-body-fg);
+  --chart-muted: var(--color-caption-fg);
+  --chart-line: color-mix(in srgb, var(--color-body-fg) 45%, var(--color-body-bg));
+  --chart-grid: var(--color-rule);
+  --chart-series-1: var(--color-primary-bg);
+  --chart-series-2: var(--color-accent-bg);
+  --chart-series-3: color-mix(in srgb, var(--color-body-fg) 72%, var(--color-body-bg));
+  --chart-rest: color-mix(in srgb, var(--color-body-fg) 38%, var(--color-body-bg));
+  --chart-accent: var(--color-link);
+}
+@media (forced-colors: active) {
+  .block.chart {
+    --chart-surface: Canvas;
+    --chart-ink: CanvasText;
+    --chart-muted: GrayText;
+    --chart-line: CanvasText;
+    --chart-grid: GrayText;
+    --chart-series-1: Highlight;
+    --chart-series-2: LinkText;
+    --chart-series-3: CanvasText;
+    --chart-rest: GrayText;
+    --chart-accent: Mark;
+  }
+}
+
+.grafiek {
+  container: grafiek / inline-size;
+  min-width: 0;
+  margin: 0;
+}
+.grafiek-titel {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-heading);
+  font-weight: var(--heading-weight);
+  font-size: var(--step-1);
+  line-height: 1.25;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+/* The site's letters over the fallback the SVG names; the big numbers are the heading's. */
+.kern-teken text {
+  font-family: var(--font-body);
+}
+.kern-teken text[font-weight] {
+  font-family: var(--font-heading);
+}
+.kern-teken svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.kern-smal {
+  display: none;
+}
+.kern-smal svg {
+  width: 100%;
+}
+@container grafiek (max-width: 35em) {
+  .kern-breed {
+    display: none;
+  }
+  .kern-smal {
+    display: block;
+  }
+}
+.grafiek > figcaption {
+  margin-block-start: var(--space-2);
+  color: var(--color-caption-fg);
+  font-size: var(--step--1);
+}
+.grafiek > figcaption p {
+  margin: 0 0 var(--space-1);
+}
+.cijfers {
+  margin-block-start: var(--space-2);
+  font-size: var(--step--1);
+}
+.cijfers summary {
+  width: max-content;
+  max-width: 100%;
+  cursor: pointer;
+}
+.cijfers table {
+  margin-block-start: var(--space-1);
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.cijfers th,
+.cijfers td {
+  padding: 0.25rem 0.75rem 0.25rem 0;
+  border-block-end: 1px solid var(--color-rule);
+  text-align: start;
+  vertical-align: top;
+}
+.cijfers thead th {
+  font-weight: 600;
+}
+.cijfers tbody th {
+  font-weight: 400;
+}
+.cijfers .n {
+  text-align: end;
+}
+.schuif {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.schuif:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* --- generated: colourCss() of @mycel/chart; chart-css.test.ts keeps it in step --- */
+.kern-vul-vlak {
+  fill: var(--chart-surface);
+}
+.kern-rand-vlak {
+  stroke: var(--chart-surface);
+}
+.kern-vul-vlak-35-vlak {
+  fill: color-mix(in srgb, var(--chart-surface) 35%, var(--chart-surface));
+}
+.kern-vul-inkt {
+  fill: var(--chart-ink);
+}
+.kern-rand-inkt {
+  stroke: var(--chart-ink);
+}
+.kern-vul-inkt-35-vlak {
+  fill: color-mix(in srgb, var(--chart-ink) 35%, var(--chart-surface));
+}
+.kern-vul-gedempt {
+  fill: var(--chart-muted);
+}
+.kern-rand-gedempt {
+  stroke: var(--chart-muted);
+}
+.kern-vul-gedempt-35-vlak {
+  fill: color-mix(in srgb, var(--chart-muted) 35%, var(--chart-surface));
+}
+.kern-vul-lijn {
+  fill: var(--chart-line);
+}
+.kern-rand-lijn {
+  stroke: var(--chart-line);
+}
+.kern-vul-lijn-35-vlak {
+  fill: color-mix(in srgb, var(--chart-line) 35%, var(--chart-surface));
+}
+.kern-vul-raster {
+  fill: var(--chart-grid);
+}
+.kern-rand-raster {
+  stroke: var(--chart-grid);
+}
+.kern-vul-raster-35-vlak {
+  fill: color-mix(in srgb, var(--chart-grid) 35%, var(--chart-surface));
+}
+.kern-vul-r1 {
+  fill: var(--chart-series-1);
+}
+.kern-rand-r1 {
+  stroke: var(--chart-series-1);
+}
+.kern-vul-r1-35-vlak {
+  fill: color-mix(in srgb, var(--chart-series-1) 35%, var(--chart-surface));
+}
+.kern-vul-r2 {
+  fill: var(--chart-series-2);
+}
+.kern-rand-r2 {
+  stroke: var(--chart-series-2);
+}
+.kern-vul-r2-35-vlak {
+  fill: color-mix(in srgb, var(--chart-series-2) 35%, var(--chart-surface));
+}
+.kern-vul-r3 {
+  fill: var(--chart-series-3);
+}
+.kern-rand-r3 {
+  stroke: var(--chart-series-3);
+}
+.kern-vul-r3-35-vlak {
+  fill: color-mix(in srgb, var(--chart-series-3) 35%, var(--chart-surface));
+}
+.kern-vul-rest {
+  fill: var(--chart-rest);
+}
+.kern-rand-rest {
+  stroke: var(--chart-rest);
+}
+.kern-vul-rest-35-vlak {
+  fill: color-mix(in srgb, var(--chart-rest) 35%, var(--chart-surface));
+}
+.kern-vul-accent {
+  fill: var(--chart-accent);
+}
+.kern-rand-accent {
+  stroke: var(--chart-accent);
+}
+.kern-vul-accent-35-vlak {
+  fill: color-mix(in srgb, var(--chart-accent) 35%, var(--chart-surface));
+}
+/* --- end generated --- */

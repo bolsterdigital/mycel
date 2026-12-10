@@ -59,10 +59,13 @@ import {
   translate,
   publicItemPath,
   socialConversationLinks,
+  chartSpec,
   useCases,
   type Block,
   type MediaCredit,
 } from '@mycel/core';
+import { checkChart } from '@mycel/chart/check';
+import { chartLanguage } from './chart-tokens.js';
 import { ui } from '../../i18n/index.js';
 import { amountChoices, membershipChoices } from './amount-field.js';
 import { blockCopy, renderLicence } from './copy.js';
@@ -813,6 +816,16 @@ export async function resolveDocument(
           chapters: options.videoRoute && video?.playable ? video.chapters : [],
           play: video?.playable && options.videoRoute ? `${options.videoRoute}/${id}` : null,
           origin: (options.videoRoute && video?.origin) || null,
+        };
+      }
+      case 'chart': {
+        // Checked again on read: a revision a newer build wrote may hold what this one cannot draw.
+        const spec = chartSpec(b.props, locale, id);
+        return {
+          id,
+          type: 'chart',
+          spec: checkChart(spec).length ? null : spec,
+          language: chartLanguage(locale),
         };
       }
       case 'social-conversation': {

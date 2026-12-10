@@ -13,7 +13,7 @@ import {
   type BlockField,
 } from '@mycel/core';
 import { formValues, postedValues } from '#lib/editor/block-form.js';
-import { issueCopy } from './content-blocks.js';
+import { issueCopy, issueOf } from './content-blocks.js';
 import { ISSUES } from './edit-copy.js';
 import {
   formDocument,
@@ -98,6 +98,12 @@ function inputsOf(
           ...(f.optional === 'omit' ? [[`${n}.present`, 'on'] as [string, string]] : []),
           ...inputsOf(f.fields, n, empty, locales),
         ];
+      case 'chart-table':
+        return locales.map((l) => [`${n}.${l}`, 'x']);
+      // Offered once the table is saved: an empty form has no choice of them yet.
+      case 'chart-colours':
+      case 'chart-pick':
+        return [];
       case 'list': {
         const rows = Number(empty[`${n}.rows`]);
         return [
@@ -271,6 +277,31 @@ describe('the one edit form', () => {
       list: 'new.p.cards',
     });
     expect(blockIssueField('b.a.p.text', values)).toEqual({ name: 'b.a.p.text.nl' });
+  });
+
+  it('points a chart cell at its table, worded by row and column (MY-324)', () => {
+    const values = { 'b.c.p.table.nl': 'Kant\tUren', 'b.c.p.table.en': '', 'b.c.p.chart': 'bars' };
+    expect(formFieldOf('b.c.p.table.rows.2.1', values)).toBe('b.c.p.table.nl');
+    expect(formFieldOf('b.c.p.table.columns', values)).toBe('b.c.p.table.nl');
+    expect(formFieldOf('b.c.p.colours', values)).toBe('b.c.p.colours');
+    const cell = { code: 'not-a-number', row: '2', column: '1', heading: 'Uren', value: 'veel' };
+    expect(issueOf('content.chart.not-a-number', cell)).toEqual({
+      copy: 'admin.chart.issue.not-a-number',
+      values: { ...cell, row: '3', column: 'Uren' },
+    });
+    const exact = { code: 'columns', count: '3', min: '2', max: '2' };
+    expect(issueOf('content.chart.columns', exact).copy).toBe('admin.chart.issue.columns.exact');
+    expect(issueOf('content.chart.rows', { code: 'rows', count: '0', min: '2' }).copy).toBe(
+      'admin.chart.issue.rows.atLeast'
+    );
+    expect(issueOf('content.chart.someday', { code: 'someday' }).copy).toBe(
+      'admin.block.issue.other'
+    );
+    const number = { row: '2', column: 'Seats', value: '38' };
+    expect(issueOf('editor.chart.number', number)).toEqual({
+      copy: 'admin.chart.issue.number',
+      values: number,
+    });
   });
 
   // Choosing another block replaces one nothing was typed into, of every type, in the one

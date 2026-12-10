@@ -35,10 +35,25 @@ function kind(f: BlockField): string {
       return 'group';
     case 'list':
       return `list of ${f.min}–${f.max}`;
+    case 'chart-table':
+      return 'chart table: `columns` (a localised heading each) and `rows` (per cell a number, or a localised text); pasted from a spreadsheet per locale in the no-JS form';
+    case 'chart-colours':
+      return 'colour slot per series, in table order: `series-1`, `series-2`, `series-3`, `rest` or `accent` (default: series 1 to 3, then `rest`)';
+    case 'chart-pick':
+      return f.of === 'row'
+        ? 'row of the table (index from 0)'
+        : f.of === 'series'
+          ? 'series column of the table (index from 1)'
+          : 'number of places';
   }
 }
 
 function presence(f: BlockField): string {
+  const only = f.when ? `, for ${f.when.is.map((v) => `\`${v}\``).join(', ')} only` : '';
+  return presenceOf(f) + only;
+}
+
+function presenceOf(f: BlockField): string {
   if ('optional' in f && f.optional === 'omit') return 'optional';
   if ('optional' in f && f.optional === 'null') return 'optional (null when empty)';
   if (f.kind === 'caption') return 'optional';

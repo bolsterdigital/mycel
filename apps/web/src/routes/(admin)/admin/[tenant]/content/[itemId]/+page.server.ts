@@ -84,7 +84,7 @@ import {
   readiness,
 } from '#lib/server/content/content-admin-publication.js';
 import {
-  issueCopy as blockIssueCopy,
+  issueOf as blockIssueOf,
   headerItems,
   pickerOptions,
   imageRestOf,
@@ -476,7 +476,7 @@ async function commit(
       return {
         failure: await refused(tenant, principal, itemId, values, pending, {
           error: 'admin.block.error.invalid',
-          fieldIssues: unread.map((e) => ({ name: e.name, copy: blockIssueCopy(e.message) })),
+          fieldIssues: unread.map((e) => ({ name: e.name, ...blockIssueOf(e.message, e.values) })),
         }),
       };
     // By id, against what this post made: a prose block the writer dropped shortens the list, so
@@ -574,7 +574,7 @@ async function commit(
             ...onFields.map((i) => ({ name: i.name, copy: ISSUES[i.message] ?? body.error })),
             ...onBlocks.map((i) => ({
               ...blockIssueField(i.name, values),
-              copy: blockIssueCopy(i.message),
+              ...blockIssueOf(i.message, i.params),
             })),
           ],
           status,

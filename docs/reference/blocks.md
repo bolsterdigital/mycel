@@ -286,6 +286,28 @@ Version 1.
 
 Examples: `form-default`, `form-card-wide`, `form-full`.
 
+## `chart` (Chart)
+
+Version 1.
+
+| Prop                | Label                                         | Kind                                                                                                                                                          | Presence                     |
+| ------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| `chart`             | Type of chart                                 | one of `key-figures`, `bars`, `balance`, `line`, `ranking`, `waffle`                                                                                          | required                     |
+| `title`             | Title                                         | localised text                                                                                                                                                | required                     |
+| `table`             | Table                                         | chart table: `columns` (a localised heading each) and `rows` (per cell a number, or a localised text); pasted from a spreadsheet per locale in the no-JS form | required                     |
+| `colours`           | Colour per series                             | colour slot per series, in table order: `series-1`, `series-2`, `series-3`, `rest` or `accent` (default: series 1 to 3, then `rest`)                          | optional                     |
+| `show`              | Places in the drawing                         | number of places                                                                                                                                              | optional, for `ranking` only |
+| `reference`         | Comparison row                                | row of the table (index from 0)                                                                                                                               | optional, for `balance` only |
+| `share`             | Draw each period's share instead of the count | yes or no                                                                                                                                                     | required, for `line` only    |
+| `annotation`        | Annotation                                    | group                                                                                                                                                         | optional, for `line` only    |
+| `annotation.series` | Series                                        | series column of the table (index from 1)                                                                                                                     | required                     |
+| `annotation.period` | Period                                        | row of the table (index from 0)                                                                                                                               | required                     |
+| `annotation.text`   | Text                                          | localised text                                                                                                                                                | required                     |
+| `note`              | Note                                          | localised multi-line text                                                                                                                                     | optional                     |
+| `source`            | Source                                        | localised text                                                                                                                                                | required                     |
+
+Examples: `chart-key-figures`, `chart-bars` (The sentence of the research as a chart, with the seats in parliament hatched beside it), `chart-balance`, `chart-line`, `chart-ranking`, `chart-waffle`.
+
 ## `campaign-card` (Campaign card)
 
 Version 1.

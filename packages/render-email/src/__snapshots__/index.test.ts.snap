@@ -204,6 +204,52 @@ https://vogelwijk.example.org
 "
 `;
 
+exports[`render-email > renders chart in en > html 1`] = `
+"<tr><td style="padding:28px 24px 20px;"><h1 style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:32px;line-height:1.25;font-weight:700;">A neighbourhood battery</h1></td></tr>
+
+<tr><td style="padding:0 24px 20px;"><p style="margin:0;"><a href="https://vogelwijk.example.org/en/articles/buurtbatterij" style="color:#1f4f8f;text-decoration:underline;font-weight:700;">See the chart on the website: Five years of talk shows in numbers &rarr;</a></p></td></tr>
+"
+`;
+
+exports[`render-email > renders chart in en > text 1`] = `
+"Vogelwijk Energie
+
+View this e-mail in your browser: https://vogelwijk.example.org/en/articles/buurtbatterij
+
+A neighbourhood battery
+=======================
+
+See the chart on the website: Five years of talk shows in numbers: https://vogelwijk.example.org/en/articles/buurtbatterij
+
+--
+You receive this e-mail from Vogelwijk Energie.
+https://vogelwijk.example.org
+"
+`;
+
+exports[`render-email > renders chart in nl > html 1`] = `
+"<tr><td style="padding:28px 24px 20px;"><h1 style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:32px;line-height:1.25;font-weight:700;">Een buurtbatterij</h1></td></tr>
+
+<tr><td style="padding:0 24px 20px;"><p style="margin:0;"><a href="https://vogelwijk.example.org/articles/buurtbatterij" style="color:#1f4f8f;text-decoration:underline;font-weight:700;">Bekijk de grafiek op de website: Vijf jaar talkshows in cijfers &rarr;</a></p></td></tr>
+"
+`;
+
+exports[`render-email > renders chart in nl > text 1`] = `
+"Vogelwijk Energie
+
+Bekijk deze e-mail in je browser: https://vogelwijk.example.org/articles/buurtbatterij
+
+Een buurtbatterij
+=================
+
+Bekijk de grafiek op de website: Vijf jaar talkshows in cijfers: https://vogelwijk.example.org/articles/buurtbatterij
+
+--
+Je ontvangt deze e-mail van Vogelwijk Energie.
+https://vogelwijk.example.org
+"
+`;
+
 exports[`render-email > renders cta in en > html 1`] = `
 "<tr><td style="padding:28px 24px 20px;"><h1 style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:32px;line-height:1.25;font-weight:700;">A neighbourhood battery</h1></td></tr>
 

@@ -209,7 +209,9 @@ export function pendingView(
 export function blocksFrom(
   blocks: readonly Block[],
   posted: Posted,
-  skip?: string
+  skip?: string,
+  /** The document's default locale: its chart table may change shape and numbers (MY-324). */
+  defaultLocale?: string
 ): { blocks: Block[]; errors: FieldError[] } {
   const errors: FieldError[] = [];
   const names = posted.names();
@@ -219,7 +221,8 @@ export function blocksFrom(
     const read = propsFromForm(
       BLOCK_DEFINITIONS[block.type].fields,
       within(posted, prefix),
-      block.props as Record<string, unknown>
+      block.props as Record<string, unknown>,
+      { defaultLocale }
     );
     errors.push(...read.errors.map((e) => ({ ...e, name: `${prefix}${e.name}` })));
     const name = cleanBlockName({
@@ -291,13 +294,17 @@ export function pendingUntouched(
   );
 }
 
-/** The issues of a refusal that name a block field, as `{ name, message }`. */
+/** The issues of a refusal that name a block field, as `{ name, message, params }`. */
 export function blockIssues(
   e: UseCaseError,
   blocks: readonly { id: string }[]
-): { name: string; message: string }[] {
+): { name: string; message: string; params?: Record<string, string> }[] {
   return e.issues
-    .map((i) => ({ name: blockIssueName(i.path, blocks), message: i.message }))
+    .map((i) => ({
+      name: blockIssueName(i.path, blocks),
+      message: i.message,
+      ...(i.params ? { params: i.params } : {}),
+    }))
     .filter((i) => i.name);
 }
 
@@ -372,6 +379,14 @@ export function formFieldOf(name: string, values: Readonly<Record<string, unknow
   if (name in values) return name;
   const prefix = `${name}.`;
   const keys = Object.keys(values).filter((k) => k.startsWith(prefix));
+  // A part of a value with no control of its own, such as a cell of a chart's pasted table
+  // (`p.table.rows.2.1`, MY-324): the nearest control up the path, within the block's props.
+  const up = name.lastIndexOf('.');
+  const parent = name.slice(0, up);
+  if (!keys.length && up > 0 && `${parent}.`.includes('.p.') && !parent.endsWith('.p')) {
+    const found = formFieldOf(parent, values);
+    return found in values ? found : name;
+  }
   if (`${prefix}rows` in values) return keys.find((k) => k !== `${prefix}rows`) ?? name;
   return keys.find((k) => !k.slice(prefix.length).includes('.')) ?? name;
 }
@@ -439,7 +454,9 @@ export function formDocument(
     }
   }
   const readable = editing === undefined || (!!editing && doc.locales.includes(editing));
-  const read = readable ? blocksFrom(kept, post, skip) : { blocks: kept, errors: [] };
+  const read = readable
+    ? blocksFrom(kept, post, skip, doc.defaultLocale)
+    : { blocks: kept, errors: [] };
   return {
     document: { ...doc, access: accessFollowing(base, doc, read.blocks), blocks: read.blocks },
     blocks: read.blocks,

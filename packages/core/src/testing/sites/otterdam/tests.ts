@@ -44,6 +44,8 @@ const between = (s: string) => say(nl(s));
 
 /** One block of each type with every required prop, before a variant is applied. */
 const BASES: Record<string, (r: SiteRefs) => Record<string, unknown>> = {
+  // Its table follows the type: `chartOf` per variant below.
+  chart: () => ({}),
   heading: () => ({ text: nl('Een tussenkop') }),
   'signup-form': (r) => ({ formId: r.form('nieuwsbrief') }),
   'rich-text': () => ({
@@ -157,6 +159,19 @@ const VIDEO_IDS: Record<string, string> = {
 /** One form per variant: a page holds a form once. */
 const FORM_FOR: Record<string, string> = { default: 'contact', card: 'nieuwsbrief' };
 
+/** A value with only its Dutch words: the page is Dutch. */
+const dutch = (v: unknown): unknown => {
+  if (Array.isArray(v)) return v.map(dutch);
+  if (!v || typeof v !== 'object') return v;
+  const keys = Object.keys(v);
+  if (keys.includes('nl') && keys.every((k) => k === 'nl' || k === 'en'))
+    return { nl: (v as L).nl };
+  return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, dutch(x)]));
+};
+/** A chart per type: each needs a table of its own shape, so the registry's example of it. */
+const chartOf = (type: string) =>
+  dutch(BLOCK_DEFINITIONS.chart.examples.find((e) => e.props.chart === type)!.props) as object;
+
 const label = (values: Record<string, string>) =>
   Object.entries(values)
     .map(([k, v]) => `${k}=${v}`)
@@ -185,6 +200,7 @@ function allBlocks(r: SiteRefs): BlockInput[] {
         variants.map(([key, values]) => [key, values[i % values.length]!])
       );
       const props = { ...base(r), ...chosen };
+      if (type === 'chart') Object.assign(props, chartOf(chosen['chart']!));
       if (type === 'video-embed') props['videoId'] = VIDEO_IDS[chosen['provider']!]!;
       if (type === 'form') props['formId'] = r.form(FORM_FOR[chosen['variant']!]!);
       if (type === 'people-grid' && chosen['source'] === 'selection') props['groupId'] = null;

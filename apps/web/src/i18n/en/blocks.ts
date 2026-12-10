@@ -375,4 +375,66 @@ export const blocks = {
   'admin.block.image.preview': 'Larger preview',
   'admin.block.image.decorative': 'Intentionally decorative',
   'admin.block.image.altMissing': 'Description missing',
+  // The chart block (MY-324): its type, its pasted table, a colour per series and its issues.
+  'admin.block.type.chart': 'Chart',
+  'admin.block.field.chart': 'Type of chart',
+  'admin.block.field.table': 'Table',
+  'admin.block.field.colours': 'Colour per series',
+  'admin.block.field.show': 'Places in the drawing',
+  'admin.block.field.reference': 'Comparison row',
+  'admin.block.field.share': "Draw each period's share instead of the count",
+  'admin.block.field.annotation': 'Annotation',
+  'admin.block.field.series': 'Series',
+  'admin.block.field.period': 'Period',
+  'admin.block.field.note': 'Note',
+  'admin.block.option.key-figures': 'Key figures',
+  'admin.block.option.bars': 'Bars',
+  'admin.block.option.balance': 'Balance',
+  'admin.block.option.line': 'Line',
+  'admin.block.option.ranking': 'Ranking',
+  'admin.block.option.waffle': 'Of every hundred (waffle)',
+  'admin.chart.slot.series-1': 'Series 1',
+  'admin.chart.slot.series-2': 'Series 2',
+  'admin.chart.slot.series-3': 'Series 3',
+  'admin.chart.slot.rest': 'Grey',
+  'admin.chart.slot.accent': 'Accent',
+  'admin.chart.colour.of': 'Colour of {name}',
+  'admin.chart.colour.later': 'Once the table is saved, you choose a colour per series here.',
+  'admin.chart.pick.all': 'All',
+  'admin.chart.pick.none': 'None',
+  'admin.chart.pick.later': 'Choose this once the table is saved.',
+  'admin.chart.table.paste':
+    'Paste the cells from a spreadsheet: the first line holds the headings. Tab, semicolon or comma between cells.',
+  'admin.chart.table.numbers': 'Numbers as in {example}; 39% is 39.',
+  'admin.chart.shape.key-figures': 'Two columns: what, and its number. Two to four rows.',
+  'admin.chart.shape.bars':
+    'Two or three columns: the group, its value, and optionally a comparison drawn hatched beside it. A row per group.',
+  'admin.chart.shape.balance':
+    'Four or five columns: the row, then left, middle and right, and optionally a rest that counts apart. A row per bar.',
+  'admin.chart.shape.line': 'The period, then a column per series (one to four). A row per period.',
+  'admin.chart.shape.ranking':
+    'Three columns: the name, its group and the number. A row per name; the largest comes first.',
+  'admin.chart.shape.waffle':
+    'Two columns: the series and its number, drawn as a hundred squares. A row per series.',
+  'admin.chart.issue.type': 'this type of chart is unknown',
+  'admin.chart.issue.columns': 'the table has {count} columns; this type takes {min} to {max}',
+  'admin.chart.issue.columns.exact': 'the table has {count} columns; this type takes {min}',
+  'admin.chart.issue.rows': 'the table has {count} rows; this type takes {min} to {max}',
+  'admin.chart.issue.rows.atLeast': 'the table has no rows below the headings',
+  'admin.chart.issue.empty': 'row {row}, column "{column}" is empty',
+  'admin.chart.issue.not-a-number':
+    'row {row}, column "{column}": "{value}" is not a number of zero or more',
+  'admin.chart.issue.not-a-date': 'row {row}, column "{column}": "{value}" is not a date',
+  'admin.chart.issue.no-colour': '"{value}" has no colour',
+  'admin.chart.issue.show': 'show at least one place',
+  'admin.chart.issue.reference': 'the comparison row is not in the table',
+  'admin.chart.issue.annotation':
+    'the annotation needs a series and a period of the table, and a text',
+  'admin.chart.issue.heading': 'column {column} has no heading',
+  'admin.chart.issue.shape':
+    'a translation keeps the table as it is: {columns} columns and {rows} rows; change the shape in the original language',
+  'admin.chart.issue.translated':
+    'the table is translated too ({locales}): empty its table in that language first to take away rows or columns or to put numbers where words were',
+  'admin.chart.issue.number':
+    'a translation keeps the numbers: row {row}, column "{column}" holds {value}; change numbers in the original language',
 } as const;

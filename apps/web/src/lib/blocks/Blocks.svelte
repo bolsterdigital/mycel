@@ -27,6 +27,7 @@
   import RichText from './RichText.svelte';
   import ManagedVideo from './ManagedVideo.svelte';
   import SocialConversation from './SocialConversation.svelte';
+  import Chart from './Chart.svelte';
   import VideoEmbed from './VideoEmbed.svelte';
   import { anchorIds } from './anchor.js';
 
@@ -134,6 +135,8 @@
     <Quote anchor={anchors.get(block.id)} {block} />
   {:else if block.type === 'video'}
     <ManagedVideo {block} {model} anchor={anchors.get(block.id)} eager={block.id === firstImage} />
+  {:else if block.type === 'chart'}
+    <Chart anchor={anchors.get(block.id)} {block} />
   {:else if block.type === 'social-conversation'}
     <SocialConversation anchor={anchors.get(block.id)} {block} {model} {depth} />
   {:else if block.type === 'video-embed'}
