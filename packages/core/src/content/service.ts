@@ -9,6 +9,7 @@
 // because drafts must never reach a public visitor (the public projection is `public.ts`).
 
 import { z } from 'zod';
+import { publishFirstPublications } from './publication/first-published.js';
 import { requireActive } from '../entitlements/guards.js';
 import { type Issue, notFound, UseCaseError } from '../errors.js';
 import { Locale, localized } from '../i18n/locale.js';
@@ -767,6 +768,7 @@ export async function changePublication(
     publication: item.publication.map((s) => (s.locale === locale ? next : s)),
   };
   await ctx.content.save(saved);
+  await publishFirstPublications(ctx, item, saved);
   return toContentItem(saved);
 }
 
@@ -921,12 +923,14 @@ export async function publishScheduled(
     throw e;
   }
   await publishableRevision(ctx, job.itemId, run.revisionId, job.locale);
-  await ctx.content.save({
+  const published = {
     ...item,
     publication: item.publication.map((s) =>
       s.locale === job.locale ? publish(s, run.revisionId, ctx.clock.now()) : s
     ),
-  });
+  };
+  await ctx.content.save(published);
+  await publishFirstPublications(ctx, item, published);
   await planShareCard(ctx, job.itemId, job.locale, run.revisionId);
   return {};
 }

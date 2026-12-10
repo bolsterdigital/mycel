@@ -451,6 +451,8 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.audit.op.mailing.edition.send': 'Nieuwsbrief verstuurd',
   'admin.audit.op.mailing.automation.update': 'Welkomstmails gewijzigd',
   'admin.audit.op.mailing.automation.test': 'Testmail van welkomstmails verstuurd',
+  'admin.audit.op.mailing.follow.update': 'Volgen per mail gewijzigd',
+  'admin.audit.op.mailing.follow.test': 'Testmail van volgen per mail verstuurd',
   'admin.audit.op.media.transcript.update': 'Transcriptconcept opgeslagen',
   'admin.audit.op.media.transcript.publish': 'Transcript gepubliceerd',
   'admin.audit.op.media.video.create': 'Video-upload voorbereid',

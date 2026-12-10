@@ -7,6 +7,10 @@ import {
   type MailEdition,
   type MailEditionSummary,
   type MailEditionsRepository,
+  type MailFollow,
+  type MailFollowAnnouncement,
+  type MailFollowSkip,
+  type MailFollowsRepository,
   type MailSend,
   type MailSendsRepository,
 } from '@mycel/core';
@@ -375,6 +379,87 @@ export function mailAutomationsRepository(trx: Trx, tenantId: string): MailAutom
         from mail_automation_runs where automation_id = ${automationId}`.execute(trx);
       const row = rows[0];
       return { started: Number(row?.started ?? 0), reached: row?.reached ?? [] };
+    },
+  };
+}
+
+/** Following a section by mail (0097): one follow per section, one announcement per article. */
+export function mailFollowsRepository(trx: Trx, tenantId: string): MailFollowsRepository {
+  const toFollow = (r: Selectable<Database['mail_follows']>): MailFollow => ({
+    sectionId: r.section_id,
+    formId: r.form_id,
+    enabled: r.enabled,
+    enabledSince: r.enabled_since ? new Date(r.enabled_since) : null,
+    updatedAt: new Date(r.updated_at),
+  });
+  const toAnnouncement = (
+    r: Selectable<Database['mail_follow_announcements']>
+  ): MailFollowAnnouncement => ({
+    itemId: r.item_id,
+    sectionId: r.section_id,
+    editionId: r.edition_id,
+    skipped: r.skipped as MailFollowSkip | null,
+    announcedAt: new Date(r.announced_at),
+  });
+  return {
+    list: async () =>
+      (await trx.selectFrom('mail_follows').selectAll().orderBy('section_id').execute()).map(
+        toFollow
+      ),
+    async get(sectionId) {
+      const row = await trx
+        .selectFrom('mail_follows')
+        .selectAll()
+        .where('section_id', '=', sectionId)
+        .executeTakeFirst();
+      return row ? toFollow(row) : null;
+    },
+    async save(f) {
+      await trx
+        .insertInto('mail_follows')
+        .values({
+          tenant_id: tenantId,
+          section_id: f.sectionId,
+          form_id: f.formId,
+          enabled: f.enabled,
+          enabled_since: f.enabledSince,
+          updated_at: f.updatedAt,
+        })
+        .onConflict((oc) =>
+          oc.columns(['tenant_id', 'section_id']).doUpdateSet({
+            form_id: f.formId,
+            enabled: f.enabled,
+            enabled_since: f.enabledSince,
+            updated_at: f.updatedAt,
+          })
+        )
+        .execute();
+    },
+    async announce(a) {
+      const inserted = await trx
+        .insertInto('mail_follow_announcements')
+        .values({
+          tenant_id: tenantId,
+          item_id: a.itemId,
+          section_id: a.sectionId,
+          edition_id: a.editionId,
+          skipped: a.skipped,
+          announced_at: a.announcedAt,
+        })
+        .onConflict((oc) => oc.columns(['tenant_id', 'item_id']).doNothing())
+        .returning('item_id')
+        .executeTakeFirst();
+      return !!inserted;
+    },
+    async latest(sectionId) {
+      const row = await trx
+        .selectFrom('mail_follow_announcements')
+        .selectAll()
+        .where('section_id', '=', sectionId)
+        .orderBy('announced_at', 'desc')
+        .limit(1)
+        .executeTakeFirst();
+      return row ? toAnnouncement(row) : null;
     },
   };
 }

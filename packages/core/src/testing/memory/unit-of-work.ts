@@ -47,7 +47,12 @@ import {
 } from './fakes.js';
 import { memoryFormMail, memoryForms, memoryRateLimits, memorySubmissions } from './forms.js';
 import { MemoryJobRecovery, MemoryScheduler } from './operations/jobs.js';
-import { memoryMailAutomations, memoryMailEditions, memoryMailSends } from './mailing.js';
+import {
+  memoryMailAutomations,
+  memoryMailEditions,
+  memoryMailFollows,
+  memoryMailSends,
+} from './mailing.js';
 import type { EmailRenderer } from '../../mailing/ports.js';
 import { memoryVideos } from './media/video.js';
 import type { VideoProvider } from '../../media/ports.js';
@@ -211,6 +216,7 @@ export class MemoryUnitOfWork implements UnitOfWork {
         mailSends: memoryMailSends(s),
         mailEditions: memoryMailEditions(s),
         mailAutomations: memoryMailAutomations(s),
+        mailFollows: memoryMailFollows(s),
         signinLinks: memorySigninLinks(s),
         readerSessions: memoryReaderSessions(s),
         operators: memoryOperators(store.operators),

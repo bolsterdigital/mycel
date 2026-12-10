@@ -299,33 +299,56 @@ export const sendEdition = defineUseCase({
     withinLimit(ctx, 'mail.monthly_max', used, recipients);
 
     const id = ctx.ids.next();
-    const now = ctx.clock.now();
-    await ctx.mailEditions.insert({
+    const now = await storeEdition(ctx, {
       id,
       itemId,
       list,
       recipients,
-      sentAt: now,
-      locales: made.map(({ list: _list, ...locale }) => locale),
-    });
-    const props: EditionSentProps = { editionId: id, itemId, list, locales };
-    await ctx.events.publish({
-      id,
-      type: EDITION_SENT,
-      tenantId: principal.tenantId,
-      occurredAt: now,
-      actor: principal.actor,
-      props: { ...props },
-    });
-    await ctx.jobs.enqueue({
-      type: 'mailing.edition.deliver',
-      key: jobKey('mailing.edition.deliver', id),
-      runAt: now,
-      payload: { editionId: id },
+      made: made.map(({ list: _list, ...locale }) => locale),
     });
     return { editionId: id, list, recipients, locales, sentAt: now.toISOString() };
   },
 });
+
+/**
+ * Store an edition, publish `mailing.edition.sent` with its id and plan its delivery, in the
+ * caller's transaction: a send, and the announcement of a followed section (follow.ts).
+ */
+export async function storeEdition(
+  ctx: TransactionContext,
+  edition: {
+    id: string;
+    itemId: string;
+    list: string;
+    recipients: number;
+    made: MailEditionLocale[];
+  }
+): Promise<Date> {
+  const { id, itemId, list, recipients, made } = edition;
+  const now = ctx.clock.now();
+  await ctx.mailEditions.insert({ id, itemId, list, recipients, sentAt: now, locales: made });
+  const props: EditionSentProps = {
+    editionId: id,
+    itemId,
+    list,
+    locales: made.map((m) => m.locale),
+  };
+  await ctx.events.publish({
+    id,
+    type: EDITION_SENT,
+    tenantId: ctx.principal.tenantId,
+    occurredAt: now,
+    actor: ctx.principal.actor,
+    props: { ...props },
+  });
+  await ctx.jobs.enqueue({
+    type: 'mailing.edition.deliver',
+    key: jobKey('mailing.edition.deliver', id),
+    runAt: now,
+    payload: { editionId: id },
+  });
+  return now;
+}
 
 /** The subject of a test mail, in the mail's own language. */
 export const testSubject = (locale: string, subject: string): string =>
