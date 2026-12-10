@@ -5,6 +5,8 @@
 - **Supersedes**: ADR 010 rule 2's exclusion of conditional logic in v1 and its rejection of conditional forms as a single future bundle; refines ADR 010 rules 1, 4 and 5 with an explicit action and notification contract
 - **Preserves**: data-defined forms, server validation, HTML-first use, spam defence, double opt-in and separate transactional and bulk queues (ADRs 009, 010)
 
+**Rule 4 in operation.** Reading submissions requires `supporters:read`. Taking them out through a CSV export requires `supporters:export` and carries the audited `export` effect. The original definition supplies field IDs and labels. [Submissions](../reference/forms.md#submissions).
+
 ## Context
 
 A useful ordinary form needs more than an e-mail field and one notification. Operators need to configure fields, conditional visibility, several routed notifications, a per-form response and connector feeds without commissioning code for every case. The prior small-v1 rule bundled practical conditional logic with uploads and a multipage builder even though those have different risks. The baseline is chosen for user capability, not an artificial development-effort cap.

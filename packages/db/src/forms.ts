@@ -2,7 +2,7 @@
 // `withTenant` opened, so every query runs under the tenant's RLS context. Rows carry tenant_id
 // explicitly on insert; the policy's WITH CHECK rejects any mismatch.
 
-import { sql, type Kysely } from 'kysely';
+import { sql, type Selectable, type Kysely } from 'kysely';
 import {
   FormMailSettings,
   FormFeedState,
@@ -69,19 +69,55 @@ export function formRepository(trx: Trx, tenantId: string): FormRepository {
   };
 }
 
+function readSubmission(row: Selectable<Database['form_submissions']>) {
+  return {
+    id: row.id,
+    formId: row.form_id,
+    values: row.values,
+    locale: row.locale,
+    pageUrl: row.page_url,
+    ipHash: row.ip_hash,
+    createdAt: new Date(row.created_at),
+    confirmedAt: row.confirmed_at ? new Date(row.confirmed_at) : null,
+    participationConfirmedAt: row.participation_confirmed_at
+      ? new Date(row.participation_confirmed_at)
+      : null,
+    list: row.list,
+    consentTextVersion: row.consent_text_version,
+    evaluation: row.evaluation,
+  };
+}
+
 export function submissionRepository(trx: Trx, tenantId: string): SubmissionRepository {
   return {
-    async list(formId) {
-      const rows = await trx
-        .selectFrom('form_submissions')
-        .select('id')
-        .where('form_id', '=', formId)
+    async page({ formId, status, from, until, q }, { after, limit }) {
+      let query = trx.selectFrom('form_submissions').where('form_id', '=', formId);
+      if (from) query = query.where('created_at', '>=', new Date(from));
+      if (until) query = query.where('created_at', '<', new Date(until));
+      if (status)
+        query = query.where(
+          sql<boolean>`(confirmed_at is not null or participation_confirmed_at is not null) = ${status === 'confirmed'}`
+        );
+      if (q)
+        query = query.where(sql<boolean>`starts_with(lower(values ->> coalesce(
+        jsonb_path_query_first(evaluation, '$.definition.fields[*] ? (@.type == "email")')->>'name', 'email')), lower(${q}))`);
+      const count = await query
+        .select((eb) => eb.fn.countAll().as('total'))
+        .executeTakeFirstOrThrow();
+      if (after)
+        query = query.where((eb) =>
+          eb.or([
+            eb('created_at', '<', new Date(after.createdAt)),
+            eb.and([eb('created_at', '=', new Date(after.createdAt)), eb('id', '>', after.id)]),
+          ])
+        );
+      const rows = await query
+        .selectAll()
         .orderBy('created_at', 'desc')
-        .limit(100)
+        .orderBy('id')
+        .limit(limit)
         .execute();
-      return Promise.all(
-        rows.map(async (r) => (await submissionRepository(trx, tenantId).findById(r.id))!)
-      );
+      return { rows: rows.map(readSubmission), total: Number(count.total) };
     },
     async insert(s) {
       await trx
@@ -110,22 +146,7 @@ export function submissionRepository(trx: Trx, tenantId: string): SubmissionRepo
         .where('id', '=', id)
         .executeTakeFirst();
       if (!row) return null;
-      return {
-        id: row.id,
-        formId: row.form_id,
-        values: row.values,
-        locale: row.locale,
-        pageUrl: row.page_url,
-        ipHash: row.ip_hash,
-        createdAt: new Date(row.created_at),
-        confirmedAt: row.confirmed_at ? new Date(row.confirmed_at) : null,
-        participationConfirmedAt: row.participation_confirmed_at
-          ? new Date(row.participation_confirmed_at)
-          : null,
-        list: row.list,
-        consentTextVersion: row.consent_text_version,
-        evaluation: row.evaluation,
-      };
+      return readSubmission(row);
     },
     async findByFeedBusinessId(id) {
       const row = await trx

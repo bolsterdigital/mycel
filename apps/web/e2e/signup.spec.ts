@@ -1358,6 +1358,7 @@ test('conditional fields validate natively and forged inactive consent creates n
     contentType: 'image/png',
   });
   const email = `conditional-${testInfo.project.name}-${Date.now()}@example.org`;
+  const { formId } = formFields(await page.content());
   const emailField = page.getByLabel('E-mailadres', { exact: true });
   await expect(emailField).toHaveCSS('border-top-width', '2px');
   await emailField.fill('invalid-address');
@@ -1405,6 +1406,18 @@ test('conditional fields validate natively and forged inactive consent creates n
   await page.getByRole('button', { name: 'Aanmelden', exact: true }).click();
   await expect(page).toHaveURL(/signup\/thanks$/);
   expect(await supporter(request, email)).toBeNull();
+  const path = `/admin/probe/forms/${formId}/submissions`;
+  await login(page, path);
+  await page.locator('#q').fill(email);
+  await page.locator('main form[method=get] button[type=submit]').first().click();
+  const download = page.waitForEvent('download');
+  await page.locator('button[form="submission-export"]').click();
+  const stream = await (await download).createReadStream();
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream!) chunks.push(Buffer.from(chunk));
+  expect(Buffer.concat(chunks).toString()).toContain('Kan ik langskomen?');
+  await page.locator('#submissions tbody a').click();
+  await expect(page.getByText('Kan ik langskomen?', { exact: true })).toBeVisible();
 });
 
 // How long a site keeps what visitors sent (docs/reference/jobs.md § Retention): a site

@@ -19,6 +19,7 @@ export const AuditRow = z.object({
   result: z.string(),
   requestId: z.string().nullable(),
   subjectId: z.string().nullable(),
+  exportedRows: z.number().int().nonnegative().optional(),
 });
 export type AuditRow = z.infer<typeof AuditRow>;
 
@@ -33,6 +34,7 @@ export const toAuditRow = (r: AuditEntry): AuditRow => ({
   result: r.result,
   requestId: r.requestId,
   subjectId: r.subjectId,
+  ...(r.exportedRows != null ? { exportedRows: r.exportedRows } : {}),
 });
 
 export const listAudit = defineUseCase({

@@ -176,7 +176,9 @@ describe.skipIf(skip)('donation form, postgres', () => {
         returnUrl: RETURN,
       })
     ).rejects.toMatchObject({ code: 'conflict' });
-    const stored = await uow.run(admin, (ctx) => ctx.submissions.list(form.id));
+    const { rows: stored } = await uow.run(admin, (ctx) =>
+      ctx.submissions.page({ formId: form.id }, { limit: 100 })
+    );
     expect(stored).toEqual([]);
     expect((await invoker.run(useCases.listDonations, admin, {})).donations).toEqual([]);
   });

@@ -235,34 +235,3 @@ export const updateForm = defineUseCase({
     return parsed;
   },
 });
-export const listFormSubmissions = defineUseCase({
-  name: 'form.submission.list',
-  kind: 'query',
-  requires: 'supporters:read',
-  description:
-    'List the latest 100 submissions and their pinned definition versions, without visitor values.',
-  input: z.object({ formId: z.string().guid() }).strict(),
-  output: z.object({
-    submissions: z.array(
-      z.object({
-        id: z.string().guid(),
-        createdAt: z.string().datetime(),
-        confirmed: z.boolean(),
-        version: z.string().nullable(),
-      })
-    ),
-  }),
-  examples: [{ input: { formId: exampleId(0xf000) } }],
-  async handler(ctx, { formId }) {
-    if (!(await ctx.forms.findById(formId))) throw notFound('form');
-    return {
-      submissions: (await ctx.submissions.list(formId)).map((s) => ({
-        id: s.id,
-        createdAt: s.createdAt.toISOString(),
-        // The address confirmed what it asked for: consent, a campaign signature, or both.
-        confirmed: !!s.confirmedAt || !!s.participationConfirmedAt,
-        version: s.evaluation?.version ?? null,
-      })),
-    };
-  },
-});

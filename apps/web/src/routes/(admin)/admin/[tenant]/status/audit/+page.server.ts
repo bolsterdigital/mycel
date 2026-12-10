@@ -11,26 +11,16 @@
 import { AuditActorKind, UNAUDITED_COMMANDS, useCases } from '@mycel/core';
 import { loaded } from '#lib/server/admin/admin-actions.js';
 import { adminTimeZone } from '#lib/server/admin/admin.js';
-import { fromLocalInput } from '#lib/server/content/content-admin-publication.js';
+import { dayStart } from '#lib/public/wall-clock.js';
 import { runtime } from '#lib/server/runtime.js';
 import type { PageServerLoad } from './$types';
 
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const OPERATION = /^[a-z][a-z0-9_.-]{0,99}$/;
 const PAGE = 50;
 /** What the action filter offers: every command, the only operations the Invoker records. */
 const COMMANDS = Object.values(useCases)
   .filter((u) => u.kind === 'command' && !UNAUDITED_COMMANDS.has(u.name))
   .map((u) => u.name);
-
-/** The start of `day` in `zone`, or of the day after it; null when it is not a date. */
-function dayStart(day: string, zone: string, after = false): Date | null {
-  if (!DAY.test(day)) return null;
-  const [y, m, d] = day.split('-').map(Number) as [number, number, number];
-  const date = new Date(Date.UTC(y, m - 1, d + (after ? 1 : 0)));
-  if (!after && date.getUTCDate() !== d) return null;
-  return fromLocalInput(`${date.toISOString().slice(0, 10)}T00:00`, zone);
-}
 
 export const load: PageServerLoad = async ({ parent, locals, url }) => {
   await parent();

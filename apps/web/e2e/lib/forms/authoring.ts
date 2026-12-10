@@ -140,14 +140,32 @@ export async function authorForm(page: Page, locale: string) {
     });
   });
   await page.reload();
-  const recovery = page
-    .locator('details')
-    .filter({ has: page.locator('form[action="?/replay"]') })
-    .first();
-  await recovery.locator('summary').first().click();
-  await recovery.locator('button').click();
-  await expect(page.locator('[role=alert]')).toHaveCount(0);
+  const formPath = new URL(page.url()).pathname;
+  await page.locator('a[href$="/submissions"]').click();
   await page.setViewportSize(NARROW);
+  await setTextSize(page, '200%');
+  await layoutGate(page, 'submission filters and export at 320px / 200%', 'main');
+  for (const control of await page.locator('main .ui-actions .ui-button').all()) {
+    const box = await control.boundingBox();
+    expect(box?.width).toBeGreaterThanOrEqual(44);
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+    expect(await control.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  }
+  await expectNoAxeViolations(page);
+  const listShot = `.scratch/submissions-${locale}-320-200.png`;
+  await page.screenshot({ path: listShot, fullPage: true });
+  await test.info().attach('submissions-' + locale + '-320-200', {
+    path: listShot,
+    contentType: 'image/png',
+  });
+  await page.locator('#submissions tbody a').first().click();
+  await setTextSize(page, '200%');
+  await expect(page.locator('main')).toContainText('synthetic@example.org');
+  await layoutGate(page, 'submission detail at 320px / 200%', 'main');
+  await expectNoAxeViolations(page);
+  await page.locator('form[action="?/replay"] button').click();
+  await expect(page.locator('[role=alert]')).toHaveCount(0);
+  await page.goto(formPath);
   await setTextSize(page, '200%');
   // Open only top-level disclosures; nested condition editors retain their native state.
   await page
@@ -158,6 +176,17 @@ export async function authorForm(page: Page, locale: string) {
   const screenshot = `.scratch/form-admin-${locale}.png`;
   await page.screenshot({ path: screenshot, fullPage: true });
   await test.info().attach('form-admin-320-200', { path: screenshot, contentType: 'image/png' });
+  const editorEmail = `editor-${slug}@probe.test`;
+  await withInvoker((invoker) =>
+    invoker.run(useCases.inviteMember, principal, {
+      email: editorEmail,
+      capabilities: ['content:write'],
+    })
+  );
+  await page.context().clearCookies();
+  await login(page, formPath, editorEmail);
+  await expect(page.locator('a[href$="/submissions"]')).toHaveCount(0);
+  expect((await page.goto(formPath + '/submissions'))?.status()).toBe(403);
   await asOwner((db) => closeTenantWork(db, [tenant.id]));
   return formId;
 }

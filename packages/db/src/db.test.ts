@@ -181,6 +181,36 @@ describe.skipIf(skip)('postgres adapter', () => {
     expect(
       (await uow.run(admin, (ctx) => ctx.submissions.findById(historical)))?.evaluation
     ).toBeNull();
+    const filter = { formId: id, q: 'VERSION-', limit: 1, status: 'unconfirmed' as const };
+    const first = await invoker.run(useCases.listFormSubmissions, admin, filter);
+    expect(first.total).toBe(2);
+    const second = await invoker.run(useCases.listFormSubmissions, admin, {
+      ...filter,
+      after: first.next!,
+    });
+    expect([first.submissions[0]?.id, second.submissions[0]?.id]).toEqual(
+      [result.submissionId, historical].sort()
+    );
+    expect(second.next).toBeNull();
+    expect(
+      (await invoker.run(useCases.listFormSubmissions, admin, { formId: id, q: '%' })).total
+    ).toBe(0);
+    const exported = await invoker.run(useCases.exportFormSubmissions, admin, {
+      formId: id,
+      q: 'version-',
+    });
+    expect(exported.rows).toBe(2);
+    expect(
+      (await invoker.run(useCases.listAudit, admin, { operation: 'form.submission.export' }))
+        .items[0]?.exportedRows
+    ).toBe(2);
+    const foreign = systemPrincipal(tenantB, 'test');
+    await expect(
+      invoker.run(useCases.getFormSubmission, foreign, { formId: id, submissionId: historical })
+    ).rejects.toMatchObject({ code: 'not_found' });
+    await expect(
+      invoker.run(useCases.exportFormSubmissions, foreign, { formId: id })
+    ).rejects.toMatchObject({ code: 'not_found' });
   });
 
   it('runs a signup through outbox, supporter projection and confirmation mail', async () => {

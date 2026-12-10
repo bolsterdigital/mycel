@@ -76,7 +76,7 @@ describe('form authoring', () => {
       original.form.fields[0]?.label.en
     );
     const listed = await invoker.run(useCases.listFormSubmissions, admin, { formId: id });
-    expect(JSON.stringify(listed)).not.toContain('a@example.org');
+    expect(listed.submissions[0]?.email).toBe('a@example.org');
     expect(listed.submissions[0]?.version).toBe(original.version);
   });
   it('refuses edits that break configured mail references and isolates tenants', async () => {

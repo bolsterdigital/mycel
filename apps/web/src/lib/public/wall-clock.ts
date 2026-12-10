@@ -26,3 +26,14 @@ export function fromLocalInput(value: string, zone: string): Date | null {
   const valid = [before, after].filter((t) => localInput(new Date(t), zone) === value);
   return new Date(valid.length ? Math.min(...valid) : before);
 }
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** The start of `day` in `zone`, or of the day after it; null when it is not a date. */
+export function dayStart(day: string, zone: string, after = false): Date | null {
+  if (!DAY.test(day)) return null;
+  const [y, m, d] = day.split('-').map(Number) as [number, number, number];
+  const date = new Date(Date.UTC(y, m - 1, d));
+  if (date.toISOString().slice(0, 10) !== day) return null;
+  if (after) date.setUTCDate(d + 1);
+  return fromLocalInput(`${date.toISOString().slice(0, 10)}T00:00`, zone);
+}
