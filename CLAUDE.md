@@ -18,32 +18,15 @@ npm run dev         # builds the packages, then API with worker, web and, withou
 
 CI does not run `verify` as one command (`.github/workflows/verify.yml`). Job `checks` runs `verify:checks` plus the DCO and unchanged-migrations checks, `browsers` runs `test:e2e` per project (`a11y`, `no-js`) in six shards each, and `security`, `image` and `compose` run beside them; job `verify` requires all five. Commits are signed off: `git commit -s`.
 
-## Frozen design decisions (summary; the ADRs are authoritative)
+## Frozen design decisions
+
+The ADRs are authoritative; a one-line summary of each frozen decision is in [`docs/adr/README.md` § Summary of the frozen decisions](docs/adr/README.md#summary-of-the-frozen-decisions). Read it before changing anything an ADR covers. Five hold in nearly every change:
 
 - **`packages/core` is framework-free** and imports no I/O library; adapters implement its ports; fronts call its use-case registry. `scripts/gates/check-dependency-rules.mjs` enforces direction and licences (ADR 001, 006, 008).
 - **One Postgres, `tenant_id` on every tenant-owned row, forced RLS**, tenant context from authentication via `set_config` per transaction, never from a payload (ADR 002).
-- **Supporter = normalised e-mail + append-only event log + projection**; envelope `wings.supporter-event.v1` inherited from Dreamkit (ADR 003).
-- **Pages are JSON block trees with Zod schemas; rendering is an adapter; ordinary client differences are validated data, and reviewed managed extensions have a versioned contract** (ADRs 004, 022).
-- **Where Mycel owns charging, donations and subscriptions use its ledger and explicit state machines; Mollie is an adapter; an externally owned subscription cannot trigger a second Mycel charge** (ADRs 005, 024).
 - **Every localisable string or field is localisable from the start**; copy in i18n catalogs only (ADR 007).
 - **HTML first, JavaScript as enhancement, axe gate in CI; every use case is an MCP tool with the same authorization** (ADR 009).
-- **Forms and mailing are available natively; ordinary forms include typed conditional fields, multiple per-form notifications and connector actions; delivery and spam defence follow the `formulieren-en-mail` checklist** (ADRs 010, 023, 024).
 - **Background work crosses tenants only through a dedicated role and the outbox** (ADR 011).
-- **Two content types, `page` and `article`, one block tree; authors and sections are entities; status plus revisions; a newsletter issue is an article with e-mail delivery; rich text is constrained ProseMirror JSON; published content has a cached read route** (ADR 012).
-- **Title, lead and hero image are one document header above the blocks; the hero's alt is per locale; the `hero` block stays valid for existing content but is not offered for new content; moving one into the header is an explicit per-document conversion that never rewrites old revisions** (ADR 025; campaign landing pages: ADR 038).
-- **Customisation ladder: validated theme values, block variants, patterns and composed blocks; platform-maintainer-installed packages may serve selected sites without compulsory upstream inclusion; no arbitrary tenant CSS/code uploads** (ADRs 013, 022).
-- **Managed CMP, tags and embeds require route, consent, preview and fallback controls; selective loading does not isolate server code** (ADR 022).
-- **External CRM, ESP and subscription ownership are supported tenant choices; connectors and one-off relays are inventoried and reconciled, with one owner per scope** (ADR 024).
-- **Site navigation is one revisioned document per tenant of menus (two levels, closed targets `content | url | system`) and placements, published per locale with `content:publish`; a label is the node's own text, else the target's published featured title, else its title, in one locale; unavailable targets render nothing publicly; the ETag hashes the resolved navigation** (ADR 036).
-- **A campaign renders from one presentation model in two structures: the bound landing page (header image first, `h1`, action column beside the body, form from `campaigns.formId`) and the card (same grid, title at the block's depth, text blocks of the same landing revision in `<details>`); heading levels come from the render depth; thank-you state on the landing page** (ADR 038).
-- **Tenants resolve from the hostname; custom domains are tenant data with on-demand TLS; admin never runs on tenant domains** (ADR 014).
-- **One edition; features and limits are an `entitlements` document per tenant, enforced in core; prices never in this repo** (ADR 015).
-- **Readers are supporters with a magic-link session; content access is enforced server-side, teaser plus prompt for everyone else** (ADR 016).
-- **A tenant is one site; an organisation with several sites has several tenants; nothing is shared across tenants by default** (ADR 017).
-- **Scheduled publish pins a revision; saves carry `baseRevisionId`; a sent newsletter is an immutable edition; write, publish, send and export are separate capabilities; the teaser is explicit; access and caching apply to every representation; readiness is per locale** (ADR 018).
-- **A save on an older base is a three-way merge per field, locale and block id; only a value both changed is a conflict; a block operation on an older base is rebased when its block and place are unchanged; author and section updates carry `baseUpdatedAt`; a merge or rebase is recorded in the revision's provenance** (ADRs 026, 027).
-- **A campaign (petition, signup, later fundraiser) is a domain entity with one public landing `page` that owns all copy and publication; the campaign owns participation (open/closed, checked again at submit), a confirmed deduplicated participation per supporter and an aggregate counter; cards reference it live, never copy it** (ADR 033).
-- **Supporters have a stable id; the projection is a fold in `occurred_at` order under a per-supporter lock; time-dependent state is evaluated at read time; external effects get an intent row, a provider idempotency key and reconciliation before retry; reader activity has a retention setting; erasure covers every copy** (ADR 019).
 
 ## Layout
 
