@@ -2,6 +2,7 @@
 
 - **Status**: accepted
 - **Date**: 2026-10-21
+- **Rule 4 refined**: 2026-12-10, see Amendments (a pure workspace's rules entry).
 
 ## Context
 
@@ -28,3 +29,7 @@ At the same time, we do want to use frameworks (SvelteKit for the web app, Hono 
 - Slightly more ceremony per feature: a port, a use case, an adapter. In exchange, every feature is testable without a database and callable from every front.
 - The web app is replaceable. So is Hono. So is Kysely. The core is not, and that is the point.
 - `packages/core` ships with its own test suite using in-memory ports; integration tests live with the adapters.
+
+## Amendments
+
+- **2026-12-10, rule 4 (MY-324):** `core` may import one other kind of workspace: a _pure_ one, which declares no dependencies and imports nothing but its own files (no Node, no DOM, no package), and then only through its rules entry. The first is `packages/chart`, the chart core copied from the owner's datavis project: the chart block's schema checks a pasted table with its `checkChart` on every write (ADR 004 rule 1), so the API, MCP, the admin and an import refuse the same table for the same reason, while the drawing stays in the fronts (ADR 004 rule 2). `npm run lint:deps` enforces both halves: core imports only `@mycel/chart/check`, whose import closure reaches the model and the rules but not the SVG, and a pure workspace that gains a dependency or an import from outside itself fails. Rejected: a validation port injected at composition (block props are parsed in many places, among them stored revisions, readiness, block operations and the JSON Schema of the MCP tools, and a port would be absent from most of them); a second copy of the rules inside core (two copies of one rule drift); moving the whole chart core into core (the drawing is rendering, which ADR 004 rule 2 keeps out).

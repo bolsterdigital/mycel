@@ -253,7 +253,8 @@
         "apps/web/e2e/quality-corpus.json",
         "apps/web/e2e/routes.ts",
         "apps/web/src/hooks.client.ts",
-        "apps/web/src/lib/server/forms/**"
+        "apps/web/src/lib/server/forms/**",
+        "packages/chart/**"
       ],
       "adrs": ["009", "013", "020"],
       "gates": [

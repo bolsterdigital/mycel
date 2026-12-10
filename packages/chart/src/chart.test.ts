@@ -1,0 +1,290 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { CHART_SHAPES, CHART_TYPES, checkChart, seriesOf, type ChartSpec } from './check.js';
+import { chartSvg, colourCss, figureHtml, summary, tableHtml, type ChartTokens } from './index.js';
+
+const SRC = dirname(fileURLToPath(import.meta.url));
+
+const tokens: ChartTokens = {
+  scheme: 'light',
+  surface: '#ffffff',
+  ink: '#1a1a1a',
+  muted: '#5c5c5c',
+  line: '#c9c9c9',
+  grid: '#ececec',
+  slots: {
+    'series-1': '#3e6fef',
+    'series-2': '#d9480f',
+    'series-3': '#2b8a3e',
+    rest: '#8c8c8c',
+    accent: '#7048e8',
+  },
+  headingFont: 'Inter, sans-serif',
+  textFont: 'Inter, sans-serif',
+  headingWeight: 700,
+  dataRadius: 2,
+  surfaceRadius: 8,
+  headingCharWidth: 0.62,
+  textCharWidth: 0.56,
+};
+
+/** The sentence of the demo research, as a chart: share of appearances and of speaking time. */
+const bars: ChartSpec = {
+  type: 'bars',
+  id: 'seat-at-the-table',
+  title: 'Wie krijgt een stoel aan tafel?',
+  source: 'Bron: eigen telling, 2025',
+  table: {
+    columns: ['Kant', 'Optredens', 'Spreektijd'],
+    rows: [
+      ['Rechts', 39, 48],
+      ['Links', 41, 35],
+      ['Midden', 20, 17],
+    ],
+  },
+  colours: { Rechts: 'series-1', Links: 'series-2', Midden: 'rest' },
+};
+
+/** One valid example per type, small enough to read. */
+const EXAMPLES: Record<(typeof CHART_TYPES)[number], ChartSpec> = {
+  'key-figures': {
+    type: 'key-figures',
+    id: 'k',
+    title: 'Het jaar in cijfers',
+    source: 'Bron: jaarverslag',
+    table: {
+      columns: ['Wat', 'Getal'],
+      rows: [
+        ['Leden', 1284],
+        ['Afdelingen', 12],
+      ],
+    },
+    colours: {},
+  },
+  bars,
+  balance: {
+    type: 'balance',
+    id: 'b',
+    title: 'Balans per programma',
+    source: 'Bron: eigen telling',
+    table: {
+      columns: ['Programma', 'Links', 'Midden', 'Rechts'],
+      rows: [
+        ['Ochtend', 10, 5, 15],
+        ['Kamer', 70, 20, 60],
+      ],
+    },
+    colours: { Links: 'series-2', Midden: 'rest', Rechts: 'series-1' },
+    reference: 'Kamer',
+  },
+  line: {
+    type: 'line',
+    id: 'l',
+    title: 'Gasten per maand',
+    source: 'Bron: eigen telling',
+    table: {
+      columns: ['Maand', 'Gasten'],
+      rows: [
+        ['2025-01', 12],
+        ['2025-02', 18],
+        ['2025-03', 15],
+      ],
+    },
+    colours: { Gasten: 'series-1' },
+    annotation: { series: 'Gasten', period: '2025-02', text: 'Verkiezingen' },
+  },
+  ranking: {
+    type: 'ranking',
+    id: 'r',
+    title: 'Vaakst te gast',
+    source: 'Bron: eigen telling',
+    table: {
+      columns: ['Naam', 'Partij', 'Optredens'],
+      rows: [
+        ['A', 'Rechts', 9],
+        ['B', 'Links', 7],
+        ['C', 'Rechts', 4],
+      ],
+    },
+    colours: { Rechts: 'series-1', Links: 'series-2' },
+    show: 2,
+  },
+  waffle: {
+    type: 'waffle',
+    id: 'w',
+    title: 'Wie er aan tafel zat',
+    source: 'Bron: eigen telling',
+    table: {
+      columns: ['Kant', 'Aantal'],
+      rows: [
+        ['Rechts', 39],
+        ['Links', 61],
+      ],
+    },
+    colours: { Rechts: 'series-1', Links: 'series-2' },
+  },
+};
+
+describe('checkChart', () => {
+  it.each(CHART_TYPES)('accepts the example of %s', (type) => {
+    expect(checkChart(EXAMPLES[type])).toEqual([]);
+  });
+
+  it('reports each cell that does not fit, with row and column from 0 and an English code', () => {
+    const issues = checkChart({
+      ...bars,
+      table: {
+        ...bars.table,
+        rows: [
+          ['Rechts', 39, 48],
+          ['Links', 'veel', 35],
+          ['', 20, 17],
+        ],
+      },
+    });
+    expect(issues.map(({ sentence: _, ...i }) => i)).toEqual([
+      { code: 'not-a-number', row: 1, column: 1, value: 'veel' },
+      { code: 'empty', row: 2, column: 0 },
+    ]);
+  });
+
+  it('reports a column count the type does not take, and only that', () => {
+    const [issue, ...rest] = checkChart({
+      ...bars,
+      table: { columns: ['Kant'], rows: [['Rechts'], ['Links']] },
+    });
+    expect(rest).toEqual([]);
+    expect(issue).toMatchObject({ code: 'columns', count: 1, min: 2, max: 3 });
+  });
+
+  it('reports a series without a colour slot once, where it first appears', () => {
+    const issues = checkChart({ ...bars, colours: { Rechts: 'series-1', Links: 'series-2' } });
+    expect(issues).toMatchObject([{ code: 'no-colour', value: 'Midden', row: 2 }]);
+  });
+
+  it('reports a reference row and an annotation that are not in the table', () => {
+    expect(checkChart({ ...EXAMPLES.balance, reference: 'Senaat' })).toMatchObject([
+      { code: 'reference', value: 'Senaat' },
+    ]);
+    const annotation = { series: 'Gasten', period: '2026-01', text: 'x' };
+    expect(checkChart({ ...EXAMPLES.line, annotation })).toMatchObject([{ code: 'annotation' }]);
+  });
+
+  it('refuses a type it does not draw as one issue', () => {
+    expect(checkChart({ ...bars, type: 'pie' as 'bars' })).toMatchObject([
+      { code: 'type', value: 'pie' },
+    ]);
+  });
+});
+
+describe('shapes and series', () => {
+  it('describes what each type takes', () => {
+    expect(CHART_SHAPES['key-figures']).toEqual({
+      columns: [2, 2],
+      rows: [2, 4],
+      kinds: ['text', 'number'],
+      series: null,
+    });
+    expect(CHART_SHAPES.balance.series).toEqual({ headings: [1, 3] });
+  });
+
+  it('lists the names that need a slot, in the order they first appear', () => {
+    expect(seriesOf('bars', bars.table)).toEqual(['Rechts', 'Links', 'Midden']);
+    expect(seriesOf('ranking', EXAMPLES.ranking.table)).toEqual(['Rechts', 'Links']);
+    expect(seriesOf('balance', EXAMPLES.balance.table)).toEqual(['Links', 'Midden', 'Rechts']);
+    expect(seriesOf('line', EXAMPLES.line.table)).toEqual(['Gasten']);
+    expect(seriesOf('key-figures', EXAMPLES['key-figures'].table)).toEqual([]);
+  });
+});
+
+describe('figureHtml', () => {
+  it.each(CHART_TYPES)('draws %s as a figure without script or style attribute', (type) => {
+    const html = figureHtml(EXAMPLES[type], { tokens, colourClasses: true });
+    expect(html).toMatch(/^<figure class="grafiek kern-figuur" aria-labelledby="/);
+    expect(html.match(/<svg /g)).toHaveLength(2);
+    expect(html).toContain('<details class="cijfers">');
+    expect(html).not.toMatch(/\sstyle=|<script/);
+    expect(html).not.toContain('data-huisstijl');
+  });
+
+  it('puts a class by role beside every colour, and the hex as the fallback', () => {
+    const html = figureHtml(bars, { tokens, colourClasses: true });
+    expect(html).toContain('fill="#3e6fef" class="kern-vul-r1"');
+    expect(figureHtml(bars, { tokens })).not.toContain('kern-vul-');
+  });
+
+  it('words numbers and fixed phrases in the language asked for', () => {
+    const nl = tableHtml(EXAMPLES['key-figures'], { language: 'nl' });
+    const en = tableHtml(EXAMPLES['key-figures'], { language: 'en' });
+    expect(nl).toContain('>1.284<');
+    expect(en).toContain('>1,284<');
+    expect(nl).toContain('<summary>Cijfers als tabel</summary>');
+    expect(en).toContain('<summary>Data as a table</summary>');
+    expect(summary(bars, 'nl')).toContain('Rechts: optredens 39%, spreektijd 48%');
+  });
+
+  it('refuses tokens with a colour that is not #rrggbb, naming the token', () => {
+    const wrong = { ...tokens, slots: { ...tokens.slots, 'series-2': 'red' } };
+    expect(() => chartSvg(bars, { tokens: wrong })).toThrow(/kleuren\.r2/);
+  });
+
+  it('refuses to draw a chart that does not pass the check', () => {
+    expect(() => figureHtml({ ...bars, colours: {} }, { tokens })).toThrow();
+  });
+});
+
+describe('colourCss', () => {
+  it('ties every role class to a variable, with the tokens as fallback', () => {
+    const css = colourCss({ fallback: tokens });
+    expect(css).toContain('.kern-vul-r1 { fill: var(--chart-series-1, #3e6fef); }');
+    expect(css).toContain('.kern-rand-lijn { stroke: var(--chart-line, #c9c9c9); }');
+    expect(colourCss({ variable: (role) => `--x-${role}` })).toContain('var(--x-surface)');
+  });
+});
+
+/** The runtime imports of a file: relative `import`/`export … from`, not `import type`. */
+function runtimeImports(file: string): string[] {
+  const text = readFileSync(file, 'utf8');
+  const specs = [...text.matchAll(/^(?:import|export)\s+(?!type\b)[^;]*?from\s+'([^']+)'/gms)];
+  return specs.map((m) => m[1]!);
+}
+
+function closure(entry: string): string[] {
+  const seen = new Set<string>();
+  const visit = (file: string) => {
+    if (seen.has(file)) return;
+    seen.add(file);
+    for (const spec of runtimeImports(file))
+      if (spec.startsWith('.')) visit(resolve(dirname(file), spec.replace(/\.js$/, '.ts')));
+  };
+  visit(entry);
+  return [...seen].map((f) => relative(SRC, f)).sort();
+}
+
+const sources = (dir: string): string[] =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory()
+      ? sources(join(dir, e.name))
+      : e.name.endsWith('.ts') && !e.name.endsWith('.test.ts')
+        ? [join(dir, e.name)]
+        : []
+  );
+
+describe('purity', () => {
+  it('the check entry reaches the model and the rules, never the drawing', () => {
+    expect(closure(join(SRC, 'check.ts'))).toEqual([
+      'check.ts',
+      'datavis/model.ts',
+      'datavis/rekenen.ts',
+      'datavis/teken.ts',
+    ]);
+  });
+
+  it('no source imports anything but its own files: no Node, no DOM, no package', () => {
+    for (const file of sources(SRC))
+      for (const spec of runtimeImports(file))
+        expect(spec.startsWith('.'), `${relative(SRC, file)}: ${spec}`).toBe(true);
+  });
+});

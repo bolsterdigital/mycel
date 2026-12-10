@@ -17,7 +17,7 @@ const check = (name) =>
 test('a repo that keeps every rule passes', () => {
   const run = check('good');
   assert.equal(run.status, 0, run.stderr);
-  assert.match(run.stdout, /dependency rules ok \(3 workspaces\)/);
+  assert.match(run.stdout, /dependency rules ok \(4 workspaces\)/);
 });
 
 const failing = {
@@ -29,6 +29,11 @@ const failing = {
   'relative-import':
     'apps/web/src/index.ts: relative import ../../../packages/core/src/index.js leaves apps/web',
   'io-in-core': 'packages/core/src/index.ts: core imports I/O library node:fs (ADR 001)',
+  'core-chart-drawing':
+    'packages/core/src/index.ts: imports @fx/chart; only @fx/chart/check from packages/core',
+  'pure-import':
+    'packages/chart/src/index.ts: imports node:fs; a pure workspace imports only its own files',
+  'pure-dependency': 'packages/chart/package.json: a pure workspace has no dependencies (left-pad)',
   'test-barrel': 'apps/web/src/index.ts: imports @fx/core/testing, test code in production source',
   'licence-and': 'dependency mixed@1.0.0: licence MIT AND GPL-2.0-only not in allow-list',
   'licence-unknown':
