@@ -37,6 +37,7 @@ import { PublishedDossier, dossierBoxes } from './published/dossier.js';
 import { OverviewEntry } from './published/overview.js';
 import { readMore } from './published/read-more.js';
 import { Episodes, episodeNeighbours } from './published/episodes.js';
+import { PublishedWatchPage, watchPageOf } from './published/watch-page.js';
 import { EffectiveView, effectiveOf } from './header/effective.js';
 import { statusOf } from './lifecycle.js';
 import { personPageEnabled } from './people/public.js';
@@ -156,6 +157,12 @@ export const PublishedItem = z.object({
    * links the section (`section`). "Read more" never repeats them.
    */
   episodes: Episodes.optional(),
+  /**
+   * Present only on the watch page of its recording in this locale (ADR 039 rule 6, MY-306 step
+   * 3): the video's record selects this item here and the served revision is still public,
+   * indexable and carries the video on top. The site then describes the video to search.
+   */
+  watchPage: PublishedWatchPage.optional(),
 });
 export type PublishedItem = z.infer<typeof PublishedItem>;
 /** A split page header's button in one locale, its target as stored. */
@@ -275,8 +282,16 @@ export const getPublished = defineUseCase({
     const view = articleView(doc, chosen);
     const authors = await publishedAuthors(ctx, doc.authorIds, !!view?.portraits);
     const section = await publicSection(ctx, doc, chosen, item.defaultLocale);
+    const watchPage = await watchPageOf(
+      ctx,
+      item.id,
+      { ...doc, blocks: base.blocks },
+      chosen,
+      state.firstPublishedAt!
+    );
     return {
       ...base,
+      ...(watchPage ? { watchPage } : {}),
       presentation: { header: view?.header ?? doc.presentation?.header ?? 'standard' },
       ...(view ? { articleView: view } : {}),
       corrections: doc.corrections.flatMap((c) => {
