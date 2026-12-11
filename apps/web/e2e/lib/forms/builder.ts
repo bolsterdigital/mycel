@@ -78,7 +78,12 @@ export async function buildAndSubmit(page: Page, locale: string) {
     expect(await control.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   }
   await expectNoAxeViolations(page);
-  await page.screenshot({ path: test.info().outputPath(`form-choice-${locale}-320-200.png`) });
+  await editor
+    .locator('ol > li')
+    .nth(1)
+    .screenshot({
+      path: test.info().outputPath(`form-choice-${locale}-320-200.png`),
+    });
   await save();
 
   await selectType(page, locale, 'textarea');
