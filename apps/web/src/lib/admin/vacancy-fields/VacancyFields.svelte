@@ -2,15 +2,18 @@
 <script lang="ts">
   import { Field, Fieldset } from '#lib/admin/ui/index.js';
   import { ui } from '../../../i18n/index.js';
+  import type { SiteGeneral } from '@mycel/core';
   let {
     locale,
     work,
     v,
     organisations,
+    vacancyFacets,
   }: {
     locale: string;
     work: string;
     v: (key: string) => string;
+    vacancyFacets: SiteGeneral['vacancyFacets'];
     organisations: { id: string; name: string }[];
   } = $props();
   const t = $derived(ui(locale));
@@ -160,4 +163,35 @@
     maxlength={2}
     value={v('vacancy.country')}
   />
+  {#each [0, 1, 2] as i}
+    <Field id={'vacancy.sector' + i} label={t('vacancy.sector') + ' ' + (i + 1)} {locale}>
+      {#snippet control(attrs)}<select {...attrs} name={'vacancy.sector' + i}
+          ><option value="">{t('vacancy.unspecified')}</option>
+          {#each vacancyFacets?.sectors ?? [] as row}<option
+              value={row.key}
+              selected={v('vacancy.sector' + i) === row.key}
+              >{row.label[work] ?? row.label[locale] ?? row.key}</option
+            >{/each}</select
+        >{/snippet}
+    </Field>
+  {/each}
+  <Field id="vacancy.region" label={t('vacancy.region')} {locale}
+    >{#snippet control(attrs)}<select {...attrs} name="vacancy.region"
+        ><option value="">{t('vacancy.unspecified')}</option>
+        {#each vacancyFacets?.regions ?? [] as row}<option
+            value={row.key}
+            selected={v('vacancy.region') === row.key}
+            >{row.label[work] ?? row.label[locale] ?? row.key}</option
+          >{/each}</select
+      >{/snippet}</Field
+  >
+  <Field id="vacancy.education" label={t('vacancy.education')} {locale}
+    >{#snippet control(attrs)}<select {...attrs} name="vacancy.education"
+        ><option value="">{t('vacancy.unspecified')}</option>
+        {#each ['none', 'mbo', 'hbo', 'wo'] as const as key}<option
+            value={key}
+            selected={v('vacancy.education') === key}>{t(`vacancy.${key}`)}</option
+          >{/each}</select
+      >{/snippet}</Field
+  >
 </Fieldset>

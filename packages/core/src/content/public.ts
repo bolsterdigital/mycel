@@ -287,7 +287,7 @@ export const getPublished = defineUseCase({
       const event = projectEvent(doc, chosen, timeZone);
       const vacancy = gate
         ? null
-        : await publishedVacancy(ctx, doc, chosen, timeZone, state.firstPublishedAt!);
+        : await publishedVacancy(ctx, doc, chosen, timeZone, state.firstPublishedAt!, item.id);
       if (vacancy?.closed) base.seo.noindex = true;
       const presentation = pagePresentation(doc, chosen);
       return {

@@ -231,6 +231,43 @@ async function chromeForm({ request, locals, url, params }: RequestEvent) {
 }
 
 export const actions: Actions = {
+  vacancyFacets: async ({ request, locals, url, params }) => {
+    const data = await request.formData();
+    const { principal, tenant } = await requireTenantPrincipal(locals, url, params.tenant);
+    if (!can(principal, 'content:write')) refuse(403);
+    try {
+      const current = (await runtime().invoker.run(useCases.getSiteGeneral, principal, {})).value;
+      function rows(group: 'sectors' | 'regions') {
+        return data.getAll(group).flatMap((raw, i) => {
+          const key = String(raw).trim();
+          const previous = current.vacancyFacets?.[group][i];
+          const label = { ...previous?.label };
+          for (const locale of tenant.locales) {
+            const value = text(data, group + '.' + i + '.' + locale);
+            if (value) label[locale] = value;
+            else delete label[locale];
+          }
+          return key || Object.keys(label).length ? [{ key, label }] : [];
+        });
+      }
+      const vacancyFacets = { sectors: rows('sectors'), regions: rows('regions') };
+      try {
+        const result = await runtime().invoker.run(useCases.updateSiteGeneral, principal, {
+          baseVersion: baseVersion(data),
+          general: {
+            timeZone: current.timeZone,
+            vacancyFacets,
+          },
+        });
+        return { saved: 'vacancyFacets', version: result.version };
+      } catch (e) {
+        const failure = refused(e, 'vacancyFacets', data);
+        return fail(failure.status, { ...failure.data, vacancyFacets });
+      }
+    } catch (e) {
+      return refused(e, 'vacancyFacets', data);
+    }
+  },
   general: async ({ request, locals, url, params }) => {
     const data = await request.formData();
     const { principal } = await requireTenantPrincipal(locals, url, params.tenant);

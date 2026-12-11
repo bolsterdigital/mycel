@@ -35,3 +35,47 @@ it('closes a vacancy at midnight in the site zone without another publication', 
   expect(closed.seo.noindex).toBe(true);
   expect((await invoker.run(useCases.listPublished, admin, {})).items[0]?.noindex).toBe(true);
 });
+
+it('resolves current facet labels and refuses a retired key on the next save', async () => {
+  const invoker = new Invoker(buildRegistry(), new MemoryUnitOfWork());
+  const admin = principal({ capabilities: ['content:read', 'content:write', 'content:publish'] });
+  const facets = {
+    sectors: [{ key: 'news', label: { nl: 'Nieuws' } }],
+    regions: [{ key: 'west', label: { nl: 'West' } }],
+  };
+  await invoker.run(useCases.updateSiteGeneral, admin, {
+    baseVersion: 0,
+    general: { timeZone: 'UTC', vacancyFacets: facets },
+  });
+  const document = {
+    ...pageDocument(),
+    profile: 'vacancy' as const,
+    vacancy: { sectors: ['news'], region: 'west', education: 'hbo' as const },
+  };
+  const { item, revision } = await invoker.run(useCases.createItem, admin, {
+    slug: 'press-editor',
+    document,
+  });
+  await invoker.run(useCases.publishItem, admin, {
+    itemId: item.id,
+    revisionId: revision.id,
+    locale: 'nl',
+  });
+  const read = async () =>
+    (await invoker.run(useCases.getPublished, admin, { type: 'page', slug: 'press-editor' }))
+      .vacancy;
+  expect(await read()).toMatchObject({ sectors: ['Nieuws'], region: 'West', education: 'hbo' });
+  await invoker.run(useCases.updateSiteGeneral, admin, {
+    baseVersion: 1,
+    general: { timeZone: 'UTC', vacancyFacets: { sectors: [], regions: [] } },
+  });
+  expect((await read())?.sectors).toEqual([]);
+  expect((await read())?.region).toBeUndefined();
+  await expect(
+    invoker.run(useCases.updateItem, admin, {
+      itemId: item.id,
+      baseRevisionId: revision.id,
+      document: { ...document, title: { nl: 'Nieuwe titel' } },
+    })
+  ).rejects.toMatchObject({ code: 'invalid_input' });
+});

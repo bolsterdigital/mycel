@@ -48,6 +48,9 @@ export function vacancyFacts(v: Vacancy, site: string, locale: string) {
   if (deadline && v.closed) deadline.setUTCDate(deadline.getUTCDate() + 1);
   const facts = [
     { term: t('vacancy.organisationId'), value: v.employer?.name ?? site },
+    { term: t('vacancy.sector'), value: v.sectors?.join(', ') },
+    { term: t('vacancy.region'), value: v.region },
+    { term: t('vacancy.education'), value: v.education && t(`vacancy.${v.education}`) },
     { term: t('vacancy.location'), value: [v.location, v.country].filter(Boolean).join(', ') },
     { term: t('vacancy.workplace'), value: v.workplace && t(`vacancy.${v.workplace}`) },
     { term: t('vacancy.hours'), value: v.hours && range(locale, v.hours, number.format) },

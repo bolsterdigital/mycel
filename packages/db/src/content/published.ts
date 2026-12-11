@@ -164,6 +164,7 @@ export function publishedCards(trx: Kysely<Database>): ContentRepository['publis
         ${tags?.length ? sql`and i.type = 'article' and r.document->'tags' @> ${JSON.stringify(tags)}::jsonb` : sql``}
         ${ids ? sql`and l.item_id = any(${[...ids]}::uuid[])` : sql``}
         ${exclude?.length ? sql`and l.item_id <> all(${[...exclude]}::uuid[])` : sql``}
+        ${vacancies?.organisationId ? sql`and r.document->'vacancy'->>'organisationId' = ${vacancies.organisationId}` : sql``}
         ${vacancies ? (closed ? sql`and ${deadline} < ${vacancies.today}` : sql`and (${deadline} is null or ${deadline} >= ${vacancies.today})`) : sql``}
         ${
           events

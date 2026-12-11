@@ -3,6 +3,7 @@
   import EventFields from '../event-fields/EventFields.svelte';
   import VacancyFields from './VacancyFields.svelte';
   import type { ContentProfile } from '@mycel/core';
+  import type { SiteGeneral } from '@mycel/core';
   let {
     data,
     work,
@@ -12,6 +13,7 @@
       locale: string;
       siteTimeZone: string;
       contentProfile: ContentProfile | null;
+      vacancyFacets: SiteGeneral['vacancyFacets'];
       organisations: { id: string; name: string }[];
     };
     work: string;
@@ -29,5 +31,6 @@
     locale={data.locale}
     {work}
     {v}
+    vacancyFacets={data.vacancyFacets}
     organisations={data.organisations}
   />{/if}

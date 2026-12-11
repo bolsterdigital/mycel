@@ -296,6 +296,16 @@ export async function referenceIssues(
     const issue = await imageIssue(ctx, mediaId, path);
     if (issue) issues.push(issue);
   }
+  if (doc.type === 'page' && (doc.vacancy?.sectors?.length || doc.vacancy?.region)) {
+    const { vacancyFacets } = (await ctx.siteSettings.general()).value;
+    if (doc.vacancy.sectors?.some((key) => !vacancyFacets?.sectors.some((row) => row.key === key)))
+      issues.push({ path: 'vacancy.sectors', message: 'content.vacancy.unknown-facet' });
+    if (
+      doc.vacancy.region &&
+      !vacancyFacets?.regions.some((row) => row.key === doc.vacancy?.region)
+    )
+      issues.push({ path: 'vacancy.region', message: 'content.vacancy.unknown-facet' });
+  }
   if (doc.type === 'page' && doc.vacancy?.organisationId) {
     const employer = await ctx.authors.get(doc.vacancy.organisationId);
     if (employer?.kind !== 'organisation')

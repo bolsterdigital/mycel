@@ -163,7 +163,10 @@ function memoryPublished(
         if (tags?.length && (doc.type !== 'article' || !tags.every((t) => doc.tags.includes(t))))
           return [];
         if (vacancies) {
-          const deadline = doc.type === 'page' ? doc.vacancy?.closesOn : undefined;
+          const vacancy = doc.type === 'page' ? doc.vacancy : undefined;
+          if (vacancies.organisationId && vacancy?.organisationId !== vacancies.organisationId)
+            return [];
+          const deadline = vacancy?.closesOn;
           const closed = Boolean(deadline && deadline < vacancies.today);
           if (closed !== (vacancies.state === 'closed')) return [];
           if (deadline) starts.set(item.id, deadline);
