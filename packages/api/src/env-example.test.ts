@@ -54,6 +54,7 @@ const NOT_IN_EXAMPLE: Record<string, string> = {
   PGAPPNAME:
     'libpq session name, per process; scripts/dev.mjs sets it, createDb falls back to script and pid',
   MOCK_OIDC_PORT: 'development IdP, set by scripts/dev.mjs and scripts/e2e/e2e.mjs',
+  MOCK_OIDC_SPKI: 'test harness, ephemeral mock IdP TLS key pinned by Playwright',
   MOCK_OIDC_USER: 'development IdP, set by scripts/dev.mjs',
   E2E_REQUIRED: 'test harness (CI)',
   MYCEL_NO_DOTENV: 'test harness (test:collect)',
