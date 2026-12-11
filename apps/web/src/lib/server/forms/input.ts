@@ -107,9 +107,20 @@ export function fieldInput(data: FormData, old?: FormField): FormField {
     ...(type === 'hidden' ? { value: text(data, 'hiddenValue') } : {}),
   } as FormField;
 }
+function duplicateField(field: FormField, fields: readonly FormField[]): FormField {
+  const identities = new Set(fields.flatMap((f) => [f.id ?? f.name, f.name]));
+  for (let copy = 2; copy <= fields.length + 2; copy++) {
+    const suffix = `_${copy}`;
+    const identity = field.name.slice(0, 41 - suffix.length) + suffix;
+    if (!identities.has(identity)) return { ...field, id: identity, name: identity };
+  }
+  return invalid();
+}
+
 export function updateDefinition(data: FormData, form: FormDefinition): FormDefinition {
-  const command = text(data, 'command'),
-    id = text(data, 'fieldId');
+  const [step, stepId] = text(data, 'step').split(':');
+  const command = text(data, 'command') || step,
+    id = text(data, 'fieldId') || stepId;
   const fields = [...form.fields],
     index = fields.findIndex((f) => (f.id ?? f.name) === id);
   if (command === 'field') {
@@ -117,6 +128,10 @@ export function updateDefinition(data: FormData, form: FormDefinition): FormDefi
     const value = fieldInput(data, index >= 0 ? fields[index] : undefined);
     if (index >= 0) fields[index] = value;
     else fields.push(value);
+  } else if (command === 'duplicate') {
+    const field = fields[index];
+    if (!field) return invalid();
+    fields.splice(index + 1, 0, duplicateField(field, fields));
   } else if (command === 'remove') {
     if (index < 0) return invalid();
     fields.splice(index, 1);
@@ -126,7 +141,7 @@ export function updateDefinition(data: FormData, form: FormDefinition): FormDefi
     [fields[index], fields[target]] = [fields[target]!, fields[index]!];
   } else if (command === 'settings') {
     const name = localizedInput(data, 'name', form.name);
-    const kind = text(data, 'kind') as FormDefinition['kind'];
+    const kind = (text(data, 'kind') || form.kind) as FormDefinition['kind'];
     // A membership form keeps the tier it sells (MY-254 PR 4); any other kind names none.
     const { tierId, ...rest } = form;
     return {
@@ -134,8 +149,10 @@ export function updateDefinition(data: FormData, form: FormDefinition): FormDefi
       ...(kind === 'membership' && tierId ? { tierId } : {}),
       name: Object.keys(name).length ? name : undefined,
       kind,
-      list: text(data, 'list'),
-      consentTextVersion: text(data, 'consentTextVersion'),
+      list: data.has('list') ? text(data, 'list') : form.list,
+      consentTextVersion: data.has('consentTextVersion')
+        ? text(data, 'consentTextVersion')
+        : form.consentTextVersion,
       submitLabel: localizedInput(data, 'submitLabel', form.submitLabel),
       thankYou: localizedInput(data, 'thankYou', form.thankYou),
     };

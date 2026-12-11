@@ -18,14 +18,18 @@ export async function authorForm(page: Page, locale: string) {
     i.run(useCases.inviteMember, principal, { email, capabilities: ['tenant:admin'] })
   );
   await login(page, `/admin/${slug}/forms`, email, { 'accept-language': locale });
-  await page.locator('form[action="?/create"] select').selectOption('signup');
-  await page.locator('form[action="?/create"] button').click();
+  const creation = page.locator('form[action="?/create"]');
+  await creation.locator('[name="name"]').fill('Contact met ons');
+  await creation.locator('select').selectOption('signup');
+  await creation.locator('button').click();
   await expect(page).toHaveURL(/\/forms\/[a-f0-9-]+$/);
   await expect(page.locator('html')).toHaveAttribute('lang', locale);
   const formId = page.url().split('/').pop()!;
-  const settings = page
-    .locator('form[action="?/definition"]')
-    .filter({ has: page.locator('[name="command"][value="settings"]') });
+  const settings = page.locator('#form-settings form').first();
+  const version = settings.locator('[name="version"]');
+  const before = await version.inputValue();
+  await settings.locator('button').click();
+  await expect(version).toHaveValue(before);
   await settings.locator('[name="name.nl"]').fill('Contact met ons');
   await settings.locator('[name="name.en"]').fill('Contact our team');
   await settings.locator('button').click();
@@ -46,12 +50,7 @@ export async function authorForm(page: Page, locale: string) {
   await field.locator('[name="label.nl"]').fill('Onderwerp');
   await field.locator('[name="label.en"]').fill('Topic');
   await field.locator('[name="command"][value="field"]').click();
-  const topic = page
-    .locator('details')
-    .filter({ has: page.locator('input[name="fieldId"][value="topic"]') })
-    .first();
-  await topic.locator('summary').first().click();
-  await expect(topic.locator('[name="label.en"]')).toHaveValue('Topic');
+  await exerciseFieldRows(page, locale);
   const mail = page
     .locator('form[action="?/mail"]')
     .filter({ has: page.locator('[name="command"][value="mailSettings"]') });
@@ -167,10 +166,6 @@ export async function authorForm(page: Page, locale: string) {
   await expect(page.locator('[role=alert]')).toHaveCount(0);
   await page.goto(formPath);
   await setTextSize(page, '200%');
-  // Open only top-level disclosures; nested condition editors retain their native state.
-  await page
-    .locator('main > section > details')
-    .evaluateAll((ds) => ds.forEach((d) => d.setAttribute('open', '')));
   await layoutGate(page, 'form administration at 320px / 200%', 'main');
   await expectNoAxeViolations(page);
   const screenshot = `.scratch/form-admin-${locale}.png`;
@@ -187,8 +182,64 @@ export async function authorForm(page: Page, locale: string) {
   await login(page, formPath, editorEmail);
   await expect(page.locator('a[href$="/submissions"]')).toHaveCount(0);
   expect((await page.goto(formPath + '/submissions'))?.status()).toBe(403);
+  await page.goto(`/admin/${slug}/forms`);
+  await expect(page.locator('#form-inventory th')).toHaveCount(3);
   await asOwner((db) => closeTenantWork(db, [tenant.id]));
   return formId;
+}
+
+async function exerciseFieldRows(page: Page, locale: string) {
+  const section = page.locator('#form-fields');
+  const edit = locale === 'nl' ? 'Bewerken: Onderwerp' : 'Edit: Topic';
+  const original = section
+    .locator('li')
+    .filter({ has: page.getByRole('link', { name: edit }) })
+    .first();
+  await original.getByRole('link', { name: edit }).click();
+  await expect(page.locator('#edit-field [name="label.en"]')).toHaveValue('Topic');
+  await original.locator('[name="step"][value="duplicate:topic"]').click();
+  const duplicate = section.locator('li').filter({
+    has: page.locator('[name="step"][value="up:topic_2"]'),
+  });
+  await expect(duplicate).toHaveCount(1);
+
+  await page.setViewportSize(NARROW);
+  await setTextSize(page, '200%');
+  const confirm = duplicate.locator('.ui-confirm');
+  await confirm.locator('summary').click();
+  await layoutGate(page, 'form field actions at 320px / 200%', '#form-fields');
+  for (const control of await duplicate.locator('.ui-actions .ui-button').all()) {
+    const box = await control.boundingBox();
+    expect(box?.width).toBeGreaterThanOrEqual(44);
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+    expect(await control.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  }
+  await expectNoAxeViolations(page);
+  await section.screenshot({ path: test.info().outputPath('form-field-actions-320-200.png') });
+
+  await duplicate.locator('[name="step"][value="up:topic_2"]').click();
+  await expect(section.locator('li').nth(2)).toContainText(locale === 'nl' ? 'Onderwerp' : 'Topic');
+  await expect(section.locator('li').nth(2).locator('[value="down:topic_2"]')).toBeVisible();
+  await confirm.locator('summary').click();
+  await confirm.locator('button').click();
+  await expect(duplicate).toHaveCount(0);
+
+  const inventory = new URL(page.url());
+  inventory.pathname = inventory.pathname.slice(0, inventory.pathname.lastIndexOf('/'));
+  inventory.search = '';
+  await page.goto(inventory.href);
+  await setTextSize(page, '200%');
+  await layoutGate(page, 'form inventory at 320px / 200%', 'main');
+  await expectNoAxeViolations(page);
+  await expect(page.locator('#form-inventory thead th')).toHaveCount(3);
+  await expect(page.locator('#form-inventory td.numeric').last()).toHaveText('0');
+  await page.locator('#form-inventory tbody a').last().click();
+  await setTextSize(page, '100%');
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(() => window.innerWidth)).toBe(width);
+    await page.screenshot({ path: test.info().outputPath(`form-builder-${width}.png`) });
+  }
 }
 
 async function configureMessages(page: Page) {

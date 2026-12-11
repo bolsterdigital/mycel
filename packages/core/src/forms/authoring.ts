@@ -1,7 +1,7 @@
 // Form authoring is a registry surface, rather than a privileged database write in an admin
 // route. Live changes require publishing permission and preserve pinned submission history.
 import { z } from 'zod';
-import { t } from '../i18n/index.js';
+import { localized, t } from '../i18n/index.js';
 import { defineUseCase } from '../registry.js';
 import { can } from '../principal.js';
 import { notFound, UseCaseError } from '../errors.js';
@@ -54,10 +54,19 @@ export const createForm = defineUseCase({
   consumes: null,
   description:
     'Create an unplaced form; signup, petition, donation and membership creation also require publishing permission. A donation form starts with an e-mail field, amounts to choose from and an optional consent. A membership form needs `tierId`, a paid access tier: the visitor picks an interval the tier has a price for. Never create send actions.',
-  input: z.object({ kind: FormKind, tierId: z.string().guid().optional() }).strict(),
+  input: z
+    .object({
+      kind: FormKind,
+      tierId: z.string().guid().optional(),
+      name: localized(z.string().trim().min(1).max(200)).optional(),
+    })
+    .strict(),
   output: FormDefinition,
-  examples: [{ input: { kind: 'contact' } }],
-  async handler(ctx, { kind, tierId }) {
+  examples: [
+    { input: { kind: 'contact' } },
+    { input: { kind: 'contact', name: { en: 'Contact our team' } } },
+  ],
+  async handler(ctx, { kind, tierId, name }) {
     if (JOINING_KINDS.includes(kind) && !can(ctx.principal, 'content:publish'))
       throw new UseCaseError('forbidden', 'publishing permission required');
     if (kind === 'membership' || tierId !== undefined)
@@ -65,6 +74,7 @@ export const createForm = defineUseCase({
     const form = parseFormDefinition({
       id: ctx.ids.next(),
       kind,
+      ...(name ? { name } : {}),
       ...(kind === 'membership' ? { tierId } : {}),
       list: 'news',
       consentTextVersion: 'v1',

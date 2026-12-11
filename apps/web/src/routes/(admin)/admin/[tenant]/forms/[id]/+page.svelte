@@ -1,15 +1,27 @@
 <!-- Complete native form administration uses the same registry boundaries as every front. -->
 <script lang="ts">
+  import { page } from '$app/state';
   import { formDefinitionName } from '@mycel/core';
-  import { Actions, Button, Checkbox, Field, Notice, PageHeader } from '#lib/admin/ui/index.js';
+  import {
+    Actions,
+    Button,
+    Checkbox,
+    Field,
+    Notice,
+    PageHeader,
+    Section,
+    SubNav,
+  } from '#lib/admin/ui/index.js';
   import Definition from '#lib/admin/forms/Definition.svelte';
+  import Settings from '#lib/admin/forms/Settings.svelte';
   import Mail from '#lib/admin/forms/Mail.svelte';
   import Feeds from '#lib/admin/forms/Feeds.svelte';
-  import { ui, refusalCopy, type UiKey } from '../../../../../../i18n/index.js';
+  import { ui, refusalCopy } from '../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
   let { data, form }: PageProps = $props();
   const t = $derived(ui(data.locale));
   const definition = $derived(data.definition.form);
+  const title = $derived(formDefinitionName(definition, data.locale, data.tenant.defaultLocale));
   const allowed = (c: string) =>
     data.capabilities.includes(c as (typeof data.capabilities)[number]) ||
     data.capabilities.includes('tenant:admin');
@@ -27,12 +39,11 @@
 >
 <main class="page admin">
   <PageHeader
-    title={t('admin.forms.title')}
+    {title}
     locale={data.locale}
-    description={t('admin.forms.intro')}
     breadcrumb={[
       { label: t('admin.forms.title'), href: `/admin/${data.tenant.slug}/forms` },
-      { label: formDefinitionName(definition, data.locale, data.tenant.defaultLocale) },
+      { label: title },
     ]}
   />
   {#if form && 'error' in form}<Notice tone="error" title={t('error.summary.title')}
@@ -44,26 +55,56 @@
         >{t('admin.forms.submissions')} ({data.submissionCount})</a
       >
     </p>{/if}
-  <Definition
-    form={definition}
-    version={data.definition.version}
-    locale={data.locale}
-    editable={allowed('content:publish')}
+  <SubNav
+    label={t('admin.forms.sections')}
+    items={[
+      { href: '#form-fields', label: t('admin.forms.fields') },
+      ...(data.mail
+        ? [{ href: '#form-notifications', label: t('admin.forms.messagesAndConfirmation') }]
+        : []),
+      { href: '#form-settings', label: t('admin.forms.settings') },
+    ]}
   />
-  {#if data.mail}<Mail
+  <Section id="form-fields" title={t('admin.forms.fields')} locale={data.locale}>
+    <Definition
       form={definition}
-      state={data.mail}
+      version={data.definition.version}
       locale={data.locale}
-      editable={allowed('mailing:send')}
-    />{/if}
-  {#if data.feeds}<Feeds
+      fallback={data.tenant.defaultLocale}
+      selected={page.url.searchParams.get('field')}
+      editable={allowed('content:publish')}
+    />
+  </Section>
+  {#if data.mail}
+    <Section
+      id="form-notifications"
+      title={t('admin.forms.messagesAndConfirmation')}
+      locale={data.locale}
+    >
+      <Mail
+        form={definition}
+        state={data.mail}
+        locale={data.locale}
+        editable={allowed('mailing:send')}
+      />
+    </Section>
+  {/if}
+  <Section id="form-settings" title={t('admin.forms.settings')} locale={data.locale}>
+    <Settings
       form={definition}
-      state={data.feeds.state}
-      availability={data.feeds.availability}
-      connections={data.connections}
+      version={data.definition.version}
       locale={data.locale}
-      editable={allowed('connections:configure')}
-    />{/if}
+      editable={allowed('content:publish')}
+    />
+    {#if data.feeds}<Feeds
+        form={definition}
+        state={data.feeds.state}
+        availability={data.feeds.availability}
+        connections={data.connections}
+        locale={data.locale}
+        editable={allowed('connections:configure')}
+      />{/if}
+  </Section>
   {#if data.mail || (data.feeds && allowed('connections:configure'))}
     <section>
       <h2>{t('admin.forms.preview')}</h2>
