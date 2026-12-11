@@ -25,7 +25,7 @@
   id="site-vacancy-facets"
   title={t('vacancy.facets')}
   {action}
-  submit={t('vacancy.saveFacets')}
+  submit={t('admin.content.edit.save')}
   {saved}
   unsaved={t('admin.site.unsaved')}
 >
