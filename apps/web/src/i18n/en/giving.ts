@@ -87,8 +87,8 @@ export const giving = {
   'admin.giving.attention.all': 'Any payment history',
   'admin.giving.attention.failed': 'Failed charge',
   'admin.giving.attention.ended': 'Stopped after failed charges in the last 30 days',
-  'admin.giving.attention.one': 'One recurring gift or membership needs attention',
-  'admin.giving.attention.count': '{count} recurring gifts and memberships need attention',
+  'admin.giving.attention.total.one': 'One recurring gift or membership needs attention',
+  'admin.giving.attention.total.other': '{n} recurring gifts and memberships need attention',
   'admin.giving.dunning':
     'Mycel retries {days} days after the original charge date. If all attempts fail, the recurring gift or membership stops.',
   'admin.giving.step.retry-scheduled': 'Charge retry brought forward',
@@ -355,7 +355,7 @@ export const giving = {
   'admin.campaign.state.closed': 'Closed',
   'admin.campaign.page.published': 'Published ({locales})',
   'admin.campaign.page.draft': 'Not published',
-  'admin.campaign.count.ofTarget': '{count} of {target}',
+  'admin.campaign.count.ofTarget': '{n} of {target}',
   'admin.campaign.new.intro':
     'Mycel makes a draft page with the form on it. Nothing is published or opened yet.',
   'admin.campaign.new.submit': 'Start campaign',

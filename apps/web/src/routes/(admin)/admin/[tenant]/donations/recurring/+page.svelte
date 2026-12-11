@@ -21,7 +21,7 @@
     givingTone,
     perInterval,
   } from '#lib/admin/donations/giving.js';
-  import { fill, ui } from '../../../../../../i18n/index.js';
+  import { plural, ui } from '../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
@@ -58,10 +58,7 @@
     />
     {#if data.failedCount > 0}
       <p>
-        <a href="?attention=failed"
-          >{data.failedCount === 1
-            ? t('admin.giving.attention.one')
-            : fill(t('admin.giving.attention.count'), { count: data.failedCount })}</a
+        <a href="?attention=failed">{plural(t, 'admin.giving.attention.total', data.failedCount)}</a
         >
       </p>
     {/if}

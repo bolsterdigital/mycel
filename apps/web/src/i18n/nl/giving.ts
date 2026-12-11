@@ -89,8 +89,8 @@ export const giving: Partial<Record<UiKey, string>> = {
   'admin.giving.attention.all': 'Elk incassoverloop',
   'admin.giving.attention.failed': 'Mislukte incasso',
   'admin.giving.attention.ended': 'Gestopt na mislukte incasso’s in de afgelopen 30 dagen',
-  'admin.giving.attention.one': 'Eén lopende gift of lidmaatschap vraagt aandacht',
-  'admin.giving.attention.count': '{count} lopende giften en lidmaatschappen vragen aandacht',
+  'admin.giving.attention.total.one': 'Eén lopende gift of lidmaatschap vraagt aandacht',
+  'admin.giving.attention.total.other': '{n} lopende giften en lidmaatschappen vragen aandacht',
   'admin.giving.dunning':
     'Mycel probeert het {days} dagen na de oorspronkelijke incassodatum opnieuw. Als alle pogingen mislukken, stopt de gift of het lidmaatschap.',
   'admin.giving.step.retry-scheduled': 'Nieuwe incassopoging vervroegd',
@@ -359,7 +359,7 @@ export const giving: Partial<Record<UiKey, string>> = {
   'admin.campaign.state.closed': 'Gesloten',
   'admin.campaign.page.published': 'Gepubliceerd ({locales})',
   'admin.campaign.page.draft': 'Niet gepubliceerd',
-  'admin.campaign.count.ofTarget': '{count} van {target}',
+  'admin.campaign.count.ofTarget': '{n} van {target}',
   'admin.campaign.new.intro':
     'Mycel maakt een conceptpagina met het formulier erop. Er wordt nog niets gepubliceerd of geopend.',
   'admin.campaign.new.submit': 'Campagne starten',

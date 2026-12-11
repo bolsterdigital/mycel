@@ -8,9 +8,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { systemPrincipal, useCases } from '@mycel/core';
 import { expectNoAxeViolations } from '../axe';
+import { freshContext } from '../content-admin/fresh-context';
 import { tenantId, withInvoker } from '../invoker';
 import { NARROW, layoutGate, setTextSize } from '../layout';
-import { ADMIN, forwarded, login } from '../login';
+import { ADMIN, login } from '../login';
 import { isA11y } from '../project';
 import { give } from './donation';
 import { mailTo } from './mail';
@@ -50,32 +51,28 @@ export async function monthlyPage(project: string): Promise<string> {
   return slug;
 }
 
-async function operatorLayout(page: Page, detail: string) {
+async function operatorLayout(page: Page, locale: 'nl' | 'en') {
   await page.setViewportSize(NARROW);
-  for (const [locale, heading, longLabel] of [
-    ['nl', 'Namens de gever', 'Stuur de gever de link naar Mijn giften'],
-    ['en', 'On behalf of the giver', 'Send the giver the My giving link'],
-  ] as const) {
-    await page.context().setExtraHTTPHeaders({ ...forwarded(), 'accept-language': locale });
-    await page.goto(detail);
-    const group = page.locator('#giving-actions');
-    await expect(group.getByRole('heading', { name: heading })).toBeVisible();
-    await expect(group.getByRole('button', { name: longLabel })).toBeVisible();
-    await expect(group.locator('button[command="show-modal"]')).toHaveCount(5);
-    for (const size of ['100%', '200%'] as const) {
-      await setTextSize(page, size);
-      await layoutGate(page, `recurring gift ${locale} at 320px / ${size}`, 'main');
-    }
-    await expectNoAxeViolations(page, { label: `recurring gift actions ${locale}` });
-    await group.screenshot({
-      path: test.info().outputPath(`giving-actions-${locale}-320-200.png`),
-    });
-    await group.getByRole('button', { name: longLabel }).click();
-    await expectNoAxeViolations(page, { label: `recurring gift link dialog ${locale}` });
-    await layoutGate(page, `recurring gift link dialog ${locale} at 320px / 200%`, 'main');
+  const group = page.locator('#giving-actions');
+  const label =
+    locale === 'nl'
+      ? 'Stuur de gever de link naar Mijn giften'
+      : 'Send the giver the My giving link';
+  await expect(page.locator('html')).toHaveAttribute('lang', locale);
+  await expect(group.getByRole('button', { name: label })).toBeVisible();
+  await expect(group.locator('button[command="show-modal"]')).toHaveCount(5);
+  for (const size of ['100%', '200%'] as const) {
+    await setTextSize(page, size);
+    await layoutGate(page, `recurring gift ${locale} at 320px / ${size}`, 'main');
   }
-  await page.context().setExtraHTTPHeaders({ ...forwarded(), 'accept-language': 'nl' });
-  await page.goto(detail);
+  await expectNoAxeViolations(page, { label: `recurring gift actions ${locale}` });
+  await group.screenshot({ path: test.info().outputPath(`giving-actions-${locale}-320-200.png`) });
+  await group.getByRole('button', { name: label }).click();
+  await expectNoAxeViolations(page, { label: `recurring gift link dialog ${locale}` });
+  await layoutGate(page, `recurring gift link dialog ${locale} at 320px / 200%`, 'main');
+  await page.keyboard.press('Escape');
+  await expect(group.getByRole('button', { name: label })).toBeFocused();
+  await setTextSize(page, '100%');
 }
 
 async function changeAsOperator(page: Page, giver: string) {
@@ -168,7 +165,17 @@ export async function exerciseRecurring(page: Page, project: string): Promise<vo
     .getByRole('link', { name: /€\s?10 per maand/ })
     .click();
   await expect(page.getByRole('button', { name: 'Probeer nu opnieuw' })).toBeVisible();
-  if (isA11y()) await operatorLayout(page, detail);
+  if (isA11y()) {
+    await operatorLayout(page, 'nl');
+    const english = await freshContext(page.context().browser()!, 'en-GB', NARROW);
+    try {
+      const en = await english.newPage();
+      await login(en, detail, ADMIN, { 'accept-language': 'en-GB' });
+      await operatorLayout(en, 'en');
+    } finally {
+      await english.close();
+    }
+  }
 
   await changeAsOperator(page, giver);
   await page.getByRole('button', { name: 'Stuur de gever de link naar Mijn giften' }).click();
