@@ -241,23 +241,16 @@
         ]}
       />
     </SettingsSection>
-    <SettingsSection
-      id="site-vacancy-facets"
-      title={t('vacancy.facets')}
+    <FacetSettings
+      facets={form && 'vacancyFacets' in form
+        ? (form.vacancyFacets as SiteGeneral['vacancyFacets'])
+        : data.general.value.vacancyFacets}
+      locale={data.locale}
+      locales={data.tenant.locales}
+      version={data.general.version}
       action={action('vacancyFacets')}
-      submit={t('vacancy.saveFacets')}
       saved={saved('vacancyFacets')}
-      unsaved={t('admin.site.unsaved')}
-    >
-      <input type="hidden" name="baseVersion" value={data.general.version} />
-      <FacetSettings
-        facets={form && 'vacancyFacets' in form
-          ? (form.vacancyFacets as SiteGeneral['vacancyFacets'])
-          : data.general.value.vacancyFacets}
-        locale={data.locale}
-        locales={data.tenant.locales}
-      />
-    </SettingsSection>
+    />
     <SettingsSection
       id="site-ai"
       title={t('admin.site.ai.title')}
