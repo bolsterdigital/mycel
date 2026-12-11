@@ -1,11 +1,30 @@
 <!-- A native inventory keeps form authoring available without the interactive content editor. -->
 <script lang="ts">
-  import { formDefinitionName } from '@mycel/core';
-  import { Actions, Button, Field, Notice, PageHeader } from '#lib/admin/ui/index.js';
+  import { FormKind, formDefinitionName } from '@mycel/core';
+  import {
+    Actions,
+    Button,
+    Field,
+    Notice,
+    PageHeader,
+    Section,
+    Table,
+  } from '#lib/admin/ui/index.js';
   import { ui, refusalCopy } from '../../../../../i18n/index.js';
   import type { PageProps } from './$types';
   let { data, form }: PageProps = $props();
   const t = $derived(ui(data.locale));
+  const kinds: FormKind[] = [
+    'contact',
+    ...FormKind.options.filter((kind) => kind !== 'membership' && kind !== 'contact'),
+  ];
+  const columns = $derived([
+    { key: 'name', label: t('admin.forms.definitionName') },
+    { key: 'kind', label: t('admin.forms.kind') },
+    ...(data.counts
+      ? [{ key: 'count', label: t('admin.forms.recentSubmissions'), numeric: true }]
+      : []),
+  ]);
 </script>
 
 <svelte:head><title>{t('admin.forms.title')} · {data.tenant.name}</title></svelte:head>
@@ -14,29 +33,48 @@
     title={t('admin.forms.title')}
     locale={data.locale}
     description={t('admin.forms.intro')}
-  />
+  >
+    {#snippet actions()}<Button href="#new-form">{t('admin.forms.create')}</Button>{/snippet}
+  </PageHeader>
   {#if form && 'error' in form}<Notice tone="error" title={t('error.summary.title')}
       ><p>{refusalCopy(t, form)}</p></Notice
     >{/if}
-  <ul>
-    {#each data.forms as f}<li>
-        <a href="/admin/{data.tenant.slug}/forms/{f.id}"
-          >{formDefinitionName(f, data.locale, data.tenant.defaultLocale)} ({t(
-            `admin.forms.option.${f.kind}` as const
-          )}) · {f.id}</a
-        >
-      </li>{/each}
-  </ul>
-  <form method="post" action="?/create" class="ui-fields">
-    <Field id="kind" label={t('admin.forms.kind')} locale={data.locale}
-      >{#snippet control(a)}<select {...a} name="kind"
-          >{#each ['contact', 'signup', 'petition', 'rsvp', 'donation'] as kind}<option value={kind}
-              >{t(`admin.forms.option.${kind}` as 'admin.forms.option.signup')}</option
-            >{/each}{#each data.paidTiers as tier (tier.id)}<option value="membership:{tier.id}"
-              >{t('admin.forms.option.membership')}: {tier.name}</option
-            >{/each}</select
-        >{/snippet}</Field
-    >
-    <Actions><Button>{t('admin.forms.create')}</Button></Actions>
-  </form>
+  <Table id="form-inventory" caption={t('admin.forms.title')} {columns} stack hideCaption>
+    {#snippet rows()}
+      {#each data.forms as f, index (f.id)}
+        <tr>
+          <th scope="row"
+            ><a href="/admin/{data.tenant.slug}/forms/{f.id}"
+              >{formDefinitionName(f, data.locale, data.tenant.defaultLocale)}</a
+            ></th
+          >
+          <td data-label={t('admin.forms.kind')}>{t(`admin.forms.option.${f.kind}`)}</td>
+          {#if data.counts}<td class="numeric" data-label={t('admin.forms.recentSubmissions')}
+              >{data.counts[index]}</td
+            >{/if}
+        </tr>
+      {/each}
+    {/snippet}
+  </Table>
+  <Section id="new-form" title={t('admin.forms.create')} locale={data.locale}>
+    <form method="post" action="?/create" class="ui-fields">
+      <Field
+        id="form-name"
+        name="name"
+        label={t('admin.forms.definitionName')}
+        locale={data.locale}
+        required
+        maxlength={200}
+      />
+      <Field id="kind" label={t('admin.forms.kind')} locale={data.locale}
+        >{#snippet control(a)}<select {...a} name="kind"
+            >{#each kinds as kind}<option value={kind}>{t(`admin.forms.option.${kind}`)}</option
+              >{/each}{#each data.paidTiers as tier (tier.id)}<option value="membership:{tier.id}"
+                >{t('admin.forms.option.membership')}: {tier.name}</option
+              >{/each}</select
+          >{/snippet}</Field
+      >
+      <Actions><Button>{t('admin.forms.create')}</Button></Actions>
+    </form>
+  </Section>
 </main>
