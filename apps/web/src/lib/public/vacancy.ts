@@ -33,7 +33,7 @@ export function vacancyFacts(v: Vacancy, site: string, locale: string) {
     {
       term: t('vacancy.salary'),
       value: [
-        v.salary && range(v.salary, money.format),
+        v.salary && range(v.salary, (minor) => money.format(minor / 100)),
         v.salary && t(`vacancy.${v.salary.period}`),
         v.salaryNote,
       ]

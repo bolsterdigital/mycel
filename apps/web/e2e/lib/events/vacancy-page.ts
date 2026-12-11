@@ -21,6 +21,9 @@ export async function exerciseVacancy(page: Page) {
   await page.locator('[name="vacancy.location.nl"]').fill('Rotterdam');
   await page.locator('[name="vacancy.country"]').fill('NL');
   await page.locator('[name="vacancy.contract"]').selectOption('fixed-term');
+  await page.locator('[name="vacancy.salaryMin"]').fill('3000');
+  await page.locator('[name="vacancy.salaryMax"]').fill('3750.50');
+  await page.locator('[name="vacancy.period"]').selectOption('month');
   await page.locator('[name="vacancy.applyEmail"]').fill('vacature@example.org');
   if (isA11y()) {
     await page.setViewportSize(NARROW);
@@ -47,6 +50,8 @@ export async function exerciseVacancy(page: Page) {
   await publish();
   const path = '/probe/' + title.toLowerCase().replace(' ', '-');
   await page.goto(path);
+  const salary = '€\u00a03.000,00–€\u00a03.750,50 Per maand';
+  await expect(page.locator('main')).toContainText(salary);
   await expect(page.getByRole('link', { name: 'Solliciteer', exact: true })).toHaveAttribute(
     'href',
     'mailto:vacature@example.org'
@@ -57,6 +62,10 @@ export async function exerciseVacancy(page: Page) {
     '@type': 'JobPosting',
     title,
     jobLocation: { address: { addressCountry: 'NL' } },
+    baseSalary: {
+      currency: 'EUR',
+      value: { minValue: 3000, maxValue: 3750.5, unitText: 'MONTH' },
+    },
   });
   if (isA11y()) {
     await expectNoAxeViolations(page);
@@ -68,7 +77,11 @@ export async function exerciseVacancy(page: Page) {
       fullPage: true,
     });
   }
-  expect(await (await page.request.get(path + '?format=md')).text()).toContain('Rotterdam');
+  const markdown = await (await page.request.get(path + '?format=md')).text();
+  expect(markdown).toContain('Rotterdam');
+  expect(markdown).toContain(salary);
+  const llms = await (await page.request.get('/probe/llms.txt')).text();
+  expect(llms).toContain(`Salaris: ${salary}`);
   await page.goto(editor);
   await page.locator('[name="vacancy.closesOn"]').fill('2020-01-04');
   await publish();
