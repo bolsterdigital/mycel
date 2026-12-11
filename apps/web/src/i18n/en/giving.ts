@@ -87,7 +87,7 @@ export const giving = {
   'admin.giving.attention.all': 'Any payment history',
   'admin.giving.attention.failed': 'Failed charge',
   'admin.giving.attention.ended': 'Stopped after failed charges in the last 30 days',
-  'admin.giving.attention.total.one': 'One recurring gift or membership needs attention',
+  'admin.giving.attention.total.one': '{n} recurring gift or membership needs attention',
   'admin.giving.attention.total.other': '{n} recurring gifts and memberships need attention',
   'admin.giving.dunning':
     'Mycel retries {days} days after the original charge date. If all attempts fail, the recurring gift or membership stops.',

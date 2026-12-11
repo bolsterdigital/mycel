@@ -89,7 +89,7 @@ export const giving: Partial<Record<UiKey, string>> = {
   'admin.giving.attention.all': 'Elk incassoverloop',
   'admin.giving.attention.failed': 'Mislukte incasso',
   'admin.giving.attention.ended': 'Gestopt na mislukte incasso’s in de afgelopen 30 dagen',
-  'admin.giving.attention.total.one': 'Eén lopende gift of lidmaatschap vraagt aandacht',
+  'admin.giving.attention.total.one': '{n} lopende gift of lidmaatschap vraagt aandacht',
   'admin.giving.attention.total.other': '{n} lopende giften en lidmaatschappen vragen aandacht',
   'admin.giving.dunning':
     'Mycel probeert het {days} dagen na de oorspronkelijke incassodatum opnieuw. Als alle pogingen mislukken, stopt de gift of het lidmaatschap.',
