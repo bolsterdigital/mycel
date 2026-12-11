@@ -31,6 +31,7 @@ import { forwardOldAddress } from '#lib/server/public/old-address.js';
 import { loadPublicItem } from '#lib/server/public/public-page.js';
 import { pageviewTag } from '#lib/server/public/scripts/analytics.js';
 import { pagePlacement } from '#lib/server/public/scripts/integrations.js';
+import { overviewQuery, readVacancyFilters } from '#lib/blocks/overview-filters.js';
 import { withMoment } from '#lib/blocks/recording.js';
 import { absoluteSiteUrl, requireSite, sitePath } from '#lib/server/site.js';
 import type { Actions, PageServerLoad } from './$types';
@@ -70,13 +71,23 @@ export const load: PageServerLoad = async ({
     route,
     locale,
     route.thanks ? 1 : pageOf(url),
-    cookies
+    cookies,
+    route.thanks ? undefined : readVacancyFilters(url.searchParams)
   ).catch(async (e: unknown) => {
     // Nothing published here: an old address of an item forwards to it.
     if (isHttpError(e, 404) && !route.thanks)
       await forwardOldAddress(site, route, locale, url, setHeaders);
     throw e;
   });
+  const filterBlock = view.model.blocks.find((block) => block.type === 'overview' && block.filters);
+  if (filterBlock?.type === 'overview' && filterBlock.filters) {
+    const query = overviewQuery(filterBlock.filters.selection, url.searchParams);
+    const search = query.size ? `?${query}` : '';
+    if (search !== url.search) {
+      setHeaders({ 'cache-control': NO_STORE });
+      redirect(307, sitePath(site, filterBlock.filters.action) + search);
+    }
+  }
   locals.lang = locale;
   const t = ui(locale);
 

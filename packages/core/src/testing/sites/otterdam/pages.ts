@@ -386,7 +386,7 @@ export const OTTERDAM_PAGES: ItemDef[] = [
       ...page({ nl: 'Vacatures' }),
       blocks: [
         say({ nl: 'Voor deze functies kun je solliciteren:' }),
-        overview({ source: 'vacancy' }),
+        overview({ source: 'vacancy', filters: true, archive: true }),
         say({ nl: 'Voor deze functies is de sollicitatietermijn verstreken:' }),
         overview({ source: 'vacancy', vacancyState: 'closed', layout: 'list' }),
         say({ nl: 'In de vacature lees je wat het werk inhoudt.' }),

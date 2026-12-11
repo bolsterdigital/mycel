@@ -203,6 +203,7 @@ export const blocks: Partial<Record<UiKey, string>> = {
   'admin.block.option.article': 'Artikelen',
   'admin.block.option.page': 'Pagina’s',
   'admin.block.option.vacancy': 'Vacatures',
+  'admin.block.field.filters': 'Toon bezoekersfilters voor vacatures',
   'admin.block.field.vacancyState': 'Welke vacatures',
   'admin.block.option.open': 'Open',
   'admin.block.option.closed': 'Gesloten',

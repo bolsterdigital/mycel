@@ -3,6 +3,7 @@
 // serialise per item, so "two saves on one base, exactly one wins" and "an old job cannot
 // publish after a reschedule" follow from the lock order, not from timing.
 
+import type { VacancyFilterSelection } from './vacancy/filters.js';
 import type { PersonGroup } from './people/model.js';
 import type { AccessTier } from './access/model.js';
 import type { SearchReader } from './published/search.js';
@@ -136,7 +137,16 @@ export interface PublishedCardFilter {
    * ascending; past is before it, by start descending; item id ascending breaks a tie. Replaces
    * `order`.
    */
-  vacancies?: { state: 'open' | 'closed'; today: string; organisationId?: string } | undefined;
+  vacancies?:
+    | {
+        state: 'open' | 'closed';
+        today: string;
+        organisationId?: string;
+        selection?: VacancyFilterSelection;
+      }
+    | undefined;
+  /** Include the full number of matches with each row, before offset and limit. */
+  count?: boolean;
   events?: { when: 'upcoming' | 'past'; now: string } | undefined;
   /**
    * The rows on one side of a position in the `newest` order (first publication in this locale
@@ -161,6 +171,7 @@ export interface PublishedCardRow {
   /** When this locale was first published: an edit republished later does not move it. */
   firstPublishedAt: Date;
   document: ContentDocument;
+  total?: number;
 }
 
 /** Where a page of the published list starts: after this row of its order. */

@@ -210,26 +210,93 @@ export async function observeOverview(
         slug: 'press',
         name: 'Press',
       });
+      const general = await invoker.run(useCases.getSiteGeneral, admin, {});
+      await invoker.run(useCases.updateSiteGeneral, admin, {
+        baseVersion: general.version,
+        general: {
+          ...general.value,
+          vacancyFacets: {
+            sectors: [{ key: 'news', label: { nl: 'Nieuws' } }],
+            regions: [{ key: 'west', label: { nl: 'West' } }],
+          },
+        },
+      });
       const today = localDate(clock.now(), zoneForVacancies);
       const add = async (slug: string, closesOn?: string, organisationId?: string) => {
         clock.advance(1000);
-        await publish(
-          await create(slug, {
-            ...article(slug),
-            type: 'page',
-            profile: 'vacancy',
-            vacancy: { closesOn, organisationId },
-          }),
-          'nl'
-        );
+        const item = await create(slug, {
+          ...article(slug),
+          type: 'page',
+          profile: 'vacancy',
+          vacancy: {
+            closesOn,
+            organisationId,
+            ...(organisationId
+              ? {
+                  sectors: ['news'],
+                  region: 'west',
+                  education: 'hbo',
+                  contract: 'fixed-term',
+                  hours: slug === 'vandaag' ? { max: 35 } : { min: 20, max: 25 },
+                }
+              : {}),
+          },
+        });
+        await publish(item, 'nl');
+        return item;
       };
       const list = (vacancyState: 'open' | 'closed', order: 'newest' | 'oldest' = 'newest') =>
         slugs({ source: 'vacancy', vacancyState, order });
       const empty = await list('open');
-      await add('doorlopend', undefined, employer.id);
-      await add('vandaag', today, employer.id);
+      const ongoing = await add('doorlopend', undefined, employer.id);
+      const closing = await add('vandaag', today, employer.id);
       await add('vacature-gisteren', '2001-01-02');
       await add('eergisteren', '2001-01-01');
+      const filter = async (hours: string, page: number, region = 'west', sector = 'news') => {
+        const { entries, older, filters } = await invoker.run(useCases.getOverview, admin, {
+          props: {
+            source: 'vacancy',
+            filters: true,
+            limit: '1',
+            archive: true,
+            pinned: [{ itemId: ongoing.id }, { itemId: closing.id }],
+          },
+          locale: 'nl',
+          page,
+          filters: { sector, region, contract: 'fixed-term', hours, education: 'hbo' },
+        });
+        return {
+          entries: entries.map((entry) => entry.slug),
+          older,
+          total: filters?.total,
+          selection: filters?.selection,
+        };
+      };
+      const filtered = await filter('1-23', 1);
+      const noMatches = await filter('36-60', 1);
+      const ignored = await filter('1-23', 1, 'retired', 'unknown');
+      const paged = await Promise.all(
+        [1, 2].map((page) =>
+          invoker
+            .run(useCases.getOverview, admin, {
+              props: {
+                source: 'vacancy',
+                filters: true,
+                archive: true,
+                limit: '1',
+                pinned: [{ itemId: ongoing.id }],
+              },
+              page,
+              locale: 'nl',
+              filters: { hours: '24-35' },
+            })
+            .then(({ entries, older, filters }) => ({
+              entries: entries.map(({ slug }) => slug),
+              older,
+              total: filters?.total,
+            }))
+        )
+      );
       const related = async () =>
         (
           await invoker.run(useCases.getPublished, admin, { type: 'page', slug: 'doorlopend' })
@@ -246,6 +313,10 @@ export async function observeOverview(
       clock.advance(1);
       return {
         empty,
+        filtered,
+        noMatches,
+        ignored,
+        paged,
         before,
         relatedBefore,
         relatedAfter: await related(),
@@ -479,6 +550,40 @@ async function observeAgenda(invoker: Invoker, admin: Principal, clock: Clock, p
 
 export const expectedOverview = {
   vacancies: {
+    filtered: {
+      entries: ['doorlopend'],
+      older: false,
+      total: 1,
+      selection: {
+        sector: 'news',
+        region: 'west',
+        contract: 'fixed-term',
+        hours: '1-23',
+        education: 'hbo',
+      },
+    },
+    noMatches: {
+      entries: [],
+      older: false,
+      total: 0,
+      selection: {
+        sector: 'news',
+        region: 'west',
+        contract: 'fixed-term',
+        hours: '36-60',
+        education: 'hbo',
+      },
+    },
+    ignored: {
+      entries: ['doorlopend'],
+      older: false,
+      total: 1,
+      selection: { contract: 'fixed-term', hours: '1-23', education: 'hbo' },
+    },
+    paged: [
+      { entries: ['doorlopend'], older: true, total: 2 },
+      { entries: ['vandaag'], older: false, total: 2 },
+    ],
     relatedBefore: ['vandaag'],
     relatedAfter: [],
     empty: '',

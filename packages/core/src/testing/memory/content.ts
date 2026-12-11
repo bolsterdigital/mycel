@@ -1,6 +1,7 @@
 // The content ports in memory: items with their revisions and block references, and the site
 // settings and brand assets that sit next to them in a tenant.
 
+import { matchesVacancyFilters } from '../../content/vacancy/filters.js';
 import { allBlocks } from '../../content/blocks.js';
 import { documentReferences, type Revision } from '../../content/model.js';
 import { compareItems, matchesItemDocument, matchesItemFilter } from '../../content/listing.js';
@@ -17,6 +18,7 @@ import {
   searchKind,
 } from '../../content/published/search-facets.js';
 import type {
+  PublishedCardFilter,
   PublishedCardRow,
   BulkPlanRepository,
   ContentRepository,
@@ -115,6 +117,40 @@ function memorySearchRows(s: TenantStore, kept: () => ItemRecord[]) {
 }
 
 /** The public list, by core's order (`comparePublished`), over the publication pointers. */
+function orderPublishedCards(
+  rows: PublishedCardRow[],
+  starts: ReadonlyMap<string, string>,
+  {
+    events,
+    vacancies,
+    beside,
+    order,
+  }: Pick<PublishedCardFilter, 'events' | 'vacancies' | 'beside' | 'order'>
+): PublishedCardRow[] {
+  const byId = (a: PublishedCardRow, b: PublishedCardRow) =>
+    a.itemId < b.itemId ? -1 : a.itemId > b.itemId ? 1 : 0;
+  if (events || vacancies?.state === 'closed') {
+    const sign = events?.when === 'upcoming' ? 1 : -1;
+    const start = (r: PublishedCardRow) => starts.get(r.itemId)!;
+    return rows.sort((a, b) => sign * start(a).localeCompare(start(b)) || byId(a, b));
+  }
+  if (beside) {
+    // The `newest` order's comparison; `newer` reads it in reverse from the position.
+    const newest = (a: PublishedCardRow, b: PublishedCardRow) =>
+      b.firstPublishedAt.getTime() - a.firstPublishedAt.getTime() || byId(a, b);
+    const self = {
+      itemId: beside.itemId,
+      firstPublishedAt: beside.firstPublishedAt,
+    } as PublishedCardRow;
+    const sign = beside.side === 'older' ? 1 : -1;
+    return rows.filter((r) => sign * newest(r, self) > 0).sort((a, b) => sign * newest(a, b));
+  }
+  const sign = order === 'newest' ? -1 : 1;
+  return rows.sort(
+    (a, b) => sign * (a.firstPublishedAt.getTime() - b.firstPublishedAt.getTime()) || byId(a, b)
+  );
+}
+
 function memoryPublished(
   s: TenantStore,
   kept: () => ItemRecord[]
@@ -138,6 +174,7 @@ function memoryPublished(
         order,
         events,
         vacancies,
+        count,
         beside,
         restricted,
       },
@@ -166,6 +203,8 @@ function memoryPublished(
           const vacancy = doc.type === 'page' ? doc.vacancy : undefined;
           if (vacancies.organisationId && vacancy?.organisationId !== vacancies.organisationId)
             return [];
+          if (vacancies.selection && !matchesVacancyFilters(vacancy, vacancies.selection))
+            return [];
           const deadline = vacancy?.closesOn;
           const closed = Boolean(deadline && deadline < vacancies.today);
           if (closed !== (vacancies.state === 'closed')) return [];
@@ -189,34 +228,10 @@ function memoryPublished(
           },
         ];
       });
-      const byId = (a: PublishedCardRow, b: PublishedCardRow) =>
-        a.itemId < b.itemId ? -1 : a.itemId > b.itemId ? 1 : 0;
-      if (events || vacancies?.state === 'closed') {
-        const sign = events?.when === 'upcoming' ? 1 : -1;
-        const start = (r: PublishedCardRow) => starts.get(r.itemId)!;
-        return rows
-          .sort((a, b) => sign * start(a).localeCompare(start(b)) || byId(a, b))
-          .slice(offset, offset + limit);
-      }
-      if (beside) {
-        // The `newest` order's comparison; `newer` reads it in reverse from the position.
-        const at = beside.firstPublishedAt.getTime();
-        const newest = (a: PublishedCardRow, b: PublishedCardRow) =>
-          b.firstPublishedAt.getTime() - a.firstPublishedAt.getTime() || byId(a, b);
-        const self = { itemId: beside.itemId, firstPublishedAt: new Date(at) } as PublishedCardRow;
-        const sign = beside.side === 'older' ? 1 : -1;
-        return rows
-          .filter((r) => sign * newest(r, self) > 0)
-          .sort((a, b) => sign * newest(a, b))
-          .slice(offset, offset + limit);
-      }
-      const sign = order === 'newest' ? -1 : 1;
-      return rows
-        .sort(
-          (a, b) =>
-            sign * (a.firstPublishedAt.getTime() - b.firstPublishedAt.getTime()) || byId(a, b)
-        )
-        .slice(offset, offset + limit);
+      const ordered = orderPublishedCards(rows, starts, { events, vacancies, beside, order });
+      return ordered
+        .slice(offset, offset + limit)
+        .map((row) => (count ? { ...row, total: ordered.length } : row));
     },
     async searchPublished({ sort, ...query }, offset, limit) {
       const hits = matching(query).filter((m) => passesSearchFilter(m, query.filter ?? {}));

@@ -12,12 +12,13 @@
      stands, in place of the date, and shows the public count as the campaign card does; a
      hidden counter shows nothing. The list layout names a phase other than open after the title.
      With an archive the block ends in plain page links (`?p=2`), no JavaScript. An empty overview
-     renders nothing. -->
+     renders nothing unless its visitor filters can still be changed. -->
 <script lang="ts">
   import { headingTag } from './headings.js';
   import type { RenderBlock, RenderModel } from './model.js';
   import { withBase } from './rich-text.js';
   import ArticleCard from './ArticleCard.svelte';
+  import OverviewFilters from './OverviewFilters.svelte';
   import CampaignCount from './CampaignCount.svelte';
 
   let {
@@ -44,64 +45,69 @@
   );
 </script>
 
-{#if block.entries.length}
+{#if block.entries.length || block.filters}
   <section id={anchor} class="block overview overview-{block.layout} width-{block.width}">
-    <ul class="overview-items">
-      {#each block.entries as entry, i (entry.id)}
-        <li class="overview-item">
-          {#if block.layout === 'cards'}
-            {#snippet metadata()}
-              {#if entry.campaign}
-                {@const c = entry.campaign}
-                <span class="campaign-kind">
-                  {campaignCopy.kind[c.kind]}{c.phase === 'open'
-                    ? ''
-                    : ` · ${campaignCopy.phase[c.phase]}`}
-                </span>
-              {:else if entry.vacancy}{entry.vacancy}{/if}
-            {/snippet}
-            <ArticleCard
-              title={entry.title}
-              href={withBase(model.base, entry.href)}
-              base={model.base}
-              image={entry.image}
-              {sizes}
-              placeholder={model.placeholder}
-              heading={headingTag(depth + 1)}
-              date={entry.date}
-              summary={entry.summary}
-              place={entry.place}
-              restrictedLabel={entry.restricted ? copy.restricted : null}
-              recording={entry.recording}
-              eager={eager && i === 0}
-              metadata={entry.campaign || entry.vacancy ? metadata : undefined}
-            >
-              {#snippet footer()}
+    {#if block.filters}<OverviewFilters filters={block.filters} base={model.base} />{/if}
+    {#if block.entries.length}
+      <ul class="overview-items">
+        {#each block.entries as entry, i (entry.id)}
+          <li class="overview-item">
+            {#if block.layout === 'cards'}
+              {#snippet metadata()}
                 {#if entry.campaign}
-                  <CampaignCount
-                    campaign={entry.campaign}
-                    {model}
-                    id="{anchor ?? block.id}-{entry.id}"
-                  />
+                  {@const c = entry.campaign}
+                  <span class="campaign-kind">
+                    {campaignCopy.kind[c.kind]}{c.phase === 'open'
+                      ? ''
+                      : ` · ${campaignCopy.phase[c.phase]}`}
+                  </span>
+                {:else if entry.vacancy}
+                  <span class="overview-vacancy">{entry.vacancy}</span>
                 {/if}
               {/snippet}
-            </ArticleCard>
-          {:else}
-            <a href={withBase(model.base, entry.href)}>{entry.title}</a>
-            {#if entry.campaign}
-              {#if entry.campaign.phase !== 'open'}<span class="overview-access"
-                  >{campaignCopy.phase[entry.campaign.phase]}</span
-                >{/if}
-            {:else if entry.vacancy}
-              <span>{entry.vacancy}</span>
+              <ArticleCard
+                title={entry.title}
+                href={withBase(model.base, entry.href)}
+                base={model.base}
+                image={entry.image}
+                {sizes}
+                placeholder={model.placeholder}
+                heading={headingTag(depth + 1)}
+                date={entry.date}
+                summary={entry.summary}
+                place={entry.place}
+                restrictedLabel={entry.restricted ? copy.restricted : null}
+                recording={entry.recording}
+                eager={eager && i === 0}
+                metadata={entry.campaign || entry.vacancy ? metadata : undefined}
+              >
+                {#snippet footer()}
+                  {#if entry.campaign}
+                    <CampaignCount
+                      campaign={entry.campaign}
+                      {model}
+                      id="{anchor ?? block.id}-{entry.id}"
+                    />
+                  {/if}
+                {/snippet}
+              </ArticleCard>
             {:else}
-              <time class="overview-date" datetime={entry.date.iso}>{entry.date.label}</time>
+              <a href={withBase(model.base, entry.href)}>{entry.title}</a>
+              {#if entry.campaign}
+                {#if entry.campaign.phase !== 'open'}<span class="overview-access"
+                    >{campaignCopy.phase[entry.campaign.phase]}</span
+                  >{/if}
+              {:else if entry.vacancy}
+                <span>{entry.vacancy}</span>
+              {:else}
+                <time class="overview-date" datetime={entry.date.iso}>{entry.date.label}</time>
+              {/if}
+              {#if entry.restricted}<span class="overview-access">{copy.restricted}</span>{/if}
             {/if}
-            {#if entry.restricted}<span class="overview-access">{copy.restricted}</span>{/if}
-          {/if}
-        </li>
-      {/each}
-    </ul>
+          </li>
+        {/each}
+      </ul>
+    {/if}
     {#if block.older || block.newer}
       <nav class="overview-pages" aria-label={copy.label}>
         {#if block.newer}<a href={withBase(model.base, block.newer)}>{copy.newer}</a>{/if}
