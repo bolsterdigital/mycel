@@ -215,10 +215,7 @@ async function exerciseFieldRows(page: Page, locale: string) {
     expect(await control.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   }
   await expectNoAxeViolations(page);
-  const evidence = await section.screenshot();
-  await test
-    .info()
-    .attach('form-field-actions-320-200', { body: evidence, contentType: 'image/png' });
+  await section.screenshot({ path: test.info().outputPath('form-field-actions-320-200.png') });
 
   await duplicate.locator('[name="step"][value="up:topic_2"]').click();
   await expect(section.locator('li').nth(2)).toContainText(locale === 'nl' ? 'Onderwerp' : 'Topic');
@@ -241,9 +238,7 @@ async function exerciseFieldRows(page: Page, locale: string) {
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => window.innerWidth)).toBe(width);
-    await test
-      .info()
-      .attach(`form-builder-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
+    await page.screenshot({ path: test.info().outputPath(`form-builder-${width}.png`) });
   }
 }
 
