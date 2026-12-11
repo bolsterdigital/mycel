@@ -238,6 +238,7 @@ function memoryPublished(
               revisionId: revision.id,
               publishedAt: new Date(p.publishedAt!.getTime()),
               updatedAt: new Date(revision.createdAt),
+              closesOn: doc.type === 'page' ? doc.vacancy?.closesOn : undefined,
               noindex: doc.seo.noindex,
               canonical: doc.seo.canonical ?? null,
               sectionId: section,

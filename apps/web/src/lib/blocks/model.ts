@@ -172,6 +172,10 @@ export interface RenderIntro {
   action?: RenderAction | null;
   meta: RenderMeta | null;
   /** Absent on everything but an event page with a start. */
+  vacancy?: {
+    facts: { term: string; value: string }[];
+    action: { href: string; label: string } | null;
+  };
   event?: RenderEvent | null;
   /**
    * The media profile's recording on top (ADR 025, amended 2026-11-27): the article's first

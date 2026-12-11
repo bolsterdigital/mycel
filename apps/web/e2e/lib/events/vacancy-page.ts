@@ -1,0 +1,96 @@
+// Exercise the normal editor and both public states with the same published page.
+import { randomUUID } from 'node:crypto';
+import { expect, test, type Page } from '@playwright/test';
+import { login } from '../login';
+import { editorReady, reloadsEditor } from '../editor';
+import { openPublication } from '../publication';
+import { NARROW, layoutGate, setTextSize } from '../layout';
+import { expectNoAxeViolations } from '../axe';
+import { isA11y } from '../project';
+
+export async function exerciseVacancy(page: Page) {
+  const title = 'Redacteur ' + randomUUID().slice(0, 8);
+  await login(page, '/admin/probe/content?type=page&profile=vacancy', undefined, {
+    'accept-language': 'en',
+  });
+  await page.getByRole('button', { name: 'New vacancy', exact: true }).first().click();
+  await editorReady(page);
+  const editor = page.url();
+  await page.locator('[name="title.nl"]').fill(title);
+  await page.locator('[name="lead.nl"]').fill('Schrijf over de Rotterdamse gemeenteraad.');
+  await page.locator('[name="vacancy.location.nl"]').fill('Rotterdam');
+  await page.locator('[name="vacancy.country"]').fill('NL');
+  await page.locator('[name="vacancy.contract"]').selectOption('fixed-term');
+  await page.locator('[name="vacancy.salaryMin"]').fill('3000');
+  await page.locator('[name="vacancy.salaryMax"]').fill('3750.50');
+  await page.locator('[name="vacancy.period"]').selectOption('month');
+  await page.locator('[name="vacancy.applyEmail"]').fill('vacature@example.org');
+  if (isA11y()) {
+    await page.setViewportSize(NARROW);
+    await setTextSize(page, '200%');
+    await layoutGate(page, 'vacancy-fields', 'fieldset:has([name="vacancy.country"])');
+    await page.screenshot({
+      path: test.info().outputPath('vacancy-fields-320-200.png'),
+      fullPage: true,
+    });
+    await page.setViewportSize({ width: 1280, height: 900 });
+  }
+  const publish = async () => {
+    await reloadsEditor(page, () =>
+      page.getByRole('button', { name: 'Save', exact: true }).first().click()
+    );
+    await openPublication(page);
+    await reloadsEditor(page, () =>
+      page
+        .locator('#publication-nl')
+        .getByRole('button', { name: /^Publish(?: changes)?$/ })
+        .click()
+    );
+  };
+  await publish();
+  const path = '/probe/' + title.toLowerCase().replace(' ', '-');
+  await page.goto(path);
+  const salary = '€\u00a03.000,00–€\u00a03.750,50 Per maand';
+  await expect(page.locator('main')).toContainText(salary);
+  await expect(page.getByRole('link', { name: 'Solliciteer', exact: true })).toHaveAttribute(
+    'href',
+    'mailto:vacature@example.org'
+  );
+  expect(
+    JSON.parse(await page.locator('script[type="application/ld+json"]').innerText())
+  ).toMatchObject({
+    '@type': 'JobPosting',
+    title,
+    jobLocation: { address: { addressCountry: 'NL' } },
+    baseSalary: {
+      currency: 'EUR',
+      value: { minValue: 3000, maxValue: 3750.5, unitText: 'MONTH' },
+    },
+  });
+  if (isA11y()) {
+    await expectNoAxeViolations(page);
+    await page.setViewportSize(NARROW);
+    await setTextSize(page, '200%');
+    await layoutGate(page, 'vacancy-facts', 'main');
+    await page.screenshot({
+      path: test.info().outputPath('vacancy-facts-320-200.png'),
+      fullPage: true,
+    });
+  }
+  const markdown = await (await page.request.get(path + '?format=md')).text();
+  expect(markdown).toContain('Rotterdam');
+  expect(markdown).toContain(salary);
+  const llms = await (await page.request.get('/probe/llms.txt')).text();
+  const entry = llms.split('\n- [').find((item) => item.startsWith(`${title}](`));
+  expect(entry).toContain(`Salaris: ${salary}`);
+  await page.goto(editor);
+  await page.locator('[name="vacancy.closesOn"]').fill('2020-01-04');
+  await publish();
+  await page.goto(path);
+  await expect(page.locator('main')).toContainText('5 januari 2020');
+  await expect(page.getByRole('link', { name: 'Solliciteer', exact: true })).toHaveCount(0);
+  await expect(page.locator('meta[name=robots]')).toHaveAttribute('content', /noindex/);
+  await expect(
+    page.locator('script[type="application/ld+json"]').filter({ hasText: 'JobPosting' })
+  ).toHaveCount(0);
+}

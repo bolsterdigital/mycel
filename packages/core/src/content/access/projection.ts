@@ -83,7 +83,7 @@ export function teaserBlocks(
 export function teaserDocument(doc: ContentDocument): ContentDocument {
   const blocks = teaserBlocks(doc);
   if (doc.type === 'article') return { ...doc, blocks, corrections: [] };
-  const { event: _event, ...page } = doc;
+  const { event: _event, vacancy: _vacancy, ...page } = doc;
   return { ...page, blocks };
 }
 

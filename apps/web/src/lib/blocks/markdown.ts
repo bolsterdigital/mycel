@@ -31,6 +31,7 @@ export interface MarkdownOptions {
   /** The site's absolute root without a trailing slash; site-root paths are appended to it. */
   siteRoot: string;
   /** The item's lead, a paragraph under the title (the HTML shows it in the intro). */
+  facts?: { term: string; value: string }[] | undefined;
   lead?: string | null;
   /** An article's corrections, a section after the body as in the HTML. */
   corrections?: RenderCorrections | null;
@@ -122,6 +123,8 @@ export function renderMarkdown(model: RenderModel, options: MarkdownOptions): st
   };
 
   const out: string[] = [`# ${md(model.title)}`, ...(options.lead ? [md(options.lead)] : [])];
+  if (options.facts?.length)
+    out.push(options.facts.map((f) => '- ' + md(f.term) + ': ' + md(f.value)).join('\n'));
   for (const b of model.blocks) {
     const part = blockMarkdown(b);
     if (part) out.push(part);

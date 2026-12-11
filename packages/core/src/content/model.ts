@@ -8,6 +8,7 @@
 // one document per locale, and draft and live as two tables of documents (ADR 012 rule 4).
 
 import { ImagePlacement } from '../media/placement.js';
+import { VacancyDetails } from './vacancy/details.js';
 import { ArticlePresentation } from './header/article-profile.js';
 import { z } from 'zod';
 import { Actor } from '../principal.js';
@@ -211,7 +212,7 @@ const HeroAlt = z
  * pre-footer that the navigation places between the content and the footer. It has no public
  * route and is left out of search, the sitemap, feeds and overviews.
  */
-export const CONTENT_PROFILES = ['event', 'zone', 'dossier'] as const;
+export const CONTENT_PROFILES = ['event', 'zone', 'dossier', 'vacancy'] as const;
 export const ContentProfile = z.enum(CONTENT_PROFILES);
 export type ContentProfile = z.infer<typeof ContentProfile>;
 
@@ -324,6 +325,7 @@ function documentSchemas<B extends typeof Block | typeof BlockInput>(block: B) {
       profile: ContentProfile.optional(),
       /** Only on a page with the `event` profile. */
       event: EventDetails.optional(),
+      vacancy: VacancyDetails.optional(),
       /**
        * How this page's document header looks (ADR 025, amended 2026-11-23); absent reads as
        * `standard`. The `action` is the split header's one button, the same shape as a hero
@@ -401,6 +403,12 @@ export function localizedFields(
       value: doc.presentation.action.label,
       required: true,
     });
+  if (doc.type === 'page' && doc.vacancy) {
+    for (const key of ['location', 'salaryNote'] as const) {
+      const value = doc.vacancy[key];
+      if (value) fields.push({ path: ['vacancy', key], value, required: false });
+    }
+  }
   if (doc.type === 'page' && doc.event?.location)
     fields.push({ path: ['event', 'location'], value: doc.event.location, required: true });
   allBlocks(doc.blocks).forEach((b, i) => {
@@ -432,6 +440,8 @@ function documentIssues(doc: DocumentShape): { path: (string | number)[]; messag
         issues.push({ path: [...field.path, key], message: 'i18n.locale-not-in-document' });
   if (doc.heroAlt && !doc.heroImageId)
     issues.push({ path: ['heroAlt'], message: 'content.hero.alt-without-image' });
+  if (doc.type === 'page' && doc.vacancy && doc.profile !== 'vacancy')
+    issues.push({ path: ['vacancy'], message: 'content.vacancy.profile' });
   if (doc.type === 'page') issues.push(...eventIssues(doc));
   if (doc.type === 'page' && doc.presentation?.action && doc.presentation.header !== 'split')
     issues.push({ path: ['presentation', 'action'], message: 'content.header.action-split-only' });

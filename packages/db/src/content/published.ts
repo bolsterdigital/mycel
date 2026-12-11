@@ -26,6 +26,7 @@ interface Row {
   revision_id: string;
   published_at: Date | string;
   updated_at: Date | string;
+  closes_on: string | null;
   noindex: boolean;
   canonical: string | null;
   section_id: string | null;
@@ -49,6 +50,7 @@ export function listPublished(trx: Kysely<Database>): ContentRepository['listPub
                    order by array_position(i.locales, p.locale)) as locales,
              r.id as revision_id, l.published_at, r.created_at as updated_at,
              coalesce((r.document->'seo'->>'noindex')::boolean, false) as noindex,
+             r.document->'vacancy'->>'closesOn' as closes_on,
              r.document->'seo'->>'canonical' as canonical,
              case when i.type = 'article' then r.document->>'sectionId' end as section_id,
              coalesce(r.document->'access'->>'level', 'public') as access
@@ -72,6 +74,7 @@ export function listPublished(trx: Kysely<Database>): ContentRepository['listPub
       revisionId: r.revision_id,
       publishedAt: new Date(r.published_at),
       updatedAt: new Date(r.updated_at),
+      closesOn: r.closes_on ?? undefined,
       noindex: r.noindex,
       canonical: r.canonical,
       sectionId: r.section_id,

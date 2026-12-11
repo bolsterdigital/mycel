@@ -95,6 +95,7 @@
         ...(
           [
             ['event', 'calendar'],
+            ['vacancy', 'folder-open'],
             ['dossier', 'folder-open'],
             ['zone', 'panel-bottom'],
           ] as const
