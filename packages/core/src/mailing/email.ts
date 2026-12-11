@@ -5,7 +5,9 @@
 //
 // What mail cannot carry becomes one sentence with a link: a form, a campaign card, audio, an
 // overview, a people grid and a file list link to the item's web version (the "read in browser"
-// copy and its archive); a video links to the video itself. A paywall adds nothing: restricted
+// copy and its archive); a video links to the video itself. A chart keeps its title and the table
+// it is drawn from, in the notation of the table under the chart, with a link to the drawing on
+// the page: mail shows no SVG (Gmail, Outlook). A paywall adds nothing: restricted
 // items are not sent. References fail closed as on the site: a restricted,
 // deleted or unready image is left out, and a link to an item that is not published and public in
 // this locale stays text.
@@ -19,10 +21,12 @@ import { notFound } from '../errors.js';
 import { Locale } from '../i18n/locale.js';
 import { defineUseCase } from '../registry.js';
 import { exampleId } from '../util/ids.js';
+import { cellText, chartLanguage, checkChart } from '@mycel/chart/check';
 import { allBlocks, type Block, type BlockProps, type BlockType } from '../content/blocks.js';
+import { chartSpec } from '../content/blocks/chart.js';
 import { statusOf } from '../content/lifecycle.js';
 import type { ContentDocument } from '../content/model.js';
-import { contentPath } from '../content/public.js';
+import { blockAnchor, contentPath } from '../content/public.js';
 import type { RichTextDoc } from '../content/rich-text.js';
 import { linkedItemIds } from '../content/rich-text.js';
 import { t, type MessageKey } from '../i18n/index.js';
@@ -70,6 +74,15 @@ export interface EmailAction {
   href: string;
 }
 
+/** A small data table: every cell as text, as the table under a chart words it. */
+export interface EmailTable {
+  /** Column headings; the first column names the row. */
+  columns: string[];
+  rows: string[][];
+  /** Per column: numbers only, which a renderer aligns to the right. */
+  numeric: boolean[];
+}
+
 export type EmailBlock =
   | { type: 'heading'; text: string }
   | { type: 'rich-text'; doc: RichTextDoc }
@@ -94,6 +107,16 @@ export type EmailBlock =
     }
   | { type: 'qa'; question: string; answer: RichTextDoc }
   | { type: 'quote'; text: string; cite: string | null }
+  | {
+      /** A chart without its drawing: the title, the table as its text, and where to see it. */
+      type: 'chart';
+      title: string;
+      table: EmailTable;
+      note: string | null;
+      source: string;
+      /** The chart's block on the web page. */
+      link: EmailAction;
+    }
   /** What mail cannot show: one sentence linking to where it can be seen. */
   | { type: 'link'; text: string; href: string };
 
@@ -167,8 +190,6 @@ export const EMAIL_FALLBACK_TYPES: readonly BlockType[] = [
   'people-grid',
   'file-download',
   'social-conversation',
-  // Until MY-324 PR D draws the chart's table in the mail.
-  'chart',
 ];
 
 /**
@@ -465,9 +486,29 @@ export async function emailDocument(
         return [web('mail.email.web.campaign')];
       case 'audio':
         return [web('mail.email.web.audio', { title: l(b.props.title) ?? '' })];
-      // Mail shows no SVG (Gmail, Outlook); the title and table follow in MY-324 PR D.
-      case 'chart':
-        return [web('mail.email.web.chart', { title: l(b.props.title) ?? '' })];
+      case 'chart': {
+        // As on the site: the chart the core checks, and nothing when it does not pass (a
+        // revision a newer build wrote). A locale without its own title is left out, as above.
+        if (!l(b.props.title)) return [];
+        const spec = chartSpec(b.props, locale, b.id);
+        if (checkChart(spec).length) return [];
+        const language = chartLanguage(locale);
+        const { columns, rows } = spec.table;
+        return [
+          {
+            type: 'chart',
+            title: spec.title,
+            table: {
+              columns,
+              rows: rows.map((r) => r.map((c) => cellText(c, language))),
+              numeric: columns.map((_, k) => k > 0 && rows.every((r) => typeof r[k] === 'number')),
+            },
+            note: spec.note ?? null,
+            source: spec.source,
+            link: { label: copy('mail.email.chart.view'), href: `${webUrl}#${blockAnchor(b.id)}` },
+          },
+        ];
+      }
       case 'overview':
       case 'people-grid':
       case 'video':

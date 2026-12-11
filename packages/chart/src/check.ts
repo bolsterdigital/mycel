@@ -1,8 +1,10 @@
 // What a chart is and what it accepts, in English, for the core: the block schema checks a
 // chart with `checkChart` when it is saved (ADR 004 rule 1), so every front refuses the same
-// table for the same reason. This entry reaches only the model and the rules of the copy
-// (`datavis/model.ts`, `datavis/teken.ts`), never the drawing, so the core that imports it still
-// knows nothing about HTML or SVG (ADR 004 rule 2; ADR 001, amendment of 2026-12-10).
+// table for the same reason. This entry reaches only the model, the rules and the words of the
+// copy (`datavis/model.ts`, `datavis/teken.ts`, `datavis/taal.ts`), never the drawing, so the core
+// that imports it still knows nothing about HTML or SVG (ADR 004 rule 2; ADR 001, amendment of
+// 2026-12-10). The words are there for mail, which shows the table without the drawing: its cells
+// must read as they do under the chart on the site (`cellText`).
 //
 // A chart is a type, a small table, a title and a source (datavis' agreement): no free chart
 // builder. Each type reads its table one fixed way (`CHART_SHAPES`), and names in the table that
@@ -11,6 +13,7 @@
 // Rejected: translating the copy itself (every update from datavis would become a translation).
 
 import type { Grafiek, Kleur, Melding } from './datavis/model.js';
+import { woordenVan, type Taal } from './datavis/taal.js';
 import { toets, VORM } from './datavis/teken.js';
 
 /** The six types the core draws, by their English name. */
@@ -218,4 +221,25 @@ export function checkChart(spec: ChartSpec): ChartIssue[] {
   if (!(CHART_TYPES as readonly string[]).includes(spec.type))
     return [{ code: 'type', value: String(spec.type), sentence: `Unknown type "${spec.type}".` }];
   return toets(toKern(spec)).map(issueOf);
+}
+
+/** A language the copy words numbers, dates and its fixed phrases in: `nl` or `en`. */
+export type ChartLanguage = Taal;
+
+/** The copy's language for a site locale: Dutch for `nl`, English for every other locale. */
+export const chartLanguage = (locale: string): ChartLanguage =>
+  locale === 'nl' || locale.startsWith('nl-') ? 'nl' : 'en';
+
+/**
+ * A cell as the table under the chart words it: a number in the notation of the language, a month
+ * or a date written out, text as it is. For a front that shows the table without the drawing
+ * (mail). The copy's own `celTekst` (`datavis/kern/html.ts`) cannot be imported here without
+ * reaching the drawing, so this reads the same words; a test holds the two together.
+ */
+export function cellText(cell: Cell, language: ChartLanguage = 'nl'): string {
+  const w = woordenVan(language);
+  if (typeof cell === 'number') return w.getal(cell);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(cell)) return w.datumLang(cell);
+  if (/^\d{4}-\d{2}$/.test(cell)) return w.maandNaam(cell);
+  return cell;
 }

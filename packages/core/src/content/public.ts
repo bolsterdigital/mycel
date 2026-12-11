@@ -183,6 +183,15 @@ export function contentPath(
   return `${prefix}${item.type === 'article' ? '/articles' : ''}/${item.slug}`;
 }
 
+/** The prefix of a block's element id on the public page; why a prefix: `apps/web` `anchor.ts`. */
+export const BLOCK_ANCHOR_PREFIX = 'block-';
+
+/**
+ * The element id a top-level block carries on the public page, and the fragment a link to it
+ * ends in (ADR 036 rule 3): a menu link with an anchor and the mail's link to a chart land on it.
+ */
+export const blockAnchor = (id: string): string => `${BLOCK_ANCHOR_PREFIX}${id}`;
+
 /**
  * One locale of a document: its title and the blocks reduced to that locale's values. A block
  * that lacks a required value in the locale is left out: a published locale passed

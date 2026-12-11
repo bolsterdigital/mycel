@@ -11,13 +11,14 @@
 // gets no id; the resolver does not offer it as an anchor either. A block whose reference did not
 // resolve (an image that is gone, a form that is not there) renders nothing at run time; a link to
 // it then opens the top of the page, which is also what a vanished anchor does.
+//
+// The prefix and `blockAnchor` live in the core (`content/public.ts`), so the mail's link to a
+// chart (`mailing/email.ts`) lands on the same id.
 
+import { blockAnchor } from '@mycel/core';
 import type { RenderBlock } from './model.js';
 
-export const BLOCK_ANCHOR_PREFIX = 'block-';
-
-/** The element id of block `id`, and the fragment a link to it ends in. */
-export const blockAnchor = (id: string): string => `${BLOCK_ANCHOR_PREFIX}${id}`;
+export { BLOCK_ANCHOR_PREFIX, blockAnchor } from '@mycel/core';
 
 /** Per rendered block id, the element id it carries; a block without one is absent. */
 export function anchorIds(blocks: readonly RenderBlock[]): Map<string, string> {

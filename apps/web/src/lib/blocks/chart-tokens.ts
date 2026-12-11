@@ -5,7 +5,10 @@
 // the site's own. Rejected: the theme's hexes in the render model (six callers of
 // `resolveDocument` would have to load the theme, and the CSS wins over them anyway); PR C
 // (MY-324) adds the site's own series colours as theme values behind the same variables.
-import type { ChartLanguage, ChartTokens } from '@mycel/chart';
+import type { ChartTokens } from '@mycel/chart';
+
+// One rule for the copy's language, shared with the mail (`core/mailing/email.ts`).
+export { chartLanguage } from '@mycel/chart/check';
 
 export const CHART_TOKENS: ChartTokens = {
   scheme: 'light',
@@ -30,7 +33,3 @@ export const CHART_TOKENS: ChartTokens = {
   headingCharWidth: 0.64,
   textCharWidth: 0.58,
 };
-
-/** The copy words numbers and its fixed phrases in Dutch and English; another locale reads as English. */
-export const chartLanguage = (locale: string): ChartLanguage =>
-  locale === 'nl' || locale.startsWith('nl-') ? 'nl' : 'en';

@@ -181,7 +181,7 @@ export const nl: Partial<Messages> = {
   'mail.email.web.video': 'Bekijk de video: {title}',
   'mail.email.web.form': 'Vul het formulier in op de website',
   'mail.email.web.campaign': 'Doe mee op de website',
-  'mail.email.web.chart': 'Bekijk de grafiek op de website: {title}',
+  'mail.email.chart.view': 'Bekijk de grafiek',
   'mail.email.web.audio': 'Luister op de website: {title}',
   'mail.email.web.more': 'Bekijk dit onderdeel op de website',
   'theme.color.invalid': 'Vul een kleur in als # met zes hexadecimale tekens, zoals #1f4f8f.',
