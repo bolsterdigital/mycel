@@ -3,10 +3,10 @@
 import { systemPrincipal, UseCaseError, useCases } from '@mycel/core';
 import { expect, type Page, type TestInfo } from '@playwright/test';
 import sharp from 'sharp';
-import { expectNoAxeViolations } from './axe';
-import { asOwner, tenantId, withInvoker } from './invoker';
-import { NARROW, TEXT_SIZES, layoutGate, setTextSize, tabStops } from './layout';
-import { login } from './login';
+import { expectNoAxeViolations } from '../axe';
+import { asOwner, tenantId, withInvoker } from '../invoker';
+import { NARROW, TEXT_SIZES, layoutGate, setTextSize, tabStops } from '../layout';
+import { login } from '../login';
 
 export async function operatorProfile(page: Page, info: TestInfo) {
   const issuer = process.env['OIDC_ISSUER']!;

@@ -1,6 +1,6 @@
 import { Configuration, customFetch, type IDToken } from 'openid-client';
 import { describe, expect, it } from 'vitest';
-import { dreamkitProfileLink, loginProfile, profilePicture } from './oidc-profile.js';
+import { dreamkitProfileLink, loginProfile, profilePicture } from './profile.js';
 
 const issuer = 'https://auth.dreamkit.eu';
 const picture = `${issuer}/assets/v1/team/users/operator/avatar?v=new`;

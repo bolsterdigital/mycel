@@ -1,7 +1,7 @@
 // Serve only the signed-in operator's picture. A same-origin CSS background leaves the
 // initials visible on a load error, and the browser makes no request to the issuer.
 import { MediaContentType } from '@mycel/core';
-import { profilePicture } from '#lib/server/admin/oidc-profile.js';
+import { profilePicture } from '#lib/server/admin/oidc/profile.js';
 import { boundedBytes } from '#lib/server/http/body-limit.js';
 import { PRIVATE_NO_STORE } from '#lib/server/http/http-cache.js';
 import { runtime } from '#lib/server/runtime.js';

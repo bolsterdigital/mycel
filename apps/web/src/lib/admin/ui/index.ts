@@ -38,7 +38,7 @@ export { default as KeyReveal } from './form/KeyReveal.svelte';
 export { default as LocaleSwitch } from './nav/LocaleSwitch.svelte';
 export { default as MediaPicker } from './form/MediaPicker.svelte';
 export { default as MetaList } from './display/MetaList.svelte';
-export { default as OperatorAvatar } from './display/OperatorAvatar.svelte';
+export { default as OperatorAvatar } from './OperatorAvatar.svelte';
 export { default as NavGroup } from './nav/NavGroup.svelte';
 export { default as Notice } from './feedback/Notice.svelte';
 export { default as OverviewPage } from './page/OverviewPage.svelte';

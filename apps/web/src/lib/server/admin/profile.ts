@@ -15,7 +15,7 @@ import {
 } from '@mycel/core';
 import { fail } from '@sveltejs/kit';
 import { runtime } from '../runtime.js';
-import { dreamkitProfileLink } from './oidc-profile.js';
+import { dreamkitProfileLink } from './oidc/profile.js';
 import { timeZoneOptions } from './time-zones.js';
 
 /** The account, the operator's role on each site, and the preferences form's values. */

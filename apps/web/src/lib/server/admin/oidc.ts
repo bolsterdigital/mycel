@@ -10,7 +10,7 @@
 
 import * as client from 'openid-client';
 import { runtime } from '../runtime.js';
-import { loginProfile, type LoginProfile } from './oidc-profile.js';
+import { loginProfile, type LoginProfile } from './oidc/profile.js';
 
 export const OIDC_COOKIE = 'mycel_oidc';
 export const OIDC_COOKIE_TTL_MS = 10 * 60 * 1000;

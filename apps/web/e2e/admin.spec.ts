@@ -18,7 +18,7 @@ import { expectNoAxeViolations } from './lib/axe';
 import { asOwner, finishJobs, stuckJob, tenantId, withInvoker } from './lib/invoker';
 import { NARROW, TEXT_SIZES, layoutGate, setTextSize } from './lib/layout';
 import { ADMIN, erased, login } from './lib/login';
-import { operatorProfile } from './lib/operator-profile';
+import { operatorProfile } from './lib/operators/profile';
 import { OTHER_SCRIPTS, isA11y, onlyA11y } from './lib/project';
 import { editorReady } from './lib/editor';
 import * as menus from './lib/site-navigation/admin';
