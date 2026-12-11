@@ -221,9 +221,9 @@
         {#if preview.mail.confirmation && !preview.actionId}
           {@render message(preview.mail.confirmation)}
         {/if}
-        {#each preview.mail.actions.filter((action) => !preview.actionId || action.actionId === preview.actionId) as action}<article
-          >
-            {@const settings = mailActions.find((entry) => entry.id === action.actionId)}
+        {#each preview.mail.actions.filter((action) => !preview.actionId || action.actionId === preview.actionId) as action}
+          {@const settings = mailActions.find((entry) => entry.id === action.actionId)}
+          <article>
             <h3 class="mail-preview-recipient">
               {settings?.kind === 'receipt'
                 ? t('admin.forms.receipt')
