@@ -63,14 +63,13 @@
     value="{command}:{index}"
     formaction={optionAction}
     formnovalidate
-    aria-label="{label}: {t('admin.forms.optionLabel')} {index + 1}"
-    >{t(`admin.forms.${command}`)}</Button
+    aria-label="{label}: {t('admin.forms.optionLabel')} {index + 1}">{label}</Button
   >
 {/snippet}
 
 <style>
-  /* The editor already sits in a field card. A second list inset takes room from option actions
-     when an existing field is edited at large text sizes. */
+  /* The options already sit in a fieldset. A second list inset takes room from option
+     actions at large text sizes. */
   .ui-menu-list {
     padding-inline-start: 0;
   }
