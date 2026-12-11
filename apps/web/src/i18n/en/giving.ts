@@ -355,7 +355,7 @@ export const giving = {
   'admin.campaign.state.closed': 'Closed',
   'admin.campaign.page.published': 'Published ({locales})',
   'admin.campaign.page.draft': 'Not published',
-  'admin.campaign.count.ofTarget': '{n} of {target}',
+  'admin.campaign.count.ofTarget': '{count} of {target}',
   'admin.campaign.new.intro':
     'Mycel makes a draft page with the form on it. Nothing is published or opened yet.',
   'admin.campaign.new.submit': 'Start campaign',

@@ -359,7 +359,7 @@ export const giving: Partial<Record<UiKey, string>> = {
   'admin.campaign.state.closed': 'Gesloten',
   'admin.campaign.page.published': 'Gepubliceerd ({locales})',
   'admin.campaign.page.draft': 'Niet gepubliceerd',
-  'admin.campaign.count.ofTarget': '{n} van {target}',
+  'admin.campaign.count.ofTarget': '{count} van {target}',
   'admin.campaign.new.intro':
     'Mycel maakt een conceptpagina met het formulier erop. Er wordt nog niets gepubliceerd of geopend.',
   'admin.campaign.new.submit': 'Campagne starten',
