@@ -349,10 +349,11 @@ export const OTTERDAM_PAGES: ItemDef[] = [
     document: () => ({
       ...page({ nl: 'Vacatures' }),
       blocks: [
-        heading({ nl: 'Open vacatures' }),
+        say({ nl: 'Voor deze functies kun je solliciteren:' }),
         overview({ source: 'vacancy' }),
-        heading({ nl: 'Gesloten vacatures' }),
+        say({ nl: 'Voor deze functies is de sollicitatietermijn verstreken:' }),
         overview({ source: 'vacancy', vacancyState: 'closed', layout: 'list' }),
+        say({ nl: 'In de vacature lees je wat het werk inhoudt.' }),
       ],
     }),
   },
