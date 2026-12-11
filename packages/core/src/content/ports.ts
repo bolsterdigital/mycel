@@ -100,6 +100,7 @@ export interface PublishedEntry {
   publishedAt: Date;
   /** When the published revision was saved. */
   updatedAt: Date;
+  closesOn?: string | undefined;
   noindex: boolean;
   /** The published revision's canonical URL when it points elsewhere; null for its own address. */
   canonical: string | null;

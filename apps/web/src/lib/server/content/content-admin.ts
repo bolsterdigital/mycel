@@ -204,6 +204,23 @@ export function valuesOf(doc: ContentDocument): FormValues {
     v.headerActionTarget = target ? (target.kind === 'item' ? target.itemId : 'url') : '';
     v.headerActionUrl = target?.kind === 'url' ? target.url : '';
   }
+  if (doc.type === 'page' && doc.vacancy) {
+    const vacancy = doc.vacancy;
+    for (const key of ['closesOn', 'contract', 'workplace', 'country', 'organisationId'] as const)
+      v['vacancy.' + key] = vacancy[key] ?? '';
+    put('vacancy.location', vacancy.location);
+    put('vacancy.salaryNote', vacancy.salaryNote);
+    const apply = vacancy.apply;
+    v['vacancy.applyUrl'] = apply && 'url' in apply ? apply.url : '';
+    v['vacancy.applyEmail'] = apply && 'email' in apply ? apply.email : '';
+    v['vacancy.period'] = vacancy.salary?.period ?? '';
+    for (const bound of ['min', 'max'] as const) {
+      const suffix = bound === 'min' ? 'Min' : 'Max';
+      const salary = vacancy.salary?.[bound];
+      v['vacancy.salary' + suffix] = salary === undefined ? '' : String(salary / 100);
+      v['vacancy.hours' + suffix] = String(vacancy.hours?.[bound] ?? '');
+    }
+  }
   if (doc.type === 'page' && doc.profile === 'event') {
     v.eventStartsAt = doc.event?.startsAt ?? '';
     v.eventEndsAt = doc.event?.endsAt ?? '';
@@ -400,9 +417,47 @@ export function documentFrom(
       event?: unknown;
       presentation?: unknown;
     };
+    const posted = (key: string) => one(v, 'vacancy.' + key).trim() || undefined;
+    const number = (key: string, factor: number) => {
+      const value = posted(key);
+      if (value === undefined) return undefined;
+      return factor === 100 ? Math.round(Number(value) * factor) : Number(value);
+    };
+    const vacancy =
+      doc.profile === 'vacancy' && 'vacancy.closesOn' in v
+        ? {
+            country: posted('country')?.toUpperCase(),
+            closesOn: posted('closesOn'),
+            contract: posted('contract'),
+            workplace: posted('workplace'),
+            organisationId: posted('organisationId'),
+            location: optional(pick('vacancy.location', doc.vacancy?.location)),
+            salaryNote: optional(pick('vacancy.salaryNote', doc.vacancy?.salaryNote)),
+            hours:
+              posted('hoursMin') || posted('hoursMax')
+                ? { min: number('hoursMin', 1), max: number('hoursMax', 1) }
+                : undefined,
+            salary:
+              posted('period') || posted('salaryMin') || posted('salaryMax')
+                ? {
+                    period: posted('period'),
+                    min: number('salaryMin', 100),
+                    max: number('salaryMax', 100),
+                  }
+                : undefined,
+            apply:
+              posted('applyUrl') || posted('applyEmail')
+                ? {
+                    ...(posted('applyUrl') ? { url: posted('applyUrl') } : {}),
+                    ...(posted('applyEmail') ? { email: posted('applyEmail') } : {}),
+                  }
+                : undefined,
+          }
+        : doc.vacancy;
     const presentation = pagePresentationFrom(doc, v, pick);
     return {
       ...page,
+      ...(vacancy ? { vacancy } : {}),
       ...(event ? { event } : {}),
       ...(presentation ? { presentation } : {}),
     } as ContentDocumentInput;

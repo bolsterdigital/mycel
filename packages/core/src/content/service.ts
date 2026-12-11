@@ -296,6 +296,11 @@ export async function referenceIssues(
     const issue = await imageIssue(ctx, mediaId, path);
     if (issue) issues.push(issue);
   }
+  if (doc.type === 'page' && doc.vacancy?.organisationId) {
+    const employer = await ctx.authors.get(doc.vacancy.organisationId);
+    if (employer?.kind !== 'organisation')
+      issues.push({ path: 'vacancy.organisationId', message: 'content.vacancy.organisation' });
+  }
   if (doc.type === 'article') {
     for (const id of doc.authorIds)
       if (!(await knownPerson(ctx, id)))

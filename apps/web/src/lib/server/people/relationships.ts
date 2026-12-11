@@ -94,3 +94,41 @@ export async function postedChoices(
     dossiers: await dossiersOf(principal, defaultLocale, doc, dossierIds),
   };
 }
+
+async function employerChoices(principal: Principal, assigned?: string) {
+  const { invoker } = runtime();
+  const { people } = await invoker.run(useCases.listPeople, principal, {
+    kind: 'organisation',
+    limit: MAX_PAGE_SIZE,
+  });
+  const choice = ({ id, name }: { id: string; name: string }) => ({ id, name });
+  return withAssigned(
+    assigned ? [assigned] : [],
+    people.map(choice),
+    async (personId) => {
+      const org = await orNull(invoker.run(useCases.getPerson, principal, { personId }));
+      return org && choice(org);
+    },
+    (id) => ({ id, name: id })
+  );
+}
+
+export async function editorRelationships(
+  principal: Principal,
+  locale: string,
+  doc: ContentDocument
+) {
+  const article = doc.type === 'article' ? doc : null;
+  const relations = await relationshipChoices(
+    principal,
+    locale,
+    !!article,
+    article?.authorIds ?? [],
+    article?.sectionId ?? ''
+  );
+  const organisations =
+    doc.type === 'page' && doc.profile === 'vacancy'
+      ? await employerChoices(principal, doc.vacancy?.organisationId)
+      : [];
+  return { ...relations, organisations };
+}

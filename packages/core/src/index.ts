@@ -81,6 +81,7 @@ export * from './content/public.js';
 export * from './content/published/list.js';
 export * from './content/published/overview.js';
 export * from './content/published/event.js';
+export { publishedVacancy } from './content/published/vacancy.js';
 export * from './content/published/dossier.js';
 export * from './content/published/feed.js';
 export * from './content/published/share-card.js';

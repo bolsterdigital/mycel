@@ -35,6 +35,17 @@
 {/snippet}
 
 {#snippet event()}
+  {#if intro.vacancy}
+    <dl class="page-event">
+      {#each intro.vacancy.facts as fact (fact.term)}<div>
+          <dt>{fact.term}</dt>
+          <dd>{fact.value}</dd>
+        </div>{/each}
+    </dl>
+    {#if intro.vacancy.action}<a class="button" href={intro.vacancy.action.href}
+        >{intro.vacancy.action.label}</a
+      >{/if}
+  {/if}
   {#if intro.event}
     <dl class="page-event">
       <div>

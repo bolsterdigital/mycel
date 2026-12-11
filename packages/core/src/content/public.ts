@@ -32,6 +32,7 @@ import { MediaView } from '../media/model.js';
 import { AccessGate, accessProjection, readerMedia } from './access/projection.js';
 import { Block, blockLocalized, projectBlock } from './blocks.js';
 import { ContentType, Slug, type ContentDocument, type Section } from './model.js';
+import { PublishedVacancy, publishedVacancy } from './published/vacancy.js';
 import { PublishedEvent, projectEvent } from './published/event.js';
 import { PublishedDossier, dossierBoxes } from './published/dossier.js';
 import { OverviewEntry } from './published/overview.js';
@@ -137,6 +138,7 @@ export const PublishedItem = z.object({
    * the wall clock of `timeZone`, the site's zone, which a representation needs for an offset.
    */
   event: PublishedEvent.optional(),
+  vacancy: PublishedVacancy.optional(),
   /** `false` where the item hides the site's pre-footer zone; absent shows it. */
   prefooter: z.literal(false).optional(),
   /**
@@ -281,9 +283,19 @@ export const getPublished = defineUseCase({
       ...(episodes ? { episodes } : {}),
     };
     if (doc.type !== 'article') {
-      const event = projectEvent(doc, chosen, (await ctx.siteSettings.general()).value.timeZone);
+      const { timeZone } = (await ctx.siteSettings.general()).value;
+      const event = projectEvent(doc, chosen, timeZone);
+      const vacancy = gate
+        ? null
+        : await publishedVacancy(ctx, doc, chosen, timeZone, state.firstPublishedAt!);
+      if (vacancy?.closed) base.seo.noindex = true;
       const presentation = pagePresentation(doc, chosen);
-      return { ...base, ...(presentation ? { presentation } : {}), ...(event ? { event } : {}) };
+      return {
+        ...base,
+        ...(vacancy ? { vacancy } : {}),
+        ...(presentation ? { presentation } : {}),
+        ...(event ? { event } : {}),
+      };
     }
 
     // Authors and section as the public sees them: name and slug, never an author's e-mail.

@@ -62,7 +62,7 @@ export const load: PageServerLoad = async ({ locals, url, params, setHeaders }) 
     }
   );
   const live = item.publication.find((p) => p.locale === locale)?.publishedAt ?? null;
-  const header = await introOf(principal, doc, locale, live);
+  const header = await introOf(principal, doc, locale, live, tenant.name);
   const { intro, model } = placeRecording(
     await resolveIntro(source, header, locale),
     resolved,

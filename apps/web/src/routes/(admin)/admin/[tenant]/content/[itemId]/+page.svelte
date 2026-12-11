@@ -18,7 +18,7 @@
   import HeaderImageFields from '#lib/admin/header-fields/HeaderImageFields.svelte';
   import ImagePlacementFields from '#lib/admin/header-fields/ImagePlacementFields.svelte';
   import HeroConversion from '#lib/admin/hero-conversion/HeroConversion.svelte';
-  import EventFields from '#lib/admin/event-fields/EventFields.svelte';
+  import ProfileFields from '#lib/admin/vacancy-fields/ProfileFields.svelte';
   import HeaderFields from '#lib/admin/header-fields/HeaderFields.svelte';
   import PrefooterSwitch from '#lib/admin/prefooter-switch/PrefooterSwitch.svelte';
   import DossierFields from '#lib/admin/dossier-fields/DossierFields.svelte';
@@ -603,9 +603,7 @@
     {@render translateLinks('title', 'title', work, t('admin.content.field.title'))}
     {@render area(`lead.${work}`, t('admin.content.field.lead'), 1000)}
     {@render translateLinks('lead', 'lead', work, t('admin.content.field.lead'))}
-    {#if data.contentProfile === 'event'}
-      <EventFields locale={data.locale} {work} zone={data.siteTimeZone} {v} />
-    {/if}
+    <ProfileFields {data} {work} {v} />
     <HeaderImageFields
       {base}
       locale={data.locale}

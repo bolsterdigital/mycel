@@ -553,3 +553,26 @@ describe('locale-wide translation review', () => {
     expect(saved.blocks).toEqual(next.blocks);
   });
 });
+
+describe('vacancy metadata', () => {
+  const page = { ...pageDocument(), profile: 'vacancy' };
+  it('can publish without vacancy fields', () => {
+    expect(readinessIssues(ContentDocument.parse(page), 'nl')).toEqual([]);
+  });
+  it.each([
+    { closesOn: '2027-02-29' },
+    { hours: { min: 36, max: 24 } },
+    { hours: { min: 0 } },
+    { salary: { min: -1, period: 'month' } },
+    { apply: { url: 'http://example.org' } },
+    { apply: { url: 'https://example.org', email: 'hr@example.org' } },
+  ])('refuses invalid details %j', (vacancy) => {
+    expect(ContentDocument.safeParse({ ...page, vacancy }).success).toBe(false);
+  });
+  it('restricts metadata to vacancy pages', () => {
+    expect(
+      ContentDocument.safeParse({ ...page, profile: 'event', vacancy: { contract: 'permanent' } })
+        .success
+    ).toBe(false);
+  });
+});

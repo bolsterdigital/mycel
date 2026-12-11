@@ -18,6 +18,7 @@ import {
   anonymousPrincipal,
   effectiveImages,
   projectEvent,
+  publishedVacancy,
   type ContentDocument,
   type TenantInfo,
   type Principal,
@@ -25,6 +26,7 @@ import {
   pick,
   useCases,
 } from '@mycel/core';
+import { vacancyFacts } from '../../public/vacancy.js';
 import { renderEvent, renderMeta } from '../../blocks/resolve.js';
 import { PRIVATE_NO_STORE } from '../http/http-cache.js';
 import { runtime } from '../runtime.js';
@@ -59,7 +61,8 @@ export async function introOf(
   reader: Principal,
   doc: ContentDocument,
   locale: string,
-  publishedAt: string | null
+  publishedAt: string | null,
+  siteName: string
 ) {
   const header = {
     lead: doc.lead?.[locale] ?? null,
@@ -70,12 +73,25 @@ export async function introOf(
   if (doc.type !== 'article') {
     // The site's zone only names the offset in structured data; the header shows the wall clock.
     const event = projectEvent(doc, locale, 'UTC');
+    const vacancy =
+      doc.profile === 'vacancy'
+        ? await runtime().uow.run(reader, async (ctx) =>
+            publishedVacancy(
+              ctx,
+              doc,
+              locale,
+              (await ctx.siteSettings.general()).value.timeZone,
+              publishedAt ? new Date(publishedAt) : ctx.clock.now()
+            )
+          )
+        : null;
     const action = doc.presentation?.action;
     const label = action?.label[locale];
     return {
       ...header,
       header: doc.presentation?.header ?? ('standard' as const),
       action: action && label ? { label, target: action.target } : null,
+      ...(vacancy ? { vacancy: vacancyFacts(vacancy, siteName, locale) } : {}),
       ...(event ? { event: renderEvent(event, locale) } : {}),
     };
   }

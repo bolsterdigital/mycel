@@ -186,6 +186,7 @@ export async function resolveIntro(
     header?: DocumentHeader;
     action?: HeaderAction | null;
     meta?: RenderMeta | null;
+    vacancy?: RenderIntro['vacancy'];
     event?: RenderEvent | null;
   },
   locale: string,
@@ -248,6 +249,7 @@ export async function resolveIntro(
         }
       : {}),
     meta: intro.meta ?? null,
+    ...(intro.vacancy ? { vacancy: intro.vacancy } : {}),
     ...(intro.event ? { event: intro.event } : {}),
   };
 }

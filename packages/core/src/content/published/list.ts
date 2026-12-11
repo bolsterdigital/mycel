@@ -15,6 +15,7 @@
 // offset (a publication between two requests shifts every later page, so a crawl repeats or
 // skips rows) and the item-only order of `content.item.find` (a row is an item in one locale).
 
+import { localDate } from '../../util/time-zone.js';
 import { z } from 'zod';
 import { Locale } from '../../i18n/locale.js';
 import { defineUseCase } from '../../registry.js';
@@ -96,6 +97,7 @@ export const listPublished = defineUseCase({
       limit + 1
     );
     const page = rows.slice(0, limit);
+    const today = localDate(ctx.clock.now(), (await ctx.siteSettings.general()).value.timeZone);
     return {
       items: page.map((r) => ({
         id: r.itemId,
@@ -106,7 +108,7 @@ export const listPublished = defineUseCase({
         revisionId: r.revisionId,
         publishedAt: r.publishedAt.toISOString(),
         updatedAt: r.updatedAt.toISOString(),
-        noindex: r.noindex,
+        noindex: r.noindex || Boolean(r.closesOn && r.closesOn < today),
         canonical: r.canonical,
         sectionId: r.sectionId,
         access: r.access,

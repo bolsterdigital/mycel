@@ -73,6 +73,7 @@ import {
 } from '../../blocks/resolve.js';
 import type { ContentRoute } from './content-route.js';
 import { runtime } from '../runtime.js';
+import { jobPosting, vacancyFacts } from '../../public/vacancy.js';
 import { articleData, eventData, videoData } from '../../public/structured-data.js';
 import { sectionPath } from '../../public/section-path.js';
 import { personPath } from '../../public/person-path.js';
@@ -80,7 +81,7 @@ import { ui } from '../../../i18n/index.js';
 import { READER_COOKIE, READER_PATH, readerOfRequest } from './reader.js';
 import { ogLocales } from './share-locale.js';
 import { sitePath, siteTenant, siteUrls, type Site } from '../site.js';
-import { siteBrand, siteChrome, siteNavigation, siteTheme } from './theme.js';
+import { brandPath, siteBrand, siteChrome, siteNavigation, siteTheme } from './theme.js';
 import { cardPlaceholder } from './chrome.js';
 import { siteTracker } from './scripts/analytics.js';
 import { sitePlacement } from './scripts/integrations.js';
@@ -137,7 +138,8 @@ export interface PublicItem {
   /** Whether the first letter of the body is a drop cap: an article on a site that wants one. */
   dropCap: boolean;
   head: PublicHead;
-  structured: ReturnType<typeof articleData> | ReturnType<typeof eventData>;
+  structured:
+    ReturnType<typeof articleData> | ReturnType<typeof eventData> | ReturnType<typeof jobPosting>;
   /** The dossier boxes under the body (MY-260), or null. */
   dossiers: RenderDossiers | null;
   /** "Read more" under an article (MY-304), after the dossier boxes, or null. */
@@ -265,6 +267,7 @@ export async function loadPublicItem(
     locale,
     item.readerMedia
   );
+  if (item.vacancy) header.vacancy = vacancyFacts(item.vacancy, tenant.name, locale);
   const { intro, model } = placeRecording(header, resolved, item.articleView);
   if (intro.meta && item.section)
     intro.meta.sectionHref = sitePath(
@@ -340,7 +343,14 @@ export async function loadPublicItem(
   const video = videoData(item, intro.recording, head.canonical, locale, url);
   const structured =
     articleData(item, head.canonical, locale, tenant.defaultLocale, url, video) ??
-    eventData(item, head.canonical, locale);
+    eventData(item, head.canonical, locale) ??
+    (item.vacancy ? jobPosting(item, tenant.name, head.canonical, await employerLogo()) : null);
+  async function employerLogo() {
+    if (item.vacancy?.employer)
+      return (await shareImage(item.vacancy.employer.imageId, null, reader, url))?.src ?? null;
+    const { logo } = await siteBrand(site);
+    return logo.active ? url(brandPath('logo', logo.version)) : null;
+  }
   const prefooter =
     item.prefooter === false
       ? null
