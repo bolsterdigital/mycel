@@ -397,7 +397,11 @@ describe('what a subscription needs', () => {
 
 describe('acting for a giver', () => {
   it('records each change and queues one notice with the resulting facts', async () => {
-    const { active, invoker, admin, read, supporter, uow } = setup();
+    const { active, invoker, read, supporter, uow } = setup();
+    const admin = principal({
+      actor: { kind: 'operator', operatorId: exampleId(0xa) },
+      capabilities: ['donations:write'],
+    });
     const giver = await supporter('operator-change@example.org');
     const { subscriptionId } = await active({ supporterId: giver.id });
     for (const [action, step, amount] of [
