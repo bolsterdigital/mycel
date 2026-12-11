@@ -9,6 +9,7 @@
 // path form); HTML prepends it, Markdown makes the path absolute through `siteUrl`. Rejected:
 // storing finished hrefs, which would make the Markdown of a dev request carry the dev prefix.
 
+import type { RenderOverviewFilters } from './overview-filters.js';
 import type { framingAttributes } from './framing.js';
 import type { ChartLanguage } from '@mycel/chart';
 import type { ChartSpec } from '@mycel/chart/check';
@@ -432,6 +433,7 @@ export type RenderBlock = { id: string } & (
     }
   | {
       type: 'overview';
+      filters?: RenderOverviewFilters;
       layout: 'cards' | 'list';
       width: Width;
       entries: {

@@ -65,6 +65,7 @@ export const OverviewProps = z
       .array(z.object({ tag: z.string().trim().min(1).max(50) }).strict())
       .max(OVERVIEW_MAX_TAGS)
       .default([]),
+    filters: z.boolean().default(false),
     vacancyState: z.enum(VACANCY_STATES).default('open'),
     /** Events only; ignored for another source. */
     when: z.enum(OVERVIEW_WHEN).default('upcoming'),
@@ -114,6 +115,7 @@ export const overviewDefinition: BlockDefinition<typeof OverviewProps, 1> = {
       max: OVERVIEW_MAX_TAGS,
       fields: [{ key: 'tag', kind: 'text', localized: false }],
     },
+    { key: 'filters', kind: 'boolean' },
     { key: 'vacancyState', kind: 'choice', options: VACANCY_STATES },
     { key: 'when', kind: 'choice', options: OVERVIEW_WHEN },
     { key: 'campaignKind', kind: 'choice', options: OVERVIEW_CAMPAIGN_KINDS },

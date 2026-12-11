@@ -47,7 +47,8 @@ import type { TransactionContext } from '../../ports.js';
 import { exampleId } from '../../util/ids.js';
 import { ContentType, Slug, canonicalTag } from '../model.js';
 import { PublishedEvent, projectEvent } from './event.js';
-import { VacancyDetails } from '../vacancy/details.js';
+import { VacancyFilterSelection, resolveVacancyFilters } from '../vacancy/filters.js';
+import { VacancyDetails, VacancyFacets } from '../vacancy/details.js';
 import { localDate, wallClock } from '../../util/time-zone.js';
 import { effectiveOf, type ChainSite } from '../header/effective.js';
 import { cardDocument } from '../access/projection.js';
@@ -102,6 +103,13 @@ export const Overview = z.object({
   entries: z.array(OverviewEntry),
   /** Another page follows; the block links to it only with `archive` on. */
   older: z.boolean(),
+  filters: z
+    .object({
+      facets: VacancyFacets,
+      selection: VacancyFilterSelection,
+      total: z.number().int().nonnegative(),
+    })
+    .optional(),
 });
 export type Overview = z.infer<typeof Overview>;
 
@@ -143,20 +151,30 @@ export async function overviewOf(
   ctx: TransactionContext,
   props: OverviewProps,
   locale: string,
-  page: number
+  page: number,
+  requested: VacancyFilterSelection = {}
 ): Promise<Overview> {
   const limit = Number(props.limit);
   const pinIds = props.pinned.map((p) => p.itemId);
   const site = (await ctx.siteSettings.images()).value;
-  const { timeZone } = (await ctx.siteSettings.general()).value;
+  const { timeZone, vacancyFacets } = (await ctx.siteSettings.general()).value;
   const entry = (row: PublishedCardRow, pinned: boolean, recordings?: CardRecordings) =>
     cardEntry(row, pinned, locale, site, timeZone, recordings);
 
+  const facets =
+    props.source === 'vacancy' && props.filters
+      ? (vacancyFacets ?? { sectors: [], regions: [] })
+      : undefined;
+  const selection = facets && resolveVacancyFilters(facets, requested);
   const vacancies =
     props.source === 'vacancy'
       ? {
           profile: 'vacancy' as const,
-          vacancies: { state: props.vacancyState, today: localDate(ctx.clock.now(), timeZone) },
+          vacancies: {
+            state: props.vacancyState,
+            today: localDate(ctx.clock.now(), timeZone),
+            ...(selection ? { selection } : {}),
+          },
         }
       : undefined;
   // The pins as page 1 shows them, in the editor's order; their count decides where the list
@@ -182,23 +200,21 @@ export async function overviewOf(
     props.source === 'event'
       ? { when: props.when, now: wallClock(ctx.clock.now(), timeZone) }
       : undefined;
-  const rows = await ctx.content.publishedCards(
-    {
-      locale,
-      type: props.source === 'article' ? 'article' : 'page',
-      ...(events ? { events } : {}),
-      ...(props.source === 'dossier' ? { profile: 'dossier' as const } : {}),
-      ...(props.sectionId ? { sectionId: props.sectionId } : {}),
-      ...(props.dossierId ? { dossierId: props.dossierId } : {}),
-      ...(props.tags.length ? { tags: props.tags.map((t) => canonicalTag(t.tag)) } : {}),
-      exclude: pinIds,
-      order: props.order,
-      restricted: !events && !vacancies,
-      ...vacancies,
-    },
-    offset,
-    take + 1
-  );
+  const filter = {
+    locale,
+    type: props.source === 'article' ? ('article' as const) : ('page' as const),
+    ...(events ? { events } : {}),
+    ...(props.source === 'dossier' ? { profile: 'dossier' as const } : {}),
+    ...(props.sectionId ? { sectionId: props.sectionId } : {}),
+    ...(props.dossierId ? { dossierId: props.dossierId } : {}),
+    ...(props.tags.length ? { tags: props.tags.map((t) => canonicalTag(t.tag)) } : {}),
+    exclude: pinIds,
+    order: props.order,
+    restricted: !events && !vacancies,
+    ...vacancies,
+    ...(facets ? { count: true } : {}),
+  };
+  const rows = await ctx.content.publishedCards(filter, offset, take + 1);
   const listed = [...(page === 1 ? pins.slice(0, shownPins) : []), ...rows.slice(0, take)];
   const recordings = await cardRecordings(
     ctx,
@@ -222,9 +238,17 @@ export async function overviewOf(
       };
     }
   }
+  const total =
+    facets &&
+    (rows[0]?.total ??
+      (offset > 0 ? (await ctx.content.publishedCards(filter, 0, 1))[0]?.total : undefined) ??
+      0);
   return {
     entries,
     older: rows.length > take,
+    ...(facets && selection && total !== undefined
+      ? { filters: { facets, selection, total: total + shownPins } }
+      : {}),
   };
 }
 
@@ -279,6 +303,7 @@ export const getOverview = defineUseCase({
     .object({
       props: OverviewProps,
       locale: Locale,
+      filters: VacancyFilterSelection.optional(),
       page: z.number().int().min(1).max(OVERVIEW_MAX_PAGE).default(1),
     })
     .strict(),
@@ -292,7 +317,7 @@ export const getOverview = defineUseCase({
       note: 'The six newest articles of one section.',
     },
   ],
-  async handler(ctx, { props, locale, page }) {
-    return overviewOf(ctx, props, locale, page);
+  async handler(ctx, { props, locale, page, filters }) {
+    return overviewOf(ctx, props, locale, page, filters);
   },
 });

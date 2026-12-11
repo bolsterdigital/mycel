@@ -139,6 +139,12 @@
   position: relative;
   padding-inline-start: var(--overview-meta-gap);
 }
+/* All vacancy facts share a flex item. Its first line keeps the leading inset so the metadata
+   clip hides its separator, while subsequent lines start where the text starts. */
+.overview-vacancy {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
 .overview-meta > *::before {
   content: '·';
   content: '·' / '';

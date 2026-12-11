@@ -73,6 +73,7 @@ export function teamAndNews(personId: string | undefined): BlockInput[] {
         dossierId: null,
         tags: [],
         when: 'upcoming',
+        filters: false,
         vacancyState: 'open',
         campaignKind: 'petition',
         order: 'newest',

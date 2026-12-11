@@ -44,6 +44,7 @@ import {
   type LandingCampaign,
   landingCampaignOf,
   type Overview,
+  type VacancyFilterSelection,
   formCampaignCard,
   type ProofChallenge,
   type Invoker,
@@ -85,6 +86,7 @@ import type {
 import { videoPlayerUrl, videoUrl, type RenderEvent, type RenderMeta } from './model.js';
 import { vacancyCardText } from '../public/vacancy.js';
 import { cardRecording } from './recording.js';
+import { overviewQuery, renderOverviewFilters } from './overview-filters.js';
 
 /** Where the resolver reads tenant data; `runtimeSource` is the real one, tests may stub it. */
 export interface ResolveSource {
@@ -108,7 +110,12 @@ export interface ResolveSource {
   /** The campaign a page is the landing page of, or null (ADR 038 rule 2). */
   landingCampaign?(itemId: string): Promise<LandingCampaign | null>;
   /** What an overview block lists on one page; absent in fixtures without one. */
-  overview?(props: BlockProps<'overview'>, locale: string, page: number): Promise<Overview>;
+  overview?(
+    props: BlockProps<'overview'>,
+    locale: string,
+    page: number,
+    filters?: VacancyFilterSelection
+  ): Promise<Overview>;
 }
 
 /** The input: one locale of one published revision, already projected by the core. */
@@ -163,8 +170,8 @@ export function runtimeSource(deps: {
     formCampaign: (formId, locale) =>
       uow.run(reader, (ctx) => formCampaignCard(ctx, formId, locale)),
     landingCampaign: (itemId) => uow.run(reader, (ctx) => landingCampaignOf(ctx, itemId)),
-    overview: (props, locale, page) =>
-      invoker.run(useCases.getOverview, reader, { props, locale, page }),
+    overview: (props, locale, page, filters) =>
+      invoker.run(useCases.getOverview, reader, { props, locale, page, filters }),
     itemPath: (itemId, locale) =>
       uow.run(reader, (ctx) => publicItemPath(ctx, itemId, locale, defaultLocale)),
   };
@@ -387,6 +394,7 @@ export async function resolveDocument(
      * its page links point at; page 1 without either.
      */
     page?: number;
+    vacancyFilters?: VacancyFilterSelection;
     path?: string;
     videoRoute?: string;
     /** The site's time zone for an overview's dates; UTC where a caller has none. */
@@ -476,7 +484,12 @@ export async function resolveDocument(
   const overviews = new Map<string, Overview>();
   for (const b of blocks) {
     if (b.type !== 'overview') continue;
-    const list = (await source.overview?.(b.props, locale, b.props.archive ? page : 1)) ?? {
+    const list = (await source.overview?.(
+      b.props,
+      locale,
+      b.props.archive ? page : 1,
+      options.vacancyFilters
+    )) ?? {
       entries: [],
       older: false,
     };
@@ -602,8 +615,15 @@ export async function resolveDocument(
       return href && label ? [{ label, href }] : [];
     });
 
-  const pageLink = (n: number) =>
-    options.path === undefined ? null : n === 1 ? options.path : `${options.path}?p=${n}`;
+  const selection = options.vacancyFilters
+    ? [...overviews.values()].find((list) => list.filters)?.filters?.selection
+    : undefined;
+  const pageLink = (n: number) => {
+    if (options.path === undefined) return null;
+    const paging = new URLSearchParams(n > 1 ? { p: String(n) } : {});
+    const query = selection ? overviewQuery(selection, paging) : paging;
+    return query.size ? `${options.path}?${query}` : options.path;
+  };
 
   const renderBlock = (b: Block, id: string): RenderBlock | null => {
     switch (b.type) {
@@ -613,6 +633,9 @@ export async function resolveDocument(
         return {
           id,
           type: 'overview',
+          ...(list.filters && options.path !== undefined && options.vacancyFilters
+            ? { filters: renderOverviewFilters(list.filters, options.path, locale, defaultLocale) }
+            : {}),
           layout: b.props.layout,
           width: b.props.width,
           entries: list.entries.map((e) => ({

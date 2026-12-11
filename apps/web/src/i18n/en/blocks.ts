@@ -196,6 +196,7 @@ export const blocks = {
   'admin.block.option.article': 'Articles',
   'admin.block.option.page': 'Pages',
   'admin.block.option.vacancy': 'Vacancies',
+  'admin.block.field.filters': 'Show visitor filters for vacancies',
   'admin.block.field.vacancyState': 'Which vacancies',
   'admin.block.option.open': 'Open',
   'admin.block.option.closed': 'Closed',

@@ -47,6 +47,7 @@
 // Its model is in the digest, and a form in it makes the page an item with a form, as above: a
 // newsletter zone makes every page it stands on `no-store`, which is the price of a timing token.
 
+import type { VacancyFilterSelection } from '@mycel/core';
 import { createHash } from 'node:crypto';
 import {
   SHARE_CARD_HEIGHT,
@@ -180,7 +181,8 @@ export async function loadPublicItem(
   /** The archive page of an overview (`?p=`); 1 without one. */
   archivePage = 1,
   /** The request's cookies, for a restricted item; without them everyone is a visitor. */
-  cookies?: Cookies
+  cookies?: Cookies,
+  vacancyFilters?: VacancyFilterSelection
 ): Promise<PublicItem> {
   const { invoker, uow, conversationCounts } = runtime();
   const { tenant } = site;
@@ -214,6 +216,7 @@ export async function loadPublicItem(
     placeholder,
     fallbackLocale: tenant.defaultLocale,
     page: archivePage,
+    ...(vacancyFilters ? { vacancyFilters } : {}),
     path: contentPath(item, locale, tenant.defaultLocale),
     timeZone,
     ...(item.access === 'public' &&
