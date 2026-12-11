@@ -39,16 +39,18 @@ export function itemCacheHeaders(view: {
   personal: boolean;
   etag: string | null;
   conversationCountsVisible?: boolean;
+  item?: { vacancy?: unknown };
 }): Record<string, string> {
   const vary: Record<string, string> = view.restricted ? { vary: 'Cookie' } : {};
   if (view.personal) return { 'cache-control': PRIVATE_NO_STORE, ...vary };
-  // A cached tally may be revoked before the ordinary article's stale window ends.
+  // A tally may be revoked and an application window may close while a cached page is fresh.
   if (view.etag)
     return {
       etag: view.etag,
-      'cache-control': view.conversationCountsVisible
-        ? 'public, max-age=0, stale-while-revalidate=0, must-revalidate'
-        : PUBLIC_CACHE,
+      'cache-control':
+        view.conversationCountsVisible || view.item?.vacancy
+          ? 'public, max-age=0, stale-while-revalidate=0, must-revalidate'
+          : PUBLIC_CACHE,
       ...vary,
     };
   return { 'cache-control': NO_STORE, ...vary };

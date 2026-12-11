@@ -1459,6 +1459,7 @@ test.describe('admin-shell', () => {
           'Pages',
           'Articles',
           'Events',
+          'Vacancies',
           'Dossiers',
           'Zones',
           'Campaigns',

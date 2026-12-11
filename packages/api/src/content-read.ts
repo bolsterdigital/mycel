@@ -66,6 +66,7 @@ export function createContentReadApp({ invoker, tenants, access }: ContentReadDe
     let body: string;
     let key: string;
     let noindex = false;
+    let cache = PUBLIC_CACHE;
     try {
       const item = await invoker.run(useCases.getPublished, visitor, {
         type,
@@ -75,6 +76,7 @@ export function createContentReadApp({ invoker, tenants, access }: ContentReadDe
       body = JSON.stringify(item);
       key = `${item.revisionId}:${item.locale}${item.gate ? ':teaser' : ''}`;
       noindex = item.seo.noindex;
+      if (item.vacancy) cache = 'public, max-age=0, must-revalidate';
     } catch (e) {
       if (e instanceof UseCaseError && e.code === 'not_found') return missing();
       if (e instanceof UseCaseError)
@@ -83,7 +85,7 @@ export function createContentReadApp({ invoker, tenants, access }: ContentReadDe
     }
     return conditionalJson(c.req.header('if-none-match'), body, {
       etag: etag(body, key),
-      'cache-control': PUBLIC_CACHE,
+      'cache-control': cache,
       // The editor's `seo.noindex` holds for this representation as for the HTML.
       ...(noindex ? { 'x-robots-tag': 'noindex' } : {}),
     });
