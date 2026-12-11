@@ -65,3 +65,11 @@
     >{t(`admin.forms.${command}`)}</Button
   >
 {/snippet}
+
+<style>
+  /* The editor already sits in a field card. A second list inset takes room from option actions
+     when an existing field is edited at large text sizes. */
+  .ui-menu-list {
+    padding-inline-start: 0;
+  }
+</style>

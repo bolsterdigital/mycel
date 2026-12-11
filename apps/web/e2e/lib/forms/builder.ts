@@ -85,6 +85,11 @@ export async function buildAndSubmit(page: Page, locale: string) {
       path: test.info().outputPath(`form-choice-${locale}-320-200.png`),
     });
   await save();
+  await page.locator('a[href="?field=onderwerp#edit-field"]').click();
+  await setTextSize(page, '200%');
+  await layoutGate(page, 'saved choice field at 320px / 200%', '#form-fields');
+  await expectNoAxeViolations(page);
+  await page.goto(adminPath);
 
   await selectType(page, locale, 'textarea');
   await label('Wat zag je?', 'What did you see?');
