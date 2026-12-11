@@ -26,6 +26,7 @@
     CHROME_ROLES,
     DROP_CAPS,
     PAGE_TRANSITION_CHOICES,
+    type SiteGeneral,
     FONT_KEYS,
     FONTS,
     MAX_READER_ACTIVITY_DAYS,
@@ -251,7 +252,7 @@
       <input type="hidden" name="baseVersion" value={data.general.version} />
       <FacetSettings
         facets={form && 'vacancyFacets' in form
-          ? form.vacancyFacets
+          ? (form.vacancyFacets as SiteGeneral['vacancyFacets'])
           : data.general.value.vacancyFacets}
         locale={data.locale}
         locales={data.tenant.locales}
