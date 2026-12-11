@@ -5,7 +5,7 @@
   import { Actions, Badge, Button, ConfirmAction, Fieldset } from '../ui/index.js';
   import { ui } from '../../../i18n/index.js';
   import FieldEditor from './FieldEditor.svelte';
-  import { fieldTypes, fieldType } from './field-types.js';
+  import { fieldTypes } from './field-types.js';
   import type { OptionRow } from './field-types.js';
   let {
     form,
@@ -29,7 +29,15 @@
     draft?: { field: FormField; rows: OptionRow[]; version: string };
   } = $props();
   const t = $derived(ui(locale));
-  const type = $derived(fieldType(newType));
+  const available = $derived(
+    fieldTypes.filter(
+      (type) =>
+        type !== 'email' &&
+        !(type === 'consent' && form.fields.some((field) => field.type === 'consent')) &&
+        !(type === 'amount' && form.kind === 'donation')
+    )
+  );
+  const type = $derived(available.find((option) => option === newType));
 </script>
 
 <form id="field-list-steps" method="post" action="?/definition">
@@ -99,7 +107,7 @@
     </li>
   {/each}
 </ol>
-{#if editable}
+{#if editable && form.fields.length < 64}
   <details open={!!type}>
     <summary>{t('admin.forms.newField')}</summary>
     {#if type}
@@ -119,7 +127,7 @@
     {:else}
       <Fieldset legend={t('admin.forms.chooseType')}>
         <ul class="ui-menu-list">
-          {#each fieldTypes as option (option)}
+          {#each available as option (option)}
             <li class="ui-menu-item">
               <Button variant="link" href="?newField={option}#edit-field"
                 >{t(`admin.forms.option.${option}`)}</Button

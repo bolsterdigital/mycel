@@ -1,6 +1,13 @@
 // One form's public definition and private actions are loaded through separate capabilities.
 // Every native post goes through registry authorization, fingerprint or settings version checks.
-import { can, useCases, UseCaseError, notFound, type Principal } from '@mycel/core';
+import {
+  anonymousPrincipal,
+  can,
+  useCases,
+  UseCaseError,
+  notFound,
+  type Principal,
+} from '@mycel/core';
 import { act, loaded, text } from '#lib/server/admin/admin-actions.js';
 import { runtime } from '#lib/server/runtime.js';
 import {
@@ -39,7 +46,18 @@ export const load: PageServerLoad = async ({ parent, locals, params }) => {
     : null;
   const membership =
     definition.form.kind === 'membership'
-      ? (await loaded(run().run(useCases.getForm, p, { id: params.id }))).membership
+      ? (
+          await loaded(
+            run().run(
+              useCases.getForm,
+              anonymousPrincipal(
+                { id: p.tenantId, status: p.tenantStatus, entitlements: p.entitlements },
+                ['forms:read']
+              ),
+              { id: params.id }
+            )
+          )
+        ).membership
       : undefined;
   return { definition, mail, feeds, connections, submissionCount, membership };
 };

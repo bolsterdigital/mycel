@@ -60,6 +60,10 @@
   <input type="hidden" name="version" value={draft?.version ?? version} />
   <input type="hidden" name="fieldId" value={key} />
   <input type="hidden" name="type" value={type} />
+  <!-- Enter in a text input saves the field. Row buttons only act when explicitly pressed. -->
+  <button type="submit" name="command" value="field" hidden data-default-submit
+    >{t('admin.forms.save')}</button
+  >
   <CopyFields
     id="{prefix}-label"
     prefix="label"
@@ -131,19 +135,21 @@
       label={t('admin.forms.custom')}
       checked={value?.type !== 'amount' || value.custom !== false}
     />
-    <Choices
-      id="{prefix}-intervals"
-      name="intervals"
-      type="checkbox"
-      legend={t('admin.forms.intervals')}
-      hint={t('admin.forms.intervals.hint')}
-      {locale}
-      options={(['once', 'month', 'year'] as const).map((value) => ({
-        value,
-        label: t(`admin.forms.intervals.${value}`),
-      }))}
-      selected={value?.type === 'amount' ? (value.intervals ?? ['once']) : ['once']}
-    />
+    {#if form.kind === 'donation'}
+      <Choices
+        id="{prefix}-intervals"
+        name="intervals"
+        type="checkbox"
+        legend={t('admin.forms.intervals')}
+        hint={t('admin.forms.intervals.hint')}
+        {locale}
+        options={(['once', 'month', 'year'] as const).map((value) => ({
+          value,
+          label: t(`admin.forms.intervals.${value}`),
+        }))}
+        selected={value?.type === 'amount' ? (value.intervals ?? ['once']) : ['once']}
+      />
+    {/if}
   {/if}
 
   {#if type === 'choice' || type === 'multiple-choice'}
@@ -183,10 +189,12 @@
     <Field id="{prefix}-policy" label={t('admin.forms.inactivePolicy')} {locale}>
       {#snippet control(attrs)}
         <select {...attrs} name="inactivePolicy">
-          <option value="" selected={!value?.inactivePolicy}>{t('admin.forms.discard')}</option>
-          {#if value?.inactivePolicy === 'discard'}
-            <option value="discard" selected>{t('admin.forms.discard')}</option>
-          {/if}
+          <option
+            value={value?.inactivePolicy === 'discard' ? 'discard' : ''}
+            selected={value?.inactivePolicy !== 'reject'}
+          >
+            {t('admin.forms.discard')}
+          </option>
           <option value="reject" selected={value?.inactivePolicy === 'reject'}
             >{t('admin.forms.reject')}</option
           >
@@ -207,5 +215,6 @@
   {/if}
   <Actions>
     <Button name="command" value="field">{t('admin.forms.save')}</Button>
+    <Button variant="link" href="?#form-fields">{t('admin.forms.cancelEdit')}</Button>
   </Actions>
 </form>

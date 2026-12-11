@@ -18,8 +18,6 @@ export const fieldTypes = [
   'hidden',
 ] as const satisfies readonly FormField['type'][];
 
-export const fieldType = (value: string | null) => fieldTypes.find((type) => type === value);
-
 export interface OptionRow {
   origin: string;
   label: Record<string, string>;

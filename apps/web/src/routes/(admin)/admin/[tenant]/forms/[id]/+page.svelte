@@ -125,7 +125,7 @@
               width="content"
               model={{ locale: previewLocale, copy: blockCopy(previewLocale) }}
               state={null}
-              preview={t('admin.forms.previewOnly')}
+              preview={ui(previewLocale)('admin.forms.previewOnly')}
             />
           </div>
         </section>

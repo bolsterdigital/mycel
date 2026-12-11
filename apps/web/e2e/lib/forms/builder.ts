@@ -38,7 +38,7 @@ export async function buildAndSubmit(page: Page, locale: string) {
     await editor.locator('[name="label.en"]').fill(en);
   };
   const save = async () => {
-    await editor.locator('button[name="command"][value="field"]').click();
+    await editor.locator('button[name="command"][value="field"]:visible').click();
     await expect(page.locator('[role="alert"]')).toHaveCount(0);
     await page.goto(adminPath);
   };

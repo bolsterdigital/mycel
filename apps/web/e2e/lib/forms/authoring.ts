@@ -44,7 +44,7 @@ export async function authorForm(page: Page, locale: string) {
   const field = page.locator('#edit-field');
   await field.locator('[name="label.nl"]').fill('Onderwerp');
   await field.locator('[name="label.en"]').fill('Topic');
-  await field.locator('[name="command"][value="field"]').click();
+  await field.locator('button[name="command"][value="field"]:visible').click();
   await exerciseFieldRows(page, locale);
   const mail = page
     .locator('form[action="?/mail"]')

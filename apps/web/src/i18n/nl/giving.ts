@@ -131,6 +131,7 @@ export const giving: Partial<Record<UiKey, string>> = {
   'admin.forms.field': 'Veld',
   'admin.forms.conditionOption': 'Vergelijk met een optie',
   'admin.forms.conditionOtherValue': 'Gebruik de waarde hieronder',
+  'admin.forms.cancelEdit': 'Sluit editor',
   'admin.forms.chooseType': 'Kies een veldsoort',
   'admin.forms.conditions': 'Voorwaarden',
   'admin.forms.advanced': 'Geavanceerd',

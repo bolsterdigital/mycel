@@ -128,6 +128,7 @@ export const giving = {
   'admin.forms.field': 'Field',
   'admin.forms.conditionOption': 'Match an option',
   'admin.forms.conditionOtherValue': 'Use the value below',
+  'admin.forms.cancelEdit': 'Close editor',
   'admin.forms.chooseType': 'Choose a field type',
   'admin.forms.conditions': 'Conditions',
   'admin.forms.advanced': 'Advanced',
