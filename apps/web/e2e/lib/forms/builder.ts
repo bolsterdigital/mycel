@@ -1,9 +1,11 @@
-// An operator builds a contact form with native posts. A published fixture places that same
-// definition on a page, then the visitor's real submission is found through the admin UI.
+// An operator builds, places and publishes a contact form through native posts, then finds
+// a visitor's real submission through the administration UI.
 import { expect, test, type Page } from '@playwright/test';
 import { closeTenantWork, testTenant } from '@mycel/db/testing';
 import { systemPrincipal, useCases } from '@mycel/core';
 import { expectNoAxeViolations } from '../axe';
+import { editorReady, reloadsEditor } from '../editor';
+import { openPublication } from '../publication';
 import { pastMinimumFillTime } from '../form';
 import { asOwner, withInvoker } from '../invoker';
 import { layoutGate, NARROW, setTextSize } from '../layout';
@@ -84,7 +86,7 @@ export async function buildAndSubmit(page: Page, locale: string) {
   await editor.getByText(locale === 'nl' ? 'Voorwaarden' : 'Conditions', { exact: true }).click();
   const active = editor
     .locator('fieldset')
-    .filter({ has: editor.locator('[name="active.mode"]') })
+    .filter({ has: page.locator('[name="active.mode"]') })
     .first();
   await active.locator('[name="active.mode"]').selectOption('atom');
   await active.locator('details > summary').click();
@@ -112,23 +114,7 @@ export async function buildAndSubmit(page: Page, locale: string) {
     });
   }
 
-  await withInvoker(async (invoker) => {
-    const { item, revision } = await invoker.run(useCases.createItem, principal, {
-      slug: 'contact',
-      document: {
-        type: 'page',
-        title: { nl: 'Contact', en: 'Contact' },
-        defaultLocale: 'nl',
-        locales: ['nl', 'en'],
-        blocks: [{ type: 'form', version: 1, props: { formId } }],
-      },
-    });
-    await invoker.run(useCases.publishItem, principal, {
-      itemId: item.id,
-      revisionId: revision.id,
-      locale: 'nl',
-    });
-  });
+  await publishFormPage(page, slug, formId, locale);
   const visitor = await page.context().newPage();
   await visitor.setExtraHTTPHeaders(forwarded());
   await visitor.goto(`/${slug}/contact`);
@@ -151,4 +137,31 @@ export async function buildAndSubmit(page: Page, locale: string) {
 async function selectType(page: Page, locale: string, type: string) {
   await page.getByText(locale === 'nl' ? 'Veld toevoegen' : 'Add field', { exact: true }).click();
   await page.locator(`a[href="?newField=${type}#edit-field"]`).click();
+}
+
+async function publishFormPage(page: Page, site: string, formId: string, locale: string) {
+  const nl = locale === 'nl';
+  await page.goto(`/admin/${site}/content/new?type=page`);
+  await page.locator('[name="title.nl"]').fill('Contact');
+  await page.locator('[name="slug"]').fill('contact');
+  await page.getByRole('button', { name: nl ? 'Concept maken' : 'Create draft' }).click();
+  await expect(page).toHaveURL(new RegExp(`/admin/${site}/content/[a-f0-9-]+$`));
+  await editorReady(page);
+  await page.locator('[data-block-picker] button[data-block-type="form"]').last().click();
+  const fresh = page.locator('#block-new');
+  await fresh
+    .getByRole('combobox', { name: nl ? 'Formulier' : 'Form', exact: true })
+    .selectOption(formId);
+  await reloadsEditor(page, () =>
+    fresh.getByRole('button', { name: nl ? 'Toevoegen en opslaan' : 'Add and save' }).click()
+  );
+  await expect(fresh).toHaveCount(0);
+  await openPublication(page);
+  await page
+    .locator('#publication-nl')
+    .getByRole('button', {
+      name: nl ? 'Publiceren' : 'Publish',
+      exact: true,
+    })
+    .click();
 }
