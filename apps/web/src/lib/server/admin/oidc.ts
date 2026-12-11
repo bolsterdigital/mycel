@@ -10,6 +10,7 @@
 
 import * as client from 'openid-client';
 import { runtime } from '../runtime.js';
+import { loginProfile, type LoginProfile } from './oidc/profile.js';
 
 export const OIDC_COOKIE = 'mycel_oidc';
 export const OIDC_COOKIE_TTL_MS = 10 * 60 * 1000;
@@ -84,6 +85,7 @@ export interface VerifiedLogin {
     emailVerified: boolean;
     name: string | null;
   };
+  profile: LoginProfile;
   returnTo: string;
 }
 
@@ -123,14 +125,21 @@ export async function finishLogin(
   if (!claims) throw new Error('the IdP returned no ID token');
   if (typeof claims['email'] !== 'string' || !claims['email'])
     throw new Error('the ID token has no email claim; request the email scope');
+  const profile = await loginProfile(
+    config,
+    claims,
+    tokens.access_token,
+    tokens.scope ?? rt.config.OIDC_SCOPES
+  );
   return {
     returnTo: pending.returnTo,
+    profile,
     claims: {
       issuer: claims.iss,
       subject: claims.sub,
       email: claims['email'],
       emailVerified: claims['email_verified'] === true,
-      name: typeof claims['name'] === 'string' ? claims['name'] : null,
+      name: profile.name,
     },
   };
 }

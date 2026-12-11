@@ -51,6 +51,8 @@
         "packages/api/src/platform*",
         "apps/web/src/hooks.server.ts",
         "apps/web/src/lib/server/admin/oidc.ts",
+        "apps/web/src/lib/server/admin/oidc/**",
+        "apps/web/src/routes/(admin)/admin/voorkeuren/picture/**",
         "apps/web/src/lib/server/admin/roles*",
         "apps/web/src/lib/server/http/security-headers*",
         "apps/web/src/lib/server/http/csrf*",

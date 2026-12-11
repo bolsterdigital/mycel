@@ -15,6 +15,7 @@ import {
 } from '@mycel/core';
 import { fail } from '@sveltejs/kit';
 import { runtime } from '../runtime.js';
+import { dreamkitProfileLink } from './oidc/profile.js';
 import { timeZoneOptions } from './time-zones.js';
 
 /** The account, the operator's role on each site, and the preferences form's values. */
@@ -23,6 +24,8 @@ export async function profileData(locals: App.Locals, session: OperatorSession) 
   return {
     email: session.email,
     name: session.name,
+    hasPicture: !!session.profile?.picture,
+    profileLink: dreamkitProfileLink(session),
     sites: memberships.map((m) => ({
       slug: m.slug,
       name: m.name,

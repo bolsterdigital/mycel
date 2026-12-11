@@ -18,6 +18,7 @@ import { expectNoAxeViolations } from './lib/axe';
 import { asOwner, finishJobs, stuckJob, tenantId, withInvoker } from './lib/invoker';
 import { NARROW, TEXT_SIZES, layoutGate, setTextSize } from './lib/layout';
 import { ADMIN, erased, login } from './lib/login';
+import { operatorProfile } from './lib/operators/profile';
 import { OTHER_SCRIPTS, isA11y, onlyA11y } from './lib/project';
 import { editorReady } from './lib/editor';
 import * as menus from './lib/site-navigation/admin';
@@ -710,6 +711,10 @@ test.describe('admin', () => {
     const cookie = (await context.cookies()).find((c) => c.name === 'mycel_session');
     expect(cookie).toMatchObject({ httpOnly: true, sameSite: 'Lax', path: '/admin' });
   });
+});
+
+test('an operator sees their own OIDC picture and initials at sign-in', async ({ page }, info) => {
+  await operatorProfile(page, info);
 });
 
 // Operator preferences (#88): an operator whose browser speaks English chooses Dutch and a

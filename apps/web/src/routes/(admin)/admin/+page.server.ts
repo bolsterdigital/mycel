@@ -30,5 +30,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     searchable: memberships.length >= SEARCH_FROM,
     q,
     email: session.email,
+    name: session.name,
+    hasPicture: !!session.profile?.picture,
   };
 };

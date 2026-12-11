@@ -32,7 +32,8 @@ export async function login(
   page: Page,
   path: string,
   email = ADMIN,
-  headers: Record<string, string> = {}
+  headers: Record<string, string> = {},
+  profile?: { name: string; picture?: string }
 ) {
   await page.context().setExtraHTTPHeaders({ ...headers, ...forwarded() });
   await page.goto(path);
@@ -42,6 +43,10 @@ export async function login(
     `login route: ${path}`
   ).toBeVisible();
   await page.getByLabel('E-mail').fill(email);
+  if (profile) {
+    await page.getByLabel('Name', { exact: true }).fill(profile.name);
+    if (profile.picture) await page.getByLabel('Picture').fill(profile.picture);
+  }
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(new RegExp(`${escape(path)}$`));
 }

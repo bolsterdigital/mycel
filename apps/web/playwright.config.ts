@@ -25,13 +25,20 @@ const origin = `http://127.0.0.1:${port}`;
 // process keeps it for its fixtures, the server under test does not get it.
 const { DATABASE_URL: _owner, ...frontEnv } = process.env;
 
+const mockOidcSpki = process.env['MOCK_OIDC_SPKI'];
 export default defineConfig({
   testDir: 'e2e',
   // A `.test.ts` beside the helpers is a Vitest suite over a pure helper; only specs drive a browser.
   testMatch: '**/*.spec.ts',
   fullyParallel: false,
   reporter: process.env['CI'] ? 'github' : 'list',
-  use: { baseURL: origin, screenshot: 'only-on-failure' },
+  use: {
+    baseURL: origin,
+    screenshot: 'only-on-failure',
+    launchOptions: mockOidcSpki
+      ? { args: [`--ignore-certificate-errors-spki-list=${mockOidcSpki}`] }
+      : {},
+  },
   // Assertions wait up to 15 s instead of Playwright's 5. In a full `verify` the e2e run shares
   // the machine with the build and the database suites, and the first hop through the mock IdP
   // (OIDC discovery, a redirect, a cold page) went past 5 s: the `Mock IdP` heading in

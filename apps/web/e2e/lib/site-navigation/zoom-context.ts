@@ -58,6 +58,7 @@ export async function withBrowserZoom(
       viewport: null,
       javaScriptEnabled,
       args: [
+        ...(test.info().project.use.launchOptions?.args ?? []),
         `--disable-extensions-except=${directory}`,
         `--load-extension=${directory}`,
         '--window-size=1440,1000',
