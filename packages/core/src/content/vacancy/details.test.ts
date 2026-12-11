@@ -53,7 +53,7 @@ it('resolves current facet labels and refuses a retired key on the next save', a
     vacancy: { sectors: ['news'], region: 'west', education: 'hbo' as const },
   };
   const { item, revision } = await invoker.run(useCases.createItem, admin, {
-    slug: 'job',
+    slug: 'press-editor',
     document,
   });
   await invoker.run(useCases.publishItem, admin, {
@@ -62,7 +62,8 @@ it('resolves current facet labels and refuses a retired key on the next save', a
     locale: 'nl',
   });
   const read = async () =>
-    (await invoker.run(useCases.getPublished, admin, { type: 'page', slug: 'job' })).vacancy;
+    (await invoker.run(useCases.getPublished, admin, { type: 'page', slug: 'press-editor' }))
+      .vacancy;
   expect(await read()).toMatchObject({ sectors: ['Nieuws'], region: 'West', education: 'hbo' });
   await invoker.run(useCases.updateSiteGeneral, admin, {
     baseVersion: 1,
@@ -71,6 +72,10 @@ it('resolves current facet labels and refuses a retired key on the next save', a
   expect((await read())?.sectors).toEqual([]);
   expect((await read())?.region).toBeUndefined();
   await expect(
-    invoker.run(useCases.createItem, admin, { slug: 'another-job', document })
+    invoker.run(useCases.updateItem, admin, {
+      itemId: item.id,
+      baseRevisionId: revision.id,
+      document: { ...document, title: { nl: 'Nieuwe titel' } },
+    })
   ).rejects.toMatchObject({ code: 'invalid_input' });
 });

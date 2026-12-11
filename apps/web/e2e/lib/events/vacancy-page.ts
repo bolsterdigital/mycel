@@ -1,6 +1,8 @@
 // Exercise the normal editor and both public states with the same published page.
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
+import { systemPrincipal, useCases } from '@mycel/core';
+import { tenantId, withInvoker } from '../invoker';
 import { login } from '../login';
 import { editorReady, reloadsEditor } from '../editor';
 import { openPublication } from '../publication';
@@ -10,6 +12,16 @@ import { isA11y } from '../project';
 
 export async function exerciseVacancy(page: Page) {
   const title = 'Redacteur ' + randomUUID().slice(0, 8);
+  const principal = systemPrincipal(await tenantId(), 'e2e');
+  const org = await withInvoker((invoker) =>
+    invoker.run(useCases.createPerson, principal, {
+      kind: 'organisation',
+      slug: 'employer-' + randomUUID(),
+      name: 'A vacancy newsroom',
+      bio: { nl: 'Een lokale redactie.' },
+      links: [{ kind: 'website', label: 'Website', url: 'https://example.org/newsroom' }],
+    })
+  );
   await login(page, '/admin/probe/content?type=page&profile=vacancy', undefined, {
     'accept-language': 'en',
   });
@@ -20,6 +32,7 @@ export async function exerciseVacancy(page: Page) {
   await page.locator('[name="lead.nl"]').fill('Schrijf over de Rotterdamse gemeenteraad.');
   await page.locator('[name="vacancy.location.nl"]').fill('Rotterdam');
   await page.locator('[name="vacancy.country"]').fill('NL');
+  await page.locator('[name="vacancy.organisationId"]').selectOption(org.id);
   await page.locator('[name="vacancy.education"]').selectOption('hbo');
   await page.locator('[name="vacancy.contract"]').selectOption('fixed-term');
   await page.locator('[name="vacancy.salaryMin"]').fill('3000');
@@ -52,6 +65,11 @@ export async function exerciseVacancy(page: Page) {
   const path = '/probe/' + title.toLowerCase().replace(' ', '-');
   await page.goto(path);
   const salary = '€\u00a03.000,00–€\u00a03.750,50 Per maand';
+  await expect(page.getByRole('heading', { name: 'Over A vacancy newsroom' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Website A vacancy newsroom' })).toHaveAttribute(
+    'href',
+    'https://example.org/newsroom'
+  );
   await expect(page.locator('main')).toContainText('HBO');
   await expect(page.locator('main')).toContainText(salary);
   await expect(page.getByRole('link', { name: 'Solliciteer', exact: true })).toHaveAttribute(
