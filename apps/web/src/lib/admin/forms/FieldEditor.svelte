@@ -227,3 +227,9 @@
     <Button variant="link" href="?#form-fields">{t('admin.forms.cancelEdit')}</Button>
   </Actions>
 </form>
+
+<style>
+  dd {
+    overflow-wrap: anywhere;
+  }
+</style>
