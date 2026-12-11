@@ -103,6 +103,23 @@ export const site = {
   'admin.site.role.card': 'Card {n}',
   'admin.site.cards.hint':
     'Cards 1 to 4 are the colours of an action row, card after card; a row with more cards than colours starts again at the first. Leave both fields empty to leave a card out; without card colours a card is primary and a bar accent.',
+  'admin.site.group.chart': 'Chart colours',
+  'admin.site.chart.hint':
+    'The colours of the chart block, per mode. Leave a field empty and the colour follows from the colours above; the last column shows what a chart draws. Every colour needs 3:1 on the page, and colours side by side must stay apart, also for readers with a colour vision deficiency.',
+  'admin.site.chart.slot': 'Colour',
+  'admin.site.chart.choice': 'Own choice',
+  'admin.site.chart.drawn': 'In a chart',
+  'admin.site.chart.derived': 'derived, {value},',
+  'admin.site.chart.indistinct.normal': '{a} and {b} are hard to tell apart.',
+  'admin.site.chart.indistinct.protan':
+    '{a} and {b} are hard to tell apart for readers who are red-blind (protanopia).',
+  'admin.site.chart.indistinct.deutan':
+    '{a} and {b} are hard to tell apart for readers who are green-blind (deuteranopia).',
+  'admin.site.chart.indistinct.tritan':
+    '{a} and {b} are hard to tell apart for readers who are blue-blind (tritanopia).',
+  'admin.site.chart.derivedFails': 'Choose a colour of your own for one of them.',
+  'admin.site.chart.refused':
+    'A chart colour you chose does not pass the check: see the notes under the chart colours.',
   'admin.site.field.baseSize': 'Base text size',
   'admin.site.field.scaleRatio': 'Type scale',
   'admin.site.field.measure': 'Text width',

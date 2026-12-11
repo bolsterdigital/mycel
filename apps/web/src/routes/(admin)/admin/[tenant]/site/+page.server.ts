@@ -24,6 +24,7 @@
 import {
   BRAND_LIMITS,
   CAMPAIGN_THEME_ROLES,
+  CHART_COLOURS,
   THEME_ROLES,
   can,
   KEY_ROLES,
@@ -62,8 +63,12 @@ const refused = (e: unknown, action: string, values?: FormData) => {
     conflict: 'admin.site.conflict',
     invalid: 'admin.site.invalid',
     notFound: 'admin.site.invalid',
-    // The one theme refusal that is not about a field's own value: name it, not "check the fields".
-    issues: { 'theme.font.weight-unavailable': 'admin.site.font.weightUnavailable' },
+    // Theme refusals that are not about a field's own value: name them, not "check the fields".
+    issues: {
+      'theme.font.weight-unavailable': 'admin.site.font.weightUnavailable',
+      'theme.chart.indistinct': 'admin.site.chart.refused',
+      'theme.chart.contrast-too-low': 'admin.site.chart.refused',
+    },
   });
   return fail(status, { ...body, ...(values ? { values: Object.fromEntries(values) } : {}) });
 };
@@ -386,6 +391,15 @@ export const actions: Actions = {
         palette['ctaHighlight'] = { foreground: ctaForeground, background: ctaBackground };
       const fill = text(data, `${mode}.campaignProgressFill`);
       if (fill) palette['campaignProgressFill'] = fill;
+      // MY-324 PR C: an empty chart colour is derived, so only filled ones post; a code that is
+      // not a colour goes to core as it is and is refused there, not dropped here.
+      const chart = Object.fromEntries(
+        CHART_COLOURS.flatMap((c) => {
+          const posted = text(data, `${mode}.chart.${c}`);
+          return posted ? [[c, posted]] : [];
+        })
+      );
+      if (Object.keys(chart).length) palette['chart'] = chart;
       palettes[mode] = palette;
     }
     const theme = {

@@ -105,6 +105,23 @@ export const site: Partial<Record<UiKey, string>> = {
   'admin.site.role.card': 'Kaart {n}',
   'admin.site.cards.hint':
     'Kaart 1 tot 4 zijn de kleuren van een actierij, kaart na kaart; een rij met meer kaarten dan kleuren begint weer bij de eerste. Laat beide velden leeg om een kaart niet te gebruiken; zonder kaartkleuren is een kaart primair en een balk accent.',
+  'admin.site.group.chart': 'Grafiekkleuren',
+  'admin.site.chart.hint':
+    'De kleuren van het grafiekblok, per modus. Laat je een veld leeg, dan volgt de kleur uit de kleuren hierboven; de laatste kolom toont wat een grafiek tekent. Elke kleur haalt 3:1 op de pagina, en kleuren naast elkaar blijven te onderscheiden, ook voor wie kleurenblind is.',
+  'admin.site.chart.slot': 'Kleur',
+  'admin.site.chart.choice': 'Eigen keuze',
+  'admin.site.chart.drawn': 'In een grafiek',
+  'admin.site.chart.derived': 'afgeleid, {value},',
+  'admin.site.chart.indistinct.normal': '{a} en {b} zijn moeilijk uit elkaar te houden.',
+  'admin.site.chart.indistinct.protan':
+    '{a} en {b} zijn moeilijk uit elkaar te houden voor wie roodblind is (protanopie).',
+  'admin.site.chart.indistinct.deutan':
+    '{a} en {b} zijn moeilijk uit elkaar te houden voor wie groenblind is (deuteranopie).',
+  'admin.site.chart.indistinct.tritan':
+    '{a} en {b} zijn moeilijk uit elkaar te houden voor wie blauwblind is (tritanopie).',
+  'admin.site.chart.derivedFails': 'Kies voor een van beide zelf een kleur.',
+  'admin.site.chart.refused':
+    'Een grafiekkleur die je koos haalt de controle niet: zie de meldingen bij de grafiekkleuren.',
   'admin.site.field.baseSize': 'Basistekstgrootte',
   'admin.site.field.scaleRatio': 'Schaalverhouding',
   'admin.site.field.measure': 'Tekstbreedte',

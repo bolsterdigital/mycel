@@ -35,7 +35,7 @@ import { exerciseSticky, seedSticky } from './lib/site-navigation/chrome/sticky'
 import { exerciseConversationCounts } from './lib/published/conversation-counts';
 import { exerciseOverviewCards } from './lib/blocks/overview-cards';
 import { exerciseCardStyles } from './lib/blocks/overview-card-styles';
-import { CHART_EXAMPLES, exerciseChartExample } from './lib/blocks/chart';
+import { CHART_EXAMPLES, exerciseChartColours, exerciseChartExample } from './lib/blocks/chart';
 import {
   exerciseBylinePair,
   exerciseCardsPair,
@@ -838,6 +838,8 @@ test.describe('blocks-registry', () => {
     for (const locale of ['nl', 'en'] as const)
       test(`${name} (${locale}) is whole at 320 px and 200% text, light and dark`, ({ page }) =>
         exerciseChartExample(page, name, locale));
+  test('a chart follows the theme colours; a hostile choice is refused per pair', ({ page }) =>
+    exerciseChartColours(page, `${test.info().project.name}-${Date.now().toString(36)}`));
 
   for (const locale of ['nl', 'en'] as const)
     test(`intermediate CTA keeps both actions reachable at 320 px and 200% (${locale})`, async ({

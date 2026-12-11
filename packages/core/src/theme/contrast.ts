@@ -1,5 +1,6 @@
 // The one contrast check of a theme (ADR 013 rule 1, WCAG 2.2): `site.theme.check` reports it and
-// `Theme` refuses on it, so the editor's explanation and the write can never disagree. Every
+// `Theme` refuses on it, so the editor's explanation and the write can never disagree. The chart
+// colours have a check of their own beside it (`chart-palette.ts`, MY-324), reported per mode. Every
 // text pair needs 4.5:1; body text at 7:1 is reported as AAA, not required. Links need 4.5:1 on
 // body and surface, the focus indicator 3:1 on every role background it can appear on. Ratios are
 // compared unrounded; only the report rounds.
@@ -26,6 +27,10 @@ import {
 } from './model.js';
 import { DEFAULT_THEME } from './presets.js';
 import { hasWeight } from './fonts.js';
+import { contrastRatio } from './colour.js';
+import { ChartPaletteReport, chartPaletteIssues, checkChartPalette } from './chart-palette.js';
+
+export { contrastRatio, luminance } from './colour.js';
 
 export const TEXT_CONTRAST = 4.5;
 export const AAA_CONTRAST = 7;
@@ -37,21 +42,6 @@ export function focusHalo(p: Palette): string {
   return contrastRatio(p.focus, background) >= contrastRatio(p.focus, foreground)
     ? background
     : foreground;
-}
-
-/** WCAG relative luminance of an opaque `#RRGGBB` colour. */
-export function luminance(hex: string): number {
-  const channel = (i: number) => {
-    const c = parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) / 255;
-    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  };
-  return 0.2126 * channel(0) + 0.7152 * channel(1) + 0.0722 * channel(2);
-}
-
-/** The contrast ratio of two colours, from 1 to 21, unrounded. */
-export function contrastRatio(a: string, b: string): number {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
-  return (hi + 0.05) / (lo + 0.05);
 }
 
 export const ThemePairReport = z.object({
@@ -70,8 +60,19 @@ export type ThemePairReport = z.infer<typeof ThemePairReport>;
 export const ThemeReport = z.object({
   valid: z.boolean(),
   pairs: z.array(ThemePairReport),
-  /** Catalogue keys (`theme.contrast.too-low`), one per failing colour path. */
-  issues: z.array(z.object({ path: z.string(), message: z.string() })),
+  /**
+   * Catalogue keys (`theme.contrast.too-low`), one per failing colour path, and one per chart pair
+   * that does not stand apart (`theme.chart.indistinct`, with the other colour and the vision).
+   */
+  issues: z.array(
+    z.object({
+      path: z.string(),
+      message: z.string(),
+      params: z.record(z.string(), z.string()).optional(),
+    })
+  ),
+  /** The chart block's colours per mode, chosen or derived, and their palette check (MY-324). */
+  chart: z.array(ChartPaletteReport),
 });
 export type ThemeReport = z.infer<typeof ThemeReport>;
 
@@ -184,10 +185,14 @@ export function checkTheme(input: ThemeInput): ThemeReport {
     const [kind] = p.role.split('-on-');
     paths.add(`palettes.${p.mode}.${kind}`);
   }
-  const issues = [...paths].map((path) => ({ path, message: 'theme.contrast.too-low' }));
+  const chart = THEME_MODES.map((m) => checkChartPalette(m, theme.palettes[m]));
+  const issues: ThemeReport['issues'] = [
+    ...[...paths].map((path) => ({ path, message: 'theme.contrast.too-low' })),
+    ...chart.flatMap(chartPaletteIssues),
+  ];
   if (!hasWeight(theme.headingFont, theme.headingWeight))
     issues.push({ path: 'headingWeight', message: 'theme.font.weight-unavailable' });
-  return { valid: issues.length === 0, pairs, issues };
+  return { valid: issues.length === 0, pairs, issues, chart };
 }
 
 /**
@@ -196,6 +201,11 @@ export function checkTheme(input: ThemeInput): ThemeReport {
  */
 export const Theme = ThemeInput.superRefine((input, ctx) => {
   for (const issue of checkTheme(input).issues)
-    ctx.addIssue({ code: 'custom', path: issue.path.split('.'), message: issue.message });
+    ctx.addIssue({
+      code: 'custom',
+      path: issue.path.split('.'),
+      message: issue.message,
+      ...(issue.params ? { params: issue.params } : {}),
+    });
 }).transform(resolveTheme);
 export type Theme = z.output<typeof Theme>;

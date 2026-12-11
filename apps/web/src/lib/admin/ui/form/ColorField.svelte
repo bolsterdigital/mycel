@@ -1,7 +1,8 @@
 <!-- A colour as a small swatch with its hex code beside it. The swatch is the native
      <input type="color">, so the system picker and its keyboard handling stay; the hex code is the
      field that posts, so the form works without JavaScript and a code can be pasted. With
-     JavaScript the two follow each other, and `onchange` hears every valid colour. `hideLabel`
+     JavaScript the two follow each other, `onchange` hears every valid colour and `onclear` an
+     emptied code (an optional colour given back to its default). `hideLabel`
      keeps the label for screen readers only, for a cell whose row and column already name it
      (the theme's colour table). An empty or unfinished code is no colour: the native swatch must
      hold one, so it keeps black underneath but shows a crossed-out box and says "no colour" to a
@@ -24,6 +25,7 @@
     hideLabel = false,
     required = false,
     onchange,
+    onclear,
   }: {
     id: string;
     name: string;
@@ -37,6 +39,8 @@
     required?: boolean;
     /** Every valid colour picked or typed, for a live preview such as a contrast ratio. */
     onchange?: ((value: string) => void) | undefined;
+    /** The code emptied: an optional colour no longer chosen. */
+    onclear?: (() => void) | undefined;
   } = $props();
 
   const t = $derived(ui(locale));
@@ -50,6 +54,7 @@
   /** The code as typed: an empty or partial one shows the empty swatch until it is a colour. */
   const type = (next: string) => {
     current = next;
+    if (next.trim() === '') onclear?.();
     pick(next);
   };
   const empty = $derived(!HEX.test(current));

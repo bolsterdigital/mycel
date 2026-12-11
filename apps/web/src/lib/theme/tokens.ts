@@ -15,6 +15,7 @@
 
 import {
   campaignColours,
+  chartColours,
   contrastRatio,
   focusHalo,
   FONT_KEYS,
@@ -249,6 +250,23 @@ function chromeTokens(p: Palette, chrome: ResolvedTheme['chrome']): string[] {
   ];
 }
 
+/**
+ * The chart block's five colour slots (MY-324), chosen or derived by `chartColours`, the colours
+ * `checkTheme` measured: `theme/blocks/chart.css` ties the chart core's role classes to them, so a
+ * changed choice reaches every chart with the stylesheet, without rendering a page again. Here and
+ * not in chart.css with `color-mix`, which no check can see.
+ */
+function chartTokens(p: Palette): string[] {
+  const c = chartColours(p);
+  return [
+    `--chart-series-1: ${c.series1};`,
+    `--chart-series-2: ${c.series2};`,
+    `--chart-series-3: ${c.series3};`,
+    `--chart-rest: ${c.rest};`,
+    `--chart-accent: ${c.accent};`,
+  ];
+}
+
 function palette(p: Palette, chrome: ResolvedTheme['chrome']): string[] {
   const { form, progress, fill } = campaignColours(p);
   const ctaHighlight = p.ctaHighlight ?? p.primary;
@@ -276,7 +294,8 @@ function palette(p: Palette, chrome: ResolvedTheme['chrome']): string[] {
     `--campaign-progress-bg: ${progress.background};`,
     `--campaign-progress-fill: ${fill};`,
     ...cardSlots(p),
-    ...chromeTokens(p, chrome)
+    ...chromeTokens(p, chrome),
+    ...chartTokens(p)
   );
   return lines;
 }
