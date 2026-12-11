@@ -49,7 +49,8 @@
           {#snippet control(attrs)}<select {...attrs} name="{prefix}.{i}.field"
               ><option value=""></option>{#each fields as f}<option
                   value={f.id ?? f.name}
-                  selected={(f.id ?? f.name) === atom?.fieldId}>{f.name}</option
+                  selected={(f.id ?? f.name) === atom?.fieldId}
+                  >{fallback ? (pickAny(f.label, locale, fallback) ?? f.name) : f.name}</option
                 >{/each}</select
             >{/snippet}
         </Field>
