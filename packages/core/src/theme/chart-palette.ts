@@ -200,8 +200,8 @@ const STEPS_BEYOND = 6;
 
 /**
  * Hues for a palette with too few colours of its own (a site in black and white, or one brand
- * colour): a blue, an orange, a purple, a teal and a red, each brought onto the page like any
- * other candidate.
+ * colour): a blue, an orange, a teal, a pink, a violet and a red, each brought onto the page
+ * like any other candidate.
  */
 const SPARE_HUES = ['#0072b2', '#d55e00', '#009e73', '#cc79a7', '#7c3aed', '#b8403a'];
 

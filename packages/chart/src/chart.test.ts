@@ -2,7 +2,16 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { CHART_SHAPES, CHART_TYPES, checkChart, seriesOf, type ChartSpec } from './check.js';
+import {
+  CHART_SHAPES,
+  CHART_TYPES,
+  cellText,
+  chartLanguage,
+  checkChart,
+  seriesOf,
+  type ChartSpec,
+} from './check.js';
+import { celTekst } from './datavis/kern/html.js';
 import {
   chartSvg,
   colourCss,
@@ -273,6 +282,27 @@ describe('figureHtml', () => {
   });
 });
 
+describe('cellText', () => {
+  it('words a cell as the table under the chart does, in both languages', () => {
+    const cells = [1284, 2105.5, 0.25, -3, 'Links', '2026-11', '2026-11-04', '2026'];
+    for (const language of ['nl', 'en'] as const)
+      for (const cell of cells)
+        expect(cellText(cell, language), `${language} ${cell}`).toBe(celTekst(cell, language));
+    expect(cellText(1284, 'nl')).toBe('1.284');
+    expect(cellText(1284, 'en')).toBe('1,284');
+  });
+
+  it('reads every locale but Dutch as English', () => {
+    expect(['nl', 'nl-BE', 'en', 'de', 'fy'].map(chartLanguage)).toEqual([
+      'nl',
+      'nl',
+      'en',
+      'en',
+      'en',
+    ]);
+  });
+});
+
 describe('colourCss', () => {
   it('ties every role class to a variable, with the tokens as fallback', () => {
     const css = colourCss({ fallback: tokens });
@@ -311,11 +341,12 @@ const sources = (dir: string): string[] =>
   );
 
 describe('purity', () => {
-  it('the check entry reaches the model and the rules, never the drawing', () => {
+  it('the check entry reaches the model, the rules and the words, never the drawing', () => {
     expect(closure(join(SRC, 'check.ts'))).toEqual([
       'check.ts',
       'datavis/model.ts',
       'datavis/rekenen.ts',
+      'datavis/taal.ts',
       'datavis/teken.ts',
     ]);
   });

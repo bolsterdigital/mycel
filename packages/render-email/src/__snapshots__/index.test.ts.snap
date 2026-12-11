@@ -207,7 +207,7 @@ https://vogelwijk.example.org
 exports[`render-email > renders chart in en > html 1`] = `
 "<tr><td style="padding:28px 24px 20px;"><h1 style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:32px;line-height:1.25;font-weight:700;">A neighbourhood battery</h1></td></tr>
 
-<tr><td style="padding:0 24px 20px;"><p style="margin:0;"><a href="https://vogelwijk.example.org/en/articles/buurtbatterij" style="color:#1f4f8f;text-decoration:underline;font-weight:700;">See the chart on the website: Five years of talk shows in numbers &rarr;</a></p></td></tr>
+<tr><td style="padding:0 24px 20px;"><h2 style="margin:0 0 12px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:20px;line-height:1.25;font-weight:700;">Five years of talk shows in numbers</h2><table width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;font-size:15px;line-height:1.4;"><thead><tr><th scope="col" style="padding:6px 8px;vertical-align:top;text-align:left;font-weight:700;border-bottom:2px solid #1b1b1f;">What</th><th scope="col" style="padding:6px 8px;vertical-align:top;text-align:right;font-weight:700;border-bottom:2px solid #1b1b1f;">Number</th></tr></thead><tbody><tr><th scope="row" style="padding:6px 8px;vertical-align:top;border-bottom:1px solid #55555c;text-align:left;font-weight:400;">Broadcasts</th><td style="padding:6px 8px;vertical-align:top;border-bottom:1px solid #55555c;text-align:right;">1,284</td></tr><tr><th scope="row" style="padding:6px 8px;vertical-align:top;border-bottom:1px solid #55555c;text-align:left;font-weight:400;">Guests</th><td style="padding:6px 8px;vertical-align:top;border-bottom:1px solid #55555c;text-align:right;">3,912</td></tr><tr><th scope="row" style="padding:6px 8px;vertical-align:top;border-bottom:1px solid #55555c;text-align:left;font-weight:400;">Hours of speaking time</th><td style="padding:6px 8px;vertical-align:top;border-bottom:1px solid #55555c;text-align:right;">2,105.5</td></tr></tbody></table><p style="margin:10px 0 0;font-size:14px;line-height:1.4;">Source: sample count of talk shows, 2021-2025</p><p style="margin:12px 0 0;"><a href="https://vogelwijk.example.org/en/articles/buurtbatterij#block-chart-0" style="color:#1f4f8f;text-decoration:underline;font-weight:700;">View the chart &rarr;</a></p></td></tr>
 "
 `;
 
@@ -219,7 +219,18 @@ View this e-mail in your browser: https://vogelwijk.example.org/en/articles/buur
 A neighbourhood battery
 =======================
 
-See the chart on the website: Five years of talk shows in numbers: https://vogelwijk.example.org/en/articles/buurtbatterij
+Five years of talk shows in numbers
+-----------------------------------
+
+What                     Number
+----------------------  -------
+Broadcasts                1,284
+Guests                    3,912
+Hours of speaking time  2,105.5
+
+Source: sample count of talk shows, 2021-2025
+
+View the chart: https://vogelwijk.example.org/en/articles/buurtbatterij#block-chart-0
 
 --
 You receive this e-mail from Vogelwijk Energie.
@@ -230,7 +241,7 @@ https://vogelwijk.example.org
 exports[`render-email > renders chart in nl > html 1`] = `
 "<tr><td style="padding:28px 24px 20px;"><h1 style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:32px;line-height:1.25;font-weight:700;">Een buurtbatterij</h1></td></tr>
 
-<tr><td style="padding:0 24px 20px;"><p style="margin:0;"><a href="https://vogelwijk.example.org/articles/buurtbatterij" style="color:#1f4f8f;text-decoration:underline;font-weight:700;">Bekijk de grafiek op de website: Vijf jaar talkshows in cijfers &rarr;</a></p></td></tr>
+<tr><td style="padding:0 24px 20px;"><h2 style="margin:0 0 12px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:20px;line-height:1.25;font-weight:700;">Vijf jaar talkshows in cijfers</h2><table width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;font-size:15px;line-height:1.4;"><thead><tr><th scope="col" style="padding:6px 8px;vertical-align:top;text-align:left;font-weight:700;border-bottom:2px solid #1b1b1f;">Wat</th><th scope="col" style="padding:6px 8px;vertical-align:top;text-align:right;font-weight:700;border-bottom:2px solid #1b1b1f;">Aantal</th></tr></thead><tbody><tr><th scope="row" style="padding:6px 8px;vertical-align:top;border-bottom:1px solid #55555c;text-align:left;font-weight:400;">Uitzendingen</th><td style="padding:6px 8px;vertical-align:top;border-bottom:1px solid #55555c;text-align:right;">1.284</td></tr><tr><th scope="row" style="padding:6px 8px;vertical-align:top;border-bottom:1px solid #55555c;text-align:left;font-weight:400;">Gasten</th><td style="padding:6px 8px;vertical-align:top;border-bottom:1px solid #55555c;text-align:right;">3.912</td></tr><tr><th scope="row" style="padding:6px 8px;vertical-align:top;border-bottom:1px solid #55555c;text-align:left;font-weight:400;">Uren spreektijd</th><td style="padding:6px 8px;vertical-align:top;border-bottom:1px solid #55555c;text-align:right;">2.105,5</td></tr></tbody></table><p style="margin:10px 0 0;font-size:14px;line-height:1.4;">Bron: voorbeeldtelling van talkshows, 2021-2025</p><p style="margin:12px 0 0;"><a href="https://vogelwijk.example.org/articles/buurtbatterij#block-chart-0" style="color:#1f4f8f;text-decoration:underline;font-weight:700;">Bekijk de grafiek &rarr;</a></p></td></tr>
 "
 `;
 
@@ -242,7 +253,18 @@ Bekijk deze e-mail in je browser: https://vogelwijk.example.org/articles/buurtba
 Een buurtbatterij
 =================
 
-Bekijk de grafiek op de website: Vijf jaar talkshows in cijfers: https://vogelwijk.example.org/articles/buurtbatterij
+Vijf jaar talkshows in cijfers
+------------------------------
+
+Wat               Aantal
+---------------  -------
+Uitzendingen       1.284
+Gasten             3.912
+Uren spreektijd  2.105,5
+
+Bron: voorbeeldtelling van talkshows, 2021-2025
+
+Bekijk de grafiek: https://vogelwijk.example.org/articles/buurtbatterij#block-chart-0
 
 --
 Je ontvangt deze e-mail van Vogelwijk Energie.

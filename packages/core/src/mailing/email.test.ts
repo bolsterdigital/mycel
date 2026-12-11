@@ -1,10 +1,13 @@
 // What an item becomes as mail: every block type of the registry turns into an e-mail
 // form or a sentence linking to the web version, so a new type cannot drop out of mail unnoticed;
-// references fail closed as on the site; `mailing.email.get` renders the latest revision through
-// the port and needs only `content:read`.
+// references fail closed as on the site; a chart keeps its table in the notation of the site and
+// links to its drawing; `mailing.email.get` renders the latest revision through the port and
+// needs only `content:read`.
 
 import { beforeAll, describe, expect, it } from 'vitest';
 import { BLOCK_TYPES, type BlockType } from '../content/blocks.js';
+import { chartExamples, type ChartProps } from '../content/blocks/chart.js';
+import { ContentDocument } from '../content/model.js';
 import { Invoker } from '../invoke.js';
 import { systemPrincipal } from '../principal.js';
 import {
@@ -17,7 +20,7 @@ import {
   type EmailExample,
 } from '../testing/index.js';
 import { buildRegistry, useCases } from '../use-cases.js';
-import { EMAIL_FALLBACK_TYPES, type EmailDocument } from './email.js';
+import { EMAIL_FALLBACK_TYPES, emailDocument, type EmailDocument } from './email.js';
 
 let fixture: Awaited<ReturnType<typeof emailExamples>>;
 beforeAll(async () => {
@@ -65,6 +68,78 @@ describe('an item as mail', () => {
     const urls = fixture.examples.flatMap((e) => Object.values(e.email.links));
     expect(urls).toContain(`${EMAIL_SITE.url}/articles/rapport`);
     expect(urls).toContain(`${EMAIL_SITE.url}/en/articles/rapport`);
+  });
+
+  it('gives a chart its title, its table as the site words it and a link to its drawing', () => {
+    expect(of('chart').email.blocks).toEqual([
+      {
+        type: 'chart',
+        title: 'Vijf jaar talkshows in cijfers',
+        table: {
+          columns: ['Wat', 'Aantal'],
+          rows: [
+            ['Uitzendingen', '1.284'],
+            ['Gasten', '3.912'],
+            ['Uren spreektijd', '2.105,5'],
+          ],
+          numeric: [false, true],
+        },
+        note: null,
+        source: 'Bron: voorbeeldtelling van talkshows, 2021-2025',
+        link: {
+          label: 'Bekijk de grafiek',
+          href: `${EMAIL_SITE.url}/articles/buurtbatterij#block-chart-0`,
+        },
+      },
+    ]);
+    expect(of('chart', 'en').email.blocks[0]).toMatchObject({
+      table: {
+        rows: [
+          ['Broadcasts', '1,284'],
+          ['Guests', '3,912'],
+          ['Hours of speaking time', '2,105.5'],
+        ],
+      },
+      link: {
+        label: 'View the chart',
+        href: `${EMAIL_SITE.url}/en/articles/buurtbatterij#block-chart-0`,
+      },
+    });
+  });
+
+  it('keeps the note of a chart, and leaves out a chart without a title in the locale', async () => {
+    const bars = chartExamples.find((e) => e.name === 'chart-bars')!.props;
+    const uow = new MemoryUnitOfWork();
+    const admin = systemPrincipal(TENANT, 'test');
+    const mail = (props: Partial<ChartProps>, locale: 'nl' | 'en') =>
+      uow.run(admin, (ctx) =>
+        emailDocument(ctx, {
+          item: { id: '00000000-0000-4000-8000-0000000c4a47', type: 'article', slug: 'tafel' },
+          doc: ContentDocument.parse({
+            type: 'article',
+            defaultLocale: 'nl',
+            locales: ['nl', 'en'],
+            title: { nl: 'Aan tafel', en: 'At the table' },
+            blocks: [{ id: 'grafiek', type: 'chart', version: 1, props: { ...bars, ...props } }],
+          }),
+          locale,
+          site: EMAIL_SITE,
+        })
+      );
+    expect((await mail({}, 'nl')).blocks[0]).toMatchObject({
+      table: {
+        columns: ['Kant', 'Spreektijd in uren', 'Zetels'],
+        rows: [
+          ['Links', '653,2', '52'],
+          ['Midden', '441,6', '38'],
+          ['Rechts', '1.010,7', '60'],
+        ],
+        numeric: [false, true, true],
+      },
+      note: 'De zetels in de Tweede Kamer staan gestreept naast de spreektijd.',
+      link: { href: `${EMAIL_SITE.url}/articles/tafel#block-grafiek` },
+    });
+    expect((await mail({ title: { nl: bars.title.nl } }, 'en')).blocks).toEqual([]);
   });
 
   it('takes the subject from the e-mail delivery and puts title, lead and hero on top', () => {

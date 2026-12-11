@@ -17,11 +17,16 @@ import type { Tokens } from './datavis/huisstijlen.js';
 import { inKern, samenvatting, svg, type KernGrafiek } from './datavis/kern/grafiek.js';
 import { figuurHtml, tabelHtml } from './datavis/kern/html.js';
 import { kleurCss, type KleurRol } from './datavis/kern/kleur.js';
-import type { Taal } from './datavis/taal.js';
-import { CHART_SLOTS, KERN_SLOTS, toKern, type ChartSlot, type ChartSpec } from './check.js';
+import {
+  CHART_SLOTS,
+  KERN_SLOTS,
+  toKern,
+  type ChartLanguage,
+  type ChartSlot,
+  type ChartSpec,
+} from './check.js';
 
-/** A language the copy words numbers, dates and its fixed phrases in: `nl` or `en`. */
-export type ChartLanguage = Taal;
+export type { ChartLanguage };
 
 /** A site's chart style, for one colour scheme: every colour as `#rrggbb`. */
 export interface ChartTokens {
