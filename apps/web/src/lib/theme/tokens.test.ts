@@ -8,6 +8,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import {
   CARD_STYLES,
   CHROME_ROLES,
+  chartColours,
   DEFAULT_THEME,
   FONTS,
   FONT_KEYS,
@@ -167,6 +168,7 @@ describe('theme tokens', () => {
       `--chrome-${part}-fg`,
       `--chrome-${part}-bg`,
     ]),
+    ...['series-1', 'series-2', 'series-3', 'rest', 'accent'].map((slot) => `--chart-${slot}`),
   ];
   it('keeps a caption readable on the page, lighter than muted text where there is room', () => {
     for (const theme of Object.values(THEME_PRESETS)) {
@@ -443,6 +445,38 @@ describe('theme tokens', () => {
       expect(Theme.safeParse(theme).success).toBe(true);
       expect(problems(theme)).toEqual([]);
     }
+  });
+});
+
+// MY-324 PR C: the chart colours are those the theme check measured, chosen or derived, per mode.
+describe('chart tokens', () => {
+  const slot = (block: string, name: string) =>
+    new RegExp(`--chart-${name}: (#[0-9a-f]{6});`).exec(block)?.[1];
+
+  it('writes the checked chart colours of each palette into its own block', () => {
+    for (const theme of themes) {
+      const [light, dark] = themeCss(theme).split('@media (prefers-color-scheme: dark)');
+      for (const [mode, block] of [
+        ['light', light!],
+        ['dark', dark!],
+      ] as const) {
+        const colours = chartColours(theme.palettes[mode]);
+        expect(slot(block, 'series-1')).toBe(colours.series1);
+        expect(slot(block, 'series-2')).toBe(colours.series2);
+        expect(slot(block, 'series-3')).toBe(colours.series3);
+        expect(slot(block, 'rest')).toBe(colours.rest);
+        expect(slot(block, 'accent')).toBe(colours.accent);
+      }
+    }
+  });
+
+  it('takes a chosen colour in its own mode and leaves the other mode derived', () => {
+    const chosen = structuredClone(DEFAULT_THEME);
+    chosen.palettes.light.chart = { series1: '#0f766e' };
+    const [light, dark] = themeCss(chosen).split('@media (prefers-color-scheme: dark)');
+    expect(slot(light!, 'series-1')).toBe('#0f766e');
+    expect(slot(dark!, 'series-1')).toBe(chartColours(DEFAULT_THEME.palettes.dark).series1);
+    expect(themeCss(chosen)).not.toBe(themeCss(DEFAULT_THEME));
   });
 });
 

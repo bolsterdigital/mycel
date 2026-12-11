@@ -146,6 +146,26 @@ export const Palette = z
         .min(1, notAllowed)
         .max(CARD_ACCENTS_MAX, notAllowed)
         .optional(),
+      /**
+       * The chart block's colours (MY-324): three series, the grey for the rest and the accent,
+       * each on the page. Every one is optional; an absent one is derived from the roles above
+       * (`chartColours` in `chart-palette.ts`), and a chosen one must pass the palette check.
+       * Rejected: one chart palette for both modes (a series that reads on white vanishes on a
+       * dark page) and the colours per chart (a site's charts would not look like one family).
+       */
+      chart: z
+        .object(
+          {
+            series1: ThemeColor.optional(),
+            series2: ThemeColor.optional(),
+            series3: ThemeColor.optional(),
+            rest: ThemeColor.optional(),
+            accent: ThemeColor.optional(),
+          },
+          unknownKey
+        )
+        .strict()
+        .optional(),
     },
     unknownKey
   )

@@ -4,23 +4,21 @@
    own box when it is wider than the column.
 
    Colour: every coloured element of the SVG carries a class by its role beside its hex, and the
-   rules at the end (generated, see below) tie those classes to the `--chart-*` variables. They
-   are derived here from the theme's validated pairs, so they follow the dark palette by
-   themselves; under forced colours they are system colours, and every colour stands beside a
-   word. MY-324 PR C makes the series colours theme values of their own behind the same names.
-   Rejected: `colourCss` in the theme stylesheet route (its output has a checked grammar of
-   tenant values, and these rules hold none) and a style attribute (the CSP refuses it). */
+   rules at the end (generated, see below) tie those classes to the `--chart-*` variables. The
+   five colour slots (`--chart-series-1` to `-3`, `--chart-rest`, `--chart-accent`) are theme
+   values in the theme stylesheet (tokens.ts, MY-324 PR C), chosen per colour scheme or derived and
+   checked in core, so a changed choice reaches every chart without rendering it again. The
+   surface, text and lines are derived here from the theme's validated pairs; they follow the dark
+   palette by themselves. Under forced colours all are system colours, and every colour stands
+   beside a word. Rejected: `colourCss` in the theme stylesheet route (its output has a checked
+   grammar of tenant values, and these rules hold none) and a style attribute (the CSP refuses
+   it). */
 .block.chart {
   --chart-surface: var(--color-body-bg);
   --chart-ink: var(--color-body-fg);
   --chart-muted: var(--color-caption-fg);
   --chart-line: color-mix(in srgb, var(--color-body-fg) 45%, var(--color-body-bg));
   --chart-grid: var(--color-rule);
-  --chart-series-1: var(--color-primary-bg);
-  --chart-series-2: var(--color-accent-bg);
-  --chart-series-3: color-mix(in srgb, var(--color-body-fg) 72%, var(--color-body-bg));
-  --chart-rest: color-mix(in srgb, var(--color-body-fg) 38%, var(--color-body-bg));
-  --chart-accent: var(--color-link);
 }
 @media (forced-colors: active) {
   .block.chart {

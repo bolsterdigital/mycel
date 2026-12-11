@@ -6,12 +6,23 @@
 // Dutch and translates its labels in English, where a changed number is refused. The table as
 // data through `content.item.get` is core's unit test (chart.test.ts), the rendered markup the
 // block conformance snapshots.
+// PR C adds the site's chart colours: derived and chosen, light and dark, as a chart draws them,
+// followed by a published page without rendering it again, and a hostile choice refused on the
+// theme screen with a sentence per pair.
 // Rejected: a new spec file (the spec budget is full); ui-gate.spec.ts and content-blocks.spec.ts
 // call these.
 import { expect, type Page } from '@playwright/test';
-import { BLOCK_DEFINITIONS } from '@mycel/core';
+import {
+  BLOCK_DEFINITIONS,
+  DEFAULT_THEME,
+  chartColours,
+  systemPrincipal,
+  useCases,
+} from '@mycel/core';
+import { testTenant } from '@mycel/db/testing';
 import { expectNoAxeViolations } from '../axe';
 import { blockPage, block, reloadsEditor, save } from '../editor';
+import { asOwner, withInvoker } from '../invoker';
 import { NARROW, TEXT_SIZES, layoutGate, setTextSize } from '../layout';
 import { login } from '../login';
 
@@ -101,4 +112,104 @@ export async function exerciseChartEditor(page: Page) {
     await expect(chart.locator('.grafiek-titel')).toHaveText(title);
     await expect(chart.locator('details.cijfers table')).toContainText(cell);
   }
+}
+
+const rgb = (hex: string) =>
+  `rgb(${[1, 3, 5].map((offset) => parseInt(hex.slice(offset, offset + 2), 16)).join(', ')})`;
+
+/**
+ * A site's chart colours on a site of its own (the shared `probe` keeps its theme): the derived
+ * colours as the wide drawing paints them in light and dark; then a chosen series per mode, which
+ * the same published page follows with the same chart markup, so only the stylesheet changed; then
+ * on `probe`'s theme screen a hostile choice, refused with a sentence per pair, axe clean and whole
+ * at 320 px with 200% text.
+ */
+export async function exerciseChartColours(page: Page, stamp: string) {
+  const slug = `chart-colours-${stamp}`;
+  const tenant = await asOwner((owner) =>
+    testTenant(owner, slug, {
+      name: 'Chart colours',
+      locales: ['nl'],
+      platformDomain: process.env['PLATFORM_DOMAIN']!,
+    })
+  );
+  const principal = systemPrincipal(tenant.id, 'e2e');
+  const bars = BLOCK_DEFINITIONS.chart.examples.find((e) => e.name === 'chart-bars')!;
+  // The example in Dutch only, the one language of this site.
+  const props = JSON.parse(JSON.stringify(bars.props), (_key, value) =>
+    value && typeof value === 'object' && 'nl' in value && 'en' in value ? { nl: value.nl } : value
+  ) as typeof bars.props;
+  // Three series, so all three chosen or derived series colours are drawn.
+  const colours: ('series-1' | 'series-2' | 'series-3')[] = ['series-1', 'series-3', 'series-2'];
+  await withInvoker(async (invoker) => {
+    const { item, revision } = await invoker.run(useCases.createItem, principal, {
+      slug: 'grafiek',
+      document: {
+        type: 'page',
+        defaultLocale: 'nl',
+        locales: ['nl'],
+        title: { nl: 'Grafiek' },
+        blocks: [{ type: 'chart', version: 1, props: { ...props, colours } }],
+      },
+    });
+    await invoker.run(useCases.publishItem, principal, {
+      itemId: item.id,
+      revisionId: revision.id,
+      locale: 'nl',
+    });
+  });
+  const chart = page.locator('main .block.chart');
+  const drawn = () =>
+    chart.evaluate((el) => {
+      const fill = (role: string) =>
+        getComputedStyle(el.querySelector(`.kern-breed .kern-vul-${role}`)!).fill;
+      return { series1: fill('r1'), series2: fill('r2'), series3: fill('r3') };
+    });
+  const expected = (p: (typeof DEFAULT_THEME)['palettes']['light']) => {
+    const c = chartColours(p);
+    return { series1: rgb(c.series1), series2: rgb(c.series2), series3: rgb(c.series3) };
+  };
+  const visit = async (mode: 'light' | 'dark', query: string) => {
+    await page.emulateMedia({ colorScheme: mode });
+    // A query of its own: the page may stay fresh for a minute with the former stylesheet.
+    expect((await page.goto(`/${slug}/grafiek?${query}-${mode}`))?.status()).toBe(200);
+  };
+
+  for (const mode of ['light', 'dark'] as const) {
+    await visit(mode, 'derived');
+    expect(await drawn(), `derived, ${mode}`).toEqual(expected(DEFAULT_THEME.palettes[mode]));
+  }
+  const before = await chart.innerHTML();
+  const chosen = structuredClone(DEFAULT_THEME);
+  chosen.palettes.light.chart = { series1: '#0f766e' };
+  chosen.palettes.dark.chart = { series1: '#5eead4' };
+  await withInvoker(async (invoker) => {
+    const { version } = await invoker.run(useCases.getSiteTheme, principal, {});
+    await invoker.run(useCases.updateSiteTheme, principal, { baseVersion: version, theme: chosen });
+  });
+  for (const mode of ['light', 'dark'] as const) {
+    await visit(mode, 'chosen');
+    expect(await drawn(), `chosen, ${mode}`).toEqual(expected(chosen.palettes[mode]));
+    expect((await drawn()).series1).toBe(rgb(chosen.palettes[mode].chart!.series1!));
+  }
+  // The chart markup is what it was: the page followed the stylesheet, nothing was rendered anew.
+  expect(await chart.innerHTML()).toBe(before);
+  await page.emulateMedia({ colorScheme: 'light' });
+
+  // Red beside green, refused on the theme screen (the admin in English, this describe's language)
+  // without storing anything, so probe keeps its theme.
+  await login(page, '/admin/probe/site?section=theme');
+  await page.locator('#site-light-chart-series1').fill('#d62728');
+  await page.locator('#site-light-chart-series2').fill('#2ca02c');
+  await page.getByRole('button', { name: 'Save theme' }).click();
+  await expect(page.locator('.ui-notice.error').first()).toContainText(
+    'A chart colour you chose does not pass the check'
+  );
+  await expect(page.locator('#site-chart-light-pairs')).toContainText(
+    'Series 1 and Series 2 are hard to tell apart for readers who are green-blind (deuteranopia).'
+  );
+  await expectNoAxeViolations(page, { label: 'theme screen, chart colours refused' });
+  await page.setViewportSize(NARROW);
+  await setTextSize(page, '200%');
+  await layoutGate(page, 'theme screen, chart colours at 320 px and 200% text', 'main');
 }

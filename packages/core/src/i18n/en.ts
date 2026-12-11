@@ -188,6 +188,10 @@ export const en = {
   'theme.key.unknown': 'This setting is not part of a theme.',
   'theme.contrast.too-low':
     'The contrast is too low: text, links or the focus indicator would be hard to see.',
+  'theme.chart.contrast-too-low':
+    'This chart colour does not reach 3:1 on the page, so its bars and lines would be hard to see.',
+  'theme.chart.indistinct':
+    'This chart colour is hard to tell from another colour of the chart, in normal vision or with a colour vision deficiency.',
   'theme.font.weight-unavailable':
     'The heading font has no face in this weight. Choose another weight or another font.',
   'patterns.long-read.name': 'Long read',

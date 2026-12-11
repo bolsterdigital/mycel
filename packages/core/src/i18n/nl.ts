@@ -190,6 +190,10 @@ export const nl: Partial<Messages> = {
   'theme.key.unknown': 'Deze instelling hoort niet bij een thema.',
   'theme.contrast.too-low':
     'Het contrast is te laag: tekst, links of de focusmarkering zijn dan slecht te zien.',
+  'theme.chart.contrast-too-low':
+    'Deze grafiekkleur haalt geen 3:1 op de pagina, dus staven en lijnen zijn slecht te zien.',
+  'theme.chart.indistinct':
+    'Deze grafiekkleur is moeilijk te onderscheiden van een andere kleur van de grafiek, met gewoon kleurzicht of bij kleurenblindheid.',
   'theme.font.weight-unavailable':
     'De kopletter heeft geen variant in dit gewicht. Kies een ander gewicht of een andere letter.',
   'patterns.long-read.name': 'Longread',
