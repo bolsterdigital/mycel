@@ -20,6 +20,7 @@ export async function exerciseVacancy(page: Page) {
   await page.locator('[name="lead.nl"]').fill('Schrijf over de Rotterdamse gemeenteraad.');
   await page.locator('[name="vacancy.location.nl"]').fill('Rotterdam');
   await page.locator('[name="vacancy.country"]').fill('NL');
+  await page.locator('[name="vacancy.education"]').selectOption('hbo');
   await page.locator('[name="vacancy.contract"]').selectOption('fixed-term');
   await page.locator('[name="vacancy.salaryMin"]').fill('3000');
   await page.locator('[name="vacancy.salaryMax"]').fill('3750.50');
@@ -51,6 +52,7 @@ export async function exerciseVacancy(page: Page) {
   const path = '/probe/' + title.toLowerCase().replace(' ', '-');
   await page.goto(path);
   const salary = '€\u00a03.000,00–€\u00a03.750,50 Per maand';
+  await expect(page.locator('main')).toContainText('HBO');
   await expect(page.locator('main')).toContainText(salary);
   await expect(page.getByRole('link', { name: 'Solliciteer', exact: true })).toHaveAttribute(
     'href',

@@ -15,6 +15,7 @@
      Plausible site counts its pageviews and signups, and which managed integrations it places
      (lib/admin/integrations/). -->
 <script lang="ts">
+  import FacetSettings from '#lib/admin/vacancy-fields/FacetSettings.svelte';
   import {
     AI_USES,
     BUTTON_SHAPES,
@@ -237,6 +238,21 @@
           { value: 'auto', label: t('admin.site.general.readMore.auto') },
           { value: 'off', label: t('admin.site.general.readMore.off') },
         ]}
+      />
+    </SettingsSection>
+    <SettingsSection
+      id="site-vacancy-facets"
+      title={t('vacancy.facets')}
+      action={action('vacancyFacets')}
+      submit={t('admin.site.general.save')}
+      saved={saved('vacancyFacets')}
+      unsaved={t('admin.site.unsaved')}
+    >
+      <input type="hidden" name="baseVersion" value={data.general.version} />
+      <FacetSettings
+        facets={data.general.value.vacancyFacets}
+        locale={data.locale}
+        locales={data.tenant.locales}
       />
     </SettingsSection>
     <SettingsSection

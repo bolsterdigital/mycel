@@ -143,6 +143,13 @@ export interface PublicItem {
   /** The dossier boxes under the body (MY-260), or null. */
   dossiers: RenderDossiers | null;
   /** "Read more" under an article (MY-304), after the dossier boxes, or null. */
+  employer?: {
+    name: string;
+    website: string | null;
+    bio?: string | undefined;
+    logo: string | null;
+    related: { title: string; href: string }[];
+  } | null;
   readMore: RenderReadMore | null;
   /** The previous and next episode under a Video/audio article (MY-306), or null. */
   episodes: RenderEpisodes | null;
@@ -347,10 +354,26 @@ export async function loadPublicItem(
   // The watch page's `VideoObject` hangs in the same hash as the rest (`digest` below), so a
   // change of selection or of the recording changes the ETag of every page it is on or off.
   const video = videoData(item, intro.recording, head.canonical, locale, url);
+  const logo = item.vacancy ? await employerLogo() : null;
+  const employer = item.vacancy?.employer
+    ? {
+        name: item.vacancy.employer.name,
+        website: item.vacancy.employer.website,
+        bio: item.vacancy.employer.bio,
+        logo,
+        related: (item.vacancy.related ?? []).map((row) => ({
+          title: row.title,
+          href: sitePath(
+            site,
+            contentPath({ type: 'page', slug: row.slug }, locale, tenant.defaultLocale)
+          ),
+        })),
+      }
+    : null;
   const structured =
     articleData(item, head.canonical, locale, tenant.defaultLocale, url, video) ??
     eventData(item, head.canonical, locale) ??
-    (item.vacancy ? jobPosting(item, tenant.name, head.canonical, await employerLogo()) : null);
+    (item.vacancy ? jobPosting(item, tenant.name, head.canonical, logo) : null);
   async function employerLogo() {
     if (item.vacancy?.employer)
       return (await shareImage(item.vacancy.employer.imageId, null, reader, url))?.src ?? null;
@@ -381,6 +404,7 @@ export async function loadPublicItem(
     dropCap,
     head,
     structured,
+    employer,
     dossiers,
     readMore,
     episodes,
@@ -410,6 +434,7 @@ export async function loadPublicItem(
         dropCap,
         head,
         structured,
+        employer,
         access: site.access,
         chrome,
         navigation,

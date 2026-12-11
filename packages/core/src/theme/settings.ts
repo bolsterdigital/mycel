@@ -2,6 +2,7 @@
 // versioned documents under the same RLS boundary. Rejected: storing CSS or script strings,
 // which would bypass the validated theme and CSP contracts.
 import { planShareCardWalk } from '../content/published/share-card.js';
+import { VacancyFacets } from '../content/vacancy/details.js';
 import { z } from 'zod';
 import { defineUseCase } from '../registry.js';
 import { UseCaseError } from '../errors.js';
@@ -119,6 +120,7 @@ export const DEFAULT_CHROME: SiteChrome = { footer: {} };
 export const SiteGeneral = z
   .object({
     timeZone: IanaTimeZone,
+    vacancyFacets: VacancyFacets.optional(),
     personPages: z.enum(['auto', 'off']).optional(),
     // "Read more" under every article (MY-304); absent is `auto`.
     readMore: z.enum(['auto', 'off']).optional(),

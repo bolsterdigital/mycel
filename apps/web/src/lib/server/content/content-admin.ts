@@ -206,8 +206,17 @@ export function valuesOf(doc: ContentDocument): FormValues {
   }
   if (doc.type === 'page' && doc.vacancy) {
     const vacancy = doc.vacancy;
-    for (const key of ['closesOn', 'contract', 'workplace', 'country', 'organisationId'] as const)
+    for (const key of [
+      'closesOn',
+      'contract',
+      'workplace',
+      'country',
+      'organisationId',
+      'education',
+      'region',
+    ] as const)
       v['vacancy.' + key] = vacancy[key] ?? '';
+    for (let i = 0; i < 3; i++) v['vacancy.sector' + i] = vacancy.sectors?.[i] ?? '';
     put('vacancy.location', vacancy.location);
     put('vacancy.salaryNote', vacancy.salaryNote);
     const apply = vacancy.apply;
@@ -426,6 +435,9 @@ export function documentFrom(
     const vacancy =
       doc.profile === 'vacancy' && 'vacancy.closesOn' in v
         ? {
+            sectors: [0, 1, 2].flatMap((i) => posted('sector' + i) ?? []),
+            region: posted('region'),
+            education: posted('education'),
             country: posted('country')?.toUpperCase(),
             closesOn: posted('closesOn'),
             contract: posted('contract'),

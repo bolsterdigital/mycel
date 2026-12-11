@@ -130,5 +130,9 @@ export async function editorRelationships(
     doc.type === 'page' && doc.profile === 'vacancy'
       ? await employerChoices(principal, doc.vacancy?.organisationId)
       : [];
-  return { ...relations, organisations };
+  const vacancyFacets =
+    doc.type === 'page' && doc.profile === 'vacancy'
+      ? (await runtime().invoker.run(useCases.getSiteGeneral, principal, {})).value.vacancyFacets
+      : undefined;
+  return { ...relations, organisations, vacancyFacets };
 }

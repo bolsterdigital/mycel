@@ -146,6 +146,7 @@ export const load: PageServerLoad = async ({
     model: view.model,
     prefooter: view.prefooter,
     dossiers: view.dossiers,
+    employer: view.employer,
     readMore: view.readMore,
     episodes: view.episodes,
     gate: view.gate,

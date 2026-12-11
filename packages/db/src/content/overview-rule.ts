@@ -205,15 +205,20 @@ export async function observeOverview(
     dossiers: await observeDossiers(invoker, admin, other, clock),
     // After every other list: its landing pages are pages too.
     vacancies: await (async () => {
+      const employer = await invoker.run(useCases.createPerson, admin, {
+        kind: 'organisation',
+        slug: 'press',
+        name: 'Press',
+      });
       const today = localDate(clock.now(), zoneForVacancies);
-      const add = async (slug: string, closesOn?: string) => {
+      const add = async (slug: string, closesOn?: string, organisationId?: string) => {
         clock.advance(1000);
         await publish(
           await create(slug, {
             ...article(slug),
             type: 'page',
             profile: 'vacancy',
-            vacancy: { closesOn },
+            vacancy: { closesOn, organisationId },
           }),
           'nl'
         );
@@ -221,10 +226,15 @@ export async function observeOverview(
       const list = (vacancyState: 'open' | 'closed', order: 'newest' | 'oldest' = 'newest') =>
         slugs({ source: 'vacancy', vacancyState, order });
       const empty = await list('open');
-      await add('doorlopend');
-      await add('vandaag', today);
+      await add('doorlopend', undefined, employer.id);
+      await add('vandaag', today, employer.id);
       await add('vacature-gisteren', '2001-01-02');
       await add('eergisteren', '2001-01-01');
+      const related = async () =>
+        (
+          await invoker.run(useCases.getPublished, admin, { type: 'page', slug: 'doorlopend' })
+        ).vacancy?.related?.map((row) => row.slug);
+      const relatedBefore = await related();
       const tomorrow = localDate(new Date(clock.now().getTime() + 86400000), zoneForVacancies);
       const midnight = startOfLocalDay(tomorrow, zoneForVacancies);
       clock.advance(midnight.getTime() - clock.now().getTime() - 1);
@@ -234,7 +244,13 @@ export async function observeOverview(
         await list('closed', 'oldest'),
       ];
       clock.advance(1);
-      return { empty, before, after: [await list('open'), await list('closed')] };
+      return {
+        empty,
+        before,
+        relatedBefore,
+        relatedAfter: await related(),
+        after: [await list('open'), await list('closed')],
+      };
     })(),
     campaigns: await observeCampaignIndex(invoker, admin, other, clock),
   };
@@ -463,6 +479,8 @@ async function observeAgenda(invoker: Invoker, admin: Principal, clock: Clock, p
 
 export const expectedOverview = {
   vacancies: {
+    relatedBefore: ['vandaag'],
+    relatedAfter: [],
     empty: '',
     before: ['vandaag doorlopend', 'doorlopend vandaag', 'vacature-gisteren eergisteren'],
     after: ['doorlopend', 'vandaag vacature-gisteren eergisteren'],

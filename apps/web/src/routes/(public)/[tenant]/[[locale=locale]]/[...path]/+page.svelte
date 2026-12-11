@@ -6,6 +6,7 @@
      attribute under the CSP). The head carries the canonical URL, one alternate per published locale and
      the Open Graph tags with the share image (#66). -->
 <script lang="ts">
+  import { ui } from '../../../../../i18n/index.js';
   import Blocks from '#lib/blocks/Blocks.svelte';
   import Corrections from '#lib/components/public/Corrections.svelte';
   import StructuredData from '#lib/components/public/StructuredData.svelte';
@@ -177,6 +178,21 @@
     {#if data.gate}<ReaderGate gate={data.gate} />{/if}
     {#if data.episodes}<EpisodeNav episodes={data.episodes} base={data.model.base} />{/if}
     {#if data.dossiers}<DossierBox dossiers={data.dossiers} base={data.model.base} />{/if}
+    {#if data.employer}
+      <section class="vacancy-employer">
+        <h2>{ui(data.locale)('vacancy.about')} {data.employer.name}</h2>
+        {#if data.employer.logo}<img src={data.employer.logo} alt="" width="128" height="96" />{/if}
+        {#if data.employer.bio}<p>{data.employer.bio}</p>{/if}
+        {#if data.employer.website}<a href={data.employer.website}
+            >{ui(data.locale)('vacancy.website')} {data.employer.name}</a
+          >{/if}
+        {#if data.employer.related.length}<h3>{ui(data.locale)('vacancy.related')}</h3>
+          <ul>
+            {#each data.employer.related as row}<li><a href={row.href}>{row.title}</a></li>{/each}
+          </ul>
+        {/if}
+      </section>
+    {/if}
     {#if data.readMore}<ReadMore
         more={data.readMore}
         base={data.model.base}
@@ -185,3 +201,13 @@
   </main>
   {#if data.prefooter}<Prefooter zone={data.prefooter} formState={form ?? null} />{/if}
 {/if}
+
+<style>
+  .vacancy-employer img {
+    object-fit: contain;
+    max-width: 100%;
+  }
+  .vacancy-employer {
+    overflow-wrap: break-word;
+  }
+</style>

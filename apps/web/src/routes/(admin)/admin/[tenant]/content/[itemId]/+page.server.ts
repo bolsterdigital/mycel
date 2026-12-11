@@ -172,7 +172,7 @@ export const load: PageServerLoad = async ({ parent, locals, params, url, cookie
       );
     return seen.get(id)!;
   };
-  const { authors, sections, organisations } = await editorRelationships(
+  const { authors, sections, ...vacancyChoices } = await editorRelationships(
     principal,
     tenant.defaultLocale,
     doc
@@ -207,7 +207,7 @@ export const load: PageServerLoad = async ({ parent, locals, params, url, cookie
     ...refs.choices,
     contentType: item.type,
     contentProfile: item.profile,
-    organisations,
+    ...vacancyChoices,
     presence: await presenceOnLoad(principal, params.tenant, item.id, revision.id, names),
     // Back to the list as it was left: its search, status, order and page, at this item's row.
     listPath: recalledListPath(cookies, params.tenant, item.type, item.id, item.profile),

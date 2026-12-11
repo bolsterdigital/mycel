@@ -8,8 +8,29 @@ const amount = z.number().int().nonnegative();
 const ordered = ({ min, max }: { min?: number | undefined; max?: number | undefined }) =>
   min === undefined || max === undefined || min <= max;
 
+export const VacancyFacetKey = z
+  .string()
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+  .max(80);
+const facet = z
+  .object({ key: VacancyFacetKey, label: localized(z.string().trim().min(1).max(160)) })
+  .strict();
+const facetList = z
+  .array(facet)
+  .max(100)
+  .refine((rows) => new Set(rows.map((row) => row.key)).size === rows.length);
+export const VacancyFacets = z.object({ sectors: facetList, regions: facetList }).strict();
+export type VacancyFacets = z.infer<typeof VacancyFacets>;
+
 export const VacancyDetails = z
   .object({
+    sectors: z
+      .array(VacancyFacetKey)
+      .max(3)
+      .refine((keys) => new Set(keys).size === keys.length)
+      .optional(),
+    region: VacancyFacetKey.optional(),
+    education: z.enum(['none', 'mbo', 'hbo', 'wo']).optional(),
     closesOn: z.iso.date().optional(),
     contract: z
       .enum(['permanent', 'fixed-term', 'freelance', 'internship', 'volunteer'])
