@@ -116,6 +116,7 @@ export function publishedCards(trx: Kysely<Database>): ContentRepository['publis
       exclude,
       order,
       events,
+      vacancies,
       beside,
       restricted,
     },
@@ -125,8 +126,15 @@ export function publishedCards(trx: Kysely<Database>): ContentRepository['publis
     if (ids && ids.length === 0) return [];
     const start = sql`(r.document->'event'->>'startsAt') collate "C"`;
     const end = sql`coalesce(r.document->'event'->>'endsAt', r.document->'event'->>'startsAt') collate "C"`;
-    const at = events ? start : sql`date_trunc('milliseconds', l.first_published_at)`;
-    const direction = (events ? events.when === 'past' : order === 'newest') ? sql`desc` : sql`asc`;
+    const deadline = sql`(r.document->'vacancy'->>'closesOn') collate "C"`;
+    const closed = vacancies?.state === 'closed';
+    const at = closed
+      ? deadline
+      : events
+        ? start
+        : sql`date_trunc('milliseconds', l.first_published_at)`;
+    const direction =
+      closed || (events ? events.when === 'past' : order === 'newest') ? sql`desc` : sql`asc`;
     // `beside`: one side of a position in the `newest` order (first publication descending, id
     // ascending), nearest first, so `newer` is that order reversed from the position.
     const older = beside?.side === 'older';
@@ -156,6 +164,7 @@ export function publishedCards(trx: Kysely<Database>): ContentRepository['publis
         ${tags?.length ? sql`and i.type = 'article' and r.document->'tags' @> ${JSON.stringify(tags)}::jsonb` : sql``}
         ${ids ? sql`and l.item_id = any(${[...ids]}::uuid[])` : sql``}
         ${exclude?.length ? sql`and l.item_id <> all(${[...exclude]}::uuid[])` : sql``}
+        ${vacancies ? (closed ? sql`and ${deadline} < ${vacancies.today}` : sql`and (${deadline} is null or ${deadline} >= ${vacancies.today})`) : sql``}
         ${
           events
             ? sql`and i.type = 'page' and i.profile = 'event' and ${start} is not null

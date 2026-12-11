@@ -447,6 +447,7 @@ export type RenderBlock = { id: string } & (
         date: { iso: string; label: string };
         /** An event's place, or the host of its online address; null for anything else. */
         place: string | null;
+        vacancy?: string;
         /** Decorative: the title beside it names the item. */
         image: RenderImage | null;
         pinned: boolean;

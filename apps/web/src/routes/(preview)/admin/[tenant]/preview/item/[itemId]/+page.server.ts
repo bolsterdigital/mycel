@@ -45,6 +45,7 @@ export const load: PageServerLoad = async ({ locals, url, params, setHeaders }) 
   const site = await previewSite(tenant);
   const base = previewBase(tenant.slug);
   const source = runtimeSource({
+    siteName: tenant.name,
     invoker: rt.invoker,
     uow: rt.uow,
     reader: siteReader(site),

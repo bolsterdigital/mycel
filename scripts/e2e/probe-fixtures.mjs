@@ -34,6 +34,35 @@ export async function probeFixtures(invoker, admin, useCases) {
       images: { ...images.value, workCredits: true },
     });
 
+  for (const [slug, nl, en, closesOn] of [
+    ['vacature-veldredacteur', 'Veldredacteur', 'Field editor', '2099-01-04'],
+    ['vacature-oeveronderzoeker', 'Oeveronderzoeker', 'Riverbank researcher', '2001-01-04'],
+  ]) {
+    if ((await invoker.run(useCases.listItems, admin, { type: 'page', slug })).items.length)
+      continue;
+    const { item, revision } = await invoker.run(useCases.createItem, admin, {
+      slug,
+      document: {
+        type: 'page',
+        profile: 'vacancy',
+        defaultLocale: 'nl',
+        locales: ['nl', 'en'],
+        title: { nl, en },
+        blocks: [],
+        vacancy: {
+          closesOn,
+          hours: { min: 24, max: 32 },
+          location: { nl: 'Otterdam', en: 'Otterdam' },
+        },
+      },
+    });
+    for (const locale of ['nl', 'en'])
+      await invoker.run(useCases.publishItem, admin, {
+        itemId: item.id,
+        revisionId: revision.id,
+        locale,
+      });
+  }
   return { dossierId: await seedDossier(invoker, admin, useCases) };
 }
 

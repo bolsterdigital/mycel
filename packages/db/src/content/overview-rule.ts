@@ -4,7 +4,14 @@
 
 import type { z } from 'zod';
 import { randomUUID } from 'node:crypto';
-import { useCases, wallClock, type Invoker, type Principal } from '@mycel/core';
+import {
+  useCases,
+  localDate,
+  startOfLocalDay,
+  wallClock,
+  type Invoker,
+  type Principal,
+} from '@mycel/core';
 import { expectedCampaignIndex, observeCampaignIndex } from '../campaigns/index-rule.js';
 
 interface Clock {
@@ -136,6 +143,7 @@ export async function observeOverview(
   const chosen = [nieuw, pagina, weg, oud, prullenbak, gepland, midden, leden].map((i) => ({
     itemId: i.id,
   }));
+  const zoneForVacancies = (await invoker.run(useCases.getSiteGeneral, admin, {})).value.timeZone;
   const first = (await get({ sectionId: buurt.id, limit: '2' })).entries[1];
   const members = (await get({ sectionId: buurt.id, limit: '1' })).entries[0];
   return {
@@ -196,6 +204,38 @@ export async function observeOverview(
     agenda: await observeAgenda(invoker, admin, clock, pagina.id),
     dossiers: await observeDossiers(invoker, admin, other, clock),
     // After every other list: its landing pages are pages too.
+    vacancies: await (async () => {
+      const today = localDate(clock.now(), zoneForVacancies);
+      const add = async (slug: string, closesOn?: string) => {
+        clock.advance(1000);
+        await publish(
+          await create(slug, {
+            ...article(slug),
+            type: 'page',
+            profile: 'vacancy',
+            vacancy: { closesOn },
+          }),
+          'nl'
+        );
+      };
+      const list = (vacancyState: 'open' | 'closed', order: 'newest' | 'oldest' = 'newest') =>
+        slugs({ source: 'vacancy', vacancyState, order });
+      const empty = await list('open');
+      await add('doorlopend');
+      await add('vandaag', today);
+      await add('vacature-gisteren', '2001-01-02');
+      await add('eergisteren', '2001-01-01');
+      const tomorrow = localDate(new Date(clock.now().getTime() + 86400000), zoneForVacancies);
+      const midnight = startOfLocalDay(tomorrow, zoneForVacancies);
+      clock.advance(midnight.getTime() - clock.now().getTime() - 1);
+      const before = [
+        await list('open'),
+        await list('open', 'oldest'),
+        await list('closed', 'oldest'),
+      ];
+      clock.advance(1);
+      return { empty, before, after: [await list('open'), await list('closed')] };
+    })(),
     campaigns: await observeCampaignIndex(invoker, admin, other, clock),
   };
 }
@@ -422,6 +462,11 @@ async function observeAgenda(invoker: Invoker, admin: Principal, clock: Clock, p
 }
 
 export const expectedOverview = {
+  vacancies: {
+    empty: '',
+    before: ['vandaag doorlopend', 'doorlopend vandaag', 'vacature-gisteren eergisteren'],
+    after: ['doorlopend', 'vandaag vacature-gisteren eergisteren'],
+  },
   campaigns: expectedCampaignIndex,
   // `midden` was republished last, and stays where its first publication put it.
   articles: 'leden elders-rubriek nieuw midden oud',

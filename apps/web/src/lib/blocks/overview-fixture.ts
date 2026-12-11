@@ -43,9 +43,24 @@ export function overviewFixture(props: BlockProps<'overview'>, locale: string): 
     summary: locale === 'nl' ? `Samenvatting ${n}.` : `Summary ${n}.`,
     imageId: n === 1 ? EXAMPLE_IDS.image : null,
     event: event(n),
+    ...(props.source === 'vacancy'
+      ? {
+          vacancy: {
+            employer: 'Otterdam',
+            location: 'Rotterdam',
+            hours: { min: 20, max: 32 },
+            closesOn:
+              props.vacancyState === 'closed' ? '2001-01-04' : n === 1 ? '2027-01-04' : undefined,
+          },
+        }
+      : {}),
     pinned,
     // The second is for members (an agenda leaves those out): the card names it.
-    restricted: n === 2 && props.source !== 'event' && props.source !== 'campaign',
+    restricted:
+      n === 2 &&
+      props.source !== 'vacancy' &&
+      props.source !== 'event' &&
+      props.source !== 'campaign',
     campaign: campaign(n),
   });
   return { entries: [entry(1, props.pinned.length > 0), entry(2, false)], older: props.archive };

@@ -137,6 +137,7 @@ function memoryPublished(
         exclude,
         order,
         events,
+        vacancies,
         beside,
         restricted,
       },
@@ -161,6 +162,12 @@ function memoryPublished(
         if (authorId && (doc.type !== 'article' || !doc.authorIds.includes(authorId))) return [];
         if (tags?.length && (doc.type !== 'article' || !tags.every((t) => doc.tags.includes(t))))
           return [];
+        if (vacancies) {
+          const deadline = doc.type === 'page' ? doc.vacancy?.closesOn : undefined;
+          const closed = Boolean(deadline && deadline < vacancies.today);
+          if (closed !== (vacancies.state === 'closed')) return [];
+          if (deadline) starts.set(item.id, deadline);
+        }
         if (events) {
           const at = doc.type === 'page' && doc.profile === 'event' ? doc.event : undefined;
           if (!at?.startsAt) return [];
@@ -181,8 +188,8 @@ function memoryPublished(
       });
       const byId = (a: PublishedCardRow, b: PublishedCardRow) =>
         a.itemId < b.itemId ? -1 : a.itemId > b.itemId ? 1 : 0;
-      if (events) {
-        const sign = events.when === 'upcoming' ? 1 : -1;
+      if (events || vacancies?.state === 'closed') {
+        const sign = events?.when === 'upcoming' ? 1 : -1;
         const start = (r: PublishedCardRow) => starts.get(r.itemId)!;
         return rows
           .sort((a, b) => sign * start(a).localeCompare(start(b)) || byId(a, b))

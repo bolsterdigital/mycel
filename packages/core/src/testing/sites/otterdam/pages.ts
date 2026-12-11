@@ -34,6 +34,30 @@ const overview = (props: Record<string, unknown>) =>
     ...props,
   });
 
+// The two listings on the Otterdam trial also belong on a freshly seeded site.
+function vacancy(slug: string, title: string, lead: string, closesOn: string): ItemDef {
+  return {
+    key: slug,
+    slug,
+    document: () => ({
+      ...page({ nl: title }),
+      profile: 'vacancy',
+      lead: { nl: lead },
+      vacancy: {
+        closesOn,
+        location: { nl: 'Rotterdam' },
+        country: 'NL',
+        workplace: 'onsite',
+        hours: { min: 24, max: 32 },
+        contract: 'fixed-term',
+        salary: { min: 300000, max: 375050, period: 'month' },
+        apply: { email: 'vacatures@example.org' },
+      },
+      blocks: [],
+    }),
+  };
+}
+
 export const OTTERDAM_PAGES: ItemDef[] = [
   {
     key: 'home',
@@ -340,6 +364,32 @@ export const OTTERDAM_PAGES: ItemDef[] = [
             p('Your signature counts once you confirm it through the e-mail you receive.'),
           ],
         }),
+      ],
+    }),
+  },
+  vacancy(
+    'vacature-veldredacteur',
+    'Veldredacteur Otterdam',
+    'Schrijf reportages over de otters langs de Rotte. Je gaat op pad met vrijwilligers en werkt je waarnemingen uit voor de website.',
+    '2027-03-31'
+  ),
+  vacancy(
+    'vacature-oeveronderzoeker',
+    'Oeveronderzoeker Otterdam',
+    'Breng samen met het veldteam de sporen van otters langs de oevers in kaart.',
+    '2026-11-30'
+  ),
+  {
+    key: 'vacatures',
+    slug: 'vacatures',
+    document: () => ({
+      ...page({ nl: 'Vacatures' }),
+      blocks: [
+        say({ nl: 'Voor deze functies kun je solliciteren:' }),
+        overview({ source: 'vacancy' }),
+        say({ nl: 'Voor deze functies is de sollicitatietermijn verstreken:' }),
+        overview({ source: 'vacancy', vacancyState: 'closed', layout: 'list' }),
+        say({ nl: 'In de vacature lees je wat het werk inhoudt.' }),
       ],
     }),
   },

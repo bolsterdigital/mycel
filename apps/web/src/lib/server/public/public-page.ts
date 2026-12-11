@@ -193,7 +193,13 @@ export async function loadPublicItem(
     const signedIn = await readerOfRequest(cookies!, site);
     if (signedIn) item = await read(signedIn);
   }
-  const source = runtimeSource({ invoker, uow, reader, defaultLocale: tenant.defaultLocale });
+  const source = runtimeSource({
+    siteName: tenant.name,
+    invoker,
+    uow,
+    reader,
+    defaultLocale: tenant.defaultLocale,
+  });
   const { timeZone } = (await invoker.run(useCases.getSiteGeneral, reader, {})).value;
   const placeholder = await cardPlaceholder(site, sitePath(site, ''));
   const resolved = await resolveDocument(source, item, {
