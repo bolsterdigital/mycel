@@ -1560,8 +1560,12 @@ test.describe('admin-shell', () => {
     expect(overview?.status()).toBe(200);
     await expect(page.getByRole('main').getByRole('link')).toHaveText(['Probe', 'Forms']);
     await page.getByRole('main').getByRole('link', { name: 'Forms', exact: true }).click();
-    await page.locator('main a[href*="/forms/"]').first().click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Forms' })).toBeVisible();
+    const formLink = page.locator('#form-inventory tbody a').first();
+    const formName = (await formLink.innerText()).trim();
+    await formLink.click();
+    await expect(
+      page.getByRole('heading', { level: 1, name: formName, exact: true })
+    ).toBeVisible();
     const refused = await page.goto('/admin/probe/leden');
     expect(refused?.status()).toBe(403);
   });
