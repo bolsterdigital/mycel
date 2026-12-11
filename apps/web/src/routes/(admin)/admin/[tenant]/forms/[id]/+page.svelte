@@ -29,6 +29,12 @@
     data.capabilities.includes(c as (typeof data.capabilities)[number]) ||
     data.capabilities.includes('tenant:admin');
   const preview = $derived(form && 'preview' in form ? form.preview : null);
+  const mailActions = $derived(
+    data.mail?.value.forms.find((entry) => entry.formId === definition.id)?.actions ?? []
+  );
+  const sampledAction = $derived(
+    mailActions.find((action) => action.id === page.url.searchParams.get('mailAction'))
+  );
   const selected = $derived(page.url.searchParams.get('field'));
   const previewLocale = $derived(
     data.tenant.locales.find((locale) => locale === page.url.searchParams.get('previewLocale')) ??
@@ -142,6 +148,8 @@
         form={definition}
         state={data.mail}
         locale={data.locale}
+        locales={data.tenant.locales}
+        fallback={data.tenant.defaultLocale}
         editable={allowed('mailing:send')}
       />
     </Section>
@@ -163,10 +171,20 @@
       />{/if}
   </Section>
   {#if data.mail || (data.feeds && allowed('connections:configure'))}
-    <section>
+    <section id="form-mail-preview">
       <h2>{t('admin.forms.preview')}</h2>
+      {#if sampledAction}<p class="mail-preview-recipient">
+          {sampledAction.recipients.join(', ')}
+        </p>{/if}
       <p>{t('admin.forms.rehearsal')}</p>
-      <form method="post" action="?/preview" class="ui-fields">
+      <form
+        method="post"
+        action={sampledAction
+          ? `?/preview&mailAction=${sampledAction.id}#form-mail-preview`
+          : '?/preview'}
+        class="ui-fields"
+      >
+        {#if sampledAction}<input type="hidden" name="mailAction" value={sampledAction.id} />{/if}
         <Field id="sample-locale" label={t('admin.forms.locale')} locale={data.locale}
           >{#snippet control(a)}<select {...a} name="locale"
               >{#each Object.keys(definition.thankYou) as locale}<option value={locale}
@@ -200,15 +218,20 @@
         <Actions><Button>{t('admin.forms.preview')}</Button></Actions>
       </form>
       {#if preview?.mail}
-        {#if preview.mail.confirmation}{@render message(
-            'confirmation',
-            preview.mail.confirmation
-          )}{/if}
-        {#each preview.mail.actions as action}<article>
-            <h3>
-              {action.actionId}: {t(action.matches ? 'admin.forms.matches' : 'admin.forms.noMatch')}
+        {#if preview.mail.confirmation && !preview.actionId}
+          {@render message(preview.mail.confirmation)}
+        {/if}
+        {#each preview.mail.actions.filter((action) => !preview.actionId || action.actionId === preview.actionId) as action}<article
+          >
+            {@const settings = mailActions.find((entry) => entry.id === action.actionId)}
+            <h3 class="mail-preview-recipient">
+              {settings?.kind === 'receipt'
+                ? t('admin.forms.receipt')
+                : settings?.recipients.join(', ')}
+              {' · '}
+              {t(action.matches ? 'admin.forms.matches' : 'admin.forms.noMatch')}
             </h3>
-            {@render message(action.actionId, action.copy)}
+            {@render message(action.copy)}
           </article>{/each}
       {/if}
       {#each preview?.feeds ?? [] as feed}<p>
@@ -218,14 +241,11 @@
     </section>
   {/if}
 </main>
-{#snippet message(
-  id: string,
-  copy: {
-    subject: string;
-    text: string;
-    sources: { subject: 'platform' | 'tenant' | 'local'; text: 'platform' | 'tenant' | 'local' };
-  }
-)}
+{#snippet message(copy: {
+  subject: string;
+  text: string;
+  sources: { subject: 'platform' | 'tenant' | 'local'; text: 'platform' | 'tenant' | 'local' };
+})}
   <p><strong>{copy.subject}</strong></p>
   <p class="ui-prose">{copy.text}</p>
   <p>
@@ -236,6 +256,9 @@
 {/snippet}
 
 <style>
+  .mail-preview-recipient {
+    overflow-wrap: anywhere;
+  }
   .builder {
     display: grid;
     gap: var(--space-5);

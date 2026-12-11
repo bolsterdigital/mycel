@@ -47,7 +47,7 @@ export async function authorForm(page: Page, locale: string) {
   await field.locator('button[name="command"][value="field"]:visible').click();
   await exerciseFieldRows(page, locale);
   const mail = page
-    .locator('form[action="?/mail"]')
+    .locator('form[action^="?/mail"]')
     .filter({ has: page.locator('[name="command"][value="mailSettings"]') });
   await mail.locator('[name="enabled"]').check();
   await mail.locator('button').click();
@@ -59,7 +59,7 @@ export async function authorForm(page: Page, locale: string) {
   await feed.locator('[name="id"]').fill('news');
   await feed.locator('[name="command"][value="feed"]').click();
   await expect(page.locator('main')).toContainText('news');
-  await configureMessages(page);
+  const [actionId] = await configureMessages(page);
   const preview = page.locator('form[action="?/preview"]');
   await preview.locator('[name="sample.email"]').fill('synthetic@example.org');
   await preview.locator('[name="sample.onderwerp"]').fill('question');
@@ -92,7 +92,7 @@ export async function authorForm(page: Page, locale: string) {
           discardedFieldIds: [],
           mailActions: [
             {
-              actionId: 'question',
+              actionId: actionId!,
               version: 'synthetic-v1',
               eventId,
               recipient: 'team@example.org',
@@ -110,7 +110,7 @@ export async function authorForm(page: Page, locale: string) {
           submissionId,
           email: 'synthetic@example.org',
           formId,
-          actionId: 'question',
+          actionId: actionId!,
           actionVersion: 'synthetic-v1',
           kind: 'notification',
           locale: 'en',
@@ -238,14 +238,16 @@ async function exerciseFieldRows(page: Page, locale: string) {
 }
 
 async function configureMessages(page: Page) {
+  const ids = [];
   for (const [id, subject, topic] of [
     ['question', 'Alpha', 'question'],
     ['other', 'Beta', 'other'],
   ]) {
     const template = page
-      .locator('form[action="?/mail"]')
+      .locator('form[action^="?/mail"]')
       .filter({ has: page.locator('button[name="command"][value="template"]') })
       .filter({ has: page.locator('input[name="id"]:not([readonly])') });
+    await page.locator('#form-mail-advanced > summary').click();
     await template.locator('..').locator('summary').first().click();
     await template.locator('[name="id"]').fill(id!);
     for (const lang of ['nl', 'en']) {
@@ -253,20 +255,23 @@ async function configureMessages(page: Page) {
       await template.locator(`[name="text.${lang}"]`).fill('Hello {{field:onderwerp}}');
     }
     await template.locator('button').click();
-    const action = page
-      .locator('form[action="?/mail"]')
-      .filter({ has: page.locator('button[value="action"]') })
-      .filter({ has: page.locator('input[name="id"]:not([readonly])') });
-    await action.locator('..').locator('summary').first().click();
-    await action.locator('[name="id"]').fill(id!);
-    await action.locator('[name="enabled"]').check();
-    await action.locator('[name="recipients"]').fill('team@example.org');
+    const action = page.locator('#mail-new');
+    await action.locator('summary').first().click();
+    await action.locator('[name="recipient"]').first().fill('team@example.org');
+    await action.getByText(/^(Advanced|Geavanceerd)$/).click();
     await action.locator('[name="templateId"]').selectOption(id!);
     await action.locator('[name="when.mode"]').selectOption('atom');
-    await action.locator('fieldset details > summary').click();
+    await action
+      .locator('fieldset')
+      .filter({ has: page.locator('[name="when.mode"]') })
+      .locator('details > summary')
+      .click();
     await action.locator('[name="when.0.field"]').selectOption('onderwerp');
     await action.locator('[name="when.0.value"]').fill(topic!);
     await action.locator('button[value="action"]').click();
     await expect(page.locator('[role="alert"]')).toHaveCount(0);
+    const saved = page.locator('details[id^="mail-notification-"]').last();
+    ids.push((await saved.getAttribute('id'))!.slice('mail-'.length));
   }
+  return ids;
 }
