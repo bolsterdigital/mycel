@@ -1725,12 +1725,16 @@ test.describe('admin-shell', () => {
                 '.ui-navgroup a, .ui-navgroup summary, .admin-account > summary, .admin-account-actions > a, .admin-account-actions button, .admin-collapse'
               ),
             ].filter((link) => link.getClientRects().length);
-            // Lines of text per link: the distinct tops of its visible text (icons left out).
+            // Lines of text per link: the distinct tops of its label text (icons and initials left out).
             const lines = links.map((link) => {
               const walker = document.createTreeWalker(link, NodeFilter.SHOW_TEXT);
               const tops = new Set<number>();
               for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-                if (!node.textContent!.trim()) continue;
+                if (
+                  !node.textContent!.trim() ||
+                  node.parentElement?.closest('[aria-hidden="true"]')
+                )
+                  continue;
                 const range = document.createRange();
                 range.selectNodeContents(node);
                 for (const rect of range.getClientRects())
@@ -1741,7 +1745,9 @@ test.describe('admin-shell', () => {
             const longest = Math.max(
               ...links.map((link) => {
                 const range = document.createRange();
-                range.selectNodeContents(link.querySelector('span') ?? link);
+                range.selectNodeContents(
+                  link.querySelector('span:not([aria-hidden="true"])') ?? link
+                );
                 return range.getBoundingClientRect().width;
               })
             );
