@@ -1,7 +1,7 @@
 <!-- The chosen type controls which native settings can be edited. The stored identity stays
      read-only because submissions, conditions and integrations keep using it. -->
 <script lang="ts">
-  import type { FormDefinition, FormField } from '@mycel/core';
+  import { pickAny, type FormDefinition, type FormField } from '@mycel/core';
   import { Actions, Button, Checkbox, Choices, Field } from '../ui/index.js';
   import { ui } from '../../../i18n/index.js';
   import Condition from './Condition.svelte';
@@ -211,6 +211,15 @@
         <dt>{t('admin.forms.name')}</dt>
         <dd>{field.name}</dd>
       </dl>
+      {#if 'options' in field}
+        <p>{t('admin.forms.optionValues')}</p>
+        <dl>
+          {#each field.options as option (option.value)}
+            <dt>{pickAny(option.label, locale, fallback) ?? option.value}</dt>
+            <dd>{option.value}</dd>
+          {/each}
+        </dl>
+      {/if}
     </details>
   {/if}
   <Actions>

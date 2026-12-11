@@ -133,6 +133,7 @@ export const giving = {
   'admin.forms.conditions': 'Conditions',
   'admin.forms.advanced': 'Advanced',
   'admin.forms.options': 'Options',
+  'admin.forms.optionValues': 'Stored option values',
   'admin.forms.optionLabel': 'Option label',
   'admin.forms.addOption': 'Add option',
   'admin.forms.layout': 'Width',
