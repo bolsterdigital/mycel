@@ -1,22 +1,10 @@
 // One form's public definition and private actions are loaded through separate capabilities.
 // Every native post goes through registry authorization, fingerprint or settings version checks.
-import {
-  anonymousPrincipal,
-  can,
-  useCases,
-  UseCaseError,
-  notFound,
-  type Principal,
-} from '@mycel/core';
+import { anonymousPrincipal, can, useCases, UseCaseError, notFound } from '@mycel/core';
 import { act, loaded, text } from '#lib/server/admin/admin-actions.js';
 import { runtime } from '#lib/server/runtime.js';
-import {
-  checked,
-  fieldInput,
-  localizedInput,
-  predicate,
-  updateDefinition,
-} from '#lib/server/forms/input.js';
+import { checked, fieldInput, predicate, updateDefinition } from '#lib/server/forms/input.js';
+import { changeFormMail } from '#lib/server/forms/mail-input.js';
 import { editOptionRows } from '#lib/server/forms/options.js';
 import type { Actions, PageServerLoad } from './$types';
 const copy = {
@@ -67,70 +55,6 @@ const defaultLocale = async (slug: string) => {
   if (!tenant) throw notFound('tenant');
   return tenant.defaultLocale;
 };
-async function mailChange(p: Principal, data: FormData, formId: string) {
-  const state = await run().run(useCases.getFormMailSettings, p, {});
-  const value = structuredClone(state.value),
-    command = text(data, 'command'),
-    id = text(data, 'id');
-  if (command === 'removeTemplate') value.templates = value.templates.filter((t) => t.id !== id);
-  else if (command === 'template') {
-    const old = value.templates.find((t) => t.id === id);
-    const template = {
-      id,
-      subject: localizedInput(data, 'subject', old?.subject),
-      text: localizedInput(data, 'text', old?.text),
-    };
-    value.templates = [...value.templates.filter((t) => t.id !== id), template];
-  } else {
-    const config = value.forms.find((f) => f.formId === formId) ?? {
-      formId,
-      enabled: false,
-      actions: [],
-    };
-    if (command === 'mailSettings') {
-      config.enabled = checked(data, 'enabled');
-      config.confirmation = {
-        ...(text(data, 'templateId') ? { templateId: text(data, 'templateId') } : {}),
-        override: {
-          subject: localizedInput(data, 'subject', config.confirmation?.override?.subject),
-          text: localizedInput(data, 'text', config.confirmation?.override?.text),
-        },
-      };
-    } else if (command === 'removeAction')
-      config.actions = config.actions.filter((a) => a.id !== id);
-    else {
-      const previous = config.actions.find((a) => a.id === id);
-      const action = {
-        id,
-        enabled: checked(data, 'enabled'),
-        kind: text(data, 'kind'),
-        when: predicate(data, 'when'),
-        recipients: text(data, 'recipients')
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean),
-        template: {
-          ...(text(data, 'templateId') ? { templateId: text(data, 'templateId') } : {}),
-          override: {
-            subject: localizedInput(data, 'subject', previous?.template.override?.subject),
-            text: localizedInput(data, 'text', previous?.template.override?.text),
-          },
-        },
-      };
-      // Schema validation is owned by the registry, including recipient policy.
-      config.actions = [
-        ...config.actions.filter((a) => a.id !== id),
-        action,
-      ] as typeof config.actions;
-    }
-    value.forms = [...value.forms.filter((f) => f.formId !== formId), config];
-  }
-  await run().run(useCases.updateFormMailSettings, p, {
-    baseVersion: Number(text(data, 'version')),
-    value,
-  });
-  return done();
-}
 export const actions: Actions = {
   definition: (event) =>
     act(event, 'definition', copy, async (p, data) => {
@@ -164,7 +88,15 @@ export const actions: Actions = {
         },
       };
     }),
-  mail: (event) => act(event, 'mail', copy, (p, data) => mailChange(p, data, event.params.id)),
+  mail: (event) =>
+    act(event, 'mail', copy, async (p, data) => {
+      const state = await run().run(useCases.getFormMailSettings, p, {});
+      await run().run(useCases.updateFormMailSettings, p, {
+        baseVersion: Number(text(data, 'version')),
+        value: changeFormMail(state.value, event.params.id, data),
+      });
+      return done();
+    }),
   feed: (event) =>
     act(event, 'feed', copy, async (p, data) => {
       const state = await run().run(useCases.getFormFeeds, p, {}),
@@ -236,6 +168,7 @@ export const actions: Actions = {
           ...(await run().run(useCases.testFormFeed, p, { feedId: f.id, values })),
         }))
       );
-      return { preview: { mail, feeds: results } };
+      const actionId = text(data, 'mailAction');
+      return { preview: { mail, feeds: results, actionId } };
     }),
 };

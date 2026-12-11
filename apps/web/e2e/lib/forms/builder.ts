@@ -10,6 +10,7 @@ import { pastMinimumFillTime } from '../form';
 import { asOwner, withInvoker } from '../invoker';
 import { layoutGate, NARROW, setTextSize } from '../layout';
 import { forwarded, login } from '../login';
+import { authorMail, expectMailDelivery, mailFixture } from './mail';
 
 export async function buildAndSubmit(page: Page, locale: string) {
   const slug = `form-builder-${crypto.randomUUID().slice(0, 12)}`;
@@ -124,22 +125,38 @@ export async function buildAndSubmit(page: Page, locale: string) {
     });
   }
 
+  const fixture = mailFixture(slug);
+  await page.goto(adminPath);
+  await authorMail(page, locale, fixture);
+  await page.setViewportSize({ width: 1280, height: 900 });
   await publishFormPage(page, slug, formId, locale);
   const visitor = await page.context().newPage();
   await visitor.setExtraHTTPHeaders(forwarded());
   await visitor.goto(`/${slug}/contact`);
   const publicForm = visitor.locator('main .signup');
-  await publicForm.locator('[name="email"]').fill('visitor@example.org');
+  await publicForm.locator('[name="email"]').fill(fixture.matched);
   await publicForm.getByLabel('Naam').fill('Ada');
   await publicForm.getByLabel('Onderwerp').selectOption({ label: 'Waarneming' });
   await publicForm.getByLabel('Wat zag je?').fill('Een otter in de stad');
   await pastMinimumFillTime(visitor);
   await publicForm.locator('button[type="submit"]').click();
   await expect(visitor).toHaveURL(/\/thanks(?:\?|$)/);
+  await visitor.goto(`/${slug}/contact`);
+  await publicForm.locator('[name="email"]').fill(fixture.unmatched);
+  await publicForm.getByLabel('Naam').fill('Bob');
+  await publicForm.getByLabel('Onderwerp').selectOption({ label: 'Vraag' });
+  await pastMinimumFillTime(visitor);
+  await publicForm.locator('button[type="submit"]').click();
+  await expect(visitor).toHaveURL(/\/thanks(?:\?|$)/);
   await visitor.close();
+  await expectMailDelivery(principal, formId, fixture);
 
   await page.goto(`${adminPath}/submissions`);
-  await page.locator('#submissions tbody a').first().click();
+  await page
+    .locator('#submissions tbody tr')
+    .filter({ hasText: fixture.matched })
+    .locator('a')
+    .click();
   await expect(page.locator('main')).toContainText('Een otter in de stad');
   await asOwner((db) => closeTenantWork(db, [tenant.id]));
 }
