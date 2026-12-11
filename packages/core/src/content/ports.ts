@@ -136,6 +136,7 @@ export interface PublishedCardFilter {
    * ascending; past is before it, by start descending; item id ascending breaks a tie. Replaces
    * `order`.
    */
+  vacancies?: { state: 'open' | 'closed'; today: string } | undefined;
   events?: { when: 'upcoming' | 'past'; now: string } | undefined;
   /**
    * The rows on one side of a position in the `newest` order (first publication in this locale

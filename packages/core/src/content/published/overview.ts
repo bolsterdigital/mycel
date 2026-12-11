@@ -47,7 +47,8 @@ import type { TransactionContext } from '../../ports.js';
 import { exampleId } from '../../util/ids.js';
 import { ContentType, Slug, canonicalTag } from '../model.js';
 import { PublishedEvent, projectEvent } from './event.js';
-import { wallClock } from '../../util/time-zone.js';
+import { VacancyDetails } from '../vacancy/details.js';
+import { localDate, wallClock } from '../../util/time-zone.js';
 import { effectiveOf, type ChainSite } from '../header/effective.js';
 import { cardDocument } from '../access/projection.js';
 import { OverviewProps } from '../blocks/overview.js';
@@ -81,6 +82,12 @@ export const OverviewEntry = z.object({
   imagePlacement: ImagePlacement.optional(),
   /** When and where in this locale, for an event page; null for anything else. */
   event: PublishedEvent.nullable(),
+  vacancy: VacancyDetails.pick({ hours: true, closesOn: true })
+    .extend({
+      employer: z.string().nullable(),
+      location: z.string().nullable(),
+    })
+    .optional(),
   pinned: z.boolean(),
   /** For members or a tier (ADR 016): the card says so, and its address serves the teaser. */
   restricted: z.boolean(),
@@ -145,11 +152,18 @@ export async function overviewOf(
   const entry = (row: PublishedCardRow, pinned: boolean, recordings?: CardRecordings) =>
     cardEntry(row, pinned, locale, site, timeZone, recordings);
 
+  const vacancies =
+    props.source === 'vacancy'
+      ? {
+          profile: 'vacancy' as const,
+          vacancies: { state: props.vacancyState, today: localDate(ctx.clock.now(), timeZone) },
+        }
+      : undefined;
   // The pins as page 1 shows them, in the editor's order; their count decides where the list
   // starts on every page, so page 2 continues page 1 exactly.
   const pinRows = pinIds.length
     ? await ctx.content.publishedCards(
-        { locale, ids: pinIds, order: 'newest', restricted: true },
+        { locale, ids: pinIds, order: 'newest', restricted: !vacancies, ...vacancies },
         0,
         pinIds.length
       )
@@ -179,7 +193,8 @@ export async function overviewOf(
       ...(props.tags.length ? { tags: props.tags.map((t) => canonicalTag(t.tag)) } : {}),
       exclude: pinIds,
       order: props.order,
-      restricted: !events,
+      restricted: !events && !vacancies,
+      ...vacancies,
     },
     offset,
     take + 1
@@ -189,11 +204,26 @@ export async function overviewOf(
     ctx,
     listed.map((r) => r.document)
   );
+  const entries = listed.map((row, i) => entry(row, page === 1 && i < shownPins, recordings));
+  if (vacancies) {
+    const employers = new Map<string, string | null>();
+    for (const [i, row] of listed.entries()) {
+      if (row.document.type !== 'page') continue;
+      const { hours, closesOn, location, organisationId } = row.document.vacancy ?? {};
+      if (organisationId && !employers.has(organisationId)) {
+        const org = await ctx.authors.get(organisationId);
+        employers.set(organisationId, org?.kind === 'organisation' ? org.name : null);
+      }
+      entries[i]!.vacancy = {
+        hours,
+        closesOn,
+        location: location?.[locale] ?? null,
+        employer: employers.get(organisationId ?? '') ?? null,
+      };
+    }
+  }
   return {
-    entries: [
-      ...(page === 1 ? pins.slice(0, shownPins).map((r) => entry(r, true, recordings)) : []),
-      ...rows.slice(0, take).map((r) => entry(r, false, recordings)),
-    ],
+    entries,
     older: rows.length > take,
   };
 }
@@ -244,7 +274,7 @@ export const getOverview = defineUseCase({
   kind: 'query',
   requires: 'content:read',
   description:
-    "Read what an overview block shows in one locale: for a fixed selection only its chosen items that are published, in their order; otherwise its pinned items, then the published articles, pages or dossier pages that match its filter (section, tags, dossier) (a restricted one as a teaser card marked `restricted`), or the public landing pages of one kind of campaign that is not archived, each with its phase and public count, newest or oldest first, or the upcoming (soonest first) or past (latest first) events on the site's clock now, as cards with featured title, summary, image and, for an event, when and where; page 2 and on continue the list without the pins.",
+    "Read what an overview block shows in one locale: for a fixed selection only its chosen items that are published, in their order; otherwise its pinned items, then the published articles, pages or dossier pages that match its filter (section, tags, dossier) (a restricted one as a teaser card marked `restricted`), or the public landing pages of one kind of campaign that is not archived, each with its phase and public count, newest or oldest first, or open vacancies in first-publication order or closed vacancies by latest closing date, or the upcoming (soonest first) or past (latest first) events on the site's clock now, as cards with featured title, summary, image and, for an event, when and where; page 2 and on continue the list without the pins.",
   input: z
     .object({
       props: OverviewProps,

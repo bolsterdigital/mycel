@@ -83,10 +83,12 @@ import type {
   CardPlaceholder,
 } from './model.js';
 import { videoPlayerUrl, videoUrl, type RenderEvent, type RenderMeta } from './model.js';
+import { vacancyCardText } from '../public/vacancy.js';
 import { cardRecording } from './recording.js';
 
 /** Where the resolver reads tenant data; `runtimeSource` is the real one, tests may stub it. */
 export interface ResolveSource {
+  siteName?: string | undefined;
   defaultLocale?: string;
   video?(id: string, locale?: string): ReturnType<typeof videoPresentation>;
   creditPerson?(id: string): Promise<{ name: string; slug: string | null } | null>;
@@ -125,6 +127,7 @@ const notFound = (e: unknown) => e instanceof UseCaseError && e.code === 'not_fo
  * `defaultLocale` is the site's, the one locale without a path prefix.
  */
 export function runtimeSource(deps: {
+  siteName?: string;
   invoker: Invoker;
   uow: UnitOfWork;
   reader: Principal;
@@ -133,6 +136,7 @@ export function runtimeSource(deps: {
   const { invoker, uow, reader, defaultLocale } = deps;
   return {
     defaultLocale,
+    siteName: deps.siteName,
     video: (id, locale) => uow.run(reader, (ctx) => videoPresentation(ctx, id, locale)),
     creditPerson: (id) => uow.run(reader, (ctx) => resolveCreditPerson(ctx, id)),
     async peopleGrid(props, locale) {
@@ -627,6 +631,7 @@ export async function resolveDocument(
                 : null,
             pinned: e.pinned,
             restricted: e.restricted,
+            ...(e.vacancy ? { vacancy: vacancyCardText(e.vacancy, source.siteName, locale) } : {}),
             campaign: e.campaign ?? null,
             recording: cardRecording(e.recording, locale),
             revisionId: e.revisionId,

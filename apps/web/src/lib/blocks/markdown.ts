@@ -150,7 +150,7 @@ export function renderMarkdown(model: RenderModel, options: MarkdownOptions): st
           b.entries
             .map((e) =>
               [
-                `- ${link(e.title, e.href)} (${md([e.date.label, e.place, e.restricted && model.copy.overview.restricted].filter(Boolean).join(', '))})`,
+                `- ${link(e.title, e.href)} (${md([e.vacancy ?? e.date.label, e.place, e.restricted && model.copy.overview.restricted].filter(Boolean).join(', '))})`,
                 ...(b.layout === 'cards' && e.summary ? [`  ${md(e.summary)}`] : []),
               ].join('\n')
             )

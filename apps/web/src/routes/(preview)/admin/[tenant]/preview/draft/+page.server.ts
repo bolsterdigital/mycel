@@ -85,6 +85,7 @@ export const actions: Actions = {
     const site = await previewSite(tenant);
     const base = previewBase(tenant.slug);
     const source = runtimeSource({
+      siteName: tenant.name,
       invoker: rt.invoker,
       uow: rt.uow,
       reader: siteReader(site),

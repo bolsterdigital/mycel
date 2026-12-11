@@ -30,6 +30,7 @@ export const OVERVIEW_SOURCES = [
   'article',
   'page',
   'event',
+  'vacancy',
   'dossier',
   'selection',
   'campaign',
@@ -38,6 +39,7 @@ export const OVERVIEW_SOURCES = [
 export const OVERVIEW_CAMPAIGN_KINDS = CampaignKind.options;
 /** Which events an agenda lists, decided when the page is read (`content/published/overview.ts`). */
 export const OVERVIEW_WHEN = ['upcoming', 'past'] as const;
+const VACANCY_STATES = ['open', 'closed'] as const;
 export const OVERVIEW_LAYOUTS = ['cards', 'list'] as const;
 export const OVERVIEW_ORDERS = ['newest', 'oldest'] as const;
 /** 1 to 24, as strings: a choice in the no-JS form. */
@@ -63,6 +65,7 @@ export const OverviewProps = z
       .array(z.object({ tag: z.string().trim().min(1).max(50) }).strict())
       .max(OVERVIEW_MAX_TAGS)
       .default([]),
+    vacancyState: z.enum(VACANCY_STATES).default('open'),
     /** Events only; ignored for another source. */
     when: z.enum(OVERVIEW_WHEN).default('upcoming'),
     /** The source `campaign` only; ignored for another source. */
@@ -111,6 +114,7 @@ export const overviewDefinition: BlockDefinition<typeof OverviewProps, 1> = {
       max: OVERVIEW_MAX_TAGS,
       fields: [{ key: 'tag', kind: 'text', localized: false }],
     },
+    { key: 'vacancyState', kind: 'choice', options: VACANCY_STATES },
     { key: 'when', kind: 'choice', options: OVERVIEW_WHEN },
     { key: 'campaignKind', kind: 'choice', options: OVERVIEW_CAMPAIGN_KINDS },
     { key: 'order', kind: 'choice', options: OVERVIEW_ORDERS },
@@ -128,6 +132,7 @@ export const overviewDefinition: BlockDefinition<typeof OverviewProps, 1> = {
   ],
   variants: {
     source: OVERVIEW_SOURCES,
+    vacancyState: VACANCY_STATES,
     when: OVERVIEW_WHEN,
     campaignKind: OVERVIEW_CAMPAIGN_KINDS,
     order: OVERVIEW_ORDERS,
@@ -154,6 +159,11 @@ export const overviewDefinition: BlockDefinition<typeof OverviewProps, 1> = {
     {
       name: 'overview-articles-list',
       props: { order: 'oldest', layout: 'list', width: 'content' },
+    },
+    { name: 'overview-open-vacancies', props: { source: 'vacancy' } },
+    {
+      name: 'overview-closed-vacancies',
+      props: { source: 'vacancy', vacancyState: 'closed', layout: 'list' },
     },
     { name: 'overview-pages-full', props: { source: 'page', limit: '4', width: 'full' } },
     {

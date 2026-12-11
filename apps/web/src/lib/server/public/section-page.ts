@@ -35,7 +35,7 @@ export async function loadSectionPage(site: Site, slug: string, locale: string, 
       if (refusalOf(error).code === 'not_found') refuse(404);
       throw error;
     });
-  const source = runtimeSource({ invoker, uow, reader, defaultLocale });
+  const source = runtimeSource({ siteName: name, invoker, uow, reader, defaultLocale });
   const image = async (id?: string | null, placement?: ImagePlacement) =>
     id
       ? (

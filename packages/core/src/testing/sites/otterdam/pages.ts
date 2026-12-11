@@ -344,6 +344,19 @@ export const OTTERDAM_PAGES: ItemDef[] = [
     }),
   },
   {
+    key: 'vacatures',
+    slug: 'vacatures',
+    document: () => ({
+      ...page({ nl: 'Vacatures' }),
+      blocks: [
+        heading({ nl: 'Open vacatures' }),
+        overview({ source: 'vacancy' }),
+        heading({ nl: 'Gesloten vacatures' }),
+        overview({ source: 'vacancy', vacancyState: 'closed', layout: 'list' }),
+      ],
+    }),
+  },
+  {
     key: 'evenementen',
     slug: 'evenementen',
     document: () => ({

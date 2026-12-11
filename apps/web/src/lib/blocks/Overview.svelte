@@ -50,7 +50,7 @@
       {#each block.entries as entry, i (entry.id)}
         <li class="overview-item">
           {#if block.layout === 'cards'}
-            {#snippet campaignKind()}
+            {#snippet metadata()}
               {#if entry.campaign}
                 {@const c = entry.campaign}
                 <span class="campaign-kind">
@@ -58,7 +58,7 @@
                     ? ''
                     : ` · ${campaignCopy.phase[c.phase]}`}
                 </span>
-              {/if}
+              {:else if entry.vacancy}{entry.vacancy}{/if}
             {/snippet}
             <ArticleCard
               title={entry.title}
@@ -74,7 +74,7 @@
               restrictedLabel={entry.restricted ? copy.restricted : null}
               recording={entry.recording}
               eager={eager && i === 0}
-              metadata={entry.campaign ? campaignKind : undefined}
+              metadata={entry.campaign || entry.vacancy ? metadata : undefined}
             >
               {#snippet footer()}
                 {#if entry.campaign}
@@ -92,6 +92,8 @@
               {#if entry.campaign.phase !== 'open'}<span class="overview-access"
                   >{campaignCopy.phase[entry.campaign.phase]}</span
                 >{/if}
+            {:else if entry.vacancy}
+              <span>{entry.vacancy}</span>
             {:else}
               <time class="overview-date" datetime={entry.date.iso}>{entry.date.label}</time>
             {/if}

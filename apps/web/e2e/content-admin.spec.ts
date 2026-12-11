@@ -1,6 +1,7 @@
 // flow: publish
 // An operator writes and publishes: the content lifecycle, revisions, conflicts and preview.
 
+import { exerciseVacancyIndex } from './lib/events/vacancy-index';
 import { exerciseVacancy } from './lib/events/vacancy-page';
 import { nativeTabNavigation, showEditorTab } from './lib/editor';
 import { createApp } from '@mycel/api';
@@ -2108,3 +2109,6 @@ test.describe('access tiers', () => {
 
 test('a vacancy opens for applications and closes after its deadline', ({ page }) =>
   exerciseVacancy(page));
+
+test('an editor publishes separate open and closed vacancy lists', ({ page }) =>
+  exerciseVacancyIndex(page));
