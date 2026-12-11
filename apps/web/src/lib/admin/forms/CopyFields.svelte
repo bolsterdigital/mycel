@@ -1,6 +1,5 @@
 <!-- Localised plain text stays separate from executable templates; blank overrides inherit. -->
 <script lang="ts">
-  import { onMount } from 'svelte';
   import { ui } from '../../../i18n/index.js';
   import { Button, Field } from '../ui/index.js';
   let {
@@ -27,17 +26,6 @@
     editable?: boolean;
   } = $props();
   const t = $derived(ui(locale));
-  let enhanced = $state(false);
-  onMount(() => {
-    enhanced = true;
-  });
-
-  function insertAtCursor(controlId: string, code: string) {
-    const control = document.getElementById(controlId);
-    if (!(control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement)) return;
-    control.setRangeText(code, control.selectionStart ?? 0, control.selectionEnd ?? 0, 'end');
-    control.focus();
-  }
 </script>
 
 {#each locales as lang (lang)}
@@ -61,22 +49,19 @@
     {/snippet}
   </Field>
   {#if insert.length}
-    <details class="tokens">
+    <details class="tokens" data-mail-field="{id}-{lang}">
       <summary>{t('admin.forms.insertField')} ({lang})</summary>
       <ul>
         {#each insert as field (field.code)}
           <li>
-            {#if enhanced && editable}
-              <Button
-                type="button"
-                variant="secondary"
-                onclick={() => insertAtCursor(`${id}-${lang}`, field.code)}
-              >
-                {field.label}
-              </Button>
-            {:else}
-              {field.label} <code>{field.code}</code>
+            {#if editable}
+              <span hidden data-mail-insert>
+                <Button type="button" variant="secondary" data-mail-token={field.code}>
+                  {field.label}
+                </Button>
+              </span>
             {/if}
+            <span data-mail-code>{field.label} <code>{field.code}</code></span>
           </li>
         {/each}
       </ul>

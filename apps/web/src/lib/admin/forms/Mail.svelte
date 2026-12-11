@@ -10,6 +10,7 @@
     type FormMailState,
     type FormMailAction,
   } from '@mycel/core';
+  import AdminScript from '../trusted/AdminScript.svelte';
   import Condition from './Condition.svelte';
   import CopyFields from './CopyFields.svelte';
 
@@ -43,6 +44,8 @@
     }))
   );
 </script>
+
+{#if editable && tokens.length}<AdminScript src="/_admin/mail-fields.js" />{/if}
 
 <div class="ui-fields">
   <form method="post" action="?/mail#form-notifications" class="ui-fields">
