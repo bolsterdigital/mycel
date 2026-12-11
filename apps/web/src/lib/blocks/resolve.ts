@@ -32,6 +32,7 @@ import { personPath } from '../public/person-path.js';
 import {
   wallClock,
   fieldPattern,
+  URL_MAX_LENGTH,
   type FormDefinition,
   type PublicPersonCard,
   resolvePeopleGrid,
@@ -954,6 +955,7 @@ function toRenderForm(
       ...('value' in f ? { value: f.value } : {}),
       ...(f.type === 'number' || f.type === 'amount' ? { min: f.min, max: f.max } : {}),
       ...('maxLength' in f ? { maxLength: f.maxLength } : {}),
+      ...(f.type === 'url' ? { maxLength: URL_MAX_LENGTH } : {}),
       ...amountChoices(f, locale),
     })),
   };

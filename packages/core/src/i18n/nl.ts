@@ -61,6 +61,8 @@ export const nl: Partial<Messages> = {
     'Sommige velden hangen af van je antwoorden. Laat velden die niet van toepassing zijn leeg; we controleren ze bij het verzenden.',
   'forms.error.required': 'Dit veld is verplicht.',
   'forms.error.email.invalid': 'Vul een e-mailadres in zoals naam@voorbeeld.nl.',
+  'forms.error.url':
+    'Vul een webadres in dat begint met https:// of http://, zoals https://voorbeeld.nl.',
   'forms.error.consent.required': 'Vink het vakje aan om te bevestigen dat je je wilt aanmelden.',
   'forms.error.unknown-field': 'Dit veld hoort niet bij het formulier.',
   'forms.rejected.unavailable':

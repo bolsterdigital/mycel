@@ -600,4 +600,86 @@ describe('versioned field evaluation', () => {
     expect(malformed.errors.map((e) => e.field)).toEqual(['extra', 'interests']);
     expect(malformed.requiredFieldIds).not.toContain('details');
   });
+
+  // A URL field (MY-319 PR 2): only http and https, at most 2,000 characters, trimmed and kept
+  // as typed; anything else is `forms.error.url` and can activate nothing.
+  it('keeps a web address as typed and refuses other schemes, bare hosts and overlong ones', async () => {
+    const { evaluateFields, fieldPattern, validPredicateReferences } = await import('./fields.js');
+    const { FormDefinition } = await import('./model.js');
+    const field = { label: { en: 'Value' }, required: false };
+    const form = FormDefinition.parse({
+      ...probeForm(FORM),
+      fields: [
+        ...probeForm(FORM).fields,
+        { ...field, type: 'url', id: 'source', name: 'source' },
+        {
+          ...field,
+          type: 'text',
+          name: 'why',
+          activeWhen: { op: 'present', fieldId: 'source' },
+          requiredWhen: { op: 'not-equals', fieldId: 'source', value: 'https://example.org' },
+        },
+      ],
+    });
+    const base = { email: 'ada@example.org', consent: true };
+    const url = (source: string) => evaluateFields(form.fields, { ...base, source, why: 'x' });
+    const long = `https://example.org/${'a'.repeat(2000 - 20)}`;
+    expect(long).toHaveLength(2000);
+    for (const typed of [
+      'https://example.org/bron?x=1#y',
+      'HTTP://Example.org',
+      'https://xn--bcher-kva.example/pad%20met%20spatie',
+      long,
+    ])
+      expect(url(typed), typed).toMatchObject({ errors: [], values: { source: typed } });
+    expect(url('  https://example.org/a  ').values.source).toBe('https://example.org/a');
+    for (const refused of [
+      'javascript:alert(1)',
+      'JavaScript://example.org/%0aalert(1)',
+      'data:text/html,<script>alert(1)</script>',
+      'ftp://example.org/file',
+      'mailto:ada@example.org',
+      'example.org',
+      'www.example.org',
+      'https:example.org',
+      'https://',
+      'https://exa mple.org',
+      'https://example.org/a\u0000b',
+      'https://[::1',
+      `${long}a`,
+    ]) {
+      const result = url(refused);
+      expect(result.errors, refused).toEqual([{ field: 'source', message: 'forms.error.url' }]);
+      // An invalid address satisfies no predicate: the dependent field stays inactive.
+      expect(result.activeFieldIds, refused).not.toContain('why');
+      expect(result.values, refused).not.toHaveProperty('source');
+    }
+    // Present, equals and not-equals compare the address as text.
+    expect(url('https://example.org')).toMatchObject({
+      requiredFieldIds: expect.not.arrayContaining(['why']),
+    });
+    expect(url('https://example.org/other').requiredFieldIds).toContain('why');
+    expect(evaluateFields(form.fields, { ...base, source: '' }).activeFieldIds).not.toContain(
+      'why'
+    );
+    expect(
+      validPredicateReferences(
+        { op: 'equals', fieldId: 'source', value: 'https://a.example' },
+        form.fields
+      )
+    ).toBe(true);
+    expect(
+      validPredicateReferences({ op: 'equals', fieldId: 'source', value: 1 }, form.fields)
+    ).toBe(false);
+    // The enhancement script's pattern agrees on scheme and spaces; the server decides the rest.
+    const pattern = new RegExp(fieldPattern('url')!);
+    expect(['https://example.org', 'HTTP://x.example', long].every((v) => pattern.test(v))).toBe(
+      true
+    );
+    expect(
+      ['javascript:alert(1)', 'data:,x', 'ftp://x.example', 'example.org', 'https://a b'].some(
+        (v) => pattern.test(v)
+      )
+    ).toBe(false);
+  });
 });

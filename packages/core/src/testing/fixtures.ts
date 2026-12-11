@@ -292,6 +292,12 @@ export function conditionalProbeForm(id: string): FormDefinition {
       { ...optional, type: 'phone', name: 'phone', label: label('Telefoonnummer', 'Phone number') },
       {
         ...optional,
+        type: 'url',
+        name: 'source_url',
+        label: label('Link naar de bron', 'Link to the source'),
+      },
+      {
+        ...optional,
         type: 'number',
         name: 'count',
         label: label('Aantal personen', 'Number of people'),
