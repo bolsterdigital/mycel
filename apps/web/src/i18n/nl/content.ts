@@ -43,6 +43,7 @@ export const content: Partial<Record<UiKey, string>> = {
   'vacancy.website': 'Website',
   'vacancy.sectorsList': 'Vacaturesectoren',
   'vacancy.regionsList': 'Vacatureregio’s',
+  'vacancy.saveFacets': 'Vacaturekenmerken opslaan',
   'vacancy.facets': 'Vacaturekenmerken',
   'vacancy.key': 'Sleutel',
   'vacancy.label': 'Naam',

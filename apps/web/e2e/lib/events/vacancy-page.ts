@@ -2,7 +2,8 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { systemPrincipal, useCases } from '@mycel/core';
-import { tenantId, withInvoker } from '../invoker';
+import { testTenant } from '@mycel/db/testing';
+import { asOwner, withInvoker } from '../invoker';
 import { login } from '../login';
 import { editorReady, reloadsEditor } from '../editor';
 import { openPublication } from '../publication';
@@ -12,7 +13,19 @@ import { isA11y } from '../project';
 
 export async function exerciseVacancy(page: Page) {
   const title = 'Redacteur ' + randomUUID().slice(0, 8);
-  const principal = systemPrincipal(await tenantId(), 'e2e');
+  const tenantSlug = 'vacancy-' + randomUUID().slice(0, 8);
+  const tenant = await asOwner((owner) =>
+    testTenant(owner, tenantSlug, {
+      name: 'Vacancies',
+      locales: ['nl', 'en'],
+      platformDomain: process.env['PLATFORM_DOMAIN']!,
+    })
+  );
+  const principal = systemPrincipal(tenant.id, 'e2e');
+  const email = tenantSlug + '@probe.test';
+  await withInvoker((invoker) =>
+    invoker.run(useCases.inviteMember, principal, { email, capabilities: ['tenant:admin'] })
+  );
   const org = await withInvoker((invoker) =>
     invoker.run(useCases.createPerson, principal, {
       kind: 'organisation',
@@ -22,9 +35,31 @@ export async function exerciseVacancy(page: Page) {
       links: [{ kind: 'website', label: 'Website', url: 'https://example.org/newsroom' }],
     })
   );
-  await login(page, '/admin/probe/content?type=page&profile=vacancy', undefined, {
+  await login(page, '/admin/' + tenantSlug + '/site', email, {
     'accept-language': 'en',
   });
+  const settings = page.locator('section[aria-labelledby="site-vacancy-facets-title"]');
+  await settings.locator('[name="sectors"]').fill('news');
+  await settings.locator('[name="sectors.0.nl"]').fill('Journalistiek');
+  await settings.locator('[name="regions"]').fill('west');
+  await settings.locator('[name="regions.0.nl"]').fill('West');
+  await settings.getByRole('button', { name: 'Save', exact: false }).click();
+  await expect(settings.locator('[name="sectors"]').first()).toHaveValue('news');
+  if (isA11y()) {
+    await page.setViewportSize(NARROW);
+    await setTextSize(page, '200%');
+    await layoutGate(
+      page,
+      'vacancy-facet-settings',
+      'section[aria-labelledby="site-vacancy-facets-title"]'
+    );
+    await page.screenshot({
+      path: test.info().outputPath('vacancy-settings-320-200.png'),
+      fullPage: true,
+    });
+    await page.setViewportSize({ width: 1280, height: 900 });
+  }
+  await page.goto('/admin/' + tenantSlug + '/content?type=page&profile=vacancy');
   await page.getByRole('button', { name: 'New vacancy', exact: true }).first().click();
   await editorReady(page);
   const editor = page.url();
@@ -33,6 +68,8 @@ export async function exerciseVacancy(page: Page) {
   await page.locator('[name="vacancy.location.nl"]').fill('Rotterdam');
   await page.locator('[name="vacancy.country"]').fill('NL');
   await page.locator('[name="vacancy.organisationId"]').selectOption(org.id);
+  await page.locator('[name="vacancy.sector0"]').selectOption('news');
+  await page.locator('[name="vacancy.region"]').selectOption('west');
   await page.locator('[name="vacancy.education"]').selectOption('hbo');
   await page.locator('[name="vacancy.contract"]').selectOption('fixed-term');
   await page.locator('[name="vacancy.salaryMin"]').fill('3000');
@@ -62,7 +99,7 @@ export async function exerciseVacancy(page: Page) {
     );
   };
   await publish();
-  const path = '/probe/' + title.toLowerCase().replace(' ', '-');
+  const path = '/' + tenantSlug + '/' + title.toLowerCase().replace(' ', '-');
   await page.goto(path);
   const salary = '€\u00a03.000,00–€\u00a03.750,50 Per maand';
   await expect(page.getByRole('heading', { name: 'Over A vacancy newsroom' })).toBeVisible();
@@ -70,6 +107,8 @@ export async function exerciseVacancy(page: Page) {
     'href',
     'https://example.org/newsroom'
   );
+  await expect(page.locator('main')).toContainText('Journalistiek');
+  await expect(page.locator('main')).toContainText('West');
   await expect(page.locator('main')).toContainText('HBO');
   await expect(page.locator('main')).toContainText(salary);
   await expect(page.getByRole('link', { name: 'Solliciteer', exact: true })).toHaveAttribute(
@@ -100,7 +139,7 @@ export async function exerciseVacancy(page: Page) {
   const markdown = await (await page.request.get(path + '?format=md')).text();
   expect(markdown).toContain('Rotterdam');
   expect(markdown).toContain(salary);
-  const llms = await (await page.request.get('/probe/llms.txt')).text();
+  const llms = await (await page.request.get('/' + tenantSlug + '/llms.txt')).text();
   const entry = llms.split('\n- [').find((item) => item.startsWith(`${title}](`));
   expect(entry).toContain(`Salaris: ${salary}`);
   await page.goto(editor);

@@ -40,6 +40,7 @@ export const content = {
   'vacancy.website': 'Website',
   'vacancy.sectorsList': 'Vacancy sectors',
   'vacancy.regionsList': 'Vacancy regions',
+  'vacancy.saveFacets': 'Save vacancy attributes',
   'vacancy.facets': 'Vacancy attributes',
   'vacancy.key': 'Key',
   'vacancy.label': 'Label',

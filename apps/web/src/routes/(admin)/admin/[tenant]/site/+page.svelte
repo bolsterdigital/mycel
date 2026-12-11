@@ -244,13 +244,15 @@
       id="site-vacancy-facets"
       title={t('vacancy.facets')}
       action={action('vacancyFacets')}
-      submit={t('admin.site.general.save')}
+      submit={t('vacancy.saveFacets')}
       saved={saved('vacancyFacets')}
       unsaved={t('admin.site.unsaved')}
     >
       <input type="hidden" name="baseVersion" value={data.general.version} />
       <FacetSettings
-        facets={data.general.value.vacancyFacets}
+        facets={form && 'vacancyFacets' in form
+          ? form.vacancyFacets
+          : data.general.value.vacancyFacets}
         locale={data.locale}
         locales={data.tenant.locales}
       />

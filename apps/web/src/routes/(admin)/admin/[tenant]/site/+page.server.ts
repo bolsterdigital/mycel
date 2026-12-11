@@ -250,14 +250,20 @@ export const actions: Actions = {
           return key || Object.keys(label).length ? [{ key, label }] : [];
         });
       }
-      const result = await runtime().invoker.run(useCases.updateSiteGeneral, principal, {
-        baseVersion: baseVersion(data),
-        general: {
-          timeZone: current.timeZone,
-          vacancyFacets: { sectors: rows('sectors'), regions: rows('regions') },
-        },
-      });
-      return { saved: 'vacancyFacets', version: result.version };
+      const vacancyFacets = { sectors: rows('sectors'), regions: rows('regions') };
+      try {
+        const result = await runtime().invoker.run(useCases.updateSiteGeneral, principal, {
+          baseVersion: baseVersion(data),
+          general: {
+            timeZone: current.timeZone,
+            vacancyFacets,
+          },
+        });
+        return { saved: 'vacancyFacets', version: result.version };
+      } catch (e) {
+        const failure = refused(e, 'vacancyFacets', data);
+        return fail(failure.status, { ...failure.data, vacancyFacets });
+      }
     } catch (e) {
       return refused(e, 'vacancyFacets', data);
     }

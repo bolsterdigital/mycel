@@ -179,8 +179,8 @@
     {#if data.episodes}<EpisodeNav episodes={data.episodes} base={data.model.base} />{/if}
     {#if data.dossiers}<DossierBox dossiers={data.dossiers} base={data.model.base} />{/if}
     {#if data.employer}
-      <section class="vacancy-employer">
-        <h2>{ui(data.locale)('vacancy.about')} {data.employer.name}</h2>
+      <section class="block width-normal vacancy-employer" aria-labelledby="employer-heading">
+        <h2 id="employer-heading">{ui(data.locale)('vacancy.about')} {data.employer.name}</h2>
         {#if data.employer.logo}<img src={data.employer.logo} alt="" width="128" height="96" />{/if}
         {#if data.employer.bio}<p>{data.employer.bio}</p>{/if}
         {#if data.employer.website}<a href={data.employer.website}

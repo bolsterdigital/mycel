@@ -1,7 +1,7 @@
 <!-- Stable keys keep published references intact when an editor translates a label. -->
 <script lang="ts">
   import type { SiteGeneral } from '@mycel/core';
-  import { Field } from '#lib/admin/ui/index.js';
+  import { Field, Fieldset } from '#lib/admin/ui/index.js';
   import { ui } from '../../../i18n/index.js';
   let {
     facets,
@@ -12,10 +12,9 @@
 </script>
 
 <p>{t('vacancy.facetHint')}</p>
-{#each ['sectors', 'regions'] as group}
-  <fieldset>
-    <legend>{t(group === 'sectors' ? 'vacancy.sectorsList' : 'vacancy.regionsList')}</legend>
-    {#each [...(facets?.[group === 'sectors' ? 'sectors' : 'regions'] ?? []), { key: '', label: {} }] as row, i}
+{#each ['sectors', 'regions'] as const as group}
+  <Fieldset legend={t(group === 'sectors' ? 'vacancy.sectorsList' : 'vacancy.regionsList')}>
+    {#each [...(facets?.[group] ?? []), { key: '', label: {} }] as row, i}
       <Field id={group + i} name={group} {locale} label={t('vacancy.key')} value={row.key} />
       {#each locales as lang}
         <Field
@@ -27,5 +26,5 @@
         />
       {/each}
     {/each}
-  </fieldset>
+  </Fieldset>
 {/each}
