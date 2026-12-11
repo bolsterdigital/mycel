@@ -1,9 +1,16 @@
 // One form's public definition and private actions are loaded through separate capabilities.
 // Every native post goes through registry authorization, fingerprint or settings version checks.
-import { can, useCases, type Principal } from '@mycel/core';
+import { can, useCases, UseCaseError, notFound, type Principal } from '@mycel/core';
 import { act, loaded, text } from '#lib/server/admin/admin-actions.js';
 import { runtime } from '#lib/server/runtime.js';
-import { checked, localizedInput, predicate, updateDefinition } from '#lib/server/forms/input.js';
+import {
+  checked,
+  fieldInput,
+  localizedInput,
+  predicate,
+  updateDefinition,
+} from '#lib/server/forms/input.js';
+import { editOptionRows } from '#lib/server/forms/options.js';
 import type { Actions, PageServerLoad } from './$types';
 const copy = {
   conflict: 'admin.forms.conflict',
@@ -30,9 +37,18 @@ export const load: PageServerLoad = async ({ parent, locals, params }) => {
     ? (await loaded(run().run(useCases.listFormSubmissions, p, { formId: params.id, limit: 1 })))
         .total
     : null;
-  return { definition, mail, feeds, connections, submissionCount };
+  const membership =
+    definition.form.kind === 'membership'
+      ? (await loaded(run().run(useCases.getForm, p, { id: params.id }))).membership
+      : undefined;
+  return { definition, mail, feeds, connections, submissionCount, membership };
 };
 const done = () => ({ done: true });
+const defaultLocale = async (slug: string) => {
+  const tenant = await runtime().tenants.findBySlug(slug);
+  if (!tenant) throw notFound('tenant');
+  return tenant.defaultLocale;
+};
 async function mailChange(p: Principal, data: FormData, formId: string) {
   const state = await run().run(useCases.getFormMailSettings, p, {});
   const value = structuredClone(state.value),
@@ -103,9 +119,32 @@ export const actions: Actions = {
       const { form } = await run().run(useCases.getFormForAuthoring, p, { id: event.params.id });
       await run().run(useCases.updateForm, p, {
         baseVersion: text(data, 'version'),
-        value: updateDefinition(data, form),
+        value: updateDefinition(data, form, await defaultLocale(event.params.tenant)),
       });
       return done();
+    }),
+  options: (event) =>
+    act(event, 'options', copy, async (p, data) => {
+      if (!can(p, 'content:publish')) throw new UseCaseError('forbidden', 'form editing');
+      const { form, version } = await run().run(useCases.getFormForAuthoring, p, {
+        id: event.params.id,
+      });
+      if (text(data, 'version') !== version) throw new UseCaseError('conflict', 'form changed');
+      const id = text(data, 'fieldId');
+      const old = form.fields.find((field) => (field.id ?? field.name) === id);
+      if (id && !old) throw notFound('field');
+      const type = old?.type ?? text(data, 'type');
+      if (type !== 'choice' && type !== 'multiple-choice') {
+        throw new UseCaseError('invalid_input', 'only choice fields have options');
+      }
+      const fallback = await defaultLocale(event.params.tenant);
+      return {
+        choiceDraft: {
+          field: fieldInput(data, old, fallback, form.fields),
+          rows: editOptionRows(data, old),
+          version,
+        },
+      };
     }),
   mail: (event) => act(event, 'mail', copy, (p, data) => mailChange(p, data, event.params.id)),
   feed: (event) =>

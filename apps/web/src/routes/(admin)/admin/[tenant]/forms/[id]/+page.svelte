@@ -12,6 +12,9 @@
     Section,
     SubNav,
   } from '#lib/admin/ui/index.js';
+  import Form from '#lib/blocks/Form.svelte';
+  import { toRenderForm } from '#lib/blocks/render-form.js';
+  import { blockCopy } from '#lib/blocks/copy.js';
   import Definition from '#lib/admin/forms/Definition.svelte';
   import Settings from '#lib/admin/forms/Settings.svelte';
   import Mail from '#lib/admin/forms/Mail.svelte';
@@ -26,6 +29,19 @@
     data.capabilities.includes(c as (typeof data.capabilities)[number]) ||
     data.capabilities.includes('tenant:admin');
   const preview = $derived(form && 'preview' in form ? form.preview : null);
+  const selected = $derived(page.url.searchParams.get('field'));
+  const previewLocale = $derived(
+    data.tenant.locales.find((locale) => locale === page.url.searchParams.get('previewLocale')) ??
+      data.contentLocale
+  );
+  const rendered = $derived(
+    toRenderForm(
+      { form: definition, membership: data.membership },
+      previewLocale,
+      data.tenant.defaultLocale
+    )
+  );
+  const choiceDraft = $derived(form && 'choiceDraft' in form ? form.choiceDraft : undefined);
 </script>
 
 <svelte:head
@@ -66,14 +82,55 @@
     ]}
   />
   <Section id="form-fields" title={t('admin.forms.fields')} locale={data.locale}>
-    <Definition
-      form={definition}
-      version={data.definition.version}
-      locale={data.locale}
-      fallback={data.tenant.defaultLocale}
-      selected={page.url.searchParams.get('field')}
-      editable={allowed('content:publish')}
-    />
+    <div class="builder">
+      <div>
+        <Definition
+          form={definition}
+          version={data.definition.version}
+          locale={data.locale}
+          fallback={data.tenant.defaultLocale}
+          locales={data.tenant.locales}
+          {selected}
+          newType={selected ? null : page.url.searchParams.get('newField')}
+          draft={choiceDraft}
+          editable={allowed('content:publish')}
+        />
+      </div>
+      {#if rendered}
+        <section class="builder-preview" aria-labelledby="public-form-preview">
+          <h3 id="public-form-preview">{t('admin.forms.publicPreview')}</h3>
+          {#if data.tenant.locales.length > 1}
+            <form method="get" action="#public-form-preview" class="ui-fields">
+              {#if selected}<input type="hidden" name="field" value={selected} />{/if}
+              <Field
+                id="form-preview-language"
+                label={t('admin.forms.previewLanguage')}
+                locale={data.locale}
+              >
+                {#snippet control(attrs)}
+                  <select {...attrs} name="previewLocale">
+                    {#each data.tenant.locales as locale (locale)}
+                      <option value={locale} selected={locale === previewLocale}>{locale}</option>
+                    {/each}
+                  </select>
+                {/snippet}
+              </Field>
+              <Actions><Button variant="secondary">{t('admin.forms.showPreview')}</Button></Actions>
+            </form>
+          {/if}
+          <div lang={previewLocale}>
+            <Form
+              form={rendered}
+              variant="default"
+              width="content"
+              model={{ locale: previewLocale, copy: blockCopy(previewLocale) }}
+              state={null}
+              preview={t('admin.forms.previewOnly')}
+            />
+          </div>
+        </section>
+      {/if}
+    </div>
   </Section>
   {#if data.mail}
     <Section
@@ -177,3 +234,23 @@
     )}
   </p>
 {/snippet}
+
+<style>
+  .builder {
+    display: grid;
+    gap: var(--space-5);
+  }
+  .builder > * {
+    min-inline-size: 0;
+  }
+  .builder-preview {
+    display: grid;
+    align-content: start;
+    gap: var(--space-4);
+  }
+  @media (min-width: 76rem) {
+    .builder {
+      grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    }
+  }
+</style>

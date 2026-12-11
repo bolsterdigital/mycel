@@ -22,7 +22,7 @@
     form: RenderForm;
     variant: 'default' | 'card';
     width: 'content' | 'wide' | 'full';
-    model: RenderModel;
+    model: Pick<RenderModel, 'locale' | 'copy'>;
     state: FormState | null | undefined;
     preview?: string | null;
     /** The element id a link to this block lands on (`anchor.ts`). */
@@ -53,8 +53,8 @@
     <form
       method="post"
       class="signup"
-      data-proof={JSON.stringify(def.proof)}
-      data-conditions={def.conditionalHelp ? JSON.stringify(def.fields) : undefined}
+      data-proof={preview ? undefined : JSON.stringify(def.proof)}
+      data-conditions={!preview && def.conditionalHelp ? JSON.stringify(def.fields) : undefined}
     >
       {#if preview}
         <p class="muted">{preview}</p>

@@ -1,0 +1,67 @@
+<!-- Native row commands re-render the uncommitted draft through the same form. -->
+<script lang="ts">
+  import { Actions, Button, Fieldset } from '../ui/index.js';
+  import { ui } from '../../../i18n/index.js';
+  import CopyFields from './CopyFields.svelte';
+
+  let {
+    rows,
+    locale,
+    locales,
+    optionAction,
+  }: {
+    rows: { origin: string; label: Record<string, string> }[];
+    locale: string;
+    locales: readonly string[];
+    optionAction: string;
+  } = $props();
+  const t = $derived(ui(locale));
+</script>
+
+<Fieldset legend={t('admin.forms.options')}>
+  <ol class="ui-menu-list">
+    {#each rows as row, index}
+      <li class="ui-menu-item">
+        <input type="hidden" name="origin" value={row.origin} />
+        <CopyFields
+          id="option-{index}"
+          prefix="option.{index}"
+          label={t('admin.forms.optionLabel')}
+          {locale}
+          {locales}
+          value={row.label}
+        />
+        <Actions>
+          {#if index > 0}{@render step('up', index)}{/if}
+          {#if index < rows.length - 1}{@render step('down', index)}{/if}
+          {@render step('remove', index)}
+        </Actions>
+      </li>
+    {/each}
+  </ol>
+  {#if rows.length < 50}
+    <Actions>
+      <Button
+        variant="secondary"
+        name="optionStep"
+        value="add"
+        formaction={optionAction}
+        formnovalidate
+      >
+        {t('admin.forms.addOption')}
+      </Button>
+    </Actions>
+  {/if}
+</Fieldset>
+
+{#snippet step(command: 'up' | 'down' | 'remove', index: number)}
+  <Button
+    variant="secondary"
+    name="optionStep"
+    value="{command}:{index}"
+    formaction={optionAction}
+    formnovalidate
+    aria-label="{t(`admin.forms.${command}`)}: {t('admin.forms.optionLabel')} {index + 1}"
+    >{t(`admin.forms.${command}`)}</Button
+  >
+{/snippet}
