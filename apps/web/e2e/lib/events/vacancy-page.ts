@@ -81,7 +81,8 @@ export async function exerciseVacancy(page: Page) {
   expect(markdown).toContain('Rotterdam');
   expect(markdown).toContain(salary);
   const llms = await (await page.request.get('/probe/llms.txt')).text();
-  expect(llms).toContain(`Salaris: ${salary}`);
+  const entry = llms.split('\n- [').find((item) => item.startsWith(`${title}](`));
+  expect(entry).toContain(`Salaris: ${salary}`);
   await page.goto(editor);
   await page.locator('[name="vacancy.closesOn"]').fill('2020-01-04');
   await publish();
