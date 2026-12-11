@@ -3,7 +3,15 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { CHART_SHAPES, CHART_TYPES, checkChart, seriesOf, type ChartSpec } from './check.js';
-import { chartSvg, colourCss, figureHtml, summary, tableHtml, type ChartTokens } from './index.js';
+import {
+  chartSvg,
+  colourCss,
+  figureHtml,
+  safeId,
+  summary,
+  tableHtml,
+  type ChartTokens,
+} from './index.js';
 
 const SRC = dirname(fileURLToPath(import.meta.url));
 
@@ -232,6 +240,36 @@ describe('figureHtml', () => {
 
   it('refuses to draw a chart that does not pass the check', () => {
     expect(() => figureHtml({ ...bars, colours: {} }, { tokens })).toThrow();
+  });
+
+  it('escapes hostile text everywhere, the id included', () => {
+    const evil = '"><script>alert(1)</script><x y="';
+    const hostile: ChartSpec = {
+      ...bars,
+      id: evil,
+      title: evil,
+      source: evil,
+      note: evil,
+      table: {
+        columns: [evil, `${evil}1`, `${evil}2`],
+        rows: bars.table.rows.map((r, i) => [`${evil}${i}`, ...r.slice(1)]),
+      },
+      colours: Object.fromEntries(bars.table.rows.map((_, i) => [`${evil}${i}`, 'series-1'])),
+    };
+    expect(checkChart(hostile)).toEqual([]);
+    for (const html of [
+      figureHtml(hostile, { tokens, colourClasses: true }),
+      figureHtml(hostile, { tokens, id: evil }),
+      chartSvg(hostile, { tokens }),
+    ]) {
+      expect(html).not.toContain('<script');
+      expect(html).not.toContain('<x ');
+      // Every id and every reference to one is the safe form.
+      for (const [, value] of html.matchAll(/(?:\sid|aria-labelledby)="([^"]*)"/g))
+        expect(value).toMatch(/^[a-z0-9 -]+$/);
+    }
+    expect(safeId(evil)).toBe('script-alert-1-script-x-y');
+    expect(safeId('***')).toBe('chart');
   });
 });
 

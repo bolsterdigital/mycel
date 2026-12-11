@@ -35,6 +35,7 @@ import { exerciseSticky, seedSticky } from './lib/site-navigation/chrome/sticky'
 import { exerciseConversationCounts } from './lib/published/conversation-counts';
 import { exerciseOverviewCards } from './lib/blocks/overview-cards';
 import { exerciseCardStyles } from './lib/blocks/overview-card-styles';
+import { CHART_EXAMPLES, exerciseChartExample } from './lib/blocks/chart';
 import {
   exerciseBylinePair,
   exerciseCardsPair,
@@ -831,6 +832,12 @@ test.describe('blocks-registry', () => {
         else expect(rendered, `${name} rendered nothing`).toBeGreaterThan(0);
         await expectNoAxeViolations(page);
       });
+
+  // The chart block (MY-324): every example whole at 320 px, both text sizes, both palettes.
+  for (const name of CHART_EXAMPLES)
+    for (const locale of ['nl', 'en'] as const)
+      test(`${name} (${locale}) is whole at 320 px and 200% text, light and dark`, ({ page }) =>
+        exerciseChartExample(page, name, locale));
 
   for (const locale of ['nl', 'en'] as const)
     test(`intermediate CTA keeps both actions reachable at 320 px and 200% (${locale})`, async ({

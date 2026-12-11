@@ -179,6 +179,7 @@ export const en = {
   'mail.email.web.video': 'Watch the video: {title}',
   'mail.email.web.form': 'Fill in the form on the website',
   'mail.email.web.campaign': 'Take part on the website',
+  'mail.email.web.chart': 'See the chart on the website: {title}',
   'mail.email.web.audio': 'Listen on the website: {title}',
   'mail.email.web.more': 'See this part on the website',
   'theme.color.invalid': 'Enter a colour as # followed by six hexadecimal digits, like #1f4f8f.',

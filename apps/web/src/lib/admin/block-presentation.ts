@@ -33,6 +33,7 @@ export const BLOCK_ICONS: Readonly<Record<BlockType, IconName>> = {
   overview: 'newspaper',
   paywall: 'lock',
   hero: 'image',
+  chart: 'chart-column',
 };
 
 export type RestView =
@@ -108,6 +109,8 @@ export const BLOCK_PRESENTATION: { readonly [T in BlockType]: BlockPresentation 
   overview: { rest: 'text', display: ['layout', 'width'], source: [], stage: 'C3' },
   paywall: { rest: 'text', display: [], source: [], stage: 'C4' },
   hero: { rest: 'text', display: ['variant', 'width', 'align'], source: [], stage: 'C4' },
+  // MY-324: the title at rest; the source and note fold away like a video's credits.
+  chart: { rest: 'text', display: [], source: ['source', 'note'], stage: 'C3' },
 };
 
 /** Which group of the open editor a top-level field belongs to. */

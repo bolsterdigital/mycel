@@ -167,6 +167,8 @@ export const EMAIL_FALLBACK_TYPES: readonly BlockType[] = [
   'people-grid',
   'file-download',
   'social-conversation',
+  // Until MY-324 PR D draws the chart's table in the mail.
+  'chart',
 ];
 
 /**
@@ -463,6 +465,9 @@ export async function emailDocument(
         return [web('mail.email.web.campaign')];
       case 'audio':
         return [web('mail.email.web.audio', { title: l(b.props.title) ?? '' })];
+      // Mail shows no SVG (Gmail, Outlook); the title and table follow in MY-324 PR D.
+      case 'chart':
+        return [web('mail.email.web.chart', { title: l(b.props.title) ?? '' })];
       case 'overview':
       case 'people-grid':
       case 'video':

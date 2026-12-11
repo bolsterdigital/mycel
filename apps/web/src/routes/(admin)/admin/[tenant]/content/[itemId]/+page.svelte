@@ -125,9 +125,7 @@
   const sections = $derived((form && 'sections' in form ? form.sections : null) ?? data.sections);
   const dossiers = $derived((form && 'dossiers' in form ? form.dossiers : null) ?? data.dossiers);
   const pending = $derived(form && 'pending' in form ? form.pending : data.pending);
-  const issues = $derived<{ name: string; list?: string; copy: string }[]>(
-    editorFieldIssues(form, data.blocks)
-  );
+  const issues = $derived(editorFieldIssues(form, data.blocks));
   const docLocales = $derived(list('locales'));
   /** The one locale the screen shows (#66 PR 4); its fields only, while the item has it. */
   const work = $derived(data.workLocale);
@@ -1006,11 +1004,11 @@
       {#if issues.length}
         <p>{refusalCopy(t, form)}</p>
         <ul>
-          {#each issues as i (i.name + i.copy)}
+          {#each issues as i (i.name + i.copy + JSON.stringify(i.values ?? ''))}
             <li>
               {#if i.name}<a href="#{fieldId(i.name)}">{fieldLabel(i.list ?? i.name, !!i.list)}</a
                 >:{' '}
-              {/if}{t(i.copy as UiKey)}
+              {/if}{fill(t(i.copy as UiKey), i.values ?? {})}
             </li>
           {/each}
         </ul>

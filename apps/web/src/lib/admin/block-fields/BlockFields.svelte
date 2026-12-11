@@ -20,7 +20,17 @@
   import WritingSurface from '#lib/editor/WritingSurface.svelte';
   import { toTiptap } from '#lib/editor/article-document.js';
   import { fromMarkdown } from '#lib/editor/markdown.js';
-  import { BLOCK_DEFINITIONS, type BlockField, type BlockType } from '@mycel/core';
+  import {
+    BLOCK_DEFINITIONS,
+    CHART_SLOTS,
+    CHART_TYPES,
+    defaultSlot,
+    seriesOf,
+    type BlockField,
+    type BlockType,
+    type ChartType,
+  } from '@mycel/core';
+  import { readTable, writeNumber } from '#lib/editor/chart-table.js';
   import RowCard from './RowCard.svelte';
   import TargetPicker from './TargetPicker.svelte';
   import { Button, Checkbox, Choices, Field, Fieldset, Icon, MediaPicker } from '../ui/index.js';
@@ -173,6 +183,24 @@
   /** A group starts open when a refusal names one of its fields. */
   const refusedIn = (keys: readonly string[]) =>
     keys.some((k) => invalid.some((name) => name.startsWith(`${prefix}p.${k}`)));
+  /** A field with a `when` shows while the block's choice holds one of its values (a chart's type). */
+  const shown = (f: BlockField) => !f.when || f.when.is.includes(v(`${prefix}p.${f.when.key}`));
+  /** The chart type the form shows, for the table's hint and the choices made from the table. */
+  const chartType = $derived.by((): ChartType | null => {
+    const chosen = v(`${prefix}p.chart`);
+    return (CHART_TYPES as readonly string[]).includes(chosen) ? (chosen as ChartType) : null;
+  });
+  /** The table the form shows, read as the server reads it, in the first locale of the form. */
+  const chartTable = $derived(
+    readTable(v(`${prefix}p.table.${locales[0] ?? locale}`), locales[0] ?? locale, chartType)
+  );
+  const pickOptions = (of: 'row' | 'series' | 'count'): Option[] =>
+    of === 'series'
+      ? chartTable.columns.slice(1).map((c, i) => ({ id: String(i + 1), label: c }))
+      : chartTable.rows.map((r, i) => ({
+          id: String(of === 'count' ? i + 1 : i),
+          label: of === 'count' ? String(i + 1) : String(r[0] ?? i + 1),
+        }));
   const hasRichText = (fs: readonly BlockField[]): boolean =>
     fs.some((f) => f.kind === 'rich-text' || ('fields' in f && hasRichText(f.fields)));
 </script>
@@ -447,6 +475,71 @@
         </TargetPicker>
       </Fieldset>
     {/each}
+  {:else if f.kind === 'chart-table'}
+    {#each locales as l (l)}
+      <Field
+        id={id(`${name}.${l}`)}
+        label="{label(f.key)}{per(l)}"
+        {locale}
+        invalid={bad(`${name}.${l}`)}
+        hintInline
+        hint="{t('admin.chart.table.paste')} {fill(t('admin.chart.table.numbers'), {
+          example: `${new Intl.NumberFormat(l).format(1284)} · ${writeNumber(39.5, l)}`,
+        })}{chartType ? ` ${t(`admin.chart.shape.${chartType}`)}` : ''}"
+      >
+        {#snippet control(attributes)}
+          <textarea
+            name="{name}.{l}"
+            rows="8"
+            spellcheck="false"
+            class="ui-chart-table"
+            {...attributes}>{v(`${name}.${l}`)}</textarea
+          >
+        {/snippet}
+      </Field>
+    {/each}
+  {:else if f.kind === 'chart-colours'}
+    {@const series = chartType ? seriesOf(chartType, chartTable) : []}
+    {#if series.length}
+      <Fieldset legend={label(f.key)}>
+        {#each series as s, i (i)}
+          {@const chosen = v(`${name}.${i}`) || defaultSlot(i)}
+          <Field
+            id={id(`${name}.${i}`)}
+            label={fill(t('admin.chart.colour.of'), { name: s })}
+            {locale}
+            invalid={bad(`${name}.${i}`)}
+            size="m"
+          >
+            {#snippet control(attributes)}
+              <select name="{name}.{i}" {...attributes}>
+                {#each CHART_SLOTS as slot (slot)}
+                  <option value={slot} selected={chosen === slot}
+                    >{t(`admin.chart.slot.${slot}`)}</option
+                  >
+                {/each}
+              </select>
+            {/snippet}
+          </Field>
+        {/each}
+      </Fieldset>
+    {:else if chartType && chartType !== 'key-figures'}
+      <p class="ui-hint">{t('admin.chart.colour.later')}</p>
+    {/if}
+  {:else if f.kind === 'chart-pick'}
+    {@const options = pickOptions(f.of)}
+    {#if options.length}
+      {@render select(
+        name,
+        label(f.key),
+        options,
+        f.optional
+          ? t(f.of === 'count' ? 'admin.chart.pick.all' : 'admin.chart.pick.none')
+          : undefined
+      )}
+    {:else}
+      <p class="ui-hint">{label(f.key)}: {t('admin.chart.pick.later')}</p>
+    {/if}
   {:else if f.kind === 'group'}
     <Fieldset legend={label(f.key)}>
       {#if f.optional === 'omit'}
@@ -572,14 +665,14 @@
 
 {#if row && rowList}{@render rowEditor(rowList, rowStyle, arrange)}{/if}
 {#each fields as f (f.key)}
-  {#if !inGroup(f.key)}{@render field(f, `${prefix}p.${f.key}`)}{/if}
+  {#if !inGroup(f.key) && shown(f)}{@render field(f, `${prefix}p.${f.key}`)}{/if}
 {/each}
 {#if groups}
   {#each [['display', groups.display], ['source', groups.source]] as const as [kind, keys] (kind)}
     {#if keys.length}
       <details class="ui-fold ui-block-group" open={refusedIn(keys)}>
         <summary>{groups.labels[kind]}</summary>
-        {#each fields.filter((f) => keys.includes(f.key)) as f (f.key)}
+        {#each fields.filter((f) => keys.includes(f.key) && shown(f)) as f (f.key)}
           {@render field(f, `${prefix}p.${f.key}`)}
         {/each}
       </details>

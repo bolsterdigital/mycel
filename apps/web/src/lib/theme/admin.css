@@ -808,4 +808,11 @@
       width: 100%;
     }
   }
+  /* A chart's table pasted from a spreadsheet (MY-324): columns line up, lines do not wrap. */
+  .ui-chart-table {
+    font-family: ui-monospace, monospace;
+    tab-size: 12;
+    white-space: pre;
+    overflow-x: auto;
+  }
 }

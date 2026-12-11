@@ -260,6 +260,24 @@ export function renderMarkdown(model: RenderModel, options: MarkdownOptions): st
         return [b.caption ? md(b.caption) : '', b.watch ? link(b.title, b.watch) : '']
           .filter(Boolean)
           .join('\n\n');
+      case 'chart': {
+        if (!b.spec) return null;
+        const { title, note, source, table } = b.spec;
+        const number = new Intl.NumberFormat(model.locale);
+        const cell = (c: string | number) => md(typeof c === 'number' ? number.format(c) : c);
+        // `md` escapes a pipe, so a cell cannot end its column.
+        const row = (cells: string[]) => `| ${cells.join(' | ')} |`;
+        return [
+          heading(BLOCK_DEPTH, title),
+          [
+            row(table.columns.map(md)),
+            row(table.columns.map(() => '---')),
+            ...table.rows.map((r) => row(r.map(cell))),
+          ].join('\n'),
+          ...(note ? [md(note)] : []),
+          `*${md(source)}*`,
+        ].join('\n\n');
+      }
       case 'social-conversation':
         return [
           heading(BLOCK_DEPTH, model.copy.socialConversation),

@@ -77,6 +77,24 @@ function drawable(spec: ChartSpec): KernGrafiek {
   return g;
 }
 
+/**
+ * An id that is safe inside an attribute: lower-case letters, digits and hyphens. The copy puts
+ * the id unescaped into `id=` and `aria-labelledby=` (datavis `figuurHtml`, `svg`) and
+ * `checkChart` does not refuse one, so every id reaches the copy through this.
+ */
+export function safeId(raw: string): string {
+  const id = raw
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/-{2,}/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return id || 'chart';
+}
+
+/** The id the copy gets: the caller's, else one made from the spec's, always made safe. */
+const idOf = (spec: ChartSpec, id: string | undefined) =>
+  id === undefined ? `chart-${safeId(spec.id)}` : safeId(id);
+
 export interface FigureOptions {
   tokens: ChartTokens;
   /** Numbers, months and the fixed phrases (table toggle, summary). Default `nl`. */
@@ -86,7 +104,10 @@ export interface FigureOptions {
   /** Width of the wide and the narrow drawing. Default 560 and 300. */
   widths?: readonly [number, number];
   tableOpen?: boolean;
-  /** Prefix of the ids in the figure; unique on the page. Default `kern-<spec.id>-kern`. */
+  /**
+   * Prefix of the ids in the figure; unique on the page. Default `chart-<spec.id>`. Either is
+   * reduced to `[a-z0-9-]` (`safeId`).
+   */
   id?: string;
 }
 
@@ -101,7 +122,7 @@ export function figureHtml(spec: ChartSpec, o: FigureOptions): string {
     kleurKlassen: o.colourClasses,
     breedtes: o.widths,
     tabelOpen: o.tableOpen,
-    id: o.id,
+    id: idOf(spec, o.id),
   });
 }
 
@@ -115,7 +136,7 @@ export function chartSvg(
     taal: o.language,
     kleurKlassen: o.colourClasses,
     breedte: o.width,
-    id: o.id,
+    id: idOf(spec, o.id),
   });
 }
 

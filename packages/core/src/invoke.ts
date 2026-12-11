@@ -34,8 +34,21 @@ import {
   type UseCaseRegistry,
 } from './registry.js';
 
+/**
+ * Zod's issues as core issues. A custom issue's string params come along (the chart check names
+ * the row and column of a cell, MY-324), so a front can word the key without parsing the path.
+ */
 export function zodIssues(error: z.ZodError): Issue[] {
-  return error.issues.map((i) => ({ path: i.path.join('.'), message: i.message }));
+  return error.issues.map((i) => {
+    const params = i.code === 'custom' ? stringParams(i.params) : undefined;
+    return { path: i.path.join('.'), message: i.message, ...(params ? { params } : {}) };
+  });
+}
+
+function stringParams(params: unknown): Record<string, string> | undefined {
+  if (!params || typeof params !== 'object') return undefined;
+  const out = Object.entries(params).filter((e): e is [string, string] => typeof e[1] === 'string');
+  return out.length ? Object.fromEntries(out) : undefined;
 }
 
 /** What the Invoker needs besides the registry and the unit of work; every field is optional. */

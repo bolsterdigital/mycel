@@ -14,9 +14,26 @@
 // walk that derives the form from the schema (unions and refinements make it guesswork, see
 // block-types.ts) and per-type Svelte forms (a new type would need a form before it is editable).
 
-import { RichTextDoc, isBlankDoc, type BlockField } from '@mycel/core';
+import {
+  CHART_TYPES,
+  RichTextDoc,
+  defaultSlot,
+  isBlankDoc,
+  type BlockField,
+  type ChartTableProps,
+  type ChartType,
+} from '@mycel/core';
 import { imageAltProps } from '../admin/hero-alt/hero-alt.js';
 import { fromTiptap } from './article-document.js';
+import {
+  defineTable,
+  otherLocalesIn,
+  readTable,
+  tableText,
+  translateTable,
+  withoutLocale,
+  type ChartTableError,
+} from './chart-table.js';
 import { fromMarkdown, toMarkdown, type MarkdownError } from './markdown.js';
 
 export type FormValues = Record<string, string>;
@@ -37,10 +54,13 @@ export const posted = (data: FormData): Posted => ({
   names: () => [...new Set(data.keys())],
 });
 
-/** A rich text that could not be read, by field name. */
-export interface FieldError extends MarkdownError {
-  name: string;
-}
+/**
+ * A field the form could not read, by field name: rich text that is no Markdown (with its line),
+ * or a chart table whose translation changed its shape or numbers (with what to say).
+ */
+export type FieldError = { name: string } & (
+  (MarkdownError & { values?: undefined }) | (ChartTableError & { line?: undefined })
+);
 
 const join = (prefix: string, key: string | number) => `${prefix}.${key}`;
 /** The hidden field of a list row that names the stored row it shows. */
@@ -72,6 +92,19 @@ function fieldValues(
   button = false
 ): void {
   switch (field.kind) {
+    case 'chart-table':
+      for (const l of locales)
+        out[join(name, l)] = tableText(value as ChartTableProps | undefined, l);
+      return;
+    case 'chart-colours':
+      // Only what is stored: the form offers a choice per series of the table it shows, and a
+      // series without a stored slot shows its default (BlockFields).
+      if (Array.isArray(value)) value.forEach((slot, i) => (out[join(name, i)] = String(slot)));
+      return;
+    case 'chart-pick':
+      // Nothing for an unset pick: its choices come from the saved table, and an empty form has none.
+      if (typeof value === 'number') out[name] = String(value);
+      return;
     case 'text':
       if (field.localized)
         for (const l of locales) out[join(name, l)] = String(asRecord(value)[l] ?? '');
@@ -231,7 +264,59 @@ function blankEditor(name: string, value: string | null): boolean {
   }
 }
 
-function reader(form: Posted, errors: FieldError[]): Read {
+/** What a chart field reads beside its own value: the type, and which locale defines the table. */
+interface ChartContext {
+  root: Props;
+  defaultLocale?: string | undefined;
+}
+
+/** The chart type the post chose, else the stored one; null when neither is a type. */
+function chartTypeOf(form: Posted, name: string, ctx: ChartContext): ChartType | null {
+  const sibling = `${name.slice(0, name.lastIndexOf('.'))}.chart`;
+  const t = form.get(sibling) ?? ctx.root.chart;
+  return (CHART_TYPES as readonly unknown[]).includes(t) ? (t as ChartType) : null;
+}
+
+/**
+ * The table every posted locale's textarea makes of the stored one: the locale that defines it
+ * sets shape, numbers and labels, a translation only its labels (chart-table.ts). An error leaves
+ * that locale's labels as stored and is reported under its textarea.
+ */
+function chartTableFrom(
+  form: Posted,
+  base: unknown,
+  name: string,
+  ctx: ChartContext,
+  errors: FieldError[]
+): unknown {
+  const type = chartTypeOf(form, name, ctx);
+  let table = base as ChartTableProps | undefined;
+  const posted = Object.keys(localesIn(form, name));
+  if (!posted.length) return base;
+  // The defining locale first, so a translation in the same post compares with its new numbers.
+  posted.sort((a, b) => Number(b === ctx.defaultLocale) - Number(a === ctx.defaultLocale));
+  const same = (a: string, b: string) => a.replace(/\r\n?/g, '\n').trim() === b.trim();
+  for (const l of posted) {
+    const text = form.get(join(name, l)) ?? '';
+    // A translation posted as it was shown brings nothing: the defining locale may have just
+    // changed a number it still shows the old way.
+    if (base && l !== ctx.defaultLocale && same(text, tableText(base as ChartTableProps, l)))
+      continue;
+    const pasted = readTable(text, l, type);
+    const defines = l === ctx.defaultLocale || !table || !otherLocalesIn(table, l);
+    // An emptied translation takes only its own labels away.
+    if (!defines && !text.trim()) {
+      table = withoutLocale(table!, l);
+      continue;
+    }
+    const read = defines ? defineTable(table, pasted, l) : translateTable(table!, pasted, l);
+    if ('error' in read) errors.push({ name: join(name, l), ...read.error });
+    else table = read.table;
+  }
+  return table ?? { columns: [], rows: [] };
+}
+
+function reader(form: Posted, errors: FieldError[], ctx: ChartContext): Read {
   /** A localised value under `name` with a locale the form does not carry (#66 PR 4). */
   const untouched = (value: unknown, name: string) =>
     Object.entries(asRecord(value)).some(
@@ -267,6 +352,23 @@ function reader(form: Posted, errors: FieldError[]): Read {
     });
   const read: Read = (field, base, name) => {
     switch (field.kind) {
+      case 'chart-table':
+        return chartTableFrom(form, base, name, ctx, errors);
+      case 'chart-colours': {
+        const posted: string[] = [];
+        for (let i = 0; form.get(join(name, i)) !== null; i++)
+          posted.push(form.get(join(name, i))!);
+        if (!posted.length) return base;
+        // Defaults left as they are stay unstored, as an untouched optional choice does.
+        if (base === undefined && posted.every((slot, i) => slot === defaultSlot(i)))
+          return undefined;
+        return posted;
+      }
+      case 'chart-pick': {
+        const v = form.get(name);
+        if (v === null) return base;
+        return isEmpty(v) ? undefined : Number(v);
+      }
       case 'text': {
         if (field.localized)
           return localizedFrom(
@@ -437,10 +539,12 @@ function groupFrom(fields: readonly BlockField[], base: Props, name: string, rea
 export function propsFromForm(
   fields: readonly BlockField[],
   form: Posted,
-  base?: Props
+  base?: Props,
+  options: { defaultLocale?: string | undefined } = {}
 ): { props: Props; errors: FieldError[] } {
   const errors: FieldError[] = [];
-  return { props: groupFrom(fields, base ?? {}, 'p', reader(form, errors)), errors };
+  const ctx = { root: base ?? {}, defaultLocale: options.defaultLocale };
+  return { props: groupFrom(fields, base ?? {}, 'p', reader(form, errors, ctx)), errors };
 }
 
 /** A `Posted` over plain values, for tests and for re-rendering what was typed. */
@@ -566,8 +670,8 @@ export function blockIssueName(path: string, blocks: readonly { id: string }[]):
 export function editorFieldIssues(
   form: unknown,
   blocks: readonly { id: string }[]
-): { name: string; list?: string; copy: string }[] {
-  type Issue = { name: string; list?: string; copy: string };
+): { name: string; list?: string; copy: string; values?: Record<string, string> }[] {
+  type Issue = { name: string; list?: string; copy: string; values?: Record<string, string> };
   const refusal = form as {
     fieldIssues?: Issue[];
     issues?: { path: string; copy: string }[];

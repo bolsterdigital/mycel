@@ -9,6 +9,7 @@
 // Larger entries have a file of their own. Rejected: localised fields derived from the Zod schema
 // (unions and effects make that guesswork) and one hand-kept list of types per consumer.
 
+import { chartDefinition } from './blocks/chart.js';
 import { ctaExamples } from './blocks/cta-examples.js';
 import { videoEmbedDefinition } from './blocks/video-embed.js';
 import { z } from 'zod';
@@ -20,7 +21,9 @@ import { imageRefs } from './blocks/image-references.js';
 import { CREDIT_KINDS } from '../media/model.js';
 import { RichTextDoc, isSafeHref, linkedItemIds } from './rich-text.js';
 import { EXAMPLE_IDS } from './blocks/example-ids.js';
+import type { BlockField } from './blocks/block-field.js';
 export { EXAMPLE_IDS } from './blocks/example-ids.js';
+export type { BlockField } from './blocks/block-field.js';
 
 /** A localised map inside a block's props, with its path from `props`. */
 export interface LocalField {
@@ -45,42 +48,6 @@ export interface BlockExample<P> {
   note?: string;
   props: P;
 }
-
-/**
- * How the admin edits one prop (brief content-editor § B): the no-JavaScript block forms are
- * generated from these, so no block gets a hand-built form. The label is the catalog key
- * `admin.block.field.<key>`. `optional` says what an empty field stores: `omit` leaves the key
- * out, `null` stores null. An optional `group` gets an explicit "present" choice, because absent
- * and empty can mean different things (a credit override of nothing versus the asset's credit).
- * A `caption` is a localised text where an absent locale inherits the asset's caption and an
- * empty one hides it. A new form selects a `choice` on `initial` when the schema's default is not
- * the first option; an `optional` choice may be absent from stored props and reads as that same
- * value. `blocks.conformance.test.ts` requires one entry for every key of every props schema,
- * nested ones included.
- */
-export type BlockField =
-  | {
-      key: string;
-      kind: 'text';
-      localized: boolean;
-      multiline?: boolean;
-      optional?: 'omit' | 'null';
-    }
-  | { key: string; kind: 'caption' }
-  | { key: string; kind: 'rich-text' }
-  | { key: string; kind: 'media'; accept?: 'document' | 'audio' }
-  | {
-      key: string;
-      kind: 'reference';
-      to: 'form' | 'item' | 'person' | 'person_group' | 'campaign' | 'section' | 'video';
-      optional?: 'null' | 'omit';
-    }
-  | { key: string; kind: 'choice'; options: readonly string[]; initial?: string; optional?: 'omit' }
-  | { key: string; kind: 'boolean' }
-  | { key: string; kind: 'date' }
-  | { key: string; kind: 'actions'; min: number; max: number }
-  | { key: string; kind: 'group'; optional?: 'omit' | 'null'; fields: readonly BlockField[] }
-  | { key: string; kind: 'list'; min: number; max: number; fields: readonly BlockField[] };
 
 export interface BlockDefinition<S extends z.ZodTypeAny, V extends number = number> {
   version: V;
@@ -1112,5 +1079,6 @@ export const BLOCK_DEFINITIONS = {
       { name: 'form-full', props: { formId: EXAMPLE_IDS.form, width: 'full' } },
     ],
   }),
+  chart: chartDefinition,
   ...REFERENCE_BLOCKS,
 };

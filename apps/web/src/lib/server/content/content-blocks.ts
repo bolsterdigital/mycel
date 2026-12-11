@@ -42,7 +42,7 @@ import { withAssigned } from './content-admin.js';
 import { dossierChoices } from './dossier-choices.js';
 import { mediaChoice } from '../admin/media-choices.js';
 import { richTextHtml } from '../../blocks/rich-text.js';
-import type { UiKey } from '../../../i18n/index.js';
+import { isUiKey, type UiKey } from '../../../i18n/index.js';
 import type { MediaChoice } from '../../admin/media-choice.js';
 
 export interface Option {
@@ -357,6 +357,7 @@ export type TextRest =
       /** One place per row, by its alt text: a decorative image has none and takes no room. */
       images: readonly { label: string; from: string }[];
     }
+  /** A block known by its title: a sound file, a chart. */
   | { kind: 'audio'; title: string; titleFrom: string }
   | {
       kind: 'timeline';
@@ -547,7 +548,7 @@ export function textRestOf(
       })),
     };
   }
-  if (block.type === 'audio') {
+  if (block.type === 'audio' || block.type === 'chart') {
     return { kind: 'audio', title: local(block.props.title), titleFrom: field(`title.${locale}`) };
   }
   if (block.type === 'timeline') {
@@ -703,10 +704,11 @@ export function imageRestOf(
 
 const clip = (text: string) => (text.length > 80 ? `${text.slice(0, 79)}…` : text);
 
-/** A refusal on one field of a block form: the field's name and catalog copy. */
+/** A refusal on one field of a block form: the field's name, catalog copy and what it fills in. */
 export interface FieldIssue {
   name: string;
   copy: UiKey;
+  values?: Record<string, string>;
 }
 
 const ISSUE_COPY: Record<string, UiKey> = {
@@ -749,9 +751,51 @@ const ISSUE_COPY: Record<string, UiKey> = {
   'editor.markdown.invalid': 'admin.block.issue.richText',
 };
 
-/** Catalog copy for an issue key of core or of the Markdown reader. */
-export const issueCopy = (message: string): UiKey =>
-  ISSUE_COPY[message] ?? 'admin.block.issue.other';
+const CHART_ISSUE = 'content.chart.';
+
+/**
+ * Catalog copy for an issue key of core, of the Markdown reader or of the chart table. A chart
+ * issue's copy is by its code (MY-324), with a wording of its own for an exact column count and
+ * for a table without rows.
+ */
+export function issueCopy(message: string, params?: Record<string, string>): UiKey {
+  if (message === 'editor.chart.shape') return 'admin.chart.issue.shape';
+  if (message === 'editor.chart.number') return 'admin.chart.issue.number';
+  if (message === 'editor.chart.translated') return 'admin.chart.issue.translated';
+  if (message.startsWith(CHART_ISSUE)) {
+    const code = message.slice(CHART_ISSUE.length);
+    const key =
+      code === 'columns' && params?.min === params?.max
+        ? 'admin.chart.issue.columns.exact'
+        : code === 'rows' && params?.max === undefined
+          ? 'admin.chart.issue.rows.atLeast'
+          : `admin.chart.issue.${code}`;
+    return isUiKey(key) ? key : 'admin.block.issue.other';
+  }
+  return ISSUE_COPY[message] ?? 'admin.block.issue.other';
+}
+
+/**
+ * What a chart issue fills into its copy: core counts rows and columns from 0 and names the
+ * column's heading, a person counts from 1 and reads the heading (a heading that is missing is
+ * its number). The chart table's own errors come worded already.
+ */
+function issueValues(params?: Record<string, string>): Record<string, string> | undefined {
+  if (!params?.code) return params;
+  const out = { ...params };
+  if (params.row !== undefined) out.row = String(Number(params.row) + 1);
+  if (params.column !== undefined) out.column = params.heading || String(Number(params.column) + 1);
+  return out;
+}
+
+/** An issue's copy and what it fills in, for the form's list of refusals. */
+export function issueOf(
+  message: string,
+  params?: Record<string, string>
+): Pick<FieldIssue, 'copy' | 'values'> {
+  const values = issueValues(params);
+  return { copy: issueCopy(message, params), ...(values ? { values } : {}) };
+}
 
 /**
  * Core's issues of a block operation as field issues. A path inside the block's props

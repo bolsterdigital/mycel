@@ -86,6 +86,16 @@ export * from './content/published/feed.js';
 export * from './content/published/share-card.js';
 export * from './content/blocks/overview.js';
 export { socialConversationLinks } from './content/blocks/social-conversation.js';
+export {
+  CHART_SHAPES,
+  CHART_SLOTS,
+  CHART_TYPES,
+  chartSpec,
+  defaultSlot,
+  seriesOf,
+  type ChartTableProps,
+  type ChartType,
+} from './content/blocks/chart.js';
 export * from './content/published/search.js';
 export * from './content/published/search-facets.js';
 export * from './content/patterns.js';

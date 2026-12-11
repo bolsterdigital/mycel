@@ -26,6 +26,7 @@ import {
   reloadsEditor,
   save,
 } from './lib/editor';
+import { exerciseChartEditor } from './lib/blocks/chart';
 
 // Keep the unfinished locale-edit action on timeout without tracing every content flow.
 // Rejected: a guessed readiness wait, which would change the timing being investigated.
@@ -417,6 +418,10 @@ test.describe('content-blocks', () => {
     await expect(card(page, 3).getByRole('button', { name: 'Dupliceren' })).toHaveCount(0);
     await expectNoAxeViolations(page);
   });
+
+  test('a chart is added in nl and en, a table that does not fit refused per row (MY-324)', ({
+    page,
+  }) => exerciseChartEditor(page));
 
   test('FAQ v2 inserts, moves and publishes through native forms in both locales', async ({
     page,
