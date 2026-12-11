@@ -118,7 +118,7 @@ export const giving: Partial<Record<UiKey, string>> = {
   'admin.forms.up': 'Omhoog',
   'admin.forms.down': 'Omlaag',
   'admin.forms.definitionName': 'Formuliernaam',
-  'admin.forms.settings': 'Formulierinstellingen',
+  'admin.forms.settings': 'Instellingen',
   'admin.forms.recentSubmissions': 'Inzendingen in de afgelopen 30 dagen',
   'admin.forms.editField': 'Bewerken',
   'admin.forms.duplicate': 'Dupliceren',
