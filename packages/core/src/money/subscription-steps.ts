@@ -23,6 +23,7 @@
 // is the fact; this only follows it), and ending a subscription on a chargeback at once (a donor
 // whose bank reversed one charge gets the same retries as one whose charge failed, choice 6).
 
+import { UseCaseError } from '../errors.js';
 import type { TransactionContext } from '../ports.js';
 import { storedActor } from '../principal.js';
 import { isTombstone } from '../supporters/erasure.js';
@@ -80,6 +81,64 @@ export async function stepSubscription(
     })
   );
   return saved;
+}
+
+/** Shared changes under the subscription lock, for a giver or an operator acting for them. */
+export async function changeGift(
+  ctx: TransactionContext,
+  sub: Subscription,
+  action: 'pause' | 'resume' | 'amount',
+  requestedAmount: number | undefined,
+  cause: 'donor' | 'operator'
+): Promise<Subscription> {
+  const now = ctx.clock.now().toISOString();
+  // A membership has one price, the tier's, and no pause (choice 12).
+  if (sub.kind === 'membership')
+    throw new UseCaseError('conflict', 'a membership can only be cancelled');
+  if (isSubscriptionFinal(sub.status)) throw new UseCaseError('conflict', 'this gift has stopped');
+
+  if (action === 'pause') {
+    if (sub.status === 'paused') return sub;
+    return stepSubscription(
+      ctx,
+      sub,
+      { ...sub, status: 'paused', nextChargeAt: null },
+      'paused',
+      cause
+    );
+  }
+
+  if (action === 'resume') {
+    if (sub.status === 'active') return sub;
+    await assertNoChargeInFlight(ctx, sub.id);
+    const within = sub.paidThrough !== null && sub.paidThrough > now;
+    const next: Subscription = within
+      ? { ...sub, status: 'active', nextChargeAt: sub.paidThrough }
+      : {
+          ...sub,
+          status: 'active',
+          startedAt: now,
+          periodsPaid: 0,
+          paidThrough: now,
+          nextChargeAt: now,
+          failedAttempts: 0,
+        };
+    return stepSubscription(ctx, sub, next, 'resumed', cause);
+  }
+
+  // A new amount, from the next charge. Not while a charge is under way: its payment is
+  // recorded at the amount the subscription has then, which must be the amount charged.
+  const amount = requestedAmount!;
+  if (amount === sub.amount) return sub;
+  await assertNoChargeInFlight(ctx, sub.id);
+  return stepSubscription(ctx, sub, { ...sub, amount }, 'amount-changed', cause);
+}
+
+/** A charge in flight keeps its original amount and attempt key until it settles. */
+export async function assertNoChargeInFlight(ctx: TransactionContext, id: string): Promise<void> {
+  const attempts = await ctx.subscriptions.attempts(id);
+  if (attempts.some((attempt) => attempt.status !== 'done'))
+    throw new UseCaseError('conflict', 'a charge is under way; try again in a moment');
 }
 
 type SubscriptionEvent =

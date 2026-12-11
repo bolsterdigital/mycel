@@ -26,14 +26,14 @@
 // `failedAttempts` (a call that made nothing is no failed attempt, yet needs a new key).
 
 import { z } from 'zod';
-import { notFound } from '../errors.js';
+import { UseCaseError, notFound } from '../errors.js';
 import type { TransactionContext, UnitOfWork } from '../ports.js';
 import { can, type Principal } from '../principal.js';
 import { defineUseCase } from '../registry.js';
 import { isTombstone } from '../supporters/erasure.js';
 import { exampleId } from '../util/ids.js';
 import { MAX_PAGE_SIZE } from '../util/page-size.js';
-import { Payment } from './model.js';
+import { MinorUnits, Payment } from './model.js';
 import type { ChargeRefusal, ProviderPayment } from './ports.js';
 import './ports.js';
 import {
@@ -47,12 +47,23 @@ import {
   ChargeAttempt,
   Interval,
   Subscription,
+  SubscriptionAttention,
   SubscriptionKind,
   SubscriptionLedgerEntry,
   SubscriptionStatus,
   chargeKey,
+  hasChargeRetry,
+  isSubscriptionFinal,
 } from './subscription-model.js';
-import { cancelAtPeriodEnd, failAttempt, finish, stepSubscription } from './subscription-steps.js';
+import {
+  assertNoChargeInFlight,
+  cancelAtPeriodEnd,
+  changeGift,
+  failAttempt,
+  finish,
+  stepSubscription,
+} from './subscription-steps.js';
+import { noticeGiver, sendGivingLink } from './self-service-model.js';
 
 /** What starting a subscription needs beyond a one-off gift. */
 export interface SubscriptionStart extends DonationStart {
@@ -418,6 +429,7 @@ export const listSubscriptions = defineUseCase({
   input: z
     .object({
       status: SubscriptionStatus.optional(),
+      attention: SubscriptionAttention.optional(),
       kind: SubscriptionKind.optional(),
       supporterId: z.string().guid().optional(),
       tierId: z.string().guid().optional(),
@@ -428,12 +440,17 @@ export const listSubscriptions = defineUseCase({
   output: z.object({
     subscriptions: z.array(Subscription),
     nextOffset: z.number().int().nullable(),
+    failedCount: z.number().int().nonnegative(),
     supporters: z.array(z.object({ id: z.string().guid(), email: z.string() })),
   }),
   examples: [{ input: { status: 'active' } }],
-  async handler(ctx, { status, kind, supporterId, tierId, offset, limit }) {
+  async handler(ctx, { status, kind, supporterId, tierId, attention, offset, limit }) {
+    const endedSince =
+      attention === 'ended'
+        ? new Date(ctx.clock.now().getTime() - 30 * 24 * 60 * 60 * 1000)
+        : undefined;
     const rows = await ctx.subscriptions.list(
-      { status, kind, supporterId, tierId },
+      { status, kind, supporterId, tierId, failed: attention === 'failed', endedSince },
       offset,
       limit + 1
     );
@@ -446,7 +463,12 @@ export const listSubscriptions = defineUseCase({
         const p = await ctx.supporters.getProjectionById(id);
         if (p && !isTombstone(p.email)) supporters.push({ id, email: p.email });
       }
-    return { subscriptions, nextOffset: rows.length > limit ? offset + limit : null, supporters };
+    return {
+      subscriptions,
+      nextOffset: rows.length > limit ? offset + limit : null,
+      supporters,
+      failedCount: await ctx.subscriptions.countFailed(),
+    };
   },
 });
 
@@ -471,5 +493,88 @@ export const cancelSubscription = defineUseCase({
     if (sub.kind === 'membership' && sub.status === 'active')
       return { subscription: await cancelAtPeriodEnd(ctx, sub, 'operator') };
     return { subscription: await finish(ctx, sub, 'cancelled', 'operator', null) };
+  },
+});
+
+/** Match the charge runner's lock order. An erased giver cannot receive a notice. */
+async function lockGift(ctx: TransactionContext, id: string) {
+  const seen = await ctx.subscriptions.get(id);
+  if (!seen) throw notFound('subscription');
+  const giver = seen.supporterId ? await lockSupporter(ctx, seen.supporterId) : null;
+  const subscription = await ctx.subscriptions.lock(id);
+  if (!subscription) throw notFound('subscription');
+  if (
+    subscription.status === 'pending' ||
+    isSubscriptionFinal(subscription.status) ||
+    subscription.cancelAtPeriodEnd
+  )
+    throw new UseCaseError('conflict', 'this gift cannot be changed');
+  return { subscription, giver: giver?.id === subscription.supporterId ? giver : null };
+}
+
+export const updateSubscription = defineUseCase({
+  name: 'donation.subscription.update',
+  kind: 'command',
+  description:
+    'Pause, resume or change a recurring gift on behalf of its giver, or make its next retry due now after a failed charge. A membership can only be cancelled. A change is recorded with its actor and the giver receives a notice.',
+  requires: 'donations:write',
+  consumes: null,
+  input: z
+    .object({
+      subscriptionId: z.string().guid(),
+      action: z.enum(['pause', 'resume', 'amount', 'retry']),
+      amount: MinorUnits.optional(),
+    })
+    .strict()
+    .refine(({ action, amount }) => (action === 'amount') === (amount !== undefined), {
+      path: ['amount'],
+      message: 'amount goes with action "amount" and only with it',
+    }),
+  output: z.object({ subscription: Subscription, changed: z.boolean() }),
+  examples: [{ input: { subscriptionId: exampleId(0x1), action: 'pause' } }],
+  async handler(ctx, { subscriptionId, action, amount }) {
+    const { subscription: sub, giver } = await lockGift(ctx, subscriptionId);
+    if (sub.kind === 'membership')
+      throw new UseCaseError('conflict', 'a membership can only be cancelled');
+    if (action === 'retry') {
+      const now = ctx.clock.now().toISOString();
+      if (!hasChargeRetry(sub, now))
+        throw new UseCaseError('conflict', 'this gift has no failed charge to retry');
+      await assertNoChargeInFlight(ctx, sub.id);
+      if (sub.nextChargeAt <= now) return { subscription: sub, changed: false };
+      const subscription = await stepSubscription(
+        ctx,
+        sub,
+        { ...sub, nextChargeAt: now },
+        'retry-scheduled',
+        'operator'
+      );
+      if (giver) await noticeGiver(ctx, subscription, 'retry-scheduled');
+      return { subscription, changed: true };
+    }
+    const subscription = await changeGift(ctx, sub, action, amount, 'operator');
+    const changed = subscription !== sub;
+    if (changed && giver) {
+      const notice = { pause: 'paused', resume: 'resumed', amount: 'amount-changed' } as const;
+      await noticeGiver(ctx, subscription, notice[action]);
+    }
+    return { subscription, changed };
+  },
+});
+
+export const requestSubscriptionLink = defineUseCase({
+  name: 'donation.link.request',
+  kind: 'command',
+  description:
+    'Mail the giver of this subscription the link to manage their own gifts. Shares the public request’s one-mail-per-day limit and never returns the link.',
+  requires: 'donations:write',
+  consumes: null,
+  input: z.object({ subscriptionId: z.string().guid() }).strict(),
+  output: z.object({ queued: z.boolean() }),
+  examples: [{ input: { subscriptionId: exampleId(0x1) } }],
+  async handler(ctx, { subscriptionId }) {
+    const { subscription, giver } = await lockGift(ctx, subscriptionId);
+    if (!giver) return { queued: false };
+    return { queued: await sendGivingLink(ctx, giver, subscription.locale) };
   },
 });

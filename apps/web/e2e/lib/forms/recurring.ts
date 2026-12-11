@@ -5,14 +5,15 @@
 // Charges by mandate are the worker's (`subscriptions.charge`), proven in
 // `packages/api/src/subscriptions-job.test.ts`; this spec covers what a person sees.
 
-import { expect, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { systemPrincipal, useCases } from '@mycel/core';
 import { expectNoAxeViolations } from '../axe';
 import { tenantId, withInvoker } from '../invoker';
 import { NARROW, layoutGate, setTextSize } from '../layout';
-import { login } from '../login';
+import { ADMIN, forwarded, login } from '../login';
 import { isA11y } from '../project';
 import { give } from './donation';
+import { mailTo } from './mail';
 
 /** A published page with a donation form whose amount offers once and monthly. */
 export async function monthlyPage(project: string): Promise<string> {
@@ -49,6 +50,58 @@ export async function monthlyPage(project: string): Promise<string> {
   return slug;
 }
 
+async function operatorLayout(page: Page, detail: string) {
+  await page.setViewportSize(NARROW);
+  for (const [locale, heading, longLabel] of [
+    ['nl', 'Namens de gever', 'Stuur de gever de link naar Mijn giften'],
+    ['en', 'On behalf of the giver', 'Send the giver the My giving link'],
+  ] as const) {
+    await page.context().setExtraHTTPHeaders({ ...forwarded(), 'accept-language': locale });
+    await page.goto(detail);
+    const group = page.locator('#giving-actions');
+    await expect(group.getByRole('heading', { name: heading })).toBeVisible();
+    await expect(group.getByRole('button', { name: longLabel })).toBeVisible();
+    await expect(group.locator('button[command="show-modal"]')).toHaveCount(5);
+    for (const size of ['100%', '200%'] as const) {
+      await setTextSize(page, size);
+      await layoutGate(page, `recurring gift ${locale} at 320px / ${size}`, 'main');
+    }
+    await expectNoAxeViolations(page, { label: `recurring gift actions ${locale}` });
+    await group.screenshot({
+      path: test.info().outputPath(`giving-actions-${locale}-320-200.png`),
+    });
+    await group.getByRole('button', { name: longLabel }).click();
+    await expectNoAxeViolations(page, { label: `recurring gift link dialog ${locale}` });
+    await layoutGate(page, `recurring gift link dialog ${locale} at 320px / 200%`, 'main');
+  }
+  await page.context().setExtraHTTPHeaders({ ...forwarded(), 'accept-language': 'nl' });
+  await page.goto(detail);
+}
+
+async function changeAsOperator(page: Page, giver: string) {
+  for (const [label, result, step, subject] of [
+    ['Pauzeren', 'De gift is gepauzeerd.', 'Gepauzeerd', /is gepauzeerd$/],
+    ['Bedrag wijzigen', 'Het bedrag is gewijzigd.', 'Bedrag gewijzigd', /is gewijzigd$/],
+    ['Hervatten', 'De gift is hervat.', 'Hervat', /is hervat$/],
+  ] as const) {
+    await page.getByRole('button', { name: label, exact: true }).press('Enter');
+    const dialog = page.getByRole('dialog');
+    await expect(
+      dialog.getByText('De gever krijgt hiervan een mail.', { exact: false })
+    ).toBeVisible();
+    if (label === 'Bedrag wijzigen') await dialog.getByLabel('Bedrag').fill('5,00');
+    await dialog.getByRole('button', { name: label, exact: true }).press('Enter');
+    await expect(page.getByText(result, { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole('table', { name: 'Geschiedenis' }).getByRole('row').filter({ hasText: step })
+    ).toContainText(ADMIN);
+    const mail = await mailTo(giver, subject);
+    expect(mail.text).toContain('/my-giving/');
+    if (label === 'Bedrag wijzigen') expect(mail.text).toMatch(/€\s?5 per maand/);
+  }
+  await expect(page.getByRole('heading', { level: 1, name: /€\s?5 per maand/ })).toBeVisible();
+}
+
 export async function exerciseRecurring(page: Page, project: string): Promise<void> {
   const slug = await monthlyPage(project);
   const giver = `maandelijks-${project}-${Date.now()}@example.org`;
@@ -68,7 +121,7 @@ export async function exerciseRecurring(page: Page, project: string): Promise<vo
   await expect(page.getByRole('heading', { name: 'Dank je wel voor je gift' })).toBeVisible();
   await expect(page.getByText(/Je geeft voortaan €\s?10 per maand\./)).toBeVisible();
 
-  await login(page, '/admin/probe/donations/recurring');
+  await login(page, '/admin/probe/donations/recurring', ADMIN, { 'accept-language': 'nl' });
   const row = page.getByRole('row').filter({ hasText: giver });
   await expect(row).toContainText(/€\s?10 per maand/);
   await expect(row).toContainText('Loopt');
@@ -91,13 +144,41 @@ export async function exerciseRecurring(page: Page, project: string): Promise<vo
       .getByRole('row')
       .filter({ hasText: 'Eerste betaling' })
   ).toContainText('Betaald');
-  if (isA11y()) {
-    await expectNoAxeViolations(page, { label: 'recurring gift' });
-    await page.setViewportSize(NARROW);
-    await setTextSize(page, '200%');
-    await layoutGate(page, 'recurring gift at 320px / 200%', 'main');
-    await setTextSize(page, '16px');
-  }
+  const detail = new URL(page.url()).pathname;
+  const subscriptionId = detail.split('/').at(-1)!;
+  // Seed the failed-collection state for the browser. The charge runner and the retry itself
+  // are exercised with real attempts and keys by the subscription conformance suite.
+  const operator = systemPrincipal(await tenantId(), 'e2e-recurring');
+  await withInvoker((_, uow) =>
+    uow.run(operator, async (ctx) => {
+      const sub = (await ctx.subscriptions.lock(subscriptionId))!;
+      await ctx.subscriptions.save({
+        ...sub,
+        failedAttempts: 1,
+        paidThrough: new Date(ctx.clock.now().getTime() - 60_000).toISOString(),
+      });
+    })
+  );
+  await page.goto('/admin/probe/donations/recurring?attention=failed');
+  await expect(page.getByLabel('Incassoverloop')).toHaveValue('failed');
+  await expect(page.getByRole('link', { name: /vraagt aandacht|vragen aandacht/ })).toBeVisible();
+  await page
+    .getByRole('row')
+    .filter({ hasText: giver })
+    .getByRole('link', { name: /€\s?10 per maand/ })
+    .click();
+  await expect(page.getByRole('button', { name: 'Probeer nu opnieuw' })).toBeVisible();
+  if (isA11y()) await operatorLayout(page, detail);
+
+  await changeAsOperator(page, giver);
+  await page.getByRole('button', { name: 'Stuur de gever de link naar Mijn giften' }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Stuur de gever de link naar Mijn giften' })
+    .click();
+  await expect(page.getByText('De mail met de link staat klaar voor verzending.')).toBeVisible();
+  expect((await mailTo(giver, /^Beheer je gift aan/)).text).toContain('/my-giving/');
+
   await page.getByRole('button', { name: 'Stoppen' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Stoppen' }).click();
   await expect(

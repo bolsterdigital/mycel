@@ -138,6 +138,11 @@ export async function observeSubscription(
   provider.chargesAs = 'failed';
   until(renewed.paidThrough!);
   await charge(monthly.subscriptionId);
+  const failed = await invoker.run(useCases.listSubscriptions, admin, { attention: 'failed' });
+  const retry = await invoker.run(useCases.updateSubscription, admin, {
+    subscriptionId: monthly.subscriptionId,
+    action: 'retry',
+  });
   clock.advance(3 * DAY);
   await charge(monthly.subscriptionId);
   clock.advance(4 * DAY);
@@ -244,6 +249,14 @@ export async function observeSubscription(
       payments: (await read(refusedSub.subscriptionId)).payments.length,
       lastStep: (await steps(refusedSub.subscriptionId)).at(-1),
     },
+    attention: {
+      activeFailed: failed.subscriptions.map((s) => s.amount),
+      count: failed.failedCount,
+      dueWhenScheduled: retry.subscription.nextChargeAt === renewed.paidThrough,
+      recentlyEnded: (
+        await invoker.run(useCases.listSubscriptions, admin, { attention: 'ended' })
+      ).subscriptions.map((s) => s.amount),
+    },
     monthlySteps: await steps(monthly.subscriptionId),
     lapsed: {
       status: (await sub(lapsed.subscriptionId)).endReason,
@@ -325,11 +338,13 @@ export const expectedSubscription = {
     payments: 1,
     lastStep: 'active>ended:ended:charge',
   },
+  attention: { activeFailed: [1000], count: 1, dueWhenScheduled: true, recentlyEnded: [900, 1000] },
   monthlySteps: [
     '->pending:started:checkout',
     'pending>active:activated:webhook',
     'active>active:renewed:charge',
     'active>active:charge-failed:charge',
+    'active>active:retry-scheduled:operator',
     'active>active:charge-failed:charge',
     'active>ended:ended:charge',
   ],

@@ -165,6 +165,8 @@ export interface SubscriptionFilter {
   supporterId?: string | undefined;
   /** The memberships of one paid tier (MY-254 PR 4). */
   tierId?: string | undefined;
+  failed?: boolean | undefined;
+  endedSince?: Date | undefined;
 }
 
 export interface SubscriptionRepository {
@@ -183,6 +185,7 @@ export interface SubscriptionRepository {
   /** In the order the entries were appended. */
   ledger(subscriptionId: string): Promise<SubscriptionLedgerEntry[]>;
   /** How many subscriptions of each kind are `active` now. */
+  countFailed(): Promise<number>;
   countActive(): Promise<Record<SubscriptionKind, number>>;
   insertMandate(mandate: Mandate): Promise<void>;
   getMandate(id: string): Promise<Mandate | null>;

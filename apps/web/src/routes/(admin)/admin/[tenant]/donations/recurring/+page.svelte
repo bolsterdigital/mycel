@@ -21,7 +21,7 @@
     givingTone,
     perInterval,
   } from '#lib/admin/donations/giving.js';
-  import { ui } from '../../../../../../i18n/index.js';
+  import { fill, ui } from '../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
@@ -55,7 +55,17 @@
   {#snippet intro()}<SubNav
       label={t('admin.donations.title')}
       items={donationTabs(t, donations, 'recurring')}
-    />{/snippet}
+    />
+    {#if data.failedCount > 0}
+      <p>
+        <a href="?attention=failed"
+          >{data.failedCount === 1
+            ? t('admin.giving.attention.one')
+            : fill(t('admin.giving.attention.count'), { count: data.failedCount })}</a
+        >
+      </p>
+    {/if}
+  {/snippet}
   {#snippet filters()}<form method="get" class="ui-fields">
       <Select
         id="giving-status"
@@ -77,6 +87,18 @@
         options={[
           { value: '', label: t('admin.giving.kind.all') },
           ...data.kinds.map((k) => ({ value: k, label: t(`admin.giving.kind.${k}`) })),
+        ]}
+      />
+      <Select
+        id="giving-attention"
+        name="attention"
+        label={t('admin.giving.attention')}
+        locale={data.locale}
+        value={data.attention}
+        options={[
+          { value: '', label: t('admin.giving.attention.all') },
+          { value: 'failed', label: t('admin.giving.attention.failed') },
+          { value: 'ended', label: t('admin.giving.attention.ended') },
         ]}
       />
       <Actions

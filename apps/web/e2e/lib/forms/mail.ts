@@ -154,3 +154,21 @@ export async function expectMailDelivery(
     });
   }
 }
+
+/** A spooled message to one fixture recipient. Other workers can be writing their own mail. */
+export async function mailTo(
+  to: string,
+  subject: RegExp
+): Promise<{ text: string; subject: string }> {
+  const dir = process.env['MAIL_SPOOL_DIR'];
+  if (!dir) throw new Error('MAIL_SPOOL_DIR is not set; run through scripts/e2e/e2e.mjs');
+  const find = () =>
+    readdirSync(dir)
+      .filter((file) => file.endsWith('.json'))
+      .map((file) => readFileSync(join(dir, file), 'utf8'))
+      .filter((raw) => raw.includes(to) && raw.trimEnd().endsWith('}'))
+      .map((raw) => JSON.parse(raw) as { to: { email: string }; subject: string; text: string })
+      .find((message) => message.to.email === to && subject.test(message.subject));
+  await expect.poll(find, { timeout: 15_000, message: `mail ${subject} to ${to}` }).toBeDefined();
+  return find()!;
+}

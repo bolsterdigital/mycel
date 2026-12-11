@@ -19,6 +19,7 @@ import {
 import { exampleId } from '../util/ids.js';
 import { buildRegistry, useCases } from '../use-cases.js';
 import type { PaymentProvider } from './ports.js';
+import { GIVING_NOTICE, SELF_LINK_REQUESTED } from './self-service-model.js';
 import { Subscription } from './subscription-model.js';
 import {
   ATTEMPT_RECONCILE_AFTER_MS,
@@ -285,7 +286,7 @@ describe('a monthly gift (ADR 005)', () => {
   });
 
   it('counts a chargeback as a failed attempt and does not take the period back', async () => {
-    const { active, check, read, provider } = setup();
+    const { active, admin, check, invoker, read, provider } = setup();
     const { subscriptionId, paymentId, subscription } = await active();
     provider.settle(`fake_${paymentId}`, 'charged_back');
     await check(paymentId);
@@ -295,6 +296,13 @@ describe('a monthly gift (ADR 005)', () => {
       paidThrough: subscription.paidThrough,
       nextChargeAt: subscription.nextChargeAt,
     });
+    await expectCode(
+      invoker.run(useCases.updateSubscription, admin, {
+        subscriptionId,
+        action: 'retry',
+      }),
+      'conflict'
+    );
   });
 
   it('ends without an event when the first payment fails', async () => {
@@ -384,5 +392,134 @@ describe('what a subscription needs', () => {
     const other = as(['donations:read'], exampleId(0xbbbb));
     await expectCode(read(subscriptionId, other), 'not_found');
     expect((await invoker.run(useCases.listSubscriptions, other, {})).subscriptions).toEqual([]);
+  });
+});
+
+describe('acting for a giver', () => {
+  it('records each change and queues one notice with the resulting facts', async () => {
+    const { active, invoker, admin, read, supporter, uow } = setup();
+    const giver = await supporter('operator-change@example.org');
+    const { subscriptionId } = await active({ supporterId: giver.id });
+    for (const [action, step, amount] of [
+      ['pause', 'paused', undefined],
+      ['amount', 'amount-changed', 500],
+      ['resume', 'resumed', undefined],
+    ] as const) {
+      const input = { subscriptionId, action, ...(amount === undefined ? {} : { amount }) };
+      expect((await invoker.run(useCases.updateSubscription, admin, input)).changed).toBe(true);
+      expect((await invoker.run(useCases.updateSubscription, admin, input)).changed).toBe(false);
+      expect((await read(subscriptionId)).ledger.at(-1)).toMatchObject({
+        step,
+        cause: 'operator',
+        actor: admin.actor,
+      });
+    }
+    const notices = uow.store.outbox.filter((e) => e.type === GIVING_NOTICE);
+    expect(notices.map((e) => [e.props.notice, e.props.amount])).toEqual([
+      ['started', 1000],
+      ['paused', 1000],
+      ['amount-changed', 500],
+      ['resumed', 500],
+    ]);
+    await expectCode(
+      invoker.run(useCases.updateSubscription, admin, {
+        subscriptionId,
+        action: 'amount',
+        amount: 99,
+      }),
+      'invalid_input'
+    );
+
+    const link = () => invoker.run(useCases.requestSubscriptionLink, admin, { subscriptionId });
+    expect(await link()).toEqual({ queued: true });
+    expect(await link()).toEqual({ queued: false });
+    expect(uow.store.outbox.filter((e) => e.type === SELF_LINK_REQUESTED)).toMatchObject([
+      { actor: admin.actor, props: { supporterId: giver.id, locale: 'nl' } },
+    ]);
+  });
+
+  it('moves a failed attempt forward once and lets the charge runner use the next key', async () => {
+    const { active, admin, charge, due, invoker, provider, read, to, uow, supporter } = setup();
+    const giver = await supporter('operator-retry@example.org');
+    const { subscriptionId, subscription } = await active({ supporterId: giver.id });
+    const retry = () =>
+      invoker.run(useCases.updateSubscription, admin, { subscriptionId, action: 'retry' });
+    await expectCode(retry(), 'conflict');
+    to(subscription.paidThrough!);
+    provider.chargesAs = 'failed';
+    expect(await charge(subscriptionId)).toBe('charged');
+    expect(await due()).toEqual([]);
+    expect(await retry()).toMatchObject({
+      changed: true,
+      subscription: {
+        failedAttempts: 1,
+        paidThrough: subscription.paidThrough,
+        nextChargeAt: subscription.paidThrough,
+      },
+    });
+    expect(await retry()).toMatchObject({ changed: false });
+    expect((await read(subscriptionId)).ledger.at(-1)).toMatchObject({
+      step: 'retry-scheduled',
+      cause: 'operator',
+      actor: admin.actor,
+    });
+    expect(uow.store.outbox.filter((e) => e.props.notice === 'retry-scheduled')).toHaveLength(1);
+    expect(await due()).toEqual([subscriptionId]);
+    provider.chargesAs = 'open';
+    expect(await charge(subscriptionId)).toBe('charged');
+    await expectCode(retry(), 'conflict');
+    expect(await charge(subscriptionId)).toBe('in-flight');
+    const second = provider.charges.at(-1)!;
+    expect(provider.charges.map((c) => c.key.split(':').at(-1))).toEqual(['1', '2']);
+    provider.settle(`fake_${second.paymentId}`, 'paid');
+    await invoker.run(useCases.checkDonation, admin, {
+      paymentId: second.paymentId,
+      cause: 'webhook',
+    });
+    expect((await read(subscriptionId)).subscription).toMatchObject({
+      failedAttempts: 0,
+      periodsPaid: 2,
+    });
+  });
+
+  it('refuses other tenants, readers, memberships and stopped gifts and skips erased recipients', async () => {
+    const { active, as, admin, invoker, supporter, uow } = setup();
+    const giver = await supporter('operator-erased@example.org');
+    const { subscriptionId, subscription } = await active({ supporterId: giver.id });
+    const membership = exampleId(0x5);
+    await uow.run(admin, (ctx) =>
+      ctx.subscriptions.insert({
+        ...subscription,
+        id: membership,
+        kind: 'membership',
+      })
+    );
+    const update = (id: string, p = admin, amount?: number) =>
+      invoker.run(useCases.updateSubscription, p, {
+        subscriptionId: id,
+        ...(amount === undefined
+          ? { action: 'pause' as const }
+          : { action: 'amount' as const, amount }),
+      });
+    const link = (id: string, p = admin) =>
+      invoker.run(useCases.requestSubscriptionLink, p, { subscriptionId: id });
+    const reader = as(['donations:read']);
+    const other = as(['donations:write'], exampleId(0xbbbb));
+    await expectCode(update(subscriptionId, reader), 'forbidden');
+    await expectCode(link(subscriptionId, reader), 'forbidden');
+    await expectCode(update(subscriptionId, other), 'not_found');
+    await expectCode(link(subscriptionId, other), 'not_found');
+    await expectCode(update(membership), 'conflict');
+    await expectCode(update(membership, admin, 500), 'conflict');
+
+    await uow.run(admin, (ctx) => ctx.erasures.register(giver.id, giver.email));
+    expect((await update(subscriptionId)).changed).toBe(true);
+    expect(await link(subscriptionId)).toEqual({ queued: false });
+    await invoker.run(useCases.cancelSubscription, admin, { subscriptionId });
+    expect(
+      uow.store.outbox.filter((e) => e.type === GIVING_NOTICE).map((e) => e.props.notice)
+    ).toEqual(['started']);
+    await expectCode(update(subscriptionId), 'conflict');
+    await expectCode(link(subscriptionId), 'conflict');
   });
 });

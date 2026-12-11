@@ -48,6 +48,50 @@ export const giving = {
   'admin.giving.started': 'Started',
   'admin.giving.paidThrough': 'Paid through',
   'admin.giving.toSupporter': 'To the supporter',
+  'admin.giving.actions': 'On behalf of the giver',
+  'admin.giving.pause': 'Pause',
+  'admin.giving.pause.title': 'Pause this gift?',
+  'admin.giving.pause.body':
+    'Charges stop until the gift resumes. The giver will receive an email.',
+  'admin.giving.pause.done': 'The gift is paused.',
+  'admin.giving.resume': 'Resume',
+  'admin.giving.resume.title': 'Resume this gift?',
+  'admin.giving.resume.body': 'Charges will resume. The giver will receive an email.',
+  'admin.giving.resume.done': 'The gift has resumed.',
+  'admin.giving.amount': 'Change amount',
+  'admin.giving.amount.title': 'Change the amount?',
+  'admin.giving.amount.body':
+    'The new amount applies from the next charge. The giver will receive an email.',
+  'admin.giving.amount.done': 'The amount has changed.',
+  'admin.giving.amount.invalid':
+    'Enter an amount between 1 and 50,000, with at most two decimal places.',
+  'admin.giving.retry': 'Retry now',
+  'admin.giving.retry.title': 'Bring forward the next charge attempt?',
+  'admin.giving.retry.body':
+    'The usual collection process will make the next attempt as soon as possible. The giver will receive an email.',
+  'admin.giving.retry.done': 'The next attempt was brought forward.',
+  'admin.giving.link': 'Send the giver the My giving link',
+  'admin.giving.link.title': 'Send the My giving link?',
+  'admin.giving.link.body':
+    'The giver will receive an email with their private link. Mycel sends at most one requested link per address per day.',
+  'admin.giving.link.done': 'The link email has been queued.',
+  'admin.giving.link.skipped':
+    'No link email was queued. The giver may already have requested one today.',
+  'admin.giving.change.failed':
+    'The gift could not be changed. Check its current status and try again later if a charge is in progress.',
+  'admin.giving.change.same': 'The gift is already in the requested state.',
+  'admin.giving.stop.memberBody':
+    'The membership stops at the end of the paid period. The member keeps access until then and will receive an email.',
+  'admin.giving.stop.memberDone': 'The membership will stop at the end of the paid period.',
+  'admin.giving.attention': 'Payment history',
+  'admin.giving.attention.all': 'Any payment history',
+  'admin.giving.attention.failed': 'Failed charge',
+  'admin.giving.attention.ended': 'Stopped after failed charges in the last 30 days',
+  'admin.giving.attention.one': 'One recurring gift or membership needs attention',
+  'admin.giving.attention.count': '{count} recurring gifts and memberships need attention',
+  'admin.giving.dunning':
+    'Mycel retries {days} days after the original charge date. If all attempts fail, the recurring gift or membership stops.',
+  'admin.giving.step.retry-scheduled': 'Charge retry brought forward',
   'admin.giving.stop': 'Stop',
   'admin.giving.stop.title': 'Stop this gift?',
   'admin.giving.stop.body': 'Nothing will be charged after this. What has been paid stays paid.',
