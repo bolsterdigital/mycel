@@ -67,7 +67,7 @@ describe('native form authoring input', () => {
       }),
       form
     );
-    expect(value.fields[0]?.id).toBe(field.id ?? field.name);
+    expect(value.fields[0]?.id).toBe(field.id);
     expect(value.fields[0]?.name).toBe(field.name);
     expect(value.fields[0]?.type).toBe(field.type);
     expect(FormDefinition.safeParse(value).success).toBe(true);
