@@ -1344,6 +1344,10 @@ test('a replayed proof with a fresh token gets the thank-you page and no mail', 
   expect(await supporter(request, replay)).toBeNull();
 });
 
+const URL_ERROR =
+  'Vul een webadres in dat begint met https:// of http://, zoals https://voorbeeld.nl.';
+const SOURCE = 'https://example.org/bron?id=1';
+
 test('conditional fields validate natively and forged inactive consent creates no signup', async ({
   page,
   request,
@@ -1369,6 +1373,14 @@ test('conditional fields validate natively and forged inactive consent creates n
   await page.getByLabel('Alleen een bericht sturen, geen nieuwsbrief').check();
   await page.getByLabel('Onderwerp', { exact: true }).selectOption('question');
   const question = page.getByLabel('Je vraag', { exact: true });
+  const name = page.getByLabel('Naam', { exact: true });
+  const source = page.getByLabel('Link naar de bron', { exact: true });
+  // A URL field asks for a web address natively, but only the server judges it (MY-319 PR 2).
+  await expect(source).toHaveAttribute('type', 'url');
+  await expect(source).toHaveAttribute('inputmode', 'url');
+  await expect(source).toHaveAttribute('autocomplete', 'url');
+  await expect(source).toHaveAttribute('maxlength', '2000');
+  await expect(source).not.toHaveAttribute('pattern');
   const height = () => question.evaluate((node) => node.clientHeight);
   const emptyHeight = await height();
   await expect(question).toHaveCSS('field-sizing', 'content');
@@ -1384,15 +1396,28 @@ test('conditional fields validate natively and forged inactive consent creates n
     await expect(page.locator('[name=consent]')).toBeDisabled();
     await expect(page.locator('[name=consent]')).toBeHidden();
   } else {
-    // Without enhancement the server enforces the conditional requirement after the native post.
+    // Without enhancement the server enforces the conditional requirement after the native post,
+    // and refuses a web address the browser lets through (MY-319 PR 2), keeping what was typed.
     await expect(question).not.toHaveAttribute('required');
+    await name.fill('Ada');
+    await source.fill('javascript:alert(1)');
     await pastMinimumFillTime(page);
     await page.getByRole('button', { name: 'Aanmelden', exact: true }).click();
     await expect(page.locator('.error-summary')).toContainText('Dit veld is verplicht.');
+    await expect(page.locator('.error-summary')).toContainText(URL_ERROR);
     await expect(question).toHaveAttribute('aria-invalid', 'true');
-    await expect(page.locator('.field .error')).toHaveText('Dit veld is verplicht.');
+    await expect(page.locator('.field', { has: question }).locator('.error')).toHaveText(
+      'Dit veld is verplicht.'
+    );
+    await expect(source).toHaveAttribute('aria-invalid', 'true');
+    await expect(source).toHaveAccessibleDescription(URL_ERROR);
+    await expect(source).toHaveValue('javascript:alert(1)');
+    await expect(name).toHaveValue('Ada');
+    await expect(emailField).toHaveValue(email);
+    await expect(page.getByLabel('Onderwerp', { exact: true })).toHaveValue('question');
     await expectNoAxeViolations(page);
   }
+  await source.fill(SOURCE);
   await question.fill('Kan ik langskomen?');
   await page.getByLabel('Interesses', { exact: true }).selectOption(['local', 'events']);
   // A forged checkbox is present in the POST but inactive according to validated contact_only.
@@ -1415,9 +1440,14 @@ test('conditional fields validate natively and forged inactive consent creates n
   const stream = await (await download).createReadStream();
   const chunks: Buffer[] = [];
   for await (const chunk of stream!) chunks.push(Buffer.from(chunk));
-  expect(Buffer.concat(chunks).toString()).toContain('Kan ik langskomen?');
+  const csv = Buffer.concat(chunks).toString();
+  expect(csv).toContain('Kan ik langskomen?');
+  expect(csv).toContain(SOURCE);
   await page.locator('#submissions tbody a').click();
   await expect(page.getByText('Kan ik langskomen?', { exact: true })).toBeVisible();
+  // A visitor decided the address: the detail shows it as text, never as a link.
+  await expect(page.getByText(SOURCE, { exact: true })).toBeVisible();
+  await expect(page.locator('main a[href*="example.org/bron"]')).toHaveCount(0);
 });
 
 // How long a site keeps what visitors sent (docs/reference/jobs.md § Retention): a site

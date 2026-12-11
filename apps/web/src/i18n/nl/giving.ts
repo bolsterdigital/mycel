@@ -86,6 +86,7 @@ export const giving: Partial<Record<UiKey, string>> = {
   'admin.forms.option.textarea': 'Lange tekst',
   'admin.forms.option.email': 'E-mailadres',
   'admin.forms.option.phone': 'Telefoonnummer',
+  'admin.forms.option.url': 'Webadres (URL)',
   'admin.forms.option.number': 'Getal',
   'admin.forms.option.amount': 'Bedrag',
   'admin.forms.option.date': 'Datum',

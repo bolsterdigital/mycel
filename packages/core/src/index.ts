@@ -232,6 +232,7 @@ export type { FieldPredicate } from './forms/fields.js';
 export {
   predicateMatches,
   fieldPattern,
+  URL_MAX_LENGTH,
   CUSTOM_AMOUNT_CHOICE,
   customAmountName,
 } from './forms/fields.js';

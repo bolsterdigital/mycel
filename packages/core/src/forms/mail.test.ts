@@ -91,6 +91,18 @@ describe('form mail actions', () => {
     // A copied event with a fresh id cannot create a second intent for the pinned action.
     expect(await source({ ...original, id: OTHER })).toBeNull();
   });
+  // A visitor decides a URL field's value, so a notification carries it as text (MY-319 PR 2).
+  it('puts a web address in a notification as plain text, never as a link', async () => {
+    const settings = probeFormMail(FORM);
+    settings.templates[0]!.text.en = 'Source: {{field:source_url}}';
+    await configure(settings);
+    const typed = 'https://example.org/bron?a=1&b="<x>"';
+    await submit('url@example.org', { source_url: typed });
+    const mail = await formMailSource(deps())(events()[0]!);
+    expect(mail?.text).toBe(`Source: ${typed}`);
+    expect(mail?.html).toContain('https://example.org/bron?a=1&amp;b=&quot;&lt;x&gt;&quot;');
+    expect(mail?.html).not.toMatch(/<a\b|href=/i);
+  });
   it('previews the same predicates and explicitly names tenant/local/platform inheritance', async () => {
     const preview = await invoker.run(useCases.previewFormMail, admin, {
       formId: FORM,

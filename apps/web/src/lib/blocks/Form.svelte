@@ -269,18 +269,23 @@
               ? 'email'
               : field.type === 'phone'
                 ? 'tel'
-                : field.type === 'date'
-                  ? 'date'
-                  : field.type === 'number' || field.type === 'amount'
-                    ? 'number'
-                    : 'text'}
+                : field.type === 'url'
+                  ? 'url'
+                  : field.type === 'date'
+                    ? 'date'
+                    : field.type === 'number' || field.type === 'amount'
+                      ? 'number'
+                      : 'text'}
+            inputmode={field.type === 'url' ? 'url' : undefined}
             autocomplete={field.type === 'email'
               ? 'email'
               : field.type === 'phone'
                 ? 'tel'
-                : field.name === 'name'
-                  ? 'name'
-                  : 'off'}
+                : field.type === 'url'
+                  ? 'url'
+                  : field.name === 'name'
+                    ? 'name'
+                    : 'off'}
             required={field.required}
             min={field.min}
             max={field.max}

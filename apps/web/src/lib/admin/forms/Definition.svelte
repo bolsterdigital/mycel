@@ -99,7 +99,7 @@
     />
     <Field id="{key}-type" label={t('admin.forms.type')} {locale}
       >{#snippet control(a)}<select {...a} name="type"
-          >{#each ['text', 'textarea', 'email', 'phone', 'number', 'amount', 'date', 'choice', 'multiple-choice', 'checkbox', 'consent', 'hidden'] as type}<option
+          >{#each ['text', 'textarea', 'email', 'phone', 'url', 'number', 'amount', 'date', 'choice', 'multiple-choice', 'checkbox', 'consent', 'hidden'] as type}<option
               value={type}
               selected={type === field?.type}
               >{t(`admin.forms.option.${type}` as 'admin.forms.option.text')}</option

@@ -83,6 +83,7 @@ export const giving = {
   'admin.forms.option.textarea': 'Long text',
   'admin.forms.option.email': 'Email address',
   'admin.forms.option.phone': 'Phone number',
+  'admin.forms.option.url': 'Web address (URL)',
   'admin.forms.option.number': 'Number',
   'admin.forms.option.amount': 'Amount',
   'admin.forms.option.date': 'Date',

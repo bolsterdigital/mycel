@@ -7,15 +7,32 @@ import { EmailAddress } from '../util/email.js';
 
 const PHONE_PATTERN = /^\+?[\d\s().-]{3,40}$/;
 const NUMBER_PATTERN = /^[+-]?(?:\d+\.?\d*|\.\d+)$/;
+// A web address starts with its scheme, written out, and holds no space or control character.
+// Spelled without the `i` flag because the enhancement script compiles it flagless.
+const URL_PATTERN = /^[Hh][Tt][Tt][Pp][Ss]?:\/\/[^\s\u0000-\u001f\u007f]+$/;
+
+/** The longest web address a URL field accepts, in characters after trimming. */
+export const URL_MAX_LENGTH = 2000;
+
+/**
+ * Whether `text` is a web address a visitor may leave in a URL field: `http:` or `https:` with
+ * `//` written out, at most `URL_MAX_LENGTH` characters, and parseable. A visitor decides the
+ * value, so `javascript:`, `data:` and the like never pass, and nothing is normalised: the value
+ * is kept as typed. Rejected: adding `https://` to a bare host, which would store what nobody typed.
+ */
+const validUrl = (text: string): boolean =>
+  text.length <= URL_MAX_LENGTH && URL_PATTERN.test(text) && URL.canParse(text);
 
 export function fieldPattern(type: string): string | undefined {
   return type === 'email'
     ? z.regexes.email.source
     : type === 'phone'
       ? PHONE_PATTERN.source
-      : ['number', 'amount'].includes(type)
-        ? NUMBER_PATTERN.source
-        : undefined;
+      : type === 'url'
+        ? URL_PATTERN.source
+        : ['number', 'amount'].includes(type)
+          ? NUMBER_PATTERN.source
+          : undefined;
 }
 
 const FieldId = z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/);
@@ -95,6 +112,8 @@ const options = z
 const textLayout = z.enum(['compact', 'half']).optional();
 export const FormField = z.discriminatedUnion('type', [
   z.object({ ...common, type: z.literal('email'), layout: textLayout }),
+  // A web address (MY-319 PR 2), validated by `validUrl`; its length is fixed, not configurable.
+  z.object({ ...common, type: z.literal('url'), layout: textLayout }),
   z.object({
     ...common,
     type: z.enum(['text', 'phone']),
@@ -329,6 +348,9 @@ export function evaluateFields(fields: readonly FormField[], raw: Record<string,
     } else if (field.type === 'choice') {
       if (!field.options.some((o) => o.value === text)) error = 'forms.error.value';
       else value = text;
+    } else if (field.type === 'url') {
+      if (validUrl(text)) value = text;
+      else error = 'forms.error.url';
     } else {
       const max =
         'maxLength' in field
