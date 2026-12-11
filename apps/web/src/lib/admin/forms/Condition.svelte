@@ -2,7 +2,7 @@
 <script lang="ts">
   import { Field, Fieldset } from '../ui/index.js';
   import { ui } from '../../../i18n/index.js';
-  import type { FieldPredicate, FormField } from '@mycel/core';
+  import { pickAny, type FieldPredicate, type FormField } from '@mycel/core';
   let {
     prefix,
     label,
@@ -10,6 +10,7 @@
     fields,
     value,
     scope = 'condition',
+    fallback,
   }: {
     scope?: string;
     prefix: string;
@@ -17,8 +18,10 @@
     locale: string;
     fields: FormField[];
     value?: FieldPredicate;
+    fallback?: string;
   } = $props();
   const t = $derived(ui(locale));
+  const choices = $derived(fields.filter((field) => 'options' in field));
   const atoms = $derived(value ? ('conditions' in value ? value.conditions : [value]) : []);
 </script>
 
@@ -46,7 +49,8 @@
           {#snippet control(attrs)}<select {...attrs} name="{prefix}.{i}.field"
               ><option value=""></option>{#each fields as f}<option
                   value={f.id ?? f.name}
-                  selected={(f.id ?? f.name) === atom?.fieldId}>{f.name}</option
+                  selected={(f.id ?? f.name) === atom?.fieldId}
+                  >{fallback ? (pickAny(f.label, locale, fallback) ?? f.name) : f.name}</option
                 >{/each}</select
             >{/snippet}
         </Field>
@@ -69,6 +73,30 @@
                 >{/each}</select
             >{/snippet}</Field
         >
+        {#if fallback && choices.length}
+          <Field id="{scope}-{prefix}-{i}-choice" label={t('admin.forms.conditionOption')} {locale}>
+            {#snippet control(attrs)}
+              <select {...attrs} name="{prefix}.{i}.optionValue">
+                <option value="">{t('admin.forms.conditionOtherValue')}</option>
+                {#each choices as choice (choice.name)}
+                  {@const id = choice.id ?? choice.name}
+                  <optgroup label={pickAny(choice.label, locale, fallback!) ?? choice.name}>
+                    {#each choice.options as option (option.value)}
+                      <option
+                        value={JSON.stringify([id, option.value])}
+                        selected={atom?.fieldId === id &&
+                          'value' in atom &&
+                          atom.value === option.value}
+                      >
+                        {pickAny(option.label, locale, fallback!) ?? option.value}
+                      </option>
+                    {/each}
+                  </optgroup>
+                {/each}
+              </select>
+            {/snippet}
+          </Field>
+        {/if}
         <Field
           id="{scope}-{prefix}-{i}-value"
           name="{prefix}.{i}.value"

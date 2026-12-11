@@ -2,10 +2,11 @@
 <script lang="ts">
   import '#lib/admin/navigation/menu-list.css';
   import { pickAny, type FormDefinition, type FormField } from '@mycel/core';
-  import { Actions, Badge, Button, Checkbox, Choices, ConfirmAction, Field } from '../ui/index.js';
+  import { Actions, Badge, Button, ConfirmAction, Fieldset } from '../ui/index.js';
   import { ui } from '../../../i18n/index.js';
-  import Condition from './Condition.svelte';
-  import CopyFields from './CopyFields.svelte';
+  import FieldEditor from './FieldEditor.svelte';
+  import { fieldTypes } from './field-types.js';
+  import type { OptionRow } from './field-types.js';
   let {
     form,
     version,
@@ -13,6 +14,9 @@
     editable,
     fallback,
     selected,
+    newType,
+    locales,
+    draft,
   }: {
     form: FormDefinition;
     version: string;
@@ -20,8 +24,20 @@
     editable: boolean;
     fallback: string;
     selected: string | null;
+    newType: string | null;
+    locales: readonly string[];
+    draft?: { field: FormField; rows: OptionRow[]; version: string };
   } = $props();
   const t = $derived(ui(locale));
+  const available = $derived(
+    fieldTypes.filter(
+      (type) =>
+        type !== 'email' &&
+        !(type === 'consent' && form.fields.some((field) => field.type === 'consent')) &&
+        !(type === 'amount' && form.kind === 'donation')
+    )
+  );
+  const type = $derived(available.find((option) => option === newType));
 </script>
 
 <form id="field-list-steps" method="post" action="?/definition">
@@ -71,17 +87,57 @@
               />
             {/if}
           </Actions>
-          {#if selected === key}
-            <div id="edit-field">{@render edit(field, index)}</div>
-          {/if}
         {/if}
       </div>
+      {#if editable && selected === key}
+        <div id="edit-field" class="selected-editor">
+          <FieldEditor
+            {field}
+            {form}
+            {index}
+            {locale}
+            {fallback}
+            {locales}
+            {version}
+            {draft}
+            type={field.type}
+          />
+        </div>
+      {/if}
     </li>
   {/each}
 </ol>
-{#if editable}
-  <details>
-    <summary>{t('admin.forms.newField')}</summary>{@render edit(undefined, form.fields.length)}
+{#if editable && form.fields.length < 64}
+  <details open={!!type}>
+    <summary>{t('admin.forms.newField')}</summary>
+    {#if type}
+      <div id="edit-field">
+        <h3>{t(`admin.forms.option.${type}`)}</h3>
+        <FieldEditor
+          {form}
+          index={form.fields.length}
+          {locale}
+          {fallback}
+          {locales}
+          {version}
+          {draft}
+          {type}
+        />
+      </div>
+    {:else}
+      <Fieldset legend={t('admin.forms.chooseType')}>
+        <ul class="ui-menu-list">
+          {#each available as option (option)}
+            <li class="ui-menu-item">
+              <Button variant="link" href="?newField={option}#edit-field"
+                >{t(`admin.forms.option.${option}`)}</Button
+              >
+              <p>{t(`admin.forms.typeHelp.${option}`)}</p>
+            </li>
+          {/each}
+        </ul>
+      </Fieldset>
+    {/if}
   </details>
 {/if}
 
@@ -95,145 +151,8 @@
   >
 {/snippet}
 
-{#snippet edit(field: FormField | undefined, index: number)}
-  {@const key = field?.id ?? field?.name ?? 'new'}
-  <form
-    method="post"
-    action={field ? `?/definition&field=${key}#edit-field` : '?/definition'}
-    class="ui-fields"
-  >
-    <input type="hidden" name="version" value={version} /><input
-      type="hidden"
-      name="fieldId"
-      value={field ? key : ''}
-    />
-    <Field
-      id="{key}-id"
-      name="id"
-      label={t('admin.forms.id')}
-      {locale}
-      value={key === 'new' ? '' : key}
-      readonly={!!field}
-      required
-    />
-    <Field
-      id="{key}-name"
-      name="name"
-      label={t('admin.forms.name')}
-      {locale}
-      value={field?.name ?? ''}
-      required
-    />
-    <Field id="{key}-type" label={t('admin.forms.type')} {locale}
-      >{#snippet control(a)}<select {...a} name="type"
-          >{#each ['text', 'textarea', 'email', 'phone', 'url', 'number', 'amount', 'date', 'choice', 'multiple-choice', 'checkbox', 'consent', 'hidden'] as type}<option
-              value={type}
-              selected={type === field?.type}
-              >{t(`admin.forms.option.${type}` as 'admin.forms.option.text')}</option
-            >{/each}</select
-        >{/snippet}</Field
-    >
-    {#each ['min', 'max', 'maxLength'] as limit}
-      <Field
-        id="{key}-{limit}"
-        name={limit}
-        type="number"
-        label={t(`admin.forms.option.${limit}` as 'admin.forms.option.min')}
-        {locale}
-        value={field && limit in field
-          ? ((field[limit as keyof typeof field] as string) ?? '')
-          : ''}
-      />
-    {/each}
-    <Field
-      id="{key}-presets"
-      name="presets"
-      label={t('admin.forms.presets')}
-      hint={t('admin.forms.presets.hint')}
-      {locale}
-      value={field?.type === 'amount' && field.presets ? field.presets.join(', ') : ''}
-    />
-    <Checkbox
-      id="{key}-custom"
-      name="custom"
-      label={t('admin.forms.custom')}
-      checked={field?.type === 'amount' ? field.custom !== false : true}
-    />
-    <Choices
-      id="{key}-intervals"
-      name="intervals"
-      type="checkbox"
-      legend={t('admin.forms.intervals')}
-      hint={t('admin.forms.intervals.hint')}
-      {locale}
-      options={(['once', 'month', 'year'] as const).map((value) => ({
-        value,
-        label: t(`admin.forms.intervals.${value}`),
-      }))}
-      selected={field?.type === 'amount' && field.intervals ? field.intervals : ['once']}
-    />
-    <CopyFields
-      id="{key}-label"
-      prefix="label"
-      label={t('admin.forms.label')}
-      {locale}
-      value={field?.label}
-    />
-    <CopyFields
-      id="{key}-help"
-      prefix="help"
-      label={t('admin.forms.help')}
-      {locale}
-      value={field?.help}
-    />
-    <Checkbox
-      id="{key}-required"
-      name="required"
-      label={t('admin.forms.required')}
-      checked={field?.required}
-    />
-    <Field id="{key}-options" name="options" label={t('admin.forms.options')} {locale}
-      >{#snippet control(a)}<textarea {...a} name="options"
-          >{field && 'options' in field
-            ? field.options
-                .map((o) => `${o.value}|${o.label.nl ?? ''}|${o.label.en ?? ''}`)
-                .join('\n')
-            : ''}</textarea
-        >{/snippet}</Field
-    >
-    <Field
-      id="{key}-hidden"
-      name="hiddenValue"
-      label={t('admin.forms.hiddenValue')}
-      {locale}
-      value={field?.type === 'hidden' ? field.value : ''}
-    />
-    <Condition
-      scope={key}
-      prefix="active"
-      label={t('admin.forms.active')}
-      {locale}
-      fields={form.fields.slice(0, index)}
-      value={field?.activeWhen}
-    />
-    <Condition
-      scope={key}
-      prefix="requiredWhen"
-      label={t('admin.forms.requiredWhen')}
-      {locale}
-      fields={form.fields.slice(0, index)}
-      value={field?.requiredWhen}
-    />
-    <Field id="{key}-policy" label={t('admin.forms.inactivePolicy')} {locale}
-      >{#snippet control(a)}<select {...a} name="inactivePolicy"
-          ><option value="discard">{t('admin.forms.discard')}</option><option
-            value="reject"
-            selected={field?.inactivePolicy === 'reject'}>{t('admin.forms.reject')}</option
-          ></select
-        >{/snippet}</Field
-    >
-    <Actions>
-      <Button name="command" value="field" disabled={!editable}>{t('admin.forms.save')}</Button>
-    </Actions>
-  </form>
-{/snippet}
+<style>
+  .selected-editor {
+    margin-block-start: var(--space-2);
+  }
+</style>

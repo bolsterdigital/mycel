@@ -4,6 +4,7 @@
 // below was a spec of its own until TODO #50 and #171 folded the suite to its budget (testing.md §
 // End-to-end flows); each keeps its own fixtures alongside its flow.
 
+import { formAuthoring } from './lib/forms/admin';
 import { openPublication } from './lib/publication';
 import { connectionFixture } from './lib/connections/fixture';
 import { capabilitiesFor, UseCaseError, systemPrincipal, useCases } from '@mycel/core';
@@ -2165,18 +2166,7 @@ test.describe('content-list-bulk', () => {
   });
 });
 
-// Form self-service shares the access flow and runs in the native and enhanced projects.
-for (const locale of ['nl', 'en']) {
-  test.describe(`form admin ${locale}`, () => {
-    test.use({ locale });
-    test(`form self-service retains native saves and whole actions in ${locale}`, async ({
-      page,
-    }) => {
-      const { authorForm } = await import('./lib/forms/authoring');
-      await authorForm(page, locale);
-    });
-  });
-}
+formAuthoring();
 
 for (const locale of ['nl', 'en']) {
   test.describe(`Mailchimp self-service ${locale}`, () => {

@@ -1,0 +1,177 @@
+// An operator builds, places and publishes a contact form through native posts, then finds
+// a visitor's real submission through the administration UI.
+import { expect, test, type Page } from '@playwright/test';
+import { closeTenantWork, testTenant } from '@mycel/db/testing';
+import { systemPrincipal, useCases } from '@mycel/core';
+import { expectNoAxeViolations } from '../axe';
+import { editorReady, reloadsEditor } from '../editor';
+import { openPublication } from '../publication';
+import { pastMinimumFillTime } from '../form';
+import { asOwner, withInvoker } from '../invoker';
+import { layoutGate, NARROW, setTextSize } from '../layout';
+import { forwarded, login } from '../login';
+
+export async function buildAndSubmit(page: Page, locale: string) {
+  const slug = `form-builder-${crypto.randomUUID().slice(0, 12)}`;
+  const email = `${slug}@probe.test`;
+  const tenant = await asOwner((db) =>
+    testTenant(db, slug, {
+      locales: ['nl', 'en'],
+      platformDomain: process.env['PLATFORM_DOMAIN']!,
+    })
+  );
+  const principal = systemPrincipal(tenant.id, 'form-builder-e2e');
+  await withInvoker((invoker) =>
+    invoker.run(useCases.inviteMember, principal, { email, capabilities: ['tenant:admin'] })
+  );
+
+  const inventory = `/admin/${slug}/forms`;
+  await login(page, inventory, email, { 'accept-language': locale });
+  const create = page.locator('form[action="?/create"]');
+  await create.locator('[name="name"]').fill('Contact');
+  await create.locator('select').selectOption('contact');
+  await create.locator('button').click();
+  await expect(page).toHaveURL(/\/forms\/[a-f0-9-]+$/);
+  const adminPath = new URL(page.url()).pathname;
+  const formId = adminPath.split('/').pop()!;
+  const editor = page.locator('#edit-field');
+  const label = async (nl: string, en: string) => {
+    await editor.locator('[name="label.nl"]').fill(nl);
+    await editor.locator('[name="label.en"]').fill(en);
+  };
+  const save = async () => {
+    await editor.locator('button[name="command"][value="field"]:visible').click();
+    await expect(page.locator('[role="alert"]')).toHaveCount(0);
+    await page.goto(adminPath);
+  };
+
+  await selectType(page, locale, 'text');
+  await expect(editor.locator('[name="name"], [name="id"], [name="min"]')).toHaveCount(0);
+  await label('Naam', 'Name');
+  await editor.locator('[name="maxLength"]').fill('80');
+  await save();
+
+  await selectType(page, locale, 'choice');
+  await label('Onderwerp', 'Subject');
+  const onChoice = editor.locator('[name="optionStep"][value="add"]');
+  for (const [index, [nl, en]] of [
+    ['Vraag', 'Question'],
+    ['Waarneming', 'Sighting'],
+    ['Anders', 'Other'],
+  ].entries()) {
+    if (index) {
+      await onChoice.click();
+      await expect(editor.locator('[name="label.en"]')).toHaveValue('Subject');
+    }
+    await editor.locator(`[name="option.${index}.nl"]`).fill(nl!);
+    await editor.locator(`[name="option.${index}.en"]`).fill(en!);
+  }
+  await editor.locator('[name="optionStep"][value="up:2"]').click();
+  await expect(editor.locator('[name="option.1.en"]')).toHaveValue('Other');
+  await page.setViewportSize(NARROW);
+  await setTextSize(page, '200%');
+  await layoutGate(page, 'form option actions at 320px / 200%', '#form-fields');
+  for (const control of await editor.locator('button[name="optionStep"]').all()) {
+    const box = await control.boundingBox();
+    expect(box?.width).toBeGreaterThanOrEqual(44);
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+    expect(await control.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  }
+  await expectNoAxeViolations(page);
+  await editor
+    .locator('ol > li')
+    .nth(1)
+    .screenshot({
+      path: test.info().outputPath(`form-choice-${locale}-320-200.png`),
+    });
+  await save();
+  await page.locator('a[href="?field=onderwerp#edit-field"]').click();
+  await setTextSize(page, '200%');
+  await layoutGate(page, 'saved choice field at 320px / 200%', '#form-fields');
+  await expectNoAxeViolations(page);
+  await page.goto(adminPath);
+
+  await selectType(page, locale, 'textarea');
+  await label('Wat zag je?', 'What did you see?');
+  await editor.getByText(locale === 'nl' ? 'Voorwaarden' : 'Conditions', { exact: true }).click();
+  const active = editor
+    .locator('fieldset')
+    .filter({ has: page.locator('[name="active.mode"]') })
+    .first();
+  await active.locator('[name="active.mode"]').selectOption('atom');
+  await active.locator('details > summary').click();
+  await active
+    .locator('[name="active.0.field"]')
+    .selectOption({ label: locale === 'nl' ? 'Onderwerp' : 'Subject' });
+  await active
+    .locator('[name="active.0.optionValue"]')
+    .selectOption({ label: locale === 'nl' ? 'Waarneming' : 'Sighting' });
+  await save();
+
+  await page.locator('[name="previewLocale"]').selectOption(locale);
+  await page.locator('form:has([name="previewLocale"]) button').click();
+  const rendered = page.locator('.builder-preview .signup');
+  await expect(rendered.locator('textarea[name="wat_zag_je"]')).toBeDisabled();
+  await expect(rendered.locator('button[type="submit"]')).toBeDisabled();
+  await expect(rendered.locator('select[name="onderwerp"] option')).toHaveText(
+    locale === 'nl' ? ['', 'Vraag', 'Anders', 'Waarneming'] : ['', 'Question', 'Other', 'Sighting']
+  );
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await setTextSize(page, '100%');
+    await page.locator('#form-fields').screenshot({
+      path: test.info().outputPath(`builder-preview-${locale}-${width}.png`),
+    });
+  }
+
+  await publishFormPage(page, slug, formId, locale);
+  const visitor = await page.context().newPage();
+  await visitor.setExtraHTTPHeaders(forwarded());
+  await visitor.goto(`/${slug}/contact`);
+  const publicForm = visitor.locator('main .signup');
+  await publicForm.locator('[name="email"]').fill('visitor@example.org');
+  await publicForm.getByLabel('Naam').fill('Ada');
+  await publicForm.getByLabel('Onderwerp').selectOption({ label: 'Waarneming' });
+  await publicForm.getByLabel('Wat zag je?').fill('Een otter in de stad');
+  await pastMinimumFillTime(visitor);
+  await publicForm.locator('button[type="submit"]').click();
+  await expect(visitor).toHaveURL(/\/thanks(?:\?|$)/);
+  await visitor.close();
+
+  await page.goto(`${adminPath}/submissions`);
+  await page.locator('#submissions tbody a').first().click();
+  await expect(page.locator('main')).toContainText('Een otter in de stad');
+  await asOwner((db) => closeTenantWork(db, [tenant.id]));
+}
+
+async function selectType(page: Page, locale: string, type: string) {
+  await page.getByText(locale === 'nl' ? 'Veld toevoegen' : 'Add field', { exact: true }).click();
+  await page.locator(`a[href="?newField=${type}#edit-field"]`).click();
+}
+
+async function publishFormPage(page: Page, site: string, formId: string, locale: string) {
+  const nl = locale === 'nl';
+  await page.goto(`/admin/${site}/content/new?type=page`);
+  await page.locator('[name="title.nl"]').fill('Contact');
+  await page.locator('[name="slug"]').fill('contact');
+  await page.getByRole('button', { name: nl ? 'Concept maken' : 'Create draft' }).click();
+  await expect(page).toHaveURL(new RegExp(`/admin/${site}/content/[a-f0-9-]+$`));
+  await editorReady(page);
+  await page.locator('[data-block-picker] button[data-block-type="form"]').last().click();
+  const fresh = page.locator('#block-new');
+  await fresh
+    .getByRole('combobox', { name: nl ? 'Formulier' : 'Form', exact: true })
+    .selectOption(formId);
+  await reloadsEditor(page, () =>
+    fresh.getByRole('button', { name: nl ? 'Toevoegen en opslaan' : 'Add and save' }).click()
+  );
+  await expect(fresh).toHaveCount(0);
+  await openPublication(page);
+  await page
+    .locator('#publication-nl')
+    .getByRole('button', {
+      name: nl ? 'Publiceren' : 'Publish',
+      exact: true,
+    })
+    .click();
+}

@@ -39,17 +39,12 @@ export async function authorForm(page: Page, locale: string) {
     locale === 'nl' ? 'Contact met ons' : 'Contact our team'
   );
   await page.locator(`a[href="/admin/${slug}/forms/${formId}"]`).click();
-  const field = page
-    .locator('details')
-    .filter({ has: page.locator('input[name="fieldId"][value=""]') })
-    .first();
-  await field.locator('summary').first().click();
-  await field.locator('[name="id"]').fill('topic');
-  await field.locator('[name="name"]').fill('topic');
-  await field.locator('[name="type"]').selectOption('text');
+  await page.getByText(locale === 'nl' ? 'Veld toevoegen' : 'Add field', { exact: true }).click();
+  await page.locator('a[href="?newField=text#edit-field"]').click();
+  const field = page.locator('#edit-field');
   await field.locator('[name="label.nl"]').fill('Onderwerp');
   await field.locator('[name="label.en"]').fill('Topic');
-  await field.locator('[name="command"][value="field"]').click();
+  await field.locator('button[name="command"][value="field"]:visible').click();
   await exerciseFieldRows(page, locale);
   const mail = page
     .locator('form[action="?/mail"]')
@@ -67,7 +62,7 @@ export async function authorForm(page: Page, locale: string) {
   await configureMessages(page);
   const preview = page.locator('form[action="?/preview"]');
   await preview.locator('[name="sample.email"]').fill('synthetic@example.org');
-  await preview.locator('[name="sample.topic"]').fill('question');
+  await preview.locator('[name="sample.onderwerp"]').fill('question');
   await preview.locator('[name="sample.consent"]').check();
   await preview.locator('button').click();
   await expect(page.locator('main')).toContainText('Alpha');
@@ -81,7 +76,7 @@ export async function authorForm(page: Page, locale: string) {
       await c.submissions.insert({
         id: submissionId,
         formId,
-        values: { email: 'synthetic@example.org', consent: true, topic: 'question' },
+        values: { email: 'synthetic@example.org', consent: true, onderwerp: 'question' },
         locale: 'en',
         pageUrl: null,
         ipHash: null,
@@ -197,9 +192,9 @@ async function exerciseFieldRows(page: Page, locale: string) {
     .first();
   await original.getByRole('link', { name: edit }).click();
   await expect(page.locator('#edit-field [name="label.en"]')).toHaveValue('Topic');
-  await original.locator('[name="step"][value="duplicate:topic"]').click();
+  await original.locator('[name="step"][value="duplicate:onderwerp"]').click();
   const duplicate = section.locator('li').filter({
-    has: page.locator('[name="step"][value="up:topic_2"]'),
+    has: page.locator('[name="step"][value="up:onderwerp_2"]'),
   });
   await expect(duplicate).toHaveCount(1);
 
@@ -217,9 +212,9 @@ async function exerciseFieldRows(page: Page, locale: string) {
   await expectNoAxeViolations(page);
   await section.screenshot({ path: test.info().outputPath('form-field-actions-320-200.png') });
 
-  await duplicate.locator('[name="step"][value="up:topic_2"]').click();
+  await duplicate.locator('[name="step"][value="up:onderwerp_2"]').click();
   await expect(section.locator('li').nth(2)).toContainText(locale === 'nl' ? 'Onderwerp' : 'Topic');
-  await expect(section.locator('li').nth(2).locator('[value="down:topic_2"]')).toBeVisible();
+  await expect(section.locator('li').nth(2).locator('[value="down:onderwerp_2"]')).toBeVisible();
   await confirm.locator('summary').click();
   await confirm.locator('button').click();
   await expect(duplicate).toHaveCount(0);
@@ -255,7 +250,7 @@ async function configureMessages(page: Page) {
     await template.locator('[name="id"]').fill(id!);
     for (const lang of ['nl', 'en']) {
       await template.locator(`[name="subject.${lang}"]`).fill(subject!);
-      await template.locator(`[name="text.${lang}"]`).fill('Hello {{field:topic}}');
+      await template.locator(`[name="text.${lang}"]`).fill('Hello {{field:onderwerp}}');
     }
     await template.locator('button').click();
     const action = page
@@ -269,7 +264,7 @@ async function configureMessages(page: Page) {
     await action.locator('[name="templateId"]').selectOption(id!);
     await action.locator('[name="when.mode"]').selectOption('atom');
     await action.locator('fieldset details > summary').click();
-    await action.locator('[name="when.0.field"]').selectOption('topic');
+    await action.locator('[name="when.0.field"]').selectOption('onderwerp');
     await action.locator('[name="when.0.value"]').fill(topic!);
     await action.locator('button[value="action"]').click();
     await expect(page.locator('[role="alert"]')).toHaveCount(0);

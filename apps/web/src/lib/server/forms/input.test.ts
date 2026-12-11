@@ -61,15 +61,58 @@ describe('native form authoring input', () => {
         fieldId: field.id ?? field.name,
         id: 'forged',
         name: 'new_email',
-        type: 'email',
+        type: 'text',
         required: 'on',
         'label.en': 'Address',
       }),
       form
     );
-    expect(value.fields[0]?.id).toBe(field.id ?? field.name);
-    expect(value.fields[0]?.name).toBe('new_email');
+    expect(value.fields[0]?.id).toBe(field.id);
+    expect(value.fields[0]?.name).toBe(field.name);
+    expect(value.fields[0]?.type).toBe(field.type);
     expect(FormDefinition.safeParse(value).success).toBe(true);
+  });
+  it('generates identities and preserves option values when relabelling or reordering', () => {
+    const form = conditionalProbeForm('01900000-0000-7000-8000-00000000f000');
+    const submission = data({
+      command: 'field',
+      type: 'choice',
+      'label.fr': 'Équipe',
+      'label.en': 'Team',
+      'option.0.fr': 'Équipe A',
+      'option.1.fr': 'Équipe A',
+    });
+    submission.append('origin', '');
+    submission.append('origin', '');
+    const added = updateDefinition(submission, form, 'fr');
+    const first = added.fields.at(-1)!;
+    expect(first).toMatchObject({
+      name: 'equipe',
+      id: 'equipe',
+      options: [{ value: 'equipe-a' }, { value: 'equipe-a-2' }],
+    });
+    const edit = data({
+      command: 'field',
+      type: 'amount',
+      fieldId: 'equipe',
+      'label.fr': 'Lieu',
+      'option.0.fr': 'Deuxième',
+      'option.1.fr': 'Première',
+    });
+    edit.append('origin', '1');
+    edit.append('origin', '0');
+    expect(updateDefinition(edit, added, 'fr').fields.at(-1)).toMatchObject({
+      name: 'equipe',
+      id: 'equipe',
+      type: 'choice',
+      label: { fr: 'Lieu', en: 'Team' },
+      options: [
+        { value: 'equipe-a-2', label: { fr: 'Deuxième' } },
+        { value: 'equipe-a', label: { fr: 'Première' } },
+      ],
+    });
+    edit.append('origin', '1');
+    expect(() => updateDefinition(edit, added, 'fr')).toThrow();
   });
   it('edits definition names without losing unoffered locales or configuration', () => {
     const form = {

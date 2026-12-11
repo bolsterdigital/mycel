@@ -194,9 +194,9 @@ export interface RenderForm {
    * `membership-interval`; null when the tier sells nothing now, absent on every other form.
    */
   membership?: { legend: string; options: { value: string; label: string }[] } | null;
-  startedToken: string;
+  startedToken?: string;
   /** The ALTCHA challenge the form script solves (`forms/proof.ts`); fresh per render. */
-  proof: ProofChallenge;
+  proof?: ProofChallenge;
   submitLabel: string;
   /** Shown on the page's thank-you page after a successful post. */
   thankYou: string;

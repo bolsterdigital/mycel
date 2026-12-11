@@ -31,8 +31,6 @@ import type { ImagePlacement } from '@mycel/core';
 import { personPath } from '../public/person-path.js';
 import {
   wallClock,
-  fieldPattern,
-  URL_MAX_LENGTH,
   type FormDefinition,
   type PublicPersonCard,
   resolvePeopleGrid,
@@ -57,7 +55,6 @@ import {
   allBlocks,
   contentPath,
   pick,
-  translate,
   publicItemPath,
   socialConversationLinks,
   chartSpec,
@@ -68,7 +65,7 @@ import {
 import { checkChart } from '@mycel/chart/check';
 import { chartLanguage } from './chart-tokens.js';
 import { ui } from '../../i18n/index.js';
-import { amountChoices, membershipChoices } from './amount-field.js';
+import { toRenderForm } from './render-form.js';
 import { blockCopy, renderLicence } from './copy.js';
 import { referencesOf } from './references.js';
 import { headingsAboveFloats } from './float-order.js';
@@ -906,58 +903,6 @@ export async function resolveDocument(
     links,
     copy: blockCopy(locale),
     ...(options.placeholder ? { placeholder: options.placeholder } : {}),
-  };
-}
-
-function toRenderForm(
-  found: {
-    form: FormDefinition;
-    startedToken: string;
-    proof: ProofChallenge;
-    version?: string;
-    membership?: Parameters<typeof membershipChoices>[0];
-  } | null,
-  locale: string,
-  fallback: string
-): RenderForm | null {
-  if (!found) return null;
-  const { form, startedToken, proof } = found;
-  // Form copy has its own locales and falls back to the tenant default, as the probe did; the
-  // page content around it needs no fallback, it is already one locale.
-  const text = (value: Partial<Record<string, string>>) => pick(value, locale, fallback) ?? '';
-  return {
-    formId: form.id,
-    version: found.version,
-    ...membershipChoices(found.membership, locale, fallback),
-    conditionalHelp: form.fields.some((f) => f.activeWhen || f.requiredWhen)
-      ? translate(locale, 'forms.conditional.help')
-      : undefined,
-    startedToken,
-    proof,
-    submitLabel: text(form.submitLabel),
-    thankYou: text(form.thankYou),
-    fields: form.fields.map((f) => ({
-      id: f.id ?? f.name,
-      pattern: fieldPattern(f.type),
-      baseRequired: f.required,
-      activeWhen: f.activeWhen,
-      requiredWhen: f.requiredWhen,
-      name: f.name,
-      type: f.type,
-      ...('layout' in f ? { layout: f.layout } : {}),
-      label: text(f.label),
-      required: f.required && !f.activeWhen,
-      conditional: !!(f.activeWhen || f.requiredWhen),
-      help: f.help ? text(f.help) : undefined,
-      ...('options' in f
-        ? { options: f.options.map((o) => ({ value: o.value, label: text(o.label) })) }
-        : {}),
-      ...('value' in f ? { value: f.value } : {}),
-      ...(f.type === 'number' || f.type === 'amount' ? { min: f.min, max: f.max } : {}),
-      ...('maxLength' in f ? { maxLength: f.maxLength } : {}),
-      ...(f.type === 'url' ? { maxLength: URL_MAX_LENGTH } : {}),
-      ...amountChoices(f, locale),
-    })),
   };
 }
 
