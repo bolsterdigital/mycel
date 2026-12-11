@@ -135,6 +135,7 @@ export const giving = {
   'admin.forms.options': 'Options',
   'admin.forms.optionValues': 'Stored option values',
   'admin.forms.optionLabel': 'Option label',
+  'admin.forms.removeOption': 'Remove option',
   'admin.forms.addOption': 'Add option',
   'admin.forms.layout': 'Width',
   'admin.forms.layout.full': 'Full width',

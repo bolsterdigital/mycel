@@ -87,23 +87,23 @@
               />
             {/if}
           </Actions>
-          {#if selected === key}
-            <div id="edit-field">
-              <FieldEditor
-                {field}
-                {form}
-                {index}
-                {locale}
-                {fallback}
-                {locales}
-                {version}
-                {draft}
-                type={field.type}
-              />
-            </div>
-          {/if}
         {/if}
       </div>
+      {#if editable && selected === key}
+        <div id="edit-field" class="selected-editor">
+          <FieldEditor
+            {field}
+            {form}
+            {index}
+            {locale}
+            {fallback}
+            {locales}
+            {version}
+            {draft}
+            type={field.type}
+          />
+        </div>
+      {/if}
     </li>
   {/each}
 </ol>
@@ -150,3 +150,9 @@
     aria-label="{t(`admin.forms.${command}`)}: {label}">{t(`admin.forms.${command}`)}</Button
   >
 {/snippet}
+
+<style>
+  .selected-editor {
+    margin-block-start: var(--space-2);
+  }
+</style>

@@ -55,13 +55,15 @@
 </Fieldset>
 
 {#snippet step(command: 'up' | 'down' | 'remove', index: number)}
+  {@const label =
+    command === 'remove' ? t('admin.forms.removeOption') : t(`admin.forms.${command}`)}
   <Button
     variant="secondary"
     name="optionStep"
     value="{command}:{index}"
     formaction={optionAction}
     formnovalidate
-    aria-label="{t(`admin.forms.${command}`)}: {t('admin.forms.optionLabel')} {index + 1}"
+    aria-label="{label}: {t('admin.forms.optionLabel')} {index + 1}"
     >{t(`admin.forms.${command}`)}</Button
   >
 {/snippet}

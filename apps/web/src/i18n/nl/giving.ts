@@ -138,6 +138,7 @@ export const giving: Partial<Record<UiKey, string>> = {
   'admin.forms.options': 'Opties',
   'admin.forms.optionValues': 'Opgeslagen optiewaarden',
   'admin.forms.optionLabel': 'Optielabel',
+  'admin.forms.removeOption': 'Wis optie',
   'admin.forms.addOption': 'Optie toevoegen',
   'admin.forms.layout': 'Breedte',
   'admin.forms.layout.full': 'Volledige breedte',
