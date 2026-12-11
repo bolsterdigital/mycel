@@ -25,7 +25,7 @@
   <title>{t('admin.sites.title')} · {t('admin.title')}</title>
 </svelte:head>
 
-<Header locale={data.locale} email={data.email} />
+<Header locale={data.locale} email={data.email} name={data.name} hasPicture={data.hasPicture} />
 <main class="page admin">
   <PageHeader title={t('admin.sites.title')} locale={data.locale} />
   {#if data.searchable}

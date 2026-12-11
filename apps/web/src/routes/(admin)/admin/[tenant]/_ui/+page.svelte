@@ -39,6 +39,7 @@
     Icon,
     KeyReveal,
     MetaList,
+    OperatorAvatar,
     NavGroup,
     Notice,
     PageHeader,
@@ -138,6 +139,11 @@
         <li><a href="{here}/{pattern}">{t(`admin.ui.pattern.${pattern}`)}</a></li>
       {/each}
     </ul>
+  </section>
+
+  <section aria-labelledby="ui-account">
+    <h2 id="ui-account">{t('admin.shell.account')}</h2>
+    <p><OperatorAvatar name="Sam Dixon" email="sam@example.test" /> Sam Dixon</p>
   </section>
 
   <section aria-labelledby="ui-buttons">

@@ -228,6 +228,7 @@ export const admin = {
   'admin.profile.account': 'Your account',
   'admin.profile.name': 'Name',
   'admin.profile.email': 'E-mail address',
+  'admin.profile.dreamkit': 'Edit Dreamkit profile',
   'admin.profile.idp': 'Change these at your identity provider.',
   'admin.profile.noName': 'not set',
   'admin.nav.profile': 'Profile',

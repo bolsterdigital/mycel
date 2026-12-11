@@ -233,6 +233,7 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.profile.account': 'Je account',
   'admin.profile.name': 'Naam',
   'admin.profile.email': 'E-mailadres',
+  'admin.profile.dreamkit': 'Dreamkit-profiel wijzigen',
   'admin.profile.idp': 'Deze wijzig je bij je identiteitsprovider.',
   'admin.profile.noName': 'niet ingesteld',
   'admin.nav.profile': 'Profiel',

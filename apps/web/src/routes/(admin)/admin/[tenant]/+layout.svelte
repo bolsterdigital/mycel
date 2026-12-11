@@ -31,7 +31,14 @@
 <script lang="ts">
   import AdminScript from '#lib/admin/trusted/AdminScript.svelte';
   import { page } from '$app/state';
-  import { Icon, IconSprite, LocaleSwitch, NavGroup, type IconName } from '#lib/admin/ui/index.js';
+  import {
+    Icon,
+    IconSprite,
+    LocaleSwitch,
+    NavGroup,
+    OperatorAvatar,
+    type IconName,
+  } from '#lib/admin/ui/index.js';
   import { navEntries } from '#lib/admin/nav.js';
   import { MANAGE_SOURCES } from '#lib/admin/attention/words.js';
   import '#lib/admin/attention/attention.css';
@@ -191,12 +198,13 @@
       {/if}
       <details class="admin-account" open={within('profiel')}>
         <summary data-nav-expand
-          ><Icon name="circle-user" /><span>{t('admin.shell.account')}</span><Icon
+          ><OperatorAvatar {...data.account} /><span>{t('admin.shell.account')}</span><Icon
             name="chevron-down"
           /></summary
         >
         <div class="admin-account-actions">
-          <p>{data.email}</p>
+          {#if data.account.name}<p><bdi>{data.account.name}</bdi></p>{/if}
+          <p>{data.account.email}</p>
           <a href="{base}/profiel" aria-current={within('profiel') ? 'page' : undefined}
             ><Icon name="circle-user" /><span>{t('admin.nav.profile')}</span></a
           >

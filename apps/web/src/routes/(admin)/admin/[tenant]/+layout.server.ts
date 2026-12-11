@@ -34,7 +34,11 @@ export const load: LayoutServerLoad = async ({ locals, url, params, cookies }) =
       defaultLocale: tenant.defaultLocale,
     },
     capabilities: heldCapabilities(principal.capabilities),
-    email: session.email,
+    account: {
+      email: session.email,
+      name: session.name,
+      hasPicture: !!session.profile?.picture,
+    },
     timeZone: (await adminTimeZone(locals)).zone,
     dateFormat: (locals.preferences ?? DEFAULT_OPERATOR_PREFERENCES).dateFormat,
     contentLocale: contentLocale(cookies, tenant),

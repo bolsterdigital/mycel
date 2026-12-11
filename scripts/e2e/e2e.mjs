@@ -27,6 +27,7 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ROOT, loadDotEnv } from '../lib/repo.mjs';
+import { mockOidcTls } from './mock-oidc-tls.mjs';
 import { blockExamples, everyBlockType, missingBlockTypes } from './e2e-block-examples.mjs';
 import {
   landingPage,
@@ -82,7 +83,7 @@ const OIDC_PORT = process.env.E2E_OIDC_PORT ?? '8798';
 const MAILCHIMP_PORT = process.env.E2E_MAILCHIMP_PORT ?? '8795';
 const PLAUSIBLE_PORT = process.env.E2E_PLAUSIBLE_PORT ?? '8794';
 const WORKER_PORT = process.env.E2E_WORKER_PORT ?? '8796';
-const ISSUER = `http://127.0.0.1:${OIDC_PORT}`;
+const ISSUER = `https://127.0.0.1:${OIDC_PORT}`;
 for (const [name, port] of [
   ['web server', '4173'],
   ['API process', API_PORT],
@@ -153,10 +154,10 @@ run('npm', ['run', '-s', 'migrate', '-w', '@mycel/db']);
   const devOperator = process.env.MYCEL_SEED_OPERATOR_EMAIL ?? 'admin@probe.test';
   const { rows } = await runLock.query(
     `select id, issuer, subject, email from operators o
-     where subject like 'mock-%' and issuer ~ '^http://127\\.0\\.0\\.1:[0-9]+$'
+     where subject like 'mock-%' and issuer ~ '^https?://127\\.0\\.0\\.1:[0-9]+$'
        and email like '%@probe.test' and email <> $1
        and exists (select 1 from operators x where x.subject = o.subject
-                   and x.issuer ~ '^http://127\\.0\\.0\\.1:[0-9]+$' and x.issuer <> $2)
+                   and x.issuer ~ '^https?://127\\.0\\.0\\.1:[0-9]+$' and x.issuer <> $2)
      order by subject, (issuer = $2) desc, last_login_at desc nulls last`,
     [devOperator, ISSUER]
   );
@@ -861,8 +862,10 @@ const WEB_ORIGIN = quality ? 'https://localhost:4443' : 'http://127.0.0.1:4173';
 const spool = mkdtempSync(join(tmpdir(), 'mycel-e2e-mail-'));
 // The fake payment provider keeps its payments here; web and API share it, like the spool.
 const payments = mkdtempSync(join(tmpdir(), 'mycel-e2e-payments-'));
+const oidcTls = mockOidcTls();
 const env = {
   ...process.env,
+  ...oidcTls,
   PUBLIC_BASE_URL: WEB_ORIGIN,
   PLATFORM_DOMAIN: 'localhost',
   SITE_URL_MODE: 'hostnames',
@@ -877,7 +880,7 @@ const env = {
   ANALYTICS_PROVIDER: 'plausible',
   PLAUSIBLE_FIXTURE_ORIGIN: `http://127.0.0.1:${PLAUSIBLE_PORT}`,
   MYCEL_API_KEY: apiKey,
-  OIDC_ISSUER: `http://127.0.0.1:${OIDC_PORT}`,
+  OIDC_ISSUER: ISSUER,
   OIDC_CLIENT_ID: 'mycel-e2e',
   E2E_API_URL: `http://127.0.0.1:${API_PORT}`,
   PUBLIC_API_URL: `http://127.0.0.1:${API_PORT}`,
