@@ -165,6 +165,7 @@ export const giving = {
   'admin.forms.subject': 'Subject',
   'admin.forms.text': 'Message',
   'admin.forms.enabled': 'Enabled',
+  'admin.forms.messagesAndConfirmation': 'Notifications and confirmation',
   'admin.forms.notifications': 'Notifications and receipt',
   'admin.forms.newAction': 'Add message',
   'admin.forms.notification': 'Team notification',

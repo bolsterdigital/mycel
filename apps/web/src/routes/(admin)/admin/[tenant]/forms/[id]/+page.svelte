@@ -60,7 +60,7 @@
     items={[
       { href: '#form-fields', label: t('admin.forms.fields') },
       ...(data.mail
-        ? [{ href: '#form-notifications', label: t('admin.forms.notifications') }]
+        ? [{ href: '#form-notifications', label: t('admin.forms.messagesAndConfirmation') }]
         : []),
       { href: '#form-settings', label: t('admin.forms.settings') },
     ]}
@@ -76,7 +76,11 @@
     />
   </Section>
   {#if data.mail}
-    <Section id="form-notifications" title={t('admin.forms.notifications')} locale={data.locale}>
+    <Section
+      id="form-notifications"
+      title={t('admin.forms.messagesAndConfirmation')}
+      locale={data.locale}
+    >
       <Mail
         form={definition}
         state={data.mail}

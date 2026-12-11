@@ -168,6 +168,7 @@ export const giving: Partial<Record<UiKey, string>> = {
   'admin.forms.subject': 'Onderwerp',
   'admin.forms.text': 'Bericht',
   'admin.forms.enabled': 'Ingeschakeld',
+  'admin.forms.messagesAndConfirmation': 'Meldingen en bevestiging',
   'admin.forms.notifications': 'Meldingen en ontvangstbewijs',
   'admin.forms.newAction': 'Melding toevoegen',
   'admin.forms.notification': 'Teammelding',
