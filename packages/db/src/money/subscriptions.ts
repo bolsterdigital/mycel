@@ -121,12 +121,18 @@ export function subscriptionRepository(
         .where('id', '=', s.id)
         .execute();
     },
-    async list({ status, kind, supporterId, tierId }, offset, limit) {
+    async list({ status, kind, supporterId, tierId, failed, endedSince }, offset, limit) {
       let q = rows();
       if (status) q = q.where('status', '=', status);
       if (kind) q = q.where('kind', '=', kind);
       if (supporterId) q = q.where('supporter_id', '=', supporterId);
       if (tierId) q = q.where('tier_id', '=', tierId);
+      if (failed) q = q.where('status', '=', 'active').where('failed_attempts', '>', 0);
+      if (endedSince)
+        q = q
+          .where('status', '=', 'ended')
+          .where('end_reason', '=', 'dunning')
+          .where('updated_at', '>=', endedSince);
       const found = await q
         .orderBy('created_at', 'desc')
         .orderBy('id', 'desc')
@@ -193,6 +199,15 @@ export function subscriptionRepository(
           actor: row.actor,
         })
       );
+    },
+    async countFailed() {
+      const row = await trx
+        .selectFrom('subscriptions')
+        .select((eb) => eb.fn.countAll().as('count'))
+        .where('status', '=', 'active')
+        .where('failed_attempts', '>', 0)
+        .executeTakeFirstOrThrow();
+      return Number(row.count);
     },
     async countActive() {
       const found = await trx

@@ -147,6 +147,23 @@ export type ChargeAttempt = z.infer<typeof ChargeAttempt>;
 export const chargeKey = (subscriptionId: string, paidThrough: string, attempt: number): string =>
   `subscription:${subscriptionId}:${paidThrough}:${attempt}`;
 
+/** Filters for giving that needs attention or ended after failed charges. */
+export const SubscriptionAttention = z.enum(['failed', 'ended']);
+
+/** A reversal may count as a failure while the next regular charge is still in the future. */
+export function hasChargeRetry(
+  sub: Subscription,
+  now: string
+): sub is Subscription & { nextChargeAt: string; paidThrough: string } {
+  return (
+    sub.status === 'active' &&
+    sub.failedAttempts > 0 &&
+    sub.nextChargeAt !== null &&
+    sub.paidThrough !== null &&
+    sub.paidThrough <= now
+  );
+}
+
 /** What a subscription ledger entry records, beside a change of status. */
 export const SubscriptionStep = z.enum([
   'started',
@@ -160,6 +177,7 @@ export const SubscriptionStep = z.enum([
   'ended',
   // The giver changed the amount from the next charge (PR 3); the entry carries the new amount.
   'amount-changed',
+  'retry-scheduled',
 ]);
 export type SubscriptionStep = z.infer<typeof SubscriptionStep>;
 

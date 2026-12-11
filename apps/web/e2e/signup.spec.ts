@@ -863,7 +863,7 @@ test('a donation: an amount, the test provider, thanks or failure, Donations and
 }, testInfo) => exerciseDonation(page, testInfo.project.name));
 
 // MY-254 PR 2: give monthly, the first payment, Recurring, the giver's page and Stop.
-test('a monthly gift: choose monthly, pay once, Recurring, the person, and stop', async ({
+test('an operator manages a monthly gift and the giver receives email', async ({
   page,
 }, testInfo) => exerciseRecurring(page, testInfo.project.name));
 

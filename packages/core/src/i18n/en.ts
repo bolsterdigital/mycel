@@ -143,6 +143,17 @@ export const en = {
     'We tried several times to collect your gift of {amount} {per}, without success. So we have ended it: nothing more will be collected.',
   'mail.giving.again':
     'Would you like to give again? You can always do so on the website of {tenant}.',
+  'mail.giving.paused.subject': 'Your gift to {tenant} is paused',
+  'mail.giving.paused.intro':
+    '{tenant} paused your gift. There will be no further charges until it resumes.',
+  'mail.giving.resumed.subject': 'Your gift to {tenant} has resumed',
+  'mail.giving.resumed.intro': '{tenant} resumed your gift of {amount} {per}.',
+  'mail.giving.amount.subject': 'Your gift to {tenant} has changed',
+  'mail.giving.amount.intro':
+    '{tenant} changed your gift to {amount} {per}. This amount applies from the next charge.',
+  'mail.giving.retry.subject': 'A new collection attempt for your gift to {tenant}',
+  'mail.giving.retry.intro':
+    '{tenant} brought forward the next attempt to collect your gift of {amount} {per}.',
   'mail.giving.cancelled.subject': 'Your gift to {tenant} has stopped',
   'mail.giving.cancelled.intro':
     'Your gift of {amount} {per} has stopped. Nothing more will be collected.',

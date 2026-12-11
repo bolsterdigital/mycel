@@ -4,7 +4,14 @@
 // kind (a gift or a membership, MY-254 PR 4), fifty at a time. Only holders of `donations:read` get here, like the payments list; who gives is a link
 // to their page for a reader who may also read supporters. Rejected: one table for payments and
 // subscriptions (a payment happened once, a subscription goes on; their columns differ).
-import { SubscriptionKind, SubscriptionStatus, can, pickAny, useCases } from '@mycel/core';
+import {
+  SubscriptionAttention,
+  SubscriptionKind,
+  SubscriptionStatus,
+  can,
+  pickAny,
+  useCases,
+} from '@mycel/core';
 import { tierDirectory } from '#lib/server/access/tiers.js';
 import { loaded } from '#lib/server/admin/admin-actions.js';
 import { refuse } from '#lib/server/http/refuse.js';
@@ -21,11 +28,14 @@ export const load: PageServerLoad = async ({ parent, locals, url }) => {
   const status = asked.success ? asked.data : '';
   const askedKind = SubscriptionKind.safeParse(url.searchParams.get('kind'));
   const kind = askedKind.success ? askedKind.data : '';
+  const askedAttention = SubscriptionAttention.safeParse(url.searchParams.get('attention'));
+  const attention = askedAttention.success ? askedAttention.data : '';
   const offset = Math.min(Math.max(Number(url.searchParams.get('from')) || 0, 0), 100_000);
   const page = await loaded(
     runtime().invoker.run(useCases.listSubscriptions, principal, {
       limit: PAGE_SIZE,
       offset,
+      ...(attention ? { attention } : {}),
       ...(status ? { status } : {}),
       ...(kind ? { kind } : {}),
     })
@@ -38,7 +48,7 @@ export const load: PageServerLoad = async ({ parent, locals, url }) => {
       : []
   );
   const href = (from: number) =>
-    `?${new URLSearchParams({ ...(status ? { status } : {}), ...(kind ? { kind } : {}), ...(from ? { from: String(from) } : {}) })}`;
+    `?${new URLSearchParams({ ...(status ? { status } : {}), ...(kind ? { kind } : {}), ...(attention ? { attention } : {}), ...(from ? { from: String(from) } : {}) })}`;
   return {
     subscriptions: page.subscriptions.map((s) => ({
       id: s.id,
@@ -55,9 +65,11 @@ export const load: PageServerLoad = async ({ parent, locals, url }) => {
     })),
     status,
     kind,
+    attention,
+    failedCount: page.failedCount,
     filters: SubscriptionStatus.options,
     kinds: SubscriptionKind.options,
-    filtered: Boolean(status || kind),
+    filtered: Boolean(status || kind || attention),
     linkSupporters: can(principal, 'supporters:read'),
     paging: {
       ...(offset ? { previous: href(Math.max(offset - PAGE_SIZE, 0)) } : {}),

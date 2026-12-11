@@ -145,6 +145,17 @@ export const nl: Partial<Messages> = {
   'mail.giving.ended.intro':
     'We hebben een paar keer geprobeerd je gift van {amount} {per} af te schrijven, zonder succes. Daarom hebben we je gift beëindigd: er wordt niets meer afgeschreven.',
   'mail.giving.again': 'Wil je opnieuw geven? Dat kan altijd op de website van {tenant}.',
+  'mail.giving.paused.subject': 'Je gift aan {tenant} is gepauzeerd',
+  'mail.giving.paused.intro':
+    '{tenant} heeft je gift gepauzeerd. Er wordt pas weer geïncasseerd als de gift wordt hervat.',
+  'mail.giving.resumed.subject': 'Je gift aan {tenant} is hervat',
+  'mail.giving.resumed.intro': '{tenant} heeft je gift van {amount} {per} hervat.',
+  'mail.giving.amount.subject': 'Je gift aan {tenant} is gewijzigd',
+  'mail.giving.amount.intro':
+    '{tenant} heeft je gift gewijzigd naar {amount} {per}. Dit bedrag geldt vanaf de volgende incasso.',
+  'mail.giving.retry.subject': 'Een nieuwe incassopoging voor je gift aan {tenant}',
+  'mail.giving.retry.intro':
+    '{tenant} heeft de volgende incassopoging voor je gift van {amount} {per} vervroegd.',
   'mail.giving.cancelled.subject': 'Je gift aan {tenant} is gestopt',
   'mail.giving.cancelled.intro':
     'Je gift van {amount} {per} is gestopt. Er wordt niets meer afgeschreven.',

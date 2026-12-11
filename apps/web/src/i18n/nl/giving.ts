@@ -50,6 +50,50 @@ export const giving: Partial<Record<UiKey, string>> = {
   'admin.giving.started': 'Gestart',
   'admin.giving.paidThrough': 'Betaald tot',
   'admin.giving.toSupporter': 'Naar de supporter',
+  'admin.giving.actions': 'Namens de gever',
+  'admin.giving.pause': 'Pauzeren',
+  'admin.giving.pause.title': 'Deze gift pauzeren?',
+  'admin.giving.pause.body':
+    'De incasso’s stoppen tot de gift weer loopt. De gever krijgt hiervan een mail.',
+  'admin.giving.pause.done': 'De gift is gepauzeerd.',
+  'admin.giving.resume': 'Hervatten',
+  'admin.giving.resume.title': 'Deze gift hervatten?',
+  'admin.giving.resume.body': 'De incasso’s worden hervat. De gever krijgt hiervan een mail.',
+  'admin.giving.resume.done': 'De gift is hervat.',
+  'admin.giving.amount': 'Bedrag wijzigen',
+  'admin.giving.amount.title': 'Het bedrag wijzigen?',
+  'admin.giving.amount.body':
+    'Het nieuwe bedrag geldt vanaf de volgende incasso. De gever krijgt hiervan een mail.',
+  'admin.giving.amount.done': 'Het bedrag is gewijzigd.',
+  'admin.giving.amount.invalid':
+    'Vul een bedrag tussen 1 en 50.000 in met maximaal twee decimalen.',
+  'admin.giving.retry': 'Probeer nu opnieuw',
+  'admin.giving.retry.title': 'De volgende incassopoging vervroegen?',
+  'admin.giving.retry.body':
+    'De gewone incassorun probeert het zo snel mogelijk opnieuw. De gever krijgt hiervan een mail.',
+  'admin.giving.retry.done': 'De volgende poging is vervroegd.',
+  'admin.giving.link': 'Stuur de gever de link naar Mijn giften',
+  'admin.giving.link.title': 'De link naar Mijn giften sturen?',
+  'admin.giving.link.body':
+    'De gever krijgt een mail met de persoonlijke link. Mycel stuurt per adres hoogstens één aangevraagde link per dag.',
+  'admin.giving.link.done': 'De mail met de link staat klaar voor verzending.',
+  'admin.giving.link.skipped':
+    'Er staat geen linkmail klaar. Mogelijk heeft de gever vandaag al een link aangevraagd.',
+  'admin.giving.change.failed':
+    'De gift kon niet worden gewijzigd. Controleer de huidige status en probeer het later opnieuw als er een incasso loopt.',
+  'admin.giving.change.same': 'De gift staat al zoals gevraagd.',
+  'admin.giving.stop.memberBody':
+    'Het lidmaatschap stopt aan het eind van de betaalde periode. Het lid houdt tot die tijd toegang en krijgt een mail.',
+  'admin.giving.stop.memberDone': 'Het lidmaatschap stopt aan het eind van de betaalde periode.',
+  'admin.giving.attention': 'Incassoverloop',
+  'admin.giving.attention.all': 'Elk incassoverloop',
+  'admin.giving.attention.failed': 'Mislukte incasso',
+  'admin.giving.attention.ended': 'Gestopt na mislukte incasso’s in de afgelopen 30 dagen',
+  'admin.giving.attention.total.one': '{n} lopende gift of lidmaatschap vraagt aandacht',
+  'admin.giving.attention.total.other': '{n} lopende giften en lidmaatschappen vragen aandacht',
+  'admin.giving.dunning':
+    'Mycel probeert het {days} dagen na de oorspronkelijke incassodatum opnieuw. Als alle pogingen mislukken, stopt de gift of het lidmaatschap.',
+  'admin.giving.step.retry-scheduled': 'Nieuwe incassopoging vervroegd',
   'admin.giving.stop': 'Stoppen',
   'admin.giving.stop.title': 'Deze gift stoppen?',
   'admin.giving.stop.body':

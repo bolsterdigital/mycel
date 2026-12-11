@@ -381,6 +381,8 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.audit.op.donation.create': 'Donatie gestart',
   'admin.audit.op.donation.check': 'Status van donatie nagevraagd bij de betaalprovider',
   'admin.audit.op.donation.return.check': 'Gever terug van de betaalprovider',
+  'admin.audit.op.donation.subscription.update': 'Lopende gift gewijzigd',
+  'admin.audit.op.donation.link.request': 'Link naar Mijn giften aangevraagd',
   'admin.audit.op.donation.subscription.cancel': 'Maandelijkse of jaarlijkse gift gestopt',
   'admin.audit.op.donation.self.update': 'Gift gewijzigd door de gever',
   'admin.audit.op.donation.self.request': 'Beheerlink voor een gift aangevraagd',

@@ -375,6 +375,8 @@ export const admin = {
   'admin.audit.op.donation.create': 'Donation started',
   'admin.audit.op.donation.check': 'Donation status checked with the payment provider',
   'admin.audit.op.donation.return.check': 'Donor returned from the payment provider',
+  'admin.audit.op.donation.subscription.update': 'Recurring gift changed',
+  'admin.audit.op.donation.link.request': 'Link to manage giving requested',
   'admin.audit.op.donation.subscription.cancel': 'Monthly or yearly gift stopped',
   'admin.audit.op.donation.self.update': 'Gift changed by its giver',
   'admin.audit.op.donation.self.request': 'Gift management link requested',

@@ -16,7 +16,7 @@ export function memorySubscriptions(s: TenantStore): SubscriptionRepository {
     async save(sub) {
       if (rows.has(sub.id)) rows.set(sub.id, structuredClone(sub));
     },
-    list: async ({ status, kind, supporterId, tierId }, offset, limit) =>
+    list: async ({ status, kind, supporterId, tierId, failed, endedSince }, offset, limit) =>
       structuredClone(
         [...rows.values()]
           .filter(
@@ -24,7 +24,12 @@ export function memorySubscriptions(s: TenantStore): SubscriptionRepository {
               (!status || r.status === status) &&
               (!kind || r.kind === kind) &&
               (!supporterId || r.supporterId === supporterId) &&
-              (!tierId || r.tierId === tierId)
+              (!tierId || r.tierId === tierId) &&
+              (!failed || (r.status === 'active' && r.failedAttempts > 0)) &&
+              (!endedSince ||
+                (r.status === 'ended' &&
+                  r.endReason === 'dunning' &&
+                  new Date(r.updatedAt) >= endedSince))
           )
           .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))
           .slice(offset, offset + limit)
@@ -43,6 +48,9 @@ export function memorySubscriptions(s: TenantStore): SubscriptionRepository {
     },
     ledger: async (id) =>
       structuredClone(s.subscriptionLedger.filter((e) => e.subscriptionId === id)),
+    async countFailed() {
+      return [...rows.values()].filter((r) => r.status === 'active' && r.failedAttempts > 0).length;
+    },
     async countActive() {
       const counts = { donation: 0, membership: 0 };
       for (const r of rows.values()) if (r.status === 'active') counts[r.kind] += 1;
