@@ -190,14 +190,17 @@ test.describe('admin', () => {
       await expect(change.getByRole('radio', { name: /^Redacteur/ })).toBeChecked();
       await change.getByRole('radio', { name: /^Aangepast/ }).check();
       await change.locator('summary', { hasText: 'Geavanceerd' }).click();
-      // A capability no use case requires limits nothing, so it is not on offer.
-      await expect(change.getByLabel('money:refund', { exact: true })).toHaveCount(0);
+      // Refunds are available as a custom grant, never part of the editor preset.
+      const refund = change.getByLabel('money:refund', { exact: true });
+      await expect(refund).toBeVisible();
+      await expect(refund).not.toBeChecked();
       await change.getByLabel('forms:read', { exact: true }).uncheck();
       await change.getByRole('button', { name: 'Opslaan' }).click();
       await expect(page.getByRole('status')).toContainText('Rol opgeslagen.');
       await expect(page.getByRole('row', { name: new RegExp(email) })).toContainText('Aangepast');
       expect((await member())?.role).toBe('custom');
       expect((await member())?.capabilities).not.toContain('forms:read');
+      expect((await member())?.capabilities).not.toContain('money:refund');
       await expectNoAxeViolations(page);
     } finally {
       const found = await member();
