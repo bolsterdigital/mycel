@@ -7,9 +7,50 @@
 // written by `subscriptions.ts`.
 // Rejected: `save` as an upsert (a payment that vanished must not come back as a new row).
 import { sql, type Kysely, type Selectable } from 'kysely';
-import { LedgerEntry, Payment, PaymentStatus, type PaymentRepository } from '@mycel/core';
+import {
+  Interval,
+  LedgerEntry,
+  Payment,
+  PaymentKind,
+  PaymentStatus,
+  type PaymentFilter,
+  type PaymentRepository,
+} from '@mycel/core';
 import type { Database } from '../infra/schema.js';
 import { toIso } from '../infra/dates.js';
+
+import { filteredSubscriptions } from './subscriptions.js';
+
+function filteredPayments(
+  trx: Kysely<Database>,
+  { status, supporterId, subscriptionId, from, until, givingKind, subscriptions }: PaymentFilter
+) {
+  let q = trx.selectFrom('payments');
+  if (status) q = q.where('payments.status', '=', status);
+  if (supporterId) q = q.where('payments.supporter_id', '=', supporterId);
+  if (subscriptionId) q = q.where('payments.subscription_id', '=', subscriptionId);
+  if (from) q = q.where('payments.created_at', '>=', new Date(from));
+  if (until) q = q.where('payments.created_at', '<', new Date(until));
+  if (subscriptions)
+    q = q.where(
+      'payments.subscription_id',
+      'in',
+      filteredSubscriptions(trx, subscriptions).select('id')
+    );
+  if (givingKind === 'membership') q = q.where('payments.kind', '=', 'membership');
+  if (givingKind === 'oneoff')
+    q = q.where('payments.kind', '=', 'donation').where('payments.subscription_id', 'is', null);
+  if (givingKind === 'monthly' || givingKind === 'yearly')
+    q = q.where('payments.kind', '=', 'donation').where(
+      'payments.subscription_id',
+      'in',
+      trx
+        .selectFrom('subscriptions')
+        .select('id')
+        .where('interval', '=', givingKind === 'monthly' ? 'month' : 'year')
+    );
+  return q.orderBy('payments.created_at', 'desc').orderBy('payments.id', 'desc');
+}
 
 const read = (row: Selectable<Database['payments']>): Payment =>
   Payment.parse({
@@ -84,18 +125,56 @@ export function paymentRepository(trx: Kysely<Database>, tenantId: string): Paym
         .where('id', '=', p.id)
         .execute();
     },
-    async list({ status, supporterId, subscriptionId }, offset, limit) {
-      let q = rows();
-      if (status) q = q.where('status', '=', status);
-      if (supporterId) q = q.where('supporter_id', '=', supporterId);
-      if (subscriptionId) q = q.where('subscription_id', '=', subscriptionId);
-      const found = await q
-        .orderBy('created_at', 'desc')
-        .orderBy('id', 'desc')
+    async list(filter, offset, limit) {
+      const found = await filteredPayments(trx, filter)
+        .selectAll('payments')
         .offset(offset)
         .limit(limit)
         .execute();
       return found.map(read);
+    },
+    async exportRows(filter, limit) {
+      const found = await filteredPayments(trx, filter)
+        .leftJoin('subscriptions', (j) =>
+          j
+            .onRef('subscriptions.id', '=', 'payments.subscription_id')
+            .onRef('subscriptions.tenant_id', '=', 'payments.tenant_id')
+        )
+        .leftJoin('supporters', (j) =>
+          j
+            .onRef('supporters.id', '=', 'payments.supporter_id')
+            .onRef('supporters.tenant_id', '=', 'payments.tenant_id')
+        )
+        .select([
+          'payments.created_at',
+          'payments.amount',
+          'payments.currency',
+          'payments.status',
+          'payments.kind',
+          'payments.campaign_id',
+          'payments.id',
+          'payments.subscription_id',
+          'payments.provider_ref',
+          'subscriptions.interval',
+          'supporters.email',
+        ])
+        .limit(limit)
+        .execute();
+      return found.map((row) => ({
+        payment: {
+          createdAt: toIso(row.created_at),
+          amount: row.amount,
+          currency: row.currency,
+          status: PaymentStatus.parse(row.status),
+          kind: PaymentKind.parse(row.kind),
+          campaignId: row.campaign_id,
+          id: row.id,
+          subscriptionId: row.subscription_id,
+          providerRef: row.provider_ref,
+        },
+        interval: Interval.nullable().parse(row.interval),
+        email: row.email,
+      }));
     },
     async raised(campaignIds, currency) {
       const sums = new Map<string, { amount: number; gifts: number }>();
@@ -172,7 +251,7 @@ export function paymentRepository(trx: Kysely<Database>, tenantId: string): Paym
         })
       );
     },
-    // `movements` of core `money/summary.ts`: only payment entries move money, so a subscription
+    // `movements` of core `money/reporting/summary.ts`: only payment entries move money, so a subscription
     // step (whose `to_status` is never one of these) stays out even without the `payment_id` test.
     async movements(from, until) {
       const found = await trx

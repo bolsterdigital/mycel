@@ -150,6 +150,17 @@ export const chargeKey = (subscriptionId: string, paidThrough: string, attempt: 
 /** Filters for giving that needs attention or ended after failed charges. */
 export const SubscriptionAttention = z.enum(['failed', 'ended']);
 
+export function attentionFilter(
+  attention: z.infer<typeof SubscriptionAttention> | undefined,
+  now: Date
+) {
+  return {
+    failed: attention === 'failed',
+    endedSince:
+      attention === 'ended' ? new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000) : undefined,
+  };
+}
+
 /** A reversal may count as a failure while the next regular charge is still in the future. */
 export function hasChargeRetry(
   sub: Subscription,

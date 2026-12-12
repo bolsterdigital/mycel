@@ -6,11 +6,15 @@
 import { sql, type Kysely, type Selectable } from 'kysely';
 import {
   ChargeAttempt,
+  EndReason,
+  Interval,
+  SubscriptionCause,
   Mandate,
   Subscription,
   SubscriptionKind,
   SubscriptionLedgerEntry,
   type SubscriptionRepository,
+  type SubscriptionFilter,
 } from '@mycel/core';
 import type { Database } from '../infra/schema.js';
 import { toIso } from '../infra/dates.js';
@@ -51,6 +55,24 @@ const readAttempt = (row: Selectable<Database['charge_attempts']>): ChargeAttemp
     createdAt: toIso(row.created_at),
     updatedAt: toIso(row.updated_at),
   });
+
+export function filteredSubscriptions(
+  trx: Kysely<Database>,
+  { status, kind, supporterId, tierId, failed, endedSince }: SubscriptionFilter
+) {
+  let q = trx.selectFrom('subscriptions');
+  if (status) q = q.where('status', '=', status);
+  if (kind) q = q.where('kind', '=', kind);
+  if (supporterId) q = q.where('supporter_id', '=', supporterId);
+  if (tierId) q = q.where('tier_id', '=', tierId);
+  if (failed) q = q.where('status', '=', 'active').where('failed_attempts', '>', 0);
+  if (endedSince)
+    q = q
+      .where('status', '=', 'ended')
+      .where('end_reason', '=', 'dunning')
+      .where('updated_at', '>=', endedSince);
+  return q;
+}
 
 export function subscriptionRepository(
   trx: Kysely<Database>,
@@ -121,19 +143,9 @@ export function subscriptionRepository(
         .where('id', '=', s.id)
         .execute();
     },
-    async list({ status, kind, supporterId, tierId, failed, endedSince }, offset, limit) {
-      let q = rows();
-      if (status) q = q.where('status', '=', status);
-      if (kind) q = q.where('kind', '=', kind);
-      if (supporterId) q = q.where('supporter_id', '=', supporterId);
-      if (tierId) q = q.where('tier_id', '=', tierId);
-      if (failed) q = q.where('status', '=', 'active').where('failed_attempts', '>', 0);
-      if (endedSince)
-        q = q
-          .where('status', '=', 'ended')
-          .where('end_reason', '=', 'dunning')
-          .where('updated_at', '>=', endedSince);
-      const found = await q
+    async list(filter, offset, limit) {
+      const found = await filteredSubscriptions(trx, filter)
+        .selectAll()
         .orderBy('created_at', 'desc')
         .orderBy('id', 'desc')
         .offset(offset)
@@ -209,17 +221,78 @@ export function subscriptionRepository(
         .executeTakeFirstOrThrow();
       return Number(row.count);
     },
-    async countActive() {
+    async activeTotals() {
       const found = await trx
         .selectFrom('subscriptions')
-        .select(['kind'])
-        .select((eb) => eb.fn.countAll<string>().as('n'))
+        .select(['kind', 'currency', 'interval', 'cancel_at_period_end'])
+        .select((eb) => [
+          eb.fn.countAll<string>().as('count'),
+          eb.fn.sum<string>('amount').as('amount'),
+        ])
         .where('status', '=', 'active')
-        .groupBy('kind')
+        .groupBy(['kind', 'currency', 'interval', 'cancel_at_period_end'])
         .execute();
-      const counts = { donation: 0, membership: 0 };
-      for (const row of found) counts[SubscriptionKind.parse(row.kind)] = Number(row.n);
-      return counts;
+      return found.map((row) => ({
+        kind: SubscriptionKind.parse(row.kind),
+        currency: row.currency,
+        interval: Interval.parse(row.interval),
+        count: Number(row.count),
+        amount: row.cancel_at_period_end ? 0 : Number(row.amount),
+      }));
+    },
+    async changes(from, until) {
+      const found = await trx
+        .selectFrom('ledger_entries as entry')
+        .innerJoin('subscriptions', (j) =>
+          j
+            .onRef('subscriptions.id', '=', 'entry.subscription_id')
+            .onRef('subscriptions.tenant_id', '=', 'entry.tenant_id')
+        )
+        .select([
+          'entry.at',
+          'entry.step',
+          'entry.cause',
+          'subscriptions.kind',
+          'subscriptions.end_reason',
+        ])
+        .select((eb) =>
+          eb
+            .selectFrom('ledger_entries as scheduled')
+            .select('scheduled.cause')
+            .whereRef('scheduled.subscription_id', '=', 'entry.subscription_id')
+            .whereRef('scheduled.tenant_id', '=', 'entry.tenant_id')
+            .whereRef('scheduled.seq', '<', 'entry.seq')
+            .where('scheduled.step', '=', 'cancel-at-period-end')
+            .where('entry.step', '=', 'cancelled')
+            .orderBy('scheduled.seq', 'desc')
+            .limit(1)
+            .as('scheduled_by')
+        )
+        .where('entry.at', '>=', from)
+        .where('entry.at', '<=', until)
+        .where((eb) =>
+          eb.or([
+            eb('entry.step', '=', 'activated'),
+            eb.and([
+              eb('entry.step', 'in', ['cancelled', 'ended']),
+              eb('entry.from_status', 'in', ['active', 'paused']),
+            ]),
+          ])
+        )
+        .execute();
+      return found.flatMap((row) => {
+        if (row.step !== 'activated' && row.step !== 'cancelled' && row.step !== 'ended') return [];
+        return [
+          {
+            at: toIso(row.at),
+            kind: SubscriptionKind.parse(row.kind),
+            step: row.step,
+            cause: SubscriptionCause.parse(row.cause),
+            scheduledBy: SubscriptionCause.nullable().parse(row.scheduled_by),
+            endReason: EndReason.nullable().parse(row.end_reason),
+          },
+        ];
+      });
     },
     async insertMandate(m) {
       await trx

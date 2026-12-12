@@ -48,6 +48,7 @@ import {
   Interval,
   Subscription,
   SubscriptionAttention,
+  attentionFilter,
   SubscriptionKind,
   SubscriptionLedgerEntry,
   SubscriptionStatus,
@@ -445,12 +446,8 @@ export const listSubscriptions = defineUseCase({
   }),
   examples: [{ input: { status: 'active' } }],
   async handler(ctx, { status, kind, supporterId, tierId, attention, offset, limit }) {
-    const endedSince =
-      attention === 'ended'
-        ? new Date(ctx.clock.now().getTime() - 30 * 24 * 60 * 60 * 1000)
-        : undefined;
     const rows = await ctx.subscriptions.list(
-      { status, kind, supporterId, tierId, failed: attention === 'failed', endedSince },
+      { status, kind, supporterId, tierId, ...attentionFilter(attention, ctx.clock.now()) },
       offset,
       limit + 1
     );

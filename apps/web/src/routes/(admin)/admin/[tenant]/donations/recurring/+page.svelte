@@ -14,6 +14,7 @@
     SubNav,
     Table,
   } from '#lib/admin/ui/index.js';
+  import GivingFigures from '#lib/admin/donations/GivingFigures.svelte';
   import { formatWhen } from '#lib/admin/format.js';
   import {
     donationTabs,
@@ -56,6 +57,7 @@
       label={t('admin.donations.title')}
       items={donationTabs(t, donations, 'recurring')}
     />
+    <GivingFigures summary={data.summary} locale={data.locale} />
     {#if data.failedCount > 0}
       <p>
         <a href="?attention=failed">{plural(t, 'admin.giving.attention.total', data.failedCount)}</a
@@ -98,12 +100,18 @@
           { value: 'ended', label: t('admin.giving.attention.ended') },
         ]}
       />
-      <Actions
-        ><Button>{t('admin.donations.filter')}</Button><Button variant="link" href={base}
-          >{t('admin.donations.clear')}</Button
-        ></Actions
-      >
-    </form>{/snippet}
+      <Actions stack>
+        <Button>{t('admin.donations.filter')}</Button>
+        <Button variant="link" href={base}>{t('admin.donations.clear')}</Button>
+        {#if data.exportUrl}
+          <Button variant="secondary" form="donation-export">{t('admin.donations.export')}</Button>
+        {/if}
+      </Actions>
+    </form>
+    {#if data.exportUrl}
+      <form method="post" id="donation-export" action={data.exportUrl}></form>
+    {/if}
+  {/snippet}
   <Table
     id="giving"
     caption={t('admin.donations.tab.recurring')}

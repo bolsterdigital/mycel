@@ -372,6 +372,7 @@ export const admin = {
   'admin.audit.op.campaign.open': 'Campaign opened for participation',
   'admin.audit.op.campaign.close': 'Campaign closed for participation',
   'admin.audit.op.campaign.archive': 'Campaign archived',
+  'admin.audit.op.donation.export': 'Donations exported',
   'admin.audit.op.donation.refund': 'Refund requested',
   'admin.audit.op.donation.create': 'Donation started',
   'admin.audit.op.donation.check': 'Donation status checked with the payment provider',

@@ -203,10 +203,19 @@ export async function observeSubscription(
       (e: { code: string }) => e.code
     );
 
+  const summary = await invoker.run(useCases.getDonationSummary, admin, {});
+  const exported = await invoker.run(useCases.exportDonations, admin, {
+    givingKind: 'monthly',
+    subscriptions: { status: 'active', kind: 'donation' },
+  });
   return {
     membership,
-    // `donation.summary.get` counts what runs now: `countActive` over the same rows.
-    running: (await invoker.run(useCases.getDonationSummary, admin, {})).running,
+    running: summary.running,
+    expectedMonthly: summary.expectedMonthly,
+    activeExport: {
+      rows: exported.rows,
+      describesGift: exported.csv.includes(`,monthly,,${own.paymentId},${own.subscriptionId},`),
+    },
     started: {
       status: pending,
       firstSequence: (await read(monthly.subscriptionId)).payments.at(-1)?.sequence,
@@ -307,6 +316,8 @@ export async function observeSubscription(
 export const expectedSubscription = {
   membership: expectedMembership,
   running: { donations: 1, memberships: 0 },
+  expectedMonthly: [{ currency: 'EUR', amount: 1500 }],
+  activeExport: { rows: 1, describesGift: true },
   started: { status: 'pending', firstSequence: 'first' },
   active: { status: 'active', periodsPaid: 1, mandate: true, dueAtPeriodEnd: true },
   charged: 'charged',

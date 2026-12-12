@@ -218,7 +218,7 @@ async function auditEntry(
     result,
     requestId,
     subjectId: auditSubject(output),
-    ...(useCase.name === 'form.submission.export' &&
+    ...((useCase.name === 'form.submission.export' || useCase.name === 'donation.export') &&
     output &&
     typeof output === 'object' &&
     'rows' in output &&

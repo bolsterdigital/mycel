@@ -18,7 +18,7 @@ export { OPEN_REFUND_STATUSES, RefundAttempt, type RefundRefusal } from './money
 export * from './money/service.js';
 export * from './money/subscription-model.js';
 export * from './money/subscriptions.js';
-export * from './money/summary.js';
+export * from './money/reporting/summary.js';
 export * from './money/webhook.js';
 export * from './money/self-service-model.js';
 export * from './money/self-service.js';

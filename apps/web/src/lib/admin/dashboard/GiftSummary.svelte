@@ -5,6 +5,7 @@
      money in another currency was recorded. Rejected: bars per day as in "Sign-ups" (a few gifts
      a month make a bar chart of gaps) and a conversion to one total (no exchange rates, rule 8). -->
 <script lang="ts">
+  import GivingFigures from '../donations/GivingFigures.svelte';
   import type { DonationSummary } from '@mycel/core';
   import { formatMoney } from '../../money.js';
   import { fill, plural, ui } from '../../../i18n/index.js';
@@ -65,6 +66,7 @@
     >
   </li>
 </ul>
+<GivingFigures {summary} {locale} inWidget />
 
 <style>
   .muted {

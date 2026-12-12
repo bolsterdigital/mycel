@@ -5,6 +5,7 @@
 // Charges by mandate are the worker's (`subscriptions.charge`), proven in
 // `packages/api/src/subscriptions-job.test.ts`; this spec covers what a person sees.
 
+import { donationReportLayout, downloadDonations } from './donation-reporting';
 import { expect, test, type Page } from '@playwright/test';
 import { systemPrincipal, useCases } from '@mycel/core';
 import { expectNoAxeViolations } from '../axe';
@@ -122,11 +123,8 @@ export async function exerciseRecurring(page: Page, project: string): Promise<vo
   const row = page.getByRole('row').filter({ hasText: giver });
   await expect(row).toContainText(/€\s?10 per maand/);
   await expect(row).toContainText('Loopt');
-  if (isA11y()) {
-    await expectNoAxeViolations(page, { label: 'recurring list' });
-    await page.setViewportSize(NARROW);
-    await layoutGate(page, 'recurring list at 320px', 'main');
-  }
+  await expect(page.getByRole('heading', { name: 'Verloop van lopende giften' })).toBeVisible();
+  if (isA11y()) await donationReportLayout(page, 'recurring');
 
   await row.getByRole('link', { name: giver }).click();
   await expect(page.getByRole('heading', { name: giver })).toBeVisible();
@@ -158,6 +156,8 @@ export async function exerciseRecurring(page: Page, project: string): Promise<vo
   );
   await page.goto('/admin/probe/donations/recurring?attention=failed');
   await expect(page.getByLabel('Incassoverloop')).toHaveValue('failed');
+  const exported = await downloadDonations(page);
+  expect(exported.some((cells) => cells[7] === subscriptionId && cells[9] === giver)).toBe(true);
   await expect(page.getByRole('link', { name: /vraagt aandacht|vragen aandacht/ })).toBeVisible();
   await page
     .getByRole('row')

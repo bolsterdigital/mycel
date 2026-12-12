@@ -50,6 +50,7 @@ import {
   LedgerEntry,
   MinorUnits,
   Payment,
+  PAYMENT_FILTER_FIELDS,
   PaymentStatus,
   SUPPORTED_CURRENCIES,
   isFinal,
@@ -649,11 +650,11 @@ export const listDonations = defineUseCase({
   name: 'donation.list',
   kind: 'query',
   description:
-    'List the donations of this site, newest first, optionally only those in one status or of one supporter. With `supporters:read` also the address of each supporter the page names, for a link to their page.',
+    'List the donations of this site, newest first, optionally by status, supporter, giving kind or creation time (from inclusive, until exclusive). With `supporters:read` also the address of each supporter the page names, for a link to their page.',
   requires: 'donations:read',
   input: z
     .object({
-      status: PaymentStatus.optional(),
+      ...PAYMENT_FILTER_FIELDS,
       supporterId: z.string().guid().optional(),
       offset: z.number().int().nonnegative().max(100_000).default(0),
       limit: z.number().int().min(1).max(MAX_PAGE_SIZE).default(50),
@@ -666,8 +667,8 @@ export const listDonations = defineUseCase({
     supporters: z.array(z.object({ id: z.string().guid(), email: z.string() })),
   }),
   examples: [{ input: { status: 'paid' } }],
-  async handler(ctx, { status, supporterId, offset, limit }) {
-    const rows = await ctx.payments.list({ status, supporterId }, offset, limit + 1);
+  async handler(ctx, { offset, limit, ...filter }) {
+    const rows = await ctx.payments.list(filter, offset, limit + 1);
     const donations = rows.slice(0, limit);
     const supporters: { id: string; email: string }[] = [];
     if (can(ctx.principal, 'supporters:read'))
