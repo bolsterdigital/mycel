@@ -8,7 +8,7 @@ import { allBlocks, type Block } from '../blocks.js';
 import type { ContentDocument } from '../model.js';
 
 export const ARTICLE_PROFILES = ['post', 'longread', 'media'] as const;
-export const ARTICLE_HEADERS = ['standard', 'cover'] as const;
+export const ARTICLE_HEADERS = ['standard', 'cover', 'wide'] as const;
 export const ARTICLE_OPTIONS = {
   header: ARTICLE_HEADERS,
   authors: ['names', 'portraits'],
@@ -26,7 +26,7 @@ const overrides = z
 
 export const ArticlePresentation = z
   .object({
-    header: z.enum(ARTICLE_OPTIONS.header).optional(),
+    header: z.enum(['standard', 'cover']).optional(),
     profile: z.enum(ARTICLE_PROFILES).optional(),
     overrides: z
       .object({
@@ -41,6 +41,7 @@ export const ArticlePresentation = z
 
 export const ArticleView = z.object({
   header: z.enum(ARTICLE_OPTIONS.header),
+  series: z.string().optional(),
   portraits: z.boolean(),
   minutes: z.number().int().positive().nullable(),
   initial: z.boolean(),
@@ -101,9 +102,13 @@ export function articleView(
     const words = texts.join(' ').match(/[\p{L}\p{N}]+(?:['’‐-][\p{L}\p{N}]+)*/gu)?.length ?? 0;
     if (words) minutes = Math.ceil(words / 200);
   }
+  // The recording already supplies the opening image. Keep the wide option available when
+  // a media article has no recording.
+  const header = recording ? 'standard' : (options?.header ?? (long ? 'cover' : 'standard'));
+  const series = header === 'wide' ? doc.series?.[locale] : undefined;
   return {
-    // The recording is the header's image, so a media header is never a cover.
-    header: recording ? 'standard' : (options?.header ?? (long ? 'cover' : 'standard')),
+    header,
+    ...(series ? { series } : {}),
     portraits: options?.authors ? options.authors === 'portraits' : long,
     minutes,
     initial: long && !options?.initial,

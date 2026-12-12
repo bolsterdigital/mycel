@@ -440,6 +440,19 @@ run('npm', ['run', '-s', 'seed', '-w', '@mycel/db'], root, {
       ],
     },
   };
+  // Keep the reference article in the default shard and measure the new layout in the demo shard.
+  if (quality) {
+    const { slug, locales } = qualityCorpus.public.wideArticle;
+    composed[slug] = {
+      ...composed[qualityCorpus.public.article.slug],
+      title: Object.fromEntries(
+        Object.entries(locales).map(([locale, entry]) => [locale, entry.title])
+      ),
+      heroAlt: { nl: 'Schematische kaart van de wijk', en: 'Schematic map of the neighbourhood' },
+      series: { nl: 'De buurt te voet', en: 'On foot' },
+      presentation: { profile: 'post', overrides: { post: { header: 'wide' } } },
+    };
+  }
   // And one page per registry example for ui-gate.spec.ts (TODO #30B): slug
   // `blok-<example name>`, the example alone, in nl and en. Walked from the registry, so a new
   // example is seeded and checked without a list here or in the spec. A paywall is only valid
@@ -740,7 +753,10 @@ run('npm', ['run', '-s', 'seed', '-w', '@mycel/db'], root, {
         });
         editorial.props.pinned = [{ itemId: items[0].id }];
       }
-      if (slug === qualityCorpus.public.article.slug) {
+      if (
+        slug === qualityCorpus.public.article.slug ||
+        slug === qualityCorpus.public.wideArticle.slug
+      ) {
         let image = 0;
         for (const block of blocks)
           if (block.type === 'image') block.props.mediaId = qualityImages[image++];
@@ -760,6 +776,8 @@ run('npm', ['run', '-s', 'seed', '-w', '@mycel/db'], root, {
           sectionId: qualitySection.id,
         }),
         ...(pages[slug].access && { access: pages[slug].access }),
+        ...(pages[slug].series && { series: pages[slug].series }),
+        ...(pages[slug].presentation && { presentation: pages[slug].presentation }),
       };
       const { item, revision } = pages[slug].campaign
         ? await landingPage(invoker, admin, useCases, pages[slug].campaign, slug, document)

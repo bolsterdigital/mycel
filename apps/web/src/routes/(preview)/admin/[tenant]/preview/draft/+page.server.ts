@@ -104,7 +104,7 @@ export const actions: Actions = {
           placeholder: await cardPlaceholder(site, base),
         }
       ),
-      introOf(principal, doc, locale, live, tenant.name).then(
+      introOf(principal, doc, locale, live, site).then(
         async (intro) =>
           [
             await resolveIntro(source, intro, locale),

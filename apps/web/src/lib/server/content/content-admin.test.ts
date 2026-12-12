@@ -494,6 +494,22 @@ describe('documentFrom(valuesOf(doc))', () => {
     });
   });
 
+  it('clears only the displayed series translation and preserves series through other forms', () => {
+    const base = ContentDocument.parse({ ...article, series: { nl: 'Te voet', en: 'On foot' } });
+    const values = valuesOf(base);
+    expect(documentFrom(base, { ...values, 'series.nl': '' }, '2026-12-12', 'nl')).toMatchObject({
+      series: { en: 'On foot' },
+    });
+    const { 'series.nl': nl, 'series.en': en, ...other } = values;
+    expect([nl, en]).toEqual(['Te voet', 'On foot']);
+    expect(documentFrom(base, other, '2026-12-12', 'nl')).toMatchObject({
+      series: { nl: 'Te voet', en: 'On foot' },
+    });
+    expect(
+      documentFrom(base, { ...values, 'series.nl': '', 'series.en': '' }, '2026-12-12')
+    ).not.toHaveProperty('series');
+  });
+
   it('adds a correction with today as its default date', () => {
     const v = { ...valuesOf(article), 'correctionText.nl': 'Naam hersteld' };
     const out = documentFrom(article, v, '2026-10-23');

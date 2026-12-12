@@ -25,7 +25,7 @@ import type { TransactionContext } from '../ports.js';
 import { z } from 'zod';
 import { ImagePlacement, placementFor } from '../media/placement.js';
 import { notFound } from '../errors.js';
-import { PAGE_HEADERS } from './model.js';
+import { DOCUMENT_HEADERS } from './model.js';
 import { Locale } from '../i18n/locale.js';
 import { defineUseCase } from '../registry.js';
 import { MediaView } from '../media/model.js';
@@ -121,7 +121,7 @@ export const PublishedItem = z.object({
    */
   presentation: z
     .object({
-      header: z.enum(PAGE_HEADERS),
+      header: z.enum(DOCUMENT_HEADERS),
       action: z
         .object({
           label: z.string(),

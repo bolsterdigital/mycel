@@ -220,7 +220,8 @@ export async function resolveIntro(
     { ...use, placement: intro.heroPlacement, ...(credit ? { credit } : {}) },
     locale
   );
-  const header = hero && intro.header && intro.header !== 'standard' ? intro.header : 'standard';
+  const header =
+    intro.header === 'wide' ? 'wide' : hero ? (intro.header ?? 'standard') : 'standard';
   // An item target that is no longer published renders no button, as in the navigation (ADR 036).
   const target = header === 'split' ? intro.action?.target : undefined;
   const href = target?.kind === 'item' ? await source.itemPath(target.itemId, locale) : target?.url;
@@ -232,6 +233,7 @@ export async function resolveIntro(
     ...(intro.view
       ? {
           article: {
+            ...(intro.view.series ? { series: intro.view.series } : {}),
             portraits: intro.view.portraits,
             initial: intro.view.initial,
             readingTime: intro.view.minutes

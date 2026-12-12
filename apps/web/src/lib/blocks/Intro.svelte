@@ -93,7 +93,7 @@
       {/if}
       {#if intro.meta?.date}<time datetime={intro.meta.date.iso}>{intro.meta.date.label}</time>{/if}
       {#if intro.article.readingTime}<span>{intro.article.readingTime}</span>{/if}
-      {#if intro.meta?.section}<span
+      {#if intro.header !== 'wide' && intro.meta?.section}<span
           >{@render sectionName(intro.meta.section, intro.meta.sectionHref)}</span
         >{/if}
     </div>
@@ -118,6 +118,33 @@
   {@render lead()}
   <MediaStage recording={intro.recording} {model} />
   {@render meta()}
+{:else if intro.header === 'wide'}
+  <header class="wide-article-heading">
+    {#if intro.meta?.section}
+      <p class="wide-article-section">
+        {@render sectionName(intro.meta.section, intro.meta.sectionHref)}
+      </p>
+    {/if}
+    <h1>{model.title}</h1>
+    {#if intro.article?.series}<p class="wide-article-series">{intro.article.series}</p>{/if}
+    {@render lead()}
+  </header>
+  {#if intro.hero}
+    {@const portrait = intro.hero.height > intro.hero.width}
+    <figure class="block image layout-wide wide-article-image" class:portrait>
+      <Picture
+        image={intro.hero}
+        base={model.base}
+        sizes={portrait ? 'min(40dvh, 100vw)' : IMAGE_SIZES.wide}
+        eager
+      />
+      {#if intro.hero.caption || intro.hero.credit}
+        <figcaption>{@render caption()}</figcaption>
+      {/if}
+    </figure>
+  {/if}
+  {@render meta()}
+  {#if !intro.hero}<hr class="page-rule" />{/if}
 {:else if intro.header === 'cover' && intro.hero}
   <header class="page-cover">
     <Picture image={intro.hero} base={model.base} sizes="100vw" framed eager />

@@ -601,6 +601,19 @@
       required={work === defaultLocale}
     />
     {@render translateLinks('title', 'title', work, t('admin.content.field.title'))}
+    {#if article}
+      <Field
+        id="series"
+        name="series.{work}"
+        label={t('admin.content.field.series')}
+        hint={t('admin.content.field.seriesHint')}
+        locale={data.locale}
+        lang={work}
+        maxlength={160}
+        invalid={flagged('series')}
+        value={v(`series.${work}`)}
+      />
+    {/if}
     {@render area(`lead.${work}`, t('admin.content.field.lead'), 1000)}
     {@render translateLinks('lead', 'lead', work, t('admin.content.field.lead'))}
     <ProfileFields {data} {work} {v} />
