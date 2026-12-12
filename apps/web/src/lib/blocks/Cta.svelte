@@ -24,7 +24,9 @@
   const readingAction = $derived(
     resume ? { href: `#${resume}`, label: ui(model.locale)('public.cta.continueReading') } : null
   );
-  const actions = $derived(readingAction ? [...block.actions, readingAction] : block.actions);
+  const actions = $derived(
+    readingAction && !readingSupport ? [...block.actions, readingAction] : block.actions
+  );
 </script>
 
 <section
@@ -37,11 +39,9 @@
   ]}
 >
   {#if readingSupport && readingAction}
-    <!-- At narrow widths the dismiss link sits next to the excerpt. A tall subscription
-         pitch must not move this action below the passage the reader is about to resume. -->
-    <a class="button secondary reading-compact-action" href={readingAction.href}
-      >{readingAction.label}</a
-    >
+    <!-- Keep this link beside the excerpt even when large text or a long pitch makes the
+         card taller than the viewport. -->
+    <a class="button secondary reading-action" href={readingAction.href}>{readingAction.label}</a>
   {/if}
   <svelte:element this={headingTag(depth + 1)}>{block.title}</svelte:element>
   {#if block.body}<p>{block.body}</p>{/if}

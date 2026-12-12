@@ -119,8 +119,13 @@ export async function exerciseReadingSupport(page: Page, locale: 'nl' | 'en') {
     });
   });
 
-  await page.setViewportSize({ ...NARROW, height: 568 });
-  for (const variant of variants) {
+  const compact = { ...NARROW, height: 568 };
+  const viewports = [compact, { width: 1280, height: 720 }];
+  const layouts = viewports.flatMap((viewport) =>
+    variants.map((variant) => ({ viewport, variant }))
+  );
+  for (const { viewport, variant } of layouts) {
+    await page.setViewportSize(viewport);
     const path = `${base}/articles/support-${variant}-${key}`;
     const response = await page.goto(path);
     expect(response?.status()).toBe(200);
@@ -143,7 +148,7 @@ export async function exerciseReadingSupport(page: Page, locale: 'nl' | 'en') {
     await expect(text).toBeHidden();
     await expect(map).toHaveCount(0);
     await setTextSize(page, '200%');
-    if (isA11y()) {
+    if (isA11y() && viewport.width === NARROW.width) {
       await layoutGate(page, `Reading support ${variant} at 320 px and 200%`, '#block-support');
       for (const link of [subscribe, readOn]) {
         const box = (await link.boundingBox())!;
@@ -181,7 +186,7 @@ export async function exerciseReadingSupport(page: Page, locale: 'nl' | 'en') {
     const firstLine = (await text.boundingBox())!.y;
     expect(firstLine).toBeCloseTo(excerptTop, 0);
     expect(firstLine).toBeGreaterThanOrEqual(0);
-    expect(firstLine).toBeLessThan(568);
+    expect(firstLine).toBeLessThan(viewport.height);
     await page.keyboard.press('Tab');
     await expect(map).toBeFocused();
     await text.locator('..').getByRole('link', { name: '1', exact: true }).click();
@@ -194,6 +199,7 @@ export async function exerciseReadingSupport(page: Page, locale: 'nl' | 'en') {
     await expect(page.getByRole('heading', { name: signup[locale], level: 1 })).toBeVisible();
   }
 
+  await page.setViewportSize(compact);
   const slug = `subscriber-interview-${key}`;
   const path = `${base}/articles/${slug}`;
   const response = await page.goto(`${path}#cta-resume-support`);
