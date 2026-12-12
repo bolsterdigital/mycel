@@ -497,7 +497,7 @@ describe('locale-wide translation review', () => {
           {
             id: 'cta',
             type: 'cta',
-            version: 2,
+            version: BLOCK_DEFINITIONS.cta.version,
             props: {
               title: { en: 'Text' },
               actions: [

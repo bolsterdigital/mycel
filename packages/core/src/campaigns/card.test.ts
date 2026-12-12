@@ -6,6 +6,7 @@
 // `apps/web/src/lib/blocks/resolve.test.ts`; Postgres and RLS are `packages/db`.
 
 import { describe, expect, it } from 'vitest';
+import { BLOCK_DEFINITIONS } from '../content/blocks.js';
 import { Invoker } from '../invoke.js';
 import { FakeClock, MemoryUnitOfWork, TENANT, expectCode, principal } from '../testing/index.js';
 import { exampleId } from '../util/ids.js';
@@ -152,7 +153,7 @@ describe('campaign.card.get (ADR 033 rule 4)', () => {
           {
             id: 'meer',
             type: 'cta',
-            version: 2,
+            version: BLOCK_DEFINITIONS.cta.version,
             props: {
               title: { nl: 'Meer' },
               actions: [{ label: { nl: 'Lees' }, target: { kind: 'url', url: '/meer' } }],

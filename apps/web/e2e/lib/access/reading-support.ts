@@ -52,9 +52,9 @@ export async function exerciseReadingSupport(page: Page, locale: 'nl' | 'en') {
         revisionId: revision.id,
         locale,
       });
-      return item;
+      return { item, revision };
     }
-    const subscription = await publish(signupPath.slice(1), {
+    const { item: subscription } = await publish(signupPath.slice(1), {
       ...language,
       type: 'page',
       title: signup,
@@ -67,8 +67,8 @@ export async function exerciseReadingSupport(page: Page, locale: 'nl' | 'en') {
       prices: { month: 500 },
       signupPath,
     });
-    for (const variant of variants)
-      await publish(`support-${variant}-${key}`, {
+    for (const variant of variants) {
+      const { revision } = await publish(`support-${variant}-${key}`, {
         ...language,
         type: 'article',
         title,
@@ -96,6 +96,12 @@ export async function exerciseReadingSupport(page: Page, locale: 'nl' | 'en') {
           }),
         ],
       });
+      expect(revision.document.blocks[1]).toMatchObject({
+        type: 'cta',
+        version: 3,
+        props: { continueReading: true },
+      });
+    }
     const access: Access = { level: 'tier', tierIds: [tier.id], teaser: 'marker' };
     await publish(`subscriber-interview-${key}`, {
       ...language,

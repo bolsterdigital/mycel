@@ -11,6 +11,7 @@
 
 import { chartDefinition } from './blocks/chart.js';
 import { ctaExamples } from './blocks/cta-examples.js';
+import { CTA_VARIANTS, CTA_WIDTHS, CtaV3Props } from './blocks/cta-schema.js';
 import { videoEmbedDefinition } from './blocks/video-embed.js';
 import { z } from 'zod';
 import { peopleGridDefinition } from './people/grid-block.js';
@@ -22,6 +23,7 @@ import { CREDIT_KINDS } from '../media/model.js';
 import { RichTextDoc, linkedItemIds } from './rich-text.js';
 import { BlockAction as Action, SafeUrl } from './blocks/action.js';
 export { BlockAction } from './blocks/action.js';
+export { CTA_VARIANTS, CTA_WIDTHS } from './blocks/cta-schema.js';
 import { EXAMPLE_IDS } from './blocks/example-ids.js';
 import type { BlockField } from './blocks/block-field.js';
 export { EXAMPLE_IDS } from './blocks/example-ids.js';
@@ -76,8 +78,6 @@ export const WIDTHS = ['content', 'wide', 'full'] as const;
 export const ALIGNS = ['start', 'center', 'end'] as const;
 export const IMAGE_LAYOUTS = ['content', 'wide', 'full', 'float-left', 'float-right'] as const;
 export const HERO_VARIANTS = ['minimal', 'cover', 'split'] as const;
-export const CTA_VARIANTS = ['band', 'card', 'highlight'] as const;
-export const CTA_WIDTHS = ['content', 'intermediate', 'wide', 'full'] as const;
 export const CALLOUT_VARIANTS = ['info', 'note', 'warning'] as const;
 export const CARDS_ACCENTS = ['none', 'bar', 'filled'] as const;
 export const GALLERY_VARIANTS = ['grid', 'row'] as const;
@@ -435,22 +435,8 @@ export const BLOCK_DEFINITIONS = {
   }),
 
   cta: define({
-    version: 2,
-    props: z
-      .object({
-        variant: z.enum(CTA_VARIANTS).default('band'),
-        title: localized(ShortText),
-        body: localized(BodyText).optional(),
-        actions: z.array(Action).min(1).max(2),
-        continueReading: z.boolean().optional(),
-        width: z.enum(CTA_WIDTHS).default('content'),
-        align: Align.default('start'),
-      })
-      .strict()
-      .refine((p) => !p.continueReading || p.actions.length === 1, {
-        path: ['actions'],
-        message: 'content.cta.one-action-to-continue',
-      }),
+    version: 3,
+    props: CtaV3Props,
     fields: [
       choice('variant', CTA_VARIANTS),
       textField('title', { localized: true }),

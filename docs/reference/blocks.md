@@ -95,7 +95,7 @@ Examples: `hero-minimal`, `hero-cover`, `hero-split-long-label`, `hero-minimal-c
 
 ## `cta` (Call to action)
 
-Version 2.
+Version 3.
 
 | Prop              | Label                                             | Kind                                                | Presence |
 | ----------------- | ------------------------------------------------- | --------------------------------------------------- | -------- |

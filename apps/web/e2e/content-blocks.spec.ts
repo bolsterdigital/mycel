@@ -2,7 +2,13 @@
 // An operator builds a page from blocks: every block form, inserting and moving, and the block
 // cards of the edit screen.
 
-import { BLOCK_TYPES, UseCaseError, systemPrincipal, useCases } from '@mycel/core';
+import {
+  BLOCK_DEFINITIONS,
+  BLOCK_TYPES,
+  UseCaseError,
+  systemPrincipal,
+  useCases,
+} from '@mycel/core';
 import { conditionalProbeForm } from '@mycel/core/testing';
 import { type APIRequestContext, type Locator, type Page, expect } from '@playwright/test';
 import { test } from './lib/evidence/page';
@@ -1578,7 +1584,7 @@ test.describe('content-blocks', () => {
           },
           {
             type: 'cta',
-            version: 2,
+            version: BLOCK_DEFINITIONS.cta.version,
             props: {
               variant: 'card',
               title: { nl: 'Doe mee' },
