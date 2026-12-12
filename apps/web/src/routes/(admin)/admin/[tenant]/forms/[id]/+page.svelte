@@ -35,6 +35,10 @@
     const value = sample?.values[name];
     return typeof value === 'string' ? value : undefined;
   };
+  const sampleSelected = (name: string, option: string) => {
+    const value = sample?.values[name];
+    return Array.isArray(value) ? value.includes(option) : value === option;
+  };
   const mailActions = $derived(
     data.mail?.value.forms.find((entry) => entry.formId === definition.id)?.actions ?? []
   );
@@ -179,7 +183,7 @@
   </Section>
   {#if data.mail || (data.feeds && allowed('connections:configure'))}
     <section id="form-mail-preview">
-      <h2>{t('admin.forms.preview')}</h2>
+      <h2>{t('admin.forms.mailPreview')}</h2>
       {#if sampledAction}<p class="mail-preview-recipient">
           {sampledAction.recipients.join(', ')}
         </p>{/if}
@@ -225,9 +229,7 @@
                   multiple={f.type === 'multiple-choice'}
                   >{#each f.options as o}<option
                       value={o.value}
-                      selected={sampleText(f.name) === o.value ||
-                        (Array.isArray(sample?.values[f.name]) &&
-                          (sample.values[f.name] as string[]).includes(o.value))}>{o.value}</option
+                      selected={sampleSelected(f.name, o.value)}>{o.value}</option
                     >{/each}</select
                 >{/snippet}</Field
             >

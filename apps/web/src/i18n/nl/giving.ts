@@ -284,6 +284,7 @@ export const giving: Partial<Record<UiKey, string>> = {
   'admin.forms.unconnected': 'Niet gekoppeld: uitgeschakeld laten',
   'admin.forms.connectionVersion': 'Goedgekeurde verbindingsversie',
   'admin.forms.mapping': 'Mapping: veldsleutel = bestemmingsveld, één per regel',
+  'admin.forms.mailPreview': 'Proefvoorbeeld van formuliermail',
   'admin.forms.preview': 'Proef zonder verzending',
   'admin.forms.samples': 'Synthetische proefwaarden',
   'admin.forms.locale': 'Taal',
@@ -314,7 +315,7 @@ export const giving: Partial<Record<UiKey, string>> = {
     'Controleer velden, voorwaarden, ontvangers en verwijzingen. Er is niets opgeslagen.',
   'admin.forms.missing': 'Dit formulier bestaat niet meer.',
   'admin.forms.rehearsal':
-    'Een proef verstuurt niets en legt geen toestemming vast. Feeds vereisen bevestigde opt-in voor echte aflevering.',
+    'Een proefvoorbeeld verstuurt geen mail en legt geen toestemming vast. Feeds vereisen bevestigde opt-in voor echte aflevering.',
   'admin.forms.availability': 'Beschikbaarheid',
   'admin.forms.confirmed': 'Bevestigd',
   'admin.forms.unconfirmed': 'Niet bevestigd',

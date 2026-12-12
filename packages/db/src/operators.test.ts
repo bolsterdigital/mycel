@@ -25,11 +25,13 @@ import {
   FakeInputHasher,
   FakeSigner,
   memoryPlatform,
+  conditionalProbeForm,
+  probeFormMail,
   runSuffix,
 } from '@mycel/core/testing';
 import { createDb, createIdentityStore, createUnitOfWork, uuidv7, uuidv7Ids } from './index.js';
 import { setClientRole } from './infra/roles.js';
-import { requireDatabase, testTenant, migrateSchema } from './testing.js';
+import { requireDatabase, testTenant, migrateSchema, closeTenantWork } from './testing.js';
 
 const { skip, operator: operatorUrl, app: appUrl, auth: authUrl } = requireDatabase('app', 'auth');
 
@@ -121,6 +123,52 @@ describe.skipIf(skip)('operator and key conformance', () => {
     expect(await inbox(inB)).toBeNull();
     await identity.login({ ...claims, emailVerified: false });
     expect(await inbox(inA)).toBeNull();
+  });
+
+  it('queues a form test once under concurrent posts and rolls back a refusal at the monthly cap', async () => {
+    const tenantId = await tenant('form-test');
+    const admin = systemPrincipal(tenantId, 't');
+    const email = addr('form-test');
+    const member = await invoker.run(useCases.inviteMember, admin, {
+      email,
+      capabilities: ['mailing:send'],
+    });
+    await identity.login({ issuer: ISSUER, subject: email, email, emailVerified: true });
+    const actor: Principal = {
+      ...admin,
+      actor: { kind: 'operator', operatorId: member.operatorId },
+      capabilities: ['mailing:send'],
+    };
+    const formId = uuidv7();
+    await uow.run(admin, (ctx) => ctx.forms.insert(conditionalProbeForm(formId)));
+    await invoker.run(useCases.updateFormMailSettings, admin, {
+      baseVersion: 0,
+      value: probeFormMail(formId),
+    });
+    const bounded = { ...actor, entitlements: { ...actor.entitlements, 'mail.monthly_max': 1 } };
+    const send = (p: Principal, requestId: string) =>
+      invoker.run(useCases.sendFormMailTest, p, {
+        formId,
+        requestId,
+        actionId: 'question',
+        locale: 'en',
+        values: {
+          email: 'sample@example.org',
+          topic: 'question',
+          contact_only: true,
+          message: 'Sample',
+        },
+      });
+    const id = uuidv7();
+    expect(
+      (await Promise.all([send(bounded, id), send(bounded, id)])).map((r) => r.status).sort()
+    ).toEqual(['duplicate', 'queued']);
+    const retry = uuidv7();
+    await expect(send(bounded, retry)).rejects.toMatchObject({
+      issues: [{ message: 'entitlements.limit.mail.monthly_max' }],
+    });
+    expect(await send(actor, retry)).toEqual({ status: 'queued' });
+    await closeTenantWork(operatorDb, [tenantId]);
   });
 
   it('never lets mycel_app write operators or read their identity columns', async () => {

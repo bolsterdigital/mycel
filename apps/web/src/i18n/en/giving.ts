@@ -279,6 +279,7 @@ export const giving = {
   'admin.forms.unconnected': 'Not connected: keep disabled',
   'admin.forms.connectionVersion': 'Approved connection version',
   'admin.forms.mapping': 'Mapping: field identifier = destination field, one per line',
+  'admin.forms.mailPreview': 'Form mail preview',
   'admin.forms.preview': 'Test without sending',
   'admin.forms.samples': 'Synthetic sample values',
   'admin.forms.locale': 'Language',
@@ -309,7 +310,7 @@ export const giving = {
     'Check the fields, conditions, recipients and references. Nothing was saved.',
   'admin.forms.missing': 'This form no longer exists.',
   'admin.forms.rehearsal':
-    'A test sends nothing and never records consent. Feeds require confirmed opt-in for actual delivery.',
+    'A preview sends no mail and records no consent. Feeds require confirmed opt-in for actual delivery.',
   'admin.forms.availability': 'Availability',
   'admin.forms.confirmed': 'Confirmed',
   'admin.forms.unconfirmed': 'Not confirmed',
