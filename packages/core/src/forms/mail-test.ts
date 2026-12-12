@@ -66,7 +66,7 @@ export const sendFormMailTest = defineUseCase({
       throw new UseCaseError('forbidden', 'operator required');
     const { operatorId } = principal.actor;
     const inbox = await testInbox(ctx, operatorId);
-    if (!inbox) return { status: 'unverified' };
+    if (!inbox) return { status: 'unverified' as const };
 
     const form = await ctx.forms.findById(formId);
     if (!form) throw notFound('form');
@@ -88,7 +88,7 @@ export const sendFormMailTest = defineUseCase({
 
     const now = ctx.clock.now();
     const requestKey = `forms.mail.test:request:${operatorId}:${requestId.toLowerCase()}`;
-    if (!(await ctx.rateLimits.cooldown(requestKey, 24 * 3600))) return { status: 'duplicate' };
+    if (!(await ctx.rateLimits.cooldown(requestKey, 24 * 3600))) return { status: 'duplicate' as const };
     const hourly = { windowSeconds: 3600 };
     if (
       !(await ctx.rateLimits.hit(`forms.mail.test:operator:${operatorId}`, {
@@ -109,6 +109,6 @@ export const sendFormMailTest = defineUseCase({
       actor: principal.actor,
       props: { inboxKey: inbox.key, locale, copy },
     });
-    return { status: 'queued' };
+    return { status: 'queued' as const };
   },
 });
