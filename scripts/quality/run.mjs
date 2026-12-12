@@ -10,7 +10,8 @@ import { tmpdir, cpus, platform, release } from 'node:os';
 import { resolve, join } from 'node:path';
 import { createRequire } from 'node:module';
 import { chromium } from '@playwright/test';
-import lighthouse, { desktopConfig as desktop } from 'lighthouse';
+import { desktopConfig as desktop } from 'lighthouse';
+import { measureNavigation } from './navigation.mjs';
 import * as chromeLauncher from 'chrome-launcher';
 import { IdentityGatherer, IdentityAudit } from './gatherer.mjs';
 import { validateIdentity, writerExpectation } from './identity.mjs';
@@ -79,6 +80,7 @@ const result = {
     ...(process.env.GITHUB_ACTIONS
       ? { hostImage: process.env.QUALITY_HOST_IMAGE, kernel: release() }
       : {}),
+    traceStart: 'isolated same-origin blank document',
     mode: process.env.GITHUB_ACTIONS ? 'ci' : 'local',
     cpu: cpus()[0]?.model,
     cores: cpus().length,
@@ -385,8 +387,8 @@ try {
             disableStorageReset: cache === 'warm',
           };
           // Each warm-cache sample has its own browser and one declared unmeasured navigation.
-          if (cache === 'warm') await lighthouse(entry.url, flags, config);
-          const measured = await lighthouse(entry.url, flags, config);
+          if (cache === 'warm') await measureNavigation(entry.url, flags, config);
+          const measured = await measureNavigation(entry.url, flags, config);
           sample.report = measured.lhr;
           sample.measurementSettings = measured.lhr.configSettings;
           writeFileSync(join(dir, 'lighthouse.json'), measured.report[0]);
