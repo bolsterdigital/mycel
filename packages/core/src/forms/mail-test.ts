@@ -36,7 +36,7 @@ export async function testInbox(ctx: TransactionContext, operatorId: string) {
 }
 
 export const sendFormMailTest = defineUseCase({
-  name: 'form.mail.test.send',
+  name: 'form.mail_test.send',
   kind: 'command',
   requires: 'mailing:send',
   actors: ['operator'],
