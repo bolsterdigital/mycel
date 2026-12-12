@@ -713,7 +713,7 @@ export interface FieldIssue {
 }
 
 const ISSUE_COPY: Record<string, UiKey> = {
-  'content.overview.opening-pin': 'admin.block.opening.one',
+  'content.overview.opening-pin': 'admin.block.opening.chooseOne',
   'content.overview.opening-article': 'admin.block.opening.article',
   'content.overview.opening-settings': 'admin.block.opening.settings',
   'i18n.localized.empty': 'admin.block.issue.required',

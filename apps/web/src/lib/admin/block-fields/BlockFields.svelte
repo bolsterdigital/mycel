@@ -292,7 +292,9 @@
     {@const chosenPins = opening ? pins.filter(Boolean) : pins}
     <input type="hidden" name="{name}.rows" value={count} />
     {#if opening}
-      <p class="ui-hint">{t(count > 1 ? 'admin.block.opening.one' : 'admin.block.opening.hint')}</p>
+      <p class="ui-hint">
+        {t(count > 1 ? 'admin.block.opening.chooseOne' : 'admin.block.opening.hint')}
+      </p>
     {/if}
     {#each Array.from({ length: count }, (_, i) => i) as i (i)}
       {@const fieldName = `${name}.${i}.itemId`}

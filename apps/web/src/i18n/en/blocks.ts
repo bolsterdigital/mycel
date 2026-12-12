@@ -219,7 +219,7 @@ export const blocks = {
   'admin.block.opening.lead': 'Lead story',
   'admin.block.opening.hint':
     'Choose one article. The three most recently first published articles fill the other places.',
-  'admin.block.opening.one':
+  'admin.block.opening.chooseOne':
     'Keep exactly one lead article. Clear the other selections before saving.',
   'admin.block.opening.article': 'Choose an article as the lead story.',
   'admin.block.opening.settings':

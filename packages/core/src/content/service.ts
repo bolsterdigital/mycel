@@ -243,7 +243,6 @@ export async function blockReferenceIssues(
   }
   return issues;
 }
-
 /** A document slot's rule, next to the image rule: exists, not deleted, a document. */
 async function documentIssue(
   ctx: TransactionContext,

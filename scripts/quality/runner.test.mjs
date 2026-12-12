@@ -962,7 +962,7 @@ test('gate CLI retains full reports and fails for absent downloads instead of pa
     rmSync(dir, { recursive: true, force: true });
   }
 });
-test('information and the section archive expand both profiles/locales while historical v3 keeps its own coverage', () => {
+test('information, the section archive and opening cover both profiles and locales while historical v3 keeps its own coverage', () => {
   assert.equal(contract.fixtureVersion, '43a-v15');
   for (const locale of ['nl', 'en'])
     for (const profile of ['mobile', 'desktop']) {
@@ -981,16 +981,8 @@ test('information and the section archive expand both profiles/locales while his
   old.admin.routes = old.admin.routes.filter((entry) =>
     ['populated-list', 'native-editor', 'enhanced-writer'].includes(entry.name)
   );
-  for (const name of [
-    'information',
-    'person',
-    'demo-page',
-    'demo-article',
-    'search',
-    'section',
-    'opening',
-  ])
-    delete old.public[name];
+  for (const name of Object.keys(old.public))
+    if (!['campaign', 'article'].includes(name)) delete old.public[name];
   const historical = sourceContract({
     corpus: JSON.stringify(old),
     seed: 'historical seed',

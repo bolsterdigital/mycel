@@ -57,7 +57,7 @@ export const issueCopy = (message: string): UiKey =>
 
 /** Core's issue keys on a save, as admin copy; anything else is the generic invalid message. */
 export const ISSUES: Record<string, UiKey> = {
-  'content.overview.opening-pin': 'admin.block.opening.one',
+  'content.overview.opening-pin': 'admin.block.opening.chooseOne',
   'content.overview.opening-article': 'admin.block.opening.article',
   'content.overview.opening-settings': 'admin.block.opening.settings',
   'content.vacancy.range': 'vacancy.rangeError',

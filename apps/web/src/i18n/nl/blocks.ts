@@ -226,7 +226,7 @@ export const blocks: Partial<Record<UiKey, string>> = {
   'admin.block.opening.lead': 'Hoofdverhaal',
   'admin.block.opening.hint':
     'Kies één artikel. De drie laatst voor het eerst gepubliceerde artikelen vullen de andere plekken.',
-  'admin.block.opening.one':
+  'admin.block.opening.chooseOne':
     'Kies één hoofdverhaal. Maak de andere selecties leeg voordat je opslaat.',
   'admin.block.opening.article': 'Kies een artikel als hoofdverhaal.',
   'admin.block.opening.settings':
