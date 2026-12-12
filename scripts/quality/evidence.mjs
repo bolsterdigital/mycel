@@ -45,7 +45,12 @@ export function sourceContract({ corpus, seed, matrixSource, workflow, lock }) {
     manifest.schemaVersion !== 1
   )
     throw new Error('unsupported-corpus');
-  const partition = matrixSource === readFileSync(new URL('./matrix.mjs', import.meta.url), 'utf8');
+  const partitionOrdinary =
+    matrixSource === readFileSync(new URL('./matrix.mjs', import.meta.url), 'utf8');
+  const partition =
+    partitionOrdinary ||
+    matrixSource ===
+      readFileSync(new URL('./fixtures/scheduled-partition.source', import.meta.url), 'utf8');
   if (
     !partition &&
     matrixSource !==
@@ -62,6 +67,7 @@ export function sourceContract({ corpus, seed, matrixSource, workflow, lock }) {
     fixtureHash: createHash('sha256').update(corpus).update(seed).digest('hex'),
     manifest,
     partition,
+    partitionOrdinary,
     ...(runnerImage ? { runnerImage } : {}),
     tools: {
       node: `v${/node-version: '([^']+)'/.exec(workflow)?.[1]}`,
@@ -96,7 +102,13 @@ export function expectedShards(contract, event, selection) {
   const shards =
     event === 'local'
       ? [selection]
-      : matrix(event, contract.manifest, contract.partition === true).include;
+      : matrix(
+          event,
+          contract.manifest,
+          (['schedule', 'workflow_dispatch'].includes(event)
+            ? contract.partition
+            : contract.partitionOrdinary) === true
+        ).include;
   return shards.map((s) => {
     if (
       !matrix('schedule', contract.manifest, false).include.some(

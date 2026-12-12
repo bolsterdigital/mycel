@@ -18,9 +18,9 @@ const contract = (matrixSource = source('scripts/quality/matrix.mjs')) =>
     lock: source('package-lock.json'),
   });
 
-test('full matrix bounds each serial shard while retaining every original cell exactly once', () => {
+test('every matrix bounds each serial shard while retaining every original cell exactly once', () => {
   const old = source('scripts/quality/fixtures/pre-partition/matrix.source');
-  for (const event of ['schedule', 'workflow_dispatch']) {
+  for (const event of ['pull_request', 'push', 'merge_group', 'schedule', 'workflow_dispatch']) {
     const before = expectedShards(contract(old), event);
     const after = expectedShards(contract(), event);
     assert.ok(after.every((shard) => shard.ids.length > 0 && shard.ids.length <= 2));
@@ -41,8 +41,12 @@ test('full matrix bounds each serial shard while retaining every original cell e
       );
     }
   }
-  for (const event of ['pull_request', 'push', 'merge_group'])
-    assert.deepEqual(expectedShards(contract(), event), expectedShards(contract(old), event));
+  const previous = contract(source('scripts/quality/fixtures/scheduled-partition.source'));
+  assert.deepEqual(
+    expectedShards(previous, 'pull_request'),
+    expectedShards(contract(old), 'pull_request')
+  );
+  assert.deepEqual(expectedShards(previous, 'schedule'), expectedShards(contract(), 'schedule'));
 });
 
 test('route selection rejects missing, duplicate and cross-scope routes', () => {
@@ -66,7 +70,8 @@ test('route selection rejects missing, duplicate and cross-scope routes', () => 
 test('workflow selects its routes and gives every retained shard a unique expected name', () => {
   const workflow = source('.github/workflows/frontend-quality.yml');
   const template = /name: (quality-summary-.+)$/m.exec(workflow)?.[1];
-  assert.ok(template);
+  const jobTemplate = /name: (measure \(.+\))$/m.exec(workflow)?.[1];
+  assert.ok(template && jobTemplate);
   assert.match(workflow, /npm run quality -- --route=\$\{\{ matrix.routes \}\}/);
   assert.match(workflow, /id: measurement\n        timeout-minutes: 6/);
   const render = (template, shard) =>
@@ -79,7 +84,12 @@ test('workflow selects its routes and gives every retained shard a unique expect
       )
     );
   for (const event of ['pull_request', 'schedule', 'workflow_dispatch']) {
-    const actual = matrix(event).include.map((shard) => render(template, shard));
+    const shards = matrix(event).include;
+    const jobs = shards.map((shard) => render(jobTemplate, shard));
+    assert.equal(new Set(jobs).size, jobs.length);
+    for (const profile of ['mobile', 'desktop'])
+      assert.ok(jobs.includes(`measure (default, nl, ${profile}, fresh)`));
+    const actual = shards.map((shard) => render(template, shard));
     assert.equal(new Set(actual).size, actual.length);
     assert.deepEqual(
       actual,

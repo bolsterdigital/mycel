@@ -87,7 +87,8 @@ jobs:
           if-no-files-found: error
 
   measure:
-    name: measure (${{ matrix.scope }}, ${{ matrix.locale }}, ${{ matrix.profile }}, ${{ matrix.cache }}${{ matrix.part && format(', part {0}', matrix.part) || '' }})
+    # Part one keeps the protected profile context; frontend-quality validates every part.
+    name: measure (${{ matrix.scope }}, ${{ matrix.locale }}, ${{ matrix.profile }}, ${{ matrix.cache }}${{ matrix.part != '1' && format(', part {0}', matrix.part) || '' }})
     needs: prepare
     runs-on: ubuntu-24.04
     timeout-minutes: 10

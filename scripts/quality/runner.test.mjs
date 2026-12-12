@@ -51,7 +51,9 @@ test('full observations survive same-ref pushes and dispatches; ordinary runs su
 });
 test('PR set covers both public profiles; scheduled/manual expand locale, cache and admin', () => {
   const pr = matrix('pull_request').include;
-  assert.equal(pr.length, 2);
+  assert.ok(
+    pr.every((cell) => cell.scope === 'default' && cell.locale === 'nl' && cell.cache === 'fresh')
+  );
   assert.deepEqual(new Set(pr.map((cell) => cell.profile)), new Set(['mobile', 'desktop']));
   assert.deepEqual(matrix('schedule'), matrix('workflow_dispatch'));
   // The merge queue measures what the PR measured, never less and never the full set.
@@ -482,6 +484,9 @@ test('cancelled attempts cannot pass, and local evidence keeps its own kind', ()
   const local = retained('push');
   local.event = 'local';
   local.selection = { scope: 'default', locale: 'nl', profile: 'mobile', cache: 'fresh' };
+  const profile = local.artifacts.filter((a) => a.report.environment.profile === 'mobile');
+  local.artifacts[0].report.cells = profile.flatMap((a) => a.report.cells);
+  local.artifacts[0].name = 'quality-summary-default-nl-mobile-fresh';
   local.artifacts = local.artifacts.slice(0, 1);
   Object.assign(local.artifacts[0].report.environment, {
     mode: 'local',
@@ -623,11 +628,13 @@ test('container shards bind immutable userspace and tools while retaining indepe
   const input = gateFixture();
   const digest = 'd65108d1a8095d8b0c4a5e32bf1807a40a5ce90ff0c78473e1116b1c243235e8';
   input.run.contract = { ...input.run.contract, runnerImage: `sha256:${digest}` };
+  const hosts = ['20261026.354.1', '20261023.334.3'];
+  const kernels = ['6.17.0-1022-azure', '7.0.0-1017-azure'];
   for (const [n, artifact] of input.run.artifacts.entries()) {
     Object.assign(artifact.report.environment, {
       runner: `github-container:sha256:${digest}`,
-      hostImage: ['20261026.354.1', '20261023.334.3'][n],
-      kernel: ['6.17.0-1022-azure', '7.0.0-1017-azure'][n],
+      hostImage: hosts[n % hosts.length],
+      kernel: kernels[n % kernels.length],
     });
   }
   const result = gate(input);
@@ -636,12 +643,12 @@ test('container shards bind immutable userspace and tools while retaining indepe
   assert.equal(result.report.samples, 70);
   assert.deepEqual(
     result.report.profiles.map((p) => p.environment.hostImage),
-    ['20261026.354.1', '20261023.334.3']
+    input.run.artifacts.map((a) => a.report.environment.hostImage)
   );
   assert.equal('kernel' in result.report.tools, false);
   assert.deepEqual(
     result.report.profiles.map((p) => p.environment.kernel),
-    ['6.17.0-1022-azure', '7.0.0-1017-azure']
+    input.run.artifacts.map((a) => a.report.environment.kernel)
   );
   for (const field of ['runner', 'node', 'lighthouse', 'playwright', 'chromium', 'caddy']) {
     const bad = { ...input, run: structuredClone(input.run) };
@@ -889,9 +896,9 @@ test('required job always validates after both dependencies and cannot ignore it
     'compose',
     'prepare',
     'frontend-quality',
-    ...matrix('pull_request').include.map(
-      (s) => `measure (${s.scope}, ${s.locale}, ${s.profile}, ${s.cache})`
-    ),
+    ...matrix('pull_request')
+      .include.filter((s) => s.part === '1')
+      .map((s) => `measure (${s.scope}, ${s.locale}, ${s.profile}, ${s.cache})`),
   ];
   assert.deepEqual(
     protection.required_status_checks.checks.map((c) => c.context).sort(),
