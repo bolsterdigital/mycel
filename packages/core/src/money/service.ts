@@ -29,7 +29,7 @@
 // finding for a person, not a number to adopt).
 
 import { z } from 'zod';
-import { requireEntitled } from '../entitlements/guards.js';
+import { entitled, requireEntitled } from '../entitlements/guards.js';
 import { notFound, UseCaseError } from '../errors.js';
 import type { TransactionContext } from '../ports.js';
 import { can, storedActor } from '../principal.js';
@@ -613,7 +613,7 @@ export const getDonation = defineUseCase({
   name: 'donation.get',
   kind: 'query',
   description:
-    'Read one donation by id: amount, currency, status, the provider’s reference and status, the supporter when known, and its ledger, oldest entry first.',
+    'Read one donation by id: amount, currency, status, the provider’s reference and status, its refund attempt, the supporter when permitted, and its ledger, oldest entry first.',
   requires: 'donations:read',
   input: z.object({ paymentId: z.string().guid() }).strict(),
   output: z.object({
@@ -636,7 +636,10 @@ export const getDonation = defineUseCase({
       donation,
       ledger: await ctx.payments.ledger(paymentId),
       refund,
-      refundable: canRequestRefund(donation, ctx.paymentProvider) && !refundIsOpen(refund),
+      refundable:
+        entitled(ctx.principal, 'donations.enabled') &&
+        canRequestRefund(donation, ctx.paymentProvider) &&
+        !refundIsOpen(refund),
       supporter: supporter ? { id: supporter.id, email: supporter.email } : null,
     };
   },
