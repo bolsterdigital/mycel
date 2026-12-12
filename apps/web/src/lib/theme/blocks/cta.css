@@ -1,11 +1,55 @@
-/* The fragment lands after the prompt, so the next Tab follows the reading order. Keeping
-   the destination outside the collapsed box lets the browser focus and scroll to it. */
+/* A fragment is both the disclosure state and the focus destination in reading order.
+   A fixed destination needs no scroll into view. The normal block after it replaces the
+   decorative excerpt at the same place. Keeping the original anchor behaviour outside
+   public articles lets a standalone CTA remain a usable navigation block. */
 .cta:has(+ .cta-resume) .button {
   hyphens: none;
 }
-.cta:has(+ .cta-resume:target) {
+.cta:has(+ .cta-resume:target),
+.reading-preview:has(+ .cta + .cta-resume:target) {
   display: none;
 }
 .cta-resume {
   scroll-margin-block-start: var(--space-3);
+}
+[data-reading-support] {
+  overflow-anchor: none;
+}
+[data-reading-support] > .cta-resume:target {
+  position: fixed;
+  inset: 0 auto auto 0;
+  inline-size: 0;
+  block-size: 0;
+  scroll-margin: 0;
+}
+[data-reading-support] > .cta-resume:focus-visible + .block {
+  outline: 2px solid currentColor;
+  outline-offset: var(--space-1);
+}
+
+/* Reaching a later reading point keeps earlier prompts open. The end marker leaves
+   the related stories and other page navigation accessible. */
+[data-reading-support]
+  > .cta-resume:not(:target, :has(~ :is(:target, :has(:target)):not(.reading-end ~ *)))
+  ~ :not(.reading-end, .reading-end ~ *),
+[data-reading-support]
+  > .cta:has(+ .cta-resume ~ :is(:target, :has(:target)):not(.reading-end ~ *)),
+[data-reading-support]
+  > .reading-preview:has(+ .cta + .cta-resume ~ :is(:target, :has(:target)):not(.reading-end ~ *)) {
+  display: none;
+}
+
+/* The excerpt is made from the next rendered prose block. The hard gate follows
+   the server's teaser, so it only ever shades content the visitor already received. */
+.reading-preview {
+  clear: both;
+  max-block-size: 3lh;
+  overflow: clip;
+}
+@media not (forced-colors: active) {
+  .reading-preview,
+  .page > .rich-text:has(~ .reader-gate):not(:has(~ .rich-text ~ .reader-gate)) > :last-child,
+  .page:has(> .reader-gate):not(:has(> .block.rich-text)) .lead {
+    mask-image: linear-gradient(to bottom, #000 max(0px, 100% - 1.65lh), transparent);
+  }
 }

@@ -39,6 +39,7 @@
     eagerFirstImage = true,
     campaignNotes = null,
     depth = 1,
+    readingSupport = false,
   }: {
     model: RenderModel;
     formState?: FormState | null;
@@ -49,6 +50,8 @@
       form: Record<string, string>;
     } | null;
     selectable?: boolean;
+    /** Public article body: the remainder can be tucked away behind an editorial CTA. */
+    readingSupport?: boolean;
     /** False when the page shows a hero image above the blocks, which is then the eager one. */
     eagerFirstImage?: boolean;
     /**
@@ -187,7 +190,7 @@
   {/if}
 {/snippet}
 
-{#each model.blocks as block (block.id)}
+{#each model.blocks as block, index (block.id)}
   {#if block.id === model.lifted}
     <!-- The document header renders this recording (`recording.ts`). -->
   {:else if selectable}
@@ -198,6 +201,18 @@
       {@render rendered(block)}
     </div>
   {:else}
+    {@const next = model.blocks[index + 1]}
+    {#if readingSupport && block.type === 'cta' && block.continueReading && next?.type === 'rich-text'}
+      <RichText
+        doc={{ type: 'doc', content: next.doc.content.slice(0, 3) }}
+        {model}
+        {depth}
+        idPrefix={`reading-preview:${next.id}`}
+        class="block reading-preview"
+        inert
+      />
+    {/if}
     {@render rendered(block)}
   {/if}
 {/each}
+{#if readingSupport}<div class="reading-end"></div>{/if}

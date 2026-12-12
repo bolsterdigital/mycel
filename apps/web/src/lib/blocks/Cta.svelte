@@ -16,8 +16,8 @@
     depth: number;
   } = $props();
 
-  // A native fragment moves focus to the reading position. CSS dismisses the adjacent
-  // prompt without a script or a reader preference to persist.
+  // A native fragment moves focus to the reading position. The article stylesheet keeps
+  // the excerpt in place as it trades the prompt for the rest of the prose.
   const resume = $derived(block.continueReading ? `cta-resume-${block.id}` : null);
   const actions = $derived(
     resume

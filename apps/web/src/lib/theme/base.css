@@ -502,7 +502,9 @@
      theme check measures against the body background (ADR 013), so the letter keeps contrast.
      The live preview wraps every block in a `.preview-selectable` (Blocks `selectable`), so there
      the first text block is the first wrapper holding one (#86 PR 2). */
-  .page[data-drop-cap] > .rich-text:not(.rich-text ~ .rich-text) > p:first-child::first-letter,
+  .page[data-drop-cap]
+    > :is(.rich-text, .reading-preview):not(.rich-text ~ *)
+    > p:first-child::first-letter,
   .page[data-drop-cap]
     > .preview-selectable:has(> .rich-text):not(.preview-selectable:has(> .rich-text) ~ *)
     > .rich-text
@@ -949,14 +951,13 @@
   }
 
   /* Rich text */
-  .rich-text ul,
-  .rich-text ol {
+  :is(.rich-text, .reading-preview) :is(ul, ol) {
     padding-inline-start: 1.5em;
   }
   /* Prose ends without a margin of its own: the block's margin separates it from the next one,
      and as a page's last block its paragraph margin would otherwise collapse through the block
      and add to the transition to the footer. */
-  .rich-text > :last-child {
+  :is(.rich-text, .reading-preview) > :last-child {
     margin-block-end: 0;
   }
   .footnotes {

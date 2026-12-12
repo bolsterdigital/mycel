@@ -27,13 +27,14 @@ export async function exerciseReadingSupport(page: Page, locale: 'nl' | 'en') {
   const signup = { nl: 'Word abonnee', en: 'Become a subscriber' };
   const resume = { nl: 'Doorgaan met lezen', en: 'Continue reading' }[locale];
   const title = { nl: 'De buurt in beeld', en: 'A closer look at the neighbourhood' };
-  const open = rich.say({
-    nl: 'De bewoners kwamen samen aan de kade.',
-    en: 'Neighbours met at the quay.',
-  });
+  const publicOpening = {
+    nl: 'De bewoners kwamen samen aan de kade. Ze stonden tussen de stalen hekken en namen hun eigen klapstoelen mee. Al voordat de eerste spreker begon, ging het over de brug.',
+    en: 'Neighbours met at the quay. They gathered between the steel barriers and brought their own folding chairs. Before the first speaker began, the conversation turned to the bridge.',
+  };
+  const open = rich.say(publicOpening);
   const continuation = {
-    nl: 'Na de vergadering liepen we langs het water.',
-    en: 'After the meeting we walked along the water.',
+    nl: 'Na de vergadering liepen we langs het water. Achter de loods kwamen we uit bij de oude veerpont. Een bewoner wees aan waar de gemeente een voetpad wil aanleggen. De route volgt de kade tot voorbij het gemaal.',
+    en: 'After the meeting we walked along the water. Behind the warehouse we reached the old ferry. A resident showed us where the council wants to add a footpath. The route follows the quay past the pumping station.',
   };
   const more = { nl: 'Kaart van de buurt', en: 'Map of the neighbourhood' }[locale];
   const privateLine = `Private interview transcript ${key}`;
@@ -127,7 +128,14 @@ export async function exerciseReadingSupport(page: Page, locale: 'nl' | 'en') {
     const readOn = prompt.getByRole('link', { name: resume, exact: true });
     await expect(prompt.getByRole('link')).toHaveCount(2);
     await expect(subscribe).toHaveAttribute('href', `${base}${signupPath}`);
-    await expect(page.getByText(continuation[locale])).toBeVisible();
+    const excerpt = page.locator('.reading-preview');
+    const text = page.locator('.rich-text').getByText(continuation[locale], { exact: true });
+    const map = page.getByRole('link', { name: more });
+    await expect(excerpt.getByText(continuation[locale], { exact: true })).toBeVisible();
+    await expect(excerpt).toHaveAttribute('inert', '');
+    await expect(excerpt).toHaveCSS('mask-image', /linear-gradient/);
+    await expect(text).toBeHidden();
+    await expect(map).toHaveCount(0);
     if (isA11y()) {
       await setTextSize(page, '200%');
       await layoutGate(page, `Reading support ${variant} at 320 px and 200%`, '#block-support');
@@ -138,7 +146,8 @@ export async function exerciseReadingSupport(page: Page, locale: 'nl' | 'en') {
       const first = (await subscribe.boundingBox())!;
       expect((await readOn.boundingBox())!.y).toBeGreaterThanOrEqual(first.y + first.height);
       await expectNoAxeViolations(page);
-      await prompt.screenshot({
+      await page.screenshot({
+        fullPage: true,
         path: test.info().outputPath(`support-${variant}-${locale}-320-200.png`),
       });
     }
@@ -146,12 +155,24 @@ export async function exerciseReadingSupport(page: Page, locale: 'nl' | 'en') {
     await page.keyboard.press('Tab');
     await expect(readOn).toBeFocused();
     await expect(readOn).toHaveCSS('outline-style', 'solid');
-    await page.keyboard.press('Enter');
+    if (variant === 'card') await readOn.scrollIntoViewIfNeeded();
+    const before = await page.evaluate(() => scrollY);
+    const excerptTop = (await excerpt.locator('p').first().boundingBox())!.y;
+    if (variant === 'card') {
+      // Locator.click can itself scroll before dispatching the pointer event.
+      const { x, y, width, height } = (await readOn.boundingBox())!;
+      await page.mouse.click(x + width / 2, y + height / 2);
+    } else await page.keyboard.press('Enter');
     await expect(prompt).toBeHidden();
+    await expect(excerpt).toBeHidden();
     await expect(page.locator('#cta-resume-support')).toBeFocused();
-    await expect(page.getByText(continuation[locale])).toBeInViewport();
+    await expect(text).toBeVisible();
+    if (variant === 'highlight')
+      await expect(text.locator('..')).toHaveCSS('outline-style', 'solid');
+    expect(await page.evaluate(() => scrollY)).toBe(before);
+    expect((await text.boundingBox())!.y).toBeCloseTo(excerptTop, 0);
     await page.keyboard.press('Tab');
-    await expect(page.getByRole('link', { name: more })).toBeFocused();
+    await expect(map).toBeFocused();
     await page.goBack();
     await expect(prompt).toBeVisible();
     await subscribe.click();
@@ -162,9 +183,22 @@ export async function exerciseReadingSupport(page: Page, locale: 'nl' | 'en') {
   const path = `${base}/articles/${slug}`;
   const response = await page.goto(`${path}#cta-resume-support`);
   expect(response?.status()).toBe(200);
-  expect(await response?.text()).not.toContain(privateLine);
+  const html = await response!.text();
+  expect(html).toContain(publicOpening[locale]);
+  expect(html).not.toContain(privateLine);
   const gate = page.locator('.reader-gate');
   await expect(gate).toBeVisible();
+  await expect(page.getByText(publicOpening[locale], { exact: true })).toHaveCSS(
+    'mask-image',
+    /linear-gradient/
+  );
+  if (isA11y()) {
+    await setTextSize(page, '200%');
+    await page.screenshot({
+      fullPage: true,
+      path: test.info().outputPath(`subscriber-interview-${locale}-320-200.png`),
+    });
+  }
   await expect(gate.getByRole('link').first()).toHaveAttribute('href', `/probe${signupPath}`);
   await expect(page.getByRole('link', { name: resume, exact: true })).toHaveCount(0);
   const json = await page.request.get(
