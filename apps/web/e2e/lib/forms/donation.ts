@@ -220,11 +220,14 @@ export async function exerciseDonation(page: Page, project: string): Promise<voi
   await page.goto('/admin/probe/donations?status=failed');
   await expect(row(failed)).toBeVisible();
   await expect(row(paid)).toHaveCount(0);
-  const monthStart = localDate(new Date(), 'Europe/Amsterdam').slice(0, 7) + '-01';
-  await page.getByLabel('Vanaf').fill(monthStart);
+  const month = localDate(new Date(), 'Europe/Amsterdam').slice(0, 7);
+  const start = new Date(`${month}-01T00:00:00Z`);
+  const end = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 0));
+  await page.getByLabel('Vanaf').fill(`${month}-01`);
+  await page.getByLabel('Tot en met').fill(end.toISOString().slice(0, 10));
   await page.getByLabel('Soort', { exact: true }).selectOption('oneoff');
   await page.getByRole('button', { name: 'Filteren' }).click();
-  await expect(page.getByLabel('Vanaf')).toHaveValue(monthStart);
+  await expect(page.getByLabel('Vanaf')).toHaveValue(`${month}-01`);
   await expect(row(failed)).toBeVisible();
   const visible = await page
     .locator('#donations tbody th a')

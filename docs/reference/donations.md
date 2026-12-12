@@ -175,7 +175,7 @@ A membership is a subscription of kind `membership` that buys a paid access tier
 
 The stable columns are `created_at,amount_minor,currency,status,kind,campaign_id,payment_id,subscription_id,provider_reference,email`. Creation time is an ISO timestamp, amounts are integer minor units, and kind is `oneoff`, `monthly`, `yearly` or `membership`. An erased or anonymous giver has an empty email cell. The command keeps spreadsheet formula prefixes as text.
 
-The payments list and export share the creation-date range, payment status and giving kind. The admin interprets dates in the site's time zone, including the last selected day. The recurring list exports payment rows for subscriptions matching its status, kind and collection filters. Files hold at most 50,000 rows, newest first. Narrow the date range or filters when `truncated` is true (also exposed as `X-Export-Truncated` on the admin download).
+The payments list and export share the creation-date range, payment status and giving kind. The admin interprets dates in the operator's time zone (the site's time zone by default), including the last selected day. The recurring list exports payment rows for subscriptions matching its status, kind and collection filters. Files hold at most 50,000 rows, newest first. Narrow the date range or filters when `truncated` is true (also exposed as `X-Export-Truncated` on the admin download).
 
 ## Figures
 

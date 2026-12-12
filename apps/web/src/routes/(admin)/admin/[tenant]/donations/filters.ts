@@ -1,4 +1,4 @@
-// The list, paging links and CSV share the filters in the URL. Parse local dates at the site
+// The list, paging links and CSV share the filters in the URL. Parse local dates at the admin
 // boundary so a day in the form matches the list and the CSV across daylight-saving changes.
 import {
   PaymentGivingKind,

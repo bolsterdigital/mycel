@@ -268,7 +268,6 @@ async function reconcile(
  */
 export type NewPayment = Omit<
   Payment,
-  PAYMENT_FILTER_FIELDS,
   'status' | 'providerStatus' | 'checkoutUrl' | 'createdAt' | 'updatedAt' | 'paidAt' | 'providerRef'
 >;
 
