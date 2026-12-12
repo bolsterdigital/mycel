@@ -170,10 +170,13 @@ export async function exerciseArticleProfiles(page: Page) {
     await long.press('Space');
     await advanced.locator('summary').press('Enter');
     const wide = advanced.locator('[name="profile.longread.header"][value="wide"]');
+    const crop = page.locator('[data-image-placement][data-picker="heroImageId"]');
+    await expect(crop).toBeVisible();
     await header.first().focus();
     await page.keyboard.press('ArrowUp');
     await expect(wide).toBeChecked();
     await expect(wide).toBeFocused();
+    await expect(crop).toBeHidden();
     const wideLabel = advanced.locator('label').filter({ hasText: /^(Wide image|Breed beeld)$/ });
     await expect(wideLabel).toBeVisible();
     await page.setViewportSize(NARROW);
