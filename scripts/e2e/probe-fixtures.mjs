@@ -332,6 +332,12 @@ export function editorialOpeningFixtures(opening) {
       title: Object.fromEntries(
         Object.entries(opening.locales).map(([locale, entry]) => [locale, entry.title])
       ),
+      seo: {
+        description: {
+          nl: 'Lees het hoofdverhaal en het laatste nieuws over de stad.',
+          en: 'Read the lead story and the latest news from the city.',
+        },
+      },
       blocks: ['overview-editorial-opening'],
     },
   };

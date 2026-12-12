@@ -330,12 +330,23 @@ export async function exerciseEditorialRevalidation(page: Page) {
 /** A switch with two existing pins asks the editor for an explicit choice in either project. */
 export async function exerciseEditorialPicker(page: Page) {
   const principal = systemPrincipal(await tenantId(), 'e2e');
+  const longTitle = 'Faunapassages voor otters en andere dieren langs de drukste wegen van de stad';
   const ids = await withInvoker(async (invoker) => {
     const articles = await invoker.run(useCases.listItems, principal, {
       type: 'article',
-      limit: 2,
+      limit: 1,
     });
     const suffix = randomUUID().slice(0, 8);
+    const { item: lead } = await invoker.run(useCases.createItem, principal, {
+      slug: `lange-artikelkop-${suffix}`,
+      document: {
+        type: 'article',
+        defaultLocale: 'nl',
+        locales: ['nl'],
+        title: { nl: longTitle },
+        blocks: [],
+      },
+    });
     const { item } = await invoker.run(useCases.createItem, principal, {
       slug: `opening-editor-${suffix}`,
       document: {
@@ -347,12 +358,12 @@ export async function exerciseEditorialPicker(page: Page) {
           {
             type: 'overview',
             version: 1,
-            props: { pinned: articles.items.map((row) => ({ itemId: row.id })) },
+            props: { pinned: [{ itemId: lead.id }, { itemId: articles.items[0]!.id }] },
           },
         ],
       },
     });
-    return { page: item.id, lead: articles.items[0]!.id };
+    return { page: item.id, lead: lead.id };
   });
   await login(page, `/admin/probe/content/${ids.page}`, undefined, { 'accept-language': 'nl' });
   await editorReady(page);
@@ -361,14 +372,21 @@ export async function exerciseEditorialPicker(page: Page) {
   await layout.selectOption('opening');
   if (!isA11y()) await page.getByRole('button', { name: 'Opslaan', exact: true }).click();
   await expect(page.getByText('Kies één hoofdverhaal.', { exact: false }).first()).toBeVisible();
+  await page.setViewportSize(NARROW);
+  await setTextSize(page, '200%');
   const nativePins = fields.locator('select[name$=".itemId"]');
   await expect(nativePins).toHaveCount(2);
   if (isA11y()) {
     const search = fields.getByRole('combobox', { name: 'Hoofdverhaal' }).last();
     await expect(search).toHaveAttribute('aria-autocomplete', 'list');
+    await search.fill('Faunapassages');
+    await expect(fields.getByRole('option', { name: new RegExp(longTitle) })).toBeVisible();
+    await layoutGate(page, 'article chooser at 320 px and 200% text', '.ui-target');
     await search.fill('');
     await search.press('Tab');
   } else {
+    await expect(nativePins.first().locator('option:checked')).toContainText(longTitle);
+    await layoutGate(page, 'native article chooser at 320 px and 200% text', '.ui-target');
     await nativePins.last().selectOption('');
   }
   await expect(nativePins.first()).toHaveValue(ids.lead);
