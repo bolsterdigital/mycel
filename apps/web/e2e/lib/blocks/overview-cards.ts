@@ -19,6 +19,8 @@ import { callApi } from '../api';
 import { isA11y } from '../project';
 import { expectNoAxeViolations } from '../axe';
 import { NARROW, layoutGate, setTextSize } from '../layout';
+import { login } from '../login';
+import { block as editBlock, editorReady, save as saveBlock } from '../editor';
 import { transitionSettled } from '../navigation/transition';
 
 export const LONG = 'Zes nieuwe faunapassages in één jaar';
@@ -322,5 +324,66 @@ export async function exerciseEditorialRevalidation(page: Page) {
     await invoker.run(useCases.unpublishItem, principal, { itemId: first.item.id, locale: 'nl' });
     const empty = await page.request.get(path);
     expect(await empty.text()).not.toContain('overview-opening');
+  });
+}
+
+/** A switch with two existing pins asks the editor for an explicit choice in either project. */
+export async function exerciseEditorialPicker(page: Page) {
+  const principal = systemPrincipal(await tenantId(), 'e2e');
+  const ids = await withInvoker(async (invoker) => {
+    const articles = await invoker.run(useCases.listItems, principal, {
+      type: 'article',
+      limit: 2,
+    });
+    const suffix = randomUUID().slice(0, 8);
+    const { item } = await invoker.run(useCases.createItem, principal, {
+      slug: `opening-editor-${suffix}`,
+      document: {
+        type: 'page',
+        defaultLocale: 'nl',
+        locales: ['nl'],
+        title: { nl: 'Opening in de redactie' },
+        blocks: [
+          {
+            type: 'overview',
+            version: 1,
+            props: { pinned: articles.items.map((row) => ({ itemId: row.id })) },
+          },
+        ],
+      },
+    });
+    return { page: item.id, lead: articles.items[0]!.id };
+  });
+  await login(page, `/admin/probe/content/${ids.page}`, undefined, { 'accept-language': 'nl' });
+  await editorReady(page);
+  const fields = await editBlock(page, 1);
+  const layout = fields.getByLabel('Plaatsing', { exact: true });
+  await layout.selectOption('opening');
+  if (!isA11y()) await page.getByRole('button', { name: 'Opslaan', exact: true }).click();
+  await expect(page.getByText('Kies één hoofdverhaal.', { exact: false }).first()).toBeVisible();
+  const nativePins = fields.locator('select[name$=".itemId"]');
+  await expect(nativePins).toHaveCount(2);
+  if (isA11y()) {
+    const search = fields.getByRole('combobox', { name: 'Hoofdverhaal' }).last();
+    await expect(search).toHaveAttribute('aria-autocomplete', 'list');
+    await search.fill('');
+    await search.press('Tab');
+  } else {
+    await nativePins.last().selectOption('');
+  }
+  await expect(nativePins.first()).toHaveValue(ids.lead);
+  await saveBlock(page, 1);
+  await withInvoker(async (invoker) => {
+    const { revision } = await invoker.run(useCases.getItem, principal, { itemId: ids.page });
+    expect(revision.document.blocks[0]).toMatchObject({
+      type: 'overview',
+      props: {
+        layout: 'opening',
+        source: 'article',
+        limit: '4',
+        order: 'newest',
+        pinned: [{ itemId: ids.lead }],
+      },
+    });
   });
 }
