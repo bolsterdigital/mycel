@@ -75,6 +75,19 @@
     {/if}
   </div>
 {/if}
+{#if article}
+  <Field
+    id="series"
+    name="series.{work}"
+    label={t('admin.content.field.series')}
+    hint={t('admin.content.field.seriesHint')}
+    {locale}
+    lang={work}
+    maxlength={160}
+    invalid={bad('series')}
+    value={v(`series.${work}`)}
+  />
+{/if}
 {#if !article && layout === 'split'}
   <Fieldset legend={t('admin.content.headerAction.legend')}>
     <p class="ui-hint">{t('admin.content.headerAction.hint')}</p>

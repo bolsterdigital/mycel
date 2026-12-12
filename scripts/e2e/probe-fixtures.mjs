@@ -342,3 +342,41 @@ export function editorialOpeningFixtures(opening) {
     },
   };
 }
+
+/** The two measurements use the same long body, lists and images with different headers. */
+export function qualityArticleFixtures(corpus, quality) {
+  const composed = {
+    [corpus.article.slug]: {
+      type: 'article',
+      title: { nl: 'De straat die ruimte maakt', en: 'A street making room' },
+      lead: {
+        nl: 'Een synthetisch lang verhaal over bomen, water en toegankelijkheid.',
+        en: 'A synthetic long read about trees, water and access.',
+      },
+      blocks: [
+        'hero-split-long-label',
+        'quality-long-read',
+        'video-shared',
+        'image-wide-caption-credit',
+        'quote-blockquote',
+        'image-float-left',
+        'image-float-right',
+        'image-full-decorative',
+      ],
+    },
+  };
+  // Keep the reference article in the default shard and measure the new layout in the demo shard.
+  if (quality) {
+    const { slug, locales } = corpus.wideArticle;
+    composed[slug] = {
+      ...composed[corpus.article.slug],
+      title: Object.fromEntries(
+        Object.entries(locales).map(([locale, entry]) => [locale, entry.title])
+      ),
+      heroAlt: { nl: 'Schematische kaart van de wijk', en: 'Schematic map of the neighbourhood' },
+      series: { nl: 'De buurt te voet', en: 'On foot' },
+      presentation: { profile: 'post', overrides: { post: { header: 'wide' } } },
+    };
+  }
+  return composed;
+}

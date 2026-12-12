@@ -17,6 +17,7 @@
 @import './search.css' layer(base);
 @import './action-row.css' layer(components);
 @import './hero.css' layer(components);
+@import './header/article.css' layer(components);
 @import './header/page-split.css' layer(components);
 @import './header/image-framing.css' layer(components);
 @import './campaign.css' layer(components);
@@ -305,41 +306,6 @@
   .page :is(.cta, .quote, .form, .video) > * {
     max-width: min(var(--content-width), 100cqi - 2 * var(--gutter, 0px));
     margin-inline: auto;
-  }
-  /* The item's lead (#86): heading font, one step up, centred under the title in its own rail. */
-  :is(.page, .wide-article-heading) > .lead {
-    width: min(var(--lead-width), 100% - 2 * var(--gutter));
-    text-align: center;
-    margin-block: 0 var(--space-3);
-    font-family: var(--font-heading);
-    font-size: var(--step-1);
-    line-height: 1.4;
-    text-wrap: balance;
-  }
-  /* Wide article headers (ADR 041) use the reading column and the image's intrinsic ratio.
-     A portrait has a narrower measure. A frame would remove information from maps. */
-  .wide-article-heading {
-    text-align: center;
-    overflow-wrap: anywhere;
-  }
-  .wide-article-heading > h1 {
-    color: var(--color-link);
-  }
-  .wide-article-heading > .lead {
-    width: auto;
-  }
-  .wide-article-section,
-  .wide-article-series {
-    margin-block: 0 var(--space-2);
-  }
-  .wide-article-section a {
-    text-decoration-line: underline;
-  }
-  .wide-article-image img {
-    border-radius: var(--radius);
-  }
-  .page > .wide-article-image.portrait {
-    width: min(40dvh, var(--content-width), 100% - 2 * var(--gutter));
   }
   .page > .page-hero {
     margin-block-end: var(--space-3);

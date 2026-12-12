@@ -65,7 +65,6 @@ test('PR set covers both public profiles; scheduled/manual expand locale, cache 
           )
         );
   assert.ok(matrix('schedule').include.some((c) => c.cache === 'warm'));
-  // The demo pages are scheduled-only, fresh cache: never on a PR shard.
   const demo = matrix('schedule').include.filter((c) => c.scope === 'demo');
   assert.equal(demo.length, 8);
   assert.ok(demo.every((c) => c.cache === 'fresh'));

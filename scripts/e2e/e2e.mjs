@@ -34,6 +34,7 @@ import {
   openLanding,
   probeFixtures,
   editorialOpeningFixtures,
+  qualityArticleFixtures,
   seedManagedVideo,
   seedSampleArticle,
   seedSectionArchive,
@@ -421,38 +422,8 @@ run('npm', ['run', '-s', 'seed', '-w', '@mycel/db'], root, {
         'video-vimeo-wide',
       ],
     },
-    [qualityCorpus.public.article.slug]: {
-      type: 'article',
-      title: { nl: 'De straat die ruimte maakt', en: 'A street making room' },
-      lead: {
-        nl: 'Een synthetisch lang verhaal over bomen, water en toegankelijkheid.',
-        en: 'A synthetic long read about trees, water and access.',
-      },
-      blocks: [
-        'hero-split-long-label',
-        'quality-long-read',
-        'video-shared',
-        'image-wide-caption-credit',
-        'quote-blockquote',
-        'image-float-left',
-        'image-float-right',
-        'image-full-decorative',
-      ],
-    },
+    ...qualityArticleFixtures(qualityCorpus.public, quality),
   };
-  // Keep the reference article in the default shard and measure the new layout in the demo shard.
-  if (quality) {
-    const { slug, locales } = qualityCorpus.public.wideArticle;
-    composed[slug] = {
-      ...composed[qualityCorpus.public.article.slug],
-      title: Object.fromEntries(
-        Object.entries(locales).map(([locale, entry]) => [locale, entry.title])
-      ),
-      heroAlt: { nl: 'Schematische kaart van de wijk', en: 'Schematic map of the neighbourhood' },
-      series: { nl: 'De buurt te voet', en: 'On foot' },
-      presentation: { profile: 'post', overrides: { post: { header: 'wide' } } },
-    };
-  }
   // And one page per registry example for ui-gate.spec.ts (TODO #30B): slug
   // `blok-<example name>`, the example alone, in nl and en. Walked from the registry, so a new
   // example is seeded and checked without a list here or in the spec. A paywall is only valid

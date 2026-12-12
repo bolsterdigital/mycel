@@ -147,6 +147,28 @@ export async function exerciseArticleProfiles(page: Page) {
     await expect(
       advanced.locator('[name="profile.longread.header"][value="standard"]')
     ).toBeChecked();
+    // Resetting the override previews the profile default, while switching to Post
+    // restores its own compact presentation and byline on publication.
+    await header.first().press('Space');
+    await postDraftPreview(page, story.item.id, 'probe', locale);
+    await expect(page.locator('.page-cover')).toBeVisible();
+    await page.goto(edit + '?locale=' + locale);
+    await editorReady(page);
+    await post.press('Space');
+    await saveProfile(page);
+    await expect(post).toBeChecked();
+    const compact = await page.locator(`[data-preview-link="${locale}"]`).getAttribute('href');
+    expect(await (await page.request.get(compact!)).text()).toContain('article-compact');
+    await publishProfile(page, locale);
+    await page.goto(
+      '/probe/' + (locale === 'en' ? 'en/' : '') + 'articles/' + slug + index + '?edition=published'
+    );
+    await expect(page.locator('.article-meta.expanded')).toHaveCount(0);
+    await expect(page.locator('.article-compact img')).toBeVisible();
+    await page.goto(edit + '?locale=' + locale);
+    await editorReady(page);
+    await long.press('Space');
+    await advanced.locator('summary').press('Enter');
     const wide = advanced.locator('[name="profile.longread.header"][value="wide"]');
     await header.first().focus();
     await page.keyboard.press('ArrowUp');
@@ -186,28 +208,13 @@ export async function exerciseArticleProfiles(page: Page) {
     await wide.check();
     const series = locale === 'nl' ? '' : 'Walking the city';
     await page.locator(`[name="series.${locale}"]`).fill(series);
-    await reloadsEditor(page, () =>
-      page
-        .getByRole('button', { name: /^(Save|Opslaan)$/ })
-        .first()
-        .press('Enter')
-    );
+    await saveProfile(page);
     await expect(long).toBeChecked();
     const savedPreview = await page.locator(`[data-preview-link="${locale}"]`).getAttribute('href');
     const saved = await page.request.get(savedPreview!);
     expect(saved.ok()).toBe(true);
     expect(await saved.text()).toContain('wide-article-image');
-    await openPublication(page);
-    await page
-      .locator('#publication-' + locale)
-      .getByRole('button', { name: /^(Publish changes|Wijzigingen publiceren)$/i })
-      .press('Enter');
-    await expect(
-      page
-        .getByRole('status')
-        .filter({ hasText: /Published in|Gepubliceerd in/ })
-        .first()
-    ).toBeVisible();
+    await publishProfile(page, locale);
     const prefix = locale === 'en' ? '/probe/en' : '/probe';
     const archive = `${prefix}/sections/${slug}`;
     const article = `${prefix}/articles/${slug}${index}`;
@@ -255,4 +262,27 @@ export async function exerciseArticleProfiles(page: Page) {
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(new RegExp(`${archive}$`));
   }
+}
+
+async function saveProfile(page: Page) {
+  await reloadsEditor(page, () =>
+    page
+      .getByRole('button', { name: /^(Save|Opslaan)$/ })
+      .first()
+      .press('Enter')
+  );
+}
+
+async function publishProfile(page: Page, locale: string) {
+  await openPublication(page);
+  await page
+    .locator('#publication-' + locale)
+    .getByRole('button', { name: /^(Publish changes|Wijzigingen publiceren)$/i })
+    .press('Enter');
+  await expect(
+    page
+      .getByRole('status')
+      .filter({ hasText: /Published in|Gepubliceerd in/ })
+      .first()
+  ).toBeVisible();
 }

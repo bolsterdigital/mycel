@@ -76,7 +76,7 @@
     {/snippet}
   </MediaPicker>
 
-  {#if photo}
+  {#if photo && !(profile && profileHeader === 'wide')}
     <ImagePlacementFields
       name="heroPlacement"
       picker="heroImageId"
