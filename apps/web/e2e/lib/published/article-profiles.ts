@@ -207,6 +207,7 @@ export async function exerciseArticleProfiles(page: Page) {
     await expect(page.locator('.wide-article-heading a')).toHaveText(names[locale]);
     await page.goto(edit + '?locale=' + locale);
     await editorReady(page);
+    await long.press('Space');
     await advanced.locator('summary').press('Enter');
     await wide.check();
     const series = locale === 'nl' ? '' : 'Walking the city';
