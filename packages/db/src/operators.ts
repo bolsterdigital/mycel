@@ -89,6 +89,13 @@ export function membershipRepository(trx: Trx, tenantId: string): MembershipRepo
       const r = await members().where('m.operator_id', '=', operatorId).executeTakeFirst();
       return r ? toMember(r) : null;
     },
+    async verifiedInbox(operatorId) {
+      const row = await members()
+        .where('m.operator_id', '=', operatorId)
+        .where('o.email_verified_at', 'is not', null)
+        .executeTakeFirst();
+      return row ? { email: row.email, capabilities: row.capabilities as Capability[] } : null;
+    },
     async findByEmail(email) {
       const r = await members().where('o.email', '=', email).executeTakeFirst();
       return r ? toMember(r) : null;

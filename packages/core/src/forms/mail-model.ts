@@ -30,9 +30,10 @@ const TemplateRef = z
       .optional(),
   })
   .strict();
+export const FormMailActionId = Id;
 export const FormMailAction = z
   .object({
-    id: Id,
+    id: FormMailActionId,
     enabled: z.boolean(),
     kind: z.enum(['notification', 'receipt']),
     when: FieldPredicate.optional(),

@@ -448,6 +448,7 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.audit.op.content.translation.approve': 'Vertaling goedgekeurd',
   'admin.audit.op.form.feed.update': 'Formulierfeeds ingesteld',
   'admin.audit.op.form.mail.update': 'Formuliermail ingesteld',
+  'admin.audit.op.form.mail.sendTest': 'Testmail voor formuliermelding aangevraagd',
   'admin.audit.op.form.mail.replay': 'Aflevercontrole formuliermail aangevraagd',
   'admin.audit.op.form.submit': 'Formulier verstuurd',
   'admin.audit.op.mailing.opt_in.confirm': 'Inschrijving bevestigd',

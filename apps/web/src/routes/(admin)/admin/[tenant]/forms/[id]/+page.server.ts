@@ -1,6 +1,14 @@
 // One form's public definition and private actions are loaded through separate capabilities.
 // Every native post goes through registry authorization, fingerprint or settings version checks.
-import { anonymousPrincipal, can, useCases, UseCaseError, notFound } from '@mycel/core';
+import { randomUUID } from 'node:crypto';
+import {
+  anonymousPrincipal,
+  can,
+  useCases,
+  UseCaseError,
+  notFound,
+  type Principal,
+} from '@mycel/core';
 import { act, loaded, text } from '#lib/server/admin/admin-actions.js';
 import { runtime } from '#lib/server/runtime.js';
 import { checked, fieldInput, predicate, updateDefinition } from '#lib/server/forms/input.js';
@@ -47,13 +55,30 @@ export const load: PageServerLoad = async ({ parent, locals, params }) => {
           )
         ).membership
       : undefined;
-  return { definition, mail, feeds, connections, submissionCount, membership };
+  const testRequestId = mail && can(p, 'mailing:send') ? randomUUID() : null;
+  return { definition, mail, feeds, connections, submissionCount, membership, testRequestId };
 };
 const done = () => ({ done: true });
 const defaultLocale = async (slug: string) => {
   const tenant = await runtime().tenants.findBySlug(slug);
   if (!tenant) throw notFound('tenant');
   return tenant.defaultLocale;
+};
+const sample = async (principal: Principal, id: string, data: FormData) => {
+  const { form } = await run().run(useCases.getFormForAuthoring, principal, { id });
+  const values = Object.fromEntries(
+    form.fields.map((f) => [
+      f.name,
+      ['consent', 'checkbox'].includes(f.type)
+        ? checked(data, `sample.${f.name}`)
+        : f.type === 'multiple-choice'
+          ? data
+              .getAll(`sample.${f.name}`)
+              .filter((value): value is string => typeof value === 'string')
+          : text(data, `sample.${f.name}`),
+    ])
+  );
+  return { form, values };
 };
 export const actions: Actions = {
   definition: (event) =>
@@ -139,19 +164,31 @@ export const actions: Actions = {
       });
       return done();
     }),
+  sendTest: (event) =>
+    act(
+      event,
+      'sendTest',
+      {
+        ...copy,
+        notFound: 'admin.forms.testMailMissing',
+        issues: { 'forms.mail.test.rate-limited': 'admin.forms.testMailLimited' },
+      },
+      async (p, data) => {
+        const { values } = await sample(p, event.params.id, data);
+        const locale = text(data, 'locale');
+        const testMail = await run().run(useCases.sendFormMailTest, p, {
+          formId: event.params.id,
+          actionId: text(data, 'mailAction'),
+          requestId: text(data, 'requestId'),
+          locale,
+          values,
+        });
+        return { testMail, sample: { locale, values } };
+      }
+    ),
   preview: (event) =>
     act(event, 'preview', copy, async (p, data) => {
-      const { form } = await run().run(useCases.getFormForAuthoring, p, { id: event.params.id });
-      const values = Object.fromEntries(
-        form.fields.map((f) => [
-          f.name,
-          ['consent', 'checkbox'].includes(f.type)
-            ? checked(data, `sample.${f.name}`)
-            : f.type === 'multiple-choice'
-              ? data.getAll(`sample.${f.name}`).map(String)
-              : text(data, `sample.${f.name}`),
-        ])
-      );
+      const { form, values } = await sample(p, event.params.id, data);
       const mail = can(p, 'mailing:read')
         ? await run().run(useCases.previewFormMail, p, {
             formId: form.id,
@@ -169,6 +206,9 @@ export const actions: Actions = {
         }))
       );
       const actionId = text(data, 'mailAction');
-      return { preview: { mail, feeds: results, actionId } };
+      return {
+        preview: { mail, feeds: results, actionId },
+        sample: { values, locale: text(data, 'locale') },
+      };
     }),
 };

@@ -29,6 +29,12 @@
     data.capabilities.includes(c as (typeof data.capabilities)[number]) ||
     data.capabilities.includes('tenant:admin');
   const preview = $derived(form && 'preview' in form ? form.preview : null);
+  const sample = $derived(form && 'sample' in form ? form.sample : null);
+  const testMail = $derived(form && 'testMail' in form ? form.testMail : null);
+  const sampleText = (name: string) => {
+    const value = sample?.values[name];
+    return typeof value === 'string' ? value : undefined;
+  };
   const mailActions = $derived(
     data.mail?.value.forms.find((entry) => entry.formId === definition.id)?.actions ?? []
   );
@@ -68,8 +74,9 @@
       { label: title },
     ]}
   />
-  {#if form && 'error' in form}<Notice tone="error" title={t('error.summary.title')}
-      ><p>{refusalCopy(t, form)}</p></Notice
+  {#if form && 'error' in form && form.action !== 'sendTest'}<Notice
+      tone="error"
+      title={t('error.summary.title')}><p>{refusalCopy(t, form)}</p></Notice
     >{:else if form && 'done' in form}<Notice tone="success"><p>{t('admin.forms.saved')}</p></Notice
     >{/if}
   {#if data.submissionCount !== null}<p>
@@ -177,6 +184,13 @@
           {sampledAction.recipients.join(', ')}
         </p>{/if}
       <p>{t('admin.forms.rehearsal')}</p>
+      {#if testMail}
+        <Notice tone={testMail.status === 'unverified' ? 'error' : 'success'}>
+          <p>{t(`admin.forms.testMail.${testMail.status}`)}</p>
+        </Notice>
+      {:else if form && 'action' in form && form.action === 'sendTest'}
+        <Notice tone="error"><p>{refusalCopy(t, form)}</p></Notice>
+      {/if}
       <form
         method="post"
         action={sampledAction
@@ -185,10 +199,14 @@
         class="ui-fields"
       >
         {#if sampledAction}<input type="hidden" name="mailAction" value={sampledAction.id} />{/if}
+        {#if sampledAction?.kind === 'notification' && data.testRequestId}
+          <input type="hidden" name="requestId" value={data.testRequestId} />
+        {/if}
         <Field id="sample-locale" label={t('admin.forms.locale')} locale={data.locale}
           >{#snippet control(a)}<select {...a} name="locale"
-              >{#each Object.keys(definition.thankYou) as locale}<option value={locale}
-                  >{locale}</option
+              >{#each Object.keys(definition.thankYou) as locale}<option
+                  value={locale}
+                  selected={locale === sample?.locale}>{locale}</option
                 >{/each}</select
             >{/snippet}</Field
         >
@@ -197,6 +215,7 @@
               id="sample-{f.name}"
               name="sample.{f.name}"
               label={f.name}
+              checked={sample?.values[f.name] === true}
             />
           {:else if f.type === 'choice' || f.type === 'multiple-choice'}
             <Field id="sample-{f.name}" label={f.name} locale={data.locale}
@@ -204,7 +223,12 @@
                   {...a}
                   name="sample.{f.name}"
                   multiple={f.type === 'multiple-choice'}
-                  >{#each f.options as o}<option value={o.value}>{o.value}</option>{/each}</select
+                  >{#each f.options as o}<option
+                      value={o.value}
+                      selected={sampleText(f.name) === o.value ||
+                        (Array.isArray(sample?.values[f.name]) &&
+                          (sample.values[f.name] as string[]).includes(o.value))}>{o.value}</option
+                    >{/each}</select
                 >{/snippet}</Field
             >
           {:else}<Field
@@ -212,10 +236,22 @@
               name="sample.{f.name}"
               label={f.name}
               locale={data.locale}
-              value={f.type === 'hidden' ? f.value : ''}
+              value={sampleText(f.name) ?? (f.type === 'hidden' ? f.value : '')}
             />{/if}
         {/each}
-        <Actions><Button>{t('admin.forms.preview')}</Button></Actions>
+        {#if sampledAction?.kind === 'notification' && data.testRequestId}
+          <p>{t('admin.forms.testMailHint')}</p>
+        {/if}
+        <Actions stack>
+          <Button>{t('admin.forms.preview')}</Button>
+          {#if sampledAction?.kind === 'notification' && data.testRequestId}
+            <Button
+              variant="secondary"
+              formaction={`?/sendTest&mailAction=${sampledAction.id}#form-mail-preview`}
+              >{t('admin.forms.sendTestMail')}</Button
+            >
+          {/if}
+        </Actions>
       </form>
       {#if preview?.mail}
         {#if preview.mail.confirmation && !preview.actionId}

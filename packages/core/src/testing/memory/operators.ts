@@ -78,6 +78,12 @@ export function memoryMembers(
         .filter((m): m is Member => m !== null)
         .sort((a, b) => a.email.localeCompare(b.email)),
     get: async (operatorId) => memberOf(operatorId),
+    async verifiedInbox(operatorId) {
+      const member = memberOf(operatorId);
+      return member && operators.get(operatorId)?.emailVerifiedAt
+        ? { email: member.email, capabilities: member.capabilities }
+        : null;
+    },
     findByEmail: async (email) =>
       [...s.members.keys()].map(memberOf).find((m) => m?.email === email) ?? null,
     async insert(operatorId, capabilities, at) {

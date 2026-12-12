@@ -104,6 +104,25 @@ describe.skipIf(skip)('operator and key conformance', () => {
     expect(visible.within).not.toContain(addr('only-b'));
   });
 
+  it('reads a verified inbox only while the operator belongs to the current tenant', async () => {
+    const email = addr('test-inbox');
+    const inA = systemPrincipal(a, 't');
+    const inB = systemPrincipal(b, 't');
+    const member = await invoker.run(useCases.inviteMember, inA, {
+      email,
+      capabilities: ['mailing:send'],
+    });
+    const inbox = (p: Principal) =>
+      uow.run(p, (ctx) => ctx.members.verifiedInbox(member.operatorId));
+    expect(await inbox(inA)).toBeNull();
+    const claims = { issuer: ISSUER, subject: email, email, emailVerified: true };
+    await identity.login(claims);
+    expect(await inbox(inA)).toEqual({ email, capabilities: ['mailing:send'] });
+    expect(await inbox(inB)).toBeNull();
+    await identity.login({ ...claims, emailVerified: false });
+    expect(await inbox(inA)).toBeNull();
+  });
+
   it('never lets mycel_app write operators or read their identity columns', async () => {
     const states = await as(appUrl, async (c) => {
       const inTenant = async (statement: string, params: unknown[] = []) => {

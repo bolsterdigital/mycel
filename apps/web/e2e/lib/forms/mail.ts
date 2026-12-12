@@ -18,7 +18,12 @@ export function mailFixture(slug: string) {
   };
 }
 
-export async function authorMail(page: Page, locale: string, fixture: MailFixture) {
+export async function authorMail(
+  page: Page,
+  locale: string,
+  fixture: MailFixture,
+  operatorEmail: string
+) {
   const panel = page.locator('#form-notifications');
   const receipt = panel.locator('form:has(#mail-receipt-enabled)');
   await receipt.locator('[name="enabled"]').check();
@@ -94,8 +99,39 @@ export async function authorMail(page: Page, locale: string, fixture: MailFixtur
   await sample.locator('[name="sample.naam"]').fill('Ada');
   await sample.locator('[name="sample.onderwerp"]').selectOption('waarneming');
   await sample.locator('[name="sample.wat_zag_je"]').fill('Een otter in de stad');
-  await sample.locator('button').click();
+  await sample
+    .getByRole('button', {
+      name: locale === 'nl' ? 'Proef zonder verzending' : 'Test without sending',
+      exact: true,
+    })
+    .click();
   await expect(sample.locator('article')).toContainText('Van Ada');
+
+  await setTextSize(page, '200%');
+  const controls = sample.locator('.ui-actions');
+  await layoutGate(page, 'preview and test mail at 320px / 200%', '#form-mail-preview');
+  expect(await controls.locator('.ui-button').allTextContents()).toEqual(
+    locale === 'nl'
+      ? ['Proef zonder verzending', 'Stuur mij een testmail']
+      : ['Test without sending', 'Send a test mail to myself']
+  );
+  for (const control of await controls.locator('.ui-button').all()) {
+    const box = await control.boundingBox();
+    expect(box?.width).toBeGreaterThanOrEqual(44);
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+    expect(await control.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  }
+  await expectNoAxeViolations(page);
+  const testShot = test.info().outputPath(`form-test-mail-${locale}-320-200.png`);
+  await controls.screenshot({ path: testShot });
+  await test.info().attach('form-test-mail-320-200', { path: testShot, contentType: 'image/png' });
+
+  await controls.locator('[formaction^="?/sendTest"]').focus();
+  await page.keyboard.press('Enter');
+  await expect(sample).toContainText(
+    locale === 'nl' ? 'Testmail staat in de wachtrij.' : 'Test mail queued.'
+  );
+  expect(await mailTo(operatorEmail, /^\[Test\] Waarneming$/)).toMatchObject({ text: 'Van Ada' });
 }
 
 export async function expectMailDelivery(

@@ -1,6 +1,7 @@
 import { getMailchimpCallback } from './connections/mailchimp/callback.js';
 import { inspectMailchimpAccount } from './connections/mailchimp/service.js';
 import { listForms, getFormForAuthoring, createForm, updateForm } from './forms/authoring.js';
+import { sendFormMailTest } from './forms/mail-test.js';
 import {
   listFormSubmissions,
   getFormSubmission,
@@ -269,6 +270,7 @@ export const useCases = {
   previewFormMail,
   getFormMailStatus,
   replayFormMail,
+  sendFormMailTest,
   createBulk,
   resumeBulk,
   withdrawBulk,

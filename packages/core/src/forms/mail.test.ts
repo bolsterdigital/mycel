@@ -8,6 +8,7 @@ import { DEFAULT_ACCESS } from '../entitlements/model.js';
 import {
   FakeClock,
   MemoryMailer,
+  MemoryIdentityStore,
   MemoryTenants,
   MemoryUnitOfWork,
   conditionalProbeForm,
@@ -16,6 +17,8 @@ import {
   TENANT,
 } from '../testing/index.js';
 import { formMailSource, formMailSubscriber } from './mail-delivery.js';
+import { exampleId } from '../util/ids.js';
+import { FORM_MAIL_TEST_REQUESTED } from './mail-test.js';
 import { FORM_MAIL_SUBSCRIBER } from './mail-planning.js';
 import { confirmationMailSource } from '../mailing/confirmation.js';
 import { supporterIngestSubscriber } from '../supporters/service.js';
@@ -65,6 +68,131 @@ describe('form mail actions', () => {
     mailer = new MemoryMailer();
     await uow.run(admin, (ctx) => ctx.forms.insert(conditionalProbeForm(FORM)));
     await configure();
+  });
+  const testInput = {
+    formId: FORM,
+    actionId: 'question',
+    locale: 'en',
+    values: {
+      email: 'sample@example.org',
+      contact_only: true,
+      topic: 'question',
+      message: '<b>Hello</b>',
+    },
+    requestId: exampleId(0xa01),
+  };
+  const testEvents = () => uow.store.outbox.filter((e) => e.type === FORM_MAIL_TEST_REQUESTED);
+  async function operator(name = 'operator', verify = true) {
+    const identity = new MemoryIdentityStore(
+      uow.store,
+      new MemoryTenants([probeTenant(TENANT)]),
+      clock
+    );
+    const claims = {
+      issuer: 'https://idp.example.org',
+      subject: name,
+      email: `${name}@example.org`,
+      emailVerified: true,
+    };
+    const member = await invoker.run(useCases.inviteMember, admin, {
+      email: claims.email,
+      capabilities: ['mailing:send'],
+    });
+    if (verify) await identity.login(claims);
+    return {
+      identity,
+      claims,
+      actor: principal({
+        actor: { kind: 'operator', operatorId: member.operatorId },
+        capabilities: ['mailing:send'],
+      }),
+      id: member.operatorId,
+    };
+  }
+  it('queues one saved test notification for the verified operator and delivers it at most once', async () => {
+    const { actor } = await operator();
+    const settings = probeFormMail(FORM);
+    settings.forms[0]!.enabled = false;
+    await configure(settings);
+    const send = () => invoker.run(useCases.sendFormMailTest, actor, testInput);
+    expect((await Promise.all([send(), send()])).map((r) => r.status).sort()).toEqual([
+      'duplicate',
+      'queued',
+    ]);
+    expect(testEvents()).toHaveLength(1);
+    const event = testEvents()[0]!;
+    expect(JSON.stringify(event.props)).not.toContain('@');
+    expect(events()).toHaveLength(0);
+    settings.templates[0]!.text.en = 'Edited after the test was queued';
+    await configure(settings);
+    const sender = formMailSubscriber(deps());
+    await sender.handle(event);
+    await sender.handle(event);
+    expect(mailer.sent).toHaveLength(1);
+    expect(mailer.sent[0]).toMatchObject({
+      to: { email: 'operator@example.org' },
+      subject: '[Test] Team question',
+      text: 'Message: <b>Hello</b>',
+      stream: 'transactional',
+    });
+    expect(mailer.sent[0]?.html).toContain('&lt;b&gt;Hello&lt;/b&gt;');
+  });
+  it('requires an operator with mail permission and rechecks the verified address and grants at dispatch', async () => {
+    const { actor, identity, claims, id } = await operator('operator', false);
+    await expect(invoker.run(useCases.sendFormMailTest, admin, testInput)).rejects.toMatchObject({
+      code: 'forbidden',
+    });
+    await expect(
+      invoker.run(
+        useCases.sendFormMailTest,
+        { ...actor, capabilities: ['mailing:read'] },
+        testInput
+      )
+    ).rejects.toMatchObject({ code: 'forbidden' });
+    expect(await invoker.run(useCases.sendFormMailTest, actor, testInput)).toEqual({
+      status: 'unverified',
+    });
+    expect(testEvents()).toHaveLength(0);
+    await identity.login(claims);
+    await expect(
+      invoker.call(actor, 'form.mail.sendTest', { ...testInput, recipient: 'other@example.org' })
+    ).rejects.toMatchObject({ code: 'invalid_input' });
+    await invoker.run(useCases.sendFormMailTest, actor, testInput);
+    const event = testEvents()[0]!;
+    const source = formMailSource(deps());
+    expect((await source(event))?.to.email).toBe(claims.email);
+    await identity.login({ ...claims, email: 'changed@example.org' });
+    expect(await source(event)).toBeNull();
+    await identity.login(claims);
+    await uow.run(admin, (ctx) => ctx.members.update(id, ['mailing:read']));
+    expect(await source(event)).toBeNull();
+  });
+  it('shares hourly and monthly budgets and rolls back a refused request ID', async () => {
+    const { actor } = await operator();
+    const send = (who = actor, requestId = exampleId(0xa04)) =>
+      invoker.run(useCases.sendFormMailTest, who, { ...testInput, requestId });
+    const bounded = { ...actor, entitlements: { ...actor.entitlements, 'mail.monthly_max': 1 } };
+    expect(await send(bounded, exampleId(0xa01))).toEqual({ status: 'queued' });
+    await expect(send(bounded, exampleId(0xa02))).rejects.toMatchObject({ code: 'limit_exceeded' });
+    expect(await send(actor, exampleId(0xa02))).toEqual({ status: 'queued' });
+    await send(actor, exampleId(0xa03));
+    await expect(send()).rejects.toMatchObject({
+      issues: [{ message: 'forms.mail.test.rate-limited' }],
+    });
+    for (let n = 0; n < 6; n++) {
+      const member = await operator(`tester-${n}`);
+      await send(member.actor, exampleId(0xa01));
+      await send(member.actor, exampleId(0xa02));
+      const last = send(member.actor, exampleId(0xa03));
+      if (n === 5)
+        await expect(last).rejects.toMatchObject({
+          issues: [{ message: 'forms.mail.test.rate-limited' }],
+        });
+      else await last;
+    }
+    expect(testEvents()).toHaveLength(20);
+    clock.advance(3600_000);
+    expect(await send()).toEqual({ status: 'queued' });
   });
   it('routes two independent conditions and pins copy before edits; repeated delivery sends once', async () => {
     const id = await submit();

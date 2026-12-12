@@ -261,6 +261,15 @@ export const giving = {
   'admin.forms.recipientAddress': 'Email address',
   'admin.forms.whenSend': 'When should this notification go out?',
   'admin.forms.insertField': 'Insert field',
+  'admin.forms.sendTestMail': 'Send a test mail to myself',
+  'admin.forms.testMailHint': 'Use sample data. The test goes to your verified account email.',
+  'admin.forms.testMail.queued': 'Test mail queued.',
+  'admin.forms.testMail.duplicate': 'This request already queued a test mail.',
+  'admin.forms.testMail.unverified':
+    'Your account needs a verified email address to receive a test mail.',
+  'admin.forms.testMailMissing': 'The notification no longer exists.',
+  'admin.forms.testMailLimited':
+    'The hourly test mail limit has been reached. Try again next hour.',
   'admin.forms.previewNotification': 'Preview this notification',
   'admin.forms.recipients': 'Recipients',
   'admin.forms.confirmation': 'Opt-in confirmation',

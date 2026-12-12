@@ -83,6 +83,8 @@ export interface MembershipRepository {
   lock(): Promise<void>;
   list(): Promise<Member[]>;
   get(operatorId: string): Promise<Member | null>;
+  /** Current tenant membership and verified inbox, for a test addressed to this operator. */
+  verifiedInbox(operatorId: string): Promise<Pick<Member, 'email' | 'capabilities'> | null>;
   findByEmail(email: string): Promise<Member | null>;
   insert(operatorId: string, capabilities: Capability[], at: Date): Promise<void>;
   update(operatorId: string, capabilities: Capability[]): Promise<boolean>;
