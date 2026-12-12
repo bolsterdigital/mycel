@@ -319,7 +319,7 @@ export const giving: Partial<Record<UiKey, string>> = {
   'admin.donations.refund.action': 'Betaal terug',
   'admin.donations.refund.submit': 'Betaal terug',
   'admin.donations.refund.confirm':
-    'Je vraagt de betaaldienst om {amount} terug te storten aan {giver}. Je kunt dit niet ongedaan maken vanuit Mycel.',
+    'Betaal {amount} terug aan {giver}. Dit kun je in Mycel niet ongedaan maken.',
   'admin.donations.refund.requested': 'Terugbetaling aangevraagd',
   'admin.donations.refund.waiting':
     'De betaling blijft op Betaald staan totdat de betaaldienst de terugbetaling bevestigt.',

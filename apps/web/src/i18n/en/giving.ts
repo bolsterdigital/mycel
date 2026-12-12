@@ -314,8 +314,7 @@ export const giving = {
   'admin.donations.refund.title': 'Refund this gift?',
   'admin.donations.refund.action': 'Refund',
   'admin.donations.refund.submit': 'Confirm refund',
-  'admin.donations.refund.confirm':
-    'You are asking the payment provider to return {amount} to {giver}. You cannot undo this from Mycel.',
+  'admin.donations.refund.confirm': 'Refund {amount} to {giver}. You cannot undo this in Mycel.',
   'admin.donations.refund.requested': 'Refund requested',
   'admin.donations.refund.waiting':
     'The payment stays Paid until the payment provider confirms the refund.',

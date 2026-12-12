@@ -92,6 +92,12 @@ async function refundLayout(page: Page, locale: 'nl' | 'en') {
   await expect(dialog.getByRole('button')).toHaveCount(2);
   await layoutGate(page, `refund dialog ${locale} at 320px / 200%`, 'main');
   await expectNoAxeViolations(page, { label: `refund dialog ${locale}` });
+  await page.keyboard.press('Tab');
+  const submit = dialog.getByRole('button', {
+    name: locale === 'nl' ? 'Betaal terug' : 'Confirm refund',
+  });
+  await expect(submit).toBeFocused();
+  await expect(submit).toBeInViewport({ ratio: 1 });
   await dialog.screenshot({ path: test.info().outputPath(`refund-dialog-${locale}-320-200.png`) });
   await page.keyboard.press('Escape');
   await expect(trigger).toBeFocused();
