@@ -1,13 +1,13 @@
 // A test snapshots saved notification copy with sample values and queues one self-addressed mail.
 // Rejected: using a fake submission or accepting a destination from the request.
 import { z } from 'zod';
+import { hashInput } from '../audit/model.js';
 import { requireEntitled, reserveFormMailBudget } from '../entitlements/guards.js';
 import { notFound, UseCaseError } from '../errors.js';
 import { Locale } from '../i18n/locale.js';
 import type { TransactionContext } from '../ports.js';
 import { grants } from '../principal.js';
 import { defineUseCase } from '../registry.js';
-import { emailKey } from '../supporters/email-key.js';
 import { exampleId } from '../util/ids.js';
 import { evaluateFields } from './fields.js';
 import { FormMailActionId, ResolvedFormMail } from './mail-model.js';
@@ -26,7 +26,12 @@ export async function testInbox(ctx: TransactionContext, operatorId: string) {
   if (!inbox || !grants(inbox.capabilities, 'mailing:send')) return null;
   return {
     email: inbox.email,
-    key: await emailKey(ctx.principal.tenantId, inbox.email, 'mail-correlation', operatorId),
+    key: await hashInput(ctx.inputHasher, {
+      domain: 'form-mail-test-inbox',
+      tenantId: ctx.principal.tenantId,
+      operatorId,
+      email: inbox.email,
+    }),
   };
 }
 
@@ -88,7 +93,8 @@ export const sendFormMailTest = defineUseCase({
 
     const now = ctx.clock.now();
     const requestKey = `forms.mail.test:request:${operatorId}:${requestId.toLowerCase()}`;
-    if (!(await ctx.rateLimits.cooldown(requestKey, 24 * 3600))) return { status: 'duplicate' as const };
+    if (!(await ctx.rateLimits.cooldown(requestKey, 24 * 3600)))
+      return { status: 'duplicate' as const };
     const hourly = { windowSeconds: 3600 };
     if (
       !(await ctx.rateLimits.hit(`forms.mail.test:operator:${operatorId}`, {
