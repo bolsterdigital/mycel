@@ -1,6 +1,6 @@
 // The payment detail reads the same ledger as HTTP and MCP. A form post only records a refund
 // request; the provider's report drives what the next page load says happened.
-import { can, isUuid, useCases } from '@mycel/core';
+import { active, can, isUuid, useCases } from '@mycel/core';
 import { actorNames } from '#lib/server/admin/admin.js';
 import { act, loaded } from '#lib/server/admin/admin-actions.js';
 import { actorLabel } from '#lib/server/content/content-admin.js';
@@ -41,7 +41,7 @@ export const load: PageServerLoad = async ({ parent, locals, params }) => {
     refund: refund ? { status: refund.status, reason: refund.reason } : null,
     canRefund:
       refundable &&
-      principal.tenantStatus !== 'suspended' &&
+      active(principal) &&
       runtime().invoker.registry.authorize(useCases.requestRefund, principal),
   };
 };

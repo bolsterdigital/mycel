@@ -3,7 +3,7 @@
 // second POST. Only reconciliation may record money moving. Rejected: invoking the PSP inside
 // the command transaction, which could roll back the only evidence of a request already sent.
 import { z } from 'zod';
-import { requireEntitled } from '../entitlements/guards.js';
+import { active, requireEntitled } from '../entitlements/guards.js';
 import { notFound, UseCaseError } from '../errors.js';
 import { jobKey } from '../jobs/types.js';
 import '../jobs/ports.js';
@@ -141,12 +141,11 @@ async function refuseDispatch(
   payment: Payment,
   attempt: RefundAttempt
 ): Promise<boolean> {
-  const reason =
-    ctx.principal.tenantStatus === 'suspended'
-      ? 'site-inactive'
-      : payment.status !== 'paid' || payment.kind !== 'donation'
-        ? 'payment-ineligible'
-        : null;
+  const reason = !active(ctx.principal)
+    ? 'site-inactive'
+    : payment.status !== 'paid' || payment.kind !== 'donation'
+      ? 'payment-ineligible'
+      : null;
   if (!reason) return false;
   await save(ctx, attempt, 'refused', reason);
   return true;

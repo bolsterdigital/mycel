@@ -358,15 +358,23 @@ export class MolliePaymentProvider implements PaymentProvider {
     if (response.status !== 200)
       throw new MollieError('Mollie refused the lookup', response.status);
     const payment = await this.#read(response, MolliePayment);
-    const report = await this.#report(payment);
-    if (report.outcome !== 'refunded') return report;
+    const report = outcomeOf(payment);
+    if (report.outcome !== 'refunded') return this.#report(payment);
     let refunded = 0;
+    const counted = new Set<string>();
     for await (const refund of this.#refunds(payment.id)) {
-      if (refund.status === 'refunded' && refund.amount.currency === payment.amount.currency)
-        refunded += cents(refund.amount);
+      if (
+        refund.status !== 'refunded' ||
+        refund.amount.currency !== payment.amount.currency ||
+        counted.has(refund.id)
+      )
+        continue;
+      counted.add(refund.id);
+      refunded += cents(refund.amount);
       if (refunded >= cents(payment.amount)) return report;
     }
-    return { ...report, outcome: 'paid', raw: 'paid' };
+    const { amountRefunded: _reserved, ...paid } = payment;
+    return this.#report(paid);
   }
 
   async refund(request: RefundRequest): Promise<ProviderRefund> {
