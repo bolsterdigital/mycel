@@ -1,4 +1,4 @@
-/* The item's lead (#86): heading font, one step up, centred under the title in its own rail. */
+/* The item's lead: heading font, one step up, centred under the title in its own rail. */
 :is(.page, .wide-article-heading) > .lead {
   width: min(var(--lead-width), 100% - 2 * var(--gutter));
   text-align: center;
@@ -15,6 +15,7 @@
   overflow-wrap: anywhere;
 }
 .wide-article-heading > h1 {
+  hyphens: manual;
   color: var(--color-link);
 }
 .wide-article-heading > .lead {
