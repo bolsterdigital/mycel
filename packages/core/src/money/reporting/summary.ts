@@ -17,11 +17,16 @@
 // calendar month, by the treasurer as well as the bank).
 
 import { z } from 'zod';
-import { defineUseCase } from '../registry.js';
-import { DEFAULT_TIME_ZONE, IanaTimeZone, localDate, startOfLocalDay } from '../util/time-zone.js';
-import { Currency, type LedgerEntry } from './model.js';
-import type { SubscriptionChange } from './ports.js';
-import './ports.js';
+import { defineUseCase } from '../../registry.js';
+import {
+  DEFAULT_TIME_ZONE,
+  IanaTimeZone,
+  localDate,
+  startOfLocalDay,
+} from '../../util/time-zone.js';
+import { Currency, type LedgerEntry } from '../model.js';
+import type { SubscriptionChange } from '../ports.js';
+import '../ports.js';
 
 /** A ledger entry that moved money, as the summary needs it. */
 export type MoneyMovement = Pick<LedgerEntry, 'to' | 'amount' | 'currency' | 'at'>;

@@ -23,7 +23,7 @@
 
 import type { LedgerEntry, Payment, PaymentGivingKind, PaymentStatus } from './model.js';
 import type { RefundAttempt, RefundRefusal } from './refund-model.js';
-import type { MoneyMovement } from './summary.js';
+import type { MoneyMovement } from './reporting/summary.js';
 import type {
   ChargeAttempt,
   EndReason,

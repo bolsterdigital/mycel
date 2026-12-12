@@ -4,13 +4,13 @@
 // adapter-rules scenario (`packages/db/src/money/donation-rule.ts`), with another tenant.
 
 import { beforeEach, describe, expect, it } from 'vitest';
-import { Invoker } from '../invoke.js';
-import { systemPrincipal, type Principal } from '../principal.js';
-import { MemoryUnitOfWork, TENANT, expectCode } from '../testing/index.js';
-import { buildRegistry, useCases } from '../use-cases.js';
-import { exampleId } from '../util/ids.js';
-import { LedgerEntry, type PaymentStatus } from './model.js';
-import type { Subscription, SubscriptionLedgerEntry } from './subscription-model.js';
+import { Invoker } from '../../invoke.js';
+import { systemPrincipal, type Principal } from '../../principal.js';
+import { MemoryUnitOfWork, TENANT, expectCode } from '../../testing/index.js';
+import { buildRegistry, useCases } from '../../use-cases.js';
+import { exampleId } from '../../util/ids.js';
+import { LedgerEntry, type PaymentStatus } from '../model.js';
+import type { Subscription, SubscriptionLedgerEntry } from '../subscription-model.js';
 import { summaryMonths } from './summary.js';
 
 const admin = systemPrincipal(TENANT, 'test');

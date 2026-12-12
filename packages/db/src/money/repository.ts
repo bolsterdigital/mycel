@@ -251,7 +251,7 @@ export function paymentRepository(trx: Kysely<Database>, tenantId: string): Paym
         })
       );
     },
-    // `movements` of core `money/summary.ts`: only payment entries move money, so a subscription
+    // `movements` of core `money/reporting/summary.ts`: only payment entries move money, so a subscription
     // step (whose `to_status` is never one of these) stays out even without the `payment_id` test.
     async movements(from, until) {
       const found = await trx

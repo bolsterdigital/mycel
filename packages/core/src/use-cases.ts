@@ -66,8 +66,8 @@ import {
   requestSubscriptionLink,
 } from './money/subscriptions.js';
 import { requestRefund } from './money/refunds.js';
-import { exportDonations } from './money/payment-export.js';
-import { getDonationSummary } from './money/summary.js';
+import { exportDonations } from './money/reporting/export.js';
+import { getDonationSummary } from './money/reporting/summary.js';
 import { getOwnGifts, requestOwnGiftsLink, updateOwnGift } from './money/self-service.js';
 import { requestMemberSignin } from './money/member-signin.js';
 import {
