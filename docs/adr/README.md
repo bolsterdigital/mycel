@@ -45,6 +45,7 @@ The contract the code is built against. How a decision gets here, and when one i
 | 038 | [A campaign is presented one way in two structures: landing page and card](038-campaign-presentation.md)                               | accepted |
 | 039 | [Managed video is reusable media published through content](039-managed-video.md)                                                      | accepted |
 | 040 | [Podcast audio and feeds follow episode publication](040-podcast-audio-and-feeds.md)                                                   | accepted |
+| 041 | [A wide article header preserves the whole opening image](041-wide-article-header.md)                                                  | accepted |
 
 ## Summary of the frozen decisions
 
