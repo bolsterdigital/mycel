@@ -23,7 +23,6 @@ import { CREDIT_KINDS } from '../media/model.js';
 import { RichTextDoc, linkedItemIds } from './rich-text.js';
 import { BlockAction as Action, SafeUrl } from './blocks/action.js';
 export { BlockAction } from './blocks/action.js';
-export { CTA_VARIANTS, CTA_WIDTHS } from './blocks/cta-schema.js';
 import { EXAMPLE_IDS } from './blocks/example-ids.js';
 import type { BlockField } from './blocks/block-field.js';
 export { EXAMPLE_IDS } from './blocks/example-ids.js';
