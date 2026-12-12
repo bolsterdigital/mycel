@@ -317,7 +317,7 @@ export const giving: Partial<Record<UiKey, string>> = {
   'admin.donations.ledger.source': 'Herkomst',
   'admin.donations.refund.title': 'Deze gift terugbetalen?',
   'admin.donations.refund.action': 'Betaal terug',
-  'admin.donations.refund.submit': 'Bevestig terugbetaling',
+  'admin.donations.refund.submit': 'Betaal terug',
   'admin.donations.refund.confirm':
     'Je vraagt de betaaldienst om {amount} terug te storten aan {giver}. Je kunt dit niet ongedaan maken vanuit Mycel.',
   'admin.donations.refund.requested': 'Terugbetaling aangevraagd',

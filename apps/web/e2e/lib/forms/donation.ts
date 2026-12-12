@@ -124,7 +124,7 @@ async function exerciseRefund(page: Page, email: string, returnUrl: string) {
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText(email);
   await expect(dialog).toContainText(/€\s?25/);
-  await dialog.getByRole('button', { name: 'Bevestig terugbetaling' }).press('Enter');
+  await dialog.getByRole('button', { name: 'Betaal terug' }).press('Enter');
   await expect(page.getByText('Terugbetaling aangevraagd')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Betaal terug' })).toHaveCount(0);
   if (isA11y()) await expectNoAxeViolations(page, { label: 'refund requested' });

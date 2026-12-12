@@ -819,7 +819,7 @@
     min-height: 0;
     overflow: auto;
     padding: var(--space-2);
-    overflow-wrap: break-word;
+    overflow-wrap: anywhere;
   }
   /* A lightbox shows the whole image: as wide as the body allows and no taller than the body,
      which is what the dialog leaves after its head, so a landscape photo is never cut off at the
