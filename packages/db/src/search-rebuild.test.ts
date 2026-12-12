@@ -38,6 +38,7 @@ describe.skipIf(skip)('site search rebuild', () => {
   );
   let a = '';
   let b = '';
+  let open = '';
   const word = `herbouw${runSuffix().replace(/\W/g, '')}`;
 
   const page = (slug: string, over: Record<string, unknown> = {}) => ({
@@ -86,7 +87,7 @@ describe.skipIf(skip)('site search rebuild', () => {
     const run = runSuffix();
     a = (await testTenant(owner, `search-a-${run}`, { name: 'A', locales: ['nl', 'en'] })).id;
     b = (await testTenant(owner, `search-b-${run}`, { name: 'B', locales: ['nl', 'en'] })).id;
-    const open = await published(a, 'open', {
+    open = await published(a, 'open', {
       blocks: [
         {
           type: 'cta',
@@ -101,13 +102,28 @@ describe.skipIf(skip)('site search rebuild', () => {
             ],
           },
         },
+        {
+          type: 'cta',
+          version: BLOCK_DEFINITIONS.cta.version,
+          props: {
+            variant: 'highlight',
+            width: 'intermediate',
+            title: { nl: 'Kies een actie', en: 'Choose an action' },
+            actions: [
+              { label: { nl: 'Contact', en: 'Contact' }, target: { kind: 'url', url: '/contact' } },
+              { label: { nl: 'Over ons', en: 'About us' }, target: { kind: 'url', url: '/over' } },
+            ],
+          },
+        },
       ],
     });
-    // Simulate an older published revision, as an archive can contain it.
+    // Simulate a published revision with both legacy versions, as an archive can contain it.
     await owner.transaction().execute(async (trx) => {
       await sql`select set_config('app.tenant_id', ${a}, true)`.execute(trx);
       await sql`update content_revisions
-        set document = jsonb_set(document, '{blocks,0,version}', '1'::jsonb)
+        set document = jsonb_set(
+          jsonb_set(document, '{blocks,0,version}', '1'::jsonb), '{blocks,1,version}', '2'::jsonb
+        )
         where item_id = ${open}`.execute(trx);
     });
     await published(a, 'leden', { access: { level: 'members', teaser: 'lead' } });
@@ -137,6 +153,14 @@ describe.skipIf(skip)('site search rebuild', () => {
     // Three items have publication rows (open, leden, verborgen); `verborgen` gets no index rows.
     expect(await reindexSearch(owner, a)).toEqual({ items: 3, rows: 4 });
     expect(await found(a)).toEqual(['leden', 'open']);
+    await owner.transaction().execute(async (trx) => {
+      await enterTenant(trx, a);
+      const { rows } = await sql<{ first: number; second: number }>`
+        select document #> '{blocks,0,version}' as first, document #> '{blocks,1,version}' as second
+        from content_revisions where item_id = ${open}
+      `.execute(trx);
+      expect(rows).toEqual([{ first: 1, second: 2 }]);
+    });
     expect(await found(a, 'en')).toEqual(['leden', 'open']);
     expect(await found(b)).toEqual(['ander']);
     expect(await rows(b)).toBe(2);

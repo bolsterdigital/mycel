@@ -35,7 +35,7 @@ import {
 import { buildRegistry, useCases } from '../use-cases.js';
 import { imageUsesIn } from '../media/listing.js';
 import { altWarnings } from './model.js';
-import { ContentDocument, readinessIssues } from './model.js';
+import { ContentDocument, ContentDocumentInput, readinessIssues } from './model.js';
 
 const examples = BLOCK_TYPES.flatMap((type) =>
   BLOCK_DEFINITIONS[type].examples.map((e, i) => ({
@@ -78,9 +78,10 @@ function localeKeysOf(value: unknown, out: string[][] = []): string[][] {
 
 describe('block registry', () => {
   it('lists every type once and gives each its current version and examples', () => {
+    const versioned: Partial<Record<BlockType, number>> = { faq: 2, cta: 3 };
     expect(new Set(BLOCK_TYPES).size).toBe(BLOCK_TYPES.length);
     for (const type of BLOCK_TYPES) {
-      expect(BLOCK_DEFINITIONS[type].version).toBe(type === 'faq' || type === 'cta' ? 2 : 1);
+      expect(BLOCK_DEFINITIONS[type].version).toBe(versioned[type] ?? 1);
       expect(BLOCK_DEFINITIONS[type].examples.length).toBeGreaterThan(0);
     }
   });
@@ -158,34 +159,72 @@ describe('FAQ v1 read conversion', () => {
   });
 });
 
-describe('CTA v1 read conversion', () => {
-  const old = {
+describe('CTA read conversion', () => {
+  const v1 = {
     name: { nl: 'Actie' },
     type: 'cta',
     version: 1,
     props: { ...BLOCK_DEFINITIONS.cta.examples[1]!.props, width: 'wide' },
   };
+  const v2 = {
+    ...v1,
+    version: 2,
+    props: { ...v1.props, variant: 'highlight', width: 'intermediate' },
+  };
 
-  it('keeps the old width, variant, actions and name in a pattern and an immutable revision', () => {
-    const before = { blocks: [old, { ...old, id: 'cta-v1' }] };
-    const upgraded = upgradeBlockVersions(before);
-    expect(upgraded).toEqual({
-      blocks: [
-        { ...old, version: 2 },
-        { ...old, id: 'cta-v1', version: 2 },
-      ],
-    });
-    expect(upgradeBlockVersions(upgraded)).toEqual(upgraded);
-    expect(before.blocks[0]!.version).toBe(1);
-  });
+  it.each([v1, v2])(
+    'keeps v$version width, variant, actions and name in a pattern and an immutable revision',
+    (old) => {
+      const doc = { ...docOf([]), blocks: [{ ...old, id: 'cta-legacy' }] };
+      const before = JSON.stringify(doc);
+      const upgraded = upgradeBlockVersions(doc);
+      const block = { ...old, id: 'cta-legacy', version: 3 };
+      expect(ContentDocument.parse(upgraded).blocks).toEqual([block]);
+      expect(block.props.actions).toHaveLength(2);
+      expect(upgradeBlockVersions(upgraded)).toEqual(upgraded);
+      expect(JSON.stringify(doc)).toBe(before);
+      expect(upgradeBlockVersions({ blocks: [old] })).toEqual({
+        blocks: [{ ...old, version: 3 }],
+      });
+    }
+  );
 
   it('refuses a version 1 payload with a version 2 width or variant', () => {
     for (const patch of [{ width: 'intermediate' }, { variant: 'highlight' }]) {
       expect(() =>
-        upgradeBlockVersions({ blocks: [{ ...old, props: { ...old.props, ...patch } }] })
+        upgradeBlockVersions({ blocks: [{ ...v1, props: { ...v1.props, ...patch } }] })
       ).toThrow();
     }
   });
+
+  it('refuses a reading option in either legacy version and accepts only v3 for new writes', () => {
+    const revision = docOf([]);
+    const props = BLOCK_DEFINITIONS.cta.examples.find(
+      (e) => e.name === 'cta-continue-reading'
+    )!.props;
+    for (const old of [v1, v2]) {
+      const legacy = {
+        ...old,
+        props: { ...old.props, actions: props.actions, continueReading: true },
+      };
+      expect(() => upgradeBlockVersions({ blocks: [legacy] })).toThrow();
+      expect(ContentDocumentInput.safeParse({ ...revision, blocks: [old] }).success).toBe(false);
+    }
+    const current = { type: 'cta', version: 3, props };
+    expect(ContentDocumentInput.parse({ ...revision, blocks: [current] }).blocks).toMatchObject([
+      current,
+    ]);
+  });
+});
+
+it('keeps the existing two-action CTA and requires one configured action when readers can continue', () => {
+  const legacy = BLOCK_DEFINITIONS.cta.props.parse(BLOCK_DEFINITIONS.cta.examples[1]!.props);
+  expect(legacy).not.toHaveProperty('continueReading');
+  expect(legacy.actions).toHaveLength(2);
+  const dismissible = BLOCK_DEFINITIONS.cta.props.safeParse({ ...legacy, continueReading: true });
+  expect(dismissible.error?.issues).toMatchObject([
+    { path: ['actions'], message: 'content.cta.one-action-to-continue' },
+  ]);
 });
 
 /** The object shape under defaults, optionals, nullables and refinements, or null for a leaf. */

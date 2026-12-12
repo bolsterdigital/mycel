@@ -309,6 +309,8 @@ export const blocks: Partial<Record<UiKey, string>> = {
   'admin.block.field.body': 'Tekst',
   'admin.block.field.image': 'Afbeelding',
   'admin.block.field.actions': 'Knoppen',
+  'admin.block.field.continueReading': 'Toon “Doorgaan met lezen” (vul één andere knop in)',
+  'admin.block.issue.continueReading': 'vul één knop in naast “Doorgaan met lezen”',
   'admin.block.field.width': 'Breedte',
   'admin.block.field.align': 'Uitlijning',
   'admin.block.field.cards': 'Kaart',
