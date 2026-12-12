@@ -1,0 +1,171 @@
+// Read two public articles and a paid interview in the same site so the editorial prompt and
+// the server's access boundary are exercised through the same public routes.
+import { expect, test, type Page } from '@playwright/test';
+import {
+  BLOCK_DEFINITIONS,
+  systemPrincipal,
+  useCases,
+  type Access,
+  type ContentDocumentInput,
+} from '@mycel/core';
+import { rich } from '@mycel/core/testing';
+import type { z } from 'zod';
+import { requireApi } from '../api';
+import { expectNoAxeViolations } from '../axe';
+import { tenantId, withInvoker } from '../invoker';
+import { layoutGate, NARROW, setTextSize } from '../layout';
+import { isA11y, OTHER_SCRIPTS } from '../project';
+
+const fixture = BLOCK_DEFINITIONS.cta.examples.find(
+  (example) => example.name === 'cta-continue-reading'
+)!;
+
+export async function exerciseReadingSupport(page: Page, locale: 'nl' | 'en') {
+  const key = crypto.randomUUID().slice(0, 8);
+  const base = locale === 'nl' ? '/probe' : '/probe/en';
+  const signupPath = `/support-${key}`;
+  const signup = { nl: 'Word abonnee', en: 'Become a subscriber' };
+  const resume = { nl: 'Doorgaan met lezen', en: 'Continue reading' }[locale];
+  const title = { nl: 'De buurt in beeld', en: 'A closer look at the neighbourhood' };
+  const open = rich.say({
+    nl: 'De bewoners kwamen samen aan de kade.',
+    en: 'Neighbours met at the quay.',
+  });
+  const continuation = {
+    nl: 'Na de vergadering liepen we langs het water.',
+    en: 'After the meeting we walked along the water.',
+  };
+  const more = { nl: 'Kaart van de buurt', en: 'Map of the neighbourhood' }[locale];
+  const privateLine = `Private interview transcript ${key}`;
+  const variants = ['highlight', 'card'] as const;
+  const principal = systemPrincipal(await tenantId(), 'e2e');
+
+  await withInvoker(async (invoker) => {
+    async function publish(
+      slug: string,
+      document: Omit<z.input<typeof ContentDocumentInput>, 'defaultLocale' | 'locales'>
+    ) {
+      const { item, revision } = await invoker.run(useCases.createItem, principal, {
+        slug,
+        document: { ...document, defaultLocale: 'nl', locales: ['nl', 'en'] },
+      });
+      await invoker.run(useCases.publishItem, principal, {
+        itemId: item.id,
+        revisionId: revision.id,
+        locale,
+      });
+      return item;
+    }
+    const subscription = await publish(signupPath.slice(1), {
+      type: 'page',
+      title: signup,
+      blocks: [],
+    });
+    const tier = await invoker.run(useCases.createAccessTier, principal, {
+      slug: `tier-${key}`,
+      kind: 'paid',
+      name: signup,
+      prices: { month: 500 },
+      signupPath,
+    });
+    for (const variant of variants)
+      await publish(`support-${variant}-${key}`, {
+        type: 'article',
+        title,
+        blocks: [
+          open,
+          {
+            ...rich.block('cta', {
+              ...fixture.props,
+              variant,
+              actions: [
+                {
+                  label: fixture.props.actions[0]!.label,
+                  target: { kind: 'item', itemId: subscription.id },
+                },
+              ],
+            }),
+            id: 'support',
+          },
+          rich.text({
+            nl: [rich.p(continuation.nl), rich.p(rich.href('Kaart van de buurt', signupPath))],
+            en: [
+              rich.p(continuation.en),
+              rich.p(rich.href('Map of the neighbourhood', signupPath)),
+            ],
+          }),
+        ],
+      });
+    const access: Access = { level: 'tier', tierIds: [tier.id], teaser: 'marker' };
+    await publish(`subscriber-interview-${key}`, {
+      type: 'article',
+      title,
+      access,
+      blocks: [open, rich.block('paywall', {}), rich.say({ nl: privateLine, en: privateLine })],
+    });
+  });
+
+  await page.setViewportSize(NARROW);
+  for (const variant of variants) {
+    const path = `${base}/articles/support-${variant}-${key}`;
+    const response = await page.goto(path);
+    expect(response?.status()).toBe(200);
+    expect(await response?.text()).toContain(continuation[locale]);
+    await expect(page.locator(OTHER_SCRIPTS)).toHaveCount(0);
+    const prompt = page.locator('#block-support');
+    const subscribe = prompt.getByRole('link', {
+      name: fixture.props.actions[0]!.label[locale]!,
+      exact: true,
+    });
+    const readOn = prompt.getByRole('link', { name: resume, exact: true });
+    await expect(prompt.getByRole('link')).toHaveCount(2);
+    await expect(subscribe).toHaveAttribute('href', `${base}${signupPath}`);
+    await expect(page.getByText(continuation[locale])).toBeVisible();
+    if (isA11y()) {
+      await setTextSize(page, '200%');
+      await layoutGate(page, `Reading support ${variant} at 320 px and 200%`, '#block-support');
+      for (const link of [subscribe, readOn]) {
+        const box = (await link.boundingBox())!;
+        expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+      }
+      const first = (await subscribe.boundingBox())!;
+      expect((await readOn.boundingBox())!.y).toBeGreaterThanOrEqual(first.y + first.height);
+      await expectNoAxeViolations(page);
+      await prompt.screenshot({
+        path: test.info().outputPath(`support-${variant}-${locale}-320-200.png`),
+      });
+    }
+    await subscribe.focus();
+    await page.keyboard.press('Tab');
+    await expect(readOn).toBeFocused();
+    await expect(readOn).toHaveCSS('outline-style', 'solid');
+    await page.keyboard.press('Enter');
+    await expect(prompt).toBeHidden();
+    await expect(page.locator('#cta-resume-support')).toBeFocused();
+    await expect(page.getByText(continuation[locale])).toBeInViewport();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('link', { name: more })).toBeFocused();
+    await page.goBack();
+    await expect(prompt).toBeVisible();
+    await subscribe.click();
+    await expect(page.getByRole('heading', { name: signup[locale], level: 1 })).toBeVisible();
+  }
+
+  const slug = `subscriber-interview-${key}`;
+  const path = `${base}/articles/${slug}`;
+  const response = await page.goto(`${path}#cta-resume-support`);
+  expect(response?.status()).toBe(200);
+  expect(await response?.text()).not.toContain(privateLine);
+  const gate = page.locator('.reader-gate');
+  await expect(gate).toBeVisible();
+  await expect(gate.getByRole('link').first()).toHaveAttribute('href', `/probe${signupPath}`);
+  await expect(page.getByRole('link', { name: resume, exact: true })).toHaveCount(0);
+  const json = await page.request.get(
+    `${requireApi()}/v1/sites/probe/content/article/${slug}?locale=${locale}`
+  );
+  const markdown = await page.request.get(`${path}?format=md`);
+  for (const representation of [json, markdown]) {
+    expect(representation.ok()).toBe(true);
+    expect(await representation.text()).not.toContain(privateLine);
+  }
+}

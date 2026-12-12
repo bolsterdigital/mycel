@@ -20,6 +20,7 @@ import { exerciseFeeds } from './lib/published/feeds';
 import { exerciseShareCards, shareCardOf } from './lib/published/share-cards';
 import { exerciseOldAddresses } from './lib/published/old-addresses';
 import { exerciseArticleProfiles } from './lib/published/article-profiles';
+import { exerciseReadingSupport } from './lib/published/reading-support';
 import { exerciseSplitHeader } from './lib/published/page-headers';
 import { exercisePublicSearch } from './lib/published/search';
 import { openPublication, closePublication } from './lib/publication';
@@ -84,6 +85,11 @@ import { WALK, seedSiteSettings } from './lib/site-navigation/settings-fixture';
 import { CAPTION_MONO, themeCss } from '../src/lib/theme/tokens';
 
 const WIDE = { width: 1280, height: 900 };
+
+for (const locale of ['nl', 'en'] as const)
+  test(`read past two support prompts and stop at the subscriber interview (${locale})`, ({
+    page,
+  }) => exerciseReadingSupport(page, locale));
 
 // The block renderer on two composed pages (TODO #8c1, brief #8c § 5), seeded by scripts/e2e/e2e.mjs
 // from the registry's own examples: `campagne` (hero cover, rich text, cta card, wide image, FAQ

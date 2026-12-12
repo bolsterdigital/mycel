@@ -19,7 +19,9 @@ import { localized } from '../i18n/locale.js';
 import { IMAGE_USE, altRule } from './blocks/image-use.js';
 import { imageRefs } from './blocks/image-references.js';
 import { CREDIT_KINDS } from '../media/model.js';
-import { RichTextDoc, isSafeHref, linkedItemIds } from './rich-text.js';
+import { RichTextDoc, linkedItemIds } from './rich-text.js';
+import { BlockAction as Action, SafeUrl } from './blocks/action.js';
+export { BlockAction } from './blocks/action.js';
 import { EXAMPLE_IDS } from './blocks/example-ids.js';
 import type { BlockField } from './blocks/block-field.js';
 export { EXAMPLE_IDS } from './blocks/example-ids.js';
@@ -69,7 +71,6 @@ const ShortText = z.string().min(1).max(200);
 const BodyText = z.string().min(1).max(5000);
 /** A transcript: about half an hour of speech, which is what the upload limit lets through. */
 const TranscriptText = z.string().min(1).max(50000);
-const LabelText = z.string().min(1).max(100);
 
 export const WIDTHS = ['content', 'wide', 'full'] as const;
 export const ALIGNS = ['start', 'center', 'end'] as const;
@@ -94,23 +95,8 @@ export const FORM_VARIANTS = ['default', 'card'] as const;
 const Width = z.enum(WIDTHS);
 const Align = z.enum(ALIGNS);
 
-/** The rich-text link rules, so a card link and a text link are refused for the same reasons. */
-const SafeUrl = z.string().min(1).max(2048).refine(isSafeHref, 'content.link.unsafe');
 const WebUrl = SafeUrl.refine((v) => /^https?:\/\//i.test(v), 'content.link.unsafe');
-
-/** A button or link of a card: an item of the tenant by id (never a slug), or a safe URL. */
-const Action = z
-  .object({
-    label: localized(LabelText),
-    target: z.discriminatedUnion('kind', [
-      z.object({ kind: z.literal('item'), itemId: z.string().guid() }).strict(),
-      z.object({ kind: z.literal('url'), url: SafeUrl }).strict(),
-    ]),
-  })
-  .strict();
 type Action = z.infer<typeof Action>;
-/** The action schema for what reports on a block's actions (hero conversion). */
-export const BlockAction = Action;
 
 function imageProps<L extends readonly [string, ...string[]]>(layouts: L) {
   return z
@@ -456,15 +442,21 @@ export const BLOCK_DEFINITIONS = {
         title: localized(ShortText),
         body: localized(BodyText).optional(),
         actions: z.array(Action).min(1).max(2),
+        continueReading: z.boolean().default(false),
         width: z.enum(CTA_WIDTHS).default('content'),
         align: Align.default('start'),
       })
-      .strict(),
+      .strict()
+      .refine((p) => !p.continueReading || p.actions.length === 1, {
+        path: ['actions'],
+        message: 'content.cta.one-action-to-continue',
+      }),
     fields: [
       choice('variant', CTA_VARIANTS),
       textField('title', { localized: true }),
       textField('body', { localized: true, multiline: true, optional: 'omit' }),
       { key: 'actions', kind: 'actions', min: 1, max: 2 },
+      { key: 'continueReading', kind: 'boolean' },
       choice('width', CTA_WIDTHS),
       choice('align', ALIGNS),
     ],

@@ -94,6 +94,7 @@ test.describe('content-blocks', () => {
         }, value);
       } else await current.getByLabel(label, { exact: true }).first().fill(value);
     }
+    await (await block(page, 7)).getByRole('checkbox', { name: /Doorgaan met lezen/ }).check();
     const width = (await block(page, 12)).getByLabel('Breedte');
     const next = (await width.inputValue()) === 'wide' ? 'Volle breedte' : 'Breed';
     await width.selectOption({ label: next });
@@ -138,6 +139,9 @@ test.describe('content-blocks', () => {
     await page.reload();
     await editorReady(page);
     await expect((await block(page, 9)).getByLabel('Breedte')).toHaveValue('wide');
+    await expect(
+      (await block(page, 7)).getByRole('checkbox', { name: /Doorgaan met lezen/ })
+    ).toBeChecked();
 
     // The other locale, shown on its own (#66 PR 4), kept its values: the FAQ's questions, and
     // the rich text its item link, written as Markdown.

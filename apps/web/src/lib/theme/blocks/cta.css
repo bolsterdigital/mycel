@@ -1,0 +1,11 @@
+/* The fragment lands after the prompt, so the next Tab follows the reading order. Keeping
+   the destination outside the collapsed box lets the browser focus and scroll to it. */
+.cta:has(+ .cta-resume) .button {
+  hyphens: none;
+}
+.cta:has(+ .cta-resume:target) {
+  display: none;
+}
+.cta-resume {
+  scroll-margin-block-start: var(--space-3);
+}

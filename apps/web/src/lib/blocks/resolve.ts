@@ -730,6 +730,7 @@ export async function resolveDocument(
           id,
           type: 'cta',
           variant: b.props.variant,
+          continueReading: b.props.continueReading,
           title: text(b.props.title) ?? '',
           body: text(b.props.body),
           actions: actions(b.props.actions),

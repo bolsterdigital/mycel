@@ -137,10 +137,13 @@ const CtaV1 = z
     name: BlockNamePatch.optional(),
     type: z.literal('cta'),
     version: z.literal(1),
-    props: BLOCK_DEFINITIONS.cta.props.extend({
-      variant: z.enum(['band', 'card']).default('band'),
-      width: z.enum(WIDTHS).default('content'),
-    }),
+    props: z
+      .strictObject({
+        ...BLOCK_DEFINITIONS.cta.props.shape,
+        variant: z.enum(['band', 'card']).default('band'),
+        width: z.enum(WIDTHS).default('content'),
+      })
+      .omit({ continueReading: true }),
   })
   .strict();
 

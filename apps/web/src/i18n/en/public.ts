@@ -1,6 +1,7 @@
 // Everything a visitor or reader sees on a tenant site: blocks, consent, confirmations, reader account.
 
 export const publicSite = {
+  'public.cta.continueReading': 'Continue reading',
   'public.donation.recurring.month': 'From now on you give {amount} a month.',
   'public.donation.recurring.year': 'From now on you give {amount} a year.',
   'public.people.articles': 'Articles',

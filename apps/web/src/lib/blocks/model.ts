@@ -299,6 +299,7 @@ export type RenderBlock = { id: string } & (
   | {
       type: 'cta';
       variant: BlockProps<'cta'>['variant'];
+      continueReading: boolean;
       title: string;
       body: string | null;
       actions: RenderAction[];

@@ -302,6 +302,8 @@ export const blocks = {
   'admin.block.field.body': 'Body text',
   'admin.block.field.image': 'Image',
   'admin.block.field.actions': 'Buttons',
+  'admin.block.field.continueReading': 'Offer “Continue reading” (enter one other button)',
+  'admin.block.issue.continueReading': 'enter one button alongside “Continue reading”',
   'admin.block.field.width': 'Width',
   'admin.block.field.align': 'Alignment',
   'admin.block.field.cards': 'Card',

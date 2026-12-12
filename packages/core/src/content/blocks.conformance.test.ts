@@ -180,12 +180,26 @@ describe('CTA v1 read conversion', () => {
   });
 
   it('refuses a version 1 payload with a version 2 width or variant', () => {
-    for (const patch of [{ width: 'intermediate' }, { variant: 'highlight' }]) {
+    for (const patch of [
+      { width: 'intermediate' },
+      { variant: 'highlight' },
+      { continueReading: true },
+    ]) {
       expect(() =>
         upgradeBlockVersions({ blocks: [{ ...old, props: { ...old.props, ...patch } }] })
       ).toThrow();
     }
   });
+});
+
+it('keeps the existing two-action CTA and requires one configured action when readers can continue', () => {
+  const legacy = BLOCK_DEFINITIONS.cta.props.parse(BLOCK_DEFINITIONS.cta.examples[1]!.props);
+  expect(legacy.continueReading).toBe(false);
+  expect(legacy.actions).toHaveLength(2);
+  const dismissible = BLOCK_DEFINITIONS.cta.props.safeParse({ ...legacy, continueReading: true });
+  expect(dismissible.error?.issues).toMatchObject([
+    { path: ['actions'], message: 'content.cta.one-action-to-continue' },
+  ]);
 });
 
 /** The object shape under defaults, optionals, nullables and refinements, or null for a leaf. */
