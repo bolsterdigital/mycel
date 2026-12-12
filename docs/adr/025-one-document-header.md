@@ -5,6 +5,7 @@
 - **Rules 1 and 3 partly superseded**: 2026-11-22 by [ADR 038](038-campaign-presentation.md), for landing pages bound to a campaign (header image first; a second, fixed page header layout chosen by the binding).
 - **Rule 3 amended**: 2026-11-23, pages get `cover` and `split` (MY-287), see [Amendment](#amendment-2026-11-23-page-headers).
 - **Amended**: 2026-11-27, a third article profile Video/audio whose recording opens the header (MY-305), see [Amendment](#amendment-2026-11-27-the-media-profile).
+- **Rule 3 partly superseded**: 2026-12-12 by [ADR 041](041-wide-article-header.md), which adds the Wide image choice to article profiles.
 - **Refines**: ADR 004 rules 1 and 5 (document metadata, versioned block schemas), ADR 012 rule 1 (page and article fields), ADR 020 rules 1 and 6 (stable ids, revisioned operations)
 - **Builds on**: ADR 007 (localisation), ADR 009 (one registry, HTML first), ADR 018 (revisions, baseRevisionId, separate publish capability)
 
