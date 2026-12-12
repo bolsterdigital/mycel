@@ -1068,6 +1068,14 @@ async function gotoWatchingCsp(page: Page, path: string): Promise<[Response, str
 test('a public page has the security headers and a strict CSP, and only its own form script', async ({
   page,
 }) => {
+  await page.addInitScript(() => {
+    const digest = crypto.subtle.digest.bind(crypto.subtle);
+    crypto.subtle.digest = (...args) => {
+      performance.mark('first-digest');
+      crypto.subtle.digest = digest;
+      return digest(...args);
+    };
+  });
   const [response, violations] = await gotoWatchingCsp(page, '/probe/signup');
   const headers = response.headers();
   expect(headers['x-content-type-options']).toBe('nosniff');
@@ -1082,9 +1090,12 @@ test('a public page has the security headers and a strict CSP, and only its own 
   expect(csp).toMatch(/script-src 'self'(;|$)/);
   expect(csp).not.toMatch(/unsafe-inline|unsafe-eval/);
   await expectFormScripts(page);
-  // With JavaScript, the script ran under that policy (it fills the field) and reported nothing.
-  if (isA11y())
+  // A reader spends no CPU on an unused form. Entering the form solves its challenge under CSP.
+  if (isA11y()) {
+    expect(await page.evaluate(() => performance.getEntriesByName('first-digest').length)).toBe(0);
+    await page.getByLabel('E-mailadres').focus();
     await expect(page.locator('input[name="_proof"]')).not.toHaveValue('', { timeout: 10_000 });
+  }
   expect(await page.locator('[style]').count()).toBe(0);
   expect(violations).toEqual([]);
   await expectNoAxeViolations(page);

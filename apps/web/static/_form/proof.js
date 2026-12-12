@@ -5,7 +5,8 @@
 //
 // Nothing visible, nothing to operate, so no new accessibility surface. A submit before the
 // solution is ready waits at most two seconds and then posts anyway; the submit button is never
-// disabled. The search runs in batches whose digests run concurrently, with a yield to the event
+// disabled. Start the search when the visitor enters the form or submits it, so reading a
+// campaign never hashes an unused challenge. The search runs in batches whose digests run concurrently, with a yield to the event
 // loop between batches, so typing stays smooth.
 //
 // A plain file in `static/`, served from the site's own origin, so `script-src 'self'` covers it
@@ -43,11 +44,17 @@ function arm(form) {
   } catch {
     return;
   }
-  const solved = solve(challenge)
-    .then((value) => {
-      field.value = value;
-    })
-    .catch(() => {});
+  let solved;
+  function start() {
+    solved ??= solve(challenge)
+      .then((value) => {
+        field.value = value;
+      })
+      .catch(() => {});
+    return solved;
+  }
+  form.addEventListener('focusin', start, { once: true });
+  if (form.contains(document.activeElement)) start();
 
   let waited = false;
   form.addEventListener('submit', (event) => {
@@ -56,7 +63,7 @@ function arm(form) {
     waited = true;
     const submitter = event.submitter;
     const timeout = new Promise((resolve) => setTimeout(resolve, WAIT_MS));
-    Promise.race([solved, timeout]).then(() => {
+    Promise.race([start(), timeout]).then(() => {
       if (form.requestSubmit) form.requestSubmit(submitter ?? undefined);
       else form.submit();
     });
