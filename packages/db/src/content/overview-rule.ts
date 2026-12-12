@@ -200,6 +200,81 @@ export async function observeOverview(
       () => 'answered',
       (e: { code?: string }) => e.code
     ),
+    opening: await (async () => {
+      const props = { layout: 'opening', limit: '4', pinned: [{ itemId: midden.id }] } as const;
+      const read = () => get({ ...props, pinned: [...props.pinned] });
+      const names = (view: Awaited<ReturnType<typeof read>>) => view.entries.map((e) => e.slug);
+      const before = names(await read());
+      const draft = await invoker.run(useCases.updateItem, admin, {
+        itemId: midden.id,
+        baseRevisionId: herzien.revision.id,
+        document: article('midden', {
+          ...inBuurt,
+          title: { nl: 'Kop op het artikel' },
+          lead: { nl: 'Intro op het artikel.' },
+          featured: { title: { nl: 'Kaarttitel' }, description: { nl: 'Kaarttekst.' } },
+        }) as never,
+      });
+      const beforePublish = (await read()).entries[0]?.title;
+      await invoker.run(useCases.publishItem, admin, {
+        itemId: midden.id,
+        revisionId: draft.revision.id,
+        locale: 'nl',
+      });
+      const republished = await read();
+      const f = await create(
+        'zesde-nieuwe',
+        article('zesde-nieuwe', {
+          access: { level: 'members' },
+          lead: { nl: 'De openbare intro.' },
+          blocks: [{ type: 'heading', version: 1, props: { text: { nl: 'SENTINEL-PRIVATE' } } }],
+        })
+      );
+      clock.advance(1000);
+      await publish(f, 'nl');
+      const added = names(await read());
+      await invoker.run(useCases.unpublishItem, admin, { itemId: midden.id, locale: 'nl' });
+      const fallback = await read();
+      await invoker.run(useCases.publishItem, admin, {
+        itemId: midden.id,
+        revisionId: draft.revision.id,
+        locale: 'nl',
+      });
+      const back = names(await read());
+      const newestPinned = names(await get({ ...props, pinned: [{ itemId: f.id }] }));
+      const invalid = (props: Props) =>
+        get(props).then(
+          () => 'answered',
+          (e: { code?: string }) => e.code
+        );
+      const wrongPin = await create('verkeerde-opening', {
+        ...article('x'),
+        type: 'page',
+        blocks: [
+          { type: 'overview', version: 1, props: { ...props, pinned: [{ itemId: pagina.id }] } },
+        ],
+      }).then(
+        () => 'saved',
+        (e: { issues?: { message?: string }[] }) => e.issues?.[0]?.message
+      );
+      await invoker.run(useCases.unpublishItem, admin, { itemId: f.id, locale: 'nl' });
+      const lead = republished.entries[0]!;
+      return {
+        before,
+        beforePublish,
+        republished: names(republished),
+        header: [lead.title, lead.summary, lead.leadStory?.section, lead.imageId],
+        added,
+        fallback: names(fallback),
+        publicTeaser: fallback.entries[0]?.summary,
+        privateBody: JSON.stringify(fallback).includes('SENTINEL-PRIVATE'),
+        back,
+        newestPinned,
+        multi: await invalid({ ...props, pinned: [...props.pinned, { itemId: f.id }] }),
+        filtered: await invalid({ ...props, pinned: [...props.pinned], sectionId: buurt.id }),
+        wrongPin,
+      };
+    })(),
     // Last: the agenda advances the clock past an event's end.
     agenda: await observeAgenda(invoker, admin, clock, pagina.id),
     dossiers: await observeDossiers(invoker, admin, other, clock),
@@ -622,6 +697,21 @@ export const expectedOverview = {
   },
   restricted: { title: 'Titel leden', summary: 'Voor leden.', restricted: true, body: false },
   pageWithSection: 'invalid_input',
+  opening: {
+    before: ['midden', 'vers', 'leden', 'elders-rubriek'],
+    beforePublish: 'Midden herzien',
+    republished: ['midden', 'vers', 'leden', 'elders-rubriek'],
+    header: ['Kop op het artikel', 'Intro op het artikel.', 'Buurt', null],
+    added: ['midden', 'zesde-nieuwe', 'vers', 'leden'],
+    fallback: ['zesde-nieuwe', 'vers', 'leden', 'elders-rubriek'],
+    publicTeaser: 'De openbare intro.',
+    privateBody: false,
+    back: ['midden', 'zesde-nieuwe', 'vers', 'leden'],
+    newestPinned: ['zesde-nieuwe', 'vers', 'leden', 'elders-rubriek'],
+    multi: 'invalid_input',
+    filtered: 'invalid_input',
+    wrongPin: 'content.overview.opening-article',
+  },
   agenda: {
     before: { upcoming: 'bezig morgen ook-morgen +', past: 'gisteren lang-geleden' },
     after: { upcoming: 'morgen ook-morgen straks', past: 'bezig gisteren lang-geleden' },

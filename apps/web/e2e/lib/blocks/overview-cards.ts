@@ -13,11 +13,14 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { systemPrincipal, useCases } from '@mycel/core';
-import { withInvoker, tenantId } from '../invoker';
+import { testTenant } from '@mycel/db/testing';
+import { asOwner, withInvoker, tenantId } from '../invoker';
 import { callApi } from '../api';
 import { isA11y } from '../project';
 import { expectNoAxeViolations } from '../axe';
 import { NARROW, layoutGate, setTextSize } from '../layout';
+import { login } from '../login';
+import { block as editBlock, editorReady, save as saveBlock } from '../editor';
 import { transitionSettled } from '../navigation/transition';
 
 export const LONG = 'Zes nieuwe faunapassages in één jaar';
@@ -219,4 +222,186 @@ export async function exerciseOverviewCards(page: Page) {
   await transitionSettled(page);
   await page.mouse.click(...(await middle(fauna.locator('.campaign-card-text > p').last())));
   await expect(page.locator('h1')).toHaveText(LONG);
+}
+
+/** The registered opening shows the same four destinations with or without the router. */
+export async function exerciseEditorialOpening(page: Page) {
+  const opening = page.locator('.overview-opening');
+  const links = opening.getByRole('link');
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto('/probe/journalistic-opening');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+  await expect(links).toHaveCount(4);
+  await expect(links.first()).toHaveAttribute('href', '/probe/articles/editorial-lead');
+  const destinations = await links.evaluateAll((nodes) =>
+    nodes.map((node) => node.getAttribute('href'))
+  );
+  expect(new Set(destinations).size).toBe(4);
+  const lead = (await opening.locator('.lead-story').boundingBox())!;
+  for (const card of await opening.locator('.recent-story').all()) {
+    const box = (await card.boundingBox())!;
+    expect(box.x).toBeGreaterThan(lead.x + lead.width);
+    expect(box.y + box.height).toBeLessThan(960);
+  }
+  await expect(opening.locator('img')).toHaveAttribute('fetchpriority', 'high');
+  await page.setViewportSize({ width: 390, height: 844 });
+  const image = (await opening.locator('img').boundingBox())!;
+  const title = (await links.first().boundingBox())!;
+  expect(image.y).toBeLessThan(844);
+  expect(image.y + image.height).toBeLessThan(title.y);
+  await page.setViewportSize(NARROW);
+  await setTextSize(page, '200%');
+  await layoutGate(page, 'editorial opening at 320 px and 200% text', 'main');
+  for (let n = 0; n < destinations.length; n++) {
+    await links.nth(n).focus();
+    await expect(links.nth(n)).toBeFocused();
+    expect((await paint(opening.locator('.overview-card').nth(n))).ring).toBe(true);
+    if (n < destinations.length - 1) {
+      await page.keyboard.press('Tab');
+      await expect(links.nth(n + 1)).toBeFocused();
+      await page.keyboard.press('Shift+Tab');
+      await expect(links.nth(n)).toBeFocused();
+    }
+    const destination = await links.nth(n).getAttribute('href');
+    await Promise.all([
+      page.waitForURL((url) => url.pathname === destination),
+      page.keyboard.press('Enter'),
+    ]);
+    await page.goto('/probe/journalistic-opening');
+  }
+  if (isA11y()) await expectNoAxeViolations(page, { label: 'editorial opening' });
+}
+
+/** Conditional requests observe the live article even though the page itself stays untouched. */
+export async function exerciseEditorialRevalidation(page: Page) {
+  const tenant = `opening-${randomUUID().slice(0, 8)}`;
+  const { id } = await asOwner((owner) =>
+    testTenant(owner, tenant, { locales: ['nl'], platformDomain: process.env['PLATFORM_DOMAIN']! })
+  );
+  const principal = systemPrincipal(id, 'e2e');
+  const path = `/${tenant}/voorpagina`;
+  await withInvoker(async (invoker) => {
+    const header = { defaultLocale: 'nl', locales: ['nl'] };
+    const publish = (itemId: string, revisionId: string) =>
+      invoker.run(useCases.publishItem, principal, { itemId, revisionId, locale: 'nl' });
+    const first = await invoker.run(useCases.createItem, principal, {
+      slug: 'eerste-verhaal',
+      document: { ...header, type: 'article', title: { nl: 'Oude artikelkop' }, blocks: [] },
+    });
+    await publish(first.item.id, first.revision.id);
+    const home = await invoker.run(useCases.createItem, principal, {
+      slug: 'voorpagina',
+      document: {
+        ...header,
+        type: 'page',
+        title: { nl: 'Voorpagina' },
+        blocks: [
+          {
+            type: 'overview',
+            version: 1,
+            props: { layout: 'opening', limit: '4', pinned: [{ itemId: first.item.id }] },
+          },
+        ],
+      },
+    });
+    await publish(home.item.id, home.revision.id);
+    const current = await page.request.get(path);
+    expect(await current.text()).toContain('Oude artikelkop');
+    const etag = current.headers()['etag']!;
+    expect(etag).toBeTruthy();
+    const conditional = () => page.request.get(path, { headers: { 'if-none-match': etag } });
+    const edited = await invoker.run(useCases.updateItem, principal, {
+      itemId: first.item.id,
+      baseRevisionId: first.revision.id,
+      document: { ...first.revision.document, title: { nl: 'Nieuwe artikelkop' } },
+    });
+    expect((await conditional()).status()).toBe(304);
+    await publish(first.item.id, edited.revision.id);
+    const response = await conditional();
+    expect(response.status()).toBe(200);
+    expect(response.headers()['etag']).not.toBe(etag);
+    expect(await response.text()).toContain('Nieuwe artikelkop');
+    await invoker.run(useCases.unpublishItem, principal, { itemId: first.item.id, locale: 'nl' });
+    const empty = await page.request.get(path);
+    expect(await empty.text()).not.toContain('overview-opening');
+  });
+}
+
+/** A switch with two existing pins asks the editor for an explicit choice in either project. */
+export async function exerciseEditorialPicker(page: Page) {
+  const principal = systemPrincipal(await tenantId(), 'e2e');
+  const longTitle = 'Faunapassages voor otters en andere dieren langs de drukste wegen van de stad';
+  const ids = await withInvoker(async (invoker) => {
+    const articles = await invoker.run(useCases.listItems, principal, {
+      type: 'article',
+      limit: 1,
+    });
+    const suffix = randomUUID().slice(0, 8);
+    const { item: lead } = await invoker.run(useCases.createItem, principal, {
+      slug: `lange-artikelkop-${suffix}`,
+      document: {
+        type: 'article',
+        defaultLocale: 'nl',
+        locales: ['nl'],
+        title: { nl: longTitle },
+        blocks: [],
+      },
+    });
+    const { item } = await invoker.run(useCases.createItem, principal, {
+      slug: `opening-editor-${suffix}`,
+      document: {
+        type: 'page',
+        defaultLocale: 'nl',
+        locales: ['nl'],
+        title: { nl: 'Opening in de redactie' },
+        blocks: [
+          {
+            type: 'overview',
+            version: 1,
+            props: { pinned: [{ itemId: lead.id }, { itemId: articles.items[0]!.id }] },
+          },
+        ],
+      },
+    });
+    return { page: item.id, lead: lead.id, leadLabel: `${longTitle} (/${lead.slug})` };
+  });
+  await login(page, `/admin/probe/content/${ids.page}`, undefined, { 'accept-language': 'nl' });
+  await editorReady(page);
+  const fields = await editBlock(page, 1);
+  const layout = fields.getByLabel('Plaatsing', { exact: true });
+  await layout.selectOption('opening');
+  if (!isA11y()) await page.getByRole('button', { name: 'Opslaan', exact: true }).click();
+  await expect(page.getByText('Kies één hoofdverhaal.', { exact: false }).first()).toBeVisible();
+  await page.setViewportSize(NARROW);
+  await setTextSize(page, '200%');
+  const nativePins = fields.locator('select[name$=".itemId"]');
+  await expect(nativePins).toHaveCount(2);
+  if (isA11y()) {
+    const search = fields.getByRole('combobox', { name: 'Hoofdverhaal' }).last();
+    await expect(search).toHaveAttribute('aria-autocomplete', 'list');
+    await search.fill('Faunapassages');
+    await expect(fields.getByRole('option', { name: ids.leadLabel, exact: true })).toBeVisible();
+    await layoutGate(page, 'article chooser at 320 px and 200% text', '.ui-target');
+    await search.fill('');
+    await search.press('Tab');
+  } else {
+    await expect(nativePins.first().locator('option:checked')).toContainText(longTitle);
+    await layoutGate(page, 'native article chooser at 320 px and 200% text', '.ui-target');
+    await nativePins.last().selectOption('');
+  }
+  await expect(nativePins.first()).toHaveValue(ids.lead);
+  await saveBlock(page, 1);
+  await withInvoker(async (invoker) => {
+    const { revision } = await invoker.run(useCases.getItem, principal, { itemId: ids.page });
+    expect(revision.document.blocks[0]).toMatchObject({
+      type: 'overview',
+      props: {
+        layout: 'opening',
+        source: 'article',
+        limit: '4',
+        order: 'newest',
+        pinned: [{ itemId: ids.lead }],
+      },
+    });
+  });
 }

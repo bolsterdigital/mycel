@@ -296,3 +296,62 @@
     justify-content: flex-end;
   }
 }
+
+/* An editorial opening keeps the lead's image above its text at every width. The other
+   headlines occupy a single column and follow the lead in both visual and reading order. */
+.overview-opening .overview-items {
+  gap: var(--space-2);
+}
+.overview-opening .overview-item {
+  min-inline-size: 0;
+}
+.overview-opening .lead-story.campaign-card-inner {
+  grid-template-columns: minmax(0, 1fr);
+}
+.overview-opening .lead-story .campaign-card-text {
+  padding: var(--overview-card-inset, min(var(--space-2), 6cqi));
+}
+.overview-opening .lead-story .campaign-card-image {
+  display: block;
+  aspect-ratio: auto;
+}
+.overview-opening .lead-story .campaign-card-image picture {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 9;
+}
+.overview-opening .lead-story .campaign-card-image picture img {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  aspect-ratio: auto;
+}
+.overview-opening .lead-story .credit {
+  margin: 0.35em 0.65em;
+}
+.overview-opening .lead-story .overview-card-title {
+  font-size: clamp(var(--step-1), 4.5cqi, var(--step-3));
+}
+.overview-opening .recent-story {
+  align-content: start;
+  box-sizing: border-box;
+  min-block-size: 44px;
+  padding: var(--space-1);
+}
+.overview-opening .recent-story .overview-card-title {
+  font-size: var(--step-1);
+}
+@container (min-width: 48rem) {
+  .overview-opening .overview-items {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    grid-template-rows: repeat(3, min-content) 1fr;
+    column-gap: var(--space-3);
+  }
+  .overview-opening .overview-item:first-child {
+    grid-column: 1;
+    grid-row: 1 / -1;
+  }
+  .overview-opening .overview-item:not(:first-child) {
+    grid-column: 2;
+  }
+}

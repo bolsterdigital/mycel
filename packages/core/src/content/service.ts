@@ -203,9 +203,19 @@ export async function blockReferenceIssues(
   for (const id of refs.personGroups)
     if (!(await ctx.personGroups.get(id)))
       issues.push({ path, message: 'content.reference.person-group-unknown', params: { id } });
-  for (const id of refs.items)
-    if (!(await ctx.content.get(id)))
-      issues.push({ path, message: 'content.reference.item-unknown', params: { id } });
+  const openingPins = new Set(
+    allBlocks(blocks).flatMap((b) =>
+      b.type === 'overview' && b.props.layout === 'opening'
+        ? b.props.pinned.map(({ itemId }) => itemId)
+        : []
+    )
+  );
+  for (const id of refs.items) {
+    const item = await ctx.content.get(id);
+    if (!item) issues.push({ path, message: 'content.reference.item-unknown', params: { id } });
+    else if (openingPins.has(id) && item.type !== 'article')
+      issues.push({ path, message: 'content.overview.opening-article', params: { id } });
+  }
   // Another tenant's campaign is not found under RLS, like any unknown reference (ADR 033 rule
   // 10). An archived one may stay in a draft: it renders nothing and the editor says why.
   for (const id of refs.campaigns)
@@ -233,7 +243,6 @@ export async function blockReferenceIssues(
   }
   return issues;
 }
-
 /** A document slot's rule, next to the image rule: exists, not deleted, a document. */
 async function documentIssue(
   ctx: TransactionContext,

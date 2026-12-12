@@ -183,6 +183,13 @@ export const ALL_BLOCKS_TYPES = INSERTABLE_BLOCK_TYPES.filter(
   (t) => t !== 'paywall' && t !== 'video'
 );
 
+const editorialOpening = (r: SiteRefs) =>
+  block('overview', {
+    layout: 'opening',
+    limit: '4',
+    pinned: [{ itemId: r.item('eerste-singel') }],
+  });
+
 function allBlocks(r: SiteRefs): BlockInput[] {
   const out: BlockInput[] = [
     between('Elk bloktype, elke variant: telkens een kop met wat je ziet, het blok en een zin.'),
@@ -199,6 +206,8 @@ function allBlocks(r: SiteRefs): BlockInput[] {
       const chosen = Object.fromEntries(
         variants.map(([key, values]) => [key, values[i % values.length]!])
       );
+      // The opening fixes its source and limit, so it gets its own example below.
+      if (type === 'overview') chosen['layout'] = i % 2 === 0 ? 'cards' : 'list';
       const props = { ...base(r), ...chosen };
       if (type === 'chart') Object.assign(props, chartOf(chosen['chart']!));
       if (type === 'video-embed') props['videoId'] = VIDEO_IDS[chosen['provider']!]!;
@@ -211,6 +220,12 @@ function allBlocks(r: SiteRefs): BlockInput[] {
       if (type !== 'rich-text')
         out.push(between(`Einde van ${type}${variants.length ? ` (${label(chosen)})` : ''}.`));
     }
+    if (type === 'overview')
+      out.push(
+        heading(nl('overview: opening')),
+        editorialOpening(r),
+        between('Einde van de opening.')
+      );
   }
   return out;
 }
@@ -446,6 +461,17 @@ const testPage = (
 });
 
 export const OTTERDAM_TESTS: ItemDef[] = [
+  testPage(
+    'test-opening',
+    'test-redactionele-opening',
+    'Nieuws uit Otterdam',
+    'Nieuws over de stad, het water en zijn bewoners.',
+    (r) => [
+      between('Uitgelicht door de redactie.'),
+      editorialOpening(r),
+      between('Lees meer over de stad in het archief.'),
+    ]
+  ),
   testPage(
     'test-afbeeldingen',
     'test-afbeeldingen',

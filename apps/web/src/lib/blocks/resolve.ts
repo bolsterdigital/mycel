@@ -645,13 +645,18 @@ export async function resolveDocument(
             summary: e.summary,
             ...overviewWhen(e, locale, timeZone),
             image:
-              b.props.layout === 'cards' && e.imageId
+              (b.props.layout === 'cards' || e.leadStory) && e.imageId
                 ? renderImage(
                     media.get(e.imageId) ?? null,
-                    { decorative: true, alt: null, placement: e.imagePlacement },
+                    {
+                      decorative: !e.leadStory?.alt,
+                      alt: e.leadStory?.alt ? { [locale]: e.leadStory.alt } : null,
+                      placement: e.imagePlacement,
+                    },
                     locale
                   )
                 : null,
+            ...(e.leadStory ? { leadStory: { section: e.leadStory.section } } : {}),
             pinned: e.pinned,
             restricted: e.restricted,
             ...(e.vacancy ? { vacancy: vacancyCardText(e.vacancy, source.siteName, locale) } : {}),

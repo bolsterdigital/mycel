@@ -413,8 +413,8 @@ test('consumer counts the versioned full matrix and retains all red observation 
   bad.batches[1].state = 'pass';
   bad.batches[1].reasons = [];
   const result = consumeRun(run, load);
-  assert.equal(result.expected, 132);
-  assert.equal(result.samples, 665);
+  assert.equal(result.expected, 144);
+  assert.equal(result.samples, 725);
   assert.equal(result.state, 'fail');
   assert.equal(result.conclusion, 'success');
   assert.equal(result.cells[0].batches.length, 2);
@@ -632,8 +632,8 @@ test('container shards bind immutable userspace and tools while retaining indepe
   }
   const result = gate(input);
   assert.equal(result.blocks, false);
-  assert.equal(result.report.present, 12);
-  assert.equal(result.report.samples, 60);
+  assert.equal(result.report.present, 14);
+  assert.equal(result.report.samples, 70);
   assert.deepEqual(
     result.report.profiles.map((p) => p.environment.hostImage),
     ['20261026.354.1', '20261023.334.3']
@@ -954,7 +954,7 @@ test('gate CLI retains full reports and fails for absent downloads instead of pa
     command(root, join(dir, 'good'));
     const result = JSON.parse(readFileSync(join(dir, 'good', 'summary.json')));
     assert.equal(result.measured, 'pass');
-    assert.equal(result.report.samples, 60);
+    assert.equal(result.report.samples, 70);
     assert.equal(result.report.cells[0].batches[0].sampleIds.length, 5);
     assert.throws(() => command(join(dir, 'absent'), join(dir, 'bad')));
     assert.equal(JSON.parse(readFileSync(join(dir, 'bad', 'summary.json'))).blocks, true);
@@ -962,8 +962,8 @@ test('gate CLI retains full reports and fails for absent downloads instead of pa
     rmSync(dir, { recursive: true, force: true });
   }
 });
-test('information and the section archive expand both profiles/locales while historical v3 keeps its own coverage', () => {
-  assert.equal(contract.fixtureVersion, '43a-v14');
+test('information, the section archive and opening cover both profiles and locales while historical v3 keeps its own coverage', () => {
+  assert.equal(contract.fixtureVersion, '43a-v15');
   for (const locale of ['nl', 'en'])
     for (const profile of ['mobile', 'desktop']) {
       const shard = expectedShards(contract, 'local', {
@@ -974,14 +974,15 @@ test('information and the section archive expand both profiles/locales while his
       })[0];
       assert.ok(shard.ids.includes(`information-${locale}-${profile}-fresh`));
       assert.ok(shard.ids.includes(`section-${locale}-${profile}-fresh`));
+      assert.ok(shard.ids.includes(`opening-${locale}-${profile}-fresh`));
     }
   const old = JSON.parse(source('apps/web/e2e/quality-corpus.json'));
   old.fixtureVersion = '43a-v3';
   old.admin.routes = old.admin.routes.filter((entry) =>
     ['populated-list', 'native-editor', 'enhanced-writer'].includes(entry.name)
   );
-  for (const name of ['information', 'person', 'demo-page', 'demo-article', 'search', 'section'])
-    delete old.public[name];
+  for (const name of Object.keys(old.public))
+    if (!['campaign', 'article'].includes(name)) delete old.public[name];
   const historical = sourceContract({
     corpus: JSON.stringify(old),
     seed: 'historical seed',
@@ -990,7 +991,7 @@ test('information and the section archive expand both profiles/locales while his
     lock: source('package-lock.json'),
   });
   assert.equal(expectedShards(historical, 'workflow_dispatch').flatMap((s) => s.ids).length, 36);
-  assert.equal(expectedShards(contract, 'workflow_dispatch').flatMap((s) => s.ids).length, 132);
+  assert.equal(expectedShards(contract, 'workflow_dispatch').flatMap((s) => s.ids).length, 144);
   assert.notEqual(historical.fixtureHash, contract.fixtureHash);
   const run = retained('pull_request');
   for (const a of run.artifacts)

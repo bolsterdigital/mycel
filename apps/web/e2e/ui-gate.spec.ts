@@ -33,7 +33,12 @@ import {
 import { exerciseLanguagePanel } from './lib/site-navigation/chrome/language-panel';
 import { exerciseSticky, seedSticky } from './lib/site-navigation/chrome/sticky';
 import { exerciseConversationCounts } from './lib/published/conversation-counts';
-import { exerciseOverviewCards } from './lib/blocks/overview-cards';
+import {
+  exerciseEditorialOpening,
+  exerciseEditorialPicker,
+  exerciseEditorialRevalidation,
+  exerciseOverviewCards,
+} from './lib/blocks/overview-cards';
 import { exerciseCardStyles } from './lib/blocks/overview-card-styles';
 import { CHART_EXAMPLES, exerciseChartColours, exerciseChartExample } from './lib/blocks/chart';
 import {
@@ -773,6 +778,12 @@ test.describe('overview-cards', () => {
   test.use({ locale: 'nl-NL', extraHTTPHeaders: forwarded() });
   test('one link, a title that fits, and the inversion on hover and focus', async ({ page }) =>
     exerciseOverviewCards(page));
+  test('editorial opening fits and links all four stories in reading order', async ({ page }) =>
+    exerciseEditorialOpening(page));
+  test('editorial opening revalidates after publishing only the article', async ({ page }) =>
+    exerciseEditorialRevalidation(page));
+  test('editorial opening asks which existing pin to keep', async ({ page }) =>
+    exerciseEditorialPicker(page));
   test('every card style of a theme paints its pair, in both palettes', async ({ page }) =>
     exerciseCardStyles(page, `${test.info().project.name}-${Date.now().toString(36)}`));
   test('a card flies to its page and back (MY-269 PR 2)', async ({ page }) => {

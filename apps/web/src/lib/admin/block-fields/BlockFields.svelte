@@ -41,6 +41,7 @@
   interface Option {
     id: string;
     label: string;
+    type?: 'article' | 'page';
   }
   interface Props {
     fields?: readonly BlockField[];
@@ -135,7 +136,42 @@
     const own = `admin.block.option.${field}.${o}`;
     return t(field && isUiKey(own) ? own : (`admin.block.option.${o}` as UiKey));
   };
+  const layoutName = $derived(`${prefix}p.layout`);
+  const pinName = $derived(`${prefix}p.pinned`);
+  let layoutDraft = $state.raw<{
+    initial: Record<string, string>;
+    choice: string;
+    pins: string[];
+  }>();
+  const layout = $derived(
+    layoutDraft?.initial === values ? layoutDraft.choice : values[layoutName]
+  );
+  const overview = $derived(block?.type === 'overview');
+  const opening = $derived(overview && layout === 'opening');
   const v = (name: string) => values[name] ?? '';
+  const pins = $derived(
+    layoutDraft?.initial === values
+      ? layoutDraft.pins
+      : Array.from({ length: Number(v(`${pinName}.rows`)) || 0 }, (_, i) =>
+          v(`${pinName}.${i}.itemId`)
+        )
+  );
+  function changeLayout(event: Event & { currentTarget: HTMLSelectElement }) {
+    const form = event.currentTarget.form;
+    if (!form) return;
+    const posted = new FormData(form);
+    const count = Number(posted.get(`${pinName}.rows`)) || 0;
+    layoutDraft = {
+      initial: values,
+      choice: event.currentTarget.value,
+      pins: Array.from({ length: count }, (_, i) =>
+        String(posted.get(`${pinName}.${i}.itemId`) ?? '')
+      ),
+    };
+  }
+  const offeredArticles = $derived(
+    (references?.items ?? items).filter((o) => o.type === 'article')
+  );
   const id = (name: string) => `${idPrefix}-${name.slice(prefix.length).replaceAll('.', '-')}`;
   const bad = (name: string) => invalid.includes(name);
   const help = $derived(`${idPrefix}-markdown-help`);
@@ -184,7 +220,9 @@
   const refusedIn = (keys: readonly string[]) =>
     keys.some((k) => invalid.some((name) => name.startsWith(`${prefix}p.${k}`)));
   /** A field with a `when` shows while the block's choice holds one of its values (a chart's type). */
-  const shown = (f: BlockField) => !f.when || f.when.is.includes(v(`${prefix}p.${f.when.key}`));
+  const shown = (f: BlockField) =>
+    (!opening || ['layout', 'pinned', 'width'].includes(f.key)) &&
+    (!f.when || f.when.is.includes(v(`${prefix}p.${f.when.key}`)));
   /** The chart type the form shows, for the table's hint and the choices made from the table. */
   const chartType = $derived.by((): ChartType | null => {
     const chosen = v(`${prefix}p.chart`);
@@ -239,7 +277,70 @@
 {/snippet}
 
 {#snippet field(f: BlockField, name: string)}
-  {#if f.kind === 'text'}
+  {#if overview && name === layoutName && f.kind === 'choice'}
+    <Field id={id(name)} label={label(f.key)} {locale} invalid={bad(name)}>
+      {#snippet control(attributes)}
+        <select {name} {...attributes} onchange={changeLayout}>
+          {#each f.options as o (o)}
+            <option value={o} selected={(layout || f.options[0]) === o}>{option(o, f.key)}</option>
+          {/each}
+        </select>
+      {/snippet}
+    </Field>
+  {:else if overview && name === pinName && (opening || layoutDraft?.initial === values)}
+    {@const count = opening ? Math.max(1, pins.filter(Boolean).length) : pins.length}
+    {@const chosenPins = opening ? pins.filter(Boolean) : pins}
+    <input type="hidden" name="{name}.rows" value={count} />
+    {#if opening}
+      <p class="ui-hint">
+        {t(count > 1 ? 'admin.block.opening.chooseOne' : 'admin.block.opening.hint')}
+      </p>
+    {/if}
+    {#each Array.from({ length: count }, (_, i) => i) as i (i)}
+      {@const fieldName = `${name}.${i}.itemId`}
+      {@const chosen = chosenPins[i] ?? ''}
+      {@const available = opening ? offeredArticles : (references?.items ?? items)}
+      {@const choices = withAbsent(
+        available,
+        (o) => o.id,
+        [chosen].filter(Boolean),
+        (id) => (references?.items ?? items).find((o) => o.id === id) ?? { id, label: shortId(id) }
+      )}
+      {#snippet itemSelect()}
+        <Field
+          id={id(fieldName)}
+          label={opening ? t('admin.block.opening.lead') : label('itemId')}
+          {locale}
+          invalid={bad(fieldName) || bad(name)}
+        >
+          {#snippet control(attributes)}
+            <select name={fieldName} {...attributes}>
+              <option value="">{t('admin.block.none')}</option>
+              {#each choices as item (item.id)}
+                <option value={item.id} selected={chosen === item.id}>{item.label}</option>
+              {/each}
+            </select>
+          {/snippet}
+        </Field>
+      {/snippet}
+      {#if opening}
+        <TargetPicker
+          id={id(fieldName)}
+          choices="{base}/content/choices?type=article&locale={encodeURIComponent(
+            locales[0] ?? locale
+          )}"
+          {locale}
+          label={t('admin.block.opening.lead')}
+          itemOnly
+          refused={bad(fieldName) || bad(name)}
+        >
+          {@render itemSelect()}
+        </TargetPicker>
+      {:else}
+        {@render itemSelect()}
+      {/if}
+    {/each}
+  {:else if f.kind === 'text'}
     {#if imageDescription && name === `${prefix}p.alt`}
       {@const work = locales[0] ?? locale}
       {@const saved = imageDescription}

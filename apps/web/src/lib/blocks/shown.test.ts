@@ -64,6 +64,7 @@ describe('a menu anchor lands only on a block that renders', () => {
       // An overview that finds nothing renders nothing, like an empty grid.
       'overview-articles-cards',
       'overview-articles-list',
+      'overview-editorial-opening',
       'overview-open-vacancies',
       'overview-closed-vacancies',
       'overview-pages-full',

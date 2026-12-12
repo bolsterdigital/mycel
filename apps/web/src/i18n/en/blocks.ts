@@ -215,6 +215,15 @@ export const blocks = {
   'admin.block.field.when': 'Which events',
   'admin.block.option.upcoming': 'Upcoming',
   'admin.block.option.past': 'Past',
+  'admin.block.option.opening': 'Lead story and three recent articles',
+  'admin.block.opening.lead': 'Lead story',
+  'admin.block.opening.hint':
+    'Choose one article. The three most recently first published articles fill the other places.',
+  'admin.block.opening.chooseOne':
+    'Keep exactly one lead article. Clear the other selections before saving.',
+  'admin.block.opening.article': 'Choose an article as the lead story.',
+  'admin.block.opening.settings':
+    'The editorial opening lists the lead article first, followed by the three most recent articles.',
   'admin.block.option.cards': 'Cards',
   'admin.block.option.1': '1',
   'admin.block.option.5': '5',

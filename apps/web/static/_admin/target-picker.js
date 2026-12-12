@@ -22,10 +22,13 @@ function enhance(picker) {
   const native = picker.querySelector('[data-target-native]');
   const select = native?.querySelector('select');
   const address = native?.querySelector('input');
+  const acceptsAddress = !picker.hasAttribute('data-item-only');
+  const isAddress = (query) => acceptsAddress && ADDRESS.test(query);
   const input = search?.querySelector('input[role="combobox"]');
   const list = search?.querySelector('[role="listbox"]');
   const status = search?.querySelector('[data-target-status]');
-  if (!search || !native || !select || !address || !input || !list || !status) return;
+  if (!search || !native || !select || (acceptsAddress && !address) || !input || !list || !status)
+    return;
   enhanced.add(picker);
   const copy = JSON.parse(picker.dataset.copy || '{}');
 
@@ -36,7 +39,7 @@ function enhance(picker) {
       .map((o) => ({ id: o.value, label: o.textContent.trim() }));
   /** What the field shows for the stored choice. */
   const current = () =>
-    select.value === 'url' || (!select.value && address.value)
+    address && (select.value === 'url' || (!select.value && address.value))
       ? address.value
       : select.value
         ? (select.selectedOptions[0]?.textContent.trim() ?? '')
@@ -94,7 +97,7 @@ function enhance(picker) {
       found.push(item);
       if (found.length === SHOWN) break;
     }
-    return ADDRESS.test(query) ? [{ address: query }, ...found] : found;
+    return isAddress(query) ? [{ address: query }, ...found] : found;
   }
 
   async function ask(query) {
@@ -121,18 +124,18 @@ function enhance(picker) {
   function choose(option) {
     if (option === null) {
       select.value = '';
-      address.value = '';
-    } else if (option.address) {
+      if (address) address.value = '';
+    } else if (option.address && address) {
       select.value = 'url';
       address.value = option.address;
     } else {
       if (![...select.options].some((o) => o.value === option.id))
         select.append(new Option(option.label, option.id));
       select.value = option.id;
-      address.value = '';
+      if (address) address.value = '';
     }
     for (const control of [select, address])
-      control.dispatchEvent(new Event('change', { bubbles: true }));
+      control?.dispatchEvent(new Event('change', { bubbles: true }));
     input.value = current();
     options = [];
     status.textContent = '';
@@ -144,7 +147,7 @@ function enhance(picker) {
     const typed = input.value.trim();
     if (typed === current()) return open(false);
     if (!typed) return choose(null);
-    if (ADDRESS.test(typed)) return choose({ address: typed });
+    if (isAddress(typed)) return choose({ address: typed });
     const items = matches(typed).filter((o) => !o.address);
     if (items.length === 1) return choose(items[0]);
     input.value = current();
@@ -160,7 +163,7 @@ function enhance(picker) {
     options = query ? matches(query) : [];
     render();
     clearTimeout(timer);
-    if (query && !ADDRESS.test(query)) timer = setTimeout(() => ask(query), DEBOUNCE_MS);
+    if (query && !isAddress(query)) timer = setTimeout(() => ask(query), DEBOUNCE_MS);
   });
   input.addEventListener('keydown', (event) => {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {

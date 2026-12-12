@@ -33,6 +33,7 @@ import {
   landingPage,
   openLanding,
   probeFixtures,
+  editorialOpeningFixtures,
   seedManagedVideo,
   seedSampleArticle,
   seedSectionArchive,
@@ -384,6 +385,7 @@ run('npm', ['run', '-s', 'seed', '-w', '@mycel/db'], root, {
   // `campagne` is an open petition's landing page (ADR 038): the campaign layout shows its header
   // image, count and form; the body places no form and no legacy hero, as a new one would not.
   const composed = {
+    ...editorialOpeningFixtures(qualityCorpus.public.opening),
     campagne: {
       title: { nl: 'Schone lucht, nu', en: 'Clean air, now' },
       lead: {
@@ -730,6 +732,14 @@ run('npm', ['run', '-s', 'seed', '-w', '@mycel/db'], root, {
     const qualitySection = await uow.run(admin, (ctx) => ctx.sections.findBySlug('e2e-stad'));
     for (const slug of needed) {
       const blocks = pages[slug].blocks.map((name) => swap(examples[name]));
+      const editorial = blocks.find((b) => b.type === 'overview' && b.props.layout === 'opening');
+      if (editorial) {
+        const { items } = await invoker.run(useCases.listItems, admin, {
+          type: 'article',
+          slug: 'editorial-lead',
+        });
+        editorial.props.pinned = [{ itemId: items[0].id }];
+      }
       if (slug === qualityCorpus.public.article.slug) {
         let image = 0;
         for (const block of blocks)
