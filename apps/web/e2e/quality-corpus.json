@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "fixtureVersion": "43a-v14",
+  "fixtureVersion": "43a-v15",
   "tenant": "probe",
   "themeProfiles": {
     "default": {
@@ -85,6 +85,22 @@
         "minImages": 1,
         "font": "Inter",
         "headings": [1]
+      }
+    },
+    "opening": {
+      "slug": "journalistic-opening",
+      "routeClass": "page",
+      "indexable": true,
+      "state": "published",
+      "locales": {
+        "nl": { "path": "/probe/journalistic-opening", "title": "Nieuws uit de stad" },
+        "en": { "path": "/probe/en/journalistic-opening", "title": "News from the city" }
+      },
+      "expected": {
+        "status": 200,
+        "minImages": 1,
+        "font": "Inter",
+        "headings": [1, 2]
       }
     },
     "demo-page": {

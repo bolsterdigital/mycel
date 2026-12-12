@@ -52,7 +52,14 @@
       <ul class="overview-items">
         {#each block.entries as entry, i (entry.id)}
           <li class="overview-item">
-            {#if block.layout === 'cards'}
+            {#if block.layout === 'opening' && i > 0}
+              <article class="overview-card recent-story">
+                <svelte:element this={headingTag(depth + 1)} class="overview-card-title">
+                  <a href={withBase(model.base, entry.href)}>{entry.title}</a>
+                </svelte:element>
+                {#if entry.restricted}<span class="overview-access">{copy.restricted}</span>{/if}
+              </article>
+            {:else if block.layout !== 'list'}
               {#snippet metadata()}
                 {#if entry.campaign}
                   {@const c = entry.campaign}
@@ -70,8 +77,12 @@
                 href={withBase(model.base, entry.href)}
                 base={model.base}
                 image={entry.image}
-                {sizes}
-                placeholder={model.placeholder}
+                sizes={entry.leadStory ? '(min-width: 62rem) 60vw, calc(100vw - 2rem)' : sizes}
+                placeholder={entry.leadStory ? undefined : model.placeholder}
+                leadStory={entry.leadStory && {
+                  ...entry.leadStory,
+                  creditWords: model.copy.credit,
+                }}
                 heading={headingTag(depth + 1)}
                 date={entry.date}
                 summary={entry.summary}

@@ -50,6 +50,8 @@
   } from './model.js';
   import Picture from './Picture.svelte';
   import CardPlaceholder from './CardPlaceholder.svelte';
+  import Credit from './Credit.svelte';
+  import type { BlockCopy } from './model.js';
   let {
     title,
     href,
@@ -67,6 +69,7 @@
     metadata,
     fragment,
     footer,
+    leadStory,
   }: {
     title: string;
     href: string;
@@ -84,13 +87,17 @@
     metadata?: Snippet;
     fragment?: readonly { text: string; match: boolean }[] | undefined;
     footer?: Snippet;
+    leadStory?: { section: string | null; creditWords: BlockCopy['credit'] } | undefined;
   } = $props();
 </script>
 
-<article class="campaign-card-inner overview-card">
+<article class="campaign-card-inner overview-card" class:lead-story={leadStory}>
   {#if image}
     <div class="campaign-card-image">
       <Picture {image} {base} {sizes} framed {eager} />
+      {#if leadStory && image.credit}
+        <Credit credit={image.credit} words={leadStory.creditWords} linked={false} />
+      {/if}
     </div>
   {:else if placeholder}
     <CardPlaceholder {placeholder} />
@@ -99,31 +106,37 @@
     <svelte:element this={heading} class="overview-card-title">
       <a {href}>{title}</a>
     </svelte:element>
-    <p class="overview-meta">
-      {#if metadata}
-        {@render metadata()}
-      {:else}
-        <time class="overview-date" datetime={date.iso}>{date.label}</time>
-      {/if}
-      {#if recording}
-        <!-- A Video/audio article (MY-304): the play mark is decoration, the word beside it says it. -->
-        <span class="overview-recording">
-          <svg class="overview-play" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-            <path d="M4 2.5v11l9-5.5z" />
-          </svg>
-          {recording.label}{#if recording.duration}{' · '}<time datetime={recording.duration.iso}
-              >{recording.duration.label}</time
-            >{/if}
-        </span>
-      {/if}
-      {#if place}<span class="overview-place">{place}</span>{/if}
-      {#if restrictedLabel}<span class="overview-access">{restrictedLabel}</span>{/if}
-    </p>
+    {#if !leadStory || leadStory.section || restrictedLabel}
+      <p class="overview-meta">
+        {#if leadStory}
+          {#if leadStory.section}<span>{leadStory.section}</span>{/if}
+        {:else if metadata}
+          {@render metadata()}
+        {:else}
+          <time class="overview-date" datetime={date.iso}>{date.label}</time>
+        {/if}
+        {#if recording}
+          <!-- A Video/audio article (MY-304): the play mark is decoration, the word beside it says it. -->
+          <span class="overview-recording">
+            <svg class="overview-play" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+              <path d="M4 2.5v11l9-5.5z" />
+            </svg>
+            {recording.label}{#if recording.duration}{' · '}<time datetime={recording.duration.iso}
+                >{recording.duration.label}</time
+              >{/if}
+          </span>
+        {/if}
+        {#if place}<span class="overview-place">{place}</span>{/if}
+        {#if restrictedLabel}<span class="overview-access">{restrictedLabel}</span>{/if}
+      </p>
+    {/if}
     {#if fragment?.length}<p class="overview-excerpt">
         {#each fragment as segment, i (i)}{#if segment.match}<mark>{segment.text}</mark
             >{:else}{segment.text}{/if}{/each}
       </p>
-    {:else if summary}<p class="overview-excerpt">{cardExcerpt(summary)}</p>{/if}
+    {:else if summary}<p class="overview-excerpt">
+        {leadStory ? summary : cardExcerpt(summary)}
+      </p>{/if}
     {@render footer?.()}
   </div>
 </article>

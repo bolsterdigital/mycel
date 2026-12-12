@@ -236,8 +236,7 @@ export function blocksFrom(
     const result = {
       ...block,
 
-      props:
-        block.type === 'image' ? imageAltFromForm(read.props, within(posted, prefix)) : read.props,
+      props: blockProps(block.type, read.props, within(posted, prefix)),
     } as Block;
     // Empty metadata must not make an untouched form look changed before core parses it.
     if (name) result.name = name;
@@ -247,12 +246,28 @@ export function blocksFrom(
   return { blocks: out, errors };
 }
 
+/** Fixed settings belong to the editor's layout choice. Keep every posted pin for validation. */
+function blockProps(type: BlockType, props: Record<string, unknown>, posted: Posted) {
+  if (type === 'image') return imageAltFromForm(props, posted);
+  if (type !== 'overview' || props.layout !== 'opening') return props;
+  return {
+    ...props,
+    source: 'article',
+    order: 'newest',
+    limit: '4',
+    sectionId: null,
+    dossierId: null,
+    tags: [],
+    filters: false,
+    archive: false,
+  };
+}
+
 /** The props of the pending block as typed, with errors under its full field names. */
 export function pendingProps(p: PendingBlock, posted: Posted) {
   const read = propsFromForm(BLOCK_DEFINITIONS[p.type].fields, within(posted, NEW_BLOCK));
   return {
-    props:
-      p.type === 'image' ? imageAltFromForm(read.props, within(posted, NEW_BLOCK)) : read.props,
+    props: blockProps(p.type, read.props, within(posted, NEW_BLOCK)),
     errors: read.errors.map((e) => ({ ...e, name: `${NEW_BLOCK}${e.name}` })),
   };
 }

@@ -46,6 +46,7 @@ import { isUiKey, type UiKey } from '../../../i18n/index.js';
 import type { MediaChoice } from '../../admin/media-choice.js';
 
 export interface Option {
+  type?: 'article' | 'page';
   id: string;
   label: string;
 }
@@ -103,10 +104,10 @@ export async function pickerOptions(
       const label = (i: Labelled) => itemLabel(i, locale);
       return withAssigned(
         [...new Set([...used.items, ...alsoItems])],
-        items.map((i) => ({ id: i.id, label: label(i) })),
+        items.map((i) => ({ id: i.id, label: label(i), type: i.type })),
         async (itemId) => {
           const got = await orNull(invoker.run(useCases.getItem, principal, { itemId }));
-          return got && { id: got.item.id, label: label(got.item) };
+          return got && { id: got.item.id, label: label(got.item), type: got.item.type };
         },
         (id) => ({ id, label: id })
       );
@@ -712,6 +713,9 @@ export interface FieldIssue {
 }
 
 const ISSUE_COPY: Record<string, UiKey> = {
+  'content.overview.opening-pin': 'admin.block.opening.one',
+  'content.overview.opening-article': 'admin.block.opening.article',
+  'content.overview.opening-settings': 'admin.block.opening.settings',
   'i18n.localized.empty': 'admin.block.issue.required',
   'content.image.alt-required': 'admin.block.issue.altRequired',
   'content.image.decorative-alt': 'admin.block.issue.decorativeAlt',

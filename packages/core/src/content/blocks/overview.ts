@@ -40,7 +40,7 @@ export const OVERVIEW_CAMPAIGN_KINDS = CampaignKind.options;
 /** Which events an agenda lists, decided when the page is read (`content/published/overview.ts`). */
 export const OVERVIEW_WHEN = ['upcoming', 'past'] as const;
 const VACANCY_STATES = ['open', 'closed'] as const;
-export const OVERVIEW_LAYOUTS = ['cards', 'list'] as const;
+export const OVERVIEW_LAYOUTS = ['cards', 'list', 'opening'] as const;
 export const OVERVIEW_ORDERS = ['newest', 'oldest'] as const;
 /** 1 to 24, as strings: a choice in the no-JS form. */
 export const OVERVIEW_LIMITS = Array.from({ length: 24 }, (_, i) => String(i + 1)) as [
@@ -98,6 +98,23 @@ export const OverviewProps = z
   .refine(
     (p) => p.source === 'selection' || p.pinned.length <= OVERVIEW_MAX_PINS,
     'content.overview.pin-limit'
+  )
+  .refine((p) => p.layout !== 'opening' || p.pinned.length === 1, {
+    message: 'content.overview.opening-pin',
+    path: ['pinned'],
+  })
+  .refine(
+    (p) =>
+      p.layout !== 'opening' ||
+      (p.source === 'article' &&
+        p.order === 'newest' &&
+        p.limit === '4' &&
+        p.sectionId === null &&
+        p.dossierId === null &&
+        p.tags.length === 0 &&
+        !p.filters &&
+        !p.archive),
+    { message: 'content.overview.opening-settings', path: ['layout'] }
   );
 export type OverviewProps = z.infer<typeof OverviewProps>;
 
@@ -161,6 +178,11 @@ export const overviewDefinition: BlockDefinition<typeof OverviewProps, 1> = {
     {
       name: 'overview-articles-list',
       props: { order: 'oldest', layout: 'list', width: 'content' },
+    },
+    {
+      name: 'overview-editorial-opening',
+      note: 'One lead story and three recent articles.',
+      props: { layout: 'opening', limit: '4', pinned: [{ itemId: EXAMPLE_IDS.item }] },
     },
     { name: 'overview-open-vacancies', props: { source: 'vacancy' } },
     {

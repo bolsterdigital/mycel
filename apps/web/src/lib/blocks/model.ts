@@ -434,7 +434,7 @@ export type RenderBlock = { id: string } & (
   | {
       type: 'overview';
       filters?: RenderOverviewFilters;
-      layout: 'cards' | 'list';
+      layout: BlockProps<'overview'>['layout'];
       width: Width;
       entries: {
         id: string;
@@ -452,6 +452,7 @@ export type RenderBlock = { id: string } & (
         vacancy?: string;
         /** Decorative: the title beside it names the item. */
         image: RenderImage | null;
+        leadStory?: { section: string | null };
         pinned: boolean;
         /** For members or a tier: the card names it, and its link leads to the teaser. */
         restricted: boolean;

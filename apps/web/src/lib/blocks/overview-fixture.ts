@@ -54,6 +54,14 @@ export function overviewFixture(props: BlockProps<'overview'>, locale: string): 
           },
         }
       : {}),
+    ...(n === 1 && props.layout === 'opening'
+      ? {
+          leadStory: {
+            section: locale === 'nl' ? 'Stad' : 'City',
+            alt: locale === 'nl' ? 'Een plein' : 'A square',
+          },
+        }
+      : {}),
     pinned,
     // The second is for members (an agenda leaves those out): the card names it.
     restricted:
@@ -63,5 +71,11 @@ export function overviewFixture(props: BlockProps<'overview'>, locale: string): 
       props.source !== 'campaign',
     campaign: campaign(n),
   });
+  if (props.layout === 'opening') {
+    return {
+      entries: [entry(1, true), entry(4, false), entry(3, false), entry(2, false)],
+      older: false,
+    };
+  }
   return { entries: [entry(1, props.pinned.length > 0), entry(2, false)], older: props.archive };
 }

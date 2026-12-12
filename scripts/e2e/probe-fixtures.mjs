@@ -314,3 +314,25 @@ export async function seedSectionArchive(invoker, admin, useCases, uow, articleS
     ],
   });
 }
+
+// Seed the referenced article first so the same opening example works in both locales.
+export function editorialOpeningFixtures(opening) {
+  return {
+    'editorial-lead': {
+      type: 'article',
+      title: { nl: 'Wat er verandert aan de kade', en: 'What is changing along the quay' },
+      lead: {
+        nl: 'De buurt maakt ruimte voor wandelaars.',
+        en: 'The neighbourhood makes room for walkers.',
+      },
+      heroAlt: { nl: 'Mensen op het Malieveld', en: 'People on the Malieveld' },
+      blocks: ['article-text'],
+    },
+    [opening.slug]: {
+      title: Object.fromEntries(
+        Object.entries(opening.locales).map(([locale, entry]) => [locale, entry.title])
+      ),
+      blocks: ['overview-editorial-opening'],
+    },
+  };
+}

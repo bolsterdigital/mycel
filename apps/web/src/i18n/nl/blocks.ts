@@ -222,6 +222,15 @@ export const blocks: Partial<Record<UiKey, string>> = {
   'admin.block.field.when': 'Welke evenementen',
   'admin.block.option.upcoming': 'Komend',
   'admin.block.option.past': 'Geweest',
+  'admin.block.option.opening': 'Hoofdverhaal en drie recente stukken',
+  'admin.block.opening.lead': 'Hoofdverhaal',
+  'admin.block.opening.hint':
+    'Kies één artikel. De drie laatst voor het eerst gepubliceerde artikelen vullen de andere plekken.',
+  'admin.block.opening.one':
+    'Kies één hoofdverhaal. Maak de andere selecties leeg voordat je opslaat.',
+  'admin.block.opening.article': 'Kies een artikel als hoofdverhaal.',
+  'admin.block.opening.settings':
+    'De redactionele opening toont eerst het hoofdverhaal en daarna de drie recentste artikelen.',
   'admin.block.option.cards': 'Kaarten',
   'admin.block.option.1': '1',
   'admin.block.option.5': '5',

@@ -66,6 +66,32 @@ describe('an overview in the render model', () => {
     expect(JSON.stringify(republished.resolved)).not.toBe(JSON.stringify(before.resolved));
   });
 
+  it('renders only the available stories and omits the lead image when it is missing', async () => {
+    const opening = block('opening', {
+      layout: 'opening',
+      limit: '4',
+      pinned: [{ itemId: entry(1).id }],
+    });
+    const lead = {
+      ...entry(1),
+      leadStory: { section: null, alt: null },
+      summary: 'De volledige intro.',
+    };
+    const { resolved } = await model(
+      () => ({ entries: [lead, entry(2)], older: false }),
+      [opening]
+    );
+    const html = render(Blocks, { props: { model: resolved } }).body;
+    expect(html).toContain('De volledige intro.');
+    expect([...html.matchAll(/href="([^"]+)"/g)].map((match) => match[1])).toEqual([
+      '/articles/bericht-1',
+      '/articles/bericht-2',
+    ]);
+    expect(html).not.toContain('<img');
+    const empty = await model(() => ({ entries: [], older: false }), [opening]);
+    expect(render(Blocks, { props: { model: empty.resolved } }).body).not.toContain('overview');
+  });
+
   it('links older and newer pages on the host path, only with an archive', async () => {
     const plain = block('b', { limit: '2' });
     const { resolved, pages } = await model(
