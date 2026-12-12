@@ -10,6 +10,7 @@
     Section,
     Table,
   } from '#lib/admin/ui/index.js';
+  import { formatWhen } from '#lib/admin/format.js';
   import { ui, refusalCopy } from '../../../../../i18n/index.js';
   import type { PageProps } from './$types';
   let { data, form }: PageProps = $props();
@@ -24,6 +25,7 @@
     ...(data.counts
       ? [{ key: 'count', label: t('admin.forms.recentSubmissions'), numeric: true }]
       : []),
+    { key: 'updatedAt', label: t('admin.forms.updatedAt') },
   ]);
 </script>
 
@@ -52,6 +54,16 @@
           {#if data.counts}<td class="numeric" data-label={t('admin.forms.recentSubmissions')}
               >{data.counts[index]}</td
             >{/if}
+          <td data-label={t('admin.forms.updatedAt')}>
+            {#if f.updatedAt}
+              {@const at = formatWhen(f.updatedAt, {
+                locale: data.locale,
+                zone: data.timeZone,
+                relative: data.dateFormat !== 'absolute',
+              })}
+              <time datetime={f.updatedAt} title={at.full}>{at.text}</time>
+            {:else}{t('admin.forms.dateUnknown')}{/if}
+          </td>
         </tr>
       {/each}
     {/snippet}

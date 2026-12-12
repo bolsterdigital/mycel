@@ -28,8 +28,15 @@ export function formRepository(trx: Trx, tenantId: string): FormRepository {
       return row ? parseFormDefinition(row.definition) : null;
     },
     async list() {
-      const rows = await trx.selectFrom('forms').select('definition').orderBy('id').execute();
-      return rows.map((row) => parseFormDefinition(row.definition));
+      const rows = await trx
+        .selectFrom('forms')
+        .select(['definition', 'updated_at'])
+        .orderBy('id')
+        .execute();
+      return rows.map((row) => ({
+        ...parseFormDefinition(row.definition),
+        updatedAt: row.updated_at,
+      }));
     },
     async save(base, value) {
       // Compare against the canonical legacy parse while the row is locked, not raw JSON order.
@@ -43,7 +50,7 @@ export function formRepository(trx: Trx, tenantId: string): FormRepository {
         return false;
       await trx
         .updateTable('forms')
-        .set({ definition: JSON.stringify(value) })
+        .set({ definition: JSON.stringify(value), updated_at: sql<Date>`statement_timestamp()` })
         .where('id', '=', base.id)
         .execute();
       return true;

@@ -160,6 +160,8 @@ export const giving = {
   'admin.forms.down': 'Move down',
   'admin.forms.definitionName': 'Form name',
   'admin.forms.settings': 'Settings',
+  'admin.forms.updatedAt': 'Last modified',
+  'admin.forms.dateUnknown': 'Unknown',
   'admin.forms.recentSubmissions': 'Submissions in the last 30 days',
   'admin.forms.editField': 'Edit',
   'admin.forms.duplicate': 'Duplicate',

@@ -6,6 +6,8 @@ import { defineUseCase } from '../registry.js';
 import { can } from '../principal.js';
 import { notFound, UseCaseError } from '../errors.js';
 import { exampleId } from '../util/ids.js';
+import { iso } from '../util/date.js';
+import { canonicalJson } from '../util/canonical-json.js';
 import { hashInput } from '../audit/model.js';
 import { FormDefinition, FormKind, JOINING_KINDS, parseFormDefinition } from './model.js';
 import { validMailPredicate } from './mail-model.js';
@@ -21,9 +23,16 @@ export const listForms = defineUseCase({
   requires: 'content:write',
   description: 'List the site form definitions for authoring; no recipient or submission data.',
   input: z.object({}).strict(),
-  output: z.object({ forms: z.array(FormDefinition) }),
+  output: z.object({
+    forms: z.array(FormDefinition.safeExtend({ updatedAt: z.iso.datetime().nullable() })),
+  }),
   examples: [{ input: {} }],
-  handler: async (ctx) => ({ forms: await ctx.forms.list() }),
+  handler: async (ctx) => ({
+    forms: (await ctx.forms.list()).map(({ updatedAt, ...form }) => ({
+      ...form,
+      updatedAt: iso(updatedAt),
+    })),
+  }),
 });
 export const getFormForAuthoring = defineUseCase({
   name: 'form.authoring.get',
@@ -240,6 +249,8 @@ export const updateForm = defineUseCase({
       )
     )
       throw new UseCaseError('invalid_input', 'invalid feed reference');
+    // A no-op on a locked definition must preserve its last real edit, including unknown dates.
+    if (canonicalJson(base) === canonicalJson(parsed)) return parsed;
     if (!(await ctx.forms.save(base, parsed)))
       throw new UseCaseError('conflict', 'form version changed');
     return parsed;

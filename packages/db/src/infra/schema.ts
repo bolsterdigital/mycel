@@ -209,6 +209,7 @@ export interface Database {
     tenant_id: string;
     definition: Json<unknown>;
     created_at: Generated<Date>;
+    updated_at: Generated<Date | null>;
   };
   form_submissions: {
     id: string;

@@ -126,6 +126,7 @@ export interface TenantStore {
   formFeeds: import('../../forms/feed/model.js').FormFeedState;
   formMail: import('../../forms/mail-model.js').FormMailState;
   formMailBudget: { month: string; used: number };
+  formUpdatedAt: Map<string, Date>;
   forms: Map<string, FormDefinition>;
   submissions: Map<string, Submission>;
   counters: Map<string, number>;
@@ -244,6 +245,7 @@ const emptyTenant = (): TenantStore => ({
   formFeeds: { version: 0, value: { feeds: [] }, actor: null },
   formMail: { version: 0, value: { templates: [], forms: [] } },
   formMailBudget: { month: '', used: 0 },
+  formUpdatedAt: new Map(),
   forms: new Map(),
   submissions: new Map(),
   counters: new Map(),
