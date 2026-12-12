@@ -6,6 +6,7 @@
 // `packages/core/src/campaigns/card.test.ts`.
 import { describe, expect, it } from 'vitest';
 import {
+  BLOCK_DEFINITIONS,
   anonymousPrincipal,
   buildRegistry,
   Invoker,
@@ -307,7 +308,7 @@ describe('the campaign text in a full card (ADR 038 rule 4)', () => {
   const cta: Block = {
     id: 'meer',
     type: 'cta',
-    version: 2,
+    version: BLOCK_DEFINITIONS.cta.version,
     props: {
       variant: 'band',
       title: { nl: 'Meer' },
