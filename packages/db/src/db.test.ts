@@ -359,6 +359,16 @@ describe.skipIf(skip)('postgres adapter', () => {
       principal = systemPrincipal(tenantA, 'test');
     await uow.run(principal, (ctx) => ctx.forms.insert(probeForm(id)));
     const { form, version } = await invoker.run(useCases.getForm, principal, { id });
+    const updatedAt = async () =>
+      (await invoker.run(useCases.listForms, principal, {})).forms.find((f) => f.id === id)!
+        .updatedAt;
+    expect(await updatedAt()).toEqual(expect.any(String));
+    // Simulate a pre-migration row. Reading and saving it unchanged cannot date it.
+    await withTenant(appDb, principal, (trx) =>
+      trx.updateTable('forms').set({ updated_at: null }).where('id', '=', id).execute()
+    );
+    await invoker.run(useCases.updateForm, principal, { baseVersion: version, value: form });
+    expect(await updatedAt()).toBeNull();
     const edit = (label: string) =>
       invoker.run(useCases.updateForm, principal, {
         baseVersion: version,
@@ -371,6 +381,7 @@ describe.skipIf(skip)('postgres adapter', () => {
       reason: { code: 'conflict' },
     });
     const saved = await invoker.run(useCases.getFormForAuthoring, principal, { id });
+    expect(await updatedAt()).toEqual(expect.any(String));
     expect(['First', 'Second']).toContain(saved.form.name?.en);
     expect(saved.form.name?.de).toBe('Kontakt');
     expect(saved.form.fields).toEqual(form.fields);

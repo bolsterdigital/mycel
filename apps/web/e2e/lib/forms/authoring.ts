@@ -25,16 +25,25 @@ export async function authorForm(page: Page, locale: string) {
   await expect(page).toHaveURL(/\/forms\/[a-f0-9-]+$/);
   await expect(page.locator('html')).toHaveAttribute('lang', locale);
   const formId = page.url().split('/').pop()!;
+  const lastEdit = async () =>
+    (await withInvoker((i) => i.run(useCases.listForms, principal, {}))).forms.find(
+      (f) => f.id === formId
+    )!.updatedAt!;
+  const created = await lastEdit();
   const settings = page.locator('#form-settings form').first();
   const version = settings.locator('[name="version"]');
   const before = await version.inputValue();
   await settings.locator('button').click();
   await expect(version).toHaveValue(before);
+  expect(await lastEdit()).toBe(created);
   await settings.locator('[name="name.nl"]').fill('Contact met ons');
   await settings.locator('[name="name.en"]').fill('Contact our team');
   await settings.locator('button').click();
   await expect(settings.locator('[name="name.en"]')).toHaveValue('Contact our team');
   await page.goto(`/admin/${slug}/forms`);
+  const edited = await lastEdit();
+  expect(Date.parse(edited)).toBeGreaterThan(Date.parse(created));
+  await expect(page.locator('#form-inventory time')).toHaveAttribute('datetime', edited);
   await expect(page.locator(`a[href="/admin/${slug}/forms/${formId}"]`)).toContainText(
     locale === 'nl' ? 'Contact met ons' : 'Contact our team'
   );
@@ -178,7 +187,7 @@ export async function authorForm(page: Page, locale: string) {
   await expect(page.locator('a[href$="/submissions"]')).toHaveCount(0);
   expect((await page.goto(formPath + '/submissions'))?.status()).toBe(403);
   await page.goto(`/admin/${slug}/forms`);
-  await expect(page.locator('#form-inventory th')).toHaveCount(3);
+  await expect(page.locator('#form-inventory th')).toHaveCount(4);
   await asOwner((db) => closeTenantWork(db, [tenant.id]));
   return formId;
 }
@@ -226,7 +235,7 @@ async function exerciseFieldRows(page: Page, locale: string) {
   await setTextSize(page, '200%');
   await layoutGate(page, 'form inventory at 320px / 200%', 'main');
   await expectNoAxeViolations(page);
-  await expect(page.locator('#form-inventory thead th')).toHaveCount(3);
+  await expect(page.locator('#form-inventory thead th')).toHaveCount(4);
   await expect(page.locator('#form-inventory td.numeric').last()).toHaveText('0');
   await page.locator('#form-inventory tbody a').last().click();
   await setTextSize(page, '100%');

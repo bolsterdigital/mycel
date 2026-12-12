@@ -10,21 +10,29 @@ import { parseFormDefinition } from '../../forms/model.js';
 import type { Clock } from '../../ports.js';
 import type { TenantStore } from './store.js';
 
-export function memoryForms(s: TenantStore): FormRepository {
+export function memoryForms(s: TenantStore, clock: Clock): FormRepository {
   return {
     lock: async (id) =>
       structuredClone(s.forms.has(id) ? parseFormDefinition(s.forms.get(id)) : null),
-    list: async () => structuredClone([...s.forms.values()].map(parseFormDefinition)),
+    list: async () =>
+      [...s.forms.values()].map((form) => ({
+        ...parseFormDefinition(form),
+        updatedAt: s.formUpdatedAt.get(form.id) ?? null,
+      })),
     async save(base, value) {
       const stored = s.forms.get(base.id);
       if (!stored || JSON.stringify(parseFormDefinition(stored)) !== JSON.stringify(base))
         return false;
+      s.formUpdatedAt.set(value.id, clock.now());
       s.forms.set(value.id, structuredClone(value));
       return true;
     },
     findById: async (id) =>
       structuredClone(s.forms.has(id) ? parseFormDefinition(s.forms.get(id)) : null),
-    insert: async (form) => void s.forms.set(form.id, parseFormDefinition(form)),
+    insert: async (form) => {
+      s.forms.set(form.id, parseFormDefinition(form));
+      s.formUpdatedAt.set(form.id, clock.now());
+    },
   };
 }
 
