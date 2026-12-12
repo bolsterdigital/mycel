@@ -475,3 +475,22 @@ describe('block name merging', () => {
     expect(adoptAddedBlocks(base, mine, theirs).blocks.at(-1)?.id).toBeUndefined();
   });
 });
+
+it('merges series additions and removals by locale and reports a shared edit at that locale', () => {
+  const base = {};
+  const nl = { series: { nl: 'Te voet' } };
+  const en = { series: { en: 'On foot' } };
+  expect(mergeDocuments(base, nl, en)).toEqual({
+    document: { series: { nl: 'Te voet', en: 'On foot' } },
+    conflicts: [],
+  });
+  expect(mergeDocuments(nl, base, { series: { nl: 'Te voet', en: 'On foot' } })).toEqual({
+    document: en,
+    conflicts: [],
+  });
+  const changed = { series: { nl: 'Te fiets' } };
+  const proposal = mergeDocuments(nl, base, changed);
+  expect(proposal.conflicts[0]?.path).toBe('series.nl');
+  expect(takeValue(proposal.document, changed, 'series.nl')).toEqual(changed);
+  expect(takeValue(changed, base, 'series.nl')).toEqual(base);
+});

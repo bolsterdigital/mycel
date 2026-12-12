@@ -276,7 +276,8 @@ const Dossiers = z
  * whose meta line and byline have no place in a panel, and a free composition of the header.
  */
 export const PAGE_HEADERS = ['standard', 'cover', 'split'] as const;
-export type DocumentHeader = (typeof PAGE_HEADERS)[number];
+export const DOCUMENT_HEADERS = [...PAGE_HEADERS, 'wide'] as const;
+export type DocumentHeader = (typeof DOCUMENT_HEADERS)[number];
 
 function documentSchemas<B extends typeof Block | typeof BlockInput>(block: B) {
   const base = {
@@ -348,6 +349,7 @@ function documentSchemas<B extends typeof Block | typeof BlockInput>(block: B) {
         .refine((a) => new Set(a).size === a.length, 'content.authors.duplicate')
         .default([]),
       sectionId: z.string().guid().nullable().default(null),
+      series: localized(z.string().trim().min(1).max(160)).optional(),
       tags: Tags.default([]),
       corrections: z.array(Correction).max(100).default([]),
       delivery: Delivery.prefault({}),
@@ -415,6 +417,7 @@ export function localizedFields(
     for (const f of blockLocalized(b)) fields.push({ ...f, path: ['blocks', i, ...f.path] });
   });
   if (doc.type === 'article') {
+    if (doc.series) fields.push({ path: ['series'], value: doc.series, required: false });
     doc.corrections.forEach((c, i) =>
       fields.push({ path: ['corrections', i, 'text'], value: c.text, required: true })
     );

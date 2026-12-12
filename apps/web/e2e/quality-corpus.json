@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "fixtureVersion": "43a-v15",
+  "fixtureVersion": "43a-v16",
   "tenant": "probe",
   "themeProfiles": {
     "default": {
@@ -59,6 +59,30 @@
         "headings": [1, 2],
         "lists": ["ul", "ol"],
         "quote": true
+      }
+    },
+    "wideArticle": {
+      "slug": "quality-wide-article",
+      "set": "demo",
+      "routeClass": "article",
+      "indexable": true,
+      "state": "published",
+      "locales": {
+        "nl": {
+          "path": "/probe/articles/quality-wide-article",
+          "title": "Te voet door de wijk"
+        },
+        "en": {
+          "path": "/probe/en/articles/quality-wide-article",
+          "title": "Walking the neighbourhood"
+        }
+      },
+      "expected": {
+        "status": 200,
+        "minWords": 2000,
+        "minImages": 5,
+        "font": "Inter",
+        "wideHeader": true
       }
     },
     "information": {

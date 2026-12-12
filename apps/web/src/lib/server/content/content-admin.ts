@@ -237,6 +237,7 @@ export function valuesOf(doc: ContentDocument): FormValues {
     v.eventOnlineUrl = doc.event?.onlineUrl ?? '';
   }
   if (doc.type === 'article') {
+    put('series', doc.series);
     v.articleProfile = doc.presentation?.profile ?? '';
     for (const profile of ARTICLE_PROFILES)
       for (const key of Object.keys(ARTICLE_OPTIONS) as (keyof typeof ARTICLE_OPTIONS)[])
@@ -482,8 +483,13 @@ export function documentFrom(
     shown === undefined ? locales : shown ? [shown] : []
   );
   // A form without the choice keeps it; the default is stored as absent, as on an older revision.
-  const { presentation: _presentation, ...article } = common as typeof common & {
+  const {
+    presentation: _presentation,
+    series: _series,
+    ...article
+  } = common as typeof common & {
     presentation?: { header?: 'standard' | 'cover' };
+    series?: Partial<Record<string, string>>;
   };
   const header = 'headerLayout' in v ? one(v, 'headerLayout') : doc.presentation?.header;
   const profile = 'articleProfile' in v ? one(v, 'articleProfile') : doc.presentation?.profile;
@@ -509,12 +515,16 @@ export function documentFrom(
   ) {
     presentation = header === 'cover' ? { header } : undefined;
   }
+  const series = locales.some((locale) => `series.${locale}` in v)
+    ? optional(pick('series', doc.series))
+    : optional(doc.series ?? {});
   const subject = pick('emailSubject', doc.delivery.email?.subject);
   return {
     ...article,
     delivery: deliveryFrom(doc, v, subject, common.title, shown),
     ...(presentation ? { presentation } : {}),
     type: 'article',
+    ...(series ? { series } : {}),
     authorIds: keepOrder(doc.authorIds, many(v, 'authorIds')),
     sectionId: one(v, 'sectionId') || null,
     tags: one(v, 'tags')

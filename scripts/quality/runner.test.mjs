@@ -65,13 +65,13 @@ test('PR set covers both public profiles; scheduled/manual expand locale, cache 
           )
         );
   assert.ok(matrix('schedule').include.some((c) => c.cache === 'warm'));
-  // The demo page and article are scheduled-only, fresh cache: never on a PR shard.
   const demo = matrix('schedule').include.filter((c) => c.scope === 'demo');
-  assert.equal(demo.length, 4);
+  assert.equal(demo.length, 8);
   assert.ok(demo.every((c) => c.cache === 'fresh'));
   const ids = (event) => expectedShards(contract, event).flatMap((s) => s.ids);
   assert.ok(!ids('pull_request').some((id) => id.startsWith('demo-')));
   assert.equal(ids('schedule').filter((id) => id.startsWith('demo-')).length, 8);
+  assert.equal(ids('schedule').filter((id) => id.startsWith('wideArticle-')).length, 4);
 });
 test('calibration keeps raw fail visible, deadline blocks fail/inconclusive/missing', () => {
   const dated = { deadline: '2026-11-09T00:00:00Z', earlyActivation: null };
@@ -413,8 +413,8 @@ test('consumer counts the versioned full matrix and retains all red observation 
   bad.batches[1].state = 'pass';
   bad.batches[1].reasons = [];
   const result = consumeRun(run, load);
-  assert.equal(result.expected, 144);
-  assert.equal(result.samples, 725);
+  assert.equal(result.expected, 148);
+  assert.equal(result.samples, 745);
   assert.equal(result.state, 'fail');
   assert.equal(result.conclusion, 'success');
   assert.equal(result.cells[0].batches.length, 2);
@@ -963,7 +963,7 @@ test('gate CLI retains full reports and fails for absent downloads instead of pa
   }
 });
 test('information, the section archive and opening cover both profiles and locales while historical v3 keeps its own coverage', () => {
-  assert.equal(contract.fixtureVersion, '43a-v15');
+  assert.equal(contract.fixtureVersion, '43a-v16');
   for (const locale of ['nl', 'en'])
     for (const profile of ['mobile', 'desktop']) {
       const shard = expectedShards(contract, 'local', {
@@ -991,7 +991,7 @@ test('information, the section archive and opening cover both profiles and local
     lock: source('package-lock.json'),
   });
   assert.equal(expectedShards(historical, 'workflow_dispatch').flatMap((s) => s.ids).length, 36);
-  assert.equal(expectedShards(contract, 'workflow_dispatch').flatMap((s) => s.ids).length, 144);
+  assert.equal(expectedShards(contract, 'workflow_dispatch').flatMap((s) => s.ids).length, 148);
   assert.notEqual(historical.fixtureHash, contract.fixtureHash);
   const run = retained('pull_request');
   for (const a of run.artifacts)

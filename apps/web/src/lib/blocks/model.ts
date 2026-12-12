@@ -164,6 +164,7 @@ export interface RenderIntro {
    */
   header: DocumentHeader;
   article?: {
+    series?: string;
     portraits: boolean;
     initial: boolean;
     readingTime: string | null;

@@ -9,6 +9,7 @@ import type { UiKey } from '../../i18n/index.js';
 const FIELD_LABELS: Record<string, string> = {
   title: 'admin.content.field.title',
   lead: 'admin.content.field.lead',
+  series: 'admin.content.field.series',
   'seo.title': 'admin.content.field.seoTitle',
   'seo.description': 'admin.content.field.seoDescription',
   'seo.imageId': 'admin.content.field.shareImage',
@@ -57,6 +58,7 @@ export const DOC_FIELDS: Record<string, UiKey> = {
   correctionDate: 'admin.content.edit.correctionDate',
   slug: 'admin.content.slug',
   heroAlt: 'admin.content.field.heroAlt',
+  series: 'admin.content.field.series',
   dossiers: 'admin.content.dossier.title',
 };
 

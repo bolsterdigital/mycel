@@ -14,6 +14,7 @@
 import {
   articleView,
   publishedAuthors,
+  publicSection,
   CampaignCardReason,
   anonymousPrincipal,
   effectiveImages,
@@ -22,15 +23,14 @@ import {
   type ContentDocument,
   type TenantInfo,
   type Principal,
-  UseCaseError,
-  pick,
   useCases,
 } from '@mycel/core';
+import { sectionPath } from '../../public/section-path.js';
 import { vacancyFacts } from '../../public/vacancy.js';
 import { renderEvent, renderMeta } from '../../blocks/resolve.js';
 import { PRIVATE_NO_STORE } from '../http/http-cache.js';
 import { runtime } from '../runtime.js';
-import { siteTenant, type Site } from '../site.js';
+import { sitePath, siteTenant, type Site } from '../site.js';
 import { ui } from '../../../i18n/index.js';
 
 /** The response headers of every preview route: never cached, never indexed. */
@@ -62,7 +62,7 @@ export async function introOf(
   doc: ContentDocument,
   locale: string,
   publishedAt: string | null,
-  siteName: string
+  site: Site
 ) {
   const header = {
     lead: doc.lead?.[locale] ?? null,
@@ -91,42 +91,35 @@ export async function introOf(
       ...header,
       header: doc.presentation?.header ?? ('standard' as const),
       action: action && label ? { label, target: action.target } : null,
-      ...(vacancy ? { vacancy: vacancyFacts(vacancy, siteName, locale) } : {}),
+      ...(vacancy ? { vacancy: vacancyFacts(vacancy, site.tenant.name, locale) } : {}),
       ...(event ? { event: renderEvent(event, locale) } : {}),
     };
   }
   const { invoker } = runtime();
-  const found = async <T>(read: () => Promise<T>): Promise<T | null> => {
-    try {
-      return await read();
-    } catch (e) {
-      if (e instanceof UseCaseError && e.code === 'not_found') return null;
-      throw e;
-    }
-  };
   const view = articleView(doc, locale);
-  const authors = await runtime().uow.run(reader, (ctx) =>
-    publishedAuthors(ctx, doc.authorIds, !!view?.portraits)
+  const [authors, section] = await runtime().uow.run(reader, (ctx) =>
+    Promise.all([
+      publishedAuthors(ctx, doc.authorIds, !!view?.portraits),
+      publicSection(ctx, doc, locale),
+    ])
   );
-  const section = doc.sectionId
-    ? await found(() =>
-        invoker.run(useCases.getSection, reader, { sectionId: doc.sectionId as string })
-      )
-    : null;
   const { timeZone } = (await invoker.run(useCases.getSiteGeneral, reader, {})).value;
+  const meta = renderMeta(
+    {
+      publishedAt: publishedAt ?? new Date().toISOString(),
+      authors: authors.map((a) => a.name),
+      section: section?.name ?? null,
+    },
+    locale,
+    timeZone
+  );
+  if (meta && section && view?.header === 'wide')
+    meta.sectionHref = sitePath(site, sectionPath(section.slug, locale, site.tenant.defaultLocale));
   return {
     ...header,
     header: view?.header ?? doc.presentation?.header ?? ('standard' as const),
     ...(view ? { view, authors } : {}),
-    meta: renderMeta(
-      {
-        publishedAt: publishedAt ?? new Date().toISOString(),
-        authors: authors.map((a) => a.name),
-        section: section ? (pick(section.title, locale, doc.defaultLocale) ?? section.slug) : null,
-      },
-      locale,
-      timeZone
-    ),
+    meta,
   };
 }
 
