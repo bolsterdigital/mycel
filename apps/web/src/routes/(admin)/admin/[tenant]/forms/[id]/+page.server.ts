@@ -1,6 +1,7 @@
 // One form's public definition and private actions are loaded through separate capabilities.
 // Every native post goes through registry authorization, fingerprint or settings version checks.
 import { randomUUID } from 'node:crypto';
+import { fail } from '@sveltejs/kit';
 import {
   anonymousPrincipal,
   can,
@@ -171,19 +172,28 @@ export const actions: Actions = {
       {
         ...copy,
         notFound: 'admin.forms.testMailMissing',
-        issues: { 'forms.mail.test.rate-limited': 'admin.forms.testMailLimited' },
       },
       async (p, data) => {
         const { values } = await sample(p, event.params.id, data);
         const locale = text(data, 'locale');
-        const testMail = await run().run(useCases.sendFormMailTest, p, {
-          formId: event.params.id,
-          actionId: text(data, 'mailAction'),
-          requestId: text(data, 'requestId'),
-          locale,
-          values,
-        });
-        return { testMail, sample: { locale, values } };
+        try {
+          const testMail = await run().run(useCases.sendFormMailTest, p, {
+            formId: event.params.id,
+            actionId: text(data, 'mailAction'),
+            requestId: text(data, 'requestId'),
+            locale,
+            values,
+          });
+          return { testMail, sample: { locale, values } };
+        } catch (error) {
+          if (
+            error instanceof UseCaseError &&
+            error.code === 'limit_exceeded' &&
+            error.issues[0]?.message === 'forms.mail.test.rate-limited'
+          )
+            return fail(429, { action: 'sendTest', error: 'admin.forms.testMailLimited' as const });
+          throw error;
+        }
       }
     ),
   preview: (event) =>

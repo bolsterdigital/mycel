@@ -141,13 +141,9 @@ export function failureOf(
   copy: ActionCopy
 ): { status: number; body: { action: string; error: UiKey; what?: UiKey } } {
   const status = statusOf[e.code];
-  const issue = copy.issues?.[e.issues[0]?.message ?? ''];
-  if (e.code === 'limit_exceeded')
-    return {
-      status,
-      body: issue ? { action, error: issue } : { action, ...limitFailure(e, action) },
-    };
+  if (e.code === 'limit_exceeded') return { status, body: { action, ...limitFailure(e, action) } };
   if (e.code === 'suspended') return { status, body: { action, error: 'admin.error.suspended' } };
+  const issue = copy.issues?.[e.issues[0]?.message ?? ''];
   const error: UiKey =
     e.code === 'conflict'
       ? (issue ?? copy.conflict)
