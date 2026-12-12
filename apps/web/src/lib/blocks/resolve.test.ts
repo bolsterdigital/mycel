@@ -235,7 +235,6 @@ describe('runtimeSource', () => {
             version: 2,
             props: {
               variant: 'band',
-              continueReading: false,
               title: { nl: 'Doe mee' },
               actions: [
                 { label: { nl: 'Live' }, target: { kind: 'item', itemId: live } },

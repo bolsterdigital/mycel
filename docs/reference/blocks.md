@@ -103,7 +103,7 @@ Version 2.
 | `title`           | Title                                             | localised text                                      | required |
 | `body`            | Body text                                         | localised multi-line text                           | optional |
 | `actions`         | Buttons                                           | 1–2 buttons: a localised label and an item or a URL | required |
-| `continueReading` | Offer “Continue reading” (enter one other button) | yes or no                                           | required |
+| `continueReading` | Offer “Continue reading” (enter one other button) | yes or no                                           | optional |
 | `width`           | Width                                             | one of `content`, `intermediate`, `wide`, `full`    | required |
 | `align`           | Alignment                                         | one of `start`, `center`, `end`                     | required |
 

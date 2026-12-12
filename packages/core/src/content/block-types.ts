@@ -442,7 +442,7 @@ export const BLOCK_DEFINITIONS = {
         title: localized(ShortText),
         body: localized(BodyText).optional(),
         actions: z.array(Action).min(1).max(2),
-        continueReading: z.boolean().default(false),
+        continueReading: z.boolean().optional(),
         width: z.enum(CTA_WIDTHS).default('content'),
         align: Align.default('start'),
       })
@@ -456,7 +456,7 @@ export const BLOCK_DEFINITIONS = {
       textField('title', { localized: true }),
       textField('body', { localized: true, multiline: true, optional: 'omit' }),
       { key: 'actions', kind: 'actions', min: 1, max: 2 },
-      { key: 'continueReading', kind: 'boolean' },
+      { key: 'continueReading', kind: 'boolean', optional: 'omit' },
       choice('width', CTA_WIDTHS),
       choice('align', ALIGNS),
     ],

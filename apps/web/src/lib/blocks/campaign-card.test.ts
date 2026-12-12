@@ -310,7 +310,6 @@ describe('the campaign text in a full card (ADR 038 rule 4)', () => {
     version: 2,
     props: {
       variant: 'band',
-      continueReading: false,
       title: { nl: 'Meer' },
       actions: [{ label: { nl: 'Lees' }, target: { kind: 'url', url: '/meer' } }],
       width: 'content',

@@ -35,6 +35,17 @@ describe('block forms', () => {
     expect(propsFromForm(e.fields, postedValues(values))).toEqual({ props: e.props, errors: [] });
   });
 
+  it('omits the continue link when an editor unchecks it', () => {
+    const cta = examples.find((e) => e.name === 'cta-continue-reading')!;
+    const values = formValues(cta.fields, cta.props, LOCALES);
+    const { ['p.continueReading']: checked, ...unchecked } = values;
+    expect(checked).toBe('on');
+    const { props, errors } = propsFromForm(cta.fields, postedValues(unchecked), cta.props);
+    expect(errors).toEqual([]);
+    expect(props).not.toHaveProperty('continueReading');
+    expect(props.actions).toEqual(cta.props.actions);
+  });
+
   it('marks an image alt refusal from publication as the same native field as a save', () => {
     const blocks = [{ id: 'image' }];
     const save = { name: 'b.image.p.alt.nl', copy: 'missing' };

@@ -194,7 +194,7 @@ describe('CTA v1 read conversion', () => {
 
 it('keeps the existing two-action CTA and requires one configured action when readers can continue', () => {
   const legacy = BLOCK_DEFINITIONS.cta.props.parse(BLOCK_DEFINITIONS.cta.examples[1]!.props);
-  expect(legacy.continueReading).toBe(false);
+  expect(legacy).not.toHaveProperty('continueReading');
   expect(legacy.actions).toHaveLength(2);
   const dismissible = BLOCK_DEFINITIONS.cta.props.safeParse({ ...legacy, continueReading: true });
   expect(dismissible.error?.issues).toMatchObject([

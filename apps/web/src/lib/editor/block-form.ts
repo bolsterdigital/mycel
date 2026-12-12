@@ -422,8 +422,11 @@ function reader(form: Posted, errors: FieldError[], ctx: ChartContext): Read {
           return undefined;
         return v;
       }
-      case 'boolean':
-        return form.get(name) === 'on';
+      case 'boolean': {
+        const checked = form.get(name) === 'on';
+        if (field.optional === 'omit' && !checked) return undefined;
+        return checked;
+      }
       case 'actions': {
         const before = Array.isArray(base) ? (base as Props[]) : [];
         const out: Props[] = [];
