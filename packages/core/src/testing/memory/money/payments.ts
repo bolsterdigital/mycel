@@ -16,10 +16,40 @@ import type {
   CheckoutRequest,
   PaymentProvider,
   PaymentRepository,
+  PaymentFilter,
   ProviderOutcome,
   ProviderPayment,
 } from '../../../money/ports.js';
 import type { TenantStore } from '../store.js';
+import { matchesSubscription } from './subscriptions.js';
+
+function paymentSelection(s: TenantStore, filter: PaymentFilter) {
+  return [...s.payments.values()]
+    .filter((payment) => {
+      const { status, supporterId, subscriptionId, from, until, givingKind, subscriptions } =
+        filter;
+      const sub = payment.subscriptionId ? s.subscriptions.get(payment.subscriptionId) : undefined;
+      const at = Date.parse(payment.createdAt);
+      const kind =
+        payment.kind === 'membership'
+          ? 'membership'
+          : sub?.interval === 'month'
+            ? 'monthly'
+            : sub?.interval === 'year'
+              ? 'yearly'
+              : 'oneoff';
+      return (
+        (!status || payment.status === status) &&
+        (!supporterId || payment.supporterId === supporterId) &&
+        (!subscriptionId || payment.subscriptionId === subscriptionId) &&
+        (!from || at >= Date.parse(from)) &&
+        (!until || at < Date.parse(until)) &&
+        (!givingKind || kind === givingKind) &&
+        (!subscriptions || (sub && matchesSubscription(sub, subscriptions)))
+      );
+    })
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.id.localeCompare(a.id));
+}
 
 /** The statuses whose entry moves money, as `movements` in 0072's adapter. */
 const MOVED = new Set(['paid', 'refunded', 'charged_back']);
@@ -41,18 +71,20 @@ export function memoryPayments(
     async save(payment) {
       if (rows.has(payment.id)) rows.set(payment.id, structuredClone(payment));
     },
-    list: async ({ status, supporterId, subscriptionId }, offset, limit) =>
-      structuredClone(
-        [...rows.values()]
-          .filter(
-            (p) =>
-              (!status || p.status === status) &&
-              (!supporterId || p.supporterId === supporterId) &&
-              (!subscriptionId || p.subscriptionId === subscriptionId)
-          )
-          .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))
-          .slice(offset, offset + limit)
-      ),
+    list: async (filter, offset, limit) =>
+      structuredClone(paymentSelection(s, filter).slice(offset, offset + limit)),
+    exportRows: async (filter, limit) =>
+      paymentSelection(s, filter)
+        .slice(0, limit)
+        .map((payment) => ({
+          payment: structuredClone(payment),
+          interval: payment.subscriptionId
+            ? (s.subscriptions.get(payment.subscriptionId)?.interval ?? null)
+            : null,
+          email: payment.supporterId
+            ? (s.projections.get(payment.supporterId)?.email ?? null)
+            : null,
+        })),
     async raised(campaignIds, currency) {
       const sums = new Map<string, { amount: number; gifts: number }>();
       for (const p of rows.values()) {

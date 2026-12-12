@@ -1,8 +1,28 @@
 // Subscriptions, mandates, charge attempts and their ledger in memory (0077), with the same order
 // and filters as the Postgres adapter; `adapter-rules` runs one scenario over both.
 
-import type { SubscriptionRepository } from '../../../money/ports.js';
+import type { Subscription, SubscriptionCause } from '../../../money/subscription-model.js';
+import type {
+  SubscriptionChange,
+  SubscriptionFilter,
+  SubscriptionRepository,
+} from '../../../money/ports.js';
 import type { TenantStore } from '../store.js';
+
+export function matchesSubscription(
+  r: Subscription,
+  { status, kind, supporterId, tierId, failed, endedSince }: SubscriptionFilter
+) {
+  return (
+    (!status || r.status === status) &&
+    (!kind || r.kind === kind) &&
+    (!supporterId || r.supporterId === supporterId) &&
+    (!tierId || r.tierId === tierId) &&
+    (!failed || (r.status === 'active' && r.failedAttempts > 0)) &&
+    (!endedSince ||
+      (r.status === 'ended' && r.endReason === 'dunning' && new Date(r.updatedAt) >= endedSince))
+  );
+}
 
 export function memorySubscriptions(s: TenantStore): SubscriptionRepository {
   const rows = s.subscriptions;
@@ -16,21 +36,10 @@ export function memorySubscriptions(s: TenantStore): SubscriptionRepository {
     async save(sub) {
       if (rows.has(sub.id)) rows.set(sub.id, structuredClone(sub));
     },
-    list: async ({ status, kind, supporterId, tierId, failed, endedSince }, offset, limit) =>
+    list: async (filter, offset, limit) =>
       structuredClone(
         [...rows.values()]
-          .filter(
-            (r) =>
-              (!status || r.status === status) &&
-              (!kind || r.kind === kind) &&
-              (!supporterId || r.supporterId === supporterId) &&
-              (!tierId || r.tierId === tierId) &&
-              (!failed || (r.status === 'active' && r.failedAttempts > 0)) &&
-              (!endedSince ||
-                (r.status === 'ended' &&
-                  r.endReason === 'dunning' &&
-                  new Date(r.updatedAt) >= endedSince))
-          )
+          .filter((r) => matchesSubscription(r, filter))
           .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))
           .slice(offset, offset + limit)
       ),
@@ -51,10 +60,43 @@ export function memorySubscriptions(s: TenantStore): SubscriptionRepository {
     async countFailed() {
       return [...rows.values()].filter((r) => r.status === 'active' && r.failedAttempts > 0).length;
     },
-    async countActive() {
-      const counts = { donation: 0, membership: 0 };
-      for (const r of rows.values()) if (r.status === 'active') counts[r.kind] += 1;
-      return counts;
+    async activeTotals() {
+      return [...rows.values()]
+        .filter((r) => r.status === 'active')
+        .map((r) => ({
+          kind: r.kind,
+          currency: r.currency,
+          interval: r.interval,
+          count: 1,
+          amount: r.cancelAtPeriodEnd ? 0 : r.amount,
+        }));
+    },
+    async changes(from, until) {
+      const scheduled = new Map<string, SubscriptionCause>();
+      const changes: SubscriptionChange[] = [];
+      for (const entry of s.subscriptionLedger) {
+        const { subscriptionId, step, cause, at } = entry;
+        if (step === 'cancel-at-period-end') scheduled.set(subscriptionId, cause);
+        const sub = rows.get(subscriptionId);
+        if (!sub || Date.parse(at) < from.getTime() || Date.parse(at) > until.getTime()) continue;
+        if (
+          step !== 'activated' &&
+          !(
+            (step === 'cancelled' || step === 'ended') &&
+            (entry.from === 'active' || entry.from === 'paused')
+          )
+        )
+          continue;
+        changes.push({
+          at,
+          kind: sub.kind,
+          step,
+          cause,
+          scheduledBy: step === 'cancelled' ? (scheduled.get(subscriptionId) ?? null) : null,
+          endReason: sub.endReason,
+        });
+      }
+      return changes;
     },
     async insertMandate(mandate) {
       s.mandates.set(mandate.id, structuredClone(mandate));

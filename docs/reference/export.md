@@ -51,6 +51,10 @@ Afterwards it reads the site back the way export does and compares every table w
 
 An archive from before API keys stopped travelling still imports: its `api_keys` file is checked against the manifest, not read into the database, and the report counts it.
 
+## Donation CSV
+
+The donations admin can export a filtered list of payments via `donation.export`. The command requires `donations:read` and `supporters:export` and records an audit row. See [the donation CSV contract](donations.md#export).
+
 ## Self-service export
 
 A site administrator (`tenant:admin`) asks for the same archive in the admin, at `/admin/<site>/export`, without the hoster (PR #40, ADR 015 rule 7). It works while the site is suspended; besides `supporter.erase` it is the only command that does (both are data-subject rights, ADR 015 rule 7 as amended).

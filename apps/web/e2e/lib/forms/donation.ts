@@ -8,7 +8,7 @@
 // `packages/core/src/money/donation-form.test.ts`; the fixtures are made here.
 
 import { expect, test, type Page } from '@playwright/test';
-import { systemPrincipal, useCases } from '@mycel/core';
+import { localDate, systemPrincipal, useCases } from '@mycel/core';
 import { expectNoAxeViolations } from '../axe';
 import { pastMinimumFillTime } from '../form';
 import { tenantId, withInvoker } from '../invoker';
@@ -16,6 +16,7 @@ import { NARROW, layoutGate, setTextSize } from '../layout';
 import { freshContext } from '../content-admin/fresh-context';
 import { ADMIN, forwarded, login } from '../login';
 import { isA11y } from '../project';
+import { donationReportLayout, downloadDonations } from './donation-reporting';
 
 /** A published page in Dutch with a fresh donation form on it; returns its slug. */
 async function donationPage(project: string): Promise<string> {
@@ -219,11 +220,20 @@ export async function exerciseDonation(page: Page, project: string): Promise<voi
   await page.goto('/admin/probe/donations?status=failed');
   await expect(row(failed)).toBeVisible();
   await expect(row(paid)).toHaveCount(0);
-  if (isA11y()) {
-    await expectNoAxeViolations(page, { label: 'donations list' });
-    await page.setViewportSize(NARROW);
-    await layoutGate(page, 'donations list at 320px', 'main');
-  }
+  const monthStart = localDate(new Date(), 'Europe/Amsterdam').slice(0, 7) + '-01';
+  await page.getByLabel('Vanaf').fill(monthStart);
+  await page.getByLabel('Soort', { exact: true }).selectOption('oneoff');
+  await page.getByRole('button', { name: 'Filteren' }).click();
+  await expect(page.getByLabel('Vanaf')).toHaveValue(monthStart);
+  await expect(row(failed)).toBeVisible();
+  const visible = await page
+    .locator('#donations tbody th a')
+    .evaluateAll((links) => links.map((link) => link.getAttribute('href')?.split('/').at(-1)));
+  expect(visible.length).toBeGreaterThan(0);
+  const exported = await downloadDonations(page);
+  expect(exported.map((cells) => cells[6])).toEqual(visible);
+  expect(exported.every((cells) => cells[3] === 'failed' && cells[4] === 'oneoff')).toBe(true);
+  if (isA11y()) await donationReportLayout(page, 'payments');
   await page.goto('/admin/probe/donations');
   await row(paid).getByRole('link', { name: paid }).click();
   await expect(page.getByRole('heading', { name: paid })).toBeVisible();

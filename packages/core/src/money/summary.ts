@@ -20,6 +20,7 @@ import { z } from 'zod';
 import { defineUseCase } from '../registry.js';
 import { DEFAULT_TIME_ZONE, IanaTimeZone, localDate, startOfLocalDay } from '../util/time-zone.js';
 import { Currency, type LedgerEntry } from './model.js';
+import type { SubscriptionChange } from './ports.js';
 import './ports.js';
 
 /** A ledger entry that moved money, as the summary needs it. */
@@ -57,6 +58,24 @@ const MonthTotals = z.object({
   gifts: Count,
 });
 
+const SubscriptionTotals = z.object({
+  started: Count,
+  stopped: z.object({ donor: Count, operator: Count, dunning: Count, other: Count }),
+});
+
+const MonthActivity = z.object({ donation: SubscriptionTotals, membership: SubscriptionTotals });
+
+function monthActivity(): z.infer<typeof MonthActivity> {
+  const totals = () => ({ started: 0, stopped: { donor: 0, operator: 0, dunning: 0, other: 0 } });
+  return { donation: totals(), membership: totals() };
+}
+
+function stopReason({ cause, scheduledBy, step, endReason }: SubscriptionChange) {
+  if (step === 'ended') return endReason === 'dunning' ? 'dunning' : 'other';
+  const actor = scheduledBy ?? cause;
+  return actor === 'donor' || actor === 'operator' ? actor : 'other';
+}
+
 export const DonationSummary = z.object({
   /** Where this month starts, the moment the summary ends, where last month starts, the zone. */
   from: z.string().datetime({ offset: true }),
@@ -69,6 +88,9 @@ export const DonationSummary = z.object({
   ),
   /** Subscriptions that run now, by kind. */
   running: z.object({ donations: Count, memberships: Count }),
+  activity: z.object({ month: MonthActivity, previousMonth: MonthActivity }),
+  /** Normalised monthly amount at current rates, rounded to minor units once per currency. */
+  expectedMonthly: z.array(z.object({ currency: Currency, amount: Amount.nonnegative() })),
 });
 export type DonationSummary = z.infer<typeof DonationSummary>;
 
@@ -77,7 +99,7 @@ export const getDonationSummary = defineUseCase({
   kind: 'query',
   requires: 'donations:read',
   description:
-    "What the site received: per currency, the money paid this calendar month and last month (refunds and chargebacks of that month taken off, by the moment they happened) and how many payments; and how many recurring gifts and memberships are active now. Numbers only, no donors. `timeZone` decides where a month starts (default Europe/Amsterdam); `until` ends this month's count at another moment than now.",
+    "What the site received: per currency, the money paid this calendar month and last month (refunds and chargebacks of that month taken off, by the moment they happened) and how many payments; subscription starts and stops in both months, active counts, and the expected monthly income from active gifts and memberships. Numbers only, no donors. `timeZone` decides where a month starts (default Europe/Amsterdam); `until` ends this month's count at another moment than now.",
   input: z
     .object({
       timeZone: IanaTimeZone.default(DEFAULT_TIME_ZONE),
@@ -106,7 +128,26 @@ export const getDonationSummary = defineUseCase({
         totals.returned += m.amount;
       }
     }
-    const running = await ctx.subscriptions.countActive();
+    const activity = { month: monthActivity(), previousMonth: monthActivity() };
+    for (const change of await ctx.subscriptions.changes(previousFrom, until)) {
+      const month =
+        Date.parse(change.at) >= from.getTime() ? activity.month : activity.previousMonth;
+      const totals = month[change.kind];
+      if (change.step === 'activated') totals.started += 1;
+      else totals.stopped[stopReason(change)] += 1;
+    }
+
+    const running = { donations: 0, memberships: 0 };
+    const twelfths = new Map<string, number>();
+    for (const row of await ctx.subscriptions.activeTotals()) {
+      if (row.kind === 'donation') running.donations += row.count;
+      else running.memberships += row.count;
+      if (row.amount)
+        twelfths.set(
+          row.currency,
+          (twelfths.get(row.currency) ?? 0) + row.amount * (row.interval === 'month' ? 12 : 1)
+        );
+    }
     return {
       from: from.toISOString(),
       until: until.toISOString(),
@@ -115,7 +156,11 @@ export const getDonationSummary = defineUseCase({
       currencies: [...rows]
         .sort(([a], [b]) => a.localeCompare(b))
         .map(([currency, row]) => ({ currency, ...row })),
-      running: { donations: running.donation, memberships: running.membership },
+      running,
+      activity,
+      expectedMonthly: [...twelfths]
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([currency, amount]) => ({ currency, amount: Math.round(amount / 12) })),
     };
   },
 });

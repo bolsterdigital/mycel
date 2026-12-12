@@ -168,3 +168,17 @@ A membership is a subscription of kind `membership` that buys a paid access tier
 | --------------------------------------- | -------------------------- | ---------------------------------------------------------------------- |
 | `donation.signin.request`               | `donations:write`, visitor | Mails a sign-in link to the address that paid a membership; `accepted` |
 | `donation.subscription.list` (`tierId`) | `donations:read`           | The memberships of one paid tier, as the tier's member list reads them |
+
+## Export
+
+`donation.export` downloads payment rows as CSV. It requires both `donations:read` and `supporters:export`. The command audits the filter hash, actor and exported row count. The admin submits a POST with the applied filters, and the command is also available through HTTP and MCP.
+
+The stable columns are `created_at,amount_minor,currency,status,kind,campaign_id,payment_id,subscription_id,provider_reference,email`. Creation time is an ISO timestamp, amounts are integer minor units, and kind is `oneoff`, `monthly`, `yearly` or `membership`. An erased or anonymous giver has an empty email cell. The command keeps spreadsheet formula prefixes as text.
+
+The payments list and export share the creation-date range, payment status and giving kind. The admin interprets dates in the site's time zone, including the last selected day. The recurring list exports payment rows for subscriptions matching its status, kind and collection filters. Files hold at most 50,000 rows, newest first. Narrow the date range or filters when `truncated` is true (also exposed as `X-Export-Truncated` on the admin download).
+
+## Figures
+
+`donation.summary.get` reports received and returned amounts, separate by currency, for this calendar month and the preceding one in the chosen time zone. The dashboard and recurring list also show paid starts and stops from the subscription ledger, separately for gifts and memberships. A start is the first paid activation. A stop is a terminal entry after activation. For cancellations at the end of a paid membership period, the original donor or administrator is credited when the stop takes effect. Exhausted retries have their own count.
+
+Expected monthly income is a current estimate from active gifts and memberships. A monthly amount counts in full and a yearly amount contributes one twelfth. Totals are rounded once per currency. Paused and terminal subscriptions and subscriptions scheduled to stop contribute nothing.

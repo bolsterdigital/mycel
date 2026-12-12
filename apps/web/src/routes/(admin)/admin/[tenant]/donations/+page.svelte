@@ -9,6 +9,7 @@
     Actions,
     Badge,
     Button,
+    Field,
     OverviewPage,
     Select,
     SubNav,
@@ -63,12 +64,48 @@
           ...data.filters.map((s) => ({ value: s, label: paymentStatus(t, s) })),
         ]}
       />
-      <Actions
-        ><Button>{t('admin.donations.filter')}</Button><Button variant="link" href={base}
-          >{t('admin.donations.clear')}</Button
-        ></Actions
-      >
-    </form>{/snippet}
+      <Select
+        id="donations-kind"
+        name="givingKind"
+        label={t('admin.giving.kind')}
+        locale={data.locale}
+        value={data.givingKind}
+        options={[
+          { value: '', label: t('admin.giving.kind.all') },
+          ...data.givingKinds.map((value) => ({
+            value,
+            label: t(`admin.donations.kind.${value}`),
+          })),
+        ]}
+      />
+      <Field
+        id="donations-from"
+        name="dateFrom"
+        type="date"
+        label={t('admin.forms.from')}
+        locale={data.locale}
+        value={data.dateFrom}
+      />
+      <Field
+        id="donations-until"
+        name="dateUntil"
+        type="date"
+        label={t('admin.forms.until')}
+        locale={data.locale}
+        value={data.dateUntil}
+      />
+      <Actions stack>
+        <Button>{t('admin.donations.filter')}</Button>
+        <Button variant="link" href={base}>{t('admin.donations.clear')}</Button>
+        {#if data.exportUrl}
+          <Button variant="secondary" form="donation-export">{t('admin.donations.export')}</Button>
+        {/if}
+      </Actions>
+    </form>
+    {#if data.exportUrl}
+      <form method="post" id="donation-export" action={data.exportUrl}></form>
+    {/if}
+  {/snippet}
   <Table
     id="donations"
     caption={t('admin.donations.title')}
