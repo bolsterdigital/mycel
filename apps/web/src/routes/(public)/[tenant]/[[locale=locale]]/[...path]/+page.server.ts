@@ -165,6 +165,10 @@ export const load: PageServerLoad = async ({
     corrections: view.corrections,
     dropCap: view.dropCap,
     readingProgress: view.item.type === 'article',
+    readingSupport:
+      view.item.type === 'article' &&
+      !view.restricted &&
+      view.model.blocks.some((block) => block.type === 'cta' && block.continueReading),
     head: view.head,
     structured: view.structured,
     // Only a successful GET of a published public item counts (analytics.ts).

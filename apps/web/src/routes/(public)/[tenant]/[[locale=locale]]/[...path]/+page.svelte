@@ -143,6 +143,7 @@
   {#if data.consent}<ConsentBanner consent={data.consent} />{/if}
   <main
     class="page"
+    data-reading-support={data.readingSupport ? '' : undefined}
     data-drop-cap={data.dropCap && !data.intro.article ? '' : undefined}
     data-measure-initial={data.dropCap && data.intro.article?.initial ? '' : undefined}
   >
@@ -172,6 +173,7 @@
         model={data.model}
         formState={form ?? null}
         eagerFirstImage={!data.intro.hero && !data.intro.recording?.poster}
+        readingSupport={data.readingSupport}
       />
     {/if}
     {#if data.corrections}<Corrections corrections={data.corrections} />{/if}
