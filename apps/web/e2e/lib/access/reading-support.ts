@@ -38,16 +38,14 @@ export async function exerciseReadingSupport(page: Page, locale: 'nl' | 'en') {
   const more = { nl: 'Kaart van de buurt', en: 'Map of the neighbourhood' }[locale];
   const privateLine = `Private interview transcript ${key}`;
   const variants = ['highlight', 'card'] as const;
+  const language = { defaultLocale: 'nl', locales: ['nl', 'en'] };
   const principal = systemPrincipal(await tenantId(), 'e2e');
 
   await withInvoker(async (invoker) => {
-    async function publish(
-      slug: string,
-      document: Omit<z.input<typeof ContentDocumentInput>, 'defaultLocale' | 'locales'>
-    ) {
+    async function publish(slug: string, document: z.input<typeof ContentDocumentInput>) {
       const { item, revision } = await invoker.run(useCases.createItem, principal, {
         slug,
-        document: { ...document, defaultLocale: 'nl', locales: ['nl', 'en'] },
+        document,
       });
       await invoker.run(useCases.publishItem, principal, {
         itemId: item.id,
@@ -57,6 +55,7 @@ export async function exerciseReadingSupport(page: Page, locale: 'nl' | 'en') {
       return item;
     }
     const subscription = await publish(signupPath.slice(1), {
+      ...language,
       type: 'page',
       title: signup,
       blocks: [],
@@ -70,6 +69,7 @@ export async function exerciseReadingSupport(page: Page, locale: 'nl' | 'en') {
     });
     for (const variant of variants)
       await publish(`support-${variant}-${key}`, {
+        ...language,
         type: 'article',
         title,
         blocks: [
@@ -98,6 +98,7 @@ export async function exerciseReadingSupport(page: Page, locale: 'nl' | 'en') {
       });
     const access: Access = { level: 'tier', tierIds: [tier.id], teaser: 'marker' };
     await publish(`subscriber-interview-${key}`, {
+      ...language,
       type: 'article',
       title,
       access,
