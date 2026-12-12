@@ -7,7 +7,13 @@
 // the footer, the ETag and the axe surface of every other public test.
 import { expect, type Page } from '@playwright/test';
 import { randomBytes } from 'node:crypto';
-import { systemPrincipal, useCases, type Invoker, type Principal } from '@mycel/core';
+import {
+  BLOCK_DEFINITIONS,
+  systemPrincipal,
+  useCases,
+  type Invoker,
+  type Principal,
+} from '@mycel/core';
 import { testTenant } from '@mycel/db/testing';
 import { expectNoAxeViolations } from '../axe';
 import { editorReady, reloadsEditor } from '../editor';
@@ -41,7 +47,7 @@ async function seed() {
       blocks: [
         {
           type: 'cta',
-          version: 2,
+          version: BLOCK_DEFINITIONS.cta.version,
           props: {
             variant: 'band',
             title: text('Doe mee', 'Join us'),

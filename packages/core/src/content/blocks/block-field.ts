@@ -33,7 +33,7 @@ export type BlockField = (
       optional?: 'null' | 'omit';
     }
   | { key: string; kind: 'choice'; options: readonly string[]; initial?: string; optional?: 'omit' }
-  | { key: string; kind: 'boolean' }
+  | { key: string; kind: 'boolean'; optional?: 'omit' }
   | { key: string; kind: 'date' }
   | { key: string; kind: 'actions'; min: number; max: number }
   | { key: string; kind: 'group'; optional?: 'omit' | 'null'; fields: readonly BlockField[] }

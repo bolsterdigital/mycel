@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ui } from '../../i18n/index.js';
   import { headingTag } from './headings.js';
   import type { RenderBlock, RenderModel } from './model.js';
   import Actions from './Actions.svelte';
@@ -14,6 +15,18 @@
     anchor?: string;
     depth: number;
   } = $props();
+
+  // A native fragment moves focus to the reading position. CSS dismisses the adjacent
+  // prompt without a script or a reader preference to persist.
+  const resume = $derived(block.continueReading ? `cta-resume-${block.id}` : null);
+  const actions = $derived(
+    resume
+      ? [
+          ...block.actions,
+          { href: `#${resume}`, label: ui(model.locale)('public.cta.continueReading') },
+        ]
+      : block.actions
+  );
 </script>
 
 <section
@@ -27,5 +40,8 @@
 >
   <svelte:element this={headingTag(depth + 1)}>{block.title}</svelte:element>
   {#if block.body}<p>{block.body}</p>{/if}
-  <Actions actions={block.actions} base={model.base} />
+  <Actions {actions} base={model.base} />
 </section>
+{#if resume}
+  <div id={resume} class="cta-resume" tabindex="-1"></div>
+{/if}

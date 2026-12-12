@@ -3,6 +3,7 @@
 import type { UiKey } from '../en.js';
 
 export const publicSite: Partial<Record<UiKey, string>> = {
+  'public.cta.continueReading': 'Doorgaan met lezen',
   'public.donation.recurring.month': 'Je geeft voortaan {amount} per maand.',
   'public.donation.recurring.year': 'Je geeft voortaan {amount} per jaar.',
   'public.people.articles': 'Artikelen',

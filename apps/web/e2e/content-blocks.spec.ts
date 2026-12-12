@@ -2,7 +2,13 @@
 // An operator builds a page from blocks: every block form, inserting and moving, and the block
 // cards of the edit screen.
 
-import { BLOCK_TYPES, UseCaseError, systemPrincipal, useCases } from '@mycel/core';
+import {
+  BLOCK_DEFINITIONS,
+  BLOCK_TYPES,
+  UseCaseError,
+  systemPrincipal,
+  useCases,
+} from '@mycel/core';
 import { conditionalProbeForm } from '@mycel/core/testing';
 import { type APIRequestContext, type Locator, type Page, expect } from '@playwright/test';
 import { test } from './lib/evidence/page';
@@ -94,6 +100,7 @@ test.describe('content-blocks', () => {
         }, value);
       } else await current.getByLabel(label, { exact: true }).first().fill(value);
     }
+    await (await block(page, 7)).getByRole('checkbox', { name: /Doorgaan met lezen/ }).check();
     const width = (await block(page, 12)).getByLabel('Breedte');
     const next = (await width.inputValue()) === 'wide' ? 'Volle breedte' : 'Breed';
     await width.selectOption({ label: next });
@@ -138,6 +145,9 @@ test.describe('content-blocks', () => {
     await page.reload();
     await editorReady(page);
     await expect((await block(page, 9)).getByLabel('Breedte')).toHaveValue('wide');
+    await expect(
+      (await block(page, 7)).getByRole('checkbox', { name: /Doorgaan met lezen/ })
+    ).toBeChecked();
 
     // The other locale, shown on its own (#66 PR 4), kept its values: the FAQ's questions, and
     // the rich text its item link, written as Markdown.
@@ -1574,7 +1584,7 @@ test.describe('content-blocks', () => {
           },
           {
             type: 'cta',
-            version: 2,
+            version: BLOCK_DEFINITIONS.cta.version,
             props: {
               variant: 'card',
               title: { nl: 'Doe mee' },

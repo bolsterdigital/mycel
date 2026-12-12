@@ -3,7 +3,7 @@
 // row of cards is written in place.
 
 import { randomUUID } from 'node:crypto';
-import { capabilitiesFor, systemPrincipal, useCases } from '@mycel/core';
+import { BLOCK_DEFINITIONS, capabilitiesFor, systemPrincipal, useCases } from '@mycel/core';
 import { principal } from '@mycel/core/testing';
 import { type APIRequestContext, type Page, expect } from '@playwright/test';
 import { test } from './lib/evidence/page';
@@ -644,7 +644,7 @@ test.describe('article-writing', () => {
         blocks: [
           {
             type: 'cta',
-            version: 2,
+            version: BLOCK_DEFINITIONS.cta.version,
             props: {
               title: { nl: 'Doe mee' },
               actions: [{ label: { nl: 'Lees' }, target: { kind: 'item', itemId } }],

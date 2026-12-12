@@ -722,6 +722,7 @@ const ISSUE_COPY: Record<string, UiKey> = {
   'content.image.alt-empty': 'admin.block.issue.required',
   'content.hero.image-required': 'admin.block.issue.heroImage',
   'content.link.unsafe': 'admin.block.issue.unsafeLink',
+  'content.cta.one-action-to-continue': 'admin.block.issue.continueReading',
   'content.link.one-target': 'admin.block.issue.unsafeLink',
   'content.social-conversation.post-url': 'admin.block.issue.socialPostUrl',
   'content.video.id-invalid': 'admin.block.issue.videoId',

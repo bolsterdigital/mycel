@@ -5,6 +5,7 @@
 // locale with a public published revision, in the route grammar of #8c2.
 import { describe, expect, it } from 'vitest';
 import {
+  BLOCK_DEFINITIONS,
   EXAMPLE_PNG,
   Invoker,
   anonymousPrincipal,
@@ -232,7 +233,7 @@ describe('runtimeSource', () => {
           {
             id: 'cta',
             type: 'cta',
-            version: 2,
+            version: BLOCK_DEFINITIONS.cta.version,
             props: {
               variant: 'band',
               title: { nl: 'Doe mee' },
