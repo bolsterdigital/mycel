@@ -82,6 +82,7 @@ function featureOff(e: UseCaseError, action: string): { error: UiKey; what?: UiK
 
 function limitFailure(e: UseCaseError, action: string): { error: UiKey; what?: UiKey } {
   const key = e.issues[0]?.message ?? '';
+  if (key === 'forms.mail.test.rate-limited') return { error: 'admin.forms.testMailLimited' };
   return key === 'entitlements.feature-off'
     ? featureOff(e, action)
     : { error: 'admin.limit.reached', what: LIMIT_WHAT[key] ?? 'admin.limit.what.other' };
