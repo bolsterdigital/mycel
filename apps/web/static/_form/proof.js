@@ -6,8 +6,8 @@
 // Nothing visible, nothing to operate, so no new accessibility surface. A submit before the
 // solution is ready waits at most two seconds and then posts anyway; the submit button is never
 // disabled. Start the search when the visitor enters the form or submits it, so reading a
-// campaign never hashes an unused challenge. The search runs in batches whose digests run concurrently, with a yield to the event
-// loop between batches, so typing stays smooth.
+// campaign never hashes an unused challenge. Digests run concurrently within each batch. Yielding between
+// batches keeps the form responsive.
 //
 // A plain file in `static/`, served from the site's own origin, so `script-src 'self'` covers it
 // without a nonce or a new CSP exception. Rejected: a Vite-built client entry, which with

@@ -97,3 +97,30 @@ test('workflow selects its routes and gives every retained shard a unique expect
     );
   }
 });
+
+test('PR set covers both public profiles; scheduled/manual expand locale, cache and admin', () => {
+  const pr = matrix('pull_request').include;
+  assert.ok(
+    pr.every((cell) => cell.scope === 'default' && cell.locale === 'nl' && cell.cache === 'fresh')
+  );
+  assert.deepEqual(new Set(pr.map((cell) => cell.profile)), new Set(['mobile', 'desktop']));
+  assert.deepEqual(matrix('schedule'), matrix('workflow_dispatch'));
+  // The merge queue measures what the PR measured, never less and never the full set.
+  assert.deepEqual(matrix('merge_group'), matrix('pull_request'));
+  for (const scope of ['default', 'admin', 'demo'])
+    for (const locale of ['nl', 'en'])
+      for (const profile of ['mobile', 'desktop'])
+        assert.ok(
+          matrix('schedule').include.some(
+            (c) => c.scope === scope && c.locale === locale && c.profile === profile
+          )
+        );
+  assert.ok(matrix('schedule').include.some((c) => c.cache === 'warm'));
+  const demo = matrix('schedule').include.filter((c) => c.scope === 'demo');
+  assert.equal(demo.length, 8);
+  assert.ok(demo.every((c) => c.cache === 'fresh'));
+  const ids = (event) => expectedShards(contract(), event).flatMap((s) => s.ids);
+  assert.ok(!ids('pull_request').some((id) => id.startsWith('demo-')));
+  assert.equal(ids('schedule').filter((id) => id.startsWith('demo-')).length, 8);
+  assert.equal(ids('schedule').filter((id) => id.startsWith('wideArticle-')).length, 4);
+});
