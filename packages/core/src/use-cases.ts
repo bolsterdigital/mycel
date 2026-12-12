@@ -65,6 +65,7 @@ import {
   updateSubscription,
   requestSubscriptionLink,
 } from './money/subscriptions.js';
+import { requestRefund } from './money/refunds.js';
 import { getDonationSummary } from './money/summary.js';
 import { getOwnGifts, requestOwnGiftsLink, updateOwnGift } from './money/self-service.js';
 import { requestMemberSignin } from './money/member-signin.js';
@@ -350,6 +351,7 @@ export const useCases = {
   getDonation,
   listDonations,
   getDonationSummary,
+  requestRefund,
   getSubscription,
   listSubscriptions,
   cancelSubscription,

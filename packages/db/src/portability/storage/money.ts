@@ -48,6 +48,12 @@ export const MONEY_STORAGE = {
     ],
     retention: BOOKS,
   },
+  refund_attempts: {
+    category: 'supporters',
+    owner: 'tenant',
+    copies: [ACTOR],
+    retention: BOOKS,
+  },
   ledger_entries: {
     category: 'supporters',
     owner: 'tenant',

@@ -35,6 +35,7 @@ import { memoryErasures } from './erasures/repository.js';
 import { memoryPersonErasures } from './erasures/people.js';
 import { memoryCampaigns } from './campaigns.js';
 import { memoryPayments } from './money/payments.js';
+import { memoryRefunds } from './money/refunds.js';
 import { memorySubscriptions } from './money/subscriptions.js';
 import type { PaymentProvider } from '../../money/ports.js';
 import {
@@ -139,6 +140,7 @@ export class MemoryUnitOfWork implements UnitOfWork {
     const { store, clock, ids } = this;
     const tenantId = principal.tenantId;
     const s = store.for(tenantId);
+    const paymentLock = tenantLock(store.paymentLocks, tenantId);
     const bulkLock = tenantLock(store.bulkLocks, tenantId);
     const memberLock = tenantLock(store.memberLocks, tenantId);
     const mediaLock = tenantLock(store.mediaLocks, tenantId);
@@ -162,7 +164,8 @@ export class MemoryUnitOfWork implements UnitOfWork {
         },
         content: memoryContent(s),
         campaigns: memoryCampaigns(s),
-        payments: memoryPayments(s),
+        payments: memoryPayments(s, paymentLock.lock),
+        refunds: memoryRefunds(s),
         subscriptions: memorySubscriptions(s),
         paymentProvider: this.paymentProvider,
         bulkPlans: memoryBulkPlans(s, bulkLock.lock),
@@ -242,6 +245,7 @@ export class MemoryUnitOfWork implements UnitOfWork {
         exports: memoryExports(s.exports),
       });
     } finally {
+      paymentLock.release();
       bulkLock.release();
       memberLock.release();
       mediaLock.release();

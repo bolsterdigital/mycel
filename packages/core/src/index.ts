@@ -13,6 +13,8 @@ export * from './campaigns/compose.js';
 export * from './campaigns/card.js';
 export * from './money/model.js';
 export * from './money/ports.js';
+export { dispatchRefund } from './money/refunds.js';
+export { OPEN_REFUND_STATUSES, RefundAttempt, type RefundRefusal } from './money/refund-model.js';
 export * from './money/service.js';
 export * from './money/subscription-model.js';
 export * from './money/subscriptions.js';

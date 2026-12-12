@@ -16,6 +16,7 @@ export const SupporterEventType = z.enum([
   'donation.started',
   'donation.payment.succeeded',
   'donation.payment.failed',
+  'donation.payment.refunded',
   // A monthly or yearly gift began, was stopped by a person, or ended otherwise (MY-254).
   'donation.subscription.started',
   'donation.subscription.cancelled',

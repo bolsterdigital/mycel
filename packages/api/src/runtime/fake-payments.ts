@@ -23,6 +23,9 @@ import type {
   ChargeRefusal,
   ChargeRequest,
   FindChargeRequest,
+  FindRefundRequest,
+  RefundRequest,
+  ProviderRefund,
   CheckoutRequest,
   PaymentProvider,
   ProviderOutcome,
@@ -37,6 +40,7 @@ export interface FakePayment {
   description: string;
   returnUrl: string;
   outcome: ProviderOutcome;
+  refundKey?: string;
   /** A subscription's first payment: paid, it leaves a mandate. */
   first?: boolean;
   /** Charges of that mandate fail (`+fail` in the donor's address). */
@@ -150,6 +154,24 @@ export class DirectoryPaymentProvider implements PaymentProvider {
     this.#write(payment);
     this.#writeFile(this.#chargePath(request.key), { ref: payment.ref });
     return this.#answer(payment);
+  }
+
+  async refund(request: RefundRequest): Promise<ProviderRefund> {
+    const payment = this.read(request.paymentRef);
+    if (payment?.refundKey === request.key)
+      return { status: 'refunded', amount: payment.amount, currency: payment.currency };
+    if (payment?.outcome !== 'paid') return { status: 'refused', reason: 'payment-ineligible' };
+    if (payment.amount !== request.amount || payment.currency !== request.currency)
+      return { status: 'refused', reason: 'provider-refused' };
+    this.#write({ ...payment, outcome: 'refunded', refundKey: request.key });
+    return { status: 'refunded', amount: payment.amount, currency: payment.currency };
+  }
+
+  async findRefund({ key, paymentRef }: FindRefundRequest): Promise<ProviderRefund | null> {
+    const payment = this.read(paymentRef);
+    return payment?.refundKey === key
+      ? { status: 'refunded', amount: payment.amount, currency: payment.currency }
+      : null;
   }
 
   async findCharge({ key }: FindChargeRequest): Promise<ProviderPayment | null> {

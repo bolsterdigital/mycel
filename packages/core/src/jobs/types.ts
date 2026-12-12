@@ -22,6 +22,8 @@ export const JobPayloads = {
   'hostnames.reverify': z.object({ hostname: z.string().min(1) }).strict(),
   /** Platform job: monthly `events` partitions up to three months ahead (ADR 003). */
   'events.partitions': z.object({}).strict(),
+  /** Tenant job: send a committed refund intent once (ADR 005). */
+  'donations.refund': z.object({ paymentId: z.string().guid(), key: z.string().guid() }).strict(),
   /**
    * Platform job: per tenant, ask the payment provider after every payment left open longer than
    * a quarter of an hour (ADR 005 rule 4, `dueDonations`); hourly, beside the webhook and the

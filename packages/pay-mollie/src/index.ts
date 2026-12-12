@@ -28,9 +28,13 @@ import type {
   ChargeRequest,
   CheckoutRequest,
   FindChargeRequest,
+  FindRefundRequest,
   PaymentProvider,
   ProviderMandate,
   ProviderPayment,
+  ProviderRefund,
+  RefundRequest,
+  RefundRefusal,
 } from '@mycel/core';
 import { z } from 'zod';
 
@@ -63,6 +67,43 @@ const MolliePayment = z.object({
     .optional(),
 });
 type MolliePayment = z.infer<typeof MolliePayment>;
+
+const REFUND_ID = /^re_[A-Za-z0-9]+$/;
+const MollieRefund = z.object({
+  resource: z.literal('refund'),
+  id: z.string().regex(REFUND_ID),
+  paymentId: z.string().regex(PAYMENT_ID),
+  status: z.enum(['queued', 'pending', 'processing', 'refunded', 'failed', 'canceled']),
+  amount: Money,
+  metadata: z.unknown().optional(),
+});
+type MollieRefund = z.infer<typeof MollieRefund>;
+
+function refundOf(refund: MollieRefund): ProviderRefund {
+  if (refund.status === 'failed') return { status: 'refused', reason: 'provider-failed' };
+  if (refund.status === 'canceled') return { status: 'refused', reason: 'provider-canceled' };
+  return {
+    status: refund.status === 'refunded' ? 'refunded' : 'pending',
+    amount: cents(refund.amount),
+    currency: refund.amount.currency,
+  };
+}
+
+function refundKeyOf(refund: MollieRefund): unknown {
+  const meta = refund.metadata;
+  return meta && typeof meta === 'object' && 'mycel_refund' in meta ? meta.mycel_refund : null;
+}
+
+function refusalOf(detail: string): RefundRefusal {
+  if (/already.*refund|duplicate.*refund|previous.*refund|maximum refundable/i.test(detail))
+    return 'already-refunded';
+  if (
+    /too old|refund.*expired|refund.*(?:time limit|period)|(?:outside|past).*window/i.test(detail)
+  )
+    return 'too-old';
+  if (/insufficient|not enough.*balance/i.test(detail)) return 'insufficient-balance';
+  return 'provider-refused';
+}
 
 const MollieCustomer = z.object({
   resource: z.literal('customer'),
@@ -156,8 +197,8 @@ const cents = (money: { value: string } | undefined): number =>
 /**
  * Where a Mollie payment stands, in the state machine's words. A refund or chargeback is not a
  * status at Mollie but an amount on a paid payment: a chargeback of any amount is `charged_back`,
- * a refund of the whole amount `refunded`, a partial refund leaves it `paid` (a refund ledger
- * comes with `money:refund`). `pending` and `authorized` are a payment on its way: still `open`.
+ * a refund of the whole amount `refunded`, a partial refund leaves it `paid`). The API adapter also checks
+ * the individual refunds are final before applying the aggregate. `pending` and `authorized` are a payment on its way: still `open`.
  */
 export function outcomeOf(payment: MolliePayment): ProviderPayment {
   const checkoutUrl = payment._links?.checkout?.href ?? null;
@@ -316,7 +357,71 @@ export class MolliePaymentProvider implements PaymentProvider {
     if (response.status === 404 || response.status === 410) return null;
     if (response.status !== 200)
       throw new MollieError('Mollie refused the lookup', response.status);
-    return this.#report(await this.#read(response, MolliePayment));
+    const payment = await this.#read(response, MolliePayment);
+    const report = await this.#report(payment);
+    if (report.outcome !== 'refunded') return report;
+    let refunded = 0;
+    for await (const refund of this.#refunds(payment.id)) {
+      if (refund.status === 'refunded' && refund.amount.currency === payment.amount.currency)
+        refunded += cents(refund.amount);
+      if (refunded >= cents(payment.amount)) return report;
+    }
+    return { ...report, outcome: 'paid', raw: 'paid' };
+  }
+
+  async refund(request: RefundRequest): Promise<ProviderRefund> {
+    const response = await this.#post(this.#refundPath(request.paymentRef), request.key, {
+      amount: { currency: request.currency, value: mollieAmount(request.amount) },
+      metadata: { mycel_refund: request.key },
+    });
+    if (response.status === 200 || response.status === 201) {
+      const refund = await this.#read(response, MollieRefund);
+      if (refund.paymentId !== request.paymentRef || refundKeyOf(refund) !== request.key)
+        throw new MollieError('Mollie answered for a different refund');
+      return refundOf(refund);
+    }
+    // A standard 400/422 means validation refused this POST. Auth, locks, timeouts, rate
+    // limits and server failures leave an uncertain outcome. Mollie's text never leaves here.
+    if (response.status === 400 || response.status === 422) {
+      const { detail } = await this.#read(response, z.object({ detail: z.string() }));
+      return { status: 'refused', reason: refusalOf(detail) };
+    }
+    throw new MollieError('Mollie did not confirm the refund request', response.status);
+  }
+
+  async findRefund(request: FindRefundRequest): Promise<ProviderRefund | null> {
+    for await (const refund of this.#refunds(request.paymentRef)) {
+      if (refundKeyOf(refund) === request.key) return refundOf(refund);
+    }
+    return null;
+  }
+
+  #refundPath(paymentRef: string): string {
+    if (!PAYMENT_ID.test(paymentRef)) throw new MollieError('the payment is not a Mollie payment');
+    return `/v2/payments/${paymentRef}/refunds`;
+  }
+
+  async *#refunds(paymentRef: string): AsyncGenerator<MollieRefund> {
+    const path = this.#refundPath(paymentRef);
+    let from: string | null = null;
+    for (let page = 0; page < MAX_PAGES; page++) {
+      const query = new URLSearchParams({ limit: String(PAGE_SIZE) });
+      if (from) query.set('from', from);
+      const response = await this.#call(`${path}?${query}`, { method: 'GET' });
+      if (response.status !== 200)
+        throw new MollieError('Mollie refused the refund lookup', response.status);
+      const list = await this.#read(response, MollieList('refunds', MollieRefund));
+      for (const refund of list._embedded.refunds as MollieRefund[]) {
+        if (refund.paymentId !== paymentRef)
+          throw new MollieError('Mollie listed a refund for a different payment');
+        yield refund;
+      }
+      const next = list._links?.next?.href;
+      if (!next) return;
+      from = new URL(next).searchParams.get('from');
+      if (!from || !REFUND_ID.test(from)) throw new MollieError('Mollie named no next refund page');
+    }
+    throw new MollieError('the payment has more refunds than one lookup reads');
   }
 
   /**

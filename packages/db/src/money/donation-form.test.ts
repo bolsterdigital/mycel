@@ -13,6 +13,7 @@ import {
   Invoker,
   buildRegistry,
   dueDonations,
+  dispatchRefund,
   systemPrincipal,
   useCases,
   type UnitOfWork,
@@ -25,6 +26,7 @@ import {
   FakeSigner,
   MemoryUnitOfWork,
   memoryPlatform,
+  principal,
   runSuffix,
 } from '@mycel/core/testing';
 import { applyErasures, createDb, createUnitOfWork, migrate, uuidv7 } from '../index.js';
@@ -160,6 +162,58 @@ describe.skipIf(skip)('donation form, postgres', () => {
   it('opens the payment from the submission and makes the donor a supporter when it settles', async () => {
     const erase = (t: string) => applyErasures(operatorDb, t);
     expect(await observe(uow, provider, clock, await tenant(), erase)).toEqual(expected);
+  });
+
+  it('serialises refund requests and keeps their attribution after donor erasure', async () => {
+    const tenantId = await tenant();
+    const admin = principal({ tenantId, capabilities: ['tenant:admin'] });
+    const worker = systemPrincipal(tenantId, 'jobs:donations.refund');
+    const invoker = new Invoker(buildRegistry(), uow);
+    const form = await invoker.run(useCases.createForm, admin, { kind: 'donation' });
+    const checkout = await invoker.run(useCases.submitForm, admin, {
+      formId: form.id,
+      values: { email: 'refund-db@example.org', amount: '25' },
+      locale: 'nl',
+      returnUrl: RETURN,
+    });
+    if (checkout.status !== 'accepted' || !checkout.token) throw new Error('not accepted');
+    const {
+      donations: [payment],
+    } = await invoker.run(useCases.listDonations, admin, {});
+    provider.settle(payment!.providerRef, 'paid');
+    await invoker.run(useCases.checkDonation, admin, { token: checkout.token });
+    const paymentId = payment!.id;
+    const input = { paymentId };
+    const requests = await Promise.allSettled([
+      invoker.run(useCases.requestRefund, admin, input),
+      invoker.run(useCases.requestRefund, admin, input),
+    ]);
+    const result = requests.find((entry) => entry.status === 'fulfilled')!.value;
+    expect(requests.find((entry) => entry.status === 'rejected')?.reason).toMatchObject({
+      code: 'conflict',
+    });
+    const foreign = systemPrincipal(await tenant(), 'other-tenant');
+    expect(await uow.run(foreign, (ctx) => ctx.refunds.latest(paymentId))).toBeNull();
+    await Promise.all([
+      dispatchRefund(uow, worker, { ...input, key: result.refund.key }),
+      dispatchRefund(uow, worker, { ...input, key: result.refund.key }),
+    ]);
+    expect(provider.refunds.filter((entry) => entry.key === result.refund.key)).toHaveLength(1);
+    const supporter = await invoker.run(useCases.getSupporter, admin, {
+      email: 'refund-db@example.org',
+    });
+    await uow.run(admin, (ctx) => ctx.erasures.register(supporter.id, supporter.email));
+    await applyErasures(operatorDb, tenantId);
+    await invoker.run(useCases.checkDonation, worker, { ...input, cause: 'reconcile' });
+    const detail = await invoker.run(useCases.getDonation, admin, input);
+    expect(detail).toMatchObject({
+      donation: { status: 'refunded', supporterId: null, submissionId: null },
+      refund: { status: 'done', actor: admin.actor },
+      supporter: null,
+    });
+    expect(detail.ledger.filter((entry) => entry.to === 'refunded')).toMatchObject([
+      { actor: admin.actor },
+    ]);
   });
 
   it('leaves no submission behind when the provider does not open a checkout', async () => {

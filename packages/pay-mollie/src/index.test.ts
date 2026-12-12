@@ -141,6 +141,71 @@ describe('MolliePaymentProvider.createCheckout', () => {
   });
 });
 
+const REFUND_PATH = '/v2/payments/tr_7UhSN1zuXS/refunds';
+const refund = { key: PAYMENT, paymentRef: 'tr_7UhSN1zuXS', amount: 2500, currency: 'EUR' };
+const refundRecord = (status: string) => ({ ...JSON.parse(fixture('refund')), status });
+const refundList = (status: string) =>
+  JSON.stringify({
+    _embedded: { refunds: [refundRecord(status)] },
+    _links: { next: null },
+  });
+
+describe('MolliePaymentProvider refunds', () => {
+  it('sends the entire amount, with the key in the header and in metadata', async () => {
+    const m = await mollie(() => ({ status: 201, body: fixture('refund') }));
+    expect(await provider(m.origin).refund(refund)).toEqual({
+      status: 'pending',
+      amount: 2500,
+      currency: 'EUR',
+    });
+    expect(m.seen[0]).toMatchObject({
+      method: 'POST',
+      url: REFUND_PATH,
+      headers: { 'idempotency-key': PAYMENT },
+    });
+    expect(JSON.parse(m.seen[0]!.body)).toEqual({
+      amount: { value: '25.00', currency: 'EUR' },
+      metadata: { mycel_refund: PAYMENT },
+    });
+  });
+
+  it('reports a definitive refusal without returning provider text', async () => {
+    const m = await mollie(() => ({ status: 422, body: fixture('error-refund-expired') }));
+    expect(await provider(m.origin).refund(refund)).toEqual({
+      status: 'refused',
+      reason: 'too-old',
+    });
+  });
+
+  it('throws on timeout and finds the refund by metadata on the payment afterwards', async () => {
+    const m = await mollie((req) =>
+      req.method === 'POST'
+        ? { status: 201, body: fixture('refund'), delayMs: 180 }
+        : { status: 200, body: refundList('refunded') }
+    );
+    await expect(provider(m.origin, { timeoutMs: 30 }).refund(refund)).rejects.toThrow(MollieError);
+    expect(await provider(m.origin).findRefund(refund)).toEqual({
+      status: 'refunded',
+      amount: 2500,
+      currency: 'EUR',
+    });
+    expect(await provider(m.origin).findRefund({ ...refund, key: 'other' })).toBeNull();
+  });
+
+  it.each(['queued', 'pending', 'processing', 'failed', 'canceled'])(
+    'keeps a payment paid when its full refund is %s',
+    async (status) => {
+      const m = await mollie((req) => ({
+        status: 200,
+        body: req.url.startsWith(REFUND_PATH) ? refundList(status) : fixture('refunded'),
+      }));
+      expect(await provider(m.origin).fetchPayment(refund.paymentRef)).toMatchObject({
+        outcome: 'paid',
+      });
+    }
+  );
+});
+
 describe('MolliePaymentProvider.fetchPayment', () => {
   it.each([
     ['open', 'open', 'open'],
@@ -152,7 +217,10 @@ describe('MolliePaymentProvider.fetchPayment', () => {
     ['canceled', 'failed', 'canceled'],
     ['expired', 'expired', 'expired'],
   ] as const)('reads %s as %s', async (name, outcome, raw) => {
-    const m = await mollie(() => ({ status: 200, body: fixture(name) }));
+    const m = await mollie((req) => ({
+      status: 200,
+      body: req.url.startsWith(REFUND_PATH) ? refundList('refunded') : fixture(name),
+    }));
     const found = await provider(m.origin).fetchPayment('tr_7UhSN1zuXS');
     expect(found).toMatchObject({ ref: 'tr_7UhSN1zuXS', outcome, raw });
     expect(m.seen[0]!.url).toBe('/v2/payments/tr_7UhSN1zuXS');

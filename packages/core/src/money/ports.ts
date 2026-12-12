@@ -22,6 +22,7 @@
 // checkout.
 
 import type { LedgerEntry, Payment, PaymentStatus } from './model.js';
+import type { RefundAttempt, RefundRefusal } from './refund-model.js';
 import type { MoneyMovement } from './summary.js';
 import type {
   ChargeAttempt,
@@ -99,6 +100,21 @@ export interface ChargeRefusal {
 /** What a charge attempt is found by: its key, and the mandate it was charged against. */
 export type FindChargeRequest = Pick<ChargeRequest, 'key' | 'customerRef' | 'mandateRef'>;
 
+export interface FindRefundRequest {
+  key: string;
+  paymentRef: string;
+}
+
+export interface RefundRequest extends FindRefundRequest {
+  amount: number;
+  currency: string;
+}
+
+/** A read of the refund belonging to this key, with the amount actually agreed by the provider. */
+export type ProviderRefund =
+  | { status: 'pending' | 'refunded'; amount: number; currency: string }
+  | { status: 'refused'; reason: RefundRefusal };
+
 export interface PaymentProvider {
   /** Stable name of the adapter, stored with each payment. */
   readonly id: string;
@@ -117,6 +133,10 @@ export interface PaymentProvider {
    * Throws when it cannot be reached or cannot be certain; the attempt then waits for a later run.
    */
   findCharge?(request: FindChargeRequest): Promise<ProviderPayment | null>;
+  /** A definitive refusal is a value; failures with an uncertain outcome throw. */
+  refund?(request: RefundRequest): Promise<ProviderRefund>;
+  /** Look up by our idempotency key. A missing result never authorises an automatic repeat. */
+  findRefund?(request: FindRefundRequest): Promise<ProviderRefund | null>;
 }
 
 export interface PaymentFilter {
@@ -204,10 +224,18 @@ export interface SubscriptionRepository {
   stale(before: string, limit: number): Promise<ChargeAttempt[]>;
 }
 
+export interface RefundRepository {
+  insert(attempt: RefundAttempt): Promise<void>;
+  latest(paymentId: string): Promise<RefundAttempt | null>;
+  save(attempt: RefundAttempt): Promise<void>;
+  due(before: string, limit: number): Promise<string[]>;
+}
+
 declare module '../ports.js' {
   interface TransactionContext {
     subscriptions: SubscriptionRepository;
     payments: PaymentRepository;
+    refunds: RefundRepository;
     /** Null when this installation has no payment provider: nothing can be started. */
     paymentProvider: PaymentProvider | null;
   }

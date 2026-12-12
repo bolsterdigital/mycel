@@ -103,6 +103,7 @@ export interface TenantStore {
   /** `campaigns` (0049), keyed by id. */
   campaigns: Map<string, Campaign>;
   /** `payments` (0072), keyed by id. */
+  refundAttempts: Map<string, import('../../money/refund-model.js').RefundAttempt>;
   payments: Map<string, import('../../money/model.js').Payment>;
   /** `ledger_entries` (0072), in the order they were appended. */
   ledgerEntries: import('../../money/model.js').LedgerEntry[];
@@ -226,6 +227,7 @@ const emptyTenant = (): TenantStore => ({
   campaigns: new Map(),
   participations: new Map(),
   payments: new Map(),
+  refundAttempts: new Map(),
   ledgerEntries: [],
   subscriptions: new Map(),
   mandates: new Map(),
@@ -288,6 +290,7 @@ export interface OperatorRow {
 
 /** All tenants' data, keyed by tenant id: isolation is by construction, like RLS. */
 export class MemoryStore {
+  readonly paymentLocks = new Map<string, Promise<void>>();
   readonly bulkLocks = new Map<string, Promise<void>>();
   readonly tenants = new Map<string, TenantStore>();
   readonly outbox: DomainEvent[] = [];

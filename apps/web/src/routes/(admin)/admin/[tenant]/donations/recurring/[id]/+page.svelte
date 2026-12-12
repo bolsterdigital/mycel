@@ -13,11 +13,17 @@
     Section,
     Table,
   } from '#lib/admin/ui/index.js';
-  import { DEFAULT_DUNNING, type PaymentStatus } from '@mycel/core';
+  import { DEFAULT_DUNNING } from '@mycel/core';
   import { formatWhen } from '#lib/admin/format.js';
-  import { givingStatus, givingTone, perInterval } from '#lib/admin/donations/giving.js';
+  import {
+    givingStatus,
+    givingTone,
+    paymentStatus,
+    paymentTone,
+    perInterval,
+  } from '#lib/admin/donations/giving.js';
   import { formatMoney } from '#lib/money.js';
-  import { fill, refusalCopy, ui, type UiKey } from '../../../../../../../i18n/index.js';
+  import { fill, refusalCopy, ui } from '../../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
@@ -38,17 +44,6 @@
     });
   const failed = $derived(form && 'error' in form ? form : null);
   const done = $derived(form && 'done' in form && form.done ? form : null);
-  const PAYMENT = {
-    created: 'admin.donations.status.created',
-    open: 'admin.donations.status.open',
-    paid: 'admin.donations.status.paid',
-    failed: 'admin.donations.status.failed',
-    expired: 'admin.donations.status.expired',
-    refunded: 'admin.donations.status.refunded',
-    charged_back: 'admin.donations.status.charged_back',
-  } as const satisfies Record<PaymentStatus, UiKey>;
-  const paymentTone = (p: PaymentStatus) =>
-    p === 'paid' ? 'success' : p === 'open' || p === 'created' ? 'neutral' : 'warning';
 </script>
 
 <svelte:head
@@ -188,10 +183,11 @@
               >{t(p.sequence === 'first' ? 'admin.giving.first' : 'admin.giving.charge')}</td
             >
             <td data-label={t('admin.donations.amount')}
-              >{formatMoney(p.amount, p.currency, data.locale)}</td
+              ><a href="{base}/donations/{p.id}">{formatMoney(p.amount, p.currency, data.locale)}</a
+              ></td
             >
             <td data-label={t('admin.donations.status')}
-              ><Badge tone={paymentTone(p.status)}>{t(PAYMENT[p.status])}</Badge></td
+              ><Badge tone={paymentTone(p.status)}>{paymentStatus(t, p.status)}</Badge></td
             ></tr
           >
         {/each}{/snippet}
