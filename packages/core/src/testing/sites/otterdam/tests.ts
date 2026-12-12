@@ -220,7 +220,12 @@ function allBlocks(r: SiteRefs): BlockInput[] {
       if (type !== 'rich-text')
         out.push(between(`Einde van ${type}${variants.length ? ` (${label(chosen)})` : ''}.`));
     }
-    if (type === 'overview') out.push(heading(nl('overview: opening')), editorialOpening(r));
+    if (type === 'overview')
+      out.push(
+        heading(nl('overview: opening')),
+        editorialOpening(r),
+        between('Einde van de opening.')
+      );
   }
   return out;
 }
@@ -461,7 +466,11 @@ export const OTTERDAM_TESTS: ItemDef[] = [
     'test-redactionele-opening',
     'Nieuws uit Otterdam',
     'Nieuws over de stad, het water en zijn bewoners.',
-    (r) => [editorialOpening(r)]
+    (r) => [
+      between('Uitgelicht door de redactie.'),
+      editorialOpening(r),
+      between('Lees meer over de stad in het archief.'),
+    ]
   ),
   testPage(
     'test-afbeeldingen',
