@@ -155,7 +155,7 @@ describe('form mail actions', () => {
     expect(testEvents()).toHaveLength(0);
     await identity.login(claims);
     await expect(
-      invoker.call(actor, 'form.mail.sendTest', { ...testInput, recipient: 'other@example.org' })
+      invoker.call(actor, 'form.mail.send_test', { ...testInput, recipient: 'other@example.org' })
     ).rejects.toMatchObject({ code: 'invalid_input' });
     await invoker.run(useCases.sendFormMailTest, actor, testInput);
     const event = testEvents()[0]!;

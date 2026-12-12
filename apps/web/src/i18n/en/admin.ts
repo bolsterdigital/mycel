@@ -442,7 +442,7 @@ export const admin = {
   'admin.audit.op.content.translation.approve': 'Translation approved',
   'admin.audit.op.form.feed.update': 'Form feeds updated',
   'admin.audit.op.form.mail.update': 'Form mail settings updated',
-  'admin.audit.op.form.mail.sendTest': 'Form notification test mail requested',
+  'admin.audit.op.form.mail.send_test': 'Form notification test mail requested',
   'admin.audit.op.form.mail.replay': 'Form mail reconciliation requested',
   'admin.audit.op.form.submit': 'Form sent',
   'admin.audit.op.mailing.opt_in.confirm': 'Subscription confirmed',
