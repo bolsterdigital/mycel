@@ -378,6 +378,7 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.audit.op.campaign.open': 'Campagne opengesteld voor deelname',
   'admin.audit.op.campaign.close': 'Campagne gesloten voor deelname',
   'admin.audit.op.campaign.archive': 'Campagne gearchiveerd',
+  'admin.audit.op.donation.refund': 'Terugbetaling aangevraagd',
   'admin.audit.op.donation.create': 'Donatie gestart',
   'admin.audit.op.donation.check': 'Status van donatie nagevraagd bij de betaalprovider',
   'admin.audit.op.donation.return.check': 'Gever terug van de betaalprovider',

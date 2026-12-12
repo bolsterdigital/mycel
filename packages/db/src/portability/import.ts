@@ -82,6 +82,7 @@ const IMPORT_RULE = {
   subscriptions: 'as-exported',
   charge_attempts: 'as-exported',
   payments: 'as-exported',
+  refund_attempts: 'as-exported',
   ledger_entries: 'as-exported',
   mail_editions: 'as-exported',
   mail_automations: 'as-exported',
@@ -204,6 +205,7 @@ export const ACTOR_FIELDS: Partial<Record<ExportTable, readonly (readonly string
   media: [['created_by']],
   erasures: [['actor']],
   ledger_entries: [['actor']],
+  refund_attempts: [['actor']],
   person_erasures: [['actor']],
 };
 

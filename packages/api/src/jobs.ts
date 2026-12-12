@@ -36,6 +36,7 @@ import {
   chargeSubscription,
   checkPayment,
   dueDonations,
+  dispatchRefund,
   dueSubscriptions,
   reconcileChargeAttempt,
   staleChargeAttempts,
@@ -494,6 +495,16 @@ export function jobHandlers({
       renderShareCards(ctx)
     ),
     'events.partitions': platformJob('events.partitions', () => createEventPartitions(operatorDb)),
+    'donations.refund': async (job) => {
+      if (!job.tenantId) throw new Error('donations.refund needs a tenant');
+      const payload = parseJobPayload('donations.refund', job.payload);
+      const access = await identity.tenantAccess(job.tenantId);
+      await dispatchRefund(
+        uow,
+        systemPrincipal(job.tenantId, 'jobs:donations.refund', access),
+        payload
+      );
+    },
     'donations.reconcile': platformJob('donations.reconcile', () =>
       reconcileAllDonations(uow, tenantIds, errors)
     ),

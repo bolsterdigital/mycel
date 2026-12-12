@@ -237,6 +237,7 @@ export const audience: Partial<Record<UiKey, string>> = {
   'admin.supporter.event.newsletter.unsubscribed': 'Meldde zich af voor {what}',
   'admin.supporter.event.consent.withdrawn': 'Trok de toestemming in voor {what}',
   'admin.supporter.event.petition.signed': 'Tekende {what}',
+  'admin.supporter.event.donation.payment.refunded': '{what} terugbetaald',
   'admin.supporter.event.donation.payment.succeeded': 'Gaf {what}',
   'admin.supporter.event.donation.payment.failed':
     'Probeerde {what} te geven; de betaling ging niet door',

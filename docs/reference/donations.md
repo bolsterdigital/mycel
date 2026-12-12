@@ -1,6 +1,6 @@
 # Donations
 
-How Mycel records money (ADR 005). This page describes what is built: one-off donations over an owned ledger, with the payment provider behind a port (Mollie per site, or a fake one for trials), a public donation form, a return page, a webhook and **Donations** in the admin; and monthly and yearly giving with mandates, an hourly charge run and dunning, chosen on the donation form and listed under **Donations → Recurring** ([Subscriptions](#subscriptions), MY-254 PR 1-2). Mollie's adapter charges mandates as well (MY-254 PR 5). The giver manages their own gift through a signed link or as a signed-in reader, and gets a mail when it starts, when a charge fails, when dunning ends it and when it stops ([Self-service and mails](#self-service-and-mails), MY-254 PR 3). Memberships follow in MY-254 PR 4; refunds are decided in the ADR and not built yet.
+How Mycel records money (ADR 005). This page describes what is built: one-off donations over an owned ledger, with the payment provider behind a port (Mollie per site, or a fake one for trials), a public donation form, a return page, a webhook and **Donations** in the admin; and monthly and yearly giving with mandates, an hourly charge run and dunning, chosen on the donation form and listed under **Donations → Recurring** ([Subscriptions](#subscriptions), MY-254 PR 1-2). Mollie's adapter charges mandates as well (MY-254 PR 5). The giver manages their own gift through a signed link or as a signed-in reader, and gets a mail when it starts, when a charge fails, when dunning ends it and when it stops ([Self-service and mails](#self-service-and-mails), MY-254 PR 3). Memberships and [full refunds](#refunds) also use the ledger.
 
 ## What is stored
 
@@ -36,6 +36,14 @@ A provider reports where a payment stands now, not how it got there. `pathTo` gi
 `donation.create` also needs the entitlement `donations.enabled` (ADR 015) and a configured provider. `returnUrl` must contain `{token}` and lie on this site: a hostname of the site (its platform hostname, or a custom one once verified) with the platform's scheme and port, or the platform origin, where the path form of every site lives; anything else is refused with `donation.return-url.foreign`. The token is the donor's only key to their page, so it never goes to another host. the provider sends the donor there with the signed token in place, and the page behind it calls `donation.check` with that token. The answer is the status, the amount, the currency, `paidAt` and, while the payment is open, its `checkoutUrl`; never who gave.
 
 A webhook, the donor's return and a scheduled reconciliation all end in the same check (ADR 005 rule 4; the webhook and the reconciliation call `checkPayment` without the registry, see below): what a provider sends is a reason to look, never the answer. The use case takes no status as input, so a caller with the capability cannot mark a payment paid.
+
+## Refunds
+
+`donation.refund` accepts a payment id and requires `money:refund` and `connections:configure`. It records the attempt and audit entry, then queues one provider request. The admin payment detail shows the pending request or the refusal reason. The same lookup path handles the payment webhook and hourly reconciliation, including requests whose response was lost. When the provider confirms the full amount, the ledger records `paid → refunded`, the supporter's log records the refund if the supporter is still known, and the month of the refund shows the deduction. Refunding an instalment leaves the recurring donation and its paid period in place. Membership payments cannot be refunded with this command.
+
+Mollie may queue a refund for lack of balance. Queued, pending and processing refunds keep the payment paid. The worker never repeats an uncertain POST, including after a timeout with no matching refund yet. A provider refusal, cancellation or failure ends the attempt. Mollie lists 365 days for refunding SEPA Direct Debit. The provider applies its own deadlines and other payment-method rules. [Refund statuses](https://docs.mollie.com/docs/refunds) · [SEPA Direct Debit](https://docs.mollie.com/docs/sepa-direct-debit)
+
+An export carries the attempt and its actor as part of the books. An import brings those records back without their dispatch jobs, so reconciliation may read what happened but cannot send an imported refund request.
 
 ## The donation form
 

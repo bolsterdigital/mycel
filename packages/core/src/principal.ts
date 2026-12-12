@@ -44,9 +44,7 @@ export type Capability = z.infer<typeof Capability>;
  * Rejected: removing them from the enum (a stored member or key would no longer parse), and
  * leaving them on offer with a warning (a choice that does nothing should not be a choice).
  */
-export const PLANNED_CAPABILITIES: Readonly<Partial<Record<Capability, string>>> = {
-  'money:refund': 'refunding a donation (ADR 005) is not built',
-};
+export const PLANNED_CAPABILITIES: Readonly<Partial<Record<Capability, string>>> = {};
 
 /**
  * What a form may offer: everything with a use case behind it, plus what the set being edited

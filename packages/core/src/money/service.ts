@@ -29,7 +29,7 @@
 // finding for a person, not a number to adopt).
 
 import { z } from 'zod';
-import { requireEntitled } from '../entitlements/guards.js';
+import { entitled, requireEntitled } from '../entitlements/guards.js';
 import { notFound, UseCaseError } from '../errors.js';
 import type { TransactionContext } from '../ports.js';
 import { can, storedActor } from '../principal.js';
@@ -59,6 +59,8 @@ import type { ProviderPayment } from './ports.js';
 import './ports.js';
 import { onPaymentSettled } from './subscription-steps.js';
 import { Interval } from './subscription-model.js';
+import { RefundAttempt, refundIsOpen } from './refund-model.js';
+import { canRequestRefund, readRefundFact } from './refunds.js';
 
 const TOKEN_PREFIX = 'donation:';
 /** The place in `returnUrl` where the donor's token goes. */
@@ -145,7 +147,7 @@ async function appendDonationEvent(
   ctx: TransactionContext,
   giver: Giver,
   payment: Payment,
-  type: 'donation.payment.succeeded' | 'donation.payment.failed',
+  type: 'donation.payment.succeeded' | 'donation.payment.failed' | 'donation.payment.refunded',
   occurredAt: string
 ): Promise<string | null> {
   const props = { payment_id: payment.id, amount: payment.amount, currency: payment.currency };
@@ -195,7 +197,8 @@ async function reconcile(
   payment: Payment,
   reported: ProviderPayment,
   cause: LedgerCause,
-  giver: Giver | null
+  giver: Giver | null,
+  refund: RefundAttempt | null = null
 ): Promise<Payment> {
   const path = pathTo(payment.status, reported.outcome);
   if (path === null) {
@@ -231,7 +234,10 @@ async function reconcile(
         amount: payment.amount,
         currency: payment.currency,
         at,
-        actor: storedActor(ctx.principal.actor),
+        actor:
+          to === 'refunded' && refund
+            ? storedActor(refund.actor)
+            : storedActor(ctx.principal.actor),
       })
     );
     const settles =
@@ -242,10 +248,17 @@ async function reconcile(
           : null;
     if (giver && settles)
       next.supporterId = await appendDonationEvent(ctx, giver, next, settles, at);
+    if (to === 'refunded' && next.supporterId) {
+      // The address is already locked. A refund never re-admits or creates a supporter.
+      const owner = await liveSupporter(ctx, next.supporterId);
+      if (owner && giver)
+        await appendDonationEvent(ctx, { supporter: owner }, next, 'donation.payment.refunded', at);
+    }
     current = next;
   }
   await ctx.payments.save(current);
-  if (current.subscriptionId) await onPaymentSettled(ctx, current, path, cause, reported);
+  if (current.subscriptionId && path.some((step) => step !== 'refunded'))
+    await onPaymentSettled(ctx, current, path, cause, reported);
   return current;
 }
 
@@ -552,13 +565,22 @@ export async function checkPayment(
     !seen.supporterId && seen.submissionId ? await lockSubmission(ctx, seen.submissionId) : null;
   const payment = await ctx.payments.lock(seen.id);
   if (!payment) throw notFound('donation');
-  if (isFinal(payment.status)) return outcomeOf(payment);
   const provider = ctx.paymentProvider;
   // Another adapter than the one that opened it cannot speak for this payment.
   if (!provider || provider.id !== payment.provider) return outcomeOf(payment);
   let reported: ProviderPayment | null;
+  let refund: RefundAttempt | null;
   try {
+    refund = await readRefundFact(ctx, payment, provider);
+    if (isFinal(payment.status)) return outcomeOf(payment);
     reported = await provider.fetchPayment(payment.providerRef);
+    if (refund && reported?.outcome !== 'charged_back')
+      reported = {
+        ref: payment.providerRef,
+        outcome: 'refunded',
+        raw: 'refunded',
+        checkoutUrl: null,
+      };
   } catch {
     ctx.log.warn('donation.check.provider-failed', { provider: provider.id });
     throw new UseCaseError('conflict', 'the payment provider did not answer; retry');
@@ -574,7 +596,7 @@ export async function checkPayment(
           payment.submissionId === submitted.submission.id
         ? submitted
         : null;
-  return outcomeOf(await reconcile(ctx, payment, reported, cause, giver));
+  return outcomeOf(await reconcile(ctx, payment, reported, cause, giver, refund));
 }
 
 /** How long a payment may stay open before the reconciliation asks after it (ADR 005 rule 4). */
@@ -583,22 +605,43 @@ export const RECONCILE_AFTER_MS = 15 * 60 * 1000;
 /** The payments the scheduled reconciliation asks after now, oldest first, at most `limit`. */
 export async function dueDonations(ctx: TransactionContext, limit = 100): Promise<string[]> {
   const before = new Date(ctx.clock.now().getTime() - RECONCILE_AFTER_MS).toISOString();
-  return (await ctx.payments.due(before, limit)).map((p) => p.id);
+  const payments = (await ctx.payments.due(before, limit)).map((p) => p.id);
+  return [...new Set([...payments, ...(await ctx.refunds.due(before, limit))])];
 }
 
 export const getDonation = defineUseCase({
   name: 'donation.get',
   kind: 'query',
   description:
-    'Read one donation by id: amount, currency, status, the provider’s reference and status, the supporter when known, and its ledger, oldest entry first.',
+    'Read one donation by id: amount, currency, status, the provider’s reference and status, its refund attempt, the supporter when permitted, and its ledger, oldest entry first.',
   requires: 'donations:read',
   input: z.object({ paymentId: z.string().guid() }).strict(),
-  output: z.object({ donation: Payment, ledger: z.array(LedgerEntry) }),
+  output: z.object({
+    donation: Payment,
+    ledger: z.array(LedgerEntry),
+    refund: RefundAttempt.nullable(),
+    refundable: z.boolean(),
+    supporter: z.object({ id: z.string().guid(), email: z.string() }).nullable(),
+  }),
   examples: [{ input: { paymentId: exampleId(0x1) } }],
   async handler(ctx, { paymentId }) {
     const donation = await ctx.payments.get(paymentId);
     if (!donation) throw notFound('donation');
-    return { donation, ledger: await ctx.payments.ledger(paymentId) };
+    const refund = await ctx.refunds.latest(paymentId);
+    const supporter =
+      donation.supporterId && can(ctx.principal, 'supporters:read')
+        ? await liveSupporter(ctx, donation.supporterId)
+        : null;
+    return {
+      donation,
+      ledger: await ctx.payments.ledger(paymentId),
+      refund,
+      refundable:
+        entitled(ctx.principal, 'donations.enabled') &&
+        canRequestRefund(donation, ctx.paymentProvider) &&
+        !refundIsOpen(refund),
+      supporter: supporter ? { id: supporter.id, email: supporter.email } : null,
+    };
   },
 });
 

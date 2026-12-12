@@ -445,6 +445,16 @@ export interface Database {
     updated_at: Timestamp;
     paid_at: Timestamp | null;
   };
+  refund_attempts: {
+    tenant_id: string;
+    key: string;
+    payment_id: string;
+    status: string;
+    reason: string | null;
+    actor: Json<unknown>;
+    created_at: Timestamp;
+    updated_at: Timestamp;
+  };
   ledger_entries: {
     id: string;
     tenant_id: string;

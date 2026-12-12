@@ -10,6 +10,9 @@ import type {
   ChargeRefusal,
   ChargeRequest,
   FindChargeRequest,
+  FindRefundRequest,
+  RefundRequest,
+  ProviderRefund,
   CheckoutRequest,
   PaymentProvider,
   PaymentRepository,
@@ -21,14 +24,20 @@ import type { TenantStore } from '../store.js';
 /** The statuses whose entry moves money, as `movements` in 0072's adapter. */
 const MOVED = new Set(['paid', 'refunded', 'charged_back']);
 
-export function memoryPayments(s: TenantStore): PaymentRepository {
+export function memoryPayments(
+  s: TenantStore,
+  lock: (id: string) => Promise<void>
+): PaymentRepository {
   const rows = s.payments;
   return {
     async insert(payment) {
       rows.set(payment.id, structuredClone(payment));
     },
     get: async (id) => structuredClone(rows.get(id) ?? null),
-    lock: async (id) => structuredClone(rows.get(id) ?? null),
+    async lock(id) {
+      await lock(id);
+      return structuredClone(rows.get(id) ?? null);
+    },
     async save(payment) {
       if (rows.has(payment.id)) rows.set(payment.id, structuredClone(payment));
     },
@@ -86,6 +95,8 @@ export class FakePaymentProvider implements PaymentProvider {
   readonly id = 'fake';
   readonly requests: CheckoutRequest[] = [];
   readonly charges: ChargeRequest[] = [];
+  readonly refunds: RefundRequest[] = [];
+  readonly #refunds = new Map<string, RefundRequest>();
   readonly #payments = new Map<string, ProviderPayment>();
   /** Charges by their key, as a provider keeps its idempotency key. */
   readonly #charges = new Map<string, string>();
@@ -164,6 +175,24 @@ export class FakePaymentProvider implements PaymentProvider {
       checkoutUrl: null,
     });
     this.#charges.set(request.key, ref);
+  }
+
+  async refund(request: RefundRequest): Promise<ProviderRefund> {
+    this.refunds.push(request);
+    const previous = await this.findRefund(request);
+    if (previous) return previous;
+    const payment = this.#payments.get(request.paymentRef);
+    if (payment?.outcome !== 'paid') return { status: 'refused', reason: 'payment-ineligible' };
+    this.#refunds.set(request.key, request);
+    this.settle(request.paymentRef, 'refunded');
+    return { status: 'refunded', amount: request.amount, currency: request.currency };
+  }
+
+  async findRefund({ key, paymentRef }: FindRefundRequest): Promise<ProviderRefund | null> {
+    const refund = this.#refunds.get(key);
+    return refund?.paymentRef === paymentRef
+      ? { status: 'refunded', amount: refund.amount, currency: refund.currency }
+      : null;
   }
 
   async findCharge({ key }: FindChargeRequest): Promise<ProviderPayment | null> {

@@ -307,6 +307,34 @@ export const giving = {
   'admin.forms.scope': 'Consent scope',
   'admin.donations.title': 'Donations',
   'admin.donations.hint': 'See who gave what, and whether it was paid.',
+  'admin.donations.providerRef': 'Payment provider reference',
+  'admin.donations.toSubscription': 'View the recurring gift',
+  'admin.donations.detail.gone': 'This payment is no longer available.',
+  'admin.donations.ledger.source': 'Source',
+  'admin.donations.refund.title': 'Refund this gift?',
+  'admin.donations.refund.action': 'Refund',
+  'admin.donations.refund.submit': 'Confirm refund',
+  'admin.donations.refund.confirm': 'Refund {amount} to {giver}. You cannot undo this in Mycel.',
+  'admin.donations.refund.requested': 'Refund requested',
+  'admin.donations.refund.waiting':
+    'The payment stays Paid until the payment provider confirms the refund.',
+  'admin.donations.refund.refused': 'The refund did not go through',
+  'admin.donations.refund.unavailable': 'You cannot request a refund for this payment now.',
+  'admin.donations.refund.reason.already-refunded':
+    'This payment has already been refunded in full or in part.',
+  'admin.donations.refund.reason.too-old': 'The payment provider’s refund period has expired.',
+  'admin.donations.refund.reason.insufficient-balance':
+    'There is insufficient balance with the payment provider.',
+  'admin.donations.refund.reason.provider-refused':
+    'The payment provider declined the request. View the payment at the provider for the reason.',
+  'admin.donations.refund.reason.provider-failed':
+    'The payment provider processed the refund, but it failed.',
+  'admin.donations.refund.reason.provider-canceled':
+    'The refund was canceled at the payment provider.',
+  'admin.donations.refund.reason.payment-ineligible':
+    'The payment was no longer eligible when the request was due to be sent.',
+  'admin.donations.refund.reason.site-inactive':
+    'The site was suspended when the request was due to be sent.',
   'admin.donations.intro': 'Every gift made through a donation form on this site, newest first.',
   'admin.donations.empty': 'No donations yet',
   'admin.donations.emptyBody':

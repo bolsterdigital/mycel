@@ -9,6 +9,7 @@ import type { Principal } from '@mycel/core';
 import type { Database } from '../infra/schema.js';
 import { asRole } from '../infra/roles.js';
 import { uuidv7 } from '../infra/ids.js';
+import { refundRepository } from '../money/refunds.js';
 
 export async function seedPayment(operatorDb: Kysely<Database>, admin: Principal, email: string) {
   const id = uuidv7();
@@ -32,6 +33,16 @@ export async function seedPayment(operatorDb: Kysely<Database>, admin: Principal
                 2500, 'EUR', now(), ${JSON.stringify({ kind: 'system', job: 'fixture' })}::jsonb)`.execute(
         trx
       );
+    const at = new Date().toISOString();
+    await refundRepository(trx, admin.tenantId).insert({
+      key: uuidv7(),
+      paymentId: id,
+      status: 'refused',
+      reason: 'too-old',
+      actor: admin.actor,
+      createdAt: at,
+      updatedAt: at,
+    });
     const [mandate, subscription, first] = [uuidv7(), uuidv7(), uuidv7()];
     const actor = JSON.stringify({ kind: 'system', job: 'fixture' });
     await sql`insert into mandates

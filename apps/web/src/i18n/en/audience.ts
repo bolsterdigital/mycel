@@ -231,6 +231,7 @@ export const audience = {
   'admin.supporter.event.newsletter.unsubscribed': 'Unsubscribed from {what}',
   'admin.supporter.event.consent.withdrawn': 'Withdrew consent for {what}',
   'admin.supporter.event.petition.signed': 'Signed {what}',
+  'admin.supporter.event.donation.payment.refunded': 'Refunded {what}',
   'admin.supporter.event.donation.payment.succeeded': 'Gave {what}',
   'admin.supporter.event.donation.payment.failed':
     'Tried to give {what}; the payment did not go through',

@@ -311,6 +311,37 @@ export const giving: Partial<Record<UiKey, string>> = {
   'admin.forms.scope': 'Toestemmingsscope',
   'admin.donations.title': 'Donaties',
   'admin.donations.hint': 'Bekijken wie wat gaf, en of het betaald is.',
+  'admin.donations.providerRef': 'Betalingskenmerk bij de betaaldienst',
+  'admin.donations.toSubscription': 'Bekijk de lopende gift',
+  'admin.donations.detail.gone': 'Deze betaling is niet meer beschikbaar.',
+  'admin.donations.ledger.source': 'Herkomst',
+  'admin.donations.refund.title': 'Deze gift terugbetalen?',
+  'admin.donations.refund.action': 'Betaal terug',
+  'admin.donations.refund.submit': 'Betaal terug',
+  'admin.donations.refund.confirm':
+    'Betaal {amount} terug aan {giver}. Dit kun je in Mycel niet ongedaan maken.',
+  'admin.donations.refund.requested': 'Terugbetaling aangevraagd',
+  'admin.donations.refund.waiting':
+    'De betaling blijft op Betaald staan totdat de betaaldienst de terugbetaling bevestigt.',
+  'admin.donations.refund.refused': 'De terugbetaling is niet uitgevoerd',
+  'admin.donations.refund.unavailable':
+    'Voor deze betaling kun je nu geen terugbetaling aanvragen.',
+  'admin.donations.refund.reason.already-refunded':
+    'Deze betaling is al geheel of gedeeltelijk terugbetaald.',
+  'admin.donations.refund.reason.too-old':
+    'De termijn voor terugbetalen bij de betaaldienst is verstreken.',
+  'admin.donations.refund.reason.insufficient-balance':
+    'Er is te weinig saldo bij de betaaldienst.',
+  'admin.donations.refund.reason.provider-refused':
+    'De betaaldienst heeft het verzoek geweigerd. Bekijk de betaling bij de betaaldienst voor de reden.',
+  'admin.donations.refund.reason.provider-failed':
+    'De betaaldienst heeft de terugbetaling verwerkt, maar ze is mislukt.',
+  'admin.donations.refund.reason.provider-canceled':
+    'De terugbetaling is geannuleerd bij de betaaldienst.',
+  'admin.donations.refund.reason.payment-ineligible':
+    'De betaling kwam niet meer in aanmerking toen het verzoek zou worden verstuurd.',
+  'admin.donations.refund.reason.site-inactive':
+    'De site was geschorst toen het verzoek zou worden verstuurd.',
   'admin.donations.intro': 'Elke gift via een doneerformulier op deze site, nieuwste eerst.',
   'admin.donations.empty': 'Nog geen donaties',
   'admin.donations.emptyBody':
