@@ -37,6 +37,7 @@ export async function exerciseReadingSupport(page: Page, locale: 'nl' | 'en') {
     en: 'After the meeting we walked along the water. Behind the warehouse we reached the old ferry. A resident showed us where the council wants to add a footpath. The route follows the quay past the pumping station.',
   };
   const more = { nl: 'Kaart van de buurt', en: 'Map of the neighbourhood' }[locale];
+  const footnote = { nl: 'Oude veerkaart.', en: 'Old ferry map.' };
   const privateLine = `Private interview transcript ${key}`;
   const variants = ['highlight', 'card'] as const;
   const language = { defaultLocale: 'nl', locales: ['nl', 'en'] };
@@ -89,10 +90,15 @@ export async function exerciseReadingSupport(page: Page, locale: 'nl' | 'en') {
             id: 'support',
           },
           rich.text({
-            nl: [rich.p(continuation.nl), rich.p(rich.href('Kaart van de buurt', signupPath))],
+            nl: [
+              rich.p(continuation.nl),
+              rich.p(rich.href('Kaart van de buurt', signupPath)),
+              rich.p(rich.note('Kaart uit het archief', footnote.nl)),
+            ],
             en: [
               rich.p(continuation.en),
               rich.p(rich.href('Map of the neighbourhood', signupPath)),
+              rich.p(rich.note('Map from the archive', footnote.en)),
             ],
           }),
         ],
@@ -173,6 +179,10 @@ export async function exerciseReadingSupport(page: Page, locale: 'nl' | 'en') {
     expect((await text.boundingBox())!.y).toBeCloseTo(excerptTop, 0);
     await page.keyboard.press('Tab');
     await expect(map).toBeFocused();
+    await text.locator('..').getByRole('link', { name: '1', exact: true }).click();
+    await expect(prompt).toBeHidden();
+    await expect(page.locator('.rich-text .footnotes').getByText(footnote[locale])).toBeVisible();
+    await page.goBack();
     await page.goBack();
     await expect(prompt).toBeVisible();
     await subscribe.click();
