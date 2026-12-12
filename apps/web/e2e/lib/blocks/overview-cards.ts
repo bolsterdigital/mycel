@@ -363,7 +363,7 @@ export async function exerciseEditorialPicker(page: Page) {
         ],
       },
     });
-    return { page: item.id, lead: lead.id };
+    return { page: item.id, lead: lead.id, leadLabel: `${longTitle} (/${lead.slug})` };
   });
   await login(page, `/admin/probe/content/${ids.page}`, undefined, { 'accept-language': 'nl' });
   await editorReady(page);
@@ -380,7 +380,7 @@ export async function exerciseEditorialPicker(page: Page) {
     const search = fields.getByRole('combobox', { name: 'Hoofdverhaal' }).last();
     await expect(search).toHaveAttribute('aria-autocomplete', 'list');
     await search.fill('Faunapassages');
-    await expect(fields.getByRole('option', { name: new RegExp(longTitle) })).toBeVisible();
+    await expect(fields.getByRole('option', { name: ids.leadLabel, exact: true })).toBeVisible();
     await layoutGate(page, 'article chooser at 320 px and 200% text', '.ui-target');
     await search.fill('');
     await search.press('Tab');
