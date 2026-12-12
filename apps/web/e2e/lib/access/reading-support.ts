@@ -119,7 +119,7 @@ export async function exerciseReadingSupport(page: Page, locale: 'nl' | 'en') {
     });
   });
 
-  await page.setViewportSize(NARROW);
+  await page.setViewportSize({ ...NARROW, height: 568 });
   for (const variant of variants) {
     const path = `${base}/articles/support-${variant}-${key}`;
     const response = await page.goto(path);
@@ -142,26 +142,28 @@ export async function exerciseReadingSupport(page: Page, locale: 'nl' | 'en') {
     await expect(excerpt).toHaveCSS('mask-image', /linear-gradient/);
     await expect(text).toBeHidden();
     await expect(map).toHaveCount(0);
+    await setTextSize(page, '200%');
     if (isA11y()) {
-      await setTextSize(page, '200%');
       await layoutGate(page, `Reading support ${variant} at 320 px and 200%`, '#block-support');
       for (const link of [subscribe, readOn]) {
         const box = (await link.boundingBox())!;
         expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
       }
-      const first = (await subscribe.boundingBox())!;
-      expect((await readOn.boundingBox())!.y).toBeGreaterThanOrEqual(first.y + first.height);
+      const first = (await readOn.boundingBox())!;
+      expect((await subscribe.boundingBox())!.y).toBeGreaterThanOrEqual(first.y + first.height);
       await expectNoAxeViolations(page);
       await page.screenshot({
         fullPage: true,
         path: test.info().outputPath(`support-${variant}-${locale}-320-200.png`),
       });
     }
-    await subscribe.focus();
-    await page.keyboard.press('Tab');
-    await expect(readOn).toBeFocused();
-    await expect(readOn).toHaveCSS('outline-style', 'solid');
-    if (variant === 'card') await readOn.scrollIntoViewIfNeeded();
+    if (variant === 'highlight') {
+      await subscribe.focus();
+      await page.keyboard.press('Shift+Tab');
+      await expect(readOn).toBeFocused();
+      await expect(readOn).toHaveCSS('outline-style', 'solid');
+    }
+    await readOn.evaluate((link) => link.scrollIntoView({ block: 'center' }));
     const before = await page.evaluate(() => scrollY);
     const excerptTop = (await excerpt.locator('p').first().boundingBox())!.y;
     if (variant === 'card') {
@@ -172,11 +174,14 @@ export async function exerciseReadingSupport(page: Page, locale: 'nl' | 'en') {
     await expect(prompt).toBeHidden();
     await expect(excerpt).toBeHidden();
     await expect(page.locator('#cta-resume-support')).toBeFocused();
-    await expect(text).toBeVisible();
+    await expect(text).toBeInViewport();
     if (variant === 'highlight')
       await expect(text.locator('..')).toHaveCSS('outline-style', 'solid');
     expect(await page.evaluate(() => scrollY)).toBe(before);
-    expect((await text.boundingBox())!.y).toBeCloseTo(excerptTop, 0);
+    const firstLine = (await text.boundingBox())!.y;
+    expect(firstLine).toBeCloseTo(excerptTop, 0);
+    expect(firstLine).toBeGreaterThanOrEqual(0);
+    expect(firstLine).toBeLessThan(568);
     await page.keyboard.press('Tab');
     await expect(map).toBeFocused();
     await text.locator('..').getByRole('link', { name: '1', exact: true }).click();

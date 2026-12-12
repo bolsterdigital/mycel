@@ -103,7 +103,7 @@
   {:else if block.type === 'hero'}
     <Hero anchor={anchors.get(block.id)} {depth} {block} {model} />
   {:else if block.type === 'cta'}
-    <Cta anchor={anchors.get(block.id)} {depth} {block} {model} />
+    <Cta anchor={anchors.get(block.id)} {depth} {block} {model} {readingSupport} />
   {:else if block.type === 'people-grid'}
     <PeopleGrid
       anchor={anchors.get(block.id)}

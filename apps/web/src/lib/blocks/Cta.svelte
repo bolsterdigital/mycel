@@ -9,24 +9,22 @@
     model,
     anchor,
     depth,
+    readingSupport = false,
   }: {
     block: Extract<RenderBlock, { type: 'cta' }>;
     model: RenderModel;
     anchor?: string;
     depth: number;
+    readingSupport?: boolean;
   } = $props();
 
   // A native fragment moves focus to the reading position. The article stylesheet keeps
   // the excerpt in place as it trades the prompt for the rest of the prose.
   const resume = $derived(block.continueReading ? `cta-resume-${block.id}` : null);
-  const actions = $derived(
-    resume
-      ? [
-          ...block.actions,
-          { href: `#${resume}`, label: ui(model.locale)('public.cta.continueReading') },
-        ]
-      : block.actions
+  const readingAction = $derived(
+    resume ? { href: `#${resume}`, label: ui(model.locale)('public.cta.continueReading') } : null
   );
+  const actions = $derived(readingAction ? [...block.actions, readingAction] : block.actions);
 </script>
 
 <section
@@ -38,6 +36,13 @@
     `width-${block.width} align-${block.align}`,
   ]}
 >
+  {#if readingSupport && readingAction}
+    <!-- At narrow widths the dismiss link sits next to the excerpt. A tall subscription
+         pitch must not move this action below the passage the reader is about to resume. -->
+    <a class="button secondary reading-compact-action" href={readingAction.href}
+      >{readingAction.label}</a
+    >
+  {/if}
   <svelte:element this={headingTag(depth + 1)}>{block.title}</svelte:element>
   {#if block.body}<p>{block.body}</p>{/if}
   <Actions {actions} base={model.base} />

@@ -5,6 +5,21 @@
 .cta:has(+ .cta-resume) .button {
   hyphens: none;
 }
+.cta > .reading-compact-action {
+  display: none;
+}
+@media (max-width: 36rem), (max-height: 36rem) {
+  [data-reading-support] > .reading-preview {
+    margin-block-end: var(--space-1);
+  }
+  .cta > .reading-compact-action {
+    display: inline-flex;
+    margin-block-end: var(--space-2);
+  }
+  .cta:has(> .reading-compact-action) .actions .secondary {
+    display: none;
+  }
+}
 .cta:has(+ .cta-resume:target),
 .reading-preview:has(+ .cta + .cta-resume:target) {
   display: none;
