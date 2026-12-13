@@ -11,6 +11,10 @@ export function formAuthoring() {
         const { authorForm } = await import('./authoring');
         await authorForm(page, locale);
       });
+      test('previews and publishes localized help choices', async ({ page }) => {
+        const { localizedHelp } = await import('./builder');
+        await localizedHelp(page, locale);
+      });
       test('recovers a refused field and guards unsaved navigation', async ({ page }) => {
         const { recoverField } = await import('./builder');
         await recoverField(page, locale);

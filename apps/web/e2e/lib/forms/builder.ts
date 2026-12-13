@@ -70,6 +70,8 @@ export async function recoverField(page: Page, locale: string) {
   const limit = editor.locator('[name="maxLength"]');
   const switchField = page.locator('button[value="field:email"]');
   const decision = (value: string) => editor.locator(`[name="decision"][value="${value}"]`);
+  await editor.locator('#help-mode-nl-own').check();
+  await editor.locator('#help-mode-en-own').check();
   await help('nl').fill('Je volledige naam');
   await help('en').fill('Use your full name');
   await limit.fill('-1');
@@ -389,6 +391,9 @@ async function reorderFields(page: Page, locale: string, adminPath: string) {
 
   const dependent = page.locator('#form-field-wat_zag_je-up');
   await expect(dependent).toBeDisabled();
+  await dependent.hover();
+  await expect(dependent).toHaveCSS('cursor', 'not-allowed');
+  await expect(dependent).toHaveCSS('text-decoration-line', 'none');
   await expect(page.locator('#form-field-wat_zag_je-up-reason')).toHaveText(
     nl
       ? 'Omhoog kan niet: Wat zag je? hangt af van Onderwerp en moet erna blijven staan.'
@@ -457,4 +462,95 @@ async function publishFormPage(page: Page, site: string, formId: string, locale:
       exact: true,
     })
     .click();
+}
+
+// Exercise the stored definition through both projections, including a real two-language page.
+export async function localizedHelp(page: Page, locale: string) {
+  const { slug, tenant, principal, adminPath, formId, editor, label, save } = await contactFixture(
+    page,
+    locale
+  );
+  await selectType(page, locale, 'url');
+  await label('Foto', 'Photo');
+  const nl = editor.locator('[name="help.nl"]');
+  const en = editor.locator('[name="help.en"]');
+  const inherit = editor.locator('#help-mode-en-inherit');
+  const none = editor.locator('#help-mode-en-none');
+  await expect(nl).toHaveValue('');
+  await expect(inherit).toBeChecked();
+  await inherit.press('ArrowDown');
+  await expect(editor.locator('#help-mode-en-own')).toBeFocused();
+  await en.fill('Original');
+  const apply = editor.locator('[name="applyHelp"][value="nl"]');
+  await apply.hover();
+  await expect(apply).toHaveCSS('text-decoration-line', 'underline');
+  await page.mouse.down();
+  await expect(apply).toHaveCSS('translate', '0px 1px');
+  await page.mouse.up();
+  const source = 'Plak de link naar je foto of video.';
+  await expect(nl).toHaveValue(source);
+  await expect(en).toHaveValue('Original');
+  await editor.locator('[name="applyHelp"][value="en"]').press('Enter');
+  await expect(en).toHaveValue('Paste the link to your photo or video.');
+  await page.setViewportSize(NARROW);
+  await setTextSize(page, '200%');
+  await layoutGate(page, 'suggestions and restore at 320px / 200%', '#field-editor');
+  await expectNoAxeViolations(page);
+  await editor
+    .locator('#help-en')
+    .screenshot({ path: test.info().outputPath(`help-${locale}-320-200.png`) });
+  await editor.locator('[name="restoreHelp"][value="en"]').press('Enter');
+  await expect(en).toHaveValue('Original');
+  await editor.locator('[name="previewHelp"]').press('Enter');
+  await expect(editor.locator('#help-preview')).toContainText('Original');
+  await expect(editor.locator('#help-preview')).toContainText(source);
+  await save();
+  await withInvoker(async (invoker) => {
+    const { item, revision } = await invoker.run(useCases.createItem, principal, {
+      slug: 'photos',
+      document: {
+        type: 'page',
+        defaultLocale: 'nl',
+        locales: ['nl', 'en'],
+        title: { nl: 'Foto', en: 'Photo' },
+        blocks: [{ type: 'form', version: 1, props: { formId } }],
+      },
+    });
+    for (const lang of ['nl', 'en'])
+      await invoker.run(useCases.publishItem, principal, {
+        itemId: item.id,
+        revisionId: revision.id,
+        locale: lang,
+      });
+  });
+  const visitor = await page.context().newPage();
+  await visitor.setExtraHTTPHeaders(forwarded());
+  for (const mode of ['own', 'inherit', 'none']) {
+    await page.goto(adminPath + '?field=foto&previewLocale=en');
+    if (mode === 'own') await expect(en).toHaveValue('Original');
+    else {
+      await (mode === 'inherit' ? inherit : none).check();
+      if (mode === 'inherit')
+        await expect(editor.locator('#help-en .source')).toContainText(source);
+      await save();
+      await page.goto(adminPath + '?field=foto&previewLocale=en');
+      await expect(mode === 'inherit' ? inherit : none).toBeChecked();
+    }
+    for (const lang of ['nl', 'en']) {
+      await page.goto(adminPath + '?previewLocale=' + lang);
+      await visitor.goto('/' + slug + (lang === 'nl' ? '' : '/en') + '/photos');
+      for (const form of [
+        page.locator('.builder-preview .signup'),
+        visitor.locator('main .signup'),
+      ]) {
+        await expect(form.locator('[name="foto"]')).toBeVisible();
+        const help = form.locator('p[id$="-help"]').filter({ hasText: /Original|Plak de link/ });
+        if (lang === 'en' && mode === 'none') await expect(help).toHaveCount(0);
+        else
+          await expect(help).toHaveText(lang === 'nl' || mode === 'inherit' ? source : 'Original');
+      }
+    }
+  }
+  await visitor.close();
+  await asOwner((db) => closeTenantWork(db, [tenant.id]));
 }

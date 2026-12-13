@@ -294,11 +294,6 @@
   .form-field-row :is(h3, p) {
     overflow-wrap: anywhere;
   }
-  .form-field-row :global(button:disabled) {
-    opacity: 0.6;
-    cursor: default;
-    text-decoration: none;
-  }
   .form-field-row :global(button[name='step']:active:not(:disabled)) {
     background: var(--color-muted-bg);
   }
