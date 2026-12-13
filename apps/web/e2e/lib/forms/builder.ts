@@ -63,7 +63,7 @@ export async function recoverField(page: Page, locale: string) {
   await selectType(page, locale, 'text');
   await label('Onderwerp', 'Subject');
   await save();
-  await page.locator('a[href="?field=naam#edit-field"]').click();
+  await page.locator('a[href^="?field=naam&"]').click();
   const help = (lang: string) => editor.locator(`[name="help.${lang}"]`);
   const version = editor.locator('[name="version"]');
   const original = await version.inputValue();
@@ -139,7 +139,7 @@ export async function recoverField(page: Page, locale: string) {
   await expect(help('en')).toHaveValue('Local draft');
   await editor.locator('[value="close"]').click();
   await decision('discard').click();
-  await page.locator('a[href="?field=naam#edit-field"]').click();
+  await page.locator('a[href^="?field=naam&"]').click();
   await expect(limit).toHaveValue('81');
   await expect(help('en')).toHaveValue('Use your full name');
   const removedVersion = await version.inputValue();
@@ -159,7 +159,7 @@ export async function recoverField(page: Page, locale: string) {
   const remove = removing.locator('button[name="step"][value="remove:naam"]');
   await remove.locator('xpath=ancestor::details').locator('summary').click();
   await remove.click();
-  await expect(removing.locator('a[href="?field=naam#edit-field"]')).toHaveCount(0);
+  await expect(removing.locator('a[href^="?field=naam&"]')).toHaveCount(0);
   await removing.close();
   // Retry the unchanged draft, then explicitly replace the missing reference.
   for (const expected of ['naam', 'naam', 'email']) {
@@ -202,7 +202,7 @@ export async function recoverField(page: Page, locale: string) {
     .screenshot({ path: test.info().outputPath(`field-removed-${locale}-320-200.png`) });
   await decision('discard').press('Enter');
   await expect(editor).toHaveCount(0);
-  await expect(page.locator('a[href="?field=naam#edit-field"]')).toHaveCount(0);
+  await expect(page.locator('a[href^="?field=naam&"]')).toHaveCount(0);
   const { form } = await withInvoker((invoker) =>
     invoker.run(useCases.getFormForAuthoring, principal, { id: formId })
   );
@@ -252,7 +252,7 @@ export async function buildAndSubmit(page: Page, locale: string) {
       path: test.info().outputPath(`form-choice-${locale}-320-200.png`),
     });
   await save();
-  await page.locator('a[href="?field=onderwerp#edit-field"]').click();
+  await page.locator('a[href^="?field=onderwerp&"]').click();
   await setTextSize(page, '200%');
   await layoutGate(page, 'saved choice field at 320px / 200%', '#form-fields');
   await expectNoAxeViolations(page);
@@ -275,6 +275,7 @@ export async function buildAndSubmit(page: Page, locale: string) {
     .selectOption({ label: locale === 'nl' ? 'Waarneming' : 'Sighting' });
   await save();
 
+  await reorderFields(page, locale, adminPath);
   await page.locator('[name="previewLocale"]').selectOption(locale);
   await page.locator('form:has([name="previewLocale"]) button').click();
   const rendered = page.locator('.builder-preview .signup');
@@ -327,9 +328,86 @@ export async function buildAndSubmit(page: Page, locale: string) {
   await asOwner((db) => closeTenantWork(db, [tenant.id]));
 }
 
+async function reorderFields(page: Page, locale: string, adminPath: string) {
+  const nl = locale === 'nl';
+  const name = page.locator('#form-field-naam');
+  const section = page.locator('#form-fields');
+  const fullRow = await name.boundingBox();
+  expect(fullRow?.height).toBeGreaterThanOrEqual(44);
+  expect(fullRow?.width).toBeGreaterThanOrEqual(44);
+  await expect(name.locator('svg use')).toHaveAttribute('href', '#icon-chevron-right');
+  expect(
+    await name.evaluate((link) => {
+      for (let element: Element | null = link; element; element = element.parentElement) {
+        if (getComputedStyle(element).textDecorationLine.includes('underline')) return true;
+      }
+      return false;
+    })
+  ).toBe(false);
+  await expect(page.locator('main > p a[href$="/submissions"]')).toHaveCSS(
+    'text-decoration-line',
+    'underline'
+  );
+  const email = page.locator('#form-field-email');
+  await expect(email.locator('xpath=ancestor::li[1]').locator('details')).toHaveCount(0);
+  await email.focus();
+  await page.keyboard.press('Tab');
+  await expect(name).toBeFocused();
+  await expect(name).toHaveCSS('outline-style', 'solid');
+  await page.keyboard.press('Enter');
+  await expect(page.locator(`#edit-field [name="label.${locale}"]`)).toBeFocused();
+  await expect(
+    page.locator('#edit-field').locator('xpath=ancestor::li[1]').locator('.form-field-row')
+  ).toHaveCount(0);
+  await page.locator('#edit-field [value="close"]').press('Enter');
+  await page.locator('#edit-field [value="discard"]').press('Enter');
+  await expect(name).toBeFocused();
+  await page.locator('#form-reorder').press('Enter');
+  await expect(page.locator('#form-reorder-done')).toBeFocused();
+
+  const dependent = page.locator('#form-field-wat_zag_je-up');
+  await expect(dependent).toBeDisabled();
+  await expect(page.locator('#form-field-wat_zag_je-up-reason')).toHaveText(
+    nl
+      ? 'Omhoog kan niet: Wat zag je? hangt af van Onderwerp en moet erna blijven staan.'
+      : 'Move up unavailable: What did you see? depends on Subject and must stay after it.'
+  );
+  const down = page.locator('#form-field-email-down');
+  const up = page.locator('#form-field-email-up');
+  const stale = await page.context().newPage();
+  await stale.goto(page.url());
+  await page.setViewportSize(NARROW);
+  await setTextSize(page, '200%');
+  await layoutGate(page, 'form ordering at 320px / 200%', '#form-fields');
+  await expectNoAxeViolations(page);
+  await section.screenshot({ path: test.info().outputPath(`form-ordering-${locale}-320-200.png`) });
+  for (const position of [2, 3, 4]) {
+    await down.press('Enter');
+    await expect(section.getByRole('status')).toContainText(
+      nl ? `veld ${position} van 4` : `field ${position} of 4`
+    );
+    await expect(position === 4 ? up : down).toBeFocused();
+  }
+  await expect(down).toBeDisabled();
+  await stale.locator('#form-field-email-down').click();
+  await expect(stale.locator('#form-reorder-status [role="alert"]')).toBeVisible();
+  await expect(stale.locator('#form-reorder-status')).toBeFocused();
+  await expect(stale.locator('#form-field-email-down')).toBeDisabled();
+  await stale.close();
+  await page.reload();
+  await expect(down).toBeDisabled();
+  await page.locator('#form-reorder-done').press('Enter');
+  await expect(page.locator('#form-reorder')).toBeFocused();
+  await expect(page.locator('button[name="step"][value^="up:"]')).toHaveCount(0);
+  await expect(page.locator('#form-field-wat_zag_je')).toContainText(
+    nl ? 'Onderwerp Is gelijk aan Waarneming' : 'Subject Equals Sighting'
+  );
+  await page.goto(adminPath);
+}
+
 async function selectType(page: Page, locale: string, type: string) {
   await page.getByText(locale === 'nl' ? 'Veld toevoegen' : 'Add field', { exact: true }).click();
-  await page.locator(`a[href="?newField=${type}#edit-field"]`).click();
+  await page.locator(`a[href^="?newField=${type}&"]`).click();
 }
 
 async function publishFormPage(page: Page, site: string, formId: string, locale: string) {

@@ -49,7 +49,7 @@ export async function authorForm(page: Page, locale: string) {
   );
   await page.locator(`a[href="/admin/${slug}/forms/${formId}"]`).click();
   await page.getByText(locale === 'nl' ? 'Veld toevoegen' : 'Add field', { exact: true }).click();
-  await page.locator('a[href="?newField=text#edit-field"]').click();
+  await page.locator('a[href^="?newField=text&"]').click();
   const field = page.locator('#edit-field');
   await field.locator('[name="label.nl"]').fill('Onderwerp');
   await field.locator('[name="label.en"]').fill('Topic');
@@ -194,26 +194,28 @@ export async function authorForm(page: Page, locale: string) {
 
 async function exerciseFieldRows(page: Page, locale: string) {
   const section = page.locator('#form-fields');
-  const edit = locale === 'nl' ? 'Bewerken: Onderwerp' : 'Edit: Topic';
-  const original = section
-    .locator('li')
-    .filter({ has: page.getByRole('link', { name: edit }) })
-    .first();
-  await original.getByRole('link', { name: edit }).click();
+  const original = section.locator('#form-field-onderwerp');
+  await original.click();
   await expect(page.locator('#edit-field [name="label.en"]')).toHaveValue('Topic');
-  await section.locator('[name="step"][value="duplicate:onderwerp"]').click();
-  await section.locator('[name="decision"][value="discard"]').click();
-  const duplicate = section.locator('li').filter({
-    has: page.locator('[name="step"][value="up:onderwerp_2"]'),
-  });
-  await expect(duplicate).toHaveCount(1);
+  await page.locator('#edit-field [value="close"]').click();
+  await page.locator('#edit-field [name="decision"][value="discard"]').click();
+  await expect(original).toBeFocused();
+  const originalRow = original.locator('xpath=ancestor::li[1]');
+  await originalRow.locator('.field-more > summary').click();
+  await originalRow.locator('[name="step"][value="duplicate:onderwerp"]').click();
+  const duplicateLink = section.locator('#form-field-onderwerp_2');
+  const duplicate = duplicateLink.locator('xpath=ancestor::li[1]');
+  await expect(duplicateLink).toContainText(locale === 'nl' ? 'veld 3 van 3' : 'field 3 of 3');
 
   await page.setViewportSize(NARROW);
   await setTextSize(page, '200%');
   const confirm = duplicate.locator('.ui-confirm');
+  await duplicate.locator('.field-more > summary').click();
   await confirm.locator('summary').click();
   await layoutGate(page, 'form field actions at 320px / 200%', '#form-fields');
-  for (const control of await duplicate.locator('.ui-actions .ui-button').all()) {
+  for (const control of await duplicate
+    .locator('.ui-actions .ui-button, .field-more > summary')
+    .all()) {
     const box = await control.boundingBox();
     expect(box?.width).toBeGreaterThanOrEqual(44);
     expect(box?.height).toBeGreaterThanOrEqual(44);
@@ -221,13 +223,8 @@ async function exerciseFieldRows(page: Page, locale: string) {
   }
   await expectNoAxeViolations(page);
   await section.screenshot({ path: test.info().outputPath('form-field-actions-320-200.png') });
-
-  await duplicate.locator('[name="step"][value="up:onderwerp_2"]').click();
-  await expect(section.locator('li').nth(2)).toContainText(locale === 'nl' ? 'Onderwerp' : 'Topic');
-  await expect(section.locator('li').nth(2).locator('[value="down:onderwerp_2"]')).toBeVisible();
-  await confirm.locator('summary').click();
   await confirm.locator('button').click();
-  await expect(duplicate).toHaveCount(0);
+  await expect(duplicateLink).toHaveCount(0);
 
   const inventory = new URL(page.url());
   inventory.pathname = inventory.pathname.slice(0, inventory.pathname.lastIndexOf('/'));

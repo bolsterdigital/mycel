@@ -1,6 +1,13 @@
 // One form's public definition and private actions are loaded through separate capabilities.
 // Every native post goes through registry authorization, fingerprint or settings version checks.
 import { fail, redirect } from '@sveltejs/kit';
+import {
+  fieldKey,
+  fieldListHref,
+  fieldMove,
+  fieldMoveId,
+  fieldRowId,
+} from '#lib/admin/forms/field-list.js';
 import { fieldDraft, fieldDestination } from '#lib/server/forms/draft.js';
 import { randomUUID } from 'node:crypto';
 import {
@@ -66,6 +73,11 @@ const defaultLocale = async (slug: string) => {
   if (!tenant) throw notFound('tenant');
   return tenant.defaultLocale;
 };
+const labelLocale = async (slug: string, locale?: string) => {
+  const tenant = await runtime().tenants.findBySlug(slug);
+  if (!tenant) throw notFound('tenant');
+  return locale && tenant.locales.includes(locale) ? locale : tenant.defaultLocale;
+};
 const sample = async (principal: Principal, id: string, data: FormData) => {
   const { form } = await run().run(useCases.getFormForAuthoring, principal, { id });
   const values = Object.fromEntries(
@@ -83,15 +95,34 @@ const sample = async (principal: Principal, id: string, data: FormData) => {
   return { form, values };
 };
 export const actions: Actions = {
-  definition: (event) =>
-    act(event, 'definition', copy, async (p, data) => {
+  definition: async (event) => {
+    const result = await act(event, 'definition', copy, async (p, data) => {
       const { form } = await run().run(useCases.getFormForAuthoring, p, { id: event.params.id });
-      await run().run(useCases.updateForm, p, {
-        baseVersion: text(data, 'version'),
-        value: updateDefinition(data, form, await defaultLocale(event.params.tenant)),
-      });
-      return done();
-    }),
+      const value = updateDefinition(data, form, await defaultLocale(event.params.tenant));
+      await run().run(useCases.updateForm, p, { baseVersion: text(data, 'version'), value });
+      const [direction, key] = text(data, 'step').split(':');
+      if (
+        !event.url.searchParams.has('reorder') ||
+        !key ||
+        (direction !== 'up' && direction !== 'down')
+      )
+        return done();
+      const position = value.fields.findIndex((field) => fieldKey(field) === key);
+      const reverse = direction === 'up' ? 'down' : 'up';
+      const next = fieldMove(value.fields, position, direction);
+      const back = fieldMove(value.fields, position, reverse);
+      const focus =
+        next && !next.blocked
+          ? fieldMoveId(key, direction)
+          : back && !back.blocked
+            ? fieldMoveId(key, reverse)
+            : fieldRowId(key);
+      const preview = event.url.searchParams.get('previewLocale') ?? '';
+      return { location: fieldListHref(event.url.pathname, preview, true, key) + '#' + focus };
+    });
+    if ('location' in result && result.location) redirect(303, result.location);
+    return result;
+  },
   field: async (event) => {
     let draft: ReturnType<typeof fieldDraft> | undefined;
     const result = await act(event, 'definition', copy, async (p, data) => {
@@ -135,7 +166,13 @@ export const actions: Actions = {
       const preview =
         follow && target === 'preview' ? text(data, 'previewLocale') : text(data, 'currentPreview');
       return {
-        location: fieldDestination(follow ? target : 'close', event.url.pathname, id, preview),
+        location: fieldDestination(
+          follow ? target : 'close',
+          event.url.pathname,
+          old ? id : '',
+          preview,
+          await labelLocale(event.params.tenant, event.locals.lang)
+        ),
       };
     });
     if ('status' in result) {

@@ -45,6 +45,7 @@
     PageHeader,
     Pagination,
     Panel,
+    RowAction,
     RowActions,
     Select,
     SubNav,
@@ -158,6 +159,13 @@
       <Button>{fill(t('admin.content.publication.unschedule'), { locale: 'nl' })}</Button>
       <Button variant="secondary">{t('admin.status.close.cancel')}</Button>
     </Actions>
+  </section>
+
+  <section aria-labelledby="ui-navigation-row">
+    <h2 id="ui-navigation-row">{t('admin.forms.fields')}</h2>
+    <RowAction href="#ui-navigation-row" title={t('admin.forms.label')}>
+      {t('admin.forms.option.text')} · {t('admin.forms.required')}
+    </RowAction>
   </section>
 
   <section aria-labelledby="ui-notices">

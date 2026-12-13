@@ -69,6 +69,10 @@
   const editing = $derived(
     allowed('content:publish') && (!!selected || page.url.searchParams.has('newField'))
   );
+  const reorder = $derived(
+    allowed('content:publish') && !editing && page.url.searchParams.get('reorder') === '1'
+  );
+  const moveError = $derived(reorder && form && 'error' in form ? refusalCopy(t, form) : null);
 </script>
 
 <svelte:head
@@ -114,7 +118,7 @@
         </p></Notice
       >
     </div>
-  {:else if form && 'error' in form && form.action !== 'sendTest'}<Notice
+  {:else if form && 'error' in form && form.action !== 'sendTest' && !moveError}<Notice
       tone="error"
       title={t('error.summary.title')}><p>{refusalCopy(t, form)}</p></Notice
     >{:else if form && 'done' in form}<Notice tone="success"><p>{t('admin.forms.saved')}</p></Notice
@@ -182,6 +186,9 @@
             newType={selected ? null : page.url.searchParams.get('newField')}
             {draft}
             {previewLocale}
+            {reorder}
+            moved={page.url.searchParams.get('moved')}
+            {moveError}
             editable={allowed('content:publish')}
           />
         </div>{/if}
@@ -191,6 +198,7 @@
           {#if data.tenant.locales.length > 1}
             <form method="get" action="#public-form-preview" class="ui-fields">
               {#if selected}<input type="hidden" name="field" value={selected} />{/if}
+              {#if reorder}<input type="hidden" name="reorder" value="1" />{/if}
               <Field
                 id="form-preview-language"
                 label={t('admin.forms.previewLanguage')}
