@@ -27,11 +27,7 @@ export function confirmationBack(back: string | null, locale: string, fallback: 
 }
 
 export function readConfirmation(
-  tenant: {
-    id: string;
-    status: Principal['tenantStatus'];
-    entitlements: Principal['entitlements'];
-  },
+  tenant: TenantAccess & { id: string },
   id: string,
   locale: string,
   preferred?: ReturnType<typeof confirmationBack>
