@@ -111,10 +111,16 @@ export async function exerciseVacancy(page: Page) {
   await expect(page.locator('main')).toContainText('West');
   await expect(page.locator('main')).toContainText('HBO');
   await expect(page.locator('main')).toContainText(salary);
-  await expect(page.getByRole('link', { name: 'Solliciteer', exact: true })).toHaveAttribute(
-    'href',
-    'mailto:vacature@example.org'
-  );
+  const apply = page.getByRole('link', { name: 'Solliciteer', exact: true });
+  await expect(apply).toHaveAttribute('href', 'mailto:vacature@example.org');
+  const centeredApply = async () => {
+    const facts = (await page.locator('.page-event').boundingBox())!;
+    const button = (await apply.boundingBox())!;
+    expect(Math.abs(button.x + button.width / 2 - (facts.x + facts.width / 2))).toBeLessThan(2);
+    expect(button.width).toBeGreaterThanOrEqual(44);
+    expect(button.height).toBeGreaterThanOrEqual(44);
+  };
+  await centeredApply();
   expect(
     JSON.parse(await page.locator('script[type="application/ld+json"]').innerText())
   ).toMatchObject({
@@ -130,6 +136,7 @@ export async function exerciseVacancy(page: Page) {
     await expectNoAxeViolations(page);
     await page.setViewportSize(NARROW);
     await setTextSize(page, '200%');
+    await centeredApply();
     await layoutGate(page, 'vacancy-facts', 'main');
     await page.screenshot({
       path: test.info().outputPath('vacancy-facts-320-200.png'),
