@@ -2,7 +2,8 @@
 // settings and brand assets that sit next to them in a tenant.
 
 import { matchesVacancyFilters } from '../../content/vacancy/filters.js';
-import { allBlocks } from '../../content/blocks.js';
+import { teaserBlocks } from '../../content/access/projection.js';
+import { allBlocks, blockReferences } from '../../content/blocks.js';
 import { documentReferences, type Revision } from '../../content/model.js';
 import { compareItems, matchesItemDocument, matchesItemFilter } from '../../content/listing.js';
 import { comparePublished } from '../../content/published/list.js';
@@ -250,12 +251,12 @@ function memoryPublished(
           const state = item.publication.find((p) => p.locale === locale);
           const revision = s.revisions.get(state?.publishedRevisionId ?? '');
           if (!revision) return false;
-          return (
-            (inPrefooter && revision.document.prefooter !== false) ||
-            (revision.document.access.level === 'public' &&
-              (s.blockRefs.get(revision.id) ?? []).some(
-                (ref) => ref.type === 'form' && ref.refId === formId
-              ))
+          const doc = revision.document;
+          if (inPrefooter && doc.prefooter !== false) return true;
+          if (doc.access.level !== 'public')
+            return blockReferences(teaserBlocks(doc)).forms.includes(formId);
+          return (s.blockRefs.get(revision.id) ?? []).some(
+            (ref) => ref.type === 'form' && ref.refId === formId
           );
         })
         .sort((a, b) => a.id.localeCompare(b.id));

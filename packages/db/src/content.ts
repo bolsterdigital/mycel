@@ -13,6 +13,7 @@ import { sql, type Kysely, type RawBuilder, type Selectable } from 'kysely';
 import {
   Actor,
   Author,
+  blockReferences,
   type ContentDocument,
   documentReferences,
   Pattern,
@@ -30,6 +31,7 @@ import {
   type PersonRepository,
   type SluggedRepository,
   storedActor,
+  teaserBlocks,
 } from '@mycel/core';
 import type { Database } from './infra/schema.js';
 import { listPublished, publishedCards } from './content/published.js';
@@ -501,26 +503,46 @@ export function contentRepository(trx: Trx, tenantId: string): ContentRepository
     },
     async publicFormPlacement(formId, locale, inPrefooter, preferred) {
       // The reference index includes drafts. Follow the published pointer in this locale.
-      const { rows } = await sql<{ type: ItemRecord['type']; slug: string }>`
-        select i.type, i.slug
-        from content_item_locales l
-        join content_items i on i.id = l.item_id
-        join content_revisions r on r.id = l.published_revision_id
-        where l.locale = ${locale} and i.deleted_at is null and i.profile is distinct from 'zone'
-          and (
-            (${inPrefooter} and r.document->>'prefooter' is distinct from 'false')
-            or (
-              coalesce(r.document->'access'->>'level', 'public') = 'public'
-              and exists (
+      // Restricted candidates use core's teaser projection. Only the first unconditional
+      // placement can win, even when the prefooter puts the form on every page of the site.
+      const { rows } = await sql<{
+        type: ItemRecord['type'];
+        slug: string;
+        teaser_document: unknown;
+      }>`
+        with candidates as (
+          select i.id, i.type, i.slug,
+            (i.type = ${preferred?.type ?? ''} and i.slug = ${preferred?.slug ?? ''}) as preferred,
+            case when (${inPrefooter} and r.document->>'prefooter' is distinct from 'false')
+                   or coalesce(r.document->'access'->>'level', 'public') = 'public'
+                 then null else r.document end as teaser_document
+          from content_item_locales l
+          join content_items i on i.id = l.item_id
+          join content_revisions r on r.id = l.published_revision_id
+          where l.locale = ${locale} and i.deleted_at is null and i.profile is distinct from 'zone'
+            and (
+              (${inPrefooter} and r.document->>'prefooter' is distinct from 'false')
+              or exists (
                 select 1 from content_block_refs f where f.revision_id = r.id
                   and f.type = 'form' and f.ref_id = ${formId}::uuid
               )
             )
-          )
-        order by (i.type = ${preferred?.type ?? ''} and i.slug = ${preferred?.slug ?? ''}) desc, i.id
-        limit 1
+        ), ranked as (
+          select *, row_number() over (
+            partition by (teaser_document is null) order by preferred desc, id
+          ) as position
+          from candidates
+        )
+        select type, slug, teaser_document from ranked
+        where teaser_document is not null or position = 1
+        order by preferred desc, id
       `.execute(trx);
-      return rows[0] ?? null;
+      const match = rows.find(({ teaser_document }) => {
+        if (teaser_document === null) return true;
+        const doc = readableDocument(teaser_document);
+        return doc && blockReferences(teaserBlocks(doc)).forms.includes(formId);
+      });
+      return match ? { type: match.type, slug: match.slug } : null;
     },
     async latestDocuments(itemIds) {
       if (!itemIds.length) return new Map();

@@ -8,7 +8,7 @@ import {
   SupporterEvent,
   systemPrincipal,
   useCases,
-  type ContentDocument,
+  type ContentDocumentInput,
 } from '@mycel/core';
 import { closeTenantWork, testTenant } from '@mycel/db/testing';
 import { expectNoAxeViolations } from '../axe';
@@ -30,7 +30,7 @@ export async function exerciseFormConfirmation(
   const principal = systemPrincipal(id, 'form-confirmation-e2e');
   const email = `${site}@probe.test`;
   const reader = `${site}-reader@probe.test`;
-  const { a, b, first, second, zone } = await withInvoker(async (invoker, uow) => {
+  const { a, b, teaser, first, second, zone } = await withInvoker(async (invoker, uow) => {
     await uow.run(principal, (ctx) =>
       ingest(
         ctx,
@@ -66,9 +66,19 @@ export async function exerciseFormConfirmation(
       });
       return form.id;
     };
+    const formBlock = (formId: string): ContentDocumentInput['blocks'][number] => ({
+      type: 'form',
+      version: 1,
+      props: { formId, variant: 'default', width: 'content' },
+    });
     const a = await createForm('Alpha');
     const b = await createForm('Beta');
-    const create = async (slug: string, ids: string[], extra: Partial<ContentDocument> = {}) => {
+    const teaser = await createForm('Teaser');
+    const create = async (
+      slug: string,
+      blocks: ContentDocumentInput['blocks'],
+      extra: Partial<ContentDocumentInput> = {}
+    ) => {
       const { item, revision } = await invoker.run(useCases.createItem, principal, {
         slug,
         document: {
@@ -76,11 +86,7 @@ export async function exerciseFormConfirmation(
           defaultLocale: 'nl',
           locales: ['nl', 'en'],
           title: { nl: slug, en: slug },
-          blocks: ids.map((formId) => ({
-            type: 'form' as const,
-            version: 1 as const,
-            props: { formId },
-          })),
+          blocks,
           ...extra,
         },
       });
@@ -92,11 +98,15 @@ export async function exerciseFormConfirmation(
         });
       return { itemId: item.id, revisionId: revision.id };
     };
-    const first = await create('first', [a, b]);
-    const second = await create('second', [b, a]);
-    await create('members', [a], { access: { level: 'members', teaser: 'lead' } });
-    const zone = await create('zone', [a], { profile: 'zone' });
-    return { a, b, first, second, zone };
+    const first = await create('first', [formBlock(a), formBlock(b)]);
+    const second = await create('second', [formBlock(b), formBlock(a)]);
+    await create(
+      'members',
+      [formBlock(teaser), { type: 'paywall', version: 1, props: {} }, formBlock(a)],
+      { access: { level: 'members', teaser: 'marker' } }
+    );
+    const zone = await create('zone', [formBlock(a)], { profile: 'zone' });
+    return { a, b, teaser, first, second, zone };
   });
   const href = (formId: string, prefix = '') => `${prefix}/_forms/${formId}/thanks`;
   const canonical = href(a);
@@ -157,11 +167,28 @@ export async function exerciseFormConfirmation(
     expect((await page.request.get(`/${site}${canonical}`)).status()).toBe(200);
     await publish(second.itemId, false);
     expect((await page.request.get(`/${site}${canonical}`)).status()).toBe(404);
-    expect((await page.request.get(`/${site}/members/thanks`)).status()).toBe(404);
     const members = new URL('/members', host).href;
     const privateConfirmation = `/members/thanks?form=${a}`;
     expect((await page.request.get(new URL(privateConfirmation, host).href)).status()).toBe(404);
     await page.goto(members);
+    await expect(page.locator(`input[name="formId"][value="${a}"]`)).toHaveCount(0);
+    const teaserForm = page
+      .locator('form')
+      .filter({ has: page.locator(`input[name="formId"][value="${teaser}"]`) });
+    await teaserForm.getByLabel('E-mailadres').fill(`${site}-contact@probe.test`);
+    const [receipt] = await Promise.all([
+      page.waitForResponse((response) => response.url().includes(href(teaser))),
+      teaserForm.locator('button[type="submit"]').click(),
+    ]);
+    const submissions = await withInvoker((invoker) =>
+      invoker.run(useCases.listFormSubmissions, principal, { formId: teaser, limit: 10 })
+    );
+    expect(submissions.total).toBe(1);
+    expect(receipt.status(), 'confirmation after one accepted submission').toBe(200);
+    expect(receipt.headers()['cache-control']).toBe('no-store');
+    expect(receipt.headers()['x-robots-tag']).toBe('noindex');
+    await expect(page.getByText('Ontvangen Teaser')).toBeVisible();
+    await page.locator('main a[href="/members"]').click();
     await page.locator('.reader-gate').getByRole('link', { name: 'Inloggen' }).click();
     await signInReader(reader);
     expect(await post(members, a)).toBe(privateConfirmation);
@@ -196,7 +223,7 @@ export async function exerciseFormConfirmation(
     });
     await publish(first.itemId, false);
     expect(await post(`/${site}/members`, a)).toBe(`/${site}${canonical}?back=%2Fmembers`);
-    const old = await page.request.get(`/${site}/members/thanks`);
+    const old = await page.request.get(`/${site}/members/thanks?form=${a}`);
     expect(old.status()).toBe(200);
     expect(old.url()).toContain(canonical);
 
