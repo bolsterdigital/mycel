@@ -1,0 +1,44 @@
+/* The marker stays inside the link, wrapping below a long translation before the label splits. */
+.form-workspace .ui-subnav :is(a, button) {
+  text-decoration: none;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  min-inline-size: var(--tap);
+}
+.form-workspace .ui-subnav :is(a, button):not([aria-current])::after {
+  content: '';
+  inline-size: 0.4em;
+  block-size: 0.4em;
+  border-block-start: var(--control-border-width) solid;
+  border-inline-end: var(--control-border-width) solid;
+  transform: rotate(45deg);
+  margin-inline-end: 0.25em;
+}
+.form-workspace .ui-subnav :is(a, button):is(:hover, :active) {
+  background: var(--color-muted-bg);
+}
+/* A destination submits the draft while editing, keeping the SubNav layout and focus. */
+.form-workspace .ui-subnav :is(button, span[aria-current]) {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--tap);
+  padding: var(--space-0) var(--space-1);
+  border: 0;
+  border-block-end: 0.1875rem solid transparent;
+  background: transparent;
+  color: var(--color-link);
+  font: inherit;
+  text-align: start;
+}
+.form-workspace .ui-subnav button {
+  cursor: pointer;
+}
+.form-workspace .ui-subnav button:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.form-workspace .ui-subnav span[aria-current] {
+  font-weight: 700;
+  color: var(--color-body-fg);
+  border-block-end-color: var(--color-primary-bg);
+}

@@ -4,6 +4,7 @@
   import { JOINING_KINDS, type FormDefinition } from '@mycel/core';
   import { Actions, Button, Field } from '../ui/index.js';
   import { ui } from '../../../i18n/index.js';
+  import AdminScript from '../trusted/AdminScript.svelte';
   import CopyFields from './CopyFields.svelte';
 
   let {
@@ -20,7 +21,8 @@
   const t = $derived(ui(locale));
 </script>
 
-<form method="post" action="?/definition#form-settings" class="ui-fields">
+<AdminScript src="/_admin/unsaved.js" />
+<form data-unsaved method="post" action="?/definition#form-settings" class="ui-fields">
   <input type="hidden" name="version" value={version} />
   <input type="hidden" name="command" value="settings" />
   <CopyFields
@@ -36,14 +38,6 @@
     label={t('admin.forms.submitLabel')}
     {locale}
     value={form.submitLabel}
-  />
-  <CopyFields
-    prefix="thankYou"
-    id="thankYou"
-    label={t('admin.forms.thankYou')}
-    {locale}
-    value={form.thankYou}
-    multiline
   />
   {#if JOINING_KINDS.includes(form.kind)}
     {#each ['list', 'consentTextVersion'] as const as key}

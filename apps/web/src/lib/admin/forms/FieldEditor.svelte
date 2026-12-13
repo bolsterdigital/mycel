@@ -1,6 +1,7 @@
 <!-- The chosen type controls which native settings can be edited. The stored identity stays
      read-only because submissions, conditions and integrations keep using it. -->
 <script lang="ts">
+  import { page } from '$app/state';
   import { pickAny, type FormDefinition, type FormField } from '@mycel/core';
   import { Actions, Button, Checkbox, Choices, Field } from '../ui/index.js';
   import { ui } from '../../../i18n/index.js';
@@ -51,6 +52,7 @@
       '&previewLocale=' +
       encodeURIComponent(previewLocale)
   );
+  const groups = $derived(posted?.groups ?? page.url.searchParams.get('groups'));
   const prefix = 'edit';
   const short = $derived(type === 'text' || type === 'phone' || type === 'url' || type === 'email');
   const limits = $derived(
@@ -253,7 +255,9 @@
   {/if}
 
   <details
+    data-field-group="conditions"
     open={!!(
+      groups?.includes('conditions') ||
       posted?.['active.mode'] ||
       posted?.['requiredWhen.mode'] ||
       value?.activeWhen ||
@@ -300,7 +304,7 @@
     </Field>
   </details>
   {#if field || removed}
-    <details>
+    <details data-field-group="advanced" open={groups?.includes('advanced')}>
       <summary>{t('admin.forms.advanced')}</summary>
       <dl>
         <dt>{t('admin.forms.id')}</dt>

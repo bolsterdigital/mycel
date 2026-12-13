@@ -25,6 +25,7 @@ export async function authorMail(
   operatorEmail: string
 ) {
   const panel = page.locator('#form-notifications');
+  await panel.locator('a[href*="editMail=receipt"]').click();
   const receipt = panel.locator('form:has(#mail-receipt-enabled)');
   await receipt.locator('[name="enabled"]').check();
   await receipt.locator('[name="subject.nl"]').fill(fixture.receipt);
@@ -45,7 +46,7 @@ export async function authorMail(
   await expect(page.locator('[role="alert"]')).toHaveCount(0);
 
   const draft = panel.locator('#mail-new');
-  await draft.locator(':scope > summary').click();
+  await draft.locator('a').click();
   for (const [index, address] of fixture.team.entries()) {
     await draft.locator('[name="recipient"]').nth(index).fill(address);
   }
@@ -64,16 +65,21 @@ export async function authorMail(
   await draft.locator('[name="subject.nl"]').fill(fixture.notification);
   await draft.locator('[name="subject.en"]').fill('Sighting');
   await draft.locator('[name="text.nl"]').fill('Van {{field:naam}}');
-  await draft.locator('button[value="action"]').click();
+  await draft.locator('button[type="submit"]').click();
   await expect(page.locator('[role="alert"]')).toHaveCount(0);
 
+  await panel.locator('a[href*="editMail=delivery"]').click();
   const enabled = panel.locator('#mail-enabled');
   await expect(enabled).not.toBeChecked();
   await enabled.check();
   await panel.locator('form:has(#mail-enabled) button').click();
+  await expect(enabled).toHaveCount(0);
+  await panel.locator('a[href*="editMail=delivery"]').click();
   await expect(enabled).toBeChecked();
+  await panel.locator('form:has(#mail-enabled) button').click();
   const saved = panel.locator('details[id^="mail-notification-"]');
   await saved.locator(':scope > summary').click();
+  await saved.locator('a[href*="editMail=action"]').click();
   await expect(saved.locator('[name="recipient"]').nth(1)).toHaveValue(fixture.team[1]!);
   await expect(saved.locator('[name="subject.en"]')).toHaveValue('Sighting');
 
@@ -92,7 +98,8 @@ export async function authorMail(
   await group.screenshot({ path: shot });
   await test.info().attach('form-mail-320-200', { path: shot, contentType: 'image/png' });
 
-  await group.locator('a').click();
+  await group.locator('button[value^="preview:"]').click();
+  await page.locator('#settings-leave [value="discard"]').click();
   const sample = page.locator('#form-mail-preview');
   await sample.locator('[name="locale"]').selectOption('nl');
   await sample.locator('[name="sample.email"]').fill(fixture.matched);

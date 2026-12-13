@@ -7,6 +7,7 @@
     Field,
     Notice,
     PageHeader,
+    RowAction,
     Section,
     Table,
   } from '#lib/admin/ui/index.js';
@@ -44,10 +45,15 @@
   <Table id="form-inventory" caption={t('admin.forms.title')} {columns} stack hideCaption>
     {#snippet rows()}
       {#each data.forms as f, index (f.id)}
-        <tr>
+        <tr id="form-{f.id}">
           <th scope="row"
-            ><a href="/admin/{data.tenant.slug}/forms/{f.id}"
-              >{formDefinitionName(f, data.locale, data.tenant.defaultLocale)}</a
+            ><RowAction
+              href="/admin/{data.tenant.slug}/forms/{f.id}"
+              title={formDefinitionName(f, data.locale, data.tenant.defaultLocale)}
+            /><Button
+              variant="secondary"
+              href="/admin/{data.tenant.slug}/forms/{f.id}/settings/confirmations?from=list"
+              >{t('admin.forms.settings')}</Button
             ></th
           >
           <td data-label={t('admin.forms.kind')}>{t(`admin.forms.option.${f.kind}`)}</td>

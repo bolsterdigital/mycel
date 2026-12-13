@@ -1,13 +1,15 @@
 <!-- Sub-navigation between the sections of one screen (settings per subject, tabs of an item).
-     Links, not ARIA tabs: each section is its own URL and works without JavaScript; the current
-     one carries aria-current="page". Items wrap; none is ever cut off. -->
+     Each section has its own URL. An active editor can post its draft before navigation.
+     Items wrap and the current section carries aria-current="page". -->
 <script lang="ts">
   let {
     label,
     items,
+    draftForm,
   }: {
     label: string;
-    items: readonly { href: string; label: string; current?: boolean }[];
+    items: readonly { href: string; label: string; current?: boolean; leave?: string }[];
+    draftForm?: string;
   } = $props();
 </script>
 
@@ -15,7 +17,17 @@
   <ul>
     {#each items as item (item.href)}
       <li>
-        <a href={item.href} aria-current={item.current ? 'page' : undefined}>{item.label}</a>
+        {#if draftForm && item.leave}
+          {#if item.current}
+            <span aria-current="page">{item.label}</span>
+          {:else}
+            <button type="submit" form={draftForm} name="leave" value={item.leave} formnovalidate>
+              {item.label}
+            </button>
+          {/if}
+        {:else}
+          <a href={item.href} aria-current={item.current ? 'page' : undefined}>{item.label}</a>
+        {/if}
       </li>
     {/each}
   </ul>

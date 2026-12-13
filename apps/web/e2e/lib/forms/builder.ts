@@ -296,6 +296,7 @@ export async function buildAndSubmit(page: Page, locale: string) {
 
   const fixture = mailFixture(slug);
   await page.goto(adminPath);
+  await page.goto(adminPath + '/settings/notifications');
   await authorMail(page, locale, fixture, email);
   await page.setViewportSize({ width: 1280, height: 900 });
   await publishFormPage(page, slug, formId, locale);

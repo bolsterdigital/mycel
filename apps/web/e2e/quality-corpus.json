@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "fixtureVersion": "43a-v16",
+  "fixtureVersion": "43a-v17",
   "tenant": "probe",
   "themeProfiles": {
     "default": {
@@ -330,6 +330,18 @@
       {
         "name": "form-editor",
         "path": "/admin/probe/forms/{form-id}",
+        "state": "editing",
+        "indexable": false
+      },
+      {
+        "name": "form-confirmations",
+        "path": "/admin/probe/forms/{form-id}/settings/confirmations",
+        "state": "editing",
+        "indexable": false
+      },
+      {
+        "name": "form-notifications",
+        "path": "/admin/probe/forms/{form-id}/settings/notifications",
         "state": "editing",
         "indexable": false
       },

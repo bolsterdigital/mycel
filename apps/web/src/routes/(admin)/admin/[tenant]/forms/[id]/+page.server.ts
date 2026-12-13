@@ -9,6 +9,11 @@ import {
   fieldMoveId,
   fieldRowId,
 } from '#lib/admin/forms/field-list.js';
+import {
+  settingsContext,
+  settingsDestination,
+  type SettingsDraft,
+} from '#lib/admin/forms/settings-navigation.js';
 import { fieldDraft, fieldDestination } from '#lib/server/forms/draft.js';
 import { randomUUID } from 'node:crypto';
 import {
@@ -21,17 +26,18 @@ import {
 } from '@mycel/core';
 import { act, loaded, text } from '#lib/server/admin/admin-actions.js';
 import { runtime } from '#lib/server/runtime.js';
-import { checked, predicate, updateDefinition } from '#lib/server/forms/input.js';
+import { checked, localizedInput, predicate, updateDefinition } from '#lib/server/forms/input.js';
 import { changeFormMail } from '#lib/server/forms/mail-input.js';
 import { editOptionRows } from '#lib/server/forms/options.js';
-import type { Actions, PageServerLoad } from './$types';
+import type { Actions, ServerLoadEvent } from '@sveltejs/kit';
+type FormParams = { tenant: string; id: string };
 const copy = {
   conflict: 'admin.forms.conflict',
   invalid: 'admin.forms.invalid',
   notFound: 'admin.forms.missing',
 } as const;
 const run = () => runtime().invoker;
-export const load: PageServerLoad = async ({ parent, locals, params }) => {
+export const load = async ({ parent, locals, params }: ServerLoadEvent<FormParams>) => {
   await parent();
   const p = locals.principal!;
   // The authoring inventory is the capability gate, independent of public form.get.
@@ -69,6 +75,16 @@ export const load: PageServerLoad = async ({ parent, locals, params }) => {
   return { definition, mail, feeds, connections, submissionCount, membership, testRequestId };
 };
 const done = () => ({ done: true });
+const saveMail = async (p: Principal, id: string, data: FormData) => {
+  const state = await run().run(useCases.getFormMailSettings, p, {});
+  const baseVersion = Number(text(data, 'version'));
+  if (baseVersion !== state.version)
+    throw new UseCaseError('conflict', 'forms.mail.version.conflict');
+  await run().run(useCases.updateFormMailSettings, p, {
+    baseVersion,
+    value: changeFormMail(state.value, id, data),
+  });
+};
 const formTenant = async (slug: string) => {
   const tenant = await runtime().tenants.findBySlug(slug);
   if (!tenant) throw notFound('tenant');
@@ -90,7 +106,7 @@ const sample = async (principal: Principal, id: string, data: FormData) => {
   );
   return { form, values };
 };
-export const actions: Actions = {
+export const actions = {
   definition: async (event) => {
     const result = await act(event, 'definition', copy, async (p, data) => {
       const { form } = await run().run(useCases.getFormForAuthoring, p, { id: event.params.id });
@@ -140,6 +156,7 @@ export const actions: Actions = {
       const follow = decision === 'save' || decision === 'discard';
       const step = follow && /^(duplicate|remove|up|down):/.test(target);
       const save = decision !== 'discard';
+      let returnId = old ? id : '';
       if (save || step) {
         if (text(data, 'version') !== version || (save && id && !old))
           throw new UseCaseError('conflict', 'form changed');
@@ -179,6 +196,7 @@ export const actions: Actions = {
         if (save) {
           data.set('command', 'field');
           value = updateDefinition(data, form, defaultLocale);
+          if (!old && target === 'settings') returnId = fieldKey(value.fields.at(-1)!);
         }
         if (step) {
           const movement = new FormData();
@@ -193,9 +211,10 @@ export const actions: Actions = {
         location: fieldDestination(
           follow ? target : 'close',
           event.url.pathname,
-          old ? id : '',
+          returnId,
           preview,
-          labelLocale
+          labelLocale,
+          text(data, 'groups')
         ),
       };
     });
@@ -206,15 +225,65 @@ export const actions: Actions = {
     if (result.location) redirect(303, result.location);
     return result;
   },
-  mail: (event) =>
-    act(event, 'mail', copy, async (p, data) => {
-      const state = await run().run(useCases.getFormMailSettings, p, {});
-      await run().run(useCases.updateFormMailSettings, p, {
-        baseVersion: Number(text(data, 'version')),
-        value: changeFormMail(state.value, event.params.id, data),
+  settings: async (event) => {
+    let settingsDraft: SettingsDraft | undefined;
+    const result = await act(event, 'settings', copy, async (p, data) => {
+      const match = /\/settings\/(confirmations|notifications)\/?$/.exec(event.url.pathname);
+      if (!match) throw notFound('form settings');
+      const mail = match[1] === 'notifications';
+      if (!can(p, mail ? 'mailing:send' : 'content:publish'))
+        throw new UseCaseError('forbidden', 'form settings');
+      const { form, version } = await run().run(useCases.getFormForAuthoring, p, {
+        id: event.params.id,
       });
-      return done();
-    }),
+      const { locales } = await formTenant(event.params.tenant);
+      const base = `/admin/${event.params.tenant}/forms/${form.id}`;
+      const query = event.url.searchParams;
+      const field = form.fields.find((item) => fieldKey(item) === query.get('field'));
+      const context = settingsContext(query, field && fieldKey(field), locales);
+      const leave = text(data, 'leave');
+      const pending = leave || text(data, 'pending');
+      const location = settingsDestination(base, context, pending);
+      const decision = text(data, 'decision');
+      const draft = {
+        fields: Object.fromEntries(
+          [...data].filter((pair): pair is [string, string] => typeof pair[1] === 'string')
+        ),
+        recipients: data.getAll('recipient').map(String),
+        pending: decision === 'stay' || !location ? '' : pending,
+      };
+      settingsDraft = draft;
+      if (decision === 'discard' && location) return { location };
+      if (decision === 'stay') return { settingsDraft: draft };
+      if (leave && location) {
+        const unchanged =
+          !mail &&
+          text(data, 'version') === version &&
+          locales.every(
+            (locale) =>
+              text(data, 'thankYou.' + locale).replaceAll('\r\n', '\n') ===
+              (form.thankYou[locale] ?? '')
+          );
+        return unchanged ? { location } : { settingsDraft: draft };
+      }
+      if (mail) {
+        if (data.has('remove')) data.set('command', text(data, 'remove'));
+        await saveMail(p, event.params.id, data);
+        return {
+          location:
+            (decision === 'save' && location) ||
+            settingsDestination(base, context, 'notifications')!,
+        };
+      }
+      const value = { ...form, thankYou: localizedInput(data, 'thankYou', form.thankYou) };
+      await run().run(useCases.updateForm, p, { baseVersion: text(data, 'version'), value });
+      return decision === 'save' && location ? { location } : done();
+    });
+    if ('status' in result && settingsDraft)
+      return fail(result.status, { ...result.data, settingsDraft });
+    if ('location' in result && result.location) redirect(303, result.location);
+    return result;
+  },
   feed: (event) =>
     act(event, 'feed', copy, async (p, data) => {
       const state = await run().run(useCases.getFormFeeds, p, {}),
@@ -303,4 +372,4 @@ export const actions: Actions = {
         sample: { values, locale: text(data, 'locale') },
       };
     }),
-};
+} satisfies Actions<FormParams>;
