@@ -141,7 +141,7 @@
         >{t('admin.forms.settings')}</Button
       >
     </Actions>
-  {:else if !removed}
+  {:else if !removed && !reorder}
     {#if data.submissionCount !== null}<p>
         <a href="/admin/{data.tenant.slug}/forms/{definition.id}/submissions"
           >{t('admin.forms.submissions')} ({data.submissionCount})</a
@@ -244,7 +244,7 @@
       {/if}
     </div>
   </Section>
-  {#if !editing && !removed}
+  {#if !editing && !removed && !reorder}
     {#if data.mail}
       <Section
         id="form-notifications"
