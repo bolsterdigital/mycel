@@ -28,10 +28,11 @@
 <style>
   .row-action > :global(.ui-button) {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     gap: var(--space-2);
     inline-size: 100%;
-    padding: var(--space-2);
+    padding: var(--space-2) min(var(--space-2), 2vw);
     min-block-size: var(--tap);
     text-decoration: none;
   }
@@ -46,12 +47,16 @@
   }
   .row-action :global(.ui-icon) {
     flex: none;
+    margin-inline-start: auto;
   }
   .copy {
     display: grid;
     gap: var(--space-0);
+    /* Give the longest word room before reserving space for the chevron. */
+    flex: 1 1 min-content;
     min-inline-size: 0;
-    overflow-wrap: anywhere;
+    max-inline-size: 100%;
+    overflow-wrap: break-word;
   }
   .facts {
     color: var(--color-muted-fg);

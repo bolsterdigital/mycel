@@ -205,7 +205,7 @@ async function exerciseFieldRows(page: Page, locale: string) {
   await originalRow.locator('[name="step"][value="duplicate:onderwerp"]').click();
   const duplicateLink = section.locator('#form-field-onderwerp_2');
   const duplicate = duplicateLink.locator('xpath=ancestor::li[1]');
-  await expect(duplicateLink).toContainText(locale === 'nl' ? 'veld 3 van 3' : 'field 3 of 3');
+  await expect(duplicateLink).toContainText(locale === 'nl' ? 'veld 4 van 4' : 'field 4 of 4');
 
   await page.setViewportSize(NARROW);
   await setTextSize(page, '200%');
