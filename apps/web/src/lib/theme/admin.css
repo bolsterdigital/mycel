@@ -328,6 +328,35 @@
   .admin-workspace .page.admin > h1 {
     max-width: 48rem;
   }
+  /* When the sidebar sits above the page, pack controls at their natural widths in DOM
+     order. Open disclosures take an entire row so their contents cannot squeeze adjacent
+     controls. A second breakpoint would guess which labels fit in a particular language. */
+  @media (width < 60rem) {
+    .admin-sidebar {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-1);
+    }
+    .admin-sidebar-top {
+      display: contents;
+    }
+    .admin-sidebar > *,
+    .admin-sidebar-top > * {
+      max-inline-size: 100%;
+    }
+    .admin-account[open],
+    .admin-menu[open] {
+      flex-basis: 100%;
+    }
+    .admin-content-locale {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-0) var(--space-1);
+      padding-block: 0;
+    }
+  }
   @media (min-width: 60rem) {
     .admin-shell {
       display: grid;
