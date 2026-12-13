@@ -1902,3 +1902,60 @@ test('the tag manager loads only after consent, and never on a page with a form'
 // An accepted signup reaches Plausible from the worker as one closed event, never the visitor.
 test('the worker counts an accepted signup once, also through an outage', ({ page, baseURL }) =>
   exerciseCountedSignup(page, baseURL!));
+for (const corrections of [0, 1, 2])
+  test(`Back and Forward after ${corrections} server corrections use only GETs`, async ({
+    page,
+    request,
+  }, testInfo) => {
+    await page.context().setExtraHTTPHeaders(forwarded());
+    await page.goto('/probe/en/signup');
+    const original = page.url();
+    const { formId } = formFields(await page.content());
+    const email = 'recover-' + testInfo.project.name + '-' + Date.now() + '@example.org';
+    const field = page.getByLabel('E-mail address', { exact: true });
+    const submit = page.getByRole('button', { name: 'Sign up' });
+    const posts: string[] = [];
+    page.on('request', (r) => {
+      if (r.method() === 'POST' && new URL(r.url()).pathname !== '/_reports') posts.push(r.url());
+    });
+    for (const value of ['first-invalid', 'second-invalid'].slice(0, corrections)) {
+      await field.fill(value);
+      await page.getByLabel(/send me the newsletter/).check();
+      await submit.evaluate((b: HTMLButtonElement) => (b.formNoValidate = true));
+      await pastMinimumFillTime(page);
+      const response = page.waitForResponse(
+        (r) => r.request().method() === 'GET' && r.request().isNavigationRequest()
+      );
+      await submit.click();
+      const recovery = await response;
+      expect(recovery.headers()['cache-control']).toBe('private, no-store');
+      expect(recovery.url()).not.toContain(value);
+      expect(recovery.request().redirectedFrom()?.method()).toBe('POST');
+      expect((await recovery.request().redirectedFrom()?.response())?.status()).toBe(303);
+      await expect(field).toHaveAttribute('aria-invalid', 'true');
+      await expect(field).toHaveValue(value);
+      await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    }
+    await field.fill(email);
+    await page.getByLabel(/send me the newsletter/).check();
+    await pastMinimumFillTime(page);
+    await submit.click();
+    await expect(page).toHaveURL(/\/thanks\?back=/);
+    const destination = page.url();
+    await page.reload();
+    const back = await page.goBack();
+    expect(back?.request().method()).toBe('GET');
+    await expect(page).toHaveURL(original);
+    await expect(field).toBeVisible();
+    await page.goForward();
+    await expect(page).toHaveURL(destination);
+    await page.reload();
+    expect(posts).toHaveLength(corrections + 1);
+    await linkFor(request, email);
+    expect(mailsTo(email)).toBe(1);
+    const principal = systemPrincipal(await tenantId(), 'e2e-recovery');
+    const submissions = await withInvoker((invoker) =>
+      invoker.run(useCases.listFormSubmissions, principal, { formId, q: email })
+    );
+    expect(submissions.total).toBe(1);
+  });
