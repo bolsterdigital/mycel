@@ -106,10 +106,19 @@ export async function exerciseFormConfirmation(page: Page, baseURL: string) {
       'Thank you for your submission'
     );
     await expect(page.getByText('Received Alpha')).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Back to the page' })).toHaveAttribute(
-      'href',
-      '/en/first'
-    );
+    const back = page.getByRole('link', { name: 'Back to the page' });
+    await expect(back).toHaveAttribute('href', '/en/first');
+    if (isA11y()) {
+      await page.setViewportSize(NARROW);
+      await setTextSize(page, '200%');
+      await layoutGate(page, 'public thank-you page at 320 px and 200% text', 'main');
+      await expect(back).toHaveCSS('text-decoration-line', 'underline');
+      await expectNoAxeViolations(page);
+      await back.focus();
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL(source);
+      await page.setViewportSize({ width: 1280, height: 900 });
+    }
 
     const publish = (itemId: string, published: boolean) =>
       withInvoker((invoker) =>
