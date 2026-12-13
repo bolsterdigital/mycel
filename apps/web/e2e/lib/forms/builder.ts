@@ -12,7 +12,7 @@ import { layoutGate, NARROW, setTextSize } from '../layout';
 import { forwarded, login } from '../login';
 import { authorMail, expectMailDelivery, mailFixture } from './mail';
 
-export async function buildAndSubmit(page: Page, locale: string) {
+async function contactFixture(page: Page, locale: string) {
   const slug = `form-builder-${crypto.randomUUID().slice(0, 12)}`;
   const email = `${slug}@probe.test`;
   const tenant = await asOwner((db) =>
@@ -52,6 +52,97 @@ export async function buildAndSubmit(page: Page, locale: string) {
   await editor.locator('[name="maxLength"]').fill('80');
   await save();
 
+  return { slug, email, tenant, principal, adminPath, formId, editor, label, save };
+}
+
+export async function recoverField(page: Page, locale: string) {
+  const { tenant, adminPath, editor } = await contactFixture(page, locale);
+  await page.locator('a[href="?field=naam#edit-field"]').click();
+  const help = (lang: string) => editor.locator(`[name="help.${lang}"]`);
+  const version = editor.locator('[name="version"]');
+  const original = await version.inputValue();
+  const limit = editor.locator('[name="maxLength"]');
+  const switchField = page.locator('button[value="field:email"]');
+  const decision = (value: string) => editor.locator(`[name="decision"][value="${value}"]`);
+  await help('nl').fill('Je volledige naam');
+  await help('en').fill('Use your full name');
+  await limit.fill('-1');
+  await limit.press('Enter');
+  const summary = page.locator('#field-response');
+  await expect(summary.locator('a[href="#edit-maxLength"]')).toHaveCSS(
+    'text-decoration-line',
+    'underline'
+  );
+  await expect(summary).toBeFocused();
+  await expect(limit).toHaveAttribute('aria-invalid', 'true');
+  await summary.locator('a').press('Enter');
+  await expect(limit).toBeFocused();
+  if (test.info().project.name === 'a11y') {
+    expect(
+      await page.evaluate(() =>
+        window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
+      )
+    ).toBe(false);
+  }
+  await expect(version).toHaveValue(original);
+  await expect(limit).toHaveValue('-1');
+  await expect(help('nl')).toHaveValue('Je volledige naam');
+  await expect(help('en')).toHaveValue('Use your full name');
+  await switchField.click();
+  await expect(help('en')).toHaveValue('Use your full name');
+  await page.setViewportSize(NARROW);
+  await setTextSize(page, '200%');
+  await layoutGate(page, 'unsaved field actions at 320px / 200%', 'main');
+  await expectNoAxeViolations(page);
+  await summary.screenshot({ path: test.info().outputPath(`field-draft-${locale}-320-200.png`) });
+  await page
+    .locator('main')
+    .screenshot({ path: test.info().outputPath(`field-editor-${locale}-320-200.png`) });
+  await decision('stay').press('Enter');
+  await expect(editor.locator(`[name="label.${locale}"]`)).toBeFocused();
+  await expect(limit).toHaveValue('-1');
+  await page.locator('[name="previewLocale"]').selectOption('en');
+  await page.locator('button[value="preview"]').click();
+  await decision('save').click();
+  await expect(summary.locator('[role="alert"]')).toBeVisible();
+  await expect(help('en')).toHaveValue('Use your full name');
+  await expect(page.locator('[name="previewLocale"]')).toHaveValue('en');
+  await limit.fill('80');
+  await switchField.click();
+  await decision('save').click();
+  await expect(editor.locator('[name="fieldId"]')).toHaveValue('email');
+  await page.goto(adminPath + '?field=naam');
+  await expect(help('nl')).toHaveValue('Je volledige naam');
+  await expect(help('en')).toHaveValue('Use your full name');
+  await expect(limit).toHaveValue('80');
+  const base = await version.inputValue();
+  const other = await page.context().newPage();
+  await other.goto(page.url());
+  await other.locator('[name="maxLength"]').fill('81');
+  await other.locator('#field-editor button[value="field"]:visible').click();
+  await expect(other.locator('#field-editor')).toHaveCount(0);
+  await other.close();
+  await help('en').fill('Local draft');
+  await limit.press('Enter');
+  await expect(summary.locator('[role="alert"]')).toBeVisible();
+  await expect(version).toHaveValue(base);
+  await expect(help('en')).toHaveValue('Local draft');
+  await page.getByText(locale === 'nl' ? 'Veld toevoegen' : 'Add field', { exact: true }).click();
+  await page.locator('button[value="new:text"]').click();
+  await decision('stay').click();
+  await expect(help('en')).toHaveValue('Local draft');
+  await editor.locator('[value="close"]').click();
+  await decision('discard').click();
+  await page.locator('a[href="?field=naam#edit-field"]').click();
+  await expect(limit).toHaveValue('81');
+  await expect(help('en')).toHaveValue('Use your full name');
+  await page.goto(adminPath);
+  await asOwner((db) => closeTenantWork(db, [tenant.id]));
+}
+
+export async function buildAndSubmit(page: Page, locale: string) {
+  const { slug, email, tenant, principal, adminPath, formId, editor, label, save } =
+    await contactFixture(page, locale);
   await selectType(page, locale, 'choice');
   await label('Onderwerp', 'Subject');
   const onChoice = editor.locator('[name="optionStep"][value="add"]');
@@ -68,6 +159,8 @@ export async function buildAndSubmit(page: Page, locale: string) {
     await editor.locator(`[name="option.${index}.en"]`).fill(en!);
   }
   await editor.locator('[name="optionStep"][value="up:2"]').click();
+  await page.locator('button[value="field:email"]').click();
+  await editor.locator('[name="decision"][value="stay"]').click();
   await expect(editor.locator('[name="option.1.en"]')).toHaveValue('Other');
   await page.setViewportSize(NARROW);
   await setTextSize(page, '200%');

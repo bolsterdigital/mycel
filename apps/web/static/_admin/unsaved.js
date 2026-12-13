@@ -12,6 +12,7 @@ for (const form of document.querySelectorAll('form[data-unsaved]')) {
     changed.add(form);
     if (note) note.hidden = false;
   };
+  if (form.dataset.dirty === 'true') mark();
   form.addEventListener('input', mark);
   form.addEventListener('change', mark);
   form.addEventListener('submit', () => changed.delete(form));

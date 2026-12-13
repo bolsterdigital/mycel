@@ -1,4 +1,5 @@
 // Native predicate decoding is typed and bounded; locale edits preserve unoffered locales.
+import { fieldDraft, fieldDestination } from './draft.js';
 import { describe, it, expect } from 'vitest';
 import { fieldInput, predicate, localizedInput, updateDefinition } from './input.js';
 import { FormDefinition } from '@mycel/core';
@@ -159,4 +160,40 @@ describe('native form authoring input', () => {
     expect(settings('membership')).toMatchObject({ kind: 'membership', tierId });
     expect(settings('contact').tierId).toBeUndefined();
   });
+});
+
+it('keeps refused controls independent of validation and never redirects to posted copy', () => {
+  const post = data({
+    version: 'before',
+    'help.en': 'Unsaved',
+    'active.mode': 'atom',
+    'active.0.value': 'incomplete',
+    maxLength: '-1',
+    'option.0.nl': 'Anders',
+    'option.1.en': 'Other',
+    leave: 'field:email',
+  });
+  post.append('origin', '1');
+  post.append('origin', '');
+  expect(() => predicate(post, 'active')).toThrow();
+  expect(fieldDraft(post)).toMatchObject({
+    values: {
+      version: 'before',
+      'help.en': 'Unsaved',
+      'active.0.value': 'incomplete',
+      maxLength: '-1',
+    },
+    invalidLength: true,
+    rows: [
+      { origin: '1', label: { nl: 'Anders' } },
+      { origin: '', label: { en: 'Other' } },
+    ],
+  });
+  for (const value of ['', '1', '10000', '10001', '0', '0.5']) {
+    post.set('maxLength', value);
+    expect(fieldDraft(post).invalidLength).toBe(!['', '1', '10000'].includes(value));
+  }
+  expect(fieldDestination('https://outside.test', '/forms/id', 'naam', 'nl')).toBe(
+    '/forms/id?previewLocale=nl#form-fields'
+  );
 });

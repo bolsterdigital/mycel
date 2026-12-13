@@ -201,7 +201,8 @@ async function exerciseFieldRows(page: Page, locale: string) {
     .first();
   await original.getByRole('link', { name: edit }).click();
   await expect(page.locator('#edit-field [name="label.en"]')).toHaveValue('Topic');
-  await original.locator('[name="step"][value="duplicate:onderwerp"]').click();
+  await section.locator('[name="step"][value="duplicate:onderwerp"]').click();
+  await section.locator('[name="decision"][value="discard"]').click();
   const duplicate = section.locator('li').filter({
     has: page.locator('[name="step"][value="up:onderwerp_2"]'),
   });

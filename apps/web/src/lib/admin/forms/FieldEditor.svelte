@@ -4,10 +4,11 @@
   import { pickAny, type FormDefinition, type FormField } from '@mycel/core';
   import { Actions, Button, Checkbox, Choices, Field } from '../ui/index.js';
   import { ui } from '../../../i18n/index.js';
+  import AdminScript from '../trusted/AdminScript.svelte';
   import Condition from './Condition.svelte';
   import CopyFields from './CopyFields.svelte';
   import OptionRows from './OptionRows.svelte';
-  import type { OptionRow } from './field-types.js';
+  import type { FieldDraft } from './field-types.js';
 
   let {
     field,
@@ -19,6 +20,7 @@
     version,
     type,
     draft,
+    previewLocale,
   }: {
     field?: FormField;
     form: FormDefinition;
@@ -28,13 +30,24 @@
     locales: readonly string[];
     version: string;
     type: FormField['type'];
-    draft?: { field: FormField; rows: OptionRow[]; version: string };
+    draft?: FieldDraft | undefined;
+    previewLocale: string;
   } = $props();
 
   const t = $derived(ui(locale));
-  const value = $derived(draft?.field ?? field);
+  const value = $derived(field);
+  const posted = $derived(draft?.values);
+  function copy(prefix: string, stored?: Record<string, string>) {
+    return posted
+      ? Object.fromEntries(locales.map((lang) => [lang, posted?.[prefix + '.' + lang] ?? '']))
+      : stored;
+  }
   const key = $derived(field?.id ?? field?.name ?? '');
-  const actionQuery = $derived(key ? `field=${encodeURIComponent(key)}` : `newField=${type}`);
+  const actionQuery = $derived(
+    (key ? `field=${encodeURIComponent(key)}` : `newField=${type}`) +
+      '&previewLocale=' +
+      encodeURIComponent(previewLocale)
+  );
   const prefix = 'edit';
   const short = $derived(type === 'text' || type === 'phone' || type === 'url' || type === 'email');
   const limits = $derived(
@@ -56,21 +69,51 @@
   );
 </script>
 
-<form method="post" action="?/definition&{actionQuery}#edit-field" class="ui-fields">
-  <input type="hidden" name="version" value={draft?.version ?? version} />
+<svelte:head><AdminScript src="/_admin/unsaved.js" /></svelte:head>
+<form
+  id="field-editor"
+  data-unsaved
+  data-dirty={draft ? 'true' : undefined}
+  method="post"
+  action="?/field&{actionQuery}#field-response"
+  class="ui-fields"
+  novalidate
+>
+  <input type="hidden" name="version" value={posted?.version ?? version} />
   <input type="hidden" name="fieldId" value={key} />
   <input type="hidden" name="type" value={type} />
-  <!-- Enter in a text input saves the field. Row buttons only act when explicitly pressed. -->
-  <button type="submit" name="command" value="field" hidden data-default-submit
-    >{t('admin.forms.save')}</button
-  >
+  <input type="hidden" name="currentPreview" value={posted?.currentPreview ?? previewLocale} />
+  {#if draft?.destination}
+    <input type="hidden" name="pending" value={draft.destination} />
+    <div id="field-response" tabindex="-1">
+      <p>
+        {t('admin.forms.unsaved')}: {copy('label', field?.label)?.[locale] ||
+          field?.name ||
+          t(`admin.forms.option.${type}`)}
+      </p>
+      <Actions>
+        <Button name="decision" value="save">{t('admin.forms.continue')}</Button>
+        <Button
+          variant="secondary"
+          name="decision"
+          value="stay"
+          formaction="?/field&{actionQuery}#edit-label-{locales.includes(locale)
+            ? locale
+            : fallback}">{t('admin.forms.stay')}</Button
+        >
+        <Button variant="danger" name="decision" value="discard"
+          >{t('admin.forms.discardDraft')}</Button
+        >
+      </Actions>
+    </div>
+  {:else if !draft?.failed}<div id="field-response" tabindex="-1"></div>{/if}
   <CopyFields
     id="{prefix}-label"
     prefix="label"
     label={t('admin.forms.label')}
     {locale}
     {locales}
-    value={value?.label}
+    value={copy('label', value?.label)}
     requiredLocale={field ? undefined : fallback}
   />
   {#if type !== 'hidden'}
@@ -80,14 +123,14 @@
       label={t('admin.forms.help')}
       {locale}
       {locales}
-      value={value?.help}
+      value={copy('help', value?.help)}
     />
     <input type="hidden" name="requiredControl" value="1" />
     <Checkbox
       id="{prefix}-required"
       name="required"
       label={t('admin.forms.required')}
-      checked={value?.required}
+      checked={posted ? posted.required === 'on' : value?.required}
     />
   {/if}
 
@@ -98,7 +141,8 @@
           {#each ['', 'half', 'compact'] as layout (layout)}
             <option
               value={layout}
-              selected={layout === ((value && 'layout' in value && value.layout) || '')}
+              selected={layout ===
+                (posted?.layout ?? ((value && 'layout' in value && value.layout) || ''))}
             >
               {t(`admin.forms.layout.${layout || 'full'}` as 'admin.forms.layout.full')}
             </option>
@@ -112,11 +156,14 @@
     <Field
       id="{prefix}-{limit}"
       name={limit}
+      error={limit === 'maxLength' && draft?.failed && draft.invalidLength
+        ? t('admin.forms.lengthError')
+        : undefined}
       type="number"
       step={limit === 'maxLength' ? '1' : 'any'}
       label={t(`admin.forms.option.${limit}`)}
       {locale}
-      value={limitValue(value, limit)}
+      value={posted?.[limit] ?? limitValue(value, limit)}
     />
   {/each}
 
@@ -127,13 +174,13 @@
       label={t('admin.forms.presets')}
       hint={t('admin.forms.presets.hint')}
       {locale}
-      value={value?.type === 'amount' ? value.presets?.join(', ') : undefined}
+      value={posted?.presets ?? (value?.type === 'amount' ? value.presets?.join(', ') : undefined)}
     />
     <Checkbox
       id="{prefix}-custom"
       name="custom"
       label={t('admin.forms.custom')}
-      checked={value?.type !== 'amount' || value.custom !== false}
+      checked={posted ? posted.custom === 'on' : value?.type !== 'amount' || value.custom !== false}
     />
     {#if form.kind === 'donation'}
       <Choices
@@ -147,13 +194,17 @@
           value,
           label: t(`admin.forms.intervals.${value}`),
         }))}
-        selected={value?.type === 'amount' ? (value.intervals ?? ['once']) : ['once']}
+        selected={draft
+          ? draft.intervals
+          : value?.type === 'amount'
+            ? (value.intervals ?? ['once'])
+            : ['once']}
       />
     {/if}
   {/if}
 
   {#if type === 'choice' || type === 'multiple-choice'}
-    <OptionRows {rows} {locale} {locales} optionAction="?/options&{actionQuery}#edit-field" />
+    <OptionRows {rows} {locale} {locales} optionAction="?/field&{actionQuery}#field-response" />
   {/if}
 
   {#if type === 'hidden'}
@@ -162,14 +213,22 @@
       name="hiddenValue"
       label={t('admin.forms.hiddenValue')}
       {locale}
-      value={value?.type === 'hidden' ? value.value : ''}
+      value={posted ? posted.hiddenValue : value?.type === 'hidden' ? value.value : ''}
     />
   {/if}
 
-  <details open={!!(value?.activeWhen || value?.requiredWhen)}>
+  <details
+    open={!!(
+      posted?.['active.mode'] ||
+      posted?.['requiredWhen.mode'] ||
+      value?.activeWhen ||
+      value?.requiredWhen
+    )}
+  >
     <summary>{t('admin.forms.conditions')}</summary>
     <Condition
       scope={prefix}
+      {posted}
       prefix="active"
       label={t('admin.forms.active')}
       {locale}
@@ -179,6 +238,7 @@
     />
     <Condition
       scope={prefix}
+      {posted}
       prefix="requiredWhen"
       label={t('admin.forms.requiredWhen')}
       {locale}
@@ -190,12 +250,14 @@
       {#snippet control(attrs)}
         <select {...attrs} name="inactivePolicy">
           <option
-            value={value?.inactivePolicy === 'discard' ? 'discard' : ''}
-            selected={value?.inactivePolicy !== 'reject'}
+            value={(posted?.inactivePolicy ?? value?.inactivePolicy) === 'discard' ? 'discard' : ''}
+            selected={(posted?.inactivePolicy ?? value?.inactivePolicy) !== 'reject'}
           >
             {t('admin.forms.discard')}
           </option>
-          <option value="reject" selected={value?.inactivePolicy === 'reject'}
+          <option
+            value="reject"
+            selected={(posted?.inactivePolicy ?? value?.inactivePolicy) === 'reject'}
             >{t('admin.forms.reject')}</option
           >
         </select>
@@ -224,7 +286,9 @@
   {/if}
   <Actions>
     <Button name="command" value="field">{t('admin.forms.save')}</Button>
-    <Button variant="link" href="?#form-fields">{t('admin.forms.cancelEdit')}</Button>
+    <Button variant="link" name="leave" value="close" formnovalidate
+      >{t('admin.forms.cancelEdit')}</Button
+    >
   </Actions>
 </form>
 

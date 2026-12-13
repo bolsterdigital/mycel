@@ -1,5 +1,7 @@
 // One form's public definition and private actions are loaded through separate capabilities.
 // Every native post goes through registry authorization, fingerprint or settings version checks.
+import { fail, redirect } from '@sveltejs/kit';
+import { fieldDraft, fieldDestination } from '#lib/server/forms/draft.js';
 import { randomUUID } from 'node:crypto';
 import {
   anonymousPrincipal,
@@ -11,7 +13,7 @@ import {
 } from '@mycel/core';
 import { act, loaded, text } from '#lib/server/admin/admin-actions.js';
 import { runtime } from '#lib/server/runtime.js';
-import { checked, fieldInput, predicate, updateDefinition } from '#lib/server/forms/input.js';
+import { checked, predicate, updateDefinition } from '#lib/server/forms/input.js';
 import { changeFormMail } from '#lib/server/forms/mail-input.js';
 import { editOptionRows } from '#lib/server/forms/options.js';
 import type { Actions, PageServerLoad } from './$types';
@@ -90,29 +92,58 @@ export const actions: Actions = {
       });
       return done();
     }),
-  options: (event) =>
-    act(event, 'options', copy, async (p, data) => {
+  field: async (event) => {
+    let draft: ReturnType<typeof fieldDraft> | undefined;
+    const result = await act(event, 'definition', copy, async (p, data) => {
       if (!can(p, 'content:publish')) throw new UseCaseError('forbidden', 'form editing');
+      const current = fieldDraft(data);
+      draft = current;
       const { form, version } = await run().run(useCases.getFormForAuthoring, p, {
         id: event.params.id,
       });
-      if (text(data, 'version') !== version) throw new UseCaseError('conflict', 'form changed');
       const id = text(data, 'fieldId');
-      const old = form.fields.find((field) => (field.id ?? field.name) === id);
-      if (id && !old) throw notFound('field');
-      const type = old?.type ?? text(data, 'type');
-      if (type !== 'choice' && type !== 'multiple-choice') {
-        throw new UseCaseError('invalid_input', 'only choice fields have options');
+      const old = form.fields.find((f) => (f.id ?? f.name) === id);
+      const decision = text(data, 'decision');
+      const target = text(data, 'pending');
+      if (current.destination || decision === 'stay') return { draft: current };
+      const follow = decision === 'save' || decision === 'discard';
+      const step = follow && /^(duplicate|remove|up|down):/.test(target);
+      const save = decision !== 'discard';
+      if (save || step) {
+        if (text(data, 'version') !== version) throw new UseCaseError('conflict', 'form changed');
+        if (data.has('optionStep')) {
+          const type = old?.type ?? text(data, 'type');
+          if (type !== 'choice' && type !== 'multiple-choice')
+            throw new UseCaseError('invalid_input', 'field type');
+          current.rows = editOptionRows(data, old);
+          return { draft: current };
+        }
+        const fallback = await defaultLocale(event.params.tenant);
+        let value = form;
+        if (save) {
+          data.set('command', 'field');
+          value = updateDefinition(data, form, fallback);
+        }
+        if (step) {
+          const movement = new FormData();
+          movement.set('step', target);
+          value = updateDefinition(movement, value, fallback);
+        }
+        await run().run(useCases.updateForm, p, { baseVersion: version, value });
       }
-      const fallback = await defaultLocale(event.params.tenant);
+      const preview =
+        follow && target === 'preview' ? text(data, 'previewLocale') : text(data, 'currentPreview');
       return {
-        choiceDraft: {
-          field: fieldInput(data, old, fallback, form.fields),
-          rows: editOptionRows(data, old),
-          version,
-        },
+        location: fieldDestination(follow ? target : 'close', event.url.pathname, id, preview),
       };
-    }),
+    });
+    if ('status' in result) {
+      if (!draft) return result;
+      return fail(result.status, { ...result.data, draft: { ...draft, failed: true } });
+    }
+    if (result.location) redirect(303, result.location);
+    return result;
+  },
   mail: (event) =>
     act(event, 'mail', copy, async (p, data) => {
       const state = await run().run(useCases.getFormMailSettings, p, {});
