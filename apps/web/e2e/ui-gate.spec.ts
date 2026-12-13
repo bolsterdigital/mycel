@@ -1996,6 +1996,11 @@ test.describe('supporters', () => {
         await page.getByRole('main').getByRole('link', { name: 'Supporters', exact: true }).click();
         await expect(page.getByRole('heading', { level: 1, name: 'Supporters' })).toBeVisible();
         const rows = page.locator('#supporters tbody tr');
+        // An imported list is selectable while a member is in view. New signups can push
+        // both dated fixtures past the first 50 rows. Clear the prefix before testing the list alone.
+        await page.getByLabel(words.find, { exact: true }).fill('zus-');
+        await page.getByRole('button', { name: words.filter, exact: true }).click();
+        await page.getByLabel(words.find, { exact: true }).clear();
         await page.getByLabel(words.list, { exact: true }).selectOption('gate-list');
         await page.getByRole('button', { name: words.filter, exact: true }).click();
         await expect(rows.locator('th')).toHaveText([
