@@ -262,6 +262,12 @@ test.describe('admin-ui', () => {
   test('renders every component once', async ({ page }) => {
     await open(page);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Interface components');
+    const rowAction = page.locator('a[href="#ui-navigation-row"]');
+    await expect(rowAction).toHaveCSS('text-decoration-line', 'none');
+    await rowAction.focus();
+    await expect(rowAction).toHaveCSS('outline-style', 'solid');
+    await expect(rowAction.locator('svg use')).toHaveAttribute('href', '#icon-chevron-right');
+
     await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toBeVisible();
     await expect(page.locator('.ui-notice')).toHaveCount(4);
     await expect(page.getByRole('alert')).toContainText('could not be uploaded');

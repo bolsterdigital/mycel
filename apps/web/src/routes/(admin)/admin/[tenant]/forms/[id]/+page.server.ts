@@ -1,6 +1,13 @@
 // One form's public definition and private actions are loaded through separate capabilities.
 // Every native post goes through registry authorization, fingerprint or settings version checks.
 import { fail, redirect } from '@sveltejs/kit';
+import {
+  fieldKey,
+  fieldListHref,
+  fieldMove,
+  fieldMoveId,
+  fieldRowId,
+} from '#lib/admin/forms/field-list.js';
 import { fieldDraft, fieldDestination } from '#lib/server/forms/draft.js';
 import { randomUUID } from 'node:crypto';
 import {
@@ -61,10 +68,10 @@ export const load: PageServerLoad = async ({ parent, locals, params }) => {
   return { definition, mail, feeds, connections, submissionCount, membership, testRequestId };
 };
 const done = () => ({ done: true });
-const defaultLocale = async (slug: string) => {
+const formTenant = async (slug: string) => {
   const tenant = await runtime().tenants.findBySlug(slug);
   if (!tenant) throw notFound('tenant');
-  return tenant.defaultLocale;
+  return tenant;
 };
 const sample = async (principal: Principal, id: string, data: FormData) => {
   const { form } = await run().run(useCases.getFormForAuthoring, principal, { id });
@@ -83,15 +90,35 @@ const sample = async (principal: Principal, id: string, data: FormData) => {
   return { form, values };
 };
 export const actions: Actions = {
-  definition: (event) =>
-    act(event, 'definition', copy, async (p, data) => {
+  definition: async (event) => {
+    const result = await act(event, 'definition', copy, async (p, data) => {
       const { form } = await run().run(useCases.getFormForAuthoring, p, { id: event.params.id });
-      await run().run(useCases.updateForm, p, {
-        baseVersion: text(data, 'version'),
-        value: updateDefinition(data, form, await defaultLocale(event.params.tenant)),
-      });
-      return done();
-    }),
+      const { defaultLocale } = await formTenant(event.params.tenant);
+      const value = updateDefinition(data, form, defaultLocale);
+      await run().run(useCases.updateForm, p, { baseVersion: text(data, 'version'), value });
+      const [direction, key] = text(data, 'step').split(':');
+      if (
+        !event.url.searchParams.has('reorder') ||
+        !key ||
+        (direction !== 'up' && direction !== 'down')
+      )
+        return done();
+      const position = value.fields.findIndex((field) => fieldKey(field) === key);
+      const reverse = direction === 'up' ? 'down' : 'up';
+      const next = fieldMove(value.fields, position, direction);
+      const back = fieldMove(value.fields, position, reverse);
+      const focus =
+        next && !next.blocked
+          ? fieldMoveId(key, direction)
+          : back && !back.blocked
+            ? fieldMoveId(key, reverse)
+            : fieldRowId(key);
+      const preview = event.url.searchParams.get('previewLocale') ?? '';
+      return { location: fieldListHref(event.url.pathname, preview, true, key) + '#' + focus };
+    });
+    if ('location' in result && result.location) redirect(303, result.location);
+    return result;
+  },
   field: async (event) => {
     let draft: ReturnType<typeof fieldDraft> | undefined;
     const result = await act(event, 'definition', copy, async (p, data) => {
@@ -106,6 +133,9 @@ export const actions: Actions = {
       const decision = text(data, 'decision');
       const target = text(data, 'pending');
       if (current.destination || decision === 'stay') return { draft: current };
+      const { defaultLocale, locales } = await formTenant(event.params.tenant);
+      const lang = event.locals.lang;
+      const labelLocale = lang && locales.includes(lang) ? lang : defaultLocale;
       const follow = decision === 'save' || decision === 'discard';
       const step = follow && /^(duplicate|remove|up|down):/.test(target);
       const save = decision !== 'discard';
@@ -119,23 +149,28 @@ export const actions: Actions = {
           current.rows = editOptionRows(data, old);
           return { draft: current };
         }
-        const fallback = await defaultLocale(event.params.tenant);
         let value = form;
         if (save) {
           data.set('command', 'field');
-          value = updateDefinition(data, form, fallback);
+          value = updateDefinition(data, form, defaultLocale);
         }
         if (step) {
           const movement = new FormData();
           movement.set('step', target);
-          value = updateDefinition(movement, value, fallback);
+          value = updateDefinition(movement, value, defaultLocale);
         }
         await run().run(useCases.updateForm, p, { baseVersion: version, value });
       }
       const preview =
         follow && target === 'preview' ? text(data, 'previewLocale') : text(data, 'currentPreview');
       return {
-        location: fieldDestination(follow ? target : 'close', event.url.pathname, id, preview),
+        location: fieldDestination(
+          follow ? target : 'close',
+          event.url.pathname,
+          old ? id : '',
+          preview,
+          labelLocale
+        ),
       };
     });
     if ('status' in result) {

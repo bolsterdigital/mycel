@@ -144,7 +144,7 @@
   {/if}
 
   {#if short}
-    <Field id="{prefix}-layout" label={t('admin.forms.layout')} {locale}>
+    <Field id="{prefix}-layout" label={t('admin.forms.layout')} size="s" {locale}>
       {#snippet control(attrs)}
         <select {...attrs} name="layout">
           {#each ['', 'half', 'compact'] as layout (layout)}
@@ -165,6 +165,7 @@
     <Field
       id="{prefix}-{limit}"
       name={limit}
+      size={limit === 'maxLength' ? 's' : 'xs'}
       error={limit === 'maxLength' && draft?.failed && draft.invalidLength
         ? t('admin.forms.lengthError')
         : undefined}

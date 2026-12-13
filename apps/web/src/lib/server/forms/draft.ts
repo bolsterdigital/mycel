@@ -1,6 +1,7 @@
 // Rebuild display values only. Saving still decodes the native controls against the stored
 // definition and the original fingerprint. Never follow a posted URL.
 import type { FieldDraft } from '#lib/admin/forms/field-types.js';
+import { fieldRowId } from '#lib/admin/forms/field-list.js';
 import { text } from '../admin/admin-actions.js';
 
 export function fieldDraft(data: FormData): FieldDraft {
@@ -29,12 +30,19 @@ export function fieldDraft(data: FormData): FieldDraft {
   };
 }
 
-export function fieldDestination(destination: string, path: string, id: string, preview: string) {
+export function fieldDestination(
+  destination: string,
+  path: string,
+  id: string,
+  preview: string,
+  labelLocale?: string
+) {
   const [kind, key = ''] = destination.split(':');
   const query = new URLSearchParams();
   if (kind === 'field') query.set('field', key);
   if (kind === 'new') query.set('newField', key);
   if (kind === 'preview' && id) query.set('field', id);
+  if (kind === 'reorder') query.set('reorder', '1');
   if (preview) query.set('previewLocale', preview);
   if (kind === 'submissions') return path + '/submissions';
   if (kind === 'inventory') return path.slice(0, path.lastIndexOf('/'));
@@ -42,11 +50,19 @@ export function fieldDestination(destination: string, path: string, id: string, 
     kind === 'preview'
       ? 'public-form-preview'
       : kind === 'field' || kind === 'new'
-        ? 'edit-field'
+        ? labelLocale
+          ? 'edit-label-' + labelLocale
+          : 'edit-field'
         : kind === 'settings'
           ? 'form-settings'
           : kind === 'mail'
             ? 'form-notifications'
-            : 'form-fields';
+            : kind === 'reorder'
+              ? 'form-reorder-done'
+              : kind === 'close' && id
+                ? fieldRowId(id)
+                : kind === 'close'
+                  ? 'form-add-field'
+                  : 'form-fields';
   return path + '?' + query.toString() + '#' + anchor;
 }
