@@ -2,4 +2,4 @@
 import { load as loadForm } from '../../+page.server.js';
 import { actions as shared } from '../../+page.server.js';
 export const load = loadForm;
-export const actions = { definition: shared.definition };
+export const actions = { settings: shared.settings };

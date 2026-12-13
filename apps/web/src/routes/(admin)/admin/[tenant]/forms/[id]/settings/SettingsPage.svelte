@@ -13,6 +13,11 @@
     Section,
     SubNav,
   } from '#lib/admin/ui/index.js';
+  import {
+    mailEditor,
+    settingsContext,
+    settingsDestination,
+  } from '#lib/admin/forms/settings-navigation.js';
   import Mail from '#lib/admin/forms/Mail.svelte';
   import CopyFields from '#lib/admin/forms/CopyFields.svelte';
   import AdminScript from '#lib/admin/trusted/AdminScript.svelte';
@@ -47,22 +52,36 @@
   const base = $derived(`/admin/${data.tenant.slug}/forms/${definition.id}`);
   const query = $derived(page.url.searchParams);
   const field = $derived(definition.fields.find((f) => (f.id ?? f.name) === query.get('field')));
-  const context = $derived.by(() => {
-    const params = new URLSearchParams();
-    if (query.get('from') === 'list') params.set('from', 'list');
-    if (field) params.set('field', field.id ?? field.name);
-    const lang = query.get('previewLocale');
-    if (lang && data.tenant.locales.includes(lang)) params.set('previewLocale', lang);
-    const groups = query.get('groups');
-    if (
-      field &&
-      groups &&
-      ['none', 'conditions', 'advanced', 'conditions,advanced'].includes(groups)
-    )
-      params.set('groups', groups);
-    return params.toString();
-  });
-  const suffix = $derived(context ? '&' + context : '');
+  const context = $derived(
+    settingsContext(query, field && (field.id ?? field.name), data.tenant.locales)
+  );
+  const suffix = $derived(context.size ? '&' + context : '');
+  const draft = $derived(form && 'settingsDraft' in form ? form.settingsDraft : undefined);
+  const edit = $derived(
+    data.mail && allowed('mailing:send')
+      ? mailEditor(definition, data.mail, query.get('editMail') ?? '', draft)
+      : ''
+  );
+  const isEditing = $derived(notifications ? !!edit : allowed('content:publish'));
+  const post = $derived(
+    '?/settings' + suffix + (edit ? '&' + new URLSearchParams({ editMail: edit }) : '')
+  );
+  const thanks = $derived(
+    draft
+      ? Object.fromEntries(
+          data.tenant.locales.map((lang) => [lang, draft.fields['thankYou.' + lang] ?? ''])
+        )
+      : definition.thankYou
+  );
+  const destinations = $derived([
+    { target: 'confirmations', label: t('admin.forms.confirmations'), current: !notifications },
+    ...(data.mail || (data.feeds && allowed('connections:configure'))
+      ? [{ target: 'notifications', label: t('admin.forms.alerts'), current: notifications }]
+      : []),
+    { target: 'general', label: t('admin.forms.general') },
+    { target: 'fields', label: t(field ? 'admin.forms.returnField' : 'admin.forms.fields') },
+    { target: 'inventory', label: t('admin.forms.title') },
+  ]);
   const heading = $derived(t(notifications ? 'admin.forms.alerts' : 'admin.forms.confirmations'));
 </script>
 
@@ -70,50 +89,45 @@
 >
 <main class="page admin form-workspace">
   <PageHeader {title} locale={data.locale} />
-  <details data-settings-navigation>
-    <summary>{t('admin.forms.settings')}</summary>
-    <p>{t('admin.forms.leaveWarning')}</p>
-    <SubNav
-      label={t('admin.forms.settings')}
-      items={[
-        {
-          href: base + '/settings/confirmations' + (context ? '?' + context : ''),
-          label: t('admin.forms.confirmations'),
-          current: !notifications,
-        },
-        ...(data.mail || (data.feeds && allowed('connections:configure'))
-          ? [
-              {
-                href: base + '/settings/notifications' + (context ? '?' + context : ''),
-                label: t('admin.forms.alerts'),
-                current: notifications,
-              },
-            ]
-          : []),
-        { href: base + '#form-settings', label: t('admin.forms.general') },
-        {
-          href: base + (context ? '?' + context : '') + (field ? '#edit-field' : '#form-fields'),
-          label: t(field ? 'admin.forms.returnField' : 'admin.forms.fields'),
-        },
-        {
-          href: `/admin/${data.tenant.slug}/forms#form-${definition.id}`,
-          label: t('admin.forms.title'),
-        },
-      ]}
-    />
-  </details>
-  <dialog id="settings-leave" class="ui-dialog" aria-labelledby="leave-title">
-    <div class="ui-dialog-body">
+  {#if isEditing}
+    <!-- Keep Enter in a text input bound to saving, ahead of the navigation submitters. -->
+    <button type="submit" form="settings-editor" hidden>{t('admin.forms.save')}</button>
+  {/if}
+  <SubNav
+    label={t('admin.forms.settings')}
+    draftForm={isEditing ? 'settings-editor' : undefined}
+    items={destinations.map((item) => ({
+      ...item,
+      href: settingsDestination(base, context, item.target)!,
+      leave: item.target,
+    }))}
+  />
+  {#if draft?.pending}
+    <section id="settings-leave" tabindex="-1" aria-labelledby="leave-title">
       <h2 id="leave-title">{t('admin.forms.unsaved')}</h2>
-      <p data-several hidden>{t('admin.forms.severalChanges')}</p>
+      <input type="hidden" name="pending" value={draft.pending} form="settings-editor" />
       <Actions stack>
-        <Button type="button" data-save>{t('admin.forms.continue')}</Button>
-        <Button type="button" variant="secondary" data-stay>{t('admin.forms.stay')}</Button>
-        <Button type="button" variant="danger" data-discard>{t('admin.forms.discardDraft')}</Button>
+        <Button form="settings-editor" name="decision" value="save"
+          >{t('admin.forms.continue')}</Button
+        >
+        <Button
+          form="settings-editor"
+          name="decision"
+          value="stay"
+          variant="secondary"
+          formaction={post + '#settings-editor'}
+          formnovalidate>{t('admin.forms.stay')}</Button
+        >
+        <Button
+          form="settings-editor"
+          name="decision"
+          value="discard"
+          variant="danger"
+          formnovalidate>{t('admin.forms.discardDraft')}</Button
+        >
       </Actions>
-    </div>
-  </dialog>
-  <p hidden data-save-error tabindex="-1">{t('admin.forms.saveUnconfirmed')}</p>
+    </section>
+  {/if}
   {#if form && 'error' in form && form.action !== 'sendTest'}<Notice
       tone="error"
       title={t('error.summary.title')}><p>{refusalCopy(t, form)}</p></Notice
@@ -123,19 +137,25 @@
   {#if !notifications}
     <Section id="confirmations" title={heading} locale={data.locale}>
       <form
+        id="settings-editor"
+        tabindex="-1"
         data-unsaved
+        data-dirty={!!draft}
         method="post"
-        action="?/definition{suffix}#confirmations"
+        action={post + '#settings-leave'}
         class="ui-fields"
       >
-        <input type="hidden" name="version" value={data.definition.version} />
-        <input type="hidden" name="command" value="settings" />
+        <input
+          type="hidden"
+          name="version"
+          value={draft?.fields.version ?? data.definition.version}
+        />
         <CopyFields
           prefix="thankYou"
           id="thankYou"
           label={t('admin.forms.thankYou')}
           locale={data.locale}
-          value={definition.thankYou}
+          value={thanks}
           locales={data.tenant.locales}
           editable={allowed('content:publish')}
           multiline
@@ -156,7 +176,11 @@
     {#if data.mail}
       <Section id="form-notifications" title={heading} locale={data.locale}>
         <Mail
-          {suffix}
+          {post}
+          {edit}
+          {draft}
+          {context}
+          {base}
           form={definition}
           state={data.mail}
           locale={data.locale}
@@ -166,7 +190,7 @@
         />
       </Section>
     {/if}
-    {#if data.mail || (data.feeds && allowed('connections:configure'))}
+    {#if !edit && (data.mail || (data.feeds && allowed('connections:configure')))}
       <section id="form-mail-preview">
         <h2>{t('admin.forms.mailPreview')}</h2>
         {#if sampledAction}<p class="mail-preview-recipient">

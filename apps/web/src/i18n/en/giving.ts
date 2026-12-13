@@ -178,10 +178,7 @@ export const giving = {
   'admin.forms.thanksPreview':
     'Preview of the thank-you message. The public thank-you page is not linked yet.',
   'admin.forms.returnField': 'Back to field',
-  'admin.forms.leaveWarning':
-    'Save your changes first. Opening another page discards your changes.',
-  'admin.forms.saveUnconfirmed': 'Save not confirmed. Check your entries and the saved version.',
-  'admin.forms.severalChanges': 'Several forms have changed. Save each section separately.',
+  'admin.forms.editMail': 'Edit',
   'admin.forms.settings': 'Settings',
   'admin.forms.updatedAt': 'Last modified',
   'admin.forms.dateUnknown': 'Unknown',

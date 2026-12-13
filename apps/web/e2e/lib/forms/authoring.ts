@@ -56,13 +56,6 @@ export async function authorForm(page: Page, locale: string) {
   await field.locator('button[name="command"][value="field"]:visible').click();
   await exerciseFieldRows(page, locale);
   const formPath = new URL(page.url()).pathname;
-  await page.goto(formPath + '/settings/notifications');
-  const mail = page
-    .locator('form[action^="?/mail"]')
-    .filter({ has: page.locator('[name="command"][value="mailSettings"]') });
-  await mail.locator('[name="enabled"]').check();
-  await mail.locator('button').click();
-  await page.goto(formPath);
   const feed = page
     .locator('details')
     .filter({ has: page.locator('form[action="?/feed"]') })
@@ -197,12 +190,6 @@ export async function authorForm(page: Page, locale: string) {
   return formId;
 }
 
-async function revealNavigation(page: Page) {
-  if (test.info().project.use.javaScriptEnabled === false)
-    await page.locator('[data-settings-navigation] > summary').press('Enter');
-  else await expect(page.locator('[data-settings-navigation]')).toHaveCount(0);
-}
-
 async function exerciseFieldRows(page: Page, locale: string) {
   const section = page.locator('#form-fields');
   const original = section.locator('#form-field-onderwerp');
@@ -217,36 +204,81 @@ async function exerciseFieldRows(page: Page, locale: string) {
   await page.locator('[data-field-group="advanced"] > summary').click();
   await page.locator('button[value="settings"]').click();
   await page.locator('#edit-field [name="decision"][value="discard"]').click();
-  await page.locator('#thankYou-en').fill('Your answer was received.');
-  if (test.info().project.use.javaScriptEnabled !== false) {
-    await page.locator('main a[aria-current="page"]').press('Enter');
-    await page.locator('#settings-leave [data-save]').press('Enter');
-  } else await page.locator('#confirmations button').click();
-  await expect(page.locator('#confirmations article[lang="en"]')).toContainText(
-    'Your answer was received.'
+  const nav = page.locator('main .ui-subnav');
+  const decision = page.locator('#settings-leave');
+  const thanks = page.locator('#thankYou-en');
+  const confirmPath = page.url();
+  const notifications = nav.locator('button[value="notifications"]');
+  await thanks.fill('Your answer was received.');
+  await notifications.press('Enter');
+  await expect(decision.getByRole('heading')).toHaveText(
+    locale === 'nl' ? 'Niet opgeslagen' : 'Unsaved changes'
   );
-  await revealNavigation(page);
-  await page.locator('main a[href*="/settings/notifications"]').press('Enter');
-  await revealNavigation(page);
-  const back = page.locator('main a[href$="#edit-field"]');
-  if (test.info().project.use.javaScriptEnabled !== false) {
-    const subject = page.locator('#form-notifications [name="subject.en"]').first();
-    await subject.fill('Draft mail');
-    await back.press('Enter');
-    await page.setViewportSize(NARROW);
-    await setTextSize(page, '200%');
-    await layoutGate(page, 'unsaved settings actions at 320px / 200%', '#settings-leave');
-    await page
-      .locator('#settings-leave')
-      .screenshot({ path: test.info().outputPath('settings-leave-320-200.png') });
-    await page.locator('#settings-leave [data-stay]').press('Enter');
-    await expect(subject).toHaveValue('Draft mail');
-    await back.press('Enter');
-    await page.locator('#settings-leave [data-discard]').press('Enter');
-  } else await back.press('Enter');
+  await decision.locator('[value="stay"]').press('Enter');
+  await expect(thanks).toHaveValue('Your answer was received.');
+  await notifications.press('Enter');
+  await decision.locator('[value="save"]').press('Enter');
+  await expect(page).toHaveURL(/\/settings\/notifications/);
+
+  await page.locator('a[href*="editMail=confirmation"]').click();
+  const mailText = page.locator('#confirmation-text-en');
+  const customConfirmation = page.locator('#opt-in-copy');
+  await customConfirmation.check();
+  await mailText.fill('Saved confirmation copy');
+  await nav.locator('button[value="confirmations"]').press('Enter');
+  await decision.locator('[value="save"]').press('Enter');
+  await expect(thanks).toHaveValue('Your answer was received.');
+  await notifications.press('Enter');
+  await page.locator('a[href*="editMail=confirmation"]').click();
+  await expect(mailText).toHaveValue('Saved confirmation copy');
+  await mailText.fill('Draft mail');
+  const back = nav.locator('button[value="fields"]');
+  await back.press('Enter');
+  await page.setViewportSize(NARROW);
+  await setTextSize(page, '200%');
+  await layoutGate(page, 'unsaved settings actions at 320px / 200%', '#settings-leave');
+  for (const button of await decision.getByRole('button').all()) {
+    const box = await button.boundingBox();
+    expect(box?.width).toBeGreaterThanOrEqual(44);
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+    expect(await button.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  }
+  await expectNoAxeViolations(page);
+  await decision.screenshot({ path: test.info().outputPath('settings-leave-320-200.png') });
+  await decision.locator('[value="stay"]').press('Enter');
+  await expect(mailText).toHaveValue('Draft mail');
+
+  // Change the mail version in another tab without disturbing this tab's original version.
+  const secondTab = await page.context().newPage();
+  const noticePath = new URL(page.url());
+  noticePath.searchParams.delete('editMail');
+  await secondTab.goto(noticePath.toString());
+  await secondTab.locator('a[href*="editMail=delivery"]').click();
+  await secondTab.locator('#mail-enabled').check();
+  await secondTab.locator('#settings-editor button[type="submit"]').click();
+  await expect(secondTab).toHaveURL(/\/settings\/notifications(?!.*editMail)/);
+  await secondTab.close();
+  await back.press('Enter');
+  const refused = page.waitForResponse(
+    (response) => response.request().method() === 'POST' && response.url().includes('?/settings')
+  );
+  await decision.locator('[value="save"]').press('Enter');
+  expect((await refused).status()).toBe(409);
+  await expect(mailText).toHaveValue('Draft mail');
+  await decision.locator('[value="discard"]').press('Enter');
   await expect(page.locator('#edit-field [name="label.en"]')).toHaveValue('Topic');
   await expect(page.locator('#form-preview-language')).toHaveValue('en');
   await expect(page.locator('[data-field-group="advanced"]')).toHaveAttribute('open', '');
+  const returnPath = page.url();
+  await page.goto(confirmPath);
+  await expect(thanks).toHaveValue('Your answer was received.');
+  const noticeUrl = new URL(confirmPath);
+  noticeUrl.pathname = noticeUrl.pathname.replace('/confirmations', '/notifications');
+  noticeUrl.searchParams.set('editMail', 'confirmation');
+  await page.goto(noticeUrl.toString());
+  await expect(mailText).toHaveValue('Saved confirmation copy');
+  await page.goto(returnPath);
+
   await page.locator('#edit-field [value="close"]').click();
   await page.locator('#edit-field [name="decision"][value="discard"]').click();
   await expect(original).toBeFocused();
@@ -301,15 +333,23 @@ async function exerciseFieldRows(page: Page, locale: string) {
   await expect(settings).toBeFocused();
   await settings.press('Enter');
   await setTextSize(page, '200%');
-  await revealNavigation(page);
+  const returnToInventory = page.locator('main .ui-subnav button[value="inventory"]');
+  await expect(returnToInventory).toHaveCSS('text-decoration-line', 'none');
+  expect(
+    await returnToInventory.evaluate((item) => getComputedStyle(item, '::after').content)
+  ).toBe('""');
+  await returnToInventory.focus();
+  await expect(returnToInventory).toBeFocused();
   await layoutGate(page, 'confirmation navigation at 320px / 200%', 'main');
   await expectNoAxeViolations(page);
   await page.screenshot({
     path: test.info().outputPath('confirmations-320-200.png'),
     fullPage: true,
   });
-  await expect(page.locator('main [aria-current="page"]')).toHaveAttribute('href', /confirmations/);
-  await page.locator('main a[href*="#form-"][href*="forms#"]').press('Enter');
+  await expect(page.locator('main [aria-current="page"]')).toHaveText(
+    locale === 'nl' ? 'Bevestigingen' : 'Confirmations'
+  );
+  await returnToInventory.press('Enter');
   await expect(page).toHaveURL(/forms#form-/);
   await page.locator('#form-inventory tbody a:not([href*="/settings/"])').last().click();
   await setTextSize(page, '100%');
@@ -326,12 +366,11 @@ async function configureMessages(page: Page) {
     ['question', 'Alpha', 'question'],
     ['other', 'Beta', 'other'],
   ]) {
-    const template = page
-      .locator('form[action^="?/mail"]')
-      .filter({ has: page.locator('button[name="command"][value="template"]') })
-      .filter({ has: page.locator('input[name="id"]:not([readonly])') });
+    const template = page.locator('#settings-editor');
     await page.locator('#form-mail-advanced > summary').click();
-    await template.locator('..').locator('summary').first().click();
+    const createTemplate = page.locator('a[href*="editMail=template%3A#"]');
+    await createTemplate.locator('..').locator(':scope > summary').click();
+    await createTemplate.click();
     await template.locator('[name="id"]').fill(id!);
     for (const lang of ['nl', 'en']) {
       await template.locator(`[name="subject.${lang}"]`).fill(subject!);
@@ -339,7 +378,7 @@ async function configureMessages(page: Page) {
     }
     await template.locator('button').click();
     const action = page.locator('#mail-new');
-    await action.locator('summary').first().click();
+    await action.locator('a').click();
     await action.locator('[name="recipient"]').first().fill('team@example.org');
     await action.getByText(/^(Advanced|Geavanceerd)$/).click();
     await action.locator('[name="templateId"]').selectOption(id!);
@@ -351,7 +390,7 @@ async function configureMessages(page: Page) {
       .click();
     await action.locator('[name="when.0.field"]').selectOption('onderwerp');
     await action.locator('[name="when.0.value"]').fill(topic!);
-    await action.locator('button[value="action"]').click();
+    await action.locator('button[type="submit"]').click();
     await expect(page.locator('[role="alert"]')).toHaveCount(0);
     const saved = page.locator('details[id^="mail-notification-"]').last();
     ids.push((await saved.getAttribute('id'))!.slice('mail-'.length));
