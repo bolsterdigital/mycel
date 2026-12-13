@@ -332,6 +332,9 @@ async function reorderFields(page: Page, locale: string, adminPath: string) {
   const nl = locale === 'nl';
   const name = page.locator('#form-field-naam');
   const section = page.locator('#form-fields');
+  await page.setViewportSize(NARROW);
+  await setTextSize(page, '200%');
+  await layoutGate(page, 'field navigation at 320px / 200%', '#form-fields');
   const fullRow = await name.boundingBox();
   expect(fullRow?.height).toBeGreaterThanOrEqual(44);
   expect(fullRow?.width).toBeGreaterThanOrEqual(44);

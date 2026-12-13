@@ -201,7 +201,10 @@ async function exerciseFieldRows(page: Page, locale: string) {
   await page.locator('#edit-field [name="decision"][value="discard"]').click();
   await expect(original).toBeFocused();
   const originalRow = original.locator('xpath=ancestor::li[1]');
-  await originalRow.locator('.field-more > summary').click();
+  const more = originalRow.locator('.field-more > summary');
+  await page.keyboard.press('Tab');
+  await expect(more).toBeFocused();
+  await more.press('Enter');
   await originalRow.locator('[name="step"][value="duplicate:onderwerp"]').click();
   const duplicateLink = section.locator('#form-field-onderwerp_2');
   const duplicate = duplicateLink.locator('xpath=ancestor::li[1]');
