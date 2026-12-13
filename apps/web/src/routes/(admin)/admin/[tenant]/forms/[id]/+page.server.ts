@@ -1,5 +1,6 @@
 // One form's public definition and private actions are loaded through separate capabilities.
 // Every native post goes through registry authorization, fingerprint or settings version checks.
+import { ui } from '../../../../../../i18n/index.js';
 import { fail, redirect } from '@sveltejs/kit';
 import {
   fieldKey,
@@ -142,6 +143,31 @@ export const actions: Actions = {
       if (save || step) {
         if (text(data, 'version') !== version || (save && id && !old))
           throw new UseCaseError('conflict', 'form changed');
+        if (data.has('previewHelp')) return { draft: current };
+        if (data.has('applyHelp') || data.has('restoreHelp')) {
+          const apply = data.has('applyHelp');
+          const language = text(data, apply ? 'applyHelp' : 'restoreHelp');
+          if (
+            (old?.type ?? text(data, 'type')) !== 'url' ||
+            !locales.includes(language) ||
+            !/^(nl|en)(-|$)/.test(language)
+          )
+            throw new UseCaseError('invalid_input', 'help language');
+          const values = current.values;
+          for (const [key, backup, next] of [
+            ['help.', 'previousHelp.', ui(language)('admin.forms.linkExample')],
+            ['helpMode.', 'previousMode.', 'own'],
+          ] as const) {
+            if (apply) {
+              values[backup + language] = values[key + language] ?? '';
+              values[key + language] = next;
+            } else {
+              values[key + language] = values[backup + language] ?? '';
+              delete values[backup + language];
+            }
+          }
+          return { draft: current };
+        }
         if (data.has('optionStep')) {
           const type = old?.type ?? text(data, 'type');
           if (type !== 'choice' && type !== 'multiple-choice')

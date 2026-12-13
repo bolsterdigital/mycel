@@ -197,3 +197,20 @@ it('keeps refused controls independent of validation and never redirects to post
     '/forms/id?previewLocale=nl#form-fields'
   );
 });
+
+it('leaves unoffered help intact and distinguishes suppression from inheritance', () => {
+  const field = fieldInput(
+    data({
+      type: 'text',
+      'label.nl': 'Naam',
+      'help.nl': 'Bron',
+      'help.de': 'Quelle',
+      'help.en': 'Old',
+    })
+  );
+  const edit = (mode: string) =>
+    fieldInput(data({ 'helpMode.en': mode, 'help.en': 'New' }), field).help;
+  expect(edit('inherit')).toEqual({ nl: 'Bron', de: 'Quelle' });
+  expect(edit('none')).toEqual({ nl: 'Bron', de: 'Quelle', en: '' });
+  expect(edit('own')).toEqual({ nl: 'Bron', de: 'Quelle', en: 'New' });
+});

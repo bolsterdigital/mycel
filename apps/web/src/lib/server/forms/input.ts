@@ -66,6 +66,15 @@ export function fieldInput(
   const identity = old?.name ?? availableIdentity(pickAny(label, fallback, fallback) ?? '', fields);
   const policy = text(data, 'inactivePolicy');
   const help = localizedInput(data, 'help', old?.help);
+  // An absent key follows the tenant default. An empty string stops pick() there.
+  for (const [key, mode] of data) {
+    if (!key.startsWith('helpMode.')) continue;
+    const lang = key.slice('helpMode.'.length);
+    if (mode === 'inherit' && lang !== fallback) delete help[lang];
+    else if (mode === 'none' || mode === 'own')
+      help[lang] = mode === 'none' ? '' : text(data, 'help.' + lang);
+    else return invalid();
+  }
   const field = {
     ...old,
     id: old ? old.id : identity,

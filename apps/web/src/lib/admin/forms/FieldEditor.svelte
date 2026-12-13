@@ -5,6 +5,7 @@
   import { Actions, Button, Checkbox, Choices, Field } from '../ui/index.js';
   import { ui } from '../../../i18n/index.js';
   import AdminScript from '../trusted/AdminScript.svelte';
+  import FieldHelp from './FieldHelp.svelte';
   import Condition from './Condition.svelte';
   import CopyFields from './CopyFields.svelte';
   import OptionRows from './OptionRows.svelte';
@@ -112,6 +113,10 @@
       </Actions>
     </div>
   {:else if !draft?.failed}<div id="field-response" tabindex="-1"></div>{/if}
+  {#if !removed && !draft?.destination}
+    <!-- Enter in a text box saves the field, never an intervening suggestion command. -->
+    <button hidden type="submit">{t('admin.forms.save')}</button>
+  {/if}
   <CopyFields
     id="{prefix}-label"
     prefix="label"
@@ -124,16 +129,28 @@
     multiline={removed}
   />
   {#if type !== 'hidden'}
-    <CopyFields
-      id="{prefix}-help"
-      prefix="help"
-      label={t('admin.forms.help')}
-      {locale}
-      {locales}
-      value={copy('help', value?.help)}
-      editable={!removed}
-      multiline={removed}
-    />
+    {#if removed}
+      <CopyFields
+        id="{prefix}-help"
+        prefix="help"
+        label={t('admin.forms.help')}
+        {locale}
+        {locales}
+        value={copy('help', value?.help)}
+        editable={!removed}
+        multiline={removed}
+      />
+    {:else}
+      <FieldHelp
+        {locale}
+        {locales}
+        {fallback}
+        {posted}
+        stored={value?.help}
+        url={type === 'url'}
+        action={`?/field&${actionQuery}`}
+      />
+    {/if}
     <input type="hidden" name="requiredControl" value="1" />
     <Checkbox
       id="{prefix}-required"
