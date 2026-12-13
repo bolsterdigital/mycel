@@ -170,6 +170,7 @@ export async function exerciseFormConfirmation(
     expect(privatePage?.headers()['x-robots-tag']).toBe('noindex');
     await expect(page.getByText('Ontvangen Alpha')).toBeVisible();
     expect((await page.request.get(new URL(canonical, host).href)).status()).toBe(404);
+    await page.context().clearCookies({ name: 'mycel_reader' });
     expect((await page.request.get(`/${site}/en${canonical}`)).status()).toBe(200);
     await publish(first.itemId, true);
     expect((await page.request.get(`/${site}${canonical}`)).status()).toBe(200);
