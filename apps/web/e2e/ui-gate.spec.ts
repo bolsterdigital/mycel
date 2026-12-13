@@ -21,6 +21,7 @@ import { expectNoAxeViolations } from './lib/axe';
 import { tenantId, withInvoker, asOwner } from './lib/invoker';
 import { NARROW, TEXT_SIZES, focusObscuredProblems, layoutGate, setTextSize } from './lib/layout';
 import { forwarded, login } from './lib/login';
+import { exerciseAdminIcons } from './lib/navigation/admin-icons';
 import { exerciseSupporterGrants } from './lib/access/grants';
 import { exerciseSupporterExport } from './lib/supporters/export';
 import { exerciseCampaignParticipants } from './lib/campaigns/participants';
@@ -1730,6 +1731,8 @@ test.describe('admin-shell', () => {
       });
       test(`compact admin header (${locale})`, ({ page }) =>
         exerciseAdminHeader(page, locale, layoutEmail));
+      test(`distinct admin navigation icons (${locale})`, ({ page }) =>
+        exerciseAdminIcons(page, locale, layoutEmail));
       test(`sidebar follows its longest label and reflows in ${locale}`, async ({ page }) => {
         await login(page, '/admin/probe/content?type=page', layoutEmail, {
           'accept-language': locale,

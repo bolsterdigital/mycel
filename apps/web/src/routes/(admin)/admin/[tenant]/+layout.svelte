@@ -95,8 +95,8 @@
         ...(
           [
             ['event', 'calendar'],
-            ['vacancy', 'folder-open'],
-            ['dossier', 'folder-open'],
+            ['vacancy', 'briefcase-business'],
+            ['dossier', 'folders'],
             ['zone', 'panel-bottom'],
           ] as const
         ).map(([name, icon]) => ({
@@ -119,7 +119,7 @@
       content.push({
         href: `${base}/sections`,
         label: t('admin.sections.title'),
-        icon: 'folder-open',
+        icon: 'list',
         current: within('sections'),
       });
     if (has('content:read'))
