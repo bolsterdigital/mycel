@@ -52,6 +52,7 @@ import { testTenant } from '@mycel/db/testing';
 import { callApi, longArticle, requireApi } from './lib/api';
 import { ask, armRenderer, rendererStack } from './lib/evidence/renderer';
 import { block, editorReady, reloadsEditor } from './lib/editor';
+import { exerciseAdminHeader } from './lib/navigation/admin-header';
 
 // The generic gate over routes.ts: every route at 320 CSS px in default and 200% text passes
 // lib/layout.ts, and axe in the a11y project. One login per locale and text size walks every
@@ -1727,6 +1728,8 @@ test.describe('admin-shell', () => {
             .execute()
         );
       });
+      test(`compact admin header (${locale})`, ({ page }) =>
+        exerciseAdminHeader(page, locale, layoutEmail));
       test(`sidebar follows its longest label and reflows in ${locale}`, async ({ page }) => {
         await login(page, '/admin/probe/content?type=page', layoutEmail, {
           'accept-language': locale,
