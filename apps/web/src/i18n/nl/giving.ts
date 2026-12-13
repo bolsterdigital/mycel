@@ -265,6 +265,16 @@ export const giving: Partial<Record<UiKey, string>> = {
   'admin.forms.recipientAddress': 'E-mailadres',
   'admin.forms.whenSend': 'Wanneer gaat deze melding uit?',
   'admin.forms.insertField': 'Veld invoegen',
+  'admin.forms.sendTestMail': 'Stuur mij een testmail',
+  'admin.forms.testMailHint':
+    'Gebruik proefgegevens. De test gaat naar het geverifieerde e-mailadres van je account.',
+  'admin.forms.testMail.queued': 'Testmail staat in de wachtrij.',
+  'admin.forms.testMail.duplicate': 'Voor dit verzoek staat al een testmail in de wachtrij.',
+  'admin.forms.testMail.unverified':
+    'Je account heeft een geverifieerd e-mailadres nodig om de testmail te ontvangen.',
+  'admin.forms.testMailMissing': 'De melding bestaat niet meer.',
+  'admin.forms.testMailLimited':
+    'De limiet voor testmails is bereikt. Probeer het volgend uur opnieuw.',
   'admin.forms.previewNotification': 'Bekijk het proefvoorbeeld',
   'admin.forms.recipients': 'Ontvangers',
   'admin.forms.confirmation': 'Opt-inbevestiging',
@@ -274,6 +284,7 @@ export const giving: Partial<Record<UiKey, string>> = {
   'admin.forms.unconnected': 'Niet gekoppeld: uitgeschakeld laten',
   'admin.forms.connectionVersion': 'Goedgekeurde verbindingsversie',
   'admin.forms.mapping': 'Mapping: veldsleutel = bestemmingsveld, één per regel',
+  'admin.forms.mailPreview': 'Proefvoorbeeld van formuliermail',
   'admin.forms.preview': 'Proef zonder verzending',
   'admin.forms.samples': 'Synthetische proefwaarden',
   'admin.forms.locale': 'Taal',
@@ -304,7 +315,7 @@ export const giving: Partial<Record<UiKey, string>> = {
     'Controleer velden, voorwaarden, ontvangers en verwijzingen. Er is niets opgeslagen.',
   'admin.forms.missing': 'Dit formulier bestaat niet meer.',
   'admin.forms.rehearsal':
-    'Een proef verstuurt niets en legt geen toestemming vast. Feeds vereisen bevestigde opt-in voor echte aflevering.',
+    'Een proefvoorbeeld verstuurt geen mail en legt geen toestemming vast. Feeds vereisen bevestigde opt-in voor echte aflevering.',
   'admin.forms.availability': 'Beschikbaarheid',
   'admin.forms.confirmed': 'Bevestigd',
   'admin.forms.unconfirmed': 'Niet bevestigd',
