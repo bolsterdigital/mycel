@@ -245,10 +245,21 @@ export async function exerciseEditorialOpening(page: Page) {
   }
   await expect(opening.locator('img')).toHaveAttribute('fetchpriority', 'high');
   await page.setViewportSize({ width: 390, height: 844 });
-  const image = (await opening.locator('img').boundingBox())!;
-  const title = (await links.first().boundingBox())!;
-  expect(image.y).toBeLessThan(844);
-  expect(image.y + image.height).toBeLessThan(title.y);
+  // Hydration can shift both elements between browser calls after a resize.
+  const { imageTop, imageBottom, titleTop, viewportHeight } = await opening.evaluate((section) => {
+    const image = section.querySelector('.lead-story img')!.getBoundingClientRect();
+    const title = section
+      .querySelector('.lead-story .overview-card-title a')!
+      .getBoundingClientRect();
+    return {
+      imageTop: image.top,
+      imageBottom: image.bottom,
+      titleTop: title.top,
+      viewportHeight: window.innerHeight,
+    };
+  });
+  expect(imageTop).toBeLessThan(viewportHeight);
+  expect(imageBottom).toBeLessThan(titleTop);
   await page.setViewportSize(NARROW);
   await setTextSize(page, '200%');
   await layoutGate(page, 'editorial opening at 320 px and 200% text', 'main');
