@@ -24,14 +24,15 @@ import { runtime } from '#lib/server/runtime.js';
 import { checked, predicate, updateDefinition } from '#lib/server/forms/input.js';
 import { changeFormMail } from '#lib/server/forms/mail-input.js';
 import { editOptionRows } from '#lib/server/forms/options.js';
-import type { Actions, PageServerLoad } from './$types';
+import type { Actions, ServerLoadEvent } from '@sveltejs/kit';
+type FormParams = { tenant: string; id: string };
 const copy = {
   conflict: 'admin.forms.conflict',
   invalid: 'admin.forms.invalid',
   notFound: 'admin.forms.missing',
 } as const;
 const run = () => runtime().invoker;
-export const load: PageServerLoad = async ({ parent, locals, params }) => {
+export const load = async ({ parent, locals, params }: ServerLoadEvent<FormParams>) => {
   await parent();
   const p = locals.principal!;
   // The authoring inventory is the capability gate, independent of public form.get.
@@ -90,7 +91,7 @@ const sample = async (principal: Principal, id: string, data: FormData) => {
   );
   return { form, values };
 };
-export const actions: Actions = {
+export const actions = {
   definition: async (event) => {
     const result = await act(event, 'definition', copy, async (p, data) => {
       const { form } = await run().run(useCases.getFormForAuthoring, p, { id: event.params.id });
@@ -140,6 +141,7 @@ export const actions: Actions = {
       const follow = decision === 'save' || decision === 'discard';
       const step = follow && /^(duplicate|remove|up|down):/.test(target);
       const save = decision !== 'discard';
+      let returnId = old ? id : '';
       if (save || step) {
         if (text(data, 'version') !== version || (save && id && !old))
           throw new UseCaseError('conflict', 'form changed');
@@ -179,6 +181,7 @@ export const actions: Actions = {
         if (save) {
           data.set('command', 'field');
           value = updateDefinition(data, form, defaultLocale);
+          if (!old && target === 'settings') returnId = fieldKey(value.fields.at(-1)!);
         }
         if (step) {
           const movement = new FormData();
@@ -193,9 +196,10 @@ export const actions: Actions = {
         location: fieldDestination(
           follow ? target : 'close',
           event.url.pathname,
-          old ? id : '',
+          returnId,
           preview,
-          labelLocale
+          labelLocale,
+          text(data, 'groups')
         ),
       };
     });
@@ -303,4 +307,4 @@ export const actions: Actions = {
         sample: { values, locale: text(data, 'locale') },
       };
     }),
-};
+} satisfies Actions<FormParams>;

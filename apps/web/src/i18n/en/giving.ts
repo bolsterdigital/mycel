@@ -171,6 +171,18 @@ export const giving = {
   'admin.forms.up': 'Move up',
   'admin.forms.down': 'Move down',
   'admin.forms.definitionName': 'Form name',
+  'admin.forms.confirmations': 'Confirmations',
+  'admin.forms.alerts': 'Notifications',
+  'admin.forms.general': 'General',
+  'admin.forms.thanksHeading': 'Thank you for your submission',
+  'admin.forms.thanksPreview':
+    'Preview of the thank-you message. The public thank-you page is not linked yet.',
+  'admin.forms.returnField': 'Back to field',
+  'admin.forms.switchSettings': 'Switch without saving',
+  'admin.forms.leaveWarning':
+    'Save your changes first. Opening another page discards your changes.',
+  'admin.forms.saveUnconfirmed': 'Save not confirmed. Check your entries and the saved version.',
+  'admin.forms.severalChanges': 'Several forms have changed. Save each section separately.',
   'admin.forms.settings': 'Settings',
   'admin.forms.updatedAt': 'Last modified',
   'admin.forms.dateUnknown': 'Unknown',

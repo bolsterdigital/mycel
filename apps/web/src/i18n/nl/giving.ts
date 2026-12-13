@@ -174,6 +174,20 @@ export const giving: Partial<Record<UiKey, string>> = {
   'admin.forms.up': 'Omhoog',
   'admin.forms.down': 'Omlaag',
   'admin.forms.definitionName': 'Formuliernaam',
+  'admin.forms.confirmations': 'Bevestigingen',
+  'admin.forms.alerts': 'Meldingen',
+  'admin.forms.general': 'Algemeen',
+  'admin.forms.thanksHeading': 'Bedankt voor je inzending',
+  'admin.forms.thanksPreview':
+    'Voorbeeld van de bedanktekst. De openbare bedankpagina is nog niet gekoppeld.',
+  'admin.forms.returnField': 'Terug naar het veld',
+  'admin.forms.switchSettings': 'Wisselen zonder op te slaan',
+  'admin.forms.leaveWarning':
+    'Sla wijzigingen eerst op. Als je een andere pagina opent, vervallen je wijzigingen.',
+  'admin.forms.saveUnconfirmed':
+    'Opslaan is niet bevestigd. Controleer je invoer en de opgeslagen versie.',
+  'admin.forms.severalChanges':
+    'Er zijn meerdere formulieren gewijzigd. Sla elk onderdeel apart op.',
   'admin.forms.settings': 'Instellingen',
   'admin.forms.updatedAt': 'Laatst gewijzigd',
   'admin.forms.dateUnknown': 'Onbekend',

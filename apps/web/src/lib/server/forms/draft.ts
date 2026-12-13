@@ -35,7 +35,8 @@ export function fieldDestination(
   path: string,
   id: string,
   preview: string,
-  labelLocale?: string
+  labelLocale?: string,
+  groups?: string
 ) {
   const [kind, key = ''] = destination.split(':');
   const query = new URLSearchParams();
@@ -44,6 +45,17 @@ export function fieldDestination(
   if (kind === 'preview' && id) query.set('field', id);
   if (kind === 'reorder') query.set('reorder', '1');
   if (preview) query.set('previewLocale', preview);
+  if (kind === 'settings') {
+    if (id) {
+      query.set('field', id);
+      // Without scripting, open both groups so neither can conceal the return context.
+      query.set(
+        'groups',
+        ['none', 'conditions', 'advanced'].includes(groups ?? '') ? groups! : 'conditions,advanced'
+      );
+    }
+    return path + '/settings/confirmations?' + query.toString();
+  }
   if (kind === 'submissions') return path + '/submissions';
   if (kind === 'inventory') return path.slice(0, path.lastIndexOf('/'));
   const anchor =
@@ -53,16 +65,12 @@ export function fieldDestination(
         ? labelLocale
           ? 'edit-label-' + labelLocale
           : 'edit-field'
-        : kind === 'settings'
-          ? 'form-settings'
-          : kind === 'mail'
-            ? 'form-notifications'
-            : kind === 'reorder'
-              ? 'form-reorder-done'
-              : kind === 'close' && id
-                ? fieldRowId(id)
-                : kind === 'close'
-                  ? 'form-add-field'
-                  : 'form-fields';
+        : kind === 'reorder'
+          ? 'form-reorder-done'
+          : kind === 'close' && id
+            ? fieldRowId(id)
+            : kind === 'close'
+              ? 'form-add-field'
+              : 'form-fields';
   return path + '?' + query.toString() + '#' + anchor;
 }

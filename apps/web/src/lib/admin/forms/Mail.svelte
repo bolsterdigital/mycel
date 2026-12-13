@@ -20,6 +20,7 @@
     locale,
     locales,
     fallback,
+    suffix,
     editable,
   }: {
     form: FormDefinition;
@@ -27,6 +28,7 @@
     locale: string;
     locales: readonly string[];
     fallback: string;
+    suffix: string;
     editable: boolean;
   } = $props();
 
@@ -48,7 +50,7 @@
 {#if editable && tokens.length}<AdminScript src="/_admin/mail-fields.js" />{/if}
 
 <div class="ui-fields">
-  <form method="post" action="?/mail#form-notifications" class="ui-fields">
+  <form data-unsaved method="post" action="?/mail{suffix}#form-notifications" class="ui-fields">
     {@render base('mailSettings')}
     <Checkbox
       id="mail-enabled"
@@ -63,7 +65,7 @@
 
   <h3>{t('admin.forms.visitorConfirmation')}</h3>
   {#if joins}
-    <form method="post" action="?/mail#form-notifications" class="ui-fields">
+    <form data-unsaved method="post" action="?/mail{suffix}#form-notifications" class="ui-fields">
       {@render base('confirmation')}
       <Checkbox
         id="opt-in-copy"
@@ -109,7 +111,12 @@
       {#each [...state.value.templates, ...(editable ? [undefined] : [])] as template, index}
         <details>
           <summary>{template?.id ?? t('admin.forms.newTemplate')}</summary>
-          <form method="post" action="?/mail#form-notifications" class="ui-fields">
+          <form
+            data-unsaved
+            method="post"
+            action="?/mail{suffix}#form-notifications"
+            class="ui-fields"
+          >
             {@render base()}
             <Field
               id="template-{index}-id"
@@ -194,7 +201,7 @@
 {/snippet}
 
 {#snippet editReceipt(action?: FormMailAction)}
-  <form method="post" action="?/mail#form-notifications" class="ui-fields">
+  <form data-unsaved method="post" action="?/mail{suffix}#form-notifications" class="ui-fields">
     {@render base('receipt')}
     <Checkbox
       id="mail-receipt-enabled"
@@ -226,7 +233,7 @@
   {@const id = action ? `mail-${action.id}` : 'mail-new'}
   {@const recipients = action?.recipients ?? []}
   {@const visible = Math.min(Math.max(2, recipients.length + 1), 8)}
-  <form method="post" action="?/mail#{id}" class="ui-fields">
+  <form data-unsaved method="post" action="?/mail{suffix}#{id}" class="ui-fields">
     {@render base()}
     <input type="hidden" name="id" value={action?.id ?? ''} />
     <Checkbox
@@ -262,7 +269,7 @@
     <Actions stack>
       <Button name="command" value="action" disabled={!editable}>{t('admin.forms.save')}</Button>
       {#if action}
-        <Button href="?mailAction={action.id}#form-mail-preview" variant="secondary">
+        <Button href="?mailAction={action.id}{suffix}#form-mail-preview" variant="secondary">
           {t('admin.forms.previewNotification')}
         </Button>
         <Button

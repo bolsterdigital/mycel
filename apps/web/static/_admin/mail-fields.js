@@ -14,6 +14,7 @@ for (const picker of document.querySelectorAll('[data-mail-field]')) {
         input.selectionEnd ?? 0,
         'end'
       );
+      input.dispatchEvent(new Event('input', { bubbles: true }));
       input.focus();
     });
     item.querySelector('[data-mail-code]').hidden = true;

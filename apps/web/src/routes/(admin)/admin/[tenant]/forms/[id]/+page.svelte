@@ -5,7 +5,6 @@
   import {
     Actions,
     Button,
-    Checkbox,
     Field,
     Notice,
     PageHeader,
@@ -19,7 +18,6 @@
   import FieldEditor from '#lib/admin/forms/FieldEditor.svelte';
   import { fieldTypes } from '#lib/admin/forms/field-types.js';
   import Settings from '#lib/admin/forms/Settings.svelte';
-  import Mail from '#lib/admin/forms/Mail.svelte';
   import Feeds from '#lib/admin/forms/Feeds.svelte';
   import { ui, refusalCopy } from '../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
@@ -30,23 +28,6 @@
   const allowed = (c: string) =>
     data.capabilities.includes(c as (typeof data.capabilities)[number]) ||
     data.capabilities.includes('tenant:admin');
-  const preview = $derived(form && 'preview' in form ? form.preview : null);
-  const sample = $derived(form && 'sample' in form ? form.sample : null);
-  const testMail = $derived(form && 'testMail' in form ? form.testMail : null);
-  const sampleText = (name: string) => {
-    const value = sample?.values[name];
-    return typeof value === 'string' ? value : undefined;
-  };
-  const sampleSelected = (name: string, option: string) => {
-    const value = sample?.values[name];
-    return Array.isArray(value) ? value.includes(option) : value === option;
-  };
-  const mailActions = $derived(
-    data.mail?.value.forms.find((entry) => entry.formId === definition.id)?.actions ?? []
-  );
-  const sampledAction = $derived(
-    mailActions.find((action) => action.id === page.url.searchParams.get('mailAction'))
-  );
   const selected = $derived(page.url.searchParams.get('field'));
   const previewLocale = $derived(
     data.tenant.locales.find((locale) => locale === page.url.searchParams.get('previewLocale')) ??
@@ -134,9 +115,6 @@
           name="leave"
           value="submissions">{t('admin.forms.submissions')} ({data.submissionCount})</Button
         >{/if}
-      {#if data.mail}<Button variant="link" form="field-editor" name="leave" value="mail"
-          >{t('admin.forms.messagesAndConfirmation')}</Button
-        >{/if}
       <Button variant="link" form="field-editor" name="leave" value="settings"
         >{t('admin.forms.settings')}</Button
       >
@@ -150,11 +128,15 @@
     <SubNav
       label={t('admin.forms.sections')}
       items={[
-        { href: '#form-fields', label: t('admin.forms.fields') },
-        ...(data.mail
-          ? [{ href: '#form-notifications', label: t('admin.forms.messagesAndConfirmation') }]
-          : []),
-        { href: '#form-settings', label: t('admin.forms.settings') },
+        { href: '#form-fields', current: true, label: t('admin.forms.fields') },
+        {
+          href:
+            page.url.pathname +
+            '/settings/confirmations?previewLocale=' +
+            encodeURIComponent(previewLocale),
+          label: t('admin.forms.settings'),
+        },
+        { href: '#form-settings', label: t('admin.forms.general') },
       ]}
     />
   {/if}
@@ -245,23 +227,7 @@
     </div>
   </Section>
   {#if !editing && !removed && !reorder}
-    {#if data.mail}
-      <Section
-        id="form-notifications"
-        title={t('admin.forms.messagesAndConfirmation')}
-        locale={data.locale}
-      >
-        <Mail
-          form={definition}
-          state={data.mail}
-          locale={data.locale}
-          locales={data.tenant.locales}
-          fallback={data.tenant.defaultLocale}
-          editable={allowed('mailing:send')}
-        />
-      </Section>
-    {/if}
-    <Section id="form-settings" title={t('admin.forms.settings')} locale={data.locale}>
+    <Section id="form-settings" title={t('admin.forms.general')} locale={data.locale}>
       <Settings
         form={definition}
         version={data.definition.version}
@@ -277,123 +243,10 @@
           editable={allowed('connections:configure')}
         />{/if}
     </Section>
-    {#if data.mail || (data.feeds && allowed('connections:configure'))}
-      <section id="form-mail-preview">
-        <h2>{t('admin.forms.mailPreview')}</h2>
-        {#if sampledAction}<p class="mail-preview-recipient">
-            {sampledAction.recipients.join(', ')}
-          </p>{/if}
-        <p>{t('admin.forms.rehearsal')}</p>
-        {#if testMail}
-          <Notice tone={testMail.status === 'unverified' ? 'error' : 'success'}>
-            <p>{t(`admin.forms.testMail.${testMail.status}`)}</p>
-          </Notice>
-        {:else if form && 'action' in form && form.action === 'sendTest'}
-          <Notice tone="error"><p>{refusalCopy(t, form)}</p></Notice>
-        {/if}
-        <form
-          method="post"
-          action={sampledAction
-            ? `?/preview&mailAction=${sampledAction.id}#form-mail-preview`
-            : '?/preview'}
-          class="ui-fields"
-        >
-          {#if sampledAction}<input type="hidden" name="mailAction" value={sampledAction.id} />{/if}
-          {#if sampledAction?.kind === 'notification' && data.testRequestId}
-            <input type="hidden" name="requestId" value={data.testRequestId} />
-          {/if}
-          <Field id="sample-locale" label={t('admin.forms.locale')} locale={data.locale}
-            >{#snippet control(a)}<select {...a} name="locale"
-                >{#each Object.keys(definition.thankYou) as locale}<option
-                    value={locale}
-                    selected={locale === sample?.locale}>{locale}</option
-                  >{/each}</select
-              >{/snippet}</Field
-          >
-          {#each definition.fields as f}
-            {#if ['checkbox', 'consent'].includes(f.type)}<Checkbox
-                id="sample-{f.name}"
-                name="sample.{f.name}"
-                label={f.name}
-                checked={sample?.values[f.name] === true}
-              />
-            {:else if f.type === 'choice' || f.type === 'multiple-choice'}
-              <Field id="sample-{f.name}" label={f.name} locale={data.locale}
-                >{#snippet control(a)}<select
-                    {...a}
-                    name="sample.{f.name}"
-                    multiple={f.type === 'multiple-choice'}
-                    >{#each f.options as o}<option
-                        value={o.value}
-                        selected={sampleSelected(f.name, o.value)}>{o.value}</option
-                      >{/each}</select
-                  >{/snippet}</Field
-              >
-            {:else}<Field
-                id="sample-{f.name}"
-                name="sample.{f.name}"
-                label={f.name}
-                locale={data.locale}
-                value={sampleText(f.name) ?? (f.type === 'hidden' ? f.value : '')}
-              />{/if}
-          {/each}
-          {#if sampledAction?.kind === 'notification' && data.testRequestId}
-            <p>{t('admin.forms.testMailHint')}</p>
-          {/if}
-          <Actions stack>
-            <Button>{t('admin.forms.preview')}</Button>
-            {#if sampledAction?.kind === 'notification' && data.testRequestId}
-              <Button
-                variant="secondary"
-                formaction={`?/sendTest&mailAction=${sampledAction.id}#form-mail-preview`}
-                >{t('admin.forms.sendTestMail')}</Button
-              >
-            {/if}
-          </Actions>
-        </form>
-        {#if preview?.mail}
-          {#if preview.mail.confirmation && !preview.actionId}
-            {@render message(preview.mail.confirmation)}
-          {/if}
-          {#each preview.mail.actions.filter((action) => !preview.actionId || action.actionId === preview.actionId) as action}
-            {@const settings = mailActions.find((entry) => entry.id === action.actionId)}
-            <article>
-              <h3 class="mail-preview-recipient">
-                {settings?.kind === 'receipt'
-                  ? t('admin.forms.receipt')
-                  : settings?.recipients.join(', ')}
-                {' · '}
-                {t(action.matches ? 'admin.forms.matches' : 'admin.forms.noMatch')}
-              </h3>
-              {@render message(action.copy)}
-            </article>{/each}
-        {/if}
-        {#each preview?.feeds ?? [] as feed}<p>
-            {feed.id}: {feed.failure ??
-              t(feed.matches ? 'admin.forms.matches' : 'admin.forms.noMatch')}
-          </p>{/each}
-      </section>
-    {/if}
   {/if}
 </main>
-{#snippet message(copy: {
-  subject: string;
-  text: string;
-  sources: { subject: 'platform' | 'tenant' | 'local'; text: 'platform' | 'tenant' | 'local' };
-})}
-  <p><strong>{copy.subject}</strong></p>
-  <p class="ui-prose">{copy.text}</p>
-  <p>
-    {t('admin.forms.source')}: {t(`admin.forms.${copy.sources.subject}` as const)}, {t(
-      `admin.forms.${copy.sources.text}` as const
-    )}
-  </p>
-{/snippet}
 
 <style>
-  .mail-preview-recipient {
-    overflow-wrap: anywhere;
-  }
   .builder {
     display: grid;
     gap: var(--space-5);

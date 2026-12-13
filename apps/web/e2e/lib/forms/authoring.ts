@@ -55,11 +55,14 @@ export async function authorForm(page: Page, locale: string) {
   await field.locator('[name="label.en"]').fill('Topic');
   await field.locator('button[name="command"][value="field"]:visible').click();
   await exerciseFieldRows(page, locale);
+  const formPath = new URL(page.url()).pathname;
+  await page.goto(formPath + '/settings/notifications');
   const mail = page
     .locator('form[action^="?/mail"]')
     .filter({ has: page.locator('[name="command"][value="mailSettings"]') });
   await mail.locator('[name="enabled"]').check();
   await mail.locator('button').click();
+  await page.goto(formPath);
   const feed = page
     .locator('details')
     .filter({ has: page.locator('form[action="?/feed"]') })
@@ -68,6 +71,7 @@ export async function authorForm(page: Page, locale: string) {
   await feed.locator('[name="id"]').fill('news');
   await feed.locator('[name="command"][value="feed"]').click();
   await expect(page.locator('main')).toContainText('news');
+  await page.goto(formPath + '/settings/notifications');
   const [actionId] = await configureMessages(page);
   const preview = page.locator('form[action="?/preview"]');
   await preview.locator('[name="sample.email"]').fill('synthetic@example.org');
@@ -142,8 +146,7 @@ export async function authorForm(page: Page, locale: string) {
       );
     });
   });
-  await page.reload();
-  const formPath = new URL(page.url()).pathname;
+  await page.goto(formPath);
   await page.locator('a[href$="/submissions"]').click();
   await page.setViewportSize(NARROW);
   await setTextSize(page, '200%');
@@ -185,6 +188,8 @@ export async function authorForm(page: Page, locale: string) {
   await page.context().clearCookies();
   await login(page, formPath, editorEmail);
   await expect(page.locator('a[href$="/submissions"]')).toHaveCount(0);
+  await page.goto(formPath + '/settings/notifications');
+  await expect(page.locator('#form-notifications, #form-mail-preview')).toHaveCount(0);
   expect((await page.goto(formPath + '/submissions'))?.status()).toBe(403);
   await page.goto(`/admin/${slug}/forms`);
   await expect(page.locator('#form-inventory th')).toHaveCount(4);
@@ -192,11 +197,53 @@ export async function authorForm(page: Page, locale: string) {
   return formId;
 }
 
+async function revealNavigation(page: Page) {
+  if (test.info().project.use.javaScriptEnabled === false)
+    await page.locator('[data-settings-navigation] > summary').press('Enter');
+  else await expect(page.locator('[data-settings-navigation]')).toHaveCount(0);
+}
+
 async function exerciseFieldRows(page: Page, locale: string) {
   const section = page.locator('#form-fields');
   const original = section.locator('#form-field-onderwerp');
   await original.click();
   await expect(page.locator('#edit-field [name="label.en"]')).toHaveValue('Topic');
+  await page.locator('#edit-field [name="label.en"]').fill('Draft topic');
+  await page.locator('button[value="settings"]').press('Enter');
+  await page.locator('#edit-field [name="decision"][value="stay"]').click();
+  await expect(page.locator('#edit-field [name="label.en"]')).toHaveValue('Draft topic');
+  await page.locator('[data-field-group="advanced"] > summary').click();
+  await page.locator('button[value="settings"]').click();
+  await page.locator('#edit-field [name="decision"][value="discard"]').click();
+  await page.locator('#thankYou-en').fill('Your answer was received.');
+  if (test.info().project.use.javaScriptEnabled !== false) {
+    await page.locator('main a[aria-current="page"]').press('Enter');
+    await page.locator('#settings-leave [data-save]').press('Enter');
+  } else await page.locator('#confirmations button').click();
+  await expect(page.locator('#confirmations article[lang="en"]')).toContainText(
+    'Your answer was received.'
+  );
+  await revealNavigation(page);
+  await page.locator('main a[href*="/settings/notifications"]').press('Enter');
+  await revealNavigation(page);
+  const back = page.locator('main a[href$="#edit-field"]');
+  if (test.info().project.use.javaScriptEnabled !== false) {
+    const subject = page.locator('#form-notifications [name="subject.en"]').first();
+    await subject.fill('Draft mail');
+    await back.press('Enter');
+    await page.setViewportSize(NARROW);
+    await setTextSize(page, '200%');
+    await layoutGate(page, 'unsaved settings actions at 320px / 200%', '#settings-leave');
+    await page
+      .locator('#settings-leave')
+      .screenshot({ path: test.info().outputPath('settings-leave-320-200.png') });
+    await page.locator('#settings-leave [data-stay]').press('Enter');
+    await expect(subject).toHaveValue('Draft mail');
+    await back.press('Enter');
+    await page.locator('#settings-leave [data-discard]').press('Enter');
+  } else await back.press('Enter');
+  await expect(page.locator('#edit-field [name="label.en"]')).toHaveValue('Topic');
+  await expect(page.locator('[data-field-group="advanced"]')).toHaveAttribute('open', '');
   await page.locator('#edit-field [value="close"]').click();
   await page.locator('#edit-field [name="decision"][value="discard"]').click();
   await expect(original).toBeFocused();
@@ -236,9 +283,25 @@ async function exerciseFieldRows(page: Page, locale: string) {
   await setTextSize(page, '200%');
   await layoutGate(page, 'form inventory at 320px / 200%', 'main');
   await expectNoAxeViolations(page);
+  await page.screenshot({
+    path: test.info().outputPath('inventory-settings-320-200.png'),
+    fullPage: true,
+  });
   await expect(page.locator('#form-inventory thead th')).toHaveCount(4);
   await expect(page.locator('#form-inventory td.numeric').last()).toHaveText('0');
-  await page.locator('#form-inventory tbody a').last().click();
+  await page.locator('#form-inventory tbody a[href*="/settings/"]').last().press('Enter');
+  await setTextSize(page, '200%');
+  await revealNavigation(page);
+  await layoutGate(page, 'confirmation navigation at 320px / 200%', 'main');
+  await expectNoAxeViolations(page);
+  await page.screenshot({
+    path: test.info().outputPath('confirmations-320-200.png'),
+    fullPage: true,
+  });
+  await expect(page.locator('main [aria-current="page"]')).toHaveAttribute('href', /confirmations/);
+  await page.locator('main a[href*="#form-"][href*="forms#"]').press('Enter');
+  await expect(page).toHaveURL(/forms#form-/);
+  await page.locator('#form-inventory tbody a:not([href*="/settings/"])').last().click();
   await setTextSize(page, '100%');
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 900 });
