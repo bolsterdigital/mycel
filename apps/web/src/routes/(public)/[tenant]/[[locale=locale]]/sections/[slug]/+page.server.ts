@@ -6,6 +6,7 @@
 import { redirect } from '@sveltejs/kit';
 import { Slug } from '@mycel/core';
 import { localeOf } from '#lib/server/public/content-route.js';
+import { recover, takeRecovery } from '#lib/server/public/forms/recovery.js';
 import { refusedPost, submitPublicForm, thanked } from '#lib/server/public/forms/form-submit.js';
 import { loadSectionPage, SECTION_PAGE_SIZE } from '#lib/server/public/section-page.js';
 import { sectionPath } from '#lib/public/section-path.js';
@@ -21,7 +22,14 @@ function target(locals: App.Locals, params: { locale?: string; slug: string }) {
   return { site, locale };
 }
 
-export const load: PageServerLoad = async ({ locals, params, url, setHeaders }) => {
+export const load: PageServerLoad = async ({
+  locals,
+  params,
+  url,
+  setHeaders,
+  cookies,
+  request,
+}) => {
   const { site, locale } = target(locals, params);
   const offsetText = url.searchParams.get('offset') ?? '0';
   if (!/^\d{1,7}$/.test(offsetText)) refuse(404);
@@ -30,18 +38,21 @@ export const load: PageServerLoad = async ({ locals, params, url, setHeaders }) 
   const { view, etag } = await loadSectionPage(site, params.slug, locale, offset);
   locals.lang = locale;
   const followed = Boolean(view.follow) && url.searchParams.has('followed');
+  const recovery = request.method === 'GET' ? takeRecovery(site.tenant.id, url, cookies) : null;
   setHeaders(
-    followed
-      ? { 'cache-control': NO_STORE, 'x-robots-tag': 'noindex' }
-      : etag
-        ? { etag, 'cache-control': PUBLIC_CACHE }
-        : { 'cache-control': NO_STORE }
+    recovery
+      ? { 'cache-control': 'private, no-store' }
+      : followed
+        ? { 'cache-control': NO_STORE, 'x-robots-tag': 'noindex' }
+        : etag
+          ? { etag, 'cache-control': PUBLIC_CACHE }
+          : { 'cache-control': NO_STORE }
   );
-  return { ...view, followed };
+  return { ...view, followed, recovery };
 };
 
 export const actions: Actions = {
-  default: async ({ locals, params, request, getClientAddress }) => {
+  default: async ({ locals, params, request, getClientAddress, cookies, url }) => {
     const { site, locale } = target(locals, params);
     const data = await request.formData();
     const here = sectionPath(params.slug, locale, site.tenant.defaultLocale);
@@ -54,6 +65,8 @@ export const actions: Actions = {
     });
     if ('failure' in submitted) return submitted.failure;
     if (thanked(submitted.result)) redirect(303, `${sitePath(site, here)}?followed`);
-    return refusedPost(submitted, data, locale);
+    const failure = refusedPost(submitted, data, locale);
+    if (failure.status === 400) recover(site.tenant.id, url, cookies, failure.data);
+    return failure;
   },
 };

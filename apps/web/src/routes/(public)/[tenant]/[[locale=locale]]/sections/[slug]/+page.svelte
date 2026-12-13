@@ -12,7 +12,8 @@
   import { ui } from '../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
 
-  let { data, form }: PageProps = $props();
+  let { data, form: failure }: PageProps = $props();
+  const form = $derived(failure ?? ('recovery' in data ? data.recovery : null));
   const t = $derived(ui(data.locale));
   const description = $derived(data.section.description ?? data.section.title);
   const followForm = $derived(

@@ -31,6 +31,7 @@ import {
   specialConfirmationPath,
 } from '#lib/server/public/forms/confirmation.js';
 import { campaignThanksPath, shareLinks } from '#lib/server/public/campaigns/thanks.js';
+import { recover, takeRecovery } from '#lib/server/public/forms/recovery.js';
 import { refusedPost, submitPublicForm, thanked } from '#lib/server/public/forms/form-submit.js';
 import { NO_STORE, itemCacheHeaders } from '#lib/server/http/http-cache.js';
 import { forwardOldAddress } from '#lib/server/public/old-address.js';
@@ -161,7 +162,12 @@ export const load: PageServerLoad = async ({
 
   // A failed post re-renders the page with the visitor's answers: never for a shared cache.
   const read = request.method === 'GET' || request.method === 'HEAD';
-  setHeaders(itemCacheHeaders(read ? view : { ...view, etag: null }));
+  const recovery = request.method === 'GET' ? takeRecovery(site.tenant.id, url, cookies) : null;
+  setHeaders(
+    recovery
+      ? { 'cache-control': 'private, no-store' }
+      : itemCacheHeaders(read ? view : { ...view, etag: null })
+  );
   // The players this page may load on a click, the tag manager it may load after consent, and
   // their origins for the CSP (integrations.ts).
   const response = { method: request.method, status: 200, url, thanks: false };
@@ -176,6 +182,7 @@ export const load: PageServerLoad = async ({
   if (sources) locals.pageSources = sources;
   return {
     view: 'item' as const,
+    recovery,
     model: view.model,
     prefooter: view.prefooter,
     dossiers: view.dossiers,
@@ -202,7 +209,7 @@ export const load: PageServerLoad = async ({
 };
 
 export const actions: Actions = {
-  default: async ({ params, request, locals, getClientAddress, cookies }) => {
+  default: async ({ params, request, locals, getClientAddress, cookies, url }) => {
     const { site, route, locale } = target(locals, params);
     if (route.thanks) refuse(404);
     const { tenant } = site;
@@ -260,6 +267,8 @@ export const actions: Actions = {
           new URLSearchParams({ back: here });
       redirect(303, sitePath(site, destination));
     }
-    return refusedPost(submitted, data, locale);
+    const failure = refusedPost(submitted, data, locale);
+    if (failure.status === 400) recover(site.tenant.id, url, cookies, failure.data);
+    return failure;
   },
 };

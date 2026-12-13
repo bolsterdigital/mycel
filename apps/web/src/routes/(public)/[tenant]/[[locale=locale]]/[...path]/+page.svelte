@@ -21,7 +21,8 @@
   import { placeEmbeds } from '#lib/blocks/embeds.js';
   import type { PageProps } from './$types';
 
-  let { data, form }: PageProps = $props();
+  let { data, form: failure }: PageProps = $props();
+  const form = $derived(failure ?? ('recovery' in data ? data.recovery : null));
   // Server-rendered only (`csr = false`), so the page's one value is read once.
   // svelte-ignore state_referenced_locally
   placeEmbeds(data.view === 'item' ? data.embeds : []);
