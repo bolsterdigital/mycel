@@ -4,7 +4,7 @@ Charts as SVG text, from a type, a small table, a title, a source and a site's t
 
 ## Source
 
-`src/datavis/` is a copy of the chart core of **datavis commit `07aee57`** (`src/lib/`, without its tests and its gallery), the owner's shared data-visualisation layer, which he wrote and copied here under this repository's licence (AGPL-3.0-only). The copy keeps datavis' Dutch names and comments. Two mechanical differences only: a first line naming the commit and the source path, and `.js` on relative imports, which Node's ESM resolution needs.
+`src/datavis/` is a copy of the chart core of **datavis commit `8eabaad`** (`src/lib/`, without its tests and its gallery), the owner's shared data-visualisation layer, which he wrote and copied here under this repository's licence (AGPL-3.0-only). The copy keeps datavis' Dutch names and comments. Two mechanical differences only: a first line naming the commit and the source path, and `.js` on relative imports, which Node's ESM resolution needs.
 
 Mycel's changes inside the copy: none. `tsconfig.json` compiles the package without `exactOptionalPropertyTypes`, which the copy does not follow.
 

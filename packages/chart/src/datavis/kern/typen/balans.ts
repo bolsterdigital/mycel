@@ -1,4 +1,4 @@
-// Copied from datavis 07aee57 src/lib/kern/typen/balans.ts. Change it there and copy again (packages/chart/README.md).
+// Copied from datavis 8eabaad src/lib/kern/typen/balans.ts. Change it there and copy again (packages/chart/README.md).
 /**
  * Per rij een balans rond een middenas (Tegenmacht, grafiek/Balans.astro), de gestapelde
  * vorm van de galerij: zoals een gedivergeerde gestapelde balk bij een Likert-schaal. De

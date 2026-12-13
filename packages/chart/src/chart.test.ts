@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { assert, describe, expect, it } from 'vitest';
 import {
   CHART_SHAPES,
   CHART_TYPES,
@@ -9,8 +9,10 @@ import {
   chartLanguage,
   checkChart,
   seriesOf,
+  toKern,
   type ChartSpec,
 } from './check.js';
+import { svg } from './datavis/kern/grafiek.js';
 import { celTekst } from './datavis/kern/html.js';
 import {
   chartSvg,
@@ -279,6 +281,43 @@ describe('figureHtml', () => {
     }
     expect(safeId(evil)).toBe('script-alert-1-script-x-y');
     expect(safeId('***')).toBe('chart');
+  });
+});
+
+describe('line annotation in a standalone SVG', () => {
+  it.each([300, 560])('keeps the final point’s entire ring inside a %i px viewBox', (width) => {
+    const chart = toKern({
+      ...EXAMPLES.line,
+      annotation: { series: 'Gasten', period: '2025-03', text: 'Verkiezingen' },
+    });
+    assert(chart.type === 'lijn');
+
+    const drawing = svg(chart, { huisstijl: 'tegenmacht', doel: 'png', breedte: width, marge: 0 });
+    const viewBox = /viewBox="([^" ]+) ([^" ]+) ([^" ]+) ([^" ]+)"/.exec(drawing);
+    const ring =
+      /<circle cx="([^"]+)" cy="([^"]+)" r="([^"]+)" fill="none"[^>]* stroke-width="([^"]+)"/.exec(
+        drawing
+      );
+    assert(viewBox, 'SVG has a viewBox');
+    assert(ring, 'the annotation ring is drawn');
+
+    const [left, top, viewWidth, viewHeight] = viewBox.slice(1).map(Number) as [
+      number,
+      number,
+      number,
+      number,
+    ];
+    const [cx, cy, radius, strokeWidth] = ring.slice(1).map(Number) as [
+      number,
+      number,
+      number,
+      number,
+    ];
+    const outerRadius = radius + strokeWidth / 2;
+    expect(cx + outerRadius).toBeLessThanOrEqual(left + viewWidth);
+    expect(cx - outerRadius).toBeGreaterThanOrEqual(left);
+    expect(cy + outerRadius).toBeLessThanOrEqual(top + viewHeight);
+    expect(cy - outerRadius).toBeGreaterThanOrEqual(top);
   });
 });
 

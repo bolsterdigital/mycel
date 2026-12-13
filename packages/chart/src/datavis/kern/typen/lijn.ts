@@ -1,4 +1,4 @@
-// Copied from datavis 07aee57 src/lib/kern/typen/lijn.ts. Change it there and copy again (packages/chart/README.md).
+// Copied from datavis 8eabaad src/lib/kern/typen/lijn.ts. Change it there and copy again (packages/chart/README.md).
 /**
  * Een lijn per reeks door de tijd (Tegenmacht, grafiek/Lijn.astro). Alleen perioden met
  * gegevens: een zomerstop is een stap, geen gat. Raster op nul, de helft en de top; op de
@@ -11,6 +11,13 @@ import { esc } from '../element.js';
 import { legenda, MAAT, sleutel, type Ctx, type Stuk } from '../vormen.js';
 
 const MAAND = /^\d{4}-\d{2}$/;
+/** De ring van een aantekening: straal en lijndikte. */
+const RING = 7;
+const RING_LIJN = 1.5;
+/** Ruimte van het midden van het punt tot de rand: straal, halve lijn en een pixel lucht. */
+const RING_RUIMTE = RING + RING_LIJN / 2 + 1;
+/** De inzet rechts van het plotvlak zonder ring op de rand: genoeg voor een punt. */
+const RECHTS = 6;
 const periodeKort = (p: string, w: Woorden) => (MAAND.test(p) ? w.maandKort(p) : p);
 const periodeLang = (p: string, w: Woorden) => (MAAND.test(p) ? w.maandNaam(p) : p);
 /** Een waarde bij een punt: het aantal, of het aandeel met een decimaal. */
@@ -32,8 +39,13 @@ export function tekenLijn(g: Lijn, ctx: Ctx): Stuk {
   const boven = lg.hoogte + 14;
   const onder = 8 + MAAT.klein + 4;
   const hoog = ctx.hoogte ? Math.max(120, ctx.hoogte - boven - onder) : ctx.smal ? 170 : 210;
-  const links = Math.max(...l.tikken.map((t) => ctx.z.breedte(as(t.waarde), MAAT.klein))) + 8;
-  const rechts = 6;
+  // De ring van een aantekening valt binnen de tekening, ook op de eerste of laatste periode.
+  // Links is de ruimte voor de tiklabels in de praktijk al genoeg; rechts wordt de inzet alleen
+  // ruimer als de ring er anders buiten valt, zodat een lijn zonder ring op de rand gelijk blijft.
+  const ringPunt = l.aantekening && l.reeksen[l.aantekening.reeks]!.punten[l.aantekening.punt]!;
+  const tikLabels = Math.max(...l.tikken.map((t) => ctx.z.breedte(as(t.waarde), MAAT.klein))) + 8;
+  const links = Math.max(tikLabels, ringPunt ? RING_RUIMTE : 0);
+  const rechts = ringPunt ? inzetRechts(ctx.breed, links, ringPunt.x / 100) : RECHTS;
   const breed = ctx.breed - links - rechts;
   const X = (x: number) => links + (x / 100) * breed;
   const Y = (y: number) => boven + (y / 100) * hoog;
@@ -80,10 +92,8 @@ export function tekenLijn(g: Lijn, ctx: Ctx): Stuk {
     svg += sleutel(ctx, r.naam, reeks);
   }
 
-  if (l.aantekening) {
-    const a = l.aantekening;
-    const p = l.reeksen[a.reeks]!.punten[a.punt]!;
-    svg += aantekening(ctx, a.tekst, X(p.x), Y(p.y), {
+  if (l.aantekening && ringPunt) {
+    svg += aantekening(ctx, l.aantekening.tekst, X(ringPunt.x), Y(ringPunt.y), {
       links,
       rechts: ctx.breed - rechts,
       boven,
@@ -106,6 +116,16 @@ export function tekenLijn(g: Lijn, ctx: Ctx): Stuk {
 }
 
 /**
+ * De inzet rechts: `RECHTS`, of ruimer als de ring van een aantekening op fractie `f` van de
+ * tijdas er anders buiten valt. Het punt staat op links + f · (breed − links − rechts); dit is
+ * de kleinste rechts waarbij er rechts van het punt nog `RING_RUIMTE` over is.
+ */
+function inzetRechts(breed: number, links: number, f: number): number {
+  if (f === 0) return RECHTS;
+  return Math.max(RECHTS, Math.ceil(breed - links - (breed - links - RING_RUIMTE) / f));
+}
+
+/**
  * Een aantekening bij één punt: een ring om het punt en de tekst bovenin het plotvlak, met
  * een lijntje ertussen. Staat het punt zelf bovenin, dan komt de tekst onderin. De tekst staat
  * op een vlak in de kleur van de achtergrond, zodat een lijn erachter hem niet onleesbaar
@@ -118,12 +138,11 @@ function aantekening(
   py: number,
   vlak: { links: number; rechts: number; boven: number; onder: number }
 ): string {
-  const ring = 7;
   const lh = Math.round(MAAT.klein * 1.35);
   const regels = ctx.z.wikkel(tekst, MAAT.klein, Math.min(200, ctx.breed * 0.55), 'vet', 3);
   const w = Math.max(...regels.map((r) => ctx.z.breedte(r, MAAT.klein, 'vet'))) + 8;
   const h = regels.length * lh + 6;
-  const bovenin = py - ring - 10 > vlak.boven + h;
+  const bovenin = py - RING - 10 > vlak.boven + h;
   const y = bovenin ? vlak.boven + 2 : vlak.onder - h - 2;
   const x = Math.max(
     vlak.links,
@@ -132,18 +151,18 @@ function aantekening(
   let svg = ctx.el('line', {
     x1: px,
     x2: px,
-    y1: bovenin ? y + h : py + ring,
-    y2: bovenin ? py - ring : y,
+    y1: bovenin ? y + h : py + RING,
+    y2: bovenin ? py - RING : y,
     stroke: ctx.t.inkt,
     'stroke-width': 1,
   });
   svg += ctx.el('circle', {
     cx: px,
     cy: py,
-    r: ring,
+    r: RING,
     fill: 'none',
     stroke: ctx.t.inkt,
-    'stroke-width': 1.5,
+    'stroke-width': RING_LIJN,
   });
   svg += ctx.el('rect', { x, y, width: w, height: h, rx: 3, fill: ctx.t.vlak });
   regels.forEach((r, i) => {
