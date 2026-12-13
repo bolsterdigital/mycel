@@ -3,7 +3,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import type { HTMLAnchorAttributes, HTMLButtonAttributes } from 'svelte/elements';
-  import Button from './Button.svelte';
+  import Button from '../display/Button.svelte';
   import Icon from '../Icon.svelte';
 
   type Props = { title: string; children?: Snippet } & (

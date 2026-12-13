@@ -68,15 +68,10 @@ export const load: PageServerLoad = async ({ parent, locals, params }) => {
   return { definition, mail, feeds, connections, submissionCount, membership, testRequestId };
 };
 const done = () => ({ done: true });
-const defaultLocale = async (slug: string) => {
+const formTenant = async (slug: string) => {
   const tenant = await runtime().tenants.findBySlug(slug);
   if (!tenant) throw notFound('tenant');
-  return tenant.defaultLocale;
-};
-const labelLocale = async (slug: string, locale?: string) => {
-  const tenant = await runtime().tenants.findBySlug(slug);
-  if (!tenant) throw notFound('tenant');
-  return locale && tenant.locales.includes(locale) ? locale : tenant.defaultLocale;
+  return tenant;
 };
 const sample = async (principal: Principal, id: string, data: FormData) => {
   const { form } = await run().run(useCases.getFormForAuthoring, principal, { id });
@@ -98,7 +93,8 @@ export const actions: Actions = {
   definition: async (event) => {
     const result = await act(event, 'definition', copy, async (p, data) => {
       const { form } = await run().run(useCases.getFormForAuthoring, p, { id: event.params.id });
-      const value = updateDefinition(data, form, await defaultLocale(event.params.tenant));
+      const { defaultLocale } = await formTenant(event.params.tenant);
+      const value = updateDefinition(data, form, defaultLocale);
       await run().run(useCases.updateForm, p, { baseVersion: text(data, 'version'), value });
       const [direction, key] = text(data, 'step').split(':');
       if (
@@ -137,6 +133,9 @@ export const actions: Actions = {
       const decision = text(data, 'decision');
       const target = text(data, 'pending');
       if (current.destination || decision === 'stay') return { draft: current };
+      const { defaultLocale, locales } = await formTenant(event.params.tenant);
+      const lang = event.locals.lang;
+      const labelLocale = lang && locales.includes(lang) ? lang : defaultLocale;
       const follow = decision === 'save' || decision === 'discard';
       const step = follow && /^(duplicate|remove|up|down):/.test(target);
       const save = decision !== 'discard';
@@ -150,16 +149,15 @@ export const actions: Actions = {
           current.rows = editOptionRows(data, old);
           return { draft: current };
         }
-        const fallback = await defaultLocale(event.params.tenant);
         let value = form;
         if (save) {
           data.set('command', 'field');
-          value = updateDefinition(data, form, fallback);
+          value = updateDefinition(data, form, defaultLocale);
         }
         if (step) {
           const movement = new FormData();
           movement.set('step', target);
-          value = updateDefinition(movement, value, fallback);
+          value = updateDefinition(movement, value, defaultLocale);
         }
         await run().run(useCases.updateForm, p, { baseVersion: version, value });
       }
@@ -171,7 +169,7 @@ export const actions: Actions = {
           event.url.pathname,
           old ? id : '',
           preview,
-          await labelLocale(event.params.tenant, event.locals.lang)
+          labelLocale
         ),
       };
     });

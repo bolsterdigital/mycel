@@ -10,7 +10,7 @@ export { default as BlockImage } from './display/BlockImage.svelte';
 export { default as BlockSummary } from './display/BlockSummary.svelte';
 export { default as BlockText } from './display/BlockText.svelte';
 export { default as Breadcrumb } from './page/Breadcrumb.svelte';
-export { default as RowAction } from './display/RowAction.svelte';
+export { default as RowAction } from './nav/RowAction.svelte';
 export { default as Button } from './display/Button.svelte';
 export { default as Card } from './display/Card.svelte';
 export { default as CardGrid } from './display/CardGrid.svelte';

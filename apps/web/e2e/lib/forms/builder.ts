@@ -348,6 +348,24 @@ async function reorderFields(page: Page, locale: string, adminPath: string) {
     'text-decoration-line',
     'underline'
   );
+  const touch = await page
+    .context()
+    .browser()!
+    .newContext({
+      hasTouch: true,
+      javaScriptEnabled: false,
+      storageState: await page.context().storageState(),
+      viewport: NARROW,
+      locale,
+    });
+  try {
+    const phone = await touch.newPage();
+    await phone.goto(page.url());
+    await phone.locator('#form-field-naam').tap();
+    await expect(phone.locator('#edit-field [name="fieldId"]')).toHaveValue('naam');
+  } finally {
+    await touch.close();
+  }
   const email = page.locator('#form-field-email');
   await expect(email.locator('xpath=ancestor::li[1]').locator('details')).toHaveCount(0);
   await email.focus();
@@ -400,7 +418,7 @@ async function reorderFields(page: Page, locale: string, adminPath: string) {
   await expect(page.locator('#form-reorder')).toBeFocused();
   await expect(page.locator('button[name="step"][value^="up:"]')).toHaveCount(0);
   await expect(page.locator('#form-field-wat_zag_je')).toContainText(
-    nl ? 'Onderwerp Is gelijk aan Waarneming' : 'Subject Equals Sighting'
+    nl ? 'Onderwerp Gelijk aan Waarneming' : 'Subject Equals Sighting'
   );
   await page.goto(adminPath);
 }

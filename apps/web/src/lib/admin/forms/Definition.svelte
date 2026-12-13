@@ -290,6 +290,7 @@
 {/snippet}
 
 <style>
+  #edit-field > h3,
   .form-field-row :is(h3, p) {
     overflow-wrap: anywhere;
   }
