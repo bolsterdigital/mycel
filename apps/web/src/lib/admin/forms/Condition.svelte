@@ -49,12 +49,19 @@
     {#each Array.from({ length: 8 }, (_, i) => i) as i}
       {@const atom = atoms[i]}
       {@const raw = (key: string) => posted?.[prefix + '.' + i + '.' + key]}
+      {@const selectedField = raw('field') ?? atom?.fieldId}
       <Fieldset legend={`${t('admin.forms.condition')} ${i + 1}`}>
         <Field id="{scope}-{prefix}-{i}-field" label={t('admin.forms.field')} {locale}>
           {#snippet control(attrs)}<select {...attrs} name="{prefix}.{i}.field"
-              ><option value=""></option>{#each fields as f}<option
+              ><option value=""></option>
+              {#if selectedField && !fields.some((f) => (f.id ?? f.name) === selectedField)}
+                <option value={selectedField} selected
+                  >{t('admin.forms.unavailableField')} ({selectedField})</option
+                >
+              {/if}
+              {#each fields as f}<option
                   value={f.id ?? f.name}
-                  selected={(f.id ?? f.name) === (raw('field') ?? atom?.fieldId)}
+                  selected={(f.id ?? f.name) === selectedField}
                   >{fallback ? (pickAny(f.label, locale, fallback) ?? f.name) : f.name}</option
                 >{/each}</select
             >{/snippet}

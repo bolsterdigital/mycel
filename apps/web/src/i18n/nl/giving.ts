@@ -175,6 +175,7 @@ export const giving: Partial<Record<UiKey, string>> = {
   'admin.forms.sections': 'Formulieronderdelen',
   'admin.forms.fields': 'Velden',
   'admin.forms.field': 'Veld',
+  'admin.forms.unavailableField': 'Veld niet beschikbaar',
   'admin.forms.conditionOption': 'Vergelijk met een optie',
   'admin.forms.conditionOtherValue': 'Gebruik de waarde hieronder',
   'admin.forms.unsaved': 'Niet opgeslagen',

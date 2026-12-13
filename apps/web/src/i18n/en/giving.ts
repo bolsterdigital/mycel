@@ -172,6 +172,7 @@ export const giving = {
   'admin.forms.sections': 'Form sections',
   'admin.forms.fields': 'Fields',
   'admin.forms.field': 'Field',
+  'admin.forms.unavailableField': 'Field unavailable',
   'admin.forms.conditionOption': 'Match an option',
   'admin.forms.conditionOtherValue': 'Use the value below',
   'admin.forms.unsaved': 'Unsaved changes',

@@ -56,7 +56,13 @@ async function contactFixture(page: Page, locale: string) {
 }
 
 export async function recoverField(page: Page, locale: string) {
-  const { tenant, principal, formId, adminPath, editor } = await contactFixture(page, locale);
+  const { tenant, principal, formId, adminPath, editor, label, save } = await contactFixture(
+    page,
+    locale
+  );
+  await selectType(page, locale, 'text');
+  await label('Onderwerp', 'Subject');
+  await save();
   await page.locator('a[href="?field=naam#edit-field"]').click();
   const help = (lang: string) => editor.locator(`[name="help.${lang}"]`);
   const version = editor.locator('[name="version"]');
@@ -138,6 +144,16 @@ export async function recoverField(page: Page, locale: string) {
   await expect(help('en')).toHaveValue('Use your full name');
   const removedVersion = await version.inputValue();
   await help('en').fill('Draft from the removed field');
+  const dependent = await page.context().newPage();
+  await dependent.goto(adminPath + '?field=onderwerp');
+  const mode = dependent.locator('#edit-active-mode');
+  const target = dependent.locator('#edit-active-0-field');
+  const operator = dependent.locator('#edit-active-0-op');
+  await mode.locator('xpath=ancestor::details[1]/summary').click();
+  await mode.selectOption('atom');
+  await target.locator('xpath=ancestor::details[1]/summary').click();
+  await target.selectOption('naam');
+  await operator.selectOption('present');
   const removing = await page.context().newPage();
   await removing.goto(adminPath);
   const remove = removing.locator('button[name="step"][value="remove:naam"]');
@@ -145,6 +161,24 @@ export async function recoverField(page: Page, locale: string) {
   await remove.click();
   await expect(removing.locator('a[href="?field=naam#edit-field"]')).toHaveCount(0);
   await removing.close();
+  // Retry the unchanged draft, then explicitly replace the missing reference.
+  for (const expected of ['naam', 'naam', 'email']) {
+    if (expected === 'email') await target.selectOption(expected);
+    const conflict = dependent.waitForResponse(
+      (response) => response.request().method() === 'POST' && response.url().includes('?/field')
+    );
+    await dependent.locator('#field-editor button[value="field"]:visible').click();
+    expect((await conflict).status()).toBe(409);
+    await expect(mode).toHaveValue('atom');
+    await expect(operator).toHaveValue('present');
+    await expect(target).toHaveValue(expected);
+    if (expected === 'naam') {
+      await expect(target.locator('option:checked')).toHaveText(
+        locale === 'nl' ? 'Veld niet beschikbaar (naam)' : 'Field unavailable (naam)'
+      );
+    }
+  }
+  await dependent.close();
   const refused = page.waitForResponse(
     (response) => response.request().method() === 'POST' && response.url().includes('?/field')
   );
@@ -173,6 +207,9 @@ export async function recoverField(page: Page, locale: string) {
     invoker.run(useCases.getFormForAuthoring, principal, { id: formId })
   );
   expect(form.fields.some((field) => field.name === 'naam')).toBe(false);
+  const subject = form.fields.find((field) => field.name === 'onderwerp');
+  expect(subject).toBeDefined();
+  expect(subject?.activeWhen).toBeUndefined();
   await asOwner((db) => closeTenantWork(db, [tenant.id]));
 }
 
