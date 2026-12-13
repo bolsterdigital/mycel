@@ -177,7 +177,16 @@ export const giving: Partial<Record<UiKey, string>> = {
   'admin.forms.confirmations': 'Bevestigingen',
   'admin.forms.alerts': 'Meldingen',
   'admin.forms.general': 'Algemeen',
-  'admin.forms.thanksHeading': 'Bedankt voor je inzending',
+  'admin.forms.confirmation.active': 'Actief',
+  'admin.forms.confirmation.unplaced':
+    'Niet geplaatst. Publiceer het formulier op een openbare pagina in deze taal.',
+  'admin.forms.confirmation.missing': 'Inactief. Dit formulier is niet beschikbaar.',
+  'admin.forms.confirmation.payment': 'Inactief. Voor dit formulier geldt de betaalroute.',
+  'admin.forms.confirmation.campaign':
+    'Inactief. De campagne bedankt bezoekers op haar eigen pagina.',
+  'admin.forms.confirmation.follow':
+    'Inactief. De rubriek heeft een eigen bevestiging voor volgers.',
+  'admin.forms.confirmation.open': 'Open de openbare bedankpagina',
   'admin.forms.thanksPreview':
     'Voorbeeld van de bedanktekst. De openbare bedankpagina is nog niet gekoppeld.',
   'admin.forms.returnField': 'Terug naar het veld',

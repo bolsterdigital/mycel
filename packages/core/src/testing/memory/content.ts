@@ -2,7 +2,8 @@
 // settings and brand assets that sit next to them in a tenant.
 
 import { matchesVacancyFilters } from '../../content/vacancy/filters.js';
-import { allBlocks } from '../../content/blocks.js';
+import { teaserBlocks } from '../../content/access/projection.js';
+import { allBlocks, blockReferences } from '../../content/blocks.js';
 import { documentReferences, type Revision } from '../../content/model.js';
 import { compareItems, matchesItemDocument, matchesItemFilter } from '../../content/listing.js';
 import { comparePublished } from '../../content/published/list.js';
@@ -156,7 +157,7 @@ function memoryPublished(
   kept: () => ItemRecord[]
 ): Pick<
   ContentRepository,
-  'listPublished' | 'searchPublished' | 'searchFacets' | 'publishedCards'
+  'listPublished' | 'searchPublished' | 'searchFacets' | 'publishedCards' | 'publicFormPlacement'
 > {
   const matching = memorySearchRows(s, kept);
   return {
@@ -242,6 +243,27 @@ function memoryPublished(
     },
     async searchFacets(query) {
       return searchFacetsOf(matching(query), query.filter ?? {});
+    },
+    async publicFormPlacement(formId, locale, inPrefooter, preferred) {
+      const placements = kept()
+        .filter((item) => {
+          if (item.profile === 'zone') return false;
+          const state = item.publication.find((p) => p.locale === locale);
+          const revision = s.revisions.get(state?.publishedRevisionId ?? '');
+          if (!revision) return false;
+          const doc = revision.document;
+          if (inPrefooter && doc.prefooter !== false) return true;
+          if (doc.access.level !== 'public')
+            return blockReferences(teaserBlocks(doc)).forms.includes(formId);
+          return (s.blockRefs.get(revision.id) ?? []).some(
+            (ref) => ref.type === 'form' && ref.refId === formId
+          );
+        })
+        .sort((a, b) => a.id.localeCompare(b.id));
+      const match =
+        placements.find((p) => p.type === preferred?.type && p.slug === preferred.slug) ??
+        placements[0];
+      return match ? { type: match.type, slug: match.slug } : null;
     },
     async listPublished({ type, sectionId }, after, limit) {
       const rows: PublishedEntry[] = kept().flatMap((item) => {

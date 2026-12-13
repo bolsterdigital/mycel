@@ -29,8 +29,15 @@ export const load: PageServerLoad = async ({ locals, params, url, setHeaders }) 
   if (offset > 100_000 || offset % SECTION_PAGE_SIZE !== 0) refuse(404);
   const { view, etag } = await loadSectionPage(site, params.slug, locale, offset);
   locals.lang = locale;
-  setHeaders(etag ? { etag, 'cache-control': PUBLIC_CACHE } : { 'cache-control': NO_STORE });
-  return { ...view, followed: Boolean(view.follow) && url.searchParams.has('followed') };
+  const followed = Boolean(view.follow) && url.searchParams.has('followed');
+  setHeaders(
+    followed
+      ? { 'cache-control': NO_STORE, 'x-robots-tag': 'noindex' }
+      : etag
+        ? { etag, 'cache-control': PUBLIC_CACHE }
+        : { 'cache-control': NO_STORE }
+  );
+  return { ...view, followed };
 };
 
 export const actions: Actions = {

@@ -68,7 +68,7 @@ export async function exerciseCountedSignup(page: Page, baseURL: string) {
     await page.locator('main form [name=consent]').check();
     await pastMinimumFillTime(page);
     await page.locator('main form button[type=submit]').click();
-    await expect(page).toHaveURL(new RegExp(`/${slug}/join/thanks$`));
+    await expect(page).toHaveURL(new RegExp(`/${slug}/_forms/[0-9a-f-]+/thanks\\?back=%2Fjoin$`));
   };
 
   const counted = `count-${project}-${stamp}.example`;

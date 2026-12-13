@@ -1152,7 +1152,7 @@ test.describe('hostnames', () => {
     await page.getByLabel(/nieuwsbrief ontvangen/).check();
     await page.getByRole('button', { name: 'Aanmelden' }).click();
     // The thank-you page stays on the hostname, without the slug in the path.
-    await expect(page).toHaveURL(`${SITE}/signup/thanks`);
+    await expect(page).toHaveURL(/\/_forms\/.+\/thanks\?back=%2Fsignup$/);
     await expect(page.getByRole('link', { name: 'Terug naar de pagina' })).toHaveAttribute(
       'href',
       '/signup'

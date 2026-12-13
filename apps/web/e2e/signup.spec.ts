@@ -1,4 +1,5 @@
 // flow: consent
+import { exerciseFormConfirmation } from './lib/forms/confirmation';
 import { expect, test, type APIRequestContext, type Page, type Response } from '@playwright/test';
 import { createHash } from 'node:crypto';
 import { exerciseAnalyticsSettings } from './lib/analytics/settings';
@@ -157,6 +158,58 @@ async function linkFor(request: APIRequestContext, to: string): Promise<string> 
   return /https?:\/\/\S+\/confirm\?token=\S+/.exec(mail.text)![0];
 }
 
+test('a form post keeps its locale on the way to a no-store thank-you page', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  await page.goto('/probe/en/signup');
+  const formId = await page.locator('input[name="formId"]').inputValue();
+  const started = await page.locator('input[name="_started"]').inputValue();
+  // A tripped honeypot gets the person's redirect (bots learn nothing), without the timing wait.
+  const post = await request.post('/probe/en/signup', {
+    headers: {
+      origin: baseURL!,
+      accept: 'text/html',
+      'content-type': 'application/x-www-form-urlencoded',
+      // The client address (ADDRESS_HEADER in playwright.config.ts), a fresh rate-limit bucket.
+      'x-forwarded-for': `198.51.100.${Math.floor(Math.random() * 250) + 1}`,
+    },
+    data: new URLSearchParams({
+      formId,
+      _started: started,
+      email: 'bot@example.org',
+      website: 'x',
+    }).toString(),
+    maxRedirects: 0,
+  });
+  expect(post.status()).toBe(303);
+  const destination = `/probe/en/_forms/${formId}/thanks`;
+  expect(post.headers()['location']).toBe(destination + '?back=%2Fen%2Fsignup');
+  const thanks = await request.get(destination);
+  expect(thanks.status()).toBe(200);
+  expect(thanks.headers()['cache-control']).toBe('no-store');
+  expect(thanks.headers()['x-robots-tag']).toBe('noindex');
+  expect(await thanks.text()).toContain('Thank you for your submission');
+  expect((await request.get('/probe/en/signup/thanks')).url()).toContain(destination);
+});
+
+async function signInReader(page: Page, address: string) {
+  await page.getByLabel('E-mailadres').fill(address);
+  await pastSigninFillTime();
+  await page.getByRole('button', { name: 'Stuur mij een inloglink' }).click();
+  const mail = await waitForMail(address);
+  await page.goto(/https?:\/\/\S+\/reader\/signin\?token=\S+/.exec(mail.text)![0]);
+  await page.getByRole('button', { name: 'Inloggen' }).click();
+}
+
+test('ordinary confirmations follow the submitted form and its live placements', async ({
+  page,
+  baseURL,
+}) => {
+  await exerciseFormConfirmation(page, baseURL!, (address) => signInReader(page, address));
+});
+
 test('signup with double opt-in: too-fast post, thank-you page, confirmation page, one deliberate post', async ({
   page,
   request,
@@ -177,7 +230,7 @@ test('signup with double opt-in: too-fast post, thank-you page, confirmation pag
   await page.getByLabel(/nieuwsbrief ontvangen/).check();
   await page.getByRole('button', { name: 'Aanmelden' }).click();
 
-  await expect(page).toHaveURL(/\/probe\/signup\/thanks$/);
+  await expect(page).toHaveURL(/\/probe\/_forms\/[\da-f-]+\/thanks\?back=%2Fsignup$/);
   await expect(page.getByText('Bedankt! Check je mailbox')).toBeVisible();
   await expectNoAxeViolations(page);
 
@@ -259,10 +312,23 @@ test('an English signup is confirmed in English, with every script blocked', asy
   const posted = page.waitForRequest((r) => r.method() === 'POST');
   await page.getByRole('button', { name: 'Sign up' }).click();
   expect(new URLSearchParams((await posted).postData() ?? '').get('_proof')).toBe('');
-  await expect(page).toHaveURL(/\/probe\/en\/signup\/thanks$/);
+  await expect(page).toHaveURL(/\/probe\/en\/_forms\/[\da-f-]+\/thanks\?back=%2Fen%2Fsignup$/);
+
+  const destination = page.url();
+  const extraPosts: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST') extraPosts.push(request.url());
+  });
+  await page.reload();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/probe\/en\/signup$/);
+  await page.goForward();
+  await expect(page).toHaveURL(destination);
+  expect(extraPosts).toEqual([]);
 
   // (e) The page speaks the language of the signup, whatever the browser asks for.
   await page.goto(await linkFor(request, email));
+  expect(mailsTo(email)).toBe(1);
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(
     page.getByRole('heading', { level: 1, name: 'Confirm your subscription' })
@@ -1191,7 +1257,9 @@ test('five signups of one address within a day give five thank-you pages and one
       freshIp()
     );
     expect(res.status(), `post ${i + 1}`).toBe(303);
-    expect(res.headers()['location']).toBe('/probe/signup/thanks');
+    expect(res.headers()['location']).toMatch(
+      /^\/probe\/_forms\/[\da-f-]+\/thanks\?back=%2Fsignup$/
+    );
   }
   await waitForMail(email);
   // The worker drains the outbox every few seconds: give a second mail the time to show up.
@@ -1229,7 +1297,7 @@ test('a form page is no-store without an ETag, and revalidation gives a fresh to
     { formId: b.formId, _started: b.started, website: '', email, consent: 'on' },
     freshIp()
   );
-  expect(res.headers()['location']).toBe('/probe/signup/thanks');
+  expect(res.headers()['location']).toMatch(/^\/probe\/_forms\/[\da-f-]+\/thanks\?back=%2Fsignup$/);
   await waitForMail(email);
 });
 
@@ -1257,7 +1325,9 @@ test('the honeypot is out of reach of password managers, and a post without it i
     { formId, _started: started, email: bot, consent: 'on' },
     ip
   );
-  expect(refused.headers()['location']).toBe('/probe/signup/thanks');
+  expect(refused.headers()['location']).toMatch(
+    /^\/probe\/_forms\/[\da-f-]+\/thanks\?back=%2Fsignup$/
+  );
   // A person right after, through the same worker: once their mail is there, the bot's would be.
   const person = `e2e-hp-${Date.now()}@example.org`;
   await postForm(
@@ -1306,7 +1376,7 @@ test('with JavaScript the post carries a solved proof, and the policy reports no
     algorithm: 'SHA-256',
     number: expect.any(Number),
   });
-  await expect(page).toHaveURL(/\/probe\/signup\/thanks$/);
+  await expect(page).toHaveURL(/\/probe\/_forms\/[\da-f-]+\/thanks\?back=%2Fsignup$/);
   await waitForMail(email);
   expect(violations).toEqual([]);
   expect(await supporter(request, email)).toMatchObject({ pendingLists: ['newsletter'] });
@@ -1329,7 +1399,7 @@ test('a replayed proof with a fresh token gets the thank-you page and no mail', 
     { formId, _started: started, _proof: proof, website: '', email: original, consent: 'on' },
     ip
   );
-  expect(res.headers()['location']).toBe('/probe/signup/thanks');
+  expect(res.headers()['location']).toMatch(/^\/probe\/_forms\/[\da-f-]+\/thanks\?back=%2Fsignup$/);
   await waitForMail(original);
 
   const fresh = formFields(await (await request.get('/probe/signup')).text());
@@ -1342,7 +1412,9 @@ test('a replayed proof with a fresh token gets the thank-you page and no mail', 
     ip
   );
   expect(replayed.status()).toBe(303);
-  expect(replayed.headers()['location']).toBe('/probe/signup/thanks');
+  expect(replayed.headers()['location']).toMatch(
+    /^\/probe\/_forms\/[\da-f-]+\/thanks\?back=%2Fsignup$/
+  );
   // A person right after through the same worker: once their mail is there, the replay's would be.
   const person = `e2e-proof-c-${Date.now()}@example.org`;
   await postForm(
@@ -1441,7 +1513,7 @@ test('conditional fields validate natively and forged inactive consent creates n
   else await page.getByLabel('Ja, ik wil de nieuwsbrief ontvangen.', { exact: false }).check();
   await pastMinimumFillTime(page);
   await page.getByRole('button', { name: 'Aanmelden', exact: true }).click();
-  await expect(page).toHaveURL(/signup\/thanks$/);
+  await expect(page).toHaveURL(/\/_forms\/[\da-f-]+\/thanks\?back=%2Fsignup$/);
   expect(await supporter(request, email)).toBeNull();
   const path = `/admin/probe/forms/${formId}/submissions`;
   await login(page, path);
@@ -1678,14 +1750,7 @@ test('a restricted article: teaser and gate for a visitor, the whole for a reade
   request,
 }, testInfo) => {
   const email = `e2e-besloten-${testInfo.project.name}-${Date.now()}@example.org`;
-  await exerciseRestrictedArticle(page, request, email, async (address) => {
-    await page.getByLabel('E-mailadres').fill(address);
-    await pastSigninFillTime();
-    await page.getByRole('button', { name: 'Stuur mij een inloglink' }).click();
-    const mail = await waitForMail(address);
-    await page.goto(/https?:\/\/\S+\/reader\/signin\?token=\S+/.exec(mail.text)![0]);
-    await page.getByRole('button', { name: 'Inloggen' }).click();
-  });
+  await exerciseRestrictedArticle(page, request, email, (address) => signInReader(page, address));
 });
 
 test('five sign-in requests for one address give one answer and one mail, a bot the same answer and none', async ({

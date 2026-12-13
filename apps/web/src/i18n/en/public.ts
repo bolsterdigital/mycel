@@ -149,6 +149,7 @@ export const publicSite = {
   'confirm.invalid.title': 'This link does not work',
   'confirm.invalid.body':
     'The confirmation link is invalid or has expired. Sign up again to receive a new one.',
+  'thanks.heading': 'Thank you for your submission',
   'thanks.back': 'Back to the page',
   'thanks.share.title': 'Share the campaign',
   'thanks.share.email': 'Email',

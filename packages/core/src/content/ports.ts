@@ -315,6 +315,13 @@ export interface ContentRepository {
   trashed(offset: number, limit: number): Promise<{ rows: TrashedItem[]; total: number }>;
   /** How many items publish a revision, in any locale, that uses `ref` (ADR 004 rule 6). */
   liveReferences(ref: { type: ReferenceType; id: string }): Promise<number>;
+  /** A published address where an ordinary form is publicly visible in this locale. */
+  publicFormPlacement(
+    formId: string,
+    locale: string,
+    inPrefooter: boolean,
+    preferred?: { type: ContentType; slug: string }
+  ): Promise<{ type: ContentType; slug: string } | null>;
   /**
    * The document of each item's latest revision, by item id, for what a list says about a row. An
    * unknown id has no entry, and neither has a document that no longer validates: a list fails on
