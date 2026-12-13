@@ -2,7 +2,7 @@
 <script lang="ts">
   import '#lib/admin/forms/navigation.css';
   import { page } from '$app/state';
-  import { formDefinitionName, pickAny } from '@mycel/core';
+  import { formDefinitionName, pick } from '@mycel/core';
   import {
     Actions,
     Button,
@@ -23,8 +23,19 @@
   import AdminScript from '#lib/admin/trusted/AdminScript.svelte';
   import { ui, refusalCopy } from '../../../../../../../i18n/index.js';
   import type { PageProps } from '../$types';
-  let { data, form, notifications }: Pick<PageProps, 'data' | 'form'> & { notifications: boolean } =
-    $props();
+  let {
+    data,
+    form,
+    notifications,
+    confirmations = [],
+  }: Pick<PageProps, 'data' | 'form'> & {
+    notifications: boolean;
+    confirmations?: {
+      locale: string;
+      status: 'active' | 'unplaced' | 'missing' | 'payment' | 'campaign';
+      href: string | null;
+    }[];
+  } = $props();
   const t = $derived(ui(data.locale));
   const definition = $derived(data.definition.form);
   const title = $derived(formDefinitionName(definition, data.locale, data.tenant.defaultLocale));
@@ -164,11 +175,15 @@
           >{/if}
       </form>
       <p>{t('admin.forms.thanksPreview')}</p>
-      {#each data.tenant.locales as lang}
+      {#each confirmations as { locale: lang, status, href } (lang)}
         <article {lang}>
-          <h3>{ui(lang)('admin.forms.thanksHeading')} ({lang})</h3>
-          <p>{title}</p>
-          <p class="ui-prose">{pickAny(definition.thankYou, lang, data.tenant.defaultLocale)}</p>
+          <h3>{ui(lang)('thanks.heading')} ({lang})</h3>
+          <p>{formDefinitionName(definition, lang, data.tenant.defaultLocale)}</p>
+          <p class="ui-prose">{pick(definition.thankYou, lang, data.tenant.defaultLocale)}</p>
+          <p lang={data.locale}>{t(`admin.forms.confirmation.${status}`)}</p>
+          {#if href}<p class="ui-prose" lang={data.locale}>
+              <a {href}>{t('admin.forms.confirmation.open')} ({lang})</a>
+            </p>{/if}
         </article>
       {/each}
     </Section>

@@ -413,6 +413,27 @@ export function memoryContent(s: TenantStore): ContentRepository {
         )
       ).length;
     },
+    async publicFormPlacement(formId, locale, inPrefooter, preferred) {
+      const placements = kept()
+        .filter((item) => {
+          if (item.profile === 'zone') return false;
+          const state = item.publication.find((p) => p.locale === locale);
+          const revision = s.revisions.get(state?.publishedRevisionId ?? '');
+          if (!revision) return false;
+          return (
+            (inPrefooter && revision.document.prefooter !== false) ||
+            (revision.document.access.level === 'public' &&
+              (s.blockRefs.get(revision.id) ?? []).some(
+                (ref) => ref.type === 'form' && ref.refId === formId
+              ))
+          );
+        })
+        .sort((a, b) => a.id.localeCompare(b.id));
+      const match =
+        placements.find((p) => p.type === preferred?.type && p.slug === preferred.slug) ??
+        placements[0];
+      return match ? { type: match.type, slug: match.slug } : null;
+    },
     async revision(itemId, revisionId) {
       const r = s.revisions.get(revisionId);
       return r && r.itemId === itemId ? structuredClone(r) : null;

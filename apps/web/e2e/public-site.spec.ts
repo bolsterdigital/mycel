@@ -574,10 +574,14 @@ test.describe('content-routes', () => {
       maxRedirects: 0,
     });
     expect(post.status()).toBe(303);
-    expect(post.headers()['location']).toBe('/probe/en/signup/thanks');
-    const thanks = await request.get('/probe/en/signup/thanks');
+    const destination = `/probe/en/_forms/${formId}/thanks`;
+    expect(post.headers()['location']).toBe(destination + '?back=%2Fen%2Fsignup');
+    const thanks = await request.get(destination);
     expect(thanks.status()).toBe(200);
     expect(thanks.headers()['cache-control']).toBe('no-store');
+    expect(thanks.headers()['x-robots-tag']).toBe('noindex');
+    expect(await thanks.text()).toContain('Thank you for your submission');
+    expect((await request.get('/probe/en/signup/thanks')).url()).toContain(destination);
   });
 
   /**

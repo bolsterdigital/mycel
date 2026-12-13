@@ -24,6 +24,11 @@ import {
   plainSitePath,
   thanksPath,
 } from '#lib/server/public/content-route.js';
+import {
+  confirmationPath,
+  placedForms,
+  readConfirmation,
+} from '#lib/server/public/forms/confirmation.js';
 import { campaignThanksPath, shareLinks } from '#lib/server/public/campaigns/thanks.js';
 import { refusedPost, submitPublicForm, thanked } from '#lib/server/public/forms/form-submit.js';
 import { NO_STORE, itemCacheHeaders } from '#lib/server/http/http-cache.js';
@@ -33,7 +38,7 @@ import { pageviewTag } from '#lib/server/public/scripts/analytics.js';
 import { pagePlacement } from '#lib/server/public/scripts/integrations.js';
 import { overviewQuery, readVacancyFilters } from '#lib/blocks/overview-filters.js';
 import { withMoment } from '#lib/blocks/recording.js';
-import { absoluteSiteUrl, requireSite, sitePath } from '#lib/server/site.js';
+import { absoluteSiteUrl, requireSite, sitePath, siteTenant } from '#lib/server/site.js';
 import type { Actions, PageServerLoad } from './$types';
 import { refuse } from '#lib/server/http/refuse.js';
 
@@ -66,6 +71,7 @@ export const load: PageServerLoad = async ({
   cookies,
 }) => {
   const { site, route, locale } = target(locals, params);
+  if (route.thanks) setHeaders({ 'cache-control': NO_STORE, 'x-robots-tag': 'noindex' });
   const view = await loadPublicItem(
     site,
     route,
@@ -80,7 +86,7 @@ export const load: PageServerLoad = async ({
     throw e;
   });
   const filterBlock = view.model.blocks.find((block) => block.type === 'overview' && block.filters);
-  if (filterBlock?.type === 'overview' && filterBlock.filters) {
+  if (!route.thanks && filterBlock?.type === 'overview' && filterBlock.filters) {
     const query = overviewQuery(filterBlock.filters.selection, url.searchParams);
     const search = query.size ? `?${query}` : '';
     if (search !== url.search) {
@@ -92,20 +98,11 @@ export const load: PageServerLoad = async ({
   const t = ui(locale);
 
   if (route.thanks) {
-    setHeaders({ 'cache-control': NO_STORE });
-    // The first form on the page: a landing page's own campaign form (ADR 038 rule 6), else the
-    // first in the blocks; a `full` campaign card's form counts (ADR 033 rule 4), and so does one
-    // in the pre-footer zone, where a newsletter form usually stands.
-    const blocks = [...view.model.blocks, ...(view.prefooter?.model.blocks ?? [])];
-    const form = [
-      ...(view.model.campaign?.form ? [view.model.campaign.form] : []),
-      ...blocks.flatMap((b) =>
-        (b.type === 'form' || b.type === 'campaign-card') && b.form ? [b.form] : []
-      ),
-    ][0];
+    const forms = placedForms([...view.model.blocks, ...(view.prefooter?.model.blocks ?? [])]);
+    const paymentId = url.searchParams.get('form');
     // A campaign's landing page thanks in its campaign layout (ADR 038 rule 8): the count, share
     // links to the landing page and a way back to where the visitor signed (`campaigns/thanks.ts`).
-    if (view.model.campaign) {
+    if (view.model.campaign && !paymentId) {
       const here = contentPath(view.item, locale, site.tenant.defaultLocale);
       const address = await absoluteSiteUrl(site, here);
       return {
@@ -113,7 +110,7 @@ export const load: PageServerLoad = async ({
         title: view.model.title,
         model: { ...view.model, campaign: { ...view.model.campaign, form: null } },
         intro: withMoment(view.intro, url.search),
-        message: form?.thankYou ?? '',
+        message: view.model.campaign.form?.thankYou ?? '',
         share: {
           title: t('thanks.share.title'),
           links: shareLinks(view.model.title, address, t),
@@ -126,12 +123,35 @@ export const load: PageServerLoad = async ({
         },
       };
     }
+    // The old address can resolve a single visible form. An explicit id is only used for
+    // the quiet fallback of a payment post where no checkout token was issued.
+    const form = paymentId
+      ? forms.get(paymentId)
+      : forms.size === 1
+        ? [...forms.values()][0]
+        : null;
+    if (!form) refuse(404);
+    const confirmation = await readConfirmation(siteTenant(site), form.formId, locale, route);
+    const here = contentPath(view.item, locale, site.tenant.defaultLocale);
+    if (
+      confirmation.status === 'active' &&
+      !paymentId &&
+      confirmation.placement.type === route.type &&
+      confirmation.placement.slug === route.slug
+    )
+      redirect(
+        302,
+        sitePath(site, confirmationPath(form.formId, locale, site.tenant.defaultLocale)) +
+          '?' +
+          new URLSearchParams({ back: here })
+      );
+    if (confirmation.status !== 'payment') refuse(404);
     return {
       view: 'thanks' as const,
       title: view.model.title,
-      message: form?.thankYou ?? '',
+      message: form.thankYou,
       back: {
-        href: sitePath(site, contentPath(view.item, locale, site.tenant.defaultLocale)),
+        href: sitePath(site, here),
         label: t('thanks.back'),
       },
     };
@@ -217,7 +237,19 @@ export const actions: Actions = {
       const view = await loadPublicItem(site, route, locale, 1, cookies).catch(() => null);
       const campaign =
         view && campaignThanksPath(view.model, view.prefooter?.model.blocks ?? [], formId, here);
-      redirect(303, sitePath(site, campaign ?? thanksPath(route, locale, tenant.defaultLocale)));
+      if (campaign) redirect(303, sitePath(site, campaign));
+
+      const confirmation =
+        view && (await readConfirmation(siteTenant(site), formId, locale, route));
+      const destination =
+        confirmation && confirmation.status === 'payment'
+          ? thanksPath(route, locale, tenant.defaultLocale) +
+            '?' +
+            new URLSearchParams({ form: formId })
+          : confirmationPath(formId, locale, tenant.defaultLocale) +
+            '?' +
+            new URLSearchParams({ back: here });
+      redirect(303, sitePath(site, destination));
     }
     return refusedPost(submitted, data, locale);
   },

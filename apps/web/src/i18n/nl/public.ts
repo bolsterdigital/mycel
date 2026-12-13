@@ -151,6 +151,7 @@ export const publicSite: Partial<Record<UiKey, string>> = {
   'confirm.invalid.title': 'Deze link werkt niet',
   'confirm.invalid.body':
     'De bevestigingslink is ongeldig of verlopen. Meld je opnieuw aan om een nieuwe te krijgen.',
+  'thanks.heading': 'Bedankt voor je inzending',
   'thanks.back': 'Terug naar de pagina',
   'thanks.share.title': 'Deel de campagne',
   'thanks.share.email': 'E-mail',

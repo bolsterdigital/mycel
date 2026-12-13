@@ -499,6 +499,29 @@ export function contentRepository(trx: Trx, tenantId: string): ContentRepository
         .executeTakeFirstOrThrow();
       return Number(row.n);
     },
+    async publicFormPlacement(formId, locale, inPrefooter, preferred) {
+      // The reference index includes drafts. Follow the published pointer in this locale.
+      const { rows } = await sql<{ type: ItemRecord['type']; slug: string }>`
+        select i.type, i.slug
+        from content_item_locales l
+        join content_items i on i.id = l.item_id
+        join content_revisions r on r.id = l.published_revision_id
+        where l.locale = ${locale} and i.deleted_at is null and i.profile is distinct from 'zone'
+          and (
+            (${inPrefooter} and r.document->>'prefooter' is distinct from 'false')
+            or (
+              coalesce(r.document->'access'->>'level', 'public') = 'public'
+              and exists (
+                select 1 from content_block_refs f where f.revision_id = r.id
+                  and f.type = 'form' and f.ref_id = ${formId}::uuid
+              )
+            )
+          )
+        order by (i.type = ${preferred?.type ?? ''} and i.slug = ${preferred?.slug ?? ''}) desc, i.id
+        limit 1
+      `.execute(trx);
+      return rows[0] ?? null;
+    },
     async latestDocuments(itemIds) {
       if (!itemIds.length) return new Map();
       const rows = await trx
