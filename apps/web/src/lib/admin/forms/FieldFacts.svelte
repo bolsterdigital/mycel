@@ -23,7 +23,7 @@
   const t = $derived(ui(locale));
   const missing = $derived(locales.filter((language) => !field.label[language]));
   const inherited = $derived(
-    locales.filter((language) => field.label[language] && field.help && !field.help[language])
+    locales.filter((language) => field.help?.[fallback] && field.help[language] === undefined)
   );
 </script>
 
@@ -37,6 +37,9 @@
 {/if}
 {#if field.requiredWhen}
   {@render condition(field.requiredWhen, t('admin.forms.requiredWhen'))}
+{/if}
+{#if 'layout' in field && field.layout}
+  <span class="fact">{t('admin.forms.layout')}: {t(`admin.forms.layout.${field.layout}`)}</span>
 {/if}
 {#if field.inactivePolicy === 'reject'}
   <span class="fact">{t('admin.forms.inactivePolicy')}: {t('admin.forms.reject')}</span>

@@ -81,7 +81,7 @@
   <input type="hidden" name="version" value={version} />
 </form>
 
-{#if editable && form.fields.length > 1}
+{#if editable && (reorder || form.fields.length > 1)}
   <Actions>
     {#if reorder}
       <Button

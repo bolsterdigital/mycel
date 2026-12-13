@@ -14,11 +14,7 @@
 </script>
 
 <div class="row-action">
-  {#if attributes.href !== undefined}
-    <Button {...attributes} variant="link">{@render content()}</Button>
-  {:else}
-    <Button {...attributes} variant="link">{@render content()}</Button>
-  {/if}
+  <Button {...attributes} variant="link">{@render content()}</Button>
 </div>
 
 {#snippet content()}

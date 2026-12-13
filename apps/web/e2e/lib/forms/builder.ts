@@ -353,6 +353,7 @@ async function reorderFields(page: Page, locale: string, adminPath: string) {
     .browser()!
     .newContext({
       hasTouch: true,
+      extraHTTPHeaders: forwarded(),
       javaScriptEnabled: false,
       storageState: await page.context().storageState(),
       viewport: NARROW,
