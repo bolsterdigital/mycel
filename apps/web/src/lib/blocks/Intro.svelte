@@ -42,9 +42,11 @@
           <dd>{fact.value}</dd>
         </div>{/each}
     </dl>
-    {#if intro.vacancy.action}<a class="button" href={intro.vacancy.action.href}
-        >{intro.vacancy.action.label}</a
-      >{/if}
+    {#if intro.vacancy.action}
+      <div class="vacancy-apply align-center">
+        <Actions actions={[intro.vacancy.action]} base={model.base} />
+      </div>
+    {/if}
   {/if}
   {#if intro.event}
     <dl class="page-event">
@@ -212,3 +214,9 @@
   {@render meta()}
   {#if !intro.hero}<hr class="page-rule" />{/if}
 {/if}
+
+<style>
+  .vacancy-apply {
+    margin-block-end: var(--space-3);
+  }
+</style>
