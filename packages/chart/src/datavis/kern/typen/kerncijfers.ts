@@ -1,4 +1,4 @@
-// Copied from datavis 07aee57 src/lib/kern/typen/kerncijfers.ts. Change it there and copy again (packages/chart/README.md).
+// Copied from datavis 8eabaad src/lib/kern/typen/kerncijfers.ts. Change it there and copy again (packages/chart/README.md).
 /**
  * Twee tot vier grote getallen naast elkaar, met eronder wat ze tellen (Tegenmacht,
  * blok/Kerncijfers.astro). Past de rij niet, dan gaan ze per twee of onder elkaar. Het

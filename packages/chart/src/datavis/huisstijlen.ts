@@ -1,4 +1,4 @@
-// Copied from datavis 07aee57 src/lib/huisstijlen.ts. Change it there and copy again (packages/chart/README.md).
+// Copied from datavis 8eabaad src/lib/huisstijlen.ts. Change it there and copy again (packages/chart/README.md).
 /**
  * De drie huisstijlen. Hier staan de kleuren, letters en hoeken zelf (`tokens`): de kern
  * zet ze als kleur in de SVG, want een SVG in Dash of als PNG kan geen CSS-variabele lezen,

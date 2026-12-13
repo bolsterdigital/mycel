@@ -1,4 +1,4 @@
-// Copied from datavis 07aee57 src/lib/kern/typen/ranglijst.ts. Change it there and copy again (packages/chart/README.md).
+// Copied from datavis 8eabaad src/lib/kern/typen/ranglijst.ts. Change it there and copy again (packages/chart/README.md).
 /**
  * De grootste eerst, liggend, in de kleur van hun groep (Tegenmacht,
  * grafiek/Ranglijst.astro). In een breed vak staat de naam links van de staaf, in een
