@@ -237,7 +237,7 @@ export const giving: Partial<Record<UiKey, string>> = {
   'admin.forms.label': 'Label',
   'admin.forms.inheritHelp': 'Volg de brontaal',
   'admin.forms.ownHelp': 'Eigen tekst',
-  'admin.forms.noHelp': 'Geen toelichting',
+  'admin.forms.noHelp': 'Geen tekst',
   'admin.forms.showHelp': 'Toon voorbeeld',
   'admin.forms.sourceHelp': 'Bron',
   'admin.forms.suggestion': 'Suggestie voor een fotolink',
