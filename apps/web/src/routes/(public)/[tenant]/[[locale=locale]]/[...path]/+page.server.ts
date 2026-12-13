@@ -22,6 +22,7 @@ import {
   localeOf,
   parseContentPath,
   plainSitePath,
+  thanksPath,
 } from '#lib/server/public/content-route.js';
 import {
   confirmationPath,
@@ -99,10 +100,10 @@ export const load: PageServerLoad = async ({
 
   if (route.thanks) {
     const forms = placedForms([...view.model.blocks, ...(view.prefooter?.model.blocks ?? [])]);
-    const paymentId = url.searchParams.get('form');
+    const requestedForm = url.searchParams.get('form');
     // A campaign's landing page thanks in its campaign layout (ADR 038 rule 8): the count, share
     // links to the landing page and a way back to where the visitor signed (`campaigns/thanks.ts`).
-    if (view.model.campaign && !paymentId) {
+    if (view.model.campaign && !requestedForm) {
       const here = contentPath(view.item, locale, site.tenant.defaultLocale);
       const address = await absoluteSiteUrl(site, here);
       return {
@@ -123,10 +124,10 @@ export const load: PageServerLoad = async ({
         },
       };
     }
-    // The old address can resolve a single visible form. An explicit id is only used for
-    // the quiet fallback of a payment post where no checkout token was issued.
-    const form = paymentId
-      ? forms.get(paymentId)
+    // A unique legacy link may redirect to a public confirmation. A private body still
+    // uses this address with the same reader access as the item itself.
+    const form = requestedForm
+      ? forms.get(requestedForm)
       : forms.size === 1
         ? [...forms.values()][0]
         : null;
@@ -135,7 +136,6 @@ export const load: PageServerLoad = async ({
     const here = contentPath(view.item, locale, site.tenant.defaultLocale);
     if (
       confirmation.status === 'active' &&
-      !paymentId &&
       confirmation.placement.type === route.type &&
       confirmation.placement.slug === route.slug
     )
@@ -145,10 +145,12 @@ export const load: PageServerLoad = async ({
           '?' +
           new URLSearchParams({ back: here })
       );
-    if (confirmation.status !== 'payment') refuse(404);
+    const privatePlacement =
+      view.restricted && !view.gate && placedForms(view.model.blocks).has(form.formId);
+    if (confirmation.status !== 'payment' && !privatePlacement) refuse(404);
     return {
       view: 'thanks' as const,
-      title: view.model.title,
+      title: privatePlacement ? t('thanks.heading') : view.model.title,
       message: form.thankYou,
       back: {
         href: sitePath(site, here),
@@ -244,6 +246,13 @@ export const actions: Actions = {
         placedForms([...view.model.blocks, ...(view.prefooter?.model.blocks ?? [])]).has(formId)
           ? await specialConfirmationPath(site, formId, locale, route)
           : null;
+      if (!special && view?.restricted && !view.gate && placedForms(view.model.blocks).has(formId))
+        redirect(
+          303,
+          sitePath(site, thanksPath(route, locale, tenant.defaultLocale)) +
+            '?' +
+            new URLSearchParams({ form: formId })
+        );
       const destination =
         special ??
         confirmationPath(formId, locale, tenant.defaultLocale) +
