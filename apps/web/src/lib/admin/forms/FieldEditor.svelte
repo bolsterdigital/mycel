@@ -121,6 +121,7 @@
     value={copy('label', value?.label)}
     requiredLocale={field || removed ? undefined : fallback}
     editable={!removed}
+    multiline={removed}
   />
   {#if type !== 'hidden'}
     <CopyFields
@@ -131,6 +132,7 @@
       {locales}
       value={copy('help', value?.help)}
       editable={!removed}
+      multiline={removed}
     />
     <input type="hidden" name="requiredControl" value="1" />
     <Checkbox
@@ -171,6 +173,7 @@
       label={t(`admin.forms.option.${limit}`)}
       {locale}
       value={posted?.[limit] ?? limitValue(value, limit)}
+      readonly={removed}
     />
   {/each}
 
@@ -182,6 +185,7 @@
       hint={t('admin.forms.presets.hint')}
       {locale}
       value={posted?.presets ?? (value?.type === 'amount' ? value.presets?.join(', ') : undefined)}
+      readonly={removed}
     />
     <Checkbox
       id="{prefix}-custom"
@@ -226,6 +230,7 @@
       label={t('admin.forms.hiddenValue')}
       {locale}
       value={posted ? posted.hiddenValue : value?.type === 'hidden' ? value.value : ''}
+      readonly={removed}
     />
   {/if}
 

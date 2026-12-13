@@ -31,6 +31,7 @@
           {locales}
           value={row.label}
           editable={!!optionAction}
+          multiline={!optionAction}
         />
         {#if optionAction}<Actions>
             {#if index > 0}{@render step('up', index)}{/if}
