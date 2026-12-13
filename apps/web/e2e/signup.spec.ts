@@ -194,11 +194,20 @@ test('a form post keeps its locale on the way to a no-store thank-you page', asy
   expect((await request.get('/probe/en/signup/thanks')).url()).toContain(destination);
 });
 
+async function signInReader(page: Page, address: string) {
+  await page.getByLabel('E-mailadres').fill(address);
+  await pastSigninFillTime();
+  await page.getByRole('button', { name: 'Stuur mij een inloglink' }).click();
+  const mail = await waitForMail(address);
+  await page.goto(/https?:\/\/\S+\/reader\/signin\?token=\S+/.exec(mail.text)![0]);
+  await page.getByRole('button', { name: 'Inloggen' }).click();
+}
+
 test('ordinary confirmations follow the submitted form and its live placements', async ({
   page,
   baseURL,
 }) => {
-  await exerciseFormConfirmation(page, baseURL!);
+  await exerciseFormConfirmation(page, baseURL!, (address) => signInReader(page, address));
 });
 
 test('signup with double opt-in: too-fast post, thank-you page, confirmation page, one deliberate post', async ({
@@ -1741,14 +1750,7 @@ test('a restricted article: teaser and gate for a visitor, the whole for a reade
   request,
 }, testInfo) => {
   const email = `e2e-besloten-${testInfo.project.name}-${Date.now()}@example.org`;
-  await exerciseRestrictedArticle(page, request, email, async (address) => {
-    await page.getByLabel('E-mailadres').fill(address);
-    await pastSigninFillTime();
-    await page.getByRole('button', { name: 'Stuur mij een inloglink' }).click();
-    const mail = await waitForMail(address);
-    await page.goto(/https?:\/\/\S+\/reader\/signin\?token=\S+/.exec(mail.text)![0]);
-    await page.getByRole('button', { name: 'Inloggen' }).click();
-  });
+  await exerciseRestrictedArticle(page, request, email, (address) => signInReader(page, address));
 });
 
 test('five sign-in requests for one address give one answer and one mail, a bot the same answer and none', async ({

@@ -3,7 +3,13 @@
 
 import { expect, type Page } from '@playwright/test';
 import { randomBytes } from 'node:crypto';
-import { systemPrincipal, useCases, type ContentDocument } from '@mycel/core';
+import {
+  ingest,
+  SupporterEvent,
+  systemPrincipal,
+  useCases,
+  type ContentDocument,
+} from '@mycel/core';
 import { closeTenantWork, testTenant } from '@mycel/db/testing';
 import { expectNoAxeViolations } from '../axe';
 import { asOwner, withInvoker } from '../invoker';
@@ -11,7 +17,11 @@ import { layoutGate, NARROW, setTextSize } from '../layout';
 import { login } from '../login';
 import { isA11y } from '../project';
 
-export async function exerciseFormConfirmation(page: Page, baseURL: string) {
+export async function exerciseFormConfirmation(
+  page: Page,
+  baseURL: string,
+  signInReader: (address: string) => Promise<void>
+) {
   const site = `form-thanks-${randomBytes(4).toString('hex')}`;
   const domain = process.env['PLATFORM_DOMAIN']!;
   const { id } = await asOwner((owner) =>
@@ -19,7 +29,24 @@ export async function exerciseFormConfirmation(page: Page, baseURL: string) {
   );
   const principal = systemPrincipal(id, 'form-confirmation-e2e');
   const email = `${site}@probe.test`;
-  const { a, b, first, second, zone } = await withInvoker(async (invoker) => {
+  const reader = `${site}-reader@probe.test`;
+  const { a, b, first, second, zone } = await withInvoker(async (invoker, uow) => {
+    await uow.run(principal, (ctx) =>
+      ingest(
+        ctx,
+        SupporterEvent.parse({
+          schema: 'wings.supporter-event.v1',
+          id: site,
+          type: 'newsletter.subscribed',
+          email: reader,
+          occurred_at: new Date().toISOString(),
+          source: 'e2e',
+          source_site: 'urn:e2e',
+          source_ref: site,
+          props: { list: 'news', confirmed: true },
+        })
+      )
+    );
     await invoker.run(useCases.inviteMember, principal, { email, capabilities: ['tenant:admin'] });
     const createForm = async (label: string) => {
       const form = await invoker.run(useCases.createForm, principal, {
@@ -131,6 +158,18 @@ export async function exerciseFormConfirmation(page: Page, baseURL: string) {
     await publish(second.itemId, false);
     expect((await page.request.get(`/${site}${canonical}`)).status()).toBe(404);
     expect((await page.request.get(`/${site}/members/thanks`)).status()).toBe(404);
+    const members = new URL('/members', host).href;
+    const privateConfirmation = `/members/thanks?form=${a}`;
+    expect((await page.request.get(new URL(privateConfirmation, host).href)).status()).toBe(404);
+    await page.goto(members);
+    await page.locator('.reader-gate').getByRole('link', { name: 'Inloggen' }).click();
+    await signInReader(reader);
+    expect(await post(members, a)).toBe(privateConfirmation);
+    const privatePage = await page.goto(new URL(privateConfirmation, host).href);
+    expect(privatePage?.headers()['cache-control']).toBe('no-store');
+    expect(privatePage?.headers()['x-robots-tag']).toBe('noindex');
+    await expect(page.getByText('Ontvangen Alpha')).toBeVisible();
+    expect((await page.request.get(new URL(canonical, host).href)).status()).toBe(404);
     expect((await page.request.get(`/${site}/en${canonical}`)).status()).toBe(200);
     await publish(first.itemId, true);
     expect((await page.request.get(`/${site}${canonical}`)).status()).toBe(200);
