@@ -1,5 +1,6 @@
 <!-- Return paths use only the current tenant and definition. Never follow a supplied URL. -->
 <script lang="ts">
+  import '#lib/admin/forms/navigation.css';
   import { page } from '$app/state';
   import { formDefinitionName, pickAny } from '@mycel/core';
   import {
@@ -67,10 +68,10 @@
 
 <svelte:head><title>{heading} · {title}</title><AdminScript src="/_admin/unsaved.js" /></svelte:head
 >
-<main class="page admin">
+<main class="page admin form-workspace">
   <PageHeader {title} locale={data.locale} />
   <details data-settings-navigation>
-    <summary>{t('admin.forms.settings')} · {t('admin.forms.switchSettings')}</summary>
+    <summary>{t('admin.forms.settings')}</summary>
     <p>{t('admin.forms.leaveWarning')}</p>
     <SubNav
       label={t('admin.forms.settings')}

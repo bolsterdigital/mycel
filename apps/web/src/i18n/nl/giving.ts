@@ -181,7 +181,6 @@ export const giving: Partial<Record<UiKey, string>> = {
   'admin.forms.thanksPreview':
     'Voorbeeld van de bedanktekst. De openbare bedankpagina is nog niet gekoppeld.',
   'admin.forms.returnField': 'Terug naar het veld',
-  'admin.forms.switchSettings': 'Wisselen zonder op te slaan',
   'admin.forms.leaveWarning':
     'Sla wijzigingen eerst op. Als je een andere pagina opent, vervallen je wijzigingen.',
   'admin.forms.saveUnconfirmed':

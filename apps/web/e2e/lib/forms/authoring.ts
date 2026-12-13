@@ -206,6 +206,8 @@ async function revealNavigation(page: Page) {
 async function exerciseFieldRows(page: Page, locale: string) {
   const section = page.locator('#form-fields');
   const original = section.locator('#form-field-onderwerp');
+  await page.locator('#form-preview-language').selectOption('en');
+  await page.locator('.builder-preview form[action="#public-form-preview"] button').click();
   await original.click();
   await expect(page.locator('#edit-field [name="label.en"]')).toHaveValue('Topic');
   await page.locator('#edit-field [name="label.en"]').fill('Draft topic');
@@ -243,6 +245,7 @@ async function exerciseFieldRows(page: Page, locale: string) {
     await page.locator('#settings-leave [data-discard]').press('Enter');
   } else await back.press('Enter');
   await expect(page.locator('#edit-field [name="label.en"]')).toHaveValue('Topic');
+  await expect(page.locator('#form-preview-language')).toHaveValue('en');
   await expect(page.locator('[data-field-group="advanced"]')).toHaveAttribute('open', '');
   await page.locator('#edit-field [value="close"]').click();
   await page.locator('#edit-field [name="decision"][value="discard"]').click();
@@ -289,7 +292,14 @@ async function exerciseFieldRows(page: Page, locale: string) {
   });
   await expect(page.locator('#form-inventory thead th')).toHaveCount(4);
   await expect(page.locator('#form-inventory td.numeric').last()).toHaveText('0');
-  await page.locator('#form-inventory tbody a[href*="/settings/"]').last().press('Enter');
+  const row = page.locator('#form-inventory tbody .row-action a').last();
+  await expect(row).toHaveCSS('text-decoration-line', 'none');
+  await expect(row.locator('.ui-icon')).toBeVisible();
+  await row.focus();
+  await page.keyboard.press('Tab');
+  const settings = page.locator('#form-inventory tbody a[href*="/settings/"]').last();
+  await expect(settings).toBeFocused();
+  await settings.press('Enter');
   await setTextSize(page, '200%');
   await revealNavigation(page);
   await layoutGate(page, 'confirmation navigation at 320px / 200%', 'main');

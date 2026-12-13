@@ -1,5 +1,6 @@
 <!-- Complete native form administration uses the same registry boundaries as every front. -->
 <script lang="ts">
+  import '#lib/admin/forms/navigation.css';
   import { page } from '$app/state';
   import { formDefinitionName } from '@mycel/core';
   import {
@@ -65,7 +66,7 @@
     )}</title
   ></svelte:head
 >
-<main class="page admin">
+<main class="page admin form-workspace">
   {#if editing && !removed}<button
       hidden
       form="field-editor"

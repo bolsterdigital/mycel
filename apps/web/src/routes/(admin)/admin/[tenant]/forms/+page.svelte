@@ -7,6 +7,7 @@
     Field,
     Notice,
     PageHeader,
+    RowAction,
     Section,
     Table,
   } from '#lib/admin/ui/index.js';
@@ -46,9 +47,10 @@
       {#each data.forms as f, index (f.id)}
         <tr id="form-{f.id}">
           <th scope="row"
-            ><a href="/admin/{data.tenant.slug}/forms/{f.id}"
-              >{formDefinitionName(f, data.locale, data.tenant.defaultLocale)}</a
-            ><Button
+            ><RowAction
+              href="/admin/{data.tenant.slug}/forms/{f.id}"
+              title={formDefinitionName(f, data.locale, data.tenant.defaultLocale)}
+            /><Button
               variant="secondary"
               href="/admin/{data.tenant.slug}/forms/{f.id}/settings/confirmations?from=list"
               >{t('admin.forms.settings')}</Button
