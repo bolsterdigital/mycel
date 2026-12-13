@@ -158,6 +158,42 @@ async function linkFor(request: APIRequestContext, to: string): Promise<string> 
   return /https?:\/\/\S+\/confirm\?token=\S+/.exec(mail.text)![0];
 }
 
+test('a form post keeps its locale on the way to a no-store thank-you page', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  await page.goto('/probe/en/signup');
+  const formId = await page.locator('input[name="formId"]').inputValue();
+  const started = await page.locator('input[name="_started"]').inputValue();
+  // A tripped honeypot gets the person's redirect (bots learn nothing), without the timing wait.
+  const post = await request.post('/probe/en/signup', {
+    headers: {
+      origin: baseURL!,
+      accept: 'text/html',
+      'content-type': 'application/x-www-form-urlencoded',
+      // The client address (ADDRESS_HEADER in playwright.config.ts), a fresh rate-limit bucket.
+      'x-forwarded-for': `198.51.100.${Math.floor(Math.random() * 250) + 1}`,
+    },
+    data: new URLSearchParams({
+      formId,
+      _started: started,
+      email: 'bot@example.org',
+      website: 'x',
+    }).toString(),
+    maxRedirects: 0,
+  });
+  expect(post.status()).toBe(303);
+  const destination = `/probe/en/_forms/${formId}/thanks`;
+  expect(post.headers()['location']).toBe(destination + '?back=%2Fen%2Fsignup');
+  const thanks = await request.get(destination);
+  expect(thanks.status()).toBe(200);
+  expect(thanks.headers()['cache-control']).toBe('no-store');
+  expect(thanks.headers()['x-robots-tag']).toBe('noindex');
+  expect(await thanks.text()).toContain('Thank you for your submission');
+  expect((await request.get('/probe/en/signup/thanks')).url()).toContain(destination);
+});
+
 test('ordinary confirmations follow the submitted form and its live placements', async ({
   page,
   baseURL,

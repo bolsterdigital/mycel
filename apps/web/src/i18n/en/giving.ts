@@ -181,6 +181,8 @@ export const giving = {
   'admin.forms.confirmation.payment': 'Inactive. This form uses the payment flow.',
   'admin.forms.confirmation.campaign':
     'Inactive. The campaign thanks visitors on its landing page.',
+  'admin.forms.confirmation.follow':
+    'Inactive. The section has its own confirmation for followers.',
   'admin.forms.confirmation.open': 'Open the public thank-you page',
   'admin.forms.thanksPreview':
     'Preview of the thank-you message. The public thank-you page is not linked yet.',

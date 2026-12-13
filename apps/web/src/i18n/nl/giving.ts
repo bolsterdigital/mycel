@@ -184,6 +184,8 @@ export const giving: Partial<Record<UiKey, string>> = {
   'admin.forms.confirmation.payment': 'Inactief. Voor dit formulier geldt de betaalroute.',
   'admin.forms.confirmation.campaign':
     'Inactief. De campagne bedankt bezoekers op haar eigen pagina.',
+  'admin.forms.confirmation.follow':
+    'Inactief. De rubriek heeft een eigen bevestiging voor volgers.',
   'admin.forms.confirmation.open': 'Open de openbare bedankpagina',
   'admin.forms.thanksPreview':
     'Voorbeeld van de bedanktekst. De openbare bedankpagina is nog niet gekoppeld.',

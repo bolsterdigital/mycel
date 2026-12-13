@@ -1,11 +1,18 @@
 // One site-relative destination per ordinary form and locale. A return address may select
 // an existing placement of that form. It cannot change the site, locale or form.
 
-import { anonymousPrincipal, contentPath, formConfirmation } from '@mycel/core';
-import type { Principal } from '@mycel/core';
+import {
+  anonymousPrincipal,
+  contentPath,
+  formConfirmation,
+  formConfirmationFlow,
+  useCases,
+} from '@mycel/core';
+import type { TenantAccess } from '@mycel/core';
 import type { RenderBlock } from '#lib/blocks/model.js';
-import { parseContentPath, plainSitePath } from '../content-route.js';
+import { parseContentPath, plainSitePath, thanksPath } from '../content-route.js';
 import { runtime } from '../../runtime.js';
+import { siteTenant, type Site } from '../../site.js';
 
 export const confirmationPath = (id: string, locale: string, fallback: string) =>
   `${locale === fallback ? '' : `/${locale}`}/_forms/${id}/thanks`;
@@ -39,4 +46,29 @@ export function placedForms(blocks: readonly RenderBlock[]) {
       block.type === 'form' && block.form ? [[block.form.formId, block.form] as const] : []
     )
   );
+}
+
+/** A placed form can belong to a payment or campaign flow, including a legacy form block. */
+export async function specialConfirmationPath(
+  site: Site,
+  id: string,
+  locale: string,
+  source: NonNullable<ReturnType<typeof confirmationBack>>
+) {
+  const visitor = anonymousPrincipal(siteTenant(site), ['content:read', 'forms:read']);
+  const rt = runtime();
+  const flow = await rt.uow.run(visitor, (ctx) => formConfirmationFlow(ctx, id));
+  const fallback = site.tenant.defaultLocale;
+  if (flow.status === 'payment')
+    return thanksPath(source, locale, fallback) + '?' + new URLSearchParams({ form: id });
+  if (flow.status !== 'campaign') return null;
+  const card = await rt.invoker.run(useCases.getCampaignCard, visitor, {
+    campaignId: flow.campaignId,
+    locale,
+  });
+  return card.available
+    ? thanksPath(card.landing, locale, fallback) +
+        '?' +
+        new URLSearchParams({ back: contentPath(source, locale, fallback) })
+    : null;
 }

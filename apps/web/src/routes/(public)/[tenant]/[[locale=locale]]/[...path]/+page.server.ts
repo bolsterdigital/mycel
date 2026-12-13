@@ -22,12 +22,12 @@ import {
   localeOf,
   parseContentPath,
   plainSitePath,
-  thanksPath,
 } from '#lib/server/public/content-route.js';
 import {
   confirmationPath,
   placedForms,
   readConfirmation,
+  specialConfirmationPath,
 } from '#lib/server/public/forms/confirmation.js';
 import { campaignThanksPath, shareLinks } from '#lib/server/public/campaigns/thanks.js';
 import { refusedPost, submitPublicForm, thanked } from '#lib/server/public/forms/form-submit.js';
@@ -239,16 +239,16 @@ export const actions: Actions = {
         view && campaignThanksPath(view.model, view.prefooter?.model.blocks ?? [], formId, here);
       if (campaign) redirect(303, sitePath(site, campaign));
 
-      const confirmation =
-        view && (await readConfirmation(siteTenant(site), formId, locale, route));
+      const special =
+        view &&
+        placedForms([...view.model.blocks, ...(view.prefooter?.model.blocks ?? [])]).has(formId)
+          ? await specialConfirmationPath(site, formId, locale, route)
+          : null;
       const destination =
-        confirmation && confirmation.status === 'payment'
-          ? thanksPath(route, locale, tenant.defaultLocale) +
-            '?' +
-            new URLSearchParams({ form: formId })
-          : confirmationPath(formId, locale, tenant.defaultLocale) +
-            '?' +
-            new URLSearchParams({ back: here });
+        special ??
+        confirmationPath(formId, locale, tenant.defaultLocale) +
+          '?' +
+          new URLSearchParams({ back: here });
       redirect(303, sitePath(site, destination));
     }
     return refusedPost(submitted, data, locale);

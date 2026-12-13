@@ -123,7 +123,7 @@ export * from './theme/site-fonts.js';
 export * from './util/page-size.js';
 export { exampleId, isUuid } from './util/ids.js';
 export * from './forms/model.js';
-export * from './forms/confirmation.js';
+export * from './forms/confirmation/placement.js';
 export * from './forms/ports.js';
 export * from './forms/events.js';
 export * from './forms/spam.js';

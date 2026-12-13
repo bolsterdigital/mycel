@@ -32,7 +32,7 @@
     notifications: boolean;
     confirmations?: {
       locale: string;
-      status: 'active' | 'unplaced' | 'missing' | 'payment' | 'campaign';
+      status: 'active' | 'unplaced' | 'missing' | 'payment' | 'campaign' | 'follow';
       href: string | null;
     }[];
   } = $props();

@@ -49,7 +49,11 @@ export async function exerciseFormConfirmation(page: Page, baseURL: string) {
           defaultLocale: 'nl',
           locales: ['nl', 'en'],
           title: { nl: slug, en: slug },
-          blocks: ids.map((formId) => ({ type: 'form', version: 1, props: { formId } })),
+          blocks: ids.map((formId) => ({
+            type: 'form' as const,
+            version: 1 as const,
+            props: { formId },
+          })),
           ...extra,
         },
       });
@@ -162,6 +166,6 @@ export async function exerciseFormConfirmation(page: Page, baseURL: string) {
       await expectNoAxeViolations(page);
     }
   } finally {
-    await asOwner((owner) => closeTenantWork(owner, id));
+    await asOwner((owner) => closeTenantWork(owner, [id]));
   }
 }
