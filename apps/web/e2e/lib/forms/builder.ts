@@ -56,7 +56,7 @@ async function contactFixture(page: Page, locale: string) {
 }
 
 export async function recoverField(page: Page, locale: string) {
-  const { tenant, adminPath, editor } = await contactFixture(page, locale);
+  const { tenant, principal, formId, adminPath, editor } = await contactFixture(page, locale);
   await page.locator('a[href="?field=naam#edit-field"]').click();
   const help = (lang: string) => editor.locator(`[name="help.${lang}"]`);
   const version = editor.locator('[name="version"]');
@@ -136,7 +136,43 @@ export async function recoverField(page: Page, locale: string) {
   await page.locator('a[href="?field=naam#edit-field"]').click();
   await expect(limit).toHaveValue('81');
   await expect(help('en')).toHaveValue('Use your full name');
-  await page.goto(adminPath);
+  const removedVersion = await version.inputValue();
+  await help('en').fill('Draft from the removed field');
+  const removing = await page.context().newPage();
+  await removing.goto(adminPath);
+  const remove = removing.locator('button[name="step"][value="remove:naam"]');
+  await remove.locator('xpath=ancestor::details').locator('summary').click();
+  await remove.click();
+  await expect(removing.locator('a[href="?field=naam#edit-field"]')).toHaveCount(0);
+  await removing.close();
+  const refused = page.waitForResponse(
+    (response) => response.request().method() === 'POST' && response.url().includes('?/field')
+  );
+  await limit.press('Enter');
+  expect((await refused).status()).toBe(409);
+  await expect(summary.locator('[role="alert"]')).toBeVisible();
+  await expect(help('en')).toHaveValue('Draft from the removed field');
+  await expect(help('nl')).toHaveValue('Je volledige naam');
+  await expect(limit).toHaveValue('81');
+  await expect(editor.locator('[name="fieldId"]')).toHaveValue('naam');
+  await expect(version).toHaveValue(removedVersion);
+  await expect(summary).toBeFocused();
+  await expect(help('en')).toHaveAttribute('readonly');
+  await limit.press('Enter');
+  await expect(help('en')).toHaveValue('Draft from the removed field');
+  await setTextSize(page, '200%');
+  await layoutGate(page, 'removed field draft at 320px / 200%', 'main');
+  await expectNoAxeViolations(page);
+  await page
+    .locator('main')
+    .screenshot({ path: test.info().outputPath(`field-removed-${locale}-320-200.png`) });
+  await decision('discard').press('Enter');
+  await expect(editor).toHaveCount(0);
+  await expect(page.locator('a[href="?field=naam#edit-field"]')).toHaveCount(0);
+  const { form } = await withInvoker((invoker) =>
+    invoker.run(useCases.getFormForAuthoring, principal, { id: formId })
+  );
+  expect(form.fields.some((field) => field.name === 'naam')).toBe(false);
   await asOwner((db) => closeTenantWork(db, [tenant.id]));
 }
 

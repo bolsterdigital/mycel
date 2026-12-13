@@ -181,6 +181,10 @@ export const giving: Partial<Record<UiKey, string>> = {
   'admin.forms.continue': 'Opslaan en doorgaan',
   'admin.forms.stay': 'Hier blijven',
   'admin.forms.discardDraft': 'Weggooien',
+  'admin.forms.removedDraft.title': 'Dit veld is verwijderd',
+  'admin.forms.removedDraft.help':
+    'Kopieer de tekst die je wilt hergebruiken voordat je het concept weggooit.',
+  'admin.forms.removedDraft.discard': 'Concept weggooien',
   'admin.forms.lengthError': 'Vul 1 tot 10.000 in of laat Max. tekens leeg.',
   'admin.forms.cancelEdit': 'Sluit editor',
   'admin.forms.chooseType': 'Kies een veldsoort',

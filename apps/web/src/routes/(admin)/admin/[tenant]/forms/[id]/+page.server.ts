@@ -110,7 +110,8 @@ export const actions: Actions = {
       const step = follow && /^(duplicate|remove|up|down):/.test(target);
       const save = decision !== 'discard';
       if (save || step) {
-        if (text(data, 'version') !== version) throw new UseCaseError('conflict', 'form changed');
+        if (text(data, 'version') !== version || (save && id && !old))
+          throw new UseCaseError('conflict', 'form changed');
         if (data.has('optionStep')) {
           const type = old?.type ?? text(data, 'type');
           if (type !== 'choice' && type !== 'multiple-choice')

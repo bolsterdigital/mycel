@@ -16,6 +16,8 @@
   import { toRenderForm } from '#lib/blocks/render-form.js';
   import { blockCopy } from '#lib/blocks/copy.js';
   import Definition from '#lib/admin/forms/Definition.svelte';
+  import FieldEditor from '#lib/admin/forms/FieldEditor.svelte';
+  import { fieldTypes } from '#lib/admin/forms/field-types.js';
   import Settings from '#lib/admin/forms/Settings.svelte';
   import Mail from '#lib/admin/forms/Mail.svelte';
   import Feeds from '#lib/admin/forms/Feeds.svelte';
@@ -58,6 +60,12 @@
     )
   );
   const draft = $derived(form && 'draft' in form ? form.draft : undefined);
+  const removed = $derived(
+    draft?.values.fieldId &&
+      !definition.fields.some((field) => (field.id ?? field.name) === draft.values.fieldId)
+      ? fieldTypes.find((type) => type === draft.values.type)
+      : undefined
+  );
   const editing = $derived(
     allowed('content:publish') && (!!selected || page.url.searchParams.has('newField'))
   );
@@ -73,20 +81,30 @@
   ></svelte:head
 >
 <main class="page admin">
-  {#if editing}<button hidden form="field-editor" name="command" value="field" data-default-submit
-      >{t('admin.forms.save')}</button
+  {#if editing && !removed}<button
+      hidden
+      form="field-editor"
+      name="command"
+      value="field"
+      data-default-submit>{t('admin.forms.save')}</button
     >{/if}
   <PageHeader
     {title}
     locale={data.locale}
-    breadcrumb={editing
+    breadcrumb={editing || removed
       ? []
       : [
           { label: t('admin.forms.title'), href: `/admin/${data.tenant.slug}/forms` },
           { label: title },
         ]}
   />
-  {#if draft?.failed && form && 'error' in form}
+  {#if removed}
+    <div id="field-response" tabindex="-1">
+      <Notice tone="error" title={t('admin.forms.removedDraft.title')}>
+        <p>{t('admin.forms.removedDraft.help')}</p>
+      </Notice>
+    </div>
+  {:else if draft?.failed && form && 'error' in form}
     <div id="field-response" tabindex="-1">
       <Notice tone="error" title={t('error.summary.title')}
         ><p>
@@ -101,7 +119,7 @@
       title={t('error.summary.title')}><p>{refusalCopy(t, form)}</p></Notice
     >{:else if form && 'done' in form}<Notice tone="success"><p>{t('admin.forms.saved')}</p></Notice
     >{/if}
-  {#if editing}
+  {#if editing && !removed}
     <Actions>
       <Button variant="link" form="field-editor" name="leave" value="inventory"
         >{t('admin.forms.title')}</Button
@@ -119,7 +137,7 @@
         >{t('admin.forms.settings')}</Button
       >
     </Actions>
-  {:else}
+  {:else if !removed}
     {#if data.submissionCount !== null}<p>
         <a href="/admin/{data.tenant.slug}/forms/{definition.id}/submissions"
           >{t('admin.forms.submissions')} ({data.submissionCount})</a
@@ -138,21 +156,36 @@
   {/if}
   <Section id="form-fields" title={t('admin.forms.fields')} locale={data.locale}>
     <div class="builder">
-      <div>
-        <Definition
-          form={definition}
-          version={data.definition.version}
-          locale={data.locale}
-          fallback={data.tenant.defaultLocale}
-          locales={data.tenant.locales}
-          {selected}
-          newType={selected ? null : page.url.searchParams.get('newField')}
-          {draft}
-          {previewLocale}
-          editable={allowed('content:publish')}
-        />
-      </div>
-      {#if rendered}
+      {#if removed}
+        <div id="edit-field">
+          <FieldEditor
+            form={definition}
+            index={definition.fields.length}
+            locale={data.locale}
+            fallback={data.tenant.defaultLocale}
+            locales={data.tenant.locales}
+            version={data.definition.version}
+            type={removed}
+            {draft}
+            {previewLocale}
+            removed
+          />
+        </div>
+      {:else}<div>
+          <Definition
+            form={definition}
+            version={data.definition.version}
+            locale={data.locale}
+            fallback={data.tenant.defaultLocale}
+            locales={data.tenant.locales}
+            {selected}
+            newType={selected ? null : page.url.searchParams.get('newField')}
+            {draft}
+            {previewLocale}
+            editable={allowed('content:publish')}
+          />
+        </div>{/if}
+      {#if rendered && !removed}
         <section class="builder-preview" aria-labelledby="public-form-preview">
           <h3 id="public-form-preview">{t('admin.forms.publicPreview')}</h3>
           {#if data.tenant.locales.length > 1}
@@ -203,7 +236,7 @@
       {/if}
     </div>
   </Section>
-  {#if !editing}
+  {#if !editing && !removed}
     {#if data.mail}
       <Section
         id="form-notifications"

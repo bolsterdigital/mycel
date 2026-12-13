@@ -13,7 +13,7 @@
     rows: { origin: string; label: Record<string, string> }[];
     locale: string;
     locales: readonly string[];
-    optionAction: string;
+    optionAction?: string | undefined;
   } = $props();
   const t = $derived(ui(locale));
 </script>
@@ -30,16 +30,17 @@
           {locale}
           {locales}
           value={row.label}
+          editable={!!optionAction}
         />
-        <Actions>
-          {#if index > 0}{@render step('up', index)}{/if}
-          {#if index < rows.length - 1}{@render step('down', index)}{/if}
-          {@render step('remove', index)}
-        </Actions>
+        {#if optionAction}<Actions>
+            {#if index > 0}{@render step('up', index)}{/if}
+            {#if index < rows.length - 1}{@render step('down', index)}{/if}
+            {@render step('remove', index)}
+          </Actions>{/if}
       </li>
     {/each}
   </ol>
-  {#if rows.length < 50}
+  {#if optionAction && rows.length < 50}
     <Actions>
       <Button
         variant="secondary"

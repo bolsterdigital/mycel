@@ -21,6 +21,7 @@
     type,
     draft,
     previewLocale,
+    removed = false,
   }: {
     field?: FormField;
     form: FormDefinition;
@@ -32,6 +33,7 @@
     type: FormField['type'];
     draft?: FieldDraft | undefined;
     previewLocale: string;
+    removed?: boolean;
   } = $props();
 
   const t = $derived(ui(locale));
@@ -42,7 +44,7 @@
       ? Object.fromEntries(locales.map((lang) => [lang, posted?.[prefix + '.' + lang] ?? '']))
       : stored;
   }
-  const key = $derived(field?.id ?? field?.name ?? '');
+  const key = $derived(field?.id ?? field?.name ?? posted?.fieldId ?? '');
   const actionQuery = $derived(
     (key ? `field=${encodeURIComponent(key)}` : `newField=${type}`) +
       '&previewLocale=' +
@@ -83,7 +85,10 @@
   <input type="hidden" name="fieldId" value={key} />
   <input type="hidden" name="type" value={type} />
   <input type="hidden" name="currentPreview" value={posted?.currentPreview ?? previewLocale} />
-  {#if draft?.destination}
+  {#if removed}
+    <!-- Enter in a draft control keeps the draft. Only the visible button discards it. -->
+    <button hidden name="decision" value="stay">{t('admin.forms.stay')}</button>
+  {:else if draft?.destination}
     <input type="hidden" name="pending" value={draft.destination} />
     <div id="field-response" tabindex="-1">
       <p>
@@ -114,7 +119,8 @@
     {locale}
     {locales}
     value={copy('label', value?.label)}
-    requiredLocale={field ? undefined : fallback}
+    requiredLocale={field || removed ? undefined : fallback}
+    editable={!removed}
   />
   {#if type !== 'hidden'}
     <CopyFields
@@ -124,6 +130,7 @@
       {locale}
       {locales}
       value={copy('help', value?.help)}
+      editable={!removed}
     />
     <input type="hidden" name="requiredControl" value="1" />
     <Checkbox
@@ -204,7 +211,12 @@
   {/if}
 
   {#if type === 'choice' || type === 'multiple-choice'}
-    <OptionRows {rows} {locale} {locales} optionAction="?/field&{actionQuery}#field-response" />
+    <OptionRows
+      {rows}
+      {locale}
+      {locales}
+      optionAction={removed ? undefined : `?/field&${actionQuery}#field-response`}
+    />
   {/if}
 
   {#if type === 'hidden'}
@@ -264,16 +276,18 @@
       {/snippet}
     </Field>
   </details>
-  {#if field}
+  {#if field || removed}
     <details>
       <summary>{t('admin.forms.advanced')}</summary>
       <dl>
         <dt>{t('admin.forms.id')}</dt>
         <dd>{key}</dd>
-        <dt>{t('admin.forms.name')}</dt>
-        <dd>{field.name}</dd>
+        {#if field}
+          <dt>{t('admin.forms.name')}</dt>
+          <dd>{field.name}</dd>
+        {/if}
       </dl>
-      {#if 'options' in field}
+      {#if field && 'options' in field}
         <p>{t('admin.forms.optionValues')}</p>
         <dl>
           {#each field.options as option (option.value)}
@@ -285,10 +299,16 @@
     </details>
   {/if}
   <Actions>
-    <Button name="command" value="field">{t('admin.forms.save')}</Button>
-    <Button variant="link" name="leave" value="close" formnovalidate
-      >{t('admin.forms.cancelEdit')}</Button
-    >
+    {#if removed}
+      <Button variant="danger" name="decision" value="discard">
+        {t('admin.forms.removedDraft.discard')}
+      </Button>
+    {:else}
+      <Button name="command" value="field">{t('admin.forms.save')}</Button>
+      <Button variant="link" name="leave" value="close" formnovalidate
+        >{t('admin.forms.cancelEdit')}</Button
+      >
+    {/if}
   </Actions>
 </form>
 
