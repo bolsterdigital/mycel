@@ -1,6 +1,7 @@
 <!-- Native links open the field editor. While a draft is open the same row posts through the
      draft decision flow. Reordering has its own native form so each move uses the latest version. -->
 <script lang="ts">
+  import '../ui/form/picker.css';
   import '#lib/admin/navigation/menu-list.css';
   import { pickAny, type FormDefinition } from '@mycel/core';
   import { Actions, Button, ConfirmAction, Icon, RowAction } from '../ui/index.js';

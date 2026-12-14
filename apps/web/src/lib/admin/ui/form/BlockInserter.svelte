@@ -5,6 +5,7 @@
      `pattern:<id>`, so a composed block is chosen where a block is.
      Rejected: an ARIA grid, a select beside a second action, and a separate catalogue per place. -->
 <script lang="ts">
+  import './picker.css';
   import { onMount } from 'svelte';
   import { enhanceBlockPickers } from './block-inserter.js';
   import Icon from '../Icon.svelte';
