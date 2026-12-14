@@ -154,7 +154,7 @@
       <Button variant="secondary" href={sample}>{t('admin.media.download.original')}</Button>
       <Button variant="danger">{t('admin.media.delete')}</Button>
       <Button variant="link" href={base}>{t('admin.connections.cancel')}</Button>
-      <Button variant="quiet" href="#ui-navigation-row"
+      <Button variant="quiet" href="#ui-buttons"
         ><Icon name="settings" />{t('admin.forms.settings')}</Button
       >
     </Actions>
