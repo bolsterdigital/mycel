@@ -254,7 +254,7 @@
     <summary id="form-add-field">{t('admin.forms.newField')}</summary>
     <div
       id="field-type-picker"
-      class="ui-picker-grid"
+      class="ui-picker-grid compact"
       role="group"
       aria-label={t('admin.forms.chooseType')}
     >

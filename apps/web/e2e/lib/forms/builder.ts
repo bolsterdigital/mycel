@@ -67,7 +67,7 @@ export async function recoverField(page: Page, locale: string) {
   await expect(tile).toHaveCSS('text-decoration-line', 'none');
   const columns = () =>
     picker.evaluate((grid) => getComputedStyle(grid).gridTemplateColumns.split(' ').length);
-  expect(await columns()).toBeGreaterThan(1);
+  expect(await columns()).toBeGreaterThanOrEqual(3);
   await picker.screenshot({ path: test.info().outputPath(`field-types-${locale}-desktop.png`) });
   await page.setViewportSize(NARROW);
   await setTextSize(page, '200%');

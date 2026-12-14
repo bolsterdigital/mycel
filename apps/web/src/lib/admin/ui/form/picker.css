@@ -4,8 +4,12 @@
 @layer components {
   .ui-picker-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--picker-column, 12rem)), 1fr));
     gap: var(--space-1);
+  }
+  .ui-picker-grid.compact {
+    --picker-column: 10rem;
+    margin-block-start: var(--space-1);
   }
   .ui-picker-option {
     display: flex;
