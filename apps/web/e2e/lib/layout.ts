@@ -160,7 +160,7 @@ export function layoutProblems(page: Page, within = 'body'): Promise<string[]> {
         // "Dashboar|d" at 320 CSS px and 200% text passed (#66 PR 2).
         if (
           !b.matches(
-            'button, .ui-button, .ui-block-card-action, .ui-navgroup a, .ui-navgroup summary, .admin-bell, .admin-account > summary, .admin-menu > summary, .site-menu-toggle, .site-dialog-close, .site-bar a'
+            'button, .ui-button, .ui-picker-option, .ui-block-card-action, .ui-navgroup a, .ui-navgroup summary, .admin-bell, .admin-account > summary, .admin-menu > summary, .site-menu-toggle, .site-dialog-close, .site-bar a'
           )
         )
           continue;
