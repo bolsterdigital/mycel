@@ -13,7 +13,7 @@
     Table,
   } from '#lib/admin/ui/index.js';
   import { formatWhen } from '#lib/admin/format.js';
-  import { ui, refusalCopy } from '../../../../../i18n/index.js';
+  import { fill, ui, refusalCopy } from '../../../../../i18n/index.js';
   import type { PageProps } from './$types';
   let { data, form }: PageProps = $props();
   const t = $derived(ui(data.locale));
@@ -70,10 +70,8 @@
             <Button
               variant="quiet"
               href="/admin/{data.tenant.slug}/forms/{f.id}/settings/confirmations?from=list"
-              ><Icon name="settings" />
-              <span
-                >{t('admin.forms.settings')}<span class="ui-visually-hidden">: {name}</span></span
-              ></Button
+              aria-label={fill(t('admin.forms.settingsFor'), { name })}
+              ><Icon name="settings" />{t('admin.forms.settings')}</Button
             >
           </td>
         </tr>

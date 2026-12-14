@@ -344,7 +344,7 @@ async function exerciseFieldRows(page: Page, locale: string) {
   await expect(settings).toHaveCSS('text-decoration-line', 'none');
   await expect(settings.locator('svg use')).toHaveAttribute('href', '#icon-settings');
   await expect(settings).toHaveAccessibleName(
-    locale === 'nl' ? /^Instellingen: .+/ : /^Settings: .+/
+    locale === 'nl' ? /^Instellingen voor .+/ : /^Settings for .+/
   );
   await settings.press('Enter');
   await setTextSize(page, '200%');

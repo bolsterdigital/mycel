@@ -190,6 +190,7 @@ export const giving = {
   'admin.forms.returnField': 'Back to field',
   'admin.forms.editMail': 'Edit',
   'admin.forms.settings': 'Settings',
+  'admin.forms.settingsFor': 'Settings for {name}',
   'admin.forms.updatedAt': 'Last modified',
   'admin.forms.dateUnknown': 'Unknown',
   'admin.forms.recentSubmissions': 'Submissions in the last 30 days',

@@ -193,6 +193,7 @@ export const giving: Partial<Record<UiKey, string>> = {
   'admin.forms.returnField': 'Terug naar het veld',
   'admin.forms.editMail': 'Bewerken',
   'admin.forms.settings': 'Instellingen',
+  'admin.forms.settingsFor': 'Instellingen voor {name}',
   'admin.forms.updatedAt': 'Laatst gewijzigd',
   'admin.forms.dateUnknown': 'Onbekend',
   'admin.forms.recentSubmissions': 'Inzendingen in de afgelopen 30 dagen',
