@@ -3,7 +3,7 @@
 <script lang="ts">
   import '#lib/admin/navigation/menu-list.css';
   import { pickAny, type FormDefinition } from '@mycel/core';
-  import { Actions, Button, ConfirmAction, Fieldset, Icon, RowAction } from '../ui/index.js';
+  import { Actions, Button, ConfirmAction, Icon, RowAction } from '../ui/index.js';
   import { fill, ui } from '../../../i18n/index.js';
   import FieldEditor from './FieldEditor.svelte';
   import FieldFacts from './FieldFacts.svelte';
@@ -15,7 +15,7 @@
     fieldRowId,
     type Direction,
   } from './field-list.js';
-  import { fieldTypes, type FieldDraft } from './field-types.js';
+  import { fieldIcons, fieldTypes, type FieldDraft } from './field-types.js';
 
   let {
     form,
@@ -251,25 +251,33 @@
   {/if}
   <details>
     <summary id="form-add-field">{t('admin.forms.newField')}</summary>
-    <Fieldset legend={t('admin.forms.chooseType')}>
-      <ul class="ui-menu-list">
-        {#each available as option (option)}
-          <li class="ui-menu-item">
-            {#if editing}<Button
-                variant="link"
-                form={owner}
-                name="leave"
-                value="new:{option}"
-                formnovalidate>{t(`admin.forms.option.${option}`)}</Button
-              >{:else}<Button variant="link" href="?newField={option}{previewQuery}{editAnchor}"
-                >{t(`admin.forms.option.${option}`)}</Button
-              >
-            {/if}
-            <p>{t(`admin.forms.typeHelp.${option}`)}</p>
-          </li>
-        {/each}
-      </ul>
-    </Fieldset>
+    <div
+      id="field-type-picker"
+      class="ui-picker-grid"
+      role="group"
+      aria-label={t('admin.forms.chooseType')}
+    >
+      {#each available as option (option)}
+        {#snippet tile()}
+          <Icon name={fieldIcons[option]} />
+          <span>{t(`admin.forms.option.${option}`)}</span>
+        {/snippet}
+        {#if editing}
+          <button
+            class="ui-picker-option"
+            type="submit"
+            form={owner}
+            name="leave"
+            value="new:{option}"
+            formnovalidate>{@render tile()}</button
+          >
+        {:else}
+          <a class="ui-picker-option" href="?newField={option}{previewQuery}{editAnchor}"
+            >{@render tile()}</a
+          >
+        {/if}
+      {/each}
+    </div>
   </details>
 {/if}
 

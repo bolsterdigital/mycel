@@ -121,6 +121,7 @@ export function layoutProblems(page: Page, within = 'body'): Promise<string[]> {
       '.ui-block-card-more > summary',
       '.ui-block-card-fold > summary',
       '.ui-choice',
+      '.ui-picker-option',
       '.admin-sidebar a',
       '.admin-sidebar summary',
       // The site chrome (ADR 036 rule 12, 44 px targets): Menu, the menu's links and groups.

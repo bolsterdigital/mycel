@@ -38,6 +38,17 @@
     background: var(--color-surface-bg);
     box-shadow: inset 0 0 0 var(--control-border-width) currentColor;
   }
+  .ui-button.quiet {
+    color: var(--color-link);
+    background: transparent;
+  }
+  .ui-button.quiet:not(:disabled):is(:hover, :active) {
+    background: var(--color-muted-bg);
+    text-decoration: none;
+  }
+  .ui-button.quiet > .ui-icon {
+    flex: none;
+  }
   .ui-button.danger {
     color: var(--color-danger-fg);
     background: var(--color-danger-bg);

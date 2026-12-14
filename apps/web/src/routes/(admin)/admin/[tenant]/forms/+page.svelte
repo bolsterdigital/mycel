@@ -5,6 +5,7 @@
     Actions,
     Button,
     Field,
+    Icon,
     Notice,
     PageHeader,
     RowAction,
@@ -24,9 +25,10 @@
     { key: 'name', label: t('admin.forms.definitionName') },
     { key: 'kind', label: t('admin.forms.kind') },
     ...(data.counts
-      ? [{ key: 'count', label: t('admin.forms.recentSubmissions'), numeric: true }]
+      ? [{ key: 'count', label: t('admin.forms.recentSubmissions'), numeric: true, class: 'wrap' }]
       : []),
     { key: 'updatedAt', label: t('admin.forms.updatedAt') },
+    { key: 'actions', label: t('admin.forms.rowActions') },
   ]);
 </script>
 
@@ -45,16 +47,10 @@
   <Table id="form-inventory" caption={t('admin.forms.title')} {columns} stack hideCaption>
     {#snippet rows()}
       {#each data.forms as f, index (f.id)}
+        {@const name = formDefinitionName(f, data.locale, data.tenant.defaultLocale)}
         <tr id="form-{f.id}">
           <th scope="row"
-            ><RowAction
-              href="/admin/{data.tenant.slug}/forms/{f.id}"
-              title={formDefinitionName(f, data.locale, data.tenant.defaultLocale)}
-            /><Button
-              variant="secondary"
-              href="/admin/{data.tenant.slug}/forms/{f.id}/settings/confirmations?from=list"
-              >{t('admin.forms.settings')}</Button
-            ></th
+            ><RowAction href="/admin/{data.tenant.slug}/forms/{f.id}" title={name} /></th
           >
           <td data-label={t('admin.forms.kind')}>{t(`admin.forms.option.${f.kind}`)}</td>
           {#if data.counts}<td class="numeric" data-label={t('admin.forms.recentSubmissions')}
@@ -69,6 +65,16 @@
               })}
               <time datetime={f.updatedAt} title={at.full}>{at.text}</time>
             {:else}{t('admin.forms.dateUnknown')}{/if}
+          </td>
+          <td>
+            <Button
+              variant="quiet"
+              href="/admin/{data.tenant.slug}/forms/{f.id}/settings/confirmations?from=list"
+              ><Icon name="settings" />
+              <span
+                >{t('admin.forms.settings')}<span class="ui-visually-hidden">: {name}</span></span
+              ></Button
+            >
           </td>
         </tr>
       {/each}

@@ -60,7 +60,25 @@ export async function recoverField(page: Page, locale: string) {
     page,
     locale
   );
-  await selectType(page, locale, 'text');
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.locator('#form-add-field').press('Enter');
+  const picker = page.locator('#field-type-picker');
+  const tile = page.locator('a[href^="?newField=text&"]');
+  await expect(tile).toHaveCSS('text-decoration-line', 'none');
+  const columns = () =>
+    picker.evaluate((grid) => getComputedStyle(grid).gridTemplateColumns.split(' ').length);
+  expect(await columns()).toBeGreaterThan(1);
+  await picker.screenshot({ path: test.info().outputPath(`field-types-${locale}-desktop.png`) });
+  await page.setViewportSize(NARROW);
+  await setTextSize(page, '200%');
+  expect(await columns()).toBe(1);
+  await layoutGate(page, 'field type tiles at 320px / 200%', '#field-type-picker');
+  await expectNoAxeViolations(page);
+  await picker.screenshot({ path: test.info().outputPath(`field-types-${locale}-320-200.png`) });
+  await expect(tile.locator('svg use')).toHaveAttribute('href', '#icon-type');
+  await page.keyboard.press('Tab');
+  await expect(tile).toBeFocused();
+  await tile.press('Enter');
   await label('Onderwerp', 'Subject');
   await save();
   await page.locator('a[href^="?field=naam&"]').click();

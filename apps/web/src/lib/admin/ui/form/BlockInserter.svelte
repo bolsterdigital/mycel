@@ -41,10 +41,10 @@
     <p class="ui-hint" role="status" data-type-count hidden></p>
   </div>
   <p class="ui-block-picker-place" id="insert-place-{id}">{label}</p>
-  <div class="ui-block-picker-grid">
+  <div class="ui-picker-grid">
     {#each options as option (option.value)}
       <button
-        class="ui-block-picker-option"
+        class="ui-picker-option"
         type="submit"
         formaction={action}
         name="insert"
@@ -57,10 +57,10 @@
   </div>
   {#if patterns.length}
     <p class="ui-block-picker-place" id="insert-patterns-{id}">{t('admin.pattern.insert.group')}</p>
-    <div class="ui-block-picker-grid" role="group" aria-labelledby="insert-patterns-{id}">
+    <div class="ui-picker-grid" role="group" aria-labelledby="insert-patterns-{id}">
       {#each patterns as option (option.value)}
         <button
-          class="ui-block-picker-option"
+          class="ui-picker-option"
           type="submit"
           formaction={action}
           name="insert"
