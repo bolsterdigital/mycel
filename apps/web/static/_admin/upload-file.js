@@ -1,8 +1,21 @@
 // One file to the media upload route (`media/upload`), for every script that uploads: the media
 // picker, the library's window-wide drop and the edit screen's drop and paste. XHR, because
-// fetch has no upload progress. Resolves with `{ choice }` (the route's 201 JSON) or `{ error }`
-// (the refusal in the operator's words, or '' when there was no answer to read), never rejects.
+// fetch has no upload progress. Resolves with `{ choice }` (the route's 201 JSON) or with
+// `{ error, reason }`: the refusal in the operator's words, or '' when there was no answer to
+// read, and which kind of no it was for a script that acts on it (image-creator.js). Never rejects.
 // Rejected: a copy per script, which had already drifted (one had a timeout, one did not).
+
+/**
+ * `unknown` whenever the file may have been stored after all. An expired session is a redirect
+ * the browser follows, so it shows as the login page's address and not as a status.
+ */
+function reasonOf(xhr, error) {
+  if (xhr.responseURL && new URL(xhr.responseURL).pathname === '/admin/login') return 'signed-out';
+  if (xhr.status === 403) return 'forbidden';
+  if (xhr.status === 413) return 'too-large';
+  return xhr.status >= 400 && xhr.status < 500 && error ? 'rejected' : 'unknown';
+}
+
 export function send(url, file, onProgress = () => {}) {
   return new Promise((resolve) => {
     const xhr = new XMLHttpRequest();
@@ -19,10 +32,12 @@ export function send(url, file, onProgress = () => {}) {
       } catch {
         // A login page after an expired session, or a proxy error: no JSON.
       }
-      resolve(xhr.status === 201 && body?.id ? { choice: body } : { error: body?.error ?? '' });
+      if (xhr.status === 201 && body?.id) return resolve({ choice: body });
+      const error = body?.error ?? '';
+      resolve({ error, reason: reasonOf(xhr, error) });
     });
     for (const event of ['error', 'timeout', 'abort'])
-      xhr.addEventListener(event, () => resolve({ error: '' }));
+      xhr.addEventListener(event, () => resolve({ error: '', reason: 'unknown' }));
     const data = new FormData();
     data.append('file', file);
     xhr.send(data);

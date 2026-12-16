@@ -81,7 +81,7 @@ export async function uploadFile(
   const refused = (status: number, error: UiKey, what?: UiKey) =>
     ({ ok: false, status, filename: file.name, error, what }) as const;
   if (file.size === 0) return refused(400, 'admin.media.error.noFile');
-  if (file.size > MAX_UPLOAD_BYTES) return refused(400, 'admin.media.error.tooLarge');
+  if (file.size > MAX_UPLOAD_BYTES) return refused(413, 'admin.media.error.tooLarge');
   try {
     const m = await runtime().invoker.run(useCases.uploadMedia, principal, {
       filename: file.name,

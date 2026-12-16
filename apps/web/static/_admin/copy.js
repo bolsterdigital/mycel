@@ -6,9 +6,10 @@
 // alone. Rejected: document.execCommand('copy'), deprecated and silent on failure.
 const RESET_MS = 4000;
 
-for (const button of document.querySelectorAll('button[data-copy]')) {
+/** Shows one copy button and makes it work; for a script that adds a row, after it is in the page. */
+export function offerCopy(button) {
   const source = document.getElementById(button.dataset.copy);
-  if (!source || !navigator.clipboard?.writeText) continue;
+  if (!source || !navigator.clipboard?.writeText) return;
   const status = document.createElement('span');
   status.className = 'ui-visually-hidden';
   status.setAttribute('aria-live', 'polite');
@@ -35,3 +36,5 @@ for (const button of document.querySelectorAll('button[data-copy]')) {
     }, RESET_MS);
   });
 }
+
+for (const button of document.querySelectorAll('button[data-copy]')) offerCopy(button);

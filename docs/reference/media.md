@@ -146,6 +146,35 @@ Pending uploads reserve declared bytes and seconds. The server reconciles durati
 
 Tenant archives include video records, published tracks, poster assets and retained source bytes. Bunny library bindings are installation data. Import requires a new verified binding or upload before a restored record can play. Mycel refuses trash while a retained revision or pattern refers to a video. Trashing a local record leaves provider removal for a separate operation.
 
+## Images from the image editor
+
+An installation can offer an image editor that runs elsewhere: `/admin/<tenant>/media/create` opens it in a window of its own and stores what the operator exports there. Mycel needs no account at the editor and the editor gets no key: the image arrives in the operator's browser and goes through `POST /admin/<tenant>/media/upload`, with their session, their rights and every check of an ordinary upload.
+
+| Variable                 | Value                                                                                                                       |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `IMAGE_CREATOR_ORIGIN`   | The editor's exact origin, such as `https://images.example`; https in production                                            |
+| `IMAGE_CREATOR_PROJECTS` | JSON object of site UUID to the key of its project there, lower case letters, digits and hyphens: `{"<uuid>":"my-project"}` |
+
+Set both or neither. The entrance in the library and the page exist only for a site with a project and an operator with `content:read`, `media:read` and `media:write`; anyone else gets a `404`. The editor in turn has to know this admin's origin and the site's slug as a destination of that project.
+
+**The opener policy.** The two windows talk through `window.opener`, which the admin's `Cross-Origin-Opener-Policy: same-origin` cuts. This page alone answers `same-origin-allow-popups`: it keeps the link to a window it opened itself, and a page elsewhere that opens this one still gets none. The route sets it after its access check, and `image-creator.test.ts` fails when another source file does.
+
+**Messages** (`static/_admin/image-creator.js`). Each is an object with `schema: 'dreamkit.image-export/draft-1'`, a `kind` and the `project`.
+
+| `kind`      | From   | Also carries                              | Meaning                                                                              |
+| ----------- | ------ | ----------------------------------------- | ------------------------------------------------------------------------------------ |
+| `ready`     | editor |                                           | The editor is open. Every one is answered, because each export starts with a new one |
+| `connected` | Mycel  | `site` (the slug)                         | This page belongs to the project and can store an image                              |
+| `export`    | editor | `exportKey`, `file`, `title`, `alt`       | Store this image. Title and alt text are one line, at most 240 and 500 characters    |
+| `stored`    | Mycel  | `exportKey`                               | It is in Media                                                                       |
+| `refused`   | Mycel  | `exportKey`, `reason`, at times `message` | It is not, or that is not known; `message` is the upload route's own sentence        |
+
+`reason` is `signed-out`, `forbidden`, `too-large`, `rejected` or `unknown` (a timeout or a server error: the file may be there). The page acts on a message only when it comes from the window it opened, from the configured origin and about its own project, and ignores any other without an answer. So an editor left open cannot store in a site its tab went to afterwards.
+
+A repeated export key on the same page gets the first upload's answer and makes no second item. The page keeps that in memory: after a reload the same key is a new upload, as `media.upload` does not deduplicate. When the session expires, the operator logs in again in another tab and exports once more; this page is not reloaded, which would drop the link to the editor.
+
+A media asset has no alt text (it belongs to each use, ADR 020 rule 3), so the page shows the exported alt text next to the link to the item, with a copy button.
+
 ## A later delivery adapter
 
 A CDN or an image service (ImageKit) is another `MediaDelivery`: `variantPath` returns its URL for the same `(id, file)`, `signedVariantPath` its signed form. The variants and their names stay what this page lists, so content and the register do not change; the composition root (`packages/api/src/runtime/compose.ts`, `media.delivery`) is the only place that changes. Moving files between stores is a copy of the `tenants/` prefix; the keys are the contract.

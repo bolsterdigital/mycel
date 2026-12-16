@@ -14,6 +14,7 @@ import { MAX_UPLOAD_BYTES, can, useCases } from '@mycel/core';
 import { fail, redirect } from '@sveltejs/kit';
 import { loaded, text } from '#lib/server/admin/admin-actions.js';
 import { requireTenantPrincipal } from '#lib/server/admin/admin.js';
+import { imageCreatorFor } from '#lib/server/admin/media/image-creator.js';
 import { uploadFile } from '#lib/server/admin/media-choices.js';
 import {
   MEDIA_KINDS,
@@ -86,6 +87,7 @@ export const load: PageServerLoad = async ({ parent, locals, url, params }) => {
     deleted: url.searchParams.get('done') === 'deleted',
     canWrite: can(principal, 'media:write'),
     videoEnabled: await rt.uow.run(principal, async (ctx) => !!ctx.videoProvider),
+    imageCreator: !!imageCreatorFor(rt.config, principal),
     // The list this page was, for the way back from a bulk action.
     query: url.searchParams.toString(),
     storage: usage?.storage ?? null,
