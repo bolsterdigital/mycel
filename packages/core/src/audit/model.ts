@@ -39,6 +39,7 @@ export interface AuditEntry {
   requestId: string | null;
   /** The id of the object the command touched, when its output has one. */
   subjectId: string | null;
+  exportedRows?: number | null;
 }
 
 /**

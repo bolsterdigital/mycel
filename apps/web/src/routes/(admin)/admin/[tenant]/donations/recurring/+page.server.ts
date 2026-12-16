@@ -9,27 +9,28 @@ import { tierDirectory } from '#lib/server/access/tiers.js';
 import { loaded } from '#lib/server/admin/admin-actions.js';
 import { refuse } from '#lib/server/http/refuse.js';
 import { runtime } from '#lib/server/runtime.js';
+import { filterQuery, recurringFilters } from '../filters.js';
 import type { PageServerLoad } from './$types';
 
 const PAGE_SIZE = 50;
 
 export const load: PageServerLoad = async ({ parent, locals, url }) => {
-  const { locale } = await parent();
+  const { locale, timeZone, tenant } = await parent();
   const principal = locals.principal!;
   if (!can(principal, 'donations:read')) refuse(403);
-  const asked = SubscriptionStatus.safeParse(url.searchParams.get('status'));
-  const status = asked.success ? asked.data : '';
-  const askedKind = SubscriptionKind.safeParse(url.searchParams.get('kind'));
-  const kind = askedKind.success ? askedKind.data : '';
+  const filters = recurringFilters(url.searchParams);
+  const { status, kind, attention } = filters;
   const offset = Math.min(Math.max(Number(url.searchParams.get('from')) || 0, 0), 100_000);
-  const page = await loaded(
-    runtime().invoker.run(useCases.listSubscriptions, principal, {
-      limit: PAGE_SIZE,
-      offset,
-      ...(status ? { status } : {}),
-      ...(kind ? { kind } : {}),
-    })
-  );
+  const [page, summary] = await Promise.all([
+    loaded(
+      runtime().invoker.run(useCases.listSubscriptions, principal, {
+        limit: PAGE_SIZE,
+        offset,
+        ...filters,
+      })
+    ),
+    loaded(runtime().invoker.run(useCases.getDonationSummary, principal, { timeZone })),
+  ]);
   const emails = new Map(page.supporters.map((s) => [s.id, s.email]));
   // The tier a membership buys, by name; a member of the team without `content:read` sees none.
   const tiers = new Map(
@@ -38,7 +39,7 @@ export const load: PageServerLoad = async ({ parent, locals, url }) => {
       : []
   );
   const href = (from: number) =>
-    `?${new URLSearchParams({ ...(status ? { status } : {}), ...(kind ? { kind } : {}), ...(from ? { from: String(from) } : {}) })}`;
+    `?${filterQuery({ ...filters, from: from ? String(from) : undefined })}`;
   return {
     subscriptions: page.subscriptions.map((s) => ({
       id: s.id,
@@ -53,11 +54,17 @@ export const load: PageServerLoad = async ({ parent, locals, url }) => {
       email: s.supporterId ? (emails.get(s.supporterId) ?? null) : null,
       tier: s.tierId ? (tiers.get(s.tierId) ?? null) : null,
     })),
-    status,
-    kind,
+    status: status ?? '',
+    kind: kind ?? '',
+    attention: attention ?? '',
+    summary,
+    exportUrl: can(principal, 'supporters:export')
+      ? `/admin/${tenant.slug}/donations/export?${filterQuery({ scope: 'recurring', ...filters })}`
+      : null,
+    failedCount: page.failedCount,
     filters: SubscriptionStatus.options,
     kinds: SubscriptionKind.options,
-    filtered: Boolean(status || kind),
+    filtered: Boolean(status || kind || attention),
     linkSupporters: can(principal, 'supporters:read'),
     paging: {
       ...(offset ? { previous: href(Math.max(offset - PAGE_SIZE, 0)) } : {}),

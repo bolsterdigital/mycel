@@ -13,10 +13,12 @@ export * from './campaigns/compose.js';
 export * from './campaigns/card.js';
 export * from './money/model.js';
 export * from './money/ports.js';
+export { dispatchRefund } from './money/refunds.js';
+export { OPEN_REFUND_STATUSES, RefundAttempt, type RefundRefusal } from './money/refund-model.js';
 export * from './money/service.js';
 export * from './money/subscription-model.js';
 export * from './money/subscriptions.js';
-export * from './money/summary.js';
+export * from './money/reporting/summary.js';
 export * from './money/webhook.js';
 export * from './money/self-service-model.js';
 export * from './money/self-service.js';
@@ -80,18 +82,31 @@ export * from './content/entities.js';
 export * from './content/public.js';
 export * from './content/published/list.js';
 export * from './content/published/overview.js';
+export * from './content/vacancy/filters.js';
 export * from './content/published/event.js';
+export { publishedVacancy } from './content/published/vacancy.js';
 export * from './content/published/dossier.js';
 export * from './content/published/feed.js';
 export * from './content/published/share-card.js';
 export * from './content/blocks/overview.js';
 export { socialConversationLinks } from './content/blocks/social-conversation.js';
+export {
+  CHART_SHAPES,
+  CHART_SLOTS,
+  CHART_TYPES,
+  chartSpec,
+  defaultSlot,
+  seriesOf,
+  type ChartTableProps,
+  type ChartType,
+} from './content/blocks/chart.js';
 export * from './content/published/search.js';
 export * from './content/published/search-facets.js';
 export * from './content/patterns.js';
 export * from './theme/model.js';
 export * from './theme/fonts.js';
 export * from './theme/contrast.js';
+export * from './theme/chart-palette.js';
 export * from './theme/ports.js';
 export * from './theme/presets.js';
 export * from './theme/service.js';
@@ -108,6 +123,7 @@ export * from './theme/site-fonts.js';
 export * from './util/page-size.js';
 export { exampleId, isUuid } from './util/ids.js';
 export * from './forms/model.js';
+export * from './forms/confirmation/placement.js';
 export * from './forms/ports.js';
 export * from './forms/events.js';
 export * from './forms/spam.js';
@@ -142,6 +158,8 @@ export * from './mailing/unsubscribe.js';
 export * from './mailing/edition.js';
 export * from './mailing/edition-delivery.js';
 export * from './mailing/automation.js';
+export * from './mailing/follow.js';
+export * from './content/publication/first-published.js';
 export * from './operators/model.js';
 export * from './operators/ports.js';
 export * from './operators/service.js';
@@ -219,6 +237,7 @@ export type { FieldPredicate } from './forms/fields.js';
 export {
   predicateMatches,
   fieldPattern,
+  URL_MAX_LENGTH,
   CUSTOM_AMOUNT_CHOICE,
   customAmountName,
 } from './forms/fields.js';

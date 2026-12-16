@@ -35,6 +35,7 @@ import { memoryErasures } from './erasures/repository.js';
 import { memoryPersonErasures } from './erasures/people.js';
 import { memoryCampaigns } from './campaigns.js';
 import { memoryPayments } from './money/payments.js';
+import { memoryRefunds } from './money/refunds.js';
 import { memorySubscriptions } from './money/subscriptions.js';
 import type { PaymentProvider } from '../../money/ports.js';
 import {
@@ -47,7 +48,12 @@ import {
 } from './fakes.js';
 import { memoryFormMail, memoryForms, memoryRateLimits, memorySubmissions } from './forms.js';
 import { MemoryJobRecovery, MemoryScheduler } from './operations/jobs.js';
-import { memoryMailAutomations, memoryMailEditions, memoryMailSends } from './mailing.js';
+import {
+  memoryMailAutomations,
+  memoryMailEditions,
+  memoryMailFollows,
+  memoryMailSends,
+} from './mailing.js';
 import type { EmailRenderer } from '../../mailing/ports.js';
 import { memoryVideos } from './media/video.js';
 import type { VideoProvider } from '../../media/ports.js';
@@ -134,6 +140,7 @@ export class MemoryUnitOfWork implements UnitOfWork {
     const { store, clock, ids } = this;
     const tenantId = principal.tenantId;
     const s = store.for(tenantId);
+    const paymentLock = tenantLock(store.paymentLocks, tenantId);
     const bulkLock = tenantLock(store.bulkLocks, tenantId);
     const memberLock = tenantLock(store.memberLocks, tenantId);
     const mediaLock = tenantLock(store.mediaLocks, tenantId);
@@ -157,7 +164,8 @@ export class MemoryUnitOfWork implements UnitOfWork {
         },
         content: memoryContent(s),
         campaigns: memoryCampaigns(s),
-        payments: memoryPayments(s),
+        payments: memoryPayments(s, paymentLock.lock),
+        refunds: memoryRefunds(s),
         subscriptions: memorySubscriptions(s),
         paymentProvider: this.paymentProvider,
         bulkPlans: memoryBulkPlans(s, bulkLock.lock),
@@ -203,7 +211,7 @@ export class MemoryUnitOfWork implements UnitOfWork {
         },
         formMail: memoryFormMail(s),
         formFeeds: memoryFormFeeds(s),
-        forms: memoryForms(s),
+        forms: memoryForms(s, clock),
         submissions: memorySubmissions(s),
         rateLimits: memoryRateLimits(s, clock),
         supporters: memorySupporters(s, ids),
@@ -211,6 +219,7 @@ export class MemoryUnitOfWork implements UnitOfWork {
         mailSends: memoryMailSends(s),
         mailEditions: memoryMailEditions(s),
         mailAutomations: memoryMailAutomations(s),
+        mailFollows: memoryMailFollows(s),
         signinLinks: memorySigninLinks(s),
         readerSessions: memoryReaderSessions(s),
         operators: memoryOperators(store.operators),
@@ -236,6 +245,7 @@ export class MemoryUnitOfWork implements UnitOfWork {
         exports: memoryExports(s.exports),
       });
     } finally {
+      paymentLock.release();
       bulkLock.release();
       memberLock.release();
       mediaLock.release();

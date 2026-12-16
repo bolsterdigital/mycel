@@ -21,6 +21,7 @@ import { expectNoAxeViolations } from './lib/axe';
 import { tenantId, withInvoker, asOwner } from './lib/invoker';
 import { NARROW, TEXT_SIZES, focusObscuredProblems, layoutGate, setTextSize } from './lib/layout';
 import { forwarded, login } from './lib/login';
+import { exerciseAdminIcons } from './lib/navigation/admin-icons';
 import { exerciseSupporterGrants } from './lib/access/grants';
 import { exerciseSupporterExport } from './lib/supporters/export';
 import { exerciseCampaignParticipants } from './lib/campaigns/participants';
@@ -33,8 +34,14 @@ import {
 import { exerciseLanguagePanel } from './lib/site-navigation/chrome/language-panel';
 import { exerciseSticky, seedSticky } from './lib/site-navigation/chrome/sticky';
 import { exerciseConversationCounts } from './lib/published/conversation-counts';
-import { exerciseOverviewCards } from './lib/blocks/overview-cards';
+import {
+  exerciseEditorialOpening,
+  exerciseEditorialPicker,
+  exerciseEditorialRevalidation,
+  exerciseOverviewCards,
+} from './lib/blocks/overview-cards';
 import { exerciseCardStyles } from './lib/blocks/overview-card-styles';
+import { CHART_EXAMPLES, exerciseChartColours, exerciseChartExample } from './lib/blocks/chart';
 import {
   exerciseBylinePair,
   exerciseCardsPair,
@@ -46,6 +53,7 @@ import { testTenant } from '@mycel/db/testing';
 import { callApi, longArticle, requireApi } from './lib/api';
 import { ask, armRenderer, rendererStack } from './lib/evidence/renderer';
 import { block, editorReady, reloadsEditor } from './lib/editor';
+import { exerciseAdminHeader } from './lib/navigation/admin-header';
 
 // The generic gate over routes.ts: every route at 320 CSS px in default and 200% text passes
 // lib/layout.ts, and axe in the a11y project. One login per locale and text size walks every
@@ -124,7 +132,7 @@ test.describe('ui-gate', () => {
           .where('email', '=', email)
           .execute()
       );
-      const save = page.getByRole('main').locator('button[type=submit]');
+      const save = page.locator('main form[action="?/save"] button[type=submit]');
       await login(page, `${base}/new?locale=${language}`, email, { 'accept-language': locale });
       await expect(page.locator('html')).toHaveAttribute('lang', language);
       await page.locator('#section-title').fill(title);
@@ -256,6 +264,12 @@ test.describe('admin-ui', () => {
   test('renders every component once', async ({ page }) => {
     await open(page);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Interface components');
+    const rowAction = page.locator('a[href="#ui-navigation-row"]');
+    await expect(rowAction).toHaveCSS('text-decoration-line', 'none');
+    await rowAction.focus();
+    await expect(rowAction).toHaveCSS('outline-style', 'solid');
+    await expect(rowAction.locator('svg use')).toHaveAttribute('href', '#icon-chevron-right');
+
     await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toBeVisible();
     await expect(page.locator('.ui-notice')).toHaveCount(4);
     await expect(page.getByRole('alert')).toContainText('could not be uploaded');
@@ -772,6 +786,12 @@ test.describe('overview-cards', () => {
   test.use({ locale: 'nl-NL', extraHTTPHeaders: forwarded() });
   test('one link, a title that fits, and the inversion on hover and focus', async ({ page }) =>
     exerciseOverviewCards(page));
+  test('editorial opening fits and links all four stories in reading order', async ({ page }) =>
+    exerciseEditorialOpening(page));
+  test('editorial opening revalidates after publishing only the article', async ({ page }) =>
+    exerciseEditorialRevalidation(page));
+  test('editorial opening asks which existing pin to keep', async ({ page }) =>
+    exerciseEditorialPicker(page));
   test('every card style of a theme paints its pair, in both palettes', async ({ page }) =>
     exerciseCardStyles(page, `${test.info().project.name}-${Date.now().toString(36)}`));
   test('a card flies to its page and back (MY-269 PR 2)', async ({ page }) => {
@@ -831,6 +851,14 @@ test.describe('blocks-registry', () => {
         else expect(rendered, `${name} rendered nothing`).toBeGreaterThan(0);
         await expectNoAxeViolations(page);
       });
+
+  // The chart block (MY-324): every example whole at 320 px, both text sizes, both palettes.
+  for (const name of CHART_EXAMPLES)
+    for (const locale of ['nl', 'en'] as const)
+      test(`${name} (${locale}) is whole at 320 px and 200% text, light and dark`, ({ page }) =>
+        exerciseChartExample(page, name, locale));
+  test('a chart follows the theme colours; a hostile choice is refused per pair', ({ page }) =>
+    exerciseChartColours(page, `${test.info().project.name}-${Date.now().toString(36)}`));
 
   for (const locale of ['nl', 'en'] as const)
     test(`intermediate CTA keeps both actions reachable at 320 px and 200% (${locale})`, async ({
@@ -1450,6 +1478,7 @@ test.describe('admin-shell', () => {
           'Pages',
           'Articles',
           'Events',
+          'Vacancies',
           'Dossiers',
           'Zones',
           'Campaigns',
@@ -1551,8 +1580,12 @@ test.describe('admin-shell', () => {
     expect(overview?.status()).toBe(200);
     await expect(page.getByRole('main').getByRole('link')).toHaveText(['Probe', 'Forms']);
     await page.getByRole('main').getByRole('link', { name: 'Forms', exact: true }).click();
-    await page.locator('main a[href*="/forms/"]').first().click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Forms' })).toBeVisible();
+    const formLink = page.locator('#form-inventory tbody a').first();
+    const formName = (await formLink.innerText()).trim();
+    await formLink.click();
+    await expect(
+      page.getByRole('heading', { level: 1, name: formName, exact: true })
+    ).toBeVisible();
     const refused = await page.goto('/admin/probe/leden');
     expect(refused?.status()).toBe(403);
   });
@@ -1696,6 +1729,10 @@ test.describe('admin-shell', () => {
             .execute()
         );
       });
+      test(`compact admin header (${locale})`, ({ page }) =>
+        exerciseAdminHeader(page, locale, layoutEmail));
+      test(`distinct admin navigation icons (${locale})`, ({ page }) =>
+        exerciseAdminIcons(page, locale, layoutEmail));
       test(`sidebar follows its longest label and reflows in ${locale}`, async ({ page }) => {
         await login(page, '/admin/probe/content?type=page', layoutEmail, {
           'accept-language': locale,
@@ -1712,12 +1749,16 @@ test.describe('admin-shell', () => {
                 '.ui-navgroup a, .ui-navgroup summary, .admin-account > summary, .admin-account-actions > a, .admin-account-actions button, .admin-collapse'
               ),
             ].filter((link) => link.getClientRects().length);
-            // Lines of text per link: the distinct tops of its visible text (icons left out).
+            // Lines of text per link: the distinct tops of its label text (icons and initials left out).
             const lines = links.map((link) => {
               const walker = document.createTreeWalker(link, NodeFilter.SHOW_TEXT);
               const tops = new Set<number>();
               for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-                if (!node.textContent!.trim()) continue;
+                if (
+                  !node.textContent!.trim() ||
+                  node.parentElement?.closest('[aria-hidden="true"]')
+                )
+                  continue;
                 const range = document.createRange();
                 range.selectNodeContents(node);
                 for (const rect of range.getClientRects())
@@ -1728,7 +1769,9 @@ test.describe('admin-shell', () => {
             const longest = Math.max(
               ...links.map((link) => {
                 const range = document.createRange();
-                range.selectNodeContents(link.querySelector('span') ?? link);
+                range.selectNodeContents(
+                  link.querySelector('span:not([aria-hidden="true"])') ?? link
+                );
                 return range.getBoundingClientRect().width;
               })
             );
@@ -1959,6 +2002,11 @@ test.describe('supporters', () => {
         await page.getByRole('main').getByRole('link', { name: 'Supporters', exact: true }).click();
         await expect(page.getByRole('heading', { level: 1, name: 'Supporters' })).toBeVisible();
         const rows = page.locator('#supporters tbody tr');
+        // An imported list is selectable while a member is in view. New signups can push
+        // both dated fixtures past the first 50 rows. Clear the prefix before testing the list alone.
+        await page.getByLabel(words.find, { exact: true }).fill('zus-');
+        await page.getByRole('button', { name: words.filter, exact: true }).click();
+        await page.getByLabel(words.find, { exact: true }).clear();
         await page.getByLabel(words.list, { exact: true }).selectOption('gate-list');
         await page.getByRole('button', { name: words.filter, exact: true }).click();
         await expect(rows.locator('th')).toHaveText([

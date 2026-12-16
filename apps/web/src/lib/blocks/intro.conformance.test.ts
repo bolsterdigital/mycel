@@ -151,7 +151,7 @@ async function page(
   theme: keyof typeof THEMES,
   heroAlt: Partial<Record<string, string>> | undefined = undefined,
   head: {
-    header?: 'standard' | 'cover' | 'split';
+    header?: Parameters<typeof resolveIntro>[1]['header'];
     action?: Parameters<typeof resolveIntro>[1]['action'];
     view?: Parameters<typeof resolveIntro>[1]['view'];
     hero?: boolean;
@@ -587,4 +587,27 @@ describe('an article’s corrections (ADR 012 rule 1)', () => {
     expect(renderCorrections(undefined, 'nl')).toBeNull();
     expect(await page('nl', 'default')).not.toContain('page-corrections');
   });
+});
+
+it('renders a text-only wide article with one section label and no empty series row', async () => {
+  for (const locale of ['nl', 'en'] as const) {
+    const html = await page(locale, 'default', undefined, {
+      header: 'wide',
+      hero: false,
+      meta: true,
+      view: {
+        header: 'wide',
+        portraits: false,
+        initial: false,
+        minutes: null,
+        ...(locale === 'nl' ? { series: 'Te voet' } : {}),
+      },
+    });
+    expect(html.match(/<h1/g)).toHaveLength(1);
+    expect(html.match(/Wonen/g)).toHaveLength(1);
+    expect(html.indexOf('wide-article-section')).toBeLessThan(html.indexOf('<h1'));
+    expect(html.includes('wide-article-series')).toBe(locale === 'nl');
+    expect(html).not.toContain('wide-article-image');
+    expect(html).toContain('class="lead"');
+  }
 });

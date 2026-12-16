@@ -84,6 +84,7 @@ export const TABLES = {
   subscriptions: 'export',
   charge_attempts: 'export',
   payments: 'export',
+  refund_attempts: 'export',
   ledger_entries: 'export',
   person_groups: 'export',
   person_group_members: 'export',
@@ -137,6 +138,10 @@ export const TABLES = {
   // The launch checklist's state is site configuration (0085) and travels with the site.
   launch_steps: 'export',
   mail_automation_runs: 'operational',
+  // Who hears of new articles in a section, and which articles were announced (0097): site
+  // configuration and the history that keeps an import from announcing an article a second time.
+  mail_follows: 'export',
+  mail_follow_announcements: 'export',
   // A pending sign-in link and a reader session (0069) belong to this installation's hostname
   // and signing secret: an import starts without them and readers sign in again.
   reader_signin_links: 'operational',
@@ -203,10 +208,13 @@ export const EXPORT_ORDER: readonly ExportTable[] = [
   'subscriptions',
   'charge_attempts',
   'payments',
+  'refund_attempts',
   'ledger_entries',
   'mail_editions',
   'mail_automations',
   'mail_automation_steps',
+  'mail_follows',
+  'mail_follow_announcements',
   'launch_steps',
   'tenant_memberships',
   'audit_log',

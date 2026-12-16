@@ -1,25 +1,29 @@
-<!-- One monthly or yearly gift (MY-254 PR 2): the facts (amount per interval, status, giver, paid
-     through, next charge, failed charges), then "Stop" in a native dialog with a plain form post,
-     then its payments and its ledger, newest first, in the admin's zone. Works without
-     JavaScript; sections of stacked tables, so nothing scrolls sideways at 320 CSS px; a status is
-     said in words, not by colour alone. -->
+<!-- Facts, confirmed operator actions, payments and an attributed ledger. The native
+     dialogs and form posts keep every action available without JavaScript. -->
 <script lang="ts">
   import {
     Actions,
     Badge,
     Button,
     Dialog,
+    Field,
     MetaList,
     Notice,
     PageHeader,
     Section,
     Table,
   } from '#lib/admin/ui/index.js';
-  import type { PaymentStatus } from '@mycel/core';
+  import { DEFAULT_DUNNING } from '@mycel/core';
   import { formatWhen } from '#lib/admin/format.js';
-  import { givingStatus, givingTone, perInterval } from '#lib/admin/donations/giving.js';
+  import {
+    givingStatus,
+    givingTone,
+    paymentStatus,
+    paymentTone,
+    perInterval,
+  } from '#lib/admin/donations/giving.js';
   import { formatMoney } from '#lib/money.js';
-  import { refusalCopy, ui, type UiKey } from '../../../../../../../i18n/index.js';
+  import { fill, refusalCopy, ui } from '../../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
@@ -27,6 +31,9 @@
   const base = $derived(`/admin/${data.tenant.slug}`);
   const s = $derived(data.subscription);
   const amount = $derived(perInterval(t, s.amount, s.currency, s.interval, data.locale));
+  const retryDays = $derived(
+    new Intl.ListFormat(data.locale).format(DEFAULT_DUNNING.retryAfterDays.map(String))
+  );
   const now = new Date();
   const when = (iso: string) =>
     formatWhen(iso, {
@@ -37,17 +44,6 @@
     });
   const failed = $derived(form && 'error' in form ? form : null);
   const done = $derived(form && 'done' in form && form.done ? form : null);
-  const PAYMENT = {
-    created: 'admin.donations.status.created',
-    open: 'admin.donations.status.open',
-    paid: 'admin.donations.status.paid',
-    failed: 'admin.donations.status.failed',
-    expired: 'admin.donations.status.expired',
-    refunded: 'admin.donations.status.refunded',
-    charged_back: 'admin.donations.status.charged_back',
-  } as const satisfies Record<PaymentStatus, UiKey>;
-  const paymentTone = (p: PaymentStatus) =>
-    p === 'paid' ? 'success' : p === 'open' || p === 'created' ? 'neutral' : 'warning';
 </script>
 
 <svelte:head
@@ -109,22 +105,58 @@
     {#if data.supporter}<p>
         <a href="{base}/supporters/{data.supporter.id}">{t('admin.giving.toSupporter')}</a>
       </p>{/if}
-    {#if data.canStop}
-      <Actions stack>
-        <Dialog
-          id="stop-giving"
-          title={t('admin.giving.stop.title')}
-          trigger={t('admin.giving.stop')}
-          locale={data.locale}
-        >
-          <form method="post" action="?/stop" class="ui-fields">
-            <p>{t('admin.giving.stop.body')}</p>
-            <Actions><Button>{t('admin.giving.stop')}</Button></Actions>
-          </form>
-        </Dialog>
-      </Actions>
+    {#if s.failedAttempts > 0}
+      <p>{fill(t('admin.giving.dunning'), { days: retryDays })}</p>
     {/if}
   </Section>
+
+  {#snippet confirm(action: 'pause' | 'resume' | 'amount' | 'retry' | 'link' | 'stop')}
+    <Dialog
+      id="{action}-giving"
+      title={t(`admin.giving.${action}.title`)}
+      trigger={t(`admin.giving.${action}`)}
+      locale={data.locale}
+    >
+      <form method="post" action="?/{action}" class="ui-fields">
+        {#if action === 'amount'}
+          <Field
+            id="giving-amount"
+            label={t('admin.donations.amount')}
+            locale={data.locale}
+            name="amount"
+            inputmode="decimal"
+            required
+            unit={s.currency}
+            value={new Intl.NumberFormat(data.locale, { useGrouping: false }).format(
+              s.amount / 100
+            )}
+          />
+        {/if}
+        <p>
+          {t(
+            action === 'stop' && s.kind === 'membership' && s.status === 'active'
+              ? 'admin.giving.stop.memberBody'
+              : `admin.giving.${action}.body`
+          )}
+        </p>
+        <Actions><Button>{t(`admin.giving.${action}`)}</Button></Actions>
+      </form>
+    </Dialog>
+  {/snippet}
+
+  {#if data.canStop || data.canChange || data.canSendLink}
+    <Section id="giving-actions" title={t('admin.giving.actions')} locale={data.locale}>
+      <Actions stack>
+        {#if data.canChange}
+          {@render confirm(s.status === 'paused' ? 'resume' : 'pause')}
+          {@render confirm('amount')}
+        {/if}
+        {#if data.canRetry}{@render confirm('retry')}{/if}
+        {#if data.canSendLink}{@render confirm('link')}{/if}
+        {#if data.canStop}{@render confirm('stop')}{/if}
+      </Actions>
+    </Section>
+  {/if}
 
   <Section id="giving-payments" title={t('admin.giving.payments')} locale={data.locale}>
     <Table
@@ -151,10 +183,11 @@
               >{t(p.sequence === 'first' ? 'admin.giving.first' : 'admin.giving.charge')}</td
             >
             <td data-label={t('admin.donations.amount')}
-              >{formatMoney(p.amount, p.currency, data.locale)}</td
+              ><a href="{base}/donations/{p.id}">{formatMoney(p.amount, p.currency, data.locale)}</a
+              ></td
             >
             <td data-label={t('admin.donations.status')}
-              ><Badge tone={paymentTone(p.status)}>{t(PAYMENT[p.status])}</Badge></td
+              ><Badge tone={paymentTone(p.status)}>{paymentStatus(t, p.status)}</Badge></td
             ></tr
           >
         {/each}{/snippet}
@@ -182,7 +215,9 @@
               ><time datetime={at.iso} title={at.full}>{at.text}</time></th
             >
             <td data-label={t('admin.giving.step')}>{t(`admin.giving.step.${e.step}`)}</td>
-            <td data-label={t('admin.giving.cause')}>{t(`admin.giving.cause.${e.cause}`)}</td></tr
+            <td data-label={t('admin.giving.cause')}
+              >{e.who ?? t(`admin.giving.cause.${e.cause}`)}</td
+            ></tr
           >
         {/each}{/snippet}
     </Table>

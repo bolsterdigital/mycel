@@ -107,6 +107,34 @@ describe('render-email', () => {
     expect(text).toContain('gone and relative (https://vogelwijk.example.org/agenda)');
   });
 
+  it('escapes every text of a chart and keeps its table a data table', () => {
+    const hostile = '<img src=x onerror=alert(1)>&"\'';
+    const { html, text } = renderEmail({
+      ...fixture.header.nl,
+      blocks: [
+        {
+          type: 'chart',
+          title: hostile,
+          table: {
+            columns: [hostile, 'Aantal'],
+            rows: [[hostile, '1.284']],
+            numeric: [false, true],
+          },
+          note: hostile,
+          source: hostile,
+          link: { label: hostile, href: `${fixture.header.nl.webUrl}#block-a"b` },
+        },
+      ],
+    });
+    expect(html).not.toContain('<img src=x');
+    expect(html.match(/&lt;img src=x onerror=alert\(1\)&gt;&amp;&quot;&#39;/g)).toHaveLength(6);
+    expect(html).toContain('#block-a&quot;b"');
+    expect(html).toContain('<th scope="col"');
+    expect(html).toContain('<th scope="row"');
+    expect(html).not.toMatch(/<table role="presentation"[^>]*border-collapse/);
+    expect(text).toContain(`${hostile}   1.284`);
+  });
+
   it('gives a passage in another language its own lang and dir, and the text only its words', () => {
     const email = {
       ...fixture.header.nl,

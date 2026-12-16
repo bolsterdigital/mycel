@@ -27,6 +27,7 @@
   import RichText from './RichText.svelte';
   import ManagedVideo from './ManagedVideo.svelte';
   import SocialConversation from './SocialConversation.svelte';
+  import Chart from './Chart.svelte';
   import VideoEmbed from './VideoEmbed.svelte';
   import { anchorIds } from './anchor.js';
 
@@ -38,6 +39,7 @@
     eagerFirstImage = true,
     campaignNotes = null,
     depth = 1,
+    readingSupport = false,
   }: {
     model: RenderModel;
     formState?: FormState | null;
@@ -48,6 +50,8 @@
       form: Record<string, string>;
     } | null;
     selectable?: boolean;
+    /** Public article body: the remainder can be tucked away behind an editorial CTA. */
+    readingSupport?: boolean;
     /** False when the page shows a hero image above the blocks, which is then the eager one. */
     eagerFirstImage?: boolean;
     /**
@@ -99,7 +103,7 @@
   {:else if block.type === 'hero'}
     <Hero anchor={anchors.get(block.id)} {depth} {block} {model} />
   {:else if block.type === 'cta'}
-    <Cta anchor={anchors.get(block.id)} {depth} {block} {model} />
+    <Cta anchor={anchors.get(block.id)} {depth} {block} {model} {readingSupport} />
   {:else if block.type === 'people-grid'}
     <PeopleGrid
       anchor={anchors.get(block.id)}
@@ -134,6 +138,8 @@
     <Quote anchor={anchors.get(block.id)} {block} />
   {:else if block.type === 'video'}
     <ManagedVideo {block} {model} anchor={anchors.get(block.id)} eager={block.id === firstImage} />
+  {:else if block.type === 'chart'}
+    <Chart anchor={anchors.get(block.id)} {block} />
   {:else if block.type === 'social-conversation'}
     <SocialConversation anchor={anchors.get(block.id)} {block} {model} {depth} />
   {:else if block.type === 'video-embed'}
@@ -184,7 +190,7 @@
   {/if}
 {/snippet}
 
-{#each model.blocks as block (block.id)}
+{#each model.blocks as block, index (block.id)}
   {#if block.id === model.lifted}
     <!-- The document header renders this recording (`recording.ts`). -->
   {:else if selectable}
@@ -195,6 +201,18 @@
       {@render rendered(block)}
     </div>
   {:else}
+    {@const next = model.blocks[index + 1]}
+    {#if readingSupport && block.type === 'cta' && block.continueReading && next?.type === 'rich-text'}
+      <RichText
+        doc={{ type: 'doc', content: next.doc.content.slice(0, 3) }}
+        {model}
+        {depth}
+        idPrefix={`reading-preview:${next.id}`}
+        class="block reading-preview"
+        inert
+      />
+    {/if}
     {@render rendered(block)}
   {/if}
 {/each}
+{#if readingSupport}<div class="reading-end"></div>{/if}

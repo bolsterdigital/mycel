@@ -38,8 +38,10 @@ export async function mailchimpFlow(page: Page, request: APIRequestContext, loca
       i.run(useCases.inviteMember, principal, { email: operator, capabilities: ['tenant:admin'] })
     );
     await login(page, `/admin/${slug}/forms`, operator, { 'accept-language': locale });
-    await page.locator('form[action="?/create"] select').selectOption('signup');
-    await page.locator('form[action="?/create"] button').click();
+    const creation = page.locator('form[action="?/create"]');
+    await creation.locator('[name="name"]').fill('Mailchimp signup');
+    await creation.locator('select').selectOption('signup');
+    await creation.locator('button').click();
     await expect(page).toHaveURL(/\/forms\/[a-f0-9-]+$/);
     const formId = page.url().split('/').pop()!;
     await page.goto(`/admin/${slug}/connections`);

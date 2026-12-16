@@ -16,5 +16,5 @@
   >
 </svelte:head>
 
-<Header locale={data.locale} email={data.email} />
+<Header locale={data.locale} email={data.email} name={data.name} hasPicture={data.hasPicture} />
 <Profile locale={data.locale} {data} {form} />

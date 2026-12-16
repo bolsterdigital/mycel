@@ -1,0 +1,15 @@
+{
+  // The package's tests, checked under the package's own options (see tsconfig.json): the root
+  // tsconfig.tests.json leaves them out because it applies exactOptionalPropertyTypes, which the
+  // datavis copy does not follow. `npm run typecheck` runs this after tsconfig.tests.json.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "composite": false,
+    "declaration": false,
+    "sourceMap": false,
+    "noEmit": true
+  },
+  "include": ["src"],
+  "exclude": []
+}

@@ -10,6 +10,7 @@
 // Rejected: a join on `latest_revision_id` (a later draft would decide) and parsing every
 // document with core's schema (a whole document per row for three fields).
 
+import { vacancyHoursBand } from '@mycel/core';
 import { sql, type Kysely } from 'kysely';
 import type { ContentRepository, ContentType, PublishedEntry } from '@mycel/core';
 import type { Database } from '../infra/schema.js';
@@ -26,6 +27,7 @@ interface Row {
   revision_id: string;
   published_at: Date | string;
   updated_at: Date | string;
+  closes_on: string | null;
   noindex: boolean;
   canonical: string | null;
   section_id: string | null;
@@ -49,6 +51,7 @@ export function listPublished(trx: Kysely<Database>): ContentRepository['listPub
                    order by array_position(i.locales, p.locale)) as locales,
              r.id as revision_id, l.published_at, r.created_at as updated_at,
              coalesce((r.document->'seo'->>'noindex')::boolean, false) as noindex,
+             r.document->'vacancy'->>'closesOn' as closes_on,
              r.document->'seo'->>'canonical' as canonical,
              case when i.type = 'article' then r.document->>'sectionId' end as section_id,
              coalesce(r.document->'access'->>'level', 'public') as access
@@ -72,6 +75,7 @@ export function listPublished(trx: Kysely<Database>): ContentRepository['listPub
       revisionId: r.revision_id,
       publishedAt: new Date(r.published_at),
       updatedAt: new Date(r.updated_at),
+      closesOn: r.closes_on ?? undefined,
       noindex: r.noindex,
       canonical: r.canonical,
       sectionId: r.section_id,
@@ -87,6 +91,7 @@ interface CardRow {
   revision_id: string;
   first_published_at: Date | string;
   document: unknown;
+  total?: string | number;
 }
 
 /**
@@ -113,6 +118,9 @@ export function publishedCards(trx: Kysely<Database>): ContentRepository['publis
       exclude,
       order,
       events,
+      vacancies,
+      count,
+      beside,
       restricted,
     },
     offset,
@@ -121,10 +129,35 @@ export function publishedCards(trx: Kysely<Database>): ContentRepository['publis
     if (ids && ids.length === 0) return [];
     const start = sql`(r.document->'event'->>'startsAt') collate "C"`;
     const end = sql`coalesce(r.document->'event'->>'endsAt', r.document->'event'->>'startsAt') collate "C"`;
-    const at = events ? start : sql`date_trunc('milliseconds', l.first_published_at)`;
-    const direction = (events ? events.when === 'past' : order === 'newest') ? sql`desc` : sql`asc`;
+    const deadline = sql`(r.document->'vacancy'->>'closesOn') collate "C"`;
+    const selection = vacancies?.selection;
+    const vacancy = sql`r.document->'vacancy'`;
+    const minHours = sql`${vacancy}->'hours'->'min'`;
+    const maxHours = sql`${vacancy}->'hours'->'max'`;
+    const band = vacancyHoursBand(selection?.hours);
+    const closed = vacancies?.state === 'closed';
+    const at = closed
+      ? deadline
+      : events
+        ? start
+        : sql`date_trunc('milliseconds', l.first_published_at)`;
+    const direction =
+      closed || (events ? events.when === 'past' : order === 'newest') ? sql`desc` : sql`asc`;
+    // `beside`: one side of a position in the `newest` order (first publication descending, id
+    // ascending), nearest first, so `newer` is that order reversed from the position.
+    const older = beside?.side === 'older';
+    const position = beside && {
+      at: sql`date_trunc('milliseconds', ${beside.firstPublishedAt.toISOString()}::timestamptz)`,
+      id: sql`${beside.itemId}::uuid`,
+    };
+    const ordering = position
+      ? older
+        ? sql`${at} desc, l.item_id asc`
+        : sql`${at} asc, l.item_id desc`
+      : sql`${at} ${direction}, l.item_id asc`;
     const { rows } = await sql<CardRow>`
       select l.item_id, i.type, i.slug, r.id as revision_id, l.first_published_at, r.document
+        ${count ? sql`, count(*) over () as total` : sql``}
       from content_item_locales l
       join content_items i on i.id = l.item_id and i.deleted_at is null
        and i.profile is distinct from 'zone'
@@ -140,13 +173,32 @@ export function publishedCards(trx: Kysely<Database>): ContentRepository['publis
         ${tags?.length ? sql`and i.type = 'article' and r.document->'tags' @> ${JSON.stringify(tags)}::jsonb` : sql``}
         ${ids ? sql`and l.item_id = any(${[...ids]}::uuid[])` : sql``}
         ${exclude?.length ? sql`and l.item_id <> all(${[...exclude]}::uuid[])` : sql``}
+        ${selection?.sector ? sql`and ${vacancy}->'sectors' @> ${JSON.stringify([selection.sector])}::jsonb` : sql``}
+        ${selection?.region ? sql`and ${vacancy}->>'region' = ${selection.region}` : sql``}
+        ${selection?.contract ? sql`and ${vacancy}->>'contract' = ${selection.contract}` : sql``}
+        ${selection?.education ? sql`and ${vacancy}->>'education' = ${selection.education}` : sql``}
+        ${
+          band
+            ? sql`and coalesce(${minHours}, ${maxHours}) <= to_jsonb(${band[1]}::int)
+                      and coalesce(${maxHours}, ${minHours}) >= to_jsonb(${band[0]}::int)`
+            : sql``
+        }
+        ${vacancies?.organisationId ? sql`and r.document->'vacancy'->>'organisationId' = ${vacancies.organisationId}` : sql``}
+        ${vacancies ? (closed ? sql`and ${deadline} < ${vacancies.today}` : sql`and (${deadline} is null or ${deadline} >= ${vacancies.today})`) : sql``}
         ${
           events
             ? sql`and i.type = 'page' and i.profile = 'event' and ${start} is not null
                 and ${end} ${events.when === 'upcoming' ? sql`>=` : sql`<`} ${events.now} collate "C"`
             : sql``
         }
-      order by ${at} ${direction}, l.item_id asc
+        ${
+          position
+            ? older
+              ? sql`and (${at} < ${position.at} or (${at} = ${position.at} and l.item_id > ${position.id}))`
+              : sql`and (${at} > ${position.at} or (${at} = ${position.at} and l.item_id < ${position.id}))`
+            : sql``
+        }
+      order by ${ordering}
       offset ${offset}
       limit ${limit}
     `.execute(trx);
@@ -161,6 +213,7 @@ export function publishedCards(trx: Kysely<Database>): ContentRepository['publis
           revisionId: r.revision_id,
           firstPublishedAt: new Date(r.first_published_at),
           document,
+          ...(r.total !== undefined ? { total: Number(r.total) } : {}),
         },
       ];
     });

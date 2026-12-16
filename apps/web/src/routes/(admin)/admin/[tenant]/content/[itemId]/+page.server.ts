@@ -21,7 +21,7 @@
 // revision has it (`formDocument`). Switching locale saves first and remembers the choice; a
 // locale the document lacks shows "start the translation", empty or as a copy of another locale.
 import { editorReferences } from '#lib/server/content/editor-references.js';
-import { postedChoices, relationshipChoices } from '#lib/server/people/relationships.js';
+import { editorRelationships, postedChoices } from '#lib/server/people/relationships.js';
 import { dossiersOf } from '#lib/server/content/dossier-choices.js';
 import { tierChoices } from '#lib/server/access/tiers.js';
 import { addAuthor } from '#lib/server/people/add-author.js';
@@ -84,7 +84,7 @@ import {
   readiness,
 } from '#lib/server/content/content-admin-publication.js';
 import {
-  issueCopy as blockIssueCopy,
+  issueOf as blockIssueOf,
   headerItems,
   pickerOptions,
   imageRestOf,
@@ -172,12 +172,10 @@ export const load: PageServerLoad = async ({ parent, locals, params, url, cookie
       );
     return seen.get(id)!;
   };
-  const { authors, sections } = await relationshipChoices(
+  const { authors, sections, ...vacancyChoices } = await editorRelationships(
     principal,
     tenant.defaultLocale,
-    doc.type === 'article',
-    doc.type === 'article' ? doc.authorIds : [],
-    doc.type === 'article' ? (doc.sectionId ?? '') : ''
+    doc
   );
   const pending = pendingBlock(
     url.searchParams.get('insert'),
@@ -209,6 +207,7 @@ export const load: PageServerLoad = async ({ parent, locals, params, url, cookie
     ...refs.choices,
     contentType: item.type,
     contentProfile: item.profile,
+    ...vacancyChoices,
     presence: await presenceOnLoad(principal, params.tenant, item.id, revision.id, names),
     // Back to the list as it was left: its search, status, order and page, at this item's row.
     listPath: recalledListPath(cookies, params.tenant, item.type, item.id, item.profile),
@@ -476,7 +475,7 @@ async function commit(
       return {
         failure: await refused(tenant, principal, itemId, values, pending, {
           error: 'admin.block.error.invalid',
-          fieldIssues: unread.map((e) => ({ name: e.name, copy: blockIssueCopy(e.message) })),
+          fieldIssues: unread.map((e) => ({ name: e.name, ...blockIssueOf(e.message, e.values) })),
         }),
       };
     // By id, against what this post made: a prose block the writer dropped shortens the list, so
@@ -574,7 +573,7 @@ async function commit(
             ...onFields.map((i) => ({ name: i.name, copy: ISSUES[i.message] ?? body.error })),
             ...onBlocks.map((i) => ({
               ...blockIssueField(i.name, values),
-              copy: blockIssueCopy(i.message),
+              ...blockIssueOf(i.message, i.params),
             })),
           ],
           status,

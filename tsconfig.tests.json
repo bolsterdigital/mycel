@@ -13,5 +13,8 @@
     "sourceMap": false,
     "noEmit": true
   },
-  "include": ["packages/*/src/**/*.test.ts"]
+  "include": ["packages/*/src/**/*.test.ts"],
+  // packages/chart checks its own tests (packages/chart/tsconfig.test.json): its datavis copy
+  // compiles without exactOptionalPropertyTypes, and a test here would pull it in with it.
+  "exclude": ["packages/chart/src/**"]
 }

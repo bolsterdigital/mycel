@@ -90,6 +90,30 @@
 </div>
 
 <style>
+  /* A wide image has no crop. Keep the saved framing available when switching back,
+     including when the editor has no script. */
+  :is(
+      :global(
+        form:has([name='articleProfile'][value='post']:checked):has(
+            [name='profile.post.header'][value='wide']:checked
+          )
+      ),
+      :global(
+        form:has([name='articleProfile'][value='longread']:checked):has(
+            [name='profile.longread.header'][value='wide']:checked
+          )
+      ),
+      :global(
+        form:has([name='articleProfile'][value='media']:checked):has(
+            [name='profile.media.header'][value='wide']:checked
+          )
+      )
+    )
+    .header-image-fields
+    :global([data-image-placement]) {
+    display: none;
+  }
+
   /* The hero and its description are one group; the shared picker stays frameless. */
   .header-image-fields :global(#heroImageId) {
     gap: 0;

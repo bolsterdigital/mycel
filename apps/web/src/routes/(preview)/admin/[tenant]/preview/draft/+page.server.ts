@@ -85,6 +85,7 @@ export const actions: Actions = {
     const site = await previewSite(tenant);
     const base = previewBase(tenant.slug);
     const source = runtimeSource({
+      siteName: tenant.name,
       invoker: rt.invoker,
       uow: rt.uow,
       reader: siteReader(site),
@@ -103,7 +104,7 @@ export const actions: Actions = {
           placeholder: await cardPlaceholder(site, base),
         }
       ),
-      introOf(principal, doc, locale, live).then(
+      introOf(principal, doc, locale, live, site).then(
         async (intro) =>
           [
             await resolveIntro(source, intro, locale),

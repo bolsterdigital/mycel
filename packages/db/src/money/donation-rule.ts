@@ -120,6 +120,13 @@ export async function observeDonation(
       until: clock.now().toISOString(),
     });
 
+  const file = await invoker.run(useCases.exportDonations, admin, {
+    status: 'paid',
+    givingKind: 'oneoff',
+    from: opened.donation.createdAt,
+  });
+  const [header, erasedRow, liveRow] = file.csv.split('\r\n');
+
   return {
     started: {
       status: known.status,
@@ -145,6 +152,14 @@ export async function observeDonation(
       amounts: p.donations.map((d) => d.amount),
       nextOffset: p.nextOffset,
     })),
+    export: {
+      header,
+      rows: file.rows,
+      truncated: file.truncated,
+      erased: erasedRow?.endsWith(`,${leaving.paymentId},,fake_${leaving.paymentId},`),
+      live: liveRow?.endsWith(`,${known.paymentId},,fake_${known.paymentId},noor-gift@example.org`),
+      otherTenant: (await invoker.run(useCases.exportDonations, other, {})).rows,
+    },
     beforeErasure,
     erased: {
       supporterId: erased.donation.supporterId,
@@ -189,6 +204,15 @@ export const expectedDonation = {
   paidOnly: [4000, 2500],
   ofSupporter: [2500],
   firstPage: { amounts: [500, 4000, 2500], nextOffset: 3 },
+  export: {
+    header:
+      'created_at,amount_minor,currency,status,kind,campaign_id,payment_id,subscription_id,provider_reference,email',
+    rows: 2,
+    truncated: false,
+    erased: true,
+    live: true,
+    otherTenant: 0,
+  },
   beforeErasure: true,
   erased: { supporterId: null, status: 'paid', amount: 4000, ledger: 3 },
   summary: {

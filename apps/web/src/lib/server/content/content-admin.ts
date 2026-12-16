@@ -204,6 +204,32 @@ export function valuesOf(doc: ContentDocument): FormValues {
     v.headerActionTarget = target ? (target.kind === 'item' ? target.itemId : 'url') : '';
     v.headerActionUrl = target?.kind === 'url' ? target.url : '';
   }
+  if (doc.type === 'page' && doc.vacancy) {
+    const vacancy = doc.vacancy;
+    for (const key of [
+      'closesOn',
+      'contract',
+      'workplace',
+      'country',
+      'organisationId',
+      'education',
+      'region',
+    ] as const)
+      v['vacancy.' + key] = vacancy[key] ?? '';
+    for (let i = 0; i < 3; i++) v['vacancy.sector' + i] = vacancy.sectors?.[i] ?? '';
+    put('vacancy.location', vacancy.location);
+    put('vacancy.salaryNote', vacancy.salaryNote);
+    const apply = vacancy.apply;
+    v['vacancy.applyUrl'] = apply && 'url' in apply ? apply.url : '';
+    v['vacancy.applyEmail'] = apply && 'email' in apply ? apply.email : '';
+    v['vacancy.period'] = vacancy.salary?.period ?? '';
+    for (const bound of ['min', 'max'] as const) {
+      const suffix = bound === 'min' ? 'Min' : 'Max';
+      const salary = vacancy.salary?.[bound];
+      v['vacancy.salary' + suffix] = salary === undefined ? '' : String(salary / 100);
+      v['vacancy.hours' + suffix] = String(vacancy.hours?.[bound] ?? '');
+    }
+  }
   if (doc.type === 'page' && doc.profile === 'event') {
     v.eventStartsAt = doc.event?.startsAt ?? '';
     v.eventEndsAt = doc.event?.endsAt ?? '';
@@ -211,6 +237,7 @@ export function valuesOf(doc: ContentDocument): FormValues {
     v.eventOnlineUrl = doc.event?.onlineUrl ?? '';
   }
   if (doc.type === 'article') {
+    put('series', doc.series);
     v.articleProfile = doc.presentation?.profile ?? '';
     for (const profile of ARTICLE_PROFILES)
       for (const key of Object.keys(ARTICLE_OPTIONS) as (keyof typeof ARTICLE_OPTIONS)[])
@@ -400,9 +427,50 @@ export function documentFrom(
       event?: unknown;
       presentation?: unknown;
     };
+    const posted = (key: string) => one(v, 'vacancy.' + key).trim() || undefined;
+    const number = (key: string, factor: number) => {
+      const value = posted(key);
+      if (value === undefined) return undefined;
+      return factor === 100 ? Math.round(Number(value) * factor) : Number(value);
+    };
+    const vacancy =
+      doc.profile === 'vacancy' && 'vacancy.closesOn' in v
+        ? {
+            sectors: [0, 1, 2].flatMap((i) => posted('sector' + i) ?? []),
+            region: posted('region'),
+            education: posted('education'),
+            country: posted('country')?.toUpperCase(),
+            closesOn: posted('closesOn'),
+            contract: posted('contract'),
+            workplace: posted('workplace'),
+            organisationId: posted('organisationId'),
+            location: optional(pick('vacancy.location', doc.vacancy?.location)),
+            salaryNote: optional(pick('vacancy.salaryNote', doc.vacancy?.salaryNote)),
+            hours:
+              posted('hoursMin') || posted('hoursMax')
+                ? { min: number('hoursMin', 1), max: number('hoursMax', 1) }
+                : undefined,
+            salary:
+              posted('period') || posted('salaryMin') || posted('salaryMax')
+                ? {
+                    period: posted('period'),
+                    min: number('salaryMin', 100),
+                    max: number('salaryMax', 100),
+                  }
+                : undefined,
+            apply:
+              posted('applyUrl') || posted('applyEmail')
+                ? {
+                    ...(posted('applyUrl') ? { url: posted('applyUrl') } : {}),
+                    ...(posted('applyEmail') ? { email: posted('applyEmail') } : {}),
+                  }
+                : undefined,
+          }
+        : doc.vacancy;
     const presentation = pagePresentationFrom(doc, v, pick);
     return {
       ...page,
+      ...(vacancy ? { vacancy } : {}),
       ...(event ? { event } : {}),
       ...(presentation ? { presentation } : {}),
     } as ContentDocumentInput;
@@ -415,8 +483,13 @@ export function documentFrom(
     shown === undefined ? locales : shown ? [shown] : []
   );
   // A form without the choice keeps it; the default is stored as absent, as on an older revision.
-  const { presentation: _presentation, ...article } = common as typeof common & {
+  const {
+    presentation: _presentation,
+    series: _series,
+    ...article
+  } = common as typeof common & {
     presentation?: { header?: 'standard' | 'cover' };
+    series?: Partial<Record<string, string>>;
   };
   const header = 'headerLayout' in v ? one(v, 'headerLayout') : doc.presentation?.header;
   const profile = 'articleProfile' in v ? one(v, 'articleProfile') : doc.presentation?.profile;
@@ -442,12 +515,16 @@ export function documentFrom(
   ) {
     presentation = header === 'cover' ? { header } : undefined;
   }
+  const series = locales.some((locale) => `series.${locale}` in v)
+    ? optional(pick('series', doc.series))
+    : optional(doc.series ?? {});
   const subject = pick('emailSubject', doc.delivery.email?.subject);
   return {
     ...article,
     delivery: deliveryFrom(doc, v, subject, common.title, shown),
     ...(presentation ? { presentation } : {}),
     type: 'article',
+    ...(series ? { series } : {}),
     authorIds: keepOrder(doc.authorIds, many(v, 'authorIds')),
     sectionId: one(v, 'sectionId') || null,
     tags: one(v, 'tags')

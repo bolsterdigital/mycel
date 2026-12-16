@@ -224,7 +224,7 @@
     border-block-end: var(--border-width) solid var(--color-border);
   }
   .admin-account-actions > p {
-    padding: var(--space-0) 0.5rem;
+    padding-inline: 0.5rem;
     overflow-wrap: anywhere;
     font-size: var(--step--1);
     color: var(--color-muted-fg);
@@ -262,6 +262,9 @@
   .admin-menu nav {
     display: grid;
     gap: var(--space-2);
+  }
+  .admin-account-actions > p:last-of-type {
+    padding-block-end: var(--space-0);
   }
   .admin-account-actions > a,
   .admin-account-actions button,
@@ -325,6 +328,35 @@
   .admin-workspace .page.admin > h1 {
     max-width: 48rem;
   }
+  /* When the sidebar sits above the page, pack controls at their natural widths in DOM
+     order. Open disclosures take an entire row so their contents cannot squeeze adjacent
+     controls. A second breakpoint would guess which labels fit in a particular language. */
+  @media (width < 60rem) {
+    .admin-sidebar {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-1);
+    }
+    .admin-sidebar-top {
+      display: contents;
+    }
+    .admin-sidebar > *,
+    .admin-sidebar-top > * {
+      max-inline-size: 100%;
+    }
+    .admin-account[open],
+    .admin-menu[open] {
+      flex-basis: 100%;
+    }
+    .admin-content-locale {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-0) var(--space-1);
+      padding-block: 0;
+    }
+  }
   @media (min-width: 60rem) {
     .admin-shell {
       display: grid;
@@ -379,6 +411,10 @@
       border-radius: var(--radius);
       padding-inline: calc((var(--rail-width) - 2 * var(--space-0) - 1.125em) / 2);
     }
+    :root[data-admin-nav='rail'] .admin-sidebar .admin-account > summary {
+      justify-content: center;
+      padding-inline: 0;
+    }
     :root[data-admin-nav='rail']
       .admin-sidebar
       :is(
@@ -388,7 +424,7 @@
         .admin-bell,
         .admin-collapse
       )
-      span:not(:has(svg)) {
+      span:not(:has(svg), .operator-avatar) {
       position: fixed;
       z-index: 5;
       width: 1px;
@@ -406,7 +442,7 @@
         .admin-bell,
         .admin-collapse
       ):is(:hover, :focus-visible)
-      span:not(:has(svg)) {
+      span:not(:has(svg), .operator-avatar) {
       width: auto;
       height: auto;
       margin-inline-start: calc(var(--rail-width) - 1.5rem);
@@ -479,6 +515,9 @@
     background: var(--color-surface);
   }
   .admin-header p {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
     margin: 0;
     overflow-wrap: anywhere;
   }
@@ -807,5 +846,12 @@
     .actions.stack a.button {
       width: 100%;
     }
+  }
+  /* A chart's table pasted from a spreadsheet (MY-324): columns line up, lines do not wrap. */
+  .ui-chart-table {
+    font-family: ui-monospace, monospace;
+    tab-size: 12;
+    white-space: pre;
+    overflow-x: auto;
   }
 }

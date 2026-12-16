@@ -858,6 +858,14 @@ export const STORAGE = {
   // A welcome series names a list and items, never a person (0082).
   mail_automations: { category: 'mail', owner: 'tenant', copies: [], retention: SITE_KEPT },
   mail_automation_steps: { category: 'mail', owner: 'tenant', copies: [], retention: SITE_KEPT },
+  // A follow names a section and a form, an announcement an article and an edition (0097).
+  mail_follows: { category: 'mail', owner: 'tenant', copies: [], retention: SITE_KEPT },
+  mail_follow_announcements: {
+    category: 'mail',
+    owner: 'tenant',
+    copies: [],
+    retention: SITE_KEPT,
+  },
   // What a person decided per launch step (0085); the note is free text an administrator writes.
   launch_steps: {
     category: 'site',

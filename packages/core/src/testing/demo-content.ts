@@ -20,6 +20,7 @@ import { articleClosingActions, pageWays } from './content/action-row.js';
 import { demoPerson, teamAndNews } from './content/people.js';
 import { campaignCardBlocks, demoCampaign } from './content/campaign.js';
 import { demoReportPdf } from './content/report-pdf.js';
+import { articleChart, articleSound, articleTimeline } from './content/research.js';
 import type { ContentItem } from '../content/model.js';
 import type { RichTextDoc } from '../content/rich-text.js';
 import type { Invoker } from '../invoke.js';
@@ -794,52 +795,6 @@ function articleWhy(): BlockIn {
   );
 }
 
-/** The transcript says what the sound in `demo-sound.ts` does: nobody speaks in it. */
-function articleSound(sound: string): BlockIn {
-  return {
-    type: 'audio',
-    version: BLOCK_DEFINITIONS.audio.version,
-    props: {
-      title: { nl: 'Zo klinkt de zoutmeter', en: 'What the salt meter sounds like' },
-      fileId: sound,
-      transcript: {
-        nl: 'Drie korte piepjes, één voor elke meting. Daarna één hogere toon: de meter is klaar en de uitslag staat op het scherm. Er wordt niet gesproken.',
-        en: 'Three short beeps, one for each measurement. Then one higher tone: the meter is done and the result is on the screen. Nobody speaks.',
-      },
-    },
-  };
-}
-
-/** How the research went, oldest first: the order a reader follows it in. */
-function articleTimeline(): BlockIn {
-  return {
-    type: 'timeline',
-    version: BLOCK_DEFINITIONS.timeline.version,
-    props: {
-      title: { nl: 'Zo verliep het onderzoek', en: 'How the research went' },
-      order: 'oldest',
-      events: [
-        {
-          date: '2026-09-07',
-          title: { nl: 'Zakken gekocht', en: 'Bags bought' },
-          body: {
-            nl: 'We kochten 48 zakken pepernoten bij supermarkten en bakkers.',
-            en: 'We bought 48 bags of pepernoten at supermarkets and bakeries.',
-          },
-        },
-        {
-          date: '2026-09-28',
-          title: { nl: 'Metingen afgerond', en: 'Measurements finished' },
-        },
-        {
-          date: '2026-10-12',
-          title: { nl: 'Merken om een reactie gevraagd', en: 'Brands asked to respond' },
-        },
-      ],
-    },
-  };
-}
-
 function articleNext(): BlockIn {
   return richText(
     doc(
@@ -1090,6 +1045,11 @@ export function demoArticle(refs: {
         ),
         heading({ nl: 'Waarom zout ertoe doet', en: 'Why salt matters' }),
         articleWhy(),
+        articleChart(),
+        bridge(
+          'Alleen de bakker blijft onder het advies, met de helft van het zout in het huismerk.',
+          'Only the baker stays under the advice, with half the salt of the store brand.'
+        ),
         image2!,
         bridge(
           'Dat geldt niet voor iedereen in dezelfde mate. Hoe jonger het kind, hoe minder zout er op een dag bij past.',

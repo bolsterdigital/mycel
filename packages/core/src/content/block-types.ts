@@ -9,7 +9,9 @@
 // Larger entries have a file of their own. Rejected: localised fields derived from the Zod schema
 // (unions and effects make that guesswork) and one hand-kept list of types per consumer.
 
+import { chartDefinition } from './blocks/chart.js';
 import { ctaExamples } from './blocks/cta-examples.js';
+import { CTA_VARIANTS, CTA_WIDTHS, CtaV3Props } from './blocks/cta-schema.js';
 import { videoEmbedDefinition } from './blocks/video-embed.js';
 import { z } from 'zod';
 import { peopleGridDefinition } from './people/grid-block.js';
@@ -18,9 +20,13 @@ import { localized } from '../i18n/locale.js';
 import { IMAGE_USE, altRule } from './blocks/image-use.js';
 import { imageRefs } from './blocks/image-references.js';
 import { CREDIT_KINDS } from '../media/model.js';
-import { RichTextDoc, isSafeHref, linkedItemIds } from './rich-text.js';
+import { RichTextDoc, linkedItemIds } from './rich-text.js';
+import { BlockAction as Action, SafeUrl } from './blocks/action.js';
+export { BlockAction } from './blocks/action.js';
 import { EXAMPLE_IDS } from './blocks/example-ids.js';
+import type { BlockField } from './blocks/block-field.js';
 export { EXAMPLE_IDS } from './blocks/example-ids.js';
+export type { BlockField } from './blocks/block-field.js';
 
 /** A localised map inside a block's props, with its path from `props`. */
 export interface LocalField {
@@ -46,42 +52,6 @@ export interface BlockExample<P> {
   props: P;
 }
 
-/**
- * How the admin edits one prop (brief content-editor § B): the no-JavaScript block forms are
- * generated from these, so no block gets a hand-built form. The label is the catalog key
- * `admin.block.field.<key>`. `optional` says what an empty field stores: `omit` leaves the key
- * out, `null` stores null. An optional `group` gets an explicit "present" choice, because absent
- * and empty can mean different things (a credit override of nothing versus the asset's credit).
- * A `caption` is a localised text where an absent locale inherits the asset's caption and an
- * empty one hides it. A new form selects a `choice` on `initial` when the schema's default is not
- * the first option; an `optional` choice may be absent from stored props and reads as that same
- * value. `blocks.conformance.test.ts` requires one entry for every key of every props schema,
- * nested ones included.
- */
-export type BlockField =
-  | {
-      key: string;
-      kind: 'text';
-      localized: boolean;
-      multiline?: boolean;
-      optional?: 'omit' | 'null';
-    }
-  | { key: string; kind: 'caption' }
-  | { key: string; kind: 'rich-text' }
-  | { key: string; kind: 'media'; accept?: 'document' | 'audio' }
-  | {
-      key: string;
-      kind: 'reference';
-      to: 'form' | 'item' | 'person' | 'person_group' | 'campaign' | 'section' | 'video';
-      optional?: 'null' | 'omit';
-    }
-  | { key: string; kind: 'choice'; options: readonly string[]; initial?: string; optional?: 'omit' }
-  | { key: string; kind: 'boolean' }
-  | { key: string; kind: 'date' }
-  | { key: string; kind: 'actions'; min: number; max: number }
-  | { key: string; kind: 'group'; optional?: 'omit' | 'null'; fields: readonly BlockField[] }
-  | { key: string; kind: 'list'; min: number; max: number; fields: readonly BlockField[] };
-
 export interface BlockDefinition<S extends z.ZodTypeAny, V extends number = number> {
   version: V;
   props: S;
@@ -102,14 +72,11 @@ const ShortText = z.string().min(1).max(200);
 const BodyText = z.string().min(1).max(5000);
 /** A transcript: about half an hour of speech, which is what the upload limit lets through. */
 const TranscriptText = z.string().min(1).max(50000);
-const LabelText = z.string().min(1).max(100);
 
 export const WIDTHS = ['content', 'wide', 'full'] as const;
 export const ALIGNS = ['start', 'center', 'end'] as const;
 export const IMAGE_LAYOUTS = ['content', 'wide', 'full', 'float-left', 'float-right'] as const;
 export const HERO_VARIANTS = ['minimal', 'cover', 'split'] as const;
-export const CTA_VARIANTS = ['band', 'card', 'highlight'] as const;
-export const CTA_WIDTHS = ['content', 'intermediate', 'wide', 'full'] as const;
 export const CALLOUT_VARIANTS = ['info', 'note', 'warning'] as const;
 export const CARDS_ACCENTS = ['none', 'bar', 'filled'] as const;
 export const GALLERY_VARIANTS = ['grid', 'row'] as const;
@@ -127,23 +94,8 @@ export const FORM_VARIANTS = ['default', 'card'] as const;
 const Width = z.enum(WIDTHS);
 const Align = z.enum(ALIGNS);
 
-/** The rich-text link rules, so a card link and a text link are refused for the same reasons. */
-const SafeUrl = z.string().min(1).max(2048).refine(isSafeHref, 'content.link.unsafe');
 const WebUrl = SafeUrl.refine((v) => /^https?:\/\//i.test(v), 'content.link.unsafe');
-
-/** A button or link of a card: an item of the tenant by id (never a slug), or a safe URL. */
-const Action = z
-  .object({
-    label: localized(LabelText),
-    target: z.discriminatedUnion('kind', [
-      z.object({ kind: z.literal('item'), itemId: z.string().guid() }).strict(),
-      z.object({ kind: z.literal('url'), url: SafeUrl }).strict(),
-    ]),
-  })
-  .strict();
 type Action = z.infer<typeof Action>;
-/** The action schema for what reports on a block's actions (hero conversion). */
-export const BlockAction = Action;
 
 function imageProps<L extends readonly [string, ...string[]]>(layouts: L) {
   return z
@@ -482,22 +434,14 @@ export const BLOCK_DEFINITIONS = {
   }),
 
   cta: define({
-    version: 2,
-    props: z
-      .object({
-        variant: z.enum(CTA_VARIANTS).default('band'),
-        title: localized(ShortText),
-        body: localized(BodyText).optional(),
-        actions: z.array(Action).min(1).max(2),
-        width: z.enum(CTA_WIDTHS).default('content'),
-        align: Align.default('start'),
-      })
-      .strict(),
+    version: 3,
+    props: CtaV3Props,
     fields: [
       choice('variant', CTA_VARIANTS),
       textField('title', { localized: true }),
       textField('body', { localized: true, multiline: true, optional: 'omit' }),
       { key: 'actions', kind: 'actions', min: 1, max: 2 },
+      { key: 'continueReading', kind: 'boolean', optional: 'omit' },
       choice('width', CTA_WIDTHS),
       choice('align', ALIGNS),
     ],
@@ -1112,5 +1056,6 @@ export const BLOCK_DEFINITIONS = {
       { name: 'form-full', props: { formId: EXAMPLE_IDS.form, width: 'full' } },
     ],
   }),
+  chart: chartDefinition,
   ...REFERENCE_BLOCKS,
 };

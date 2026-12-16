@@ -27,13 +27,17 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ROOT, loadDotEnv } from '../lib/repo.mjs';
+import { mockOidcTls } from './mock-oidc-tls.mjs';
 import { blockExamples, everyBlockType, missingBlockTypes } from './e2e-block-examples.mjs';
 import {
   landingPage,
   openLanding,
   probeFixtures,
+  editorialOpeningFixtures,
+  qualityArticleFixtures,
   seedManagedVideo,
   seedSampleArticle,
+  seedSectionArchive,
 } from './probe-fixtures.mjs';
 
 const root = `${ROOT}/`;
@@ -81,7 +85,7 @@ const OIDC_PORT = process.env.E2E_OIDC_PORT ?? '8798';
 const MAILCHIMP_PORT = process.env.E2E_MAILCHIMP_PORT ?? '8795';
 const PLAUSIBLE_PORT = process.env.E2E_PLAUSIBLE_PORT ?? '8794';
 const WORKER_PORT = process.env.E2E_WORKER_PORT ?? '8796';
-const ISSUER = `http://127.0.0.1:${OIDC_PORT}`;
+const ISSUER = `https://127.0.0.1:${OIDC_PORT}`;
 for (const [name, port] of [
   ['web server', '4173'],
   ['API process', API_PORT],
@@ -152,10 +156,10 @@ run('npm', ['run', '-s', 'migrate', '-w', '@mycel/db']);
   const devOperator = process.env.MYCEL_SEED_OPERATOR_EMAIL ?? 'admin@probe.test';
   const { rows } = await runLock.query(
     `select id, issuer, subject, email from operators o
-     where subject like 'mock-%' and issuer ~ '^http://127\\.0\\.0\\.1:[0-9]+$'
+     where subject like 'mock-%' and issuer ~ '^https?://127\\.0\\.0\\.1:[0-9]+$'
        and email like '%@probe.test' and email <> $1
        and exists (select 1 from operators x where x.subject = o.subject
-                   and x.issuer ~ '^http://127\\.0\\.0\\.1:[0-9]+$' and x.issuer <> $2)
+                   and x.issuer ~ '^https?://127\\.0\\.0\\.1:[0-9]+$' and x.issuer <> $2)
      order by subject, (issuer = $2) desc, last_login_at desc nulls last`,
     [devOperator, ISSUER]
   );
@@ -382,6 +386,7 @@ run('npm', ['run', '-s', 'seed', '-w', '@mycel/db'], root, {
   // `campagne` is an open petition's landing page (ADR 038): the campaign layout shows its header
   // image, count and form; the body places no form and no legacy hero, as a new one would not.
   const composed = {
+    ...editorialOpeningFixtures(qualityCorpus.public.opening),
     campagne: {
       title: { nl: 'Schone lucht, nu', en: 'Clean air, now' },
       lead: {
@@ -417,24 +422,7 @@ run('npm', ['run', '-s', 'seed', '-w', '@mycel/db'], root, {
         'video-vimeo-wide',
       ],
     },
-    [qualityCorpus.public.article.slug]: {
-      type: 'article',
-      title: { nl: 'De straat die ruimte maakt', en: 'A street making room' },
-      lead: {
-        nl: 'Een synthetisch lang verhaal over bomen, water en toegankelijkheid.',
-        en: 'A synthetic long read about trees, water and access.',
-      },
-      blocks: [
-        'hero-split-long-label',
-        'quality-long-read',
-        'video-shared',
-        'image-wide-caption-credit',
-        'quote-blockquote',
-        'image-float-left',
-        'image-float-right',
-        'image-full-decorative',
-      ],
-    },
+    ...qualityArticleFixtures(qualityCorpus.public, quality),
   };
   // And one page per registry example for ui-gate.spec.ts (TODO #30B): slug
   // `blok-<example name>`, the example alone, in nl and en. Walked from the registry, so a new
@@ -728,7 +716,18 @@ run('npm', ['run', '-s', 'seed', '-w', '@mycel/db'], root, {
     const qualitySection = await uow.run(admin, (ctx) => ctx.sections.findBySlug('e2e-stad'));
     for (const slug of needed) {
       const blocks = pages[slug].blocks.map((name) => swap(examples[name]));
-      if (slug === qualityCorpus.public.article.slug) {
+      const editorial = blocks.find((b) => b.type === 'overview' && b.props.layout === 'opening');
+      if (editorial) {
+        const { items } = await invoker.run(useCases.listItems, admin, {
+          type: 'article',
+          slug: 'editorial-lead',
+        });
+        editorial.props.pinned = [{ itemId: items[0].id }];
+      }
+      if (
+        slug === qualityCorpus.public.article.slug ||
+        slug === qualityCorpus.public.wideArticle.slug
+      ) {
         let image = 0;
         for (const block of blocks)
           if (block.type === 'image') block.props.mediaId = qualityImages[image++];
@@ -748,6 +747,8 @@ run('npm', ['run', '-s', 'seed', '-w', '@mycel/db'], root, {
           sectionId: qualitySection.id,
         }),
         ...(pages[slug].access && { access: pages[slug].access }),
+        ...(pages[slug].series && { series: pages[slug].series }),
+        ...(pages[slug].presentation && { presentation: pages[slug].presentation }),
       };
       const { item, revision } = pages[slug].campaign
         ? await landingPage(invoker, admin, useCases, pages[slug].campaign, slug, document)
@@ -761,6 +762,14 @@ run('npm', ['run', '-s', 'seed', '-w', '@mycel/db'], root, {
       if (pages[slug].campaign) await openLanding(invoker, admin, useCases, item.id);
     }
   }
+  await seedSectionArchive(
+    invoker,
+    admin,
+    useCases,
+    uow,
+    qualityCorpus.public.article.slug,
+    qualityCorpus.public.section.slug
+  );
   // The #46A information composition reuses the published campaign's resolved blocks.
   // Keep its existing identity: no hero/form, the same prose repeated as a distinct closing block.
   const information = qualityCorpus.public.information;
@@ -852,8 +861,10 @@ const WEB_ORIGIN = quality ? 'https://localhost:4443' : 'http://127.0.0.1:4173';
 const spool = mkdtempSync(join(tmpdir(), 'mycel-e2e-mail-'));
 // The fake payment provider keeps its payments here; web and API share it, like the spool.
 const payments = mkdtempSync(join(tmpdir(), 'mycel-e2e-payments-'));
+const oidcTls = mockOidcTls();
 const env = {
   ...process.env,
+  ...oidcTls,
   PUBLIC_BASE_URL: WEB_ORIGIN,
   PLATFORM_DOMAIN: 'localhost',
   SITE_URL_MODE: 'hostnames',
@@ -868,7 +879,7 @@ const env = {
   ANALYTICS_PROVIDER: 'plausible',
   PLAUSIBLE_FIXTURE_ORIGIN: `http://127.0.0.1:${PLAUSIBLE_PORT}`,
   MYCEL_API_KEY: apiKey,
-  OIDC_ISSUER: `http://127.0.0.1:${OIDC_PORT}`,
+  OIDC_ISSUER: ISSUER,
   OIDC_CLIENT_ID: 'mycel-e2e',
   E2E_API_URL: `http://127.0.0.1:${API_PORT}`,
   PUBLIC_API_URL: `http://127.0.0.1:${API_PORT}`,

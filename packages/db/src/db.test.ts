@@ -181,6 +181,36 @@ describe.skipIf(skip)('postgres adapter', () => {
     expect(
       (await uow.run(admin, (ctx) => ctx.submissions.findById(historical)))?.evaluation
     ).toBeNull();
+    const filter = { formId: id, q: 'VERSION-', limit: 1, status: 'unconfirmed' as const };
+    const first = await invoker.run(useCases.listFormSubmissions, admin, filter);
+    expect(first.total).toBe(2);
+    const second = await invoker.run(useCases.listFormSubmissions, admin, {
+      ...filter,
+      after: first.next!,
+    });
+    expect([first.submissions[0]?.id, second.submissions[0]?.id]).toEqual(
+      [result.submissionId, historical].sort()
+    );
+    expect(second.next).toBeNull();
+    expect(
+      (await invoker.run(useCases.listFormSubmissions, admin, { formId: id, q: '%' })).total
+    ).toBe(0);
+    const exported = await invoker.run(useCases.exportFormSubmissions, admin, {
+      formId: id,
+      q: 'version-',
+    });
+    expect(exported.rows).toBe(2);
+    expect(
+      (await invoker.run(useCases.listAudit, admin, { operation: 'form.submission.export' }))
+        .items[0]?.exportedRows
+    ).toBe(2);
+    const foreign = systemPrincipal(tenantB, 'test');
+    await expect(
+      invoker.run(useCases.getFormSubmission, foreign, { formId: id, submissionId: historical })
+    ).rejects.toMatchObject({ code: 'not_found' });
+    await expect(
+      invoker.run(useCases.exportFormSubmissions, foreign, { formId: id })
+    ).rejects.toMatchObject({ code: 'not_found' });
   });
 
   it('runs a signup through outbox, supporter projection and confirmation mail', async () => {
@@ -329,6 +359,16 @@ describe.skipIf(skip)('postgres adapter', () => {
       principal = systemPrincipal(tenantA, 'test');
     await uow.run(principal, (ctx) => ctx.forms.insert(probeForm(id)));
     const { form, version } = await invoker.run(useCases.getForm, principal, { id });
+    const updatedAt = async () =>
+      (await invoker.run(useCases.listForms, principal, {})).forms.find((f) => f.id === id)!
+        .updatedAt;
+    expect(await updatedAt()).toEqual(expect.any(String));
+    // Simulate a pre-migration row. Reading and saving it unchanged cannot date it.
+    await withTenant(appDb, principal, (trx) =>
+      trx.updateTable('forms').set({ updated_at: null }).where('id', '=', id).execute()
+    );
+    await invoker.run(useCases.updateForm, principal, { baseVersion: version, value: form });
+    expect(await updatedAt()).toBeNull();
     const edit = (label: string) =>
       invoker.run(useCases.updateForm, principal, {
         baseVersion: version,
@@ -341,6 +381,7 @@ describe.skipIf(skip)('postgres adapter', () => {
       reason: { code: 'conflict' },
     });
     const saved = await invoker.run(useCases.getFormForAuthoring, principal, { id });
+    expect(await updatedAt()).toEqual(expect.any(String));
     expect(['First', 'Second']).toContain(saved.form.name?.en);
     expect(saved.form.name?.de).toBe('Kontakt');
     expect(saved.form.fields).toEqual(form.fields);

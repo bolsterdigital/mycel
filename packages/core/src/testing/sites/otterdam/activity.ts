@@ -74,6 +74,18 @@ const CONTACT_FIELDS: FormField[] = [
     activeWhen: when('waarneming'),
   },
   {
+    id: 'beeld',
+    name: 'beeld',
+    type: 'url',
+    required: false,
+    label: both('Link naar een foto of filmpje', 'Link to a photo or video'),
+    help: both(
+      'Bijvoorbeeld een gedeelde map of een bericht op sociale media.',
+      'A shared folder or a social media post, for example.'
+    ),
+    activeWhen: when('waarneming'),
+  },
+  {
     id: 'dagdelen',
     name: 'dagdelen',
     type: 'multiple-choice',

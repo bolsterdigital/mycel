@@ -12,7 +12,9 @@
 // `<script>` block. A specifier that is not a string literal (`import(name)`) cannot be checked.
 //
 // Rules:
-//   1. packages/core imports no other workspace and none of the I/O libraries listed below.
+//   1. packages/core imports no other workspace and none of the I/O libraries listed below, with
+//      one exception (ADR 001, amendment of 2026-12-10): the rules entry of a pure workspace,
+//      CORE_ENTRIES, which reaches a chart's model and check but never its drawing.
 //   2. Adapters and fronts may import packages/core; they may not import each other.
 //      (apps/web and packages/mcp may import packages/api only through API_ENTRIES: its
 //      composition root `@mycel/api/compose`, which wires adapters into the core, and the
@@ -31,6 +33,8 @@
 //      into the build and the runtime stage, and its output (`dist`, or `build` for an app) into
 //      the runtime stage. A workspace the API imports but the image lacks breaks every `mycel`
 //      command in production, `migrate` included, while every test outside Docker stays green.
+//   6. A pure workspace (PURE) has no dependencies and imports only its own files: no Node, no
+//      DOM, no package; its test files may. That is what lets the core import it without I/O.
 //
 // `--root <dir>` checks another tree; scripts/gates/fixtures/dependency-rules/ holds one small repo
 // per rule that must fail, and check-dependency-rules.test.mjs runs them.
@@ -76,6 +80,8 @@ const IO_LIBS = [
 ];
 /** The only entries of packages/api that apps/web and packages/mcp may import (rule 2). */
 const API_ENTRIES = ['@mycel/api/compose', '@mycel/api/conditional'];
+/** Workspaces without dependencies that import only their own files (rule 6). */
+const PURE = ['packages/chart'];
 
 /** Non-test files that may import a test barrel; the seed commands never run in a server. */
 const TEST_BARREL_USERS = [
@@ -88,7 +94,7 @@ const TEST_BARREL_USERS = [
 const isTestFile = (rel) => /\.test\.[a-z]+$/.test(rel) || rel.split(sep).includes('e2e');
 
 const ALLOWED = {
-  'apps/web': ['packages/core', 'packages/api', 'packages/observability'],
+  'apps/web': ['packages/core', 'packages/api', 'packages/observability', 'packages/chart'],
   'packages/api': [
     'packages/core',
     'packages/observability',
@@ -113,7 +119,8 @@ const ALLOWED = {
   'packages/pay-mollie': ['packages/core'],
   'packages/analytics-plausible': ['packages/core'],
   'packages/import-wordpress': ['packages/core'],
-  'packages/core': [],
+  'packages/core': ['packages/chart'],
+  'packages/chart': [],
 };
 const ALLOWED_LICENSES = new Set([
   'MIT',
@@ -190,6 +197,8 @@ function licenceAllowed(expression, allowed = ALLOWED_LICENSES) {
 }
 
 const errors = [];
+/** The only entries of a pure workspace the core may import (rule 1). */
+const CORE_ENTRIES = PURE.filter((ws) => names[ws]).map((ws) => `${names[ws]}/check`);
 const testBarrels = ['packages/core', 'packages/db']
   .filter((ws) => names[ws])
   .map((ws) => `${names[ws]}/testing`);
@@ -240,6 +249,18 @@ for (const ws of workspaces) {
       if (ws === CORE && IO_LIBS.some((lib) => spec === lib || spec.startsWith(lib))) {
         errors.push(`${rel}: core imports I/O library ${spec} (ADR 001)`);
       }
+      const pureName = PURE.map((p) => names[p]).find(
+        (n) => n && (spec === n || spec.startsWith(n + '/'))
+      );
+      if (ws === CORE && pureName && !CORE_ENTRIES.includes(spec)) {
+        errors.push(`${rel}: imports ${spec}; only ${CORE_ENTRIES.join(', ')} from ${ws}`);
+      }
+      const workspaceSpec = Object.values(names).some(
+        (n) => spec === n || spec.startsWith(n + '/')
+      );
+      if (PURE.includes(ws) && !spec.startsWith('.') && !workspaceSpec && !isTestFile(rel)) {
+        errors.push(`${rel}: imports ${spec}; a pure workspace imports only its own files`);
+      }
     }
   }
 }
@@ -248,6 +269,9 @@ for (const ws of workspaces) {
   const pkg = readJson(`${ws}/package.json`, root);
   if (pkg.license !== 'AGPL-3.0-only')
     errors.push(`${ws}/package.json: license must be AGPL-3.0-only (ADR 006)`);
+  const deps = Object.keys({ ...pkg.dependencies, ...pkg.peerDependencies });
+  if (PURE.includes(ws) && deps.length)
+    errors.push(`${ws}/package.json: a pure workspace has no dependencies (${deps.join(', ')})`);
 }
 
 const dockerfile = join(root, 'Dockerfile');

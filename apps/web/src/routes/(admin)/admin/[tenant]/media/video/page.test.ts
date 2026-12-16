@@ -57,3 +57,31 @@ it('shows the saved chapters after a refused publication, which posts none', () 
   const { body } = render(Video, { props: { data, form } });
   expect(body).toContain('0:00 Opening B</textarea>');
 });
+
+it('offers only eligible watch pages, explains the rest and flags a selection that no longer qualifies', () => {
+  const candidate = (itemId: string, title: string, reason: string | null) => ({
+    itemId,
+    type: 'article',
+    slug: itemId,
+    title,
+    reason,
+  });
+  const watchPage = {
+    id: 'video-1',
+    language: 'nl',
+    selected: 'old',
+    candidates: [
+      candidate('episode', 'Aflevering', null),
+      candidate('old', 'Oude kijkpagina', 'unpublished'),
+      candidate('column', 'Column', 'not-on-top'),
+    ],
+  };
+  const { body } = render(Video, { props: { data: { ...data, watchPage }, form: null } });
+  const section = body.slice(body.indexOf('id="watch-page"'));
+  expect(section).toContain('value="episode"');
+  expect(section).not.toContain('value="column"');
+  // The stale selection is not offered as checked: saving would keep a page search ignores.
+  expect(section).toMatch(/value="none"\s+checked/);
+  expect(section).toContain('Column: de video staat er niet bovenaan');
+  expect(section).toContain('De gekozen kijkpagina is niet meer geschikt');
+});

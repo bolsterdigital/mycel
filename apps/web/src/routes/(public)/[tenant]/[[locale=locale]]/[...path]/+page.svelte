@@ -6,6 +6,7 @@
      attribute under the CSP). The head carries the canonical URL, one alternate per published locale and
      the Open Graph tags with the share image (#66). -->
 <script lang="ts">
+  import { ui } from '../../../../../i18n/index.js';
   import Blocks from '#lib/blocks/Blocks.svelte';
   import Corrections from '#lib/components/public/Corrections.svelte';
   import StructuredData from '#lib/components/public/StructuredData.svelte';
@@ -14,12 +15,14 @@
   import Prefooter from '#lib/components/public/Prefooter.svelte';
   import DossierBox from '#lib/components/public/DossierBox.svelte';
   import ReadMore from '#lib/components/public/ReadMore.svelte';
+  import EpisodeNav from '#lib/components/public/EpisodeNav.svelte';
   import ReaderGate from '#lib/components/public/ReaderGate.svelte';
   import ConsentBanner from '#lib/components/public/ConsentBanner.svelte';
   import { placeEmbeds } from '#lib/blocks/embeds.js';
   import type { PageProps } from './$types';
 
-  let { data, form }: PageProps = $props();
+  let { data, form: failure }: PageProps = $props();
+  const form = $derived(failure ?? ('recovery' in data ? data.recovery : null));
   // Server-rendered only (`csr = false`), so the page's one value is read once.
   // svelte-ignore state_referenced_locally
   placeEmbeds(data.view === 'item' ? data.embeds : []);
@@ -141,6 +144,7 @@
   {#if data.consent}<ConsentBanner consent={data.consent} />{/if}
   <main
     class="page"
+    data-reading-support={data.readingSupport ? '' : undefined}
     data-drop-cap={data.dropCap && !data.intro.article ? '' : undefined}
     data-measure-initial={data.dropCap && data.intro.article?.initial ? '' : undefined}
   >
@@ -170,11 +174,28 @@
         model={data.model}
         formState={form ?? null}
         eagerFirstImage={!data.intro.hero && !data.intro.recording?.poster}
+        readingSupport={data.readingSupport}
       />
     {/if}
     {#if data.corrections}<Corrections corrections={data.corrections} />{/if}
     {#if data.gate}<ReaderGate gate={data.gate} />{/if}
+    {#if data.episodes}<EpisodeNav episodes={data.episodes} base={data.model.base} />{/if}
     {#if data.dossiers}<DossierBox dossiers={data.dossiers} base={data.model.base} />{/if}
+    {#if data.employer}
+      <section class="block width-normal vacancy-employer" aria-labelledby="employer-heading">
+        <h2 id="employer-heading">{ui(data.locale)('vacancy.about')} {data.employer.name}</h2>
+        {#if data.employer.logo}<img src={data.employer.logo} alt="" width="128" height="96" />{/if}
+        {#if data.employer.bio}<p>{data.employer.bio}</p>{/if}
+        {#if data.employer.website}<a href={data.employer.website}
+            >{ui(data.locale)('vacancy.website')} {data.employer.name}</a
+          >{/if}
+        {#if data.employer.related.length}<h3>{ui(data.locale)('vacancy.related')}</h3>
+          <ul>
+            {#each data.employer.related as row}<li><a href={row.href}>{row.title}</a></li>{/each}
+          </ul>
+        {/if}
+      </section>
+    {/if}
     {#if data.readMore}<ReadMore
         more={data.readMore}
         base={data.model.base}
@@ -183,3 +204,13 @@
   </main>
   {#if data.prefooter}<Prefooter zone={data.prefooter} formState={form ?? null} />{/if}
 {/if}
+
+<style>
+  .vacancy-employer img {
+    object-fit: contain;
+    max-width: 100%;
+  }
+  .vacancy-employer {
+    overflow-wrap: break-word;
+  }
+</style>

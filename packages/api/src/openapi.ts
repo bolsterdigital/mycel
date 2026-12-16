@@ -3,8 +3,8 @@
 // describe the same thing. Rejected: `@hono/zod-openapi`, which wants a route definition per use
 // case, exactly what the registry makes unnecessary; and a hand-written document, which drifts.
 //
-// One path is written by hand: the public read route (content-read.ts, ADR 012 rule 7), which is
-// not a use-case route. Its response schema is still the use case's output, so it cannot drift.
+// The public read paths (content-read.ts, ADR 012 rule 7) are written by hand. Their response
+// schemas are still the use cases' outputs, so they cannot drift.
 
 import {
   toJsonSchema,
@@ -14,7 +14,7 @@ import {
   type UseCaseRegistry,
 } from '@mycel/core';
 import { buildVersion } from '@mycel/observability';
-import { CONTENT_READ_PATH } from './content-read.js';
+import { CONTENT_READ_PATH, SECTION_READ_PATH } from './content-read.js';
 import { flatQueryFields } from './http-shape.js';
 import { PROBLEMS, problemType, type ProblemCode } from './problem.js';
 
@@ -62,7 +62,7 @@ function operation(
   };
 }
 
-function contentReadOperation(): Record<string, unknown> {
+function contentReadOperation(section = false): Record<string, unknown> {
   const param = (name: string, schema: JsonSchema, required = true, where = 'path') => ({
     name,
     in: where,
@@ -71,26 +71,35 @@ function contentReadOperation(): Record<string, unknown> {
   });
   const slug = { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{0,62}$' };
   return {
-    operationId: 'sites.content.read',
-    summary:
-      'Published content of a site as JSON, without an API key: one published locale of a public page or article. Cached publicly with a strong ETag.',
+    operationId: section ? 'sites.section.read' : 'sites.content.read',
+    summary: section
+      ? 'Public section, with the newest published article cards (restricted items as teasers) in one locale. Cached publicly with a strong ETag.'
+      : 'Published content of a site as JSON, without an API key: one published locale of a public page or article. Cached publicly with a strong ETag.',
     tags: ['content'],
     security: [],
     parameters: [
       param('tenant', slug),
-      param('type', { type: 'string', enum: ['page', 'article'] }),
+      ...(section ? [] : [param('type', { type: 'string', enum: ['page', 'article'] })]),
       param('slug', slug),
       param('locale', { type: 'string', pattern: '^[a-z]{2,3}(-[A-Z]{2})?$' }, false, 'query'),
+      ...(section
+        ? [param('offset', { type: 'integer', minimum: 0, maximum: 100_000 }, false, 'query')]
+        : []),
     ],
     responses: {
       '200': {
-        description: 'The published item.',
+        description: section ? 'The section archive.' : 'The published item.',
         headers: {
           ETag: { schema: { type: 'string' } },
           'Cache-Control': { schema: { type: 'string' } },
         },
         content: {
-          'application/json': { schema: toJsonSchema(useCases.getPublished.output, 'output') },
+          'application/json': {
+            schema: toJsonSchema(
+              section ? useCases.getPublicSection.output : useCases.getPublished.output,
+              'output'
+            ),
+          },
         },
       },
       '304': { description: 'Not modified (If-None-Match matched).' },
@@ -114,6 +123,7 @@ export function openApiDocument(registry: UseCaseRegistry): Record<string, unkno
       : { post: operation(useCase, 'post', useCase.name, input) };
   }
   paths[CONTENT_READ_PATH] = { get: contentReadOperation() };
+  paths[SECTION_READ_PATH] = { get: contentReadOperation(true) };
   return {
     openapi: '3.1.0',
     info: {

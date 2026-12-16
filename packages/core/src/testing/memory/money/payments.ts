@@ -10,40 +10,81 @@ import type {
   ChargeRefusal,
   ChargeRequest,
   FindChargeRequest,
+  FindRefundRequest,
+  RefundRequest,
+  ProviderRefund,
   CheckoutRequest,
   PaymentProvider,
   PaymentRepository,
+  PaymentFilter,
   ProviderOutcome,
   ProviderPayment,
 } from '../../../money/ports.js';
 import type { TenantStore } from '../store.js';
+import { matchesSubscription } from './subscriptions.js';
+
+function paymentSelection(s: TenantStore, filter: PaymentFilter) {
+  return [...s.payments.values()]
+    .filter((payment) => {
+      const { status, supporterId, subscriptionId, from, until, givingKind, subscriptions } =
+        filter;
+      const sub = payment.subscriptionId ? s.subscriptions.get(payment.subscriptionId) : undefined;
+      const at = Date.parse(payment.createdAt);
+      const kind =
+        payment.kind === 'membership'
+          ? 'membership'
+          : sub?.interval === 'month'
+            ? 'monthly'
+            : sub?.interval === 'year'
+              ? 'yearly'
+              : 'oneoff';
+      return (
+        (!status || payment.status === status) &&
+        (!supporterId || payment.supporterId === supporterId) &&
+        (!subscriptionId || payment.subscriptionId === subscriptionId) &&
+        (!from || at >= Date.parse(from)) &&
+        (!until || at < Date.parse(until)) &&
+        (!givingKind || kind === givingKind) &&
+        (!subscriptions || (sub && matchesSubscription(sub, subscriptions)))
+      );
+    })
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.id.localeCompare(a.id));
+}
 
 /** The statuses whose entry moves money, as `movements` in 0072's adapter. */
 const MOVED = new Set(['paid', 'refunded', 'charged_back']);
 
-export function memoryPayments(s: TenantStore): PaymentRepository {
+export function memoryPayments(
+  s: TenantStore,
+  lock: (id: string) => Promise<void>
+): PaymentRepository {
   const rows = s.payments;
   return {
     async insert(payment) {
       rows.set(payment.id, structuredClone(payment));
     },
     get: async (id) => structuredClone(rows.get(id) ?? null),
-    lock: async (id) => structuredClone(rows.get(id) ?? null),
+    async lock(id) {
+      await lock(id);
+      return structuredClone(rows.get(id) ?? null);
+    },
     async save(payment) {
       if (rows.has(payment.id)) rows.set(payment.id, structuredClone(payment));
     },
-    list: async ({ status, supporterId, subscriptionId }, offset, limit) =>
-      structuredClone(
-        [...rows.values()]
-          .filter(
-            (p) =>
-              (!status || p.status === status) &&
-              (!supporterId || p.supporterId === supporterId) &&
-              (!subscriptionId || p.subscriptionId === subscriptionId)
-          )
-          .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))
-          .slice(offset, offset + limit)
-      ),
+    list: async (filter, offset, limit) =>
+      structuredClone(paymentSelection(s, filter).slice(offset, offset + limit)),
+    exportRows: async (filter, limit) =>
+      paymentSelection(s, filter)
+        .slice(0, limit)
+        .map((payment) => ({
+          payment: structuredClone(payment),
+          interval: payment.subscriptionId
+            ? (s.subscriptions.get(payment.subscriptionId)?.interval ?? null)
+            : null,
+          email: payment.supporterId
+            ? (s.projections.get(payment.supporterId)?.email ?? null)
+            : null,
+        })),
     async raised(campaignIds, currency) {
       const sums = new Map<string, { amount: number; gifts: number }>();
       for (const p of rows.values()) {
@@ -86,6 +127,8 @@ export class FakePaymentProvider implements PaymentProvider {
   readonly id = 'fake';
   readonly requests: CheckoutRequest[] = [];
   readonly charges: ChargeRequest[] = [];
+  readonly refunds: RefundRequest[] = [];
+  readonly #refunds = new Map<string, RefundRequest>();
   readonly #payments = new Map<string, ProviderPayment>();
   /** Charges by their key, as a provider keeps its idempotency key. */
   readonly #charges = new Map<string, string>();
@@ -164,6 +207,24 @@ export class FakePaymentProvider implements PaymentProvider {
       checkoutUrl: null,
     });
     this.#charges.set(request.key, ref);
+  }
+
+  async refund(request: RefundRequest): Promise<ProviderRefund> {
+    this.refunds.push(request);
+    const previous = await this.findRefund(request);
+    if (previous) return previous;
+    const payment = this.#payments.get(request.paymentRef);
+    if (payment?.outcome !== 'paid') return { status: 'refused', reason: 'payment-ineligible' };
+    this.#refunds.set(request.key, request);
+    this.settle(request.paymentRef, 'refunded');
+    return { status: 'refunded', amount: request.amount, currency: request.currency };
+  }
+
+  async findRefund({ key, paymentRef }: FindRefundRequest): Promise<ProviderRefund | null> {
+    const refund = this.#refunds.get(key);
+    return refund?.paymentRef === paymentRef
+      ? { status: 'refunded', amount: refund.amount, currency: refund.currency }
+      : null;
   }
 
   async findCharge({ key }: FindChargeRequest): Promise<ProviderPayment | null> {

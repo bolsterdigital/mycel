@@ -44,6 +44,8 @@ const between = (s: string) => say(nl(s));
 
 /** One block of each type with every required prop, before a variant is applied. */
 const BASES: Record<string, (r: SiteRefs) => Record<string, unknown>> = {
+  // Its table follows the type: `chartOf` per variant below.
+  chart: () => ({}),
   heading: () => ({ text: nl('Een tussenkop') }),
   'signup-form': (r) => ({ formId: r.form('nieuwsbrief') }),
   'rich-text': () => ({
@@ -157,6 +159,19 @@ const VIDEO_IDS: Record<string, string> = {
 /** One form per variant: a page holds a form once. */
 const FORM_FOR: Record<string, string> = { default: 'contact', card: 'nieuwsbrief' };
 
+/** A value with only its Dutch words: the page is Dutch. */
+const dutch = (v: unknown): unknown => {
+  if (Array.isArray(v)) return v.map(dutch);
+  if (!v || typeof v !== 'object') return v;
+  const keys = Object.keys(v);
+  if (keys.includes('nl') && keys.every((k) => k === 'nl' || k === 'en'))
+    return { nl: (v as L).nl };
+  return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, dutch(x)]));
+};
+/** A chart per type: each needs a table of its own shape, so the registry's example of it. */
+const chartOf = (type: string) =>
+  dutch(BLOCK_DEFINITIONS.chart.examples.find((e) => e.props.chart === type)!.props) as object;
+
 const label = (values: Record<string, string>) =>
   Object.entries(values)
     .map(([k, v]) => `${k}=${v}`)
@@ -167,6 +182,13 @@ const label = (values: Record<string, string>) =>
 export const ALL_BLOCKS_TYPES = INSERTABLE_BLOCK_TYPES.filter(
   (t) => t !== 'paywall' && t !== 'video'
 );
+
+const editorialOpening = (r: SiteRefs) =>
+  block('overview', {
+    layout: 'opening',
+    limit: '4',
+    pinned: [{ itemId: r.item('eerste-singel') }],
+  });
 
 function allBlocks(r: SiteRefs): BlockInput[] {
   const out: BlockInput[] = [
@@ -184,7 +206,10 @@ function allBlocks(r: SiteRefs): BlockInput[] {
       const chosen = Object.fromEntries(
         variants.map(([key, values]) => [key, values[i % values.length]!])
       );
+      // The opening fixes its source and limit, so it gets its own example below.
+      if (type === 'overview') chosen['layout'] = i % 2 === 0 ? 'cards' : 'list';
       const props = { ...base(r), ...chosen };
+      if (type === 'chart') Object.assign(props, chartOf(chosen['chart']!));
       if (type === 'video-embed') props['videoId'] = VIDEO_IDS[chosen['provider']!]!;
       if (type === 'form') props['formId'] = r.form(FORM_FOR[chosen['variant']!]!);
       if (type === 'people-grid' && chosen['source'] === 'selection') props['groupId'] = null;
@@ -195,6 +220,12 @@ function allBlocks(r: SiteRefs): BlockInput[] {
       if (type !== 'rich-text')
         out.push(between(`Einde van ${type}${variants.length ? ` (${label(chosen)})` : ''}.`));
     }
+    if (type === 'overview')
+      out.push(
+        heading(nl('overview: opening')),
+        editorialOpening(r),
+        between('Einde van de opening.')
+      );
   }
   return out;
 }
@@ -430,6 +461,17 @@ const testPage = (
 });
 
 export const OTTERDAM_TESTS: ItemDef[] = [
+  testPage(
+    'test-opening',
+    'test-redactionele-opening',
+    'Nieuws uit Otterdam',
+    'Nieuws over de stad, het water en zijn bewoners.',
+    (r) => [
+      between('Uitgelicht door de redactie.'),
+      editorialOpening(r),
+      between('Lees meer over de stad in het archief.'),
+    ]
+  ),
   testPage(
     'test-afbeeldingen',
     'test-afbeeldingen',

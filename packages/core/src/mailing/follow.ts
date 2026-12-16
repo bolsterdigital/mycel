@@ -1,0 +1,412 @@
+// Following a section by mail (ADR 010 rule 10), the second automation. A section can
+// name a signup form; whoever joins that form's list hears of every article first published in
+// the section afterwards, in one short mail: section, title, image, lead and a button to the
+// article. The article itself stays on the site, where the player and the support button are.
+//
+// The trigger is `content.item.first_published`. The subscriber `mailing.follow` reads the
+// published revision, the section's follow and the form, records one announcement per article
+// and stores it as an edition (ADR 018 rule 4) that the edition delivery sends: so throughput,
+// each recipient's unsubscribe link, `mail.reconcile` and erasure are the newsletter's own, and
+// the article's list of editions shows it. Everything happens in one transaction with the item
+// locked, so the announcement's primary key is the one place that decides "once":
+//
+// - a correction, a republication after unpublishing and a later translation send nothing;
+// - an article first published before the follow was switched on sends nothing, so an archive
+//   imported with its old dates is never mailed, and switching on is never retroactive;
+// - a restricted article sends nothing (ADR 016, as for an edition and a welcome series);
+// - past the monthly mail limit, or to an empty list, the announcement is recorded as skipped.
+//
+// Switching a follow on is the send decision and needs `mailing:send` (ADR 018 rule 5): an
+// editor who publishes with `content:publish` sends only to the list that someone with
+// `mailing:send` named for that section, and only while it stays on.
+//
+// Rejected: a second delivery path beside the edition (a second throughput count and reconcile),
+// rendering the whole article (the follower wants to know that there is something new; the
+// newsletter is the edition of `delivery.email`), and a list made per section automatically (a
+// list is a consent scope with a text the editors write, ADR 010 rule 6).
+
+import { z } from 'zod';
+import { entitled, limitOf, requireEntitled } from '../entitlements/guards.js';
+import { UseCaseError } from '../errors.js';
+import { t } from '../i18n/index.js';
+import type { DomainEvent, Subscriber, TransactionContext } from '../ports.js';
+import { systemPrincipal } from '../principal.js';
+import { defineUseCase } from '../registry.js';
+import { iso } from '../util/date.js';
+import { exampleId } from '../util/ids.js';
+import { statusOf } from '../content/lifecycle.js';
+import type { ContentDocument } from '../content/model.js';
+import type { ItemRecord } from '../content/ports.js';
+import {
+  CONTENT_FIRST_PUBLISHED,
+  type ContentFirstPublishedProps,
+} from '../content/publication/first-published.js';
+import { siteUrl } from '../tenants/url.js';
+import type { ConfirmationMailDeps } from './confirmation.js';
+import { storeEdition, testSubject } from './edition.js';
+import type { EditionMailDeps } from './edition-delivery.js';
+import {
+  emailDocument,
+  UNSUBSCRIBE_PLACEHOLDER,
+  withUnsubscribeUrl,
+  type EmailSite,
+} from './email.js';
+import type { MailEditionLocale, MailFollow, MailFollowSkip, MailMessage } from './ports.js';
+import { sendOnce, type MailSource } from './send-attempts.js';
+import { UNSUBSCRIBE_PATH } from './unsubscribe.js';
+import '../content/ports.js';
+import '../entitlements/ports.js';
+import '../forms/ports.js';
+import '../supporters/ports.js';
+import './ports.js';
+
+/** Announces a newly published article to the followers of its section. */
+export const FOLLOW_SUBSCRIBER = 'mailing.follow';
+
+/** An operator asked for the announcement of one article in their own inbox. */
+export const FOLLOW_TEST_REQUESTED = 'mailing.follow.test_requested';
+/** Sends one test announcement; the intent key is this name and the request's event id. */
+export const FOLLOW_TEST_SUBSCRIBER = 'mailing.follow.test';
+export interface FollowTestProps {
+  sectionId: string;
+  itemId: string;
+  operatorId: string;
+}
+
+const refuse = (issue: string, message: string) =>
+  new UseCaseError('conflict', message, [{ path: '', message: issue }]);
+
+const FollowOut = z.object({
+  sectionId: z.string().guid(),
+  formId: z.string().guid(),
+  /** The list of the form, which the announcements go to; null when the form is gone. */
+  list: z.string().nullable(),
+  enabled: z.boolean(),
+  enabledSince: z.string().datetime().nullable(),
+  /** Confirmed members of the list now. */
+  followers: z.number().int().nonnegative(),
+  /** The latest article announced in the section, sent or skipped. */
+  latest: z
+    .object({
+      itemId: z.string().guid(),
+      editionId: z.string().guid().nullable(),
+      skipped: z.enum(['monthly_limit', 'no_recipients']).nullable(),
+      at: z.string().datetime(),
+    })
+    .nullable(),
+  updatedAt: z.string().datetime(),
+});
+
+async function view(ctx: TransactionContext, follow: MailFollow) {
+  const form = await ctx.forms.findById(follow.formId);
+  const latest = await ctx.mailFollows.latest(follow.sectionId);
+  return {
+    sectionId: follow.sectionId,
+    formId: follow.formId,
+    list: form?.list ?? null,
+    enabled: follow.enabled,
+    enabledSince: iso(follow.enabledSince),
+    followers: form ? await ctx.supporters.countMembers(form.list) : 0,
+    latest: latest && {
+      itemId: latest.itemId,
+      editionId: latest.editionId,
+      skipped: latest.skipped,
+      at: latest.announcedAt.toISOString(),
+    },
+    updatedAt: follow.updatedAt.toISOString(),
+  };
+}
+
+export const listFollows = defineUseCase({
+  name: 'mailing.follow.list',
+  kind: 'query',
+  description:
+    'List the sections that can be followed by mail: per section the signup form and its list, whether announcements are on and since when, how many confirmed followers there are and the latest article announced (or skipped, and why). No addresses.',
+  requires: 'supporters:read',
+  input: z.object({}).strict(),
+  output: z.object({ follows: z.array(FollowOut) }),
+  examples: [{ input: {} }],
+  async handler(ctx) {
+    const follows = [];
+    for (const f of await ctx.mailFollows.list()) follows.push(await view(ctx, f));
+    return { follows };
+  },
+});
+
+export const updateFollow = defineUseCase({
+  name: 'mailing.follow.update',
+  kind: 'command',
+  description:
+    "Let people follow a section by mail: name the signup form shown on the section's page, whose list then gets one short mail (title, image, lead, link) for every article first published in the section while this is on. Articles published before it was switched on are never mailed, nor restricted ones. Refuses an unknown section and a form that is not a signup form.",
+  requires: 'mailing:send',
+  input: z
+    .object({ sectionId: z.string().guid(), formId: z.string().guid(), enabled: z.boolean() })
+    .strict(),
+  output: FollowOut,
+  examples: [{ input: { sectionId: exampleId(0x1), formId: exampleId(0x2), enabled: true } }],
+  async handler(ctx, { sectionId, formId, enabled }) {
+    requireEntitled(ctx.principal, 'mailing.enabled');
+    if (!(await ctx.sections.get(sectionId)))
+      throw refuse('mailing.follow.no-section', 'unknown section');
+    const form = await ctx.forms.findById(formId);
+    if (!form || form.kind !== 'signup')
+      throw refuse('mailing.follow.not-signup', 'the form is not a signup form');
+    const now = ctx.clock.now();
+    const existing = await ctx.mailFollows.get(sectionId);
+    const follow: MailFollow = {
+      sectionId,
+      formId,
+      enabled,
+      // Since the latest switch from off to on: what was published while it was off stays unsent.
+      enabledSince: enabled ? (existing?.enabled ? existing.enabledSince : now) : null,
+      updatedAt: now,
+    };
+    await ctx.mailFollows.save(follow);
+    return view(ctx, follow);
+  },
+});
+
+export const testFollow = defineUseCase({
+  name: 'mailing.follow.test',
+  kind: 'command',
+  description:
+    "Send the announcement of one published article in a section to the operator's own address, as a test: the mail a follower would get, marked as a test in the subject, in the site's default locale where the article has it. Sends to nobody else and records nothing. Refuses an article that is not in the section or cannot be mailed.",
+  requires: 'mailing:send',
+  effect: 'send',
+  // A test goes to the address of whoever asks; a key and an agent have none.
+  actors: ['operator'],
+  input: z.object({ sectionId: z.string().guid(), itemId: z.string().guid() }).strict(),
+  output: z.object({ status: z.literal('queued') }),
+  examples: [{ input: { sectionId: exampleId(0x1), itemId: exampleId(0x2) } }],
+  async handler(ctx, { sectionId, itemId }) {
+    const { principal } = ctx;
+    requireEntitled(principal, 'mailing.enabled');
+    if (principal.actor.kind !== 'operator')
+      throw new UseCaseError('forbidden', 'only an operator has an address to test with');
+    const item = await ctx.content.get(itemId);
+    if (!item || !(await announceable(ctx, item, sectionId)).length)
+      throw refuse(
+        'mailing.follow.not-mailable',
+        'the article cannot be announced in this section'
+      );
+    const props: FollowTestProps = { sectionId, itemId, operatorId: principal.actor.operatorId };
+    await ctx.events.publish({
+      id: ctx.ids.next(),
+      type: FOLLOW_TEST_REQUESTED,
+      tenantId: principal.tenantId,
+      occurredAt: ctx.clock.now(),
+      actor: principal.actor,
+      props: { ...props },
+    });
+    return { status: 'queued' as const };
+  },
+});
+
+type Announceable = { locale: string; revisionId: string; doc: ContentDocument };
+
+/**
+ * The published locales of `item` that may be announced in `sectionId`: an article, public, whose
+ * published revision names that section.
+ */
+async function announceable(
+  ctx: TransactionContext,
+  item: ItemRecord,
+  sectionId: string
+): Promise<Announceable[]> {
+  if (item.type !== 'article') return [];
+  const out: Announceable[] = [];
+  for (const state of item.publication) {
+    if (statusOf(state) !== 'published' || !state.publishedRevisionId) continue;
+    const revision = await ctx.content.revision(item.id, state.publishedRevisionId);
+    const doc = revision?.document;
+    if (!doc || doc.type !== 'article' || doc.sectionId !== sectionId) continue;
+    if (doc.access.level !== 'public') continue;
+    out.push({ locale: state.locale, revisionId: revision.id, doc });
+  }
+  return out;
+}
+
+type MailTenant = { name: string; slug: string; defaultLocale: string };
+
+async function emailSite(
+  ctx: TransactionContext,
+  deps: Pick<ConfirmationMailDeps, 'platform'>,
+  tenant: MailTenant
+): Promise<EmailSite> {
+  const primaryHostname = (await ctx.hostnames.primary())?.hostname ?? null;
+  return {
+    name: tenant.name,
+    url: siteUrl({ slug: tenant.slug, primaryHostname }, deps.platform, ''),
+    defaultLocale: tenant.defaultLocale,
+  };
+}
+
+/**
+ * The announcement of one locale: the article's hero image, title and lead, and a panel naming
+ * the section with one button to the article. The subject names the section too.
+ */
+export async function followMail(
+  ctx: TransactionContext,
+  input: { item: ItemRecord; doc: ContentDocument; locale: string; site: EmailSite }
+): Promise<{ subject: string; html: string; text: string }> {
+  const { item, doc, locale, site } = input;
+  const section =
+    doc.type === 'article' && doc.sectionId && (await ctx.sections.get(doc.sectionId));
+  const name = section
+    ? (section.title[locale] ?? section.title[site.defaultLocale] ?? section.slug)
+    : site.name;
+  const email = await emailDocument(ctx, {
+    item,
+    doc: { ...doc, blocks: [] },
+    locale,
+    site,
+    unsubscribe: UNSUBSCRIBE_PLACEHOLDER,
+  });
+  const media = doc.type === 'article' && doc.presentation?.profile === 'media';
+  const subject = t(locale, 'mail.follow.subject', { section: name, title: email.title });
+  return {
+    subject,
+    ...ctx.emailRenderer.render({
+      ...email,
+      subject,
+      blocks: [
+        {
+          type: 'panel',
+          tone: 'accent',
+          label: null,
+          title: t(locale, 'mail.follow.label', { section: name }),
+          body: null,
+          image: null,
+          actions: [
+            {
+              label: t(locale, media ? 'mail.follow.watch' : 'mail.follow.read'),
+              href: email.webUrl,
+            },
+          ],
+        },
+      ],
+    }),
+  };
+}
+
+/**
+ * Announce `itemId` to the followers of its section when this is the moment: see the header for
+ * the conditions. Runs in the subscriber's transaction with the item locked.
+ */
+async function announce(
+  ctx: TransactionContext,
+  deps: Pick<ConfirmationMailDeps, 'platform'>,
+  tenant: MailTenant,
+  event: ContentFirstPublishedProps
+): Promise<void> {
+  const item = await ctx.content.lock(event.itemId);
+  if (!item || item.type !== 'article') return;
+  // Taken offline again before this ran: nothing is announced for it.
+  const pinned = item.publication.find((s) => s.locale === event.locale)?.publishedRevisionId;
+  if (!pinned) return;
+  const first = await ctx.content.revision(item.id, pinned);
+  const sectionId = first?.document.type === 'article' ? first.document.sectionId : null;
+  if (!sectionId) return;
+  const follow = await ctx.mailFollows.get(sectionId);
+  if (!follow?.enabled || !follow.enabledSince) return;
+  // Strictly after switching on: a publication in the same instant was not meant for it.
+  if (new Date(event.firstPublishedAt).getTime() <= follow.enabledSince.getTime()) return;
+  const form = await ctx.forms.findById(follow.formId);
+  if (!form || form.kind !== 'signup') return;
+  const locales = await announceable(ctx, item, sectionId);
+  if (!locales.length) return;
+
+  const now = ctx.clock.now();
+  const recipients = await ctx.supporters.countMembers(form.list);
+  const used = await ctx.usage.mailsThisMonth();
+  const skipped: MailFollowSkip | null = !recipients
+    ? 'no_recipients'
+    : used + recipients > limitOf(ctx.principal, 'mail.monthly_max')
+      ? 'monthly_limit'
+      : null;
+  const editionId = skipped ? null : ctx.ids.next();
+  const recorded = await ctx.mailFollows.announce({
+    itemId: item.id,
+    sectionId,
+    editionId,
+    skipped,
+    announcedAt: now,
+  });
+  if (!recorded || !editionId) return;
+
+  const site = await emailSite(ctx, deps, tenant);
+  const made: MailEditionLocale[] = [];
+  for (const { locale, revisionId, doc } of locales)
+    made.push({ locale, revisionId, ...(await followMail(ctx, { item, doc, locale, site })) });
+  await storeEdition(ctx, { id: editionId, itemId: item.id, list: form.list, recipients, made });
+}
+
+/** Announces a newly published article in a followed section, from the outbox. */
+export function followSubscriber(
+  deps: Pick<ConfirmationMailDeps, 'platform' | 'tenants'> & Pick<EditionMailDeps, 'uow' | 'access'>
+): Subscriber {
+  return {
+    name: FOLLOW_SUBSCRIBER,
+    types: [CONTENT_FIRST_PUBLISHED],
+    async handle(event: DomainEvent) {
+      const access = await deps.access(event.tenantId);
+      const principal = systemPrincipal(event.tenantId, FOLLOW_SUBSCRIBER, access);
+      if (access.status === 'suspended' || !entitled(principal, 'mailing.enabled')) return;
+      const tenant = await deps.tenants.findById(event.tenantId);
+      if (!tenant) throw new Error(`tenant ${event.tenantId} not found`);
+      const props = event.props as unknown as ContentFirstPublishedProps;
+      await deps.uow.run(principal, (ctx) => announce(ctx, deps, tenant, props));
+    },
+  };
+}
+
+/**
+ * The test announcement of `mailing.follow.test`, rendered when it is sent, to the operator who
+ * asked: the default locale when the article has it, else its first announceable one. The footer
+ * link leads to the plain unsubscribe page, as in a newsletter test.
+ */
+export function followTestMailSource(
+  deps: ConfirmationMailDeps & Pick<EditionMailDeps, 'access'>
+): MailSource {
+  return async (event) => {
+    if (event.type !== FOLLOW_TEST_REQUESTED) return null;
+    const p = event.props as unknown as FollowTestProps;
+    const access = await deps.access(event.tenantId);
+    const principal = systemPrincipal(event.tenantId, FOLLOW_TEST_SUBSCRIBER, access);
+    if (access.status === 'suspended' || !entitled(principal, 'mailing.enabled')) return null;
+    const tenant = await deps.tenants.findById(event.tenantId);
+    if (!tenant) throw new Error(`tenant ${event.tenantId} not found`);
+    return deps.uow.run(principal, async (ctx): Promise<MailMessage | null> => {
+      const member = await ctx.members.get(p.operatorId);
+      const item = await ctx.content.get(p.itemId);
+      if (!member || !item) return null;
+      const locales = await announceable(ctx, item, p.sectionId);
+      const one = locales.find((l) => l.locale === tenant.defaultLocale) ?? locales[0];
+      if (!one) return null;
+      const site = await emailSite(ctx, deps, tenant);
+      const mail = await followMail(ctx, { item, doc: one.doc, locale: one.locale, site });
+      return {
+        from: { email: deps.from.email, name: tenant.name },
+        to: { email: member.email },
+        subject: testSubject(one.locale, mail.subject),
+        ...withUnsubscribeUrl(mail, `${site.url}${UNSUBSCRIBE_PATH}`),
+        stream: 'transactional',
+      };
+    });
+  };
+}
+
+/** Sends a test announcement after commit, from the outbox, once per request (`sendOnce`). */
+export function followTestMailSubscriber(
+  deps: ConfirmationMailDeps & Pick<EditionMailDeps, 'access'>
+): Subscriber {
+  const source = followTestMailSource(deps);
+  return {
+    name: FOLLOW_TEST_SUBSCRIBER,
+    types: [FOLLOW_TEST_REQUESTED],
+    async handle(event) {
+      const message = await source(event);
+      if (message) await sendOnce(deps, event, FOLLOW_TEST_SUBSCRIBER, message);
+    },
+  };
+}

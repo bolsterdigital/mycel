@@ -9,7 +9,10 @@
 // path form); HTML prepends it, Markdown makes the path absolute through `siteUrl`. Rejected:
 // storing finished hrefs, which would make the Markdown of a dev request carry the dev prefix.
 
+import type { RenderOverviewFilters } from './overview-filters.js';
 import type { framingAttributes } from './framing.js';
+import type { ChartLanguage } from '@mycel/chart';
+import type { ChartSpec } from '@mycel/chart/check';
 import { bunnyStreamVideoUrl, type EmbedId } from '@mycel/core';
 import type {
   BlockProps,
@@ -129,6 +132,7 @@ export interface RenderMeta {
   /** Structured public links; previews can keep the plain-text byline. */
   bylineParts?: { text: string; href?: string }[];
   section: string | null;
+  sectionHref?: string;
 }
 
 /**
@@ -160,6 +164,7 @@ export interface RenderIntro {
    */
   header: DocumentHeader;
   article?: {
+    series?: string;
     portraits: boolean;
     initial: boolean;
     readingTime: string | null;
@@ -169,6 +174,10 @@ export interface RenderIntro {
   action?: RenderAction | null;
   meta: RenderMeta | null;
   /** Absent on everything but an event page with a start. */
+  vacancy?: {
+    facts: { term: string; value: string }[];
+    action: { href: string; label: string } | null;
+  };
   event?: RenderEvent | null;
   /**
    * The media profile's recording on top (ADR 025, amended 2026-11-27): the article's first
@@ -191,9 +200,9 @@ export interface RenderForm {
    * `membership-interval`; null when the tier sells nothing now, absent on every other form.
    */
   membership?: { legend: string; options: { value: string; label: string }[] } | null;
-  startedToken: string;
+  startedToken?: string;
   /** The ALTCHA challenge the form script solves (`forms/proof.ts`); fresh per render. */
-  proof: ProofChallenge;
+  proof?: ProofChallenge;
   submitLabel: string;
   /** Shown on the page's thank-you page after a successful post. */
   thankYou: string;
@@ -290,6 +299,7 @@ export type RenderBlock = { id: string } & (
   | {
       type: 'cta';
       variant: BlockProps<'cta'>['variant'];
+      continueReading: boolean;
       title: string;
       body: string | null;
       actions: RenderAction[];
@@ -380,6 +390,12 @@ export type RenderBlock = { id: string } & (
       start?: number;
     }
   | {
+      type: 'chart';
+      /** The chart in this locale, checked; null when it does not pass (a stored draft of a newer build). */
+      spec: ChartSpec | null;
+      language: ChartLanguage;
+    }
+  | {
       type: 'social-conversation';
       links: (ReturnType<typeof socialConversationLinks>[number] & {
         counts?: { replies?: number; reposts?: number };
@@ -419,7 +435,8 @@ export type RenderBlock = { id: string } & (
     }
   | {
       type: 'overview';
-      layout: 'cards' | 'list';
+      filters?: RenderOverviewFilters;
+      layout: BlockProps<'overview'>['layout'];
       width: Width;
       entries: {
         id: string;
@@ -434,8 +451,10 @@ export type RenderBlock = { id: string } & (
         date: { iso: string; label: string };
         /** An event's place, or the host of its online address; null for anything else. */
         place: string | null;
+        vacancy?: string;
         /** Decorative: the title beside it names the item. */
         image: RenderImage | null;
+        leadStory?: { section: string | null };
         pinned: boolean;
         /** For members or a tier: the card names it, and its link leads to the teaser. */
         restricted: boolean;

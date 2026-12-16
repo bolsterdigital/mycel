@@ -143,3 +143,35 @@ it('puts the first served recording on top of a media article and falls back to 
   expect(media).toEqual(articleView(doc, 'nl'));
   expect(media?.video).toBeUndefined();
 });
+
+it('publishes the wide layout with series text in the served locale only', async () => {
+  const invoker = new Invoker(buildRegistry(), new MemoryUnitOfWork());
+  const admin = systemPrincipal(TENANT, 'test');
+  const visitor = anonymousPrincipal(TENANT, ['content:read']);
+  const { item, revision } = await invoker.run(useCases.createItem, admin, {
+    slug: 'walking-route',
+    document: {
+      type: 'article',
+      defaultLocale: 'nl',
+      locales: ['nl', 'en'],
+      title: { nl: 'Wandelroute', en: 'Walking route' },
+      series: { nl: 'De buurt te voet' },
+      presentation: { profile: 'post', overrides: { post: { header: 'wide' } } },
+      blocks: [],
+    },
+  });
+  for (const locale of ['nl', 'en']) {
+    await invoker.run(useCases.publishItem, admin, {
+      itemId: item.id,
+      revisionId: revision.id,
+      locale,
+    });
+    const result = await invoker.run(useCases.getPublished, visitor, {
+      type: 'article',
+      slug: 'walking-route',
+      locale,
+    });
+    expect(result.presentation?.header).toBe('wide');
+    expect(result.articleView?.series).toBe(locale === 'nl' ? 'De buurt te voet' : undefined);
+  }
+});

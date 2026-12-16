@@ -1,11 +1,10 @@
-// One monthly or yearly gift (`donation.subscription.get`, MY-254 PR 2): what is given, where it
-// stands, its payments and its ledger, and one thing to change: "Stop" (`donation.subscription.
-// cancel`), which charges nothing more. That use case holds the authorization
-// (`donations:write`) and the tenant boundary; the load only decides whether to offer the button.
-// An id that is no gift of this site is 404. The giver's address comes only with
-// `supporters:read`, as on the list.
-import { can, isUuid, useCases } from '@mycel/core';
-import { act, loaded } from '#lib/server/admin/admin-actions.js';
+// Administration of one recurring gift. The registry owns the permissions, state transitions
+// and notifications, so the browser and the API apply the same rules.
+import { can, hasChargeRetry, isUuid, useCases } from '@mycel/core';
+import { centsOf } from '#lib/money.js';
+import { actorNames } from '#lib/server/admin/admin.js';
+import { actorLabel } from '#lib/server/content/content-admin.js';
+import { act, loaded, text } from '#lib/server/admin/admin-actions.js';
 import { refuse } from '#lib/server/http/refuse.js';
 import { runtime } from '#lib/server/runtime.js';
 import type { Actions, PageServerLoad } from './$types';
@@ -19,26 +18,98 @@ export const load: PageServerLoad = async ({ parent, locals, params }) => {
     runtime().invoker.run(useCases.getSubscription, principal, { subscriptionId: params.id })
   );
   const live = ['pending', 'active', 'paused'].includes(subscription.status);
+  const managing = can(principal, 'donations:write') && !subscription.cancelAtPeriodEnd;
+  const running = subscription.status === 'active' || subscription.status === 'paused';
+  const names =
+    ledger.some((entry) => entry.cause === 'operator') && can(principal, 'content:read')
+      ? await actorNames(principal, locals)
+      : null;
   return {
     subscription,
-    ledger: ledger.toReversed(),
+    ledger: ledger.toReversed().map(({ actor, ...entry }) => ({
+      ...entry,
+      who: entry.cause === 'operator' && names ? actorLabel(actor, names) : null,
+    })),
     payments,
     supporter,
-    canStop: live && !subscription.cancelAtPeriodEnd && can(principal, 'donations:write'),
+    canStop: live && managing,
+    canChange: running && managing && subscription.kind === 'donation',
+    canSendLink: running && managing && Boolean(subscription.supporterId),
+    canRetry:
+      managing &&
+      subscription.kind === 'donation' &&
+      hasChargeRetry(subscription, runtime().clock.now().toISOString()),
   };
 };
 
+const change =
+  (action: 'pause' | 'resume' | 'amount' | 'retry'): Actions[string] =>
+  (event) =>
+    act(
+      event,
+      action,
+      {
+        conflict: 'admin.giving.change.failed',
+        notFound: 'admin.giving.gone',
+        invalid: 'admin.giving.amount.invalid',
+      },
+      async (principal, form) => {
+        const { changed } = await runtime().invoker.run(useCases.updateSubscription, principal, {
+          subscriptionId: event.params.id,
+          action,
+          ...(action === 'amount' ? { amount: centsOf(text(form, 'amount')) ?? 0 } : {}),
+        });
+        return {
+          done: changed
+            ? (`admin.giving.${action}.done` as const)
+            : ('admin.giving.change.same' as const),
+        };
+      }
+    );
+
 export const actions: Actions = {
+  pause: change('pause'),
+  resume: change('resume'),
+  amount: change('amount'),
+  retry: change('retry'),
+  link: (event) =>
+    act(
+      event,
+      'link',
+      { conflict: 'admin.giving.change.failed', notFound: 'admin.giving.gone' },
+      async (principal) => {
+        const { queued } = await runtime().invoker.run(
+          useCases.requestSubscriptionLink,
+          principal,
+          {
+            subscriptionId: event.params.id,
+          }
+        );
+        return {
+          done: queued
+            ? ('admin.giving.link.done' as const)
+            : ('admin.giving.link.skipped' as const),
+        };
+      }
+    ),
   stop: (event) =>
     act(
       event,
       'stop',
       { conflict: 'admin.giving.stop.failed', notFound: 'admin.giving.gone' },
       async (principal) => {
-        await runtime().invoker.run(useCases.cancelSubscription, principal, {
-          subscriptionId: event.params.id,
-        });
-        return { done: 'admin.giving.stop.done' as const };
+        const { subscription } = await runtime().invoker.run(
+          useCases.cancelSubscription,
+          principal,
+          {
+            subscriptionId: event.params.id,
+          }
+        );
+        return {
+          done: subscription.cancelAtPeriodEnd
+            ? ('admin.giving.stop.memberDone' as const)
+            : ('admin.giving.stop.done' as const),
+        };
       }
     ),
 };

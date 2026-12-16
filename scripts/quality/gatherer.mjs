@@ -62,6 +62,7 @@ export class IdentityGatherer extends BaseGatherer {
           ),
           form: has('form[method="post"]'),
           hero: has('.hero'),
+          wideHeader: has('.wide-article-heading') && has('.wide-article-image img'),
           proseBlocks: main?.querySelectorAll('.rich-text').length ?? 0,
           closingProse: Boolean(
             main?.lastElementChild?.matches('.rich-text') &&

@@ -38,7 +38,13 @@ export async function boundedBody(request: Request, limit: number): Promise<Requ
     return null;
   }
   if (!request.body) return request;
-  const reader = request.body.getReader();
+  const bytes = await boundedBytes(request.body, limit);
+  return bytes && new Request(request, { body: bytes });
+}
+
+/** Read no more than the given limit. The caller owns cleanup of the underlying stream. */
+export async function boundedBytes(body: ReadableStream<Uint8Array>, limit: number) {
+  const reader = body.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
   try {
@@ -60,5 +66,5 @@ export async function boundedBody(request: Request, limit: number): Promise<Requ
     bytes.set(chunk, offset);
     offset += chunk.byteLength;
   }
-  return new Request(request, { body: bytes });
+  return bytes;
 }

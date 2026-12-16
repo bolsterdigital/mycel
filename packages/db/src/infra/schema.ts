@@ -209,6 +209,7 @@ export interface Database {
     tenant_id: string;
     definition: Json<unknown>;
     created_at: Generated<Date>;
+    updated_at: Generated<Date | null>;
   };
   form_submissions: {
     id: string;
@@ -230,8 +231,8 @@ export interface Database {
     tenant_id: string;
     type: 'page' | 'article';
     profile: ColumnType<
-      'event' | 'zone' | 'dossier' | null,
-      'event' | 'zone' | 'dossier' | null | undefined,
+      'event' | 'zone' | 'dossier' | 'vacancy' | null,
+      'event' | 'zone' | 'dossier' | 'vacancy' | null | undefined,
       never
     >;
     slug: string;
@@ -444,6 +445,16 @@ export interface Database {
     created_at: Timestamp;
     updated_at: Timestamp;
     paid_at: Timestamp | null;
+  };
+  refund_attempts: {
+    tenant_id: string;
+    key: string;
+    payment_id: string;
+    status: string;
+    reason: string | null;
+    actor: Json<unknown>;
+    created_at: Timestamp;
+    updated_at: Timestamp;
   };
   ledger_entries: {
     id: string;
@@ -694,6 +705,22 @@ export interface Database {
     started_at: Timestamp;
     through: Generated<number>;
   };
+  mail_follows: {
+    tenant_id: string;
+    section_id: string;
+    form_id: string;
+    enabled: Generated<boolean>;
+    enabled_since: Timestamp | null;
+    updated_at: Timestamp;
+  };
+  mail_follow_announcements: {
+    tenant_id: string;
+    item_id: string;
+    section_id: string;
+    edition_id: string | null;
+    skipped: string | null;
+    announced_at: Timestamp;
+  };
   launch_steps: {
     tenant_id: string;
     step_id: string;
@@ -805,6 +832,7 @@ export interface Database {
     published_tracks: ColumnType<Record<string, string>, string | undefined, string>;
     draft_chapters: ColumnType<Record<string, string>, string | undefined, string>;
     published_chapters: ColumnType<Record<string, string>, string | undefined, string>;
+    watch_pages: ColumnType<Record<string, string>, string | undefined, string>;
     duration_seconds: number | null;
     has_source: boolean;
     created_at: Timestamp;
@@ -839,6 +867,7 @@ export interface Database {
     result: string;
     request_id: string | null;
     subject_id: string | null;
+    exported_rows: number | null;
   };
   /** The erasure register (0019): permanent, the hash of the address, never the address. */
   supporter_lifecycles: {

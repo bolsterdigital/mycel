@@ -30,8 +30,9 @@ import type { LayoutServerLoad } from './$types';
 
 export const csr = false;
 
-/** The routes whose language is in the path: content, profiles and the site search. */
-const CONTENT_ROUTE = /\/\[\[locale=locale\]\]\/(?:\[\.\.\.path\]|people\/\[slug\]|search)$/;
+/** The routes whose language is in the path: content, profiles, section archives and site search. */
+const CONTENT_ROUTE =
+  /\/\[\[locale=locale\]\]\/(?:\[\.\.\.path\]|(?:people|sections)\/\[slug\]|search)$/;
 
 export const load: LayoutServerLoad = async ({ locals, request, params, route, setHeaders }) => {
   const site = locals.site;
@@ -55,8 +56,9 @@ export const load: LayoutServerLoad = async ({ locals, request, params, route, s
     tdmReservation: aiPolicy(general.aiUse).tdmReservation,
   };
   // A content path has its language in the address; anything else depends on the visitor's.
-  if (!CONTENT_ROUTE.test(route.id ?? '')) setHeaders({ vary: 'accept-language' });
-  const locale = CONTENT_ROUTE.test(route.id ?? '')
+  const localeInPath = CONTENT_ROUTE.test(route.id ?? '');
+  if (!localeInPath) setHeaders({ vary: 'accept-language' });
+  const locale = localeInPath
     ? (localeOf(params.locale, site.tenant) ?? site.tenant.defaultLocale)
     : negotiateLocale(
         request.headers.get('accept-language'),
@@ -66,9 +68,7 @@ export const load: LayoutServerLoad = async ({ locals, request, params, route, s
   // A page that loads sets this itself; one that fails still gets `lang` from here.
   locals.lang ??= locale;
   // The site's feeds in the page's language, so a reader finds them from any content page.
-  const feeds = CONTENT_ROUTE.test(route.id ?? '')
-    ? feedLinks(site, locale, '/', site.tenant.name)
-    : [];
+  const feeds = localeInPath ? feedLinks(site, locale, '/', site.tenant.name) : [];
   return {
     theme,
     locale,

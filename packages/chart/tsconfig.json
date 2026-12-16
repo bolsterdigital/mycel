@@ -1,0 +1,14 @@
+{
+  // src/datavis is a copy compiled as datavis compiles it: without exactOptionalPropertyTypes,
+  // which the copy does not follow (it passes `taal: undefined` where an option is optional).
+  // Editing the copy to satisfy it would break the straight copy (README.md § Updating).
+  // Rejected: a second tsconfig only for the copy (two build roots for one package).
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist",
+    "exactOptionalPropertyTypes": false
+  },
+  "include": ["src"],
+  "exclude": ["src/**/*.test.ts"]
+}

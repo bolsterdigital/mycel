@@ -15,6 +15,11 @@ import { bytesToHex } from '../util/bytes.js';
 
 export const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 
+const SessionProfile = z.object({
+  issuer: z.string(),
+  picture: z.string().nullable(),
+});
+
 const SessionPayload = z.object({
   v: z.literal(1),
   typ: z.literal('session'),
@@ -23,6 +28,7 @@ const SessionPayload = z.object({
   op: z.string().guid(),
   email: z.string().email(),
   name: z.string().nullable(),
+  profile: z.unknown().optional(),
   iat: z.number().int(),
   exp: z.number().int(),
 });
@@ -31,6 +37,7 @@ export interface OperatorSession {
   operatorId: string;
   email: string;
   name: string | null;
+  profile?: z.infer<typeof SessionProfile> | undefined;
   issuedAt: Date;
   expiresAt: Date;
 }
@@ -44,7 +51,8 @@ function randomId(): string {
 export async function issueSession(
   signer: Signer,
   clock: Clock,
-  operator: { id: string; email: string; name: string | null }
+  operator: { id: string; email: string; name: string | null },
+  profile?: OperatorSession['profile']
 ): Promise<{ token: string; session: OperatorSession }> {
   const iat = clock.now().getTime();
   const exp = iat + SESSION_TTL_MS;
@@ -56,6 +64,7 @@ export async function issueSession(
       op: operator.id,
       email: operator.email,
       name: operator.name,
+      profile,
       iat,
       exp,
     })
@@ -66,6 +75,7 @@ export async function issueSession(
       operatorId: operator.id,
       email: operator.email,
       name: operator.name,
+      ...(profile && { profile }),
       issuedAt: new Date(iat),
       expiresAt: new Date(exp),
     },
@@ -90,12 +100,15 @@ export async function readSession(
   const parsed = SessionPayload.safeParse(json);
   if (!parsed.success) return null;
   const p = parsed.data;
+  // Optional display data cannot invalidate an otherwise valid session.
+  const profile = SessionProfile.safeParse(p.profile);
   const now = clock.now().getTime();
   if (now >= p.exp || p.exp - p.iat > SESSION_TTL_MS || p.iat > now + 60_000) return null;
   return {
     operatorId: p.op,
     email: p.email,
     name: p.name,
+    ...(profile.success && { profile: profile.data }),
     issuedAt: new Date(p.iat),
     expiresAt: new Date(p.exp),
   };

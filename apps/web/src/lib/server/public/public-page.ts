@@ -47,6 +47,7 @@
 // Its model is in the digest, and a form in it makes the page an item with a form, as above: a
 // newsletter zone makes every page it stands on `no-store`, which is the price of a timing token.
 
+import type { VacancyFilterSelection } from '@mycel/core';
 import { createHash } from 'node:crypto';
 import {
   SHARE_CARD_HEIGHT,
@@ -73,19 +74,22 @@ import {
 } from '../../blocks/resolve.js';
 import type { ContentRoute } from './content-route.js';
 import { runtime } from '../runtime.js';
-import { articleData, eventData } from '../../public/structured-data.js';
+import { jobPosting, vacancyFacts } from '../../public/vacancy.js';
+import { articleData, eventData, videoData } from '../../public/structured-data.js';
+import { sectionPath } from '../../public/section-path.js';
 import { personPath } from '../../public/person-path.js';
 import { ui } from '../../../i18n/index.js';
 import { READER_COOKIE, READER_PATH, readerOfRequest } from './reader.js';
 import { ogLocales } from './share-locale.js';
 import { sitePath, siteTenant, siteUrls, type Site } from '../site.js';
-import { siteBrand, siteChrome, siteNavigation, siteTheme } from './theme.js';
+import { brandPath, siteBrand, siteChrome, siteNavigation, siteTheme } from './theme.js';
 import { cardPlaceholder } from './chrome.js';
 import { siteTracker } from './scripts/analytics.js';
 import { sitePlacement } from './scripts/integrations.js';
 import { refuse } from '#lib/server/http/refuse.js';
 import { renderDossiers, type RenderDossiers } from './related/dossier-box.js';
 import { renderReadMore, type RenderReadMore } from './related/read-more.js';
+import { renderEpisodes, type RenderEpisodes } from './related/episodes.js';
 
 export interface PublicHead {
   /** The item's own address, or the editor's explicit canonical URL (`seo.canonical`). */
@@ -135,11 +139,21 @@ export interface PublicItem {
   /** Whether the first letter of the body is a drop cap: an article on a site that wants one. */
   dropCap: boolean;
   head: PublicHead;
-  structured: ReturnType<typeof articleData> | ReturnType<typeof eventData>;
+  structured:
+    ReturnType<typeof articleData> | ReturnType<typeof eventData> | ReturnType<typeof jobPosting>;
   /** The dossier boxes under the body (MY-260), or null. */
   dossiers: RenderDossiers | null;
   /** "Read more" under an article (MY-304), after the dossier boxes, or null. */
+  employer?: {
+    name: string;
+    website: string | null;
+    bio?: string | undefined;
+    logo: string | null;
+    related: { title: string; href: string }[];
+  } | null;
   readMore: RenderReadMore | null;
+  /** The previous and next episode under a Video/audio article (MY-306), or null. */
+  episodes: RenderEpisodes | null;
   /** The zone between the content and the footer, or null. */
   prefooter: PublicZone | null;
   /** Set when the body was left out for this request; the page shows it after the teaser. */
@@ -167,7 +181,8 @@ export async function loadPublicItem(
   /** The archive page of an overview (`?p=`); 1 without one. */
   archivePage = 1,
   /** The request's cookies, for a restricted item; without them everyone is a visitor. */
-  cookies?: Cookies
+  cookies?: Cookies,
+  vacancyFilters?: VacancyFilterSelection
 ): Promise<PublicItem> {
   const { invoker, uow, conversationCounts } = runtime();
   const { tenant } = site;
@@ -187,7 +202,13 @@ export async function loadPublicItem(
     const signedIn = await readerOfRequest(cookies!, site);
     if (signedIn) item = await read(signedIn);
   }
-  const source = runtimeSource({ invoker, uow, reader, defaultLocale: tenant.defaultLocale });
+  const source = runtimeSource({
+    siteName: tenant.name,
+    invoker,
+    uow,
+    reader,
+    defaultLocale: tenant.defaultLocale,
+  });
   const { timeZone } = (await invoker.run(useCases.getSiteGeneral, reader, {})).value;
   const placeholder = await cardPlaceholder(site, sitePath(site, ''));
   const resolved = await resolveDocument(source, item, {
@@ -195,6 +216,7 @@ export async function loadPublicItem(
     placeholder,
     fallbackLocale: tenant.defaultLocale,
     page: archivePage,
+    ...(vacancyFilters ? { vacancyFilters } : {}),
     path: contentPath(item, locale, tenant.defaultLocale),
     timeZone,
     ...(item.access === 'public' &&
@@ -261,7 +283,13 @@ export async function loadPublicItem(
     locale,
     item.readerMedia
   );
+  if (item.vacancy) header.vacancy = vacancyFacts(item.vacancy, tenant.name, locale);
   const { intro, model } = placeRecording(header, resolved, item.articleView);
+  if (intro.meta && item.section)
+    intro.meta.sectionHref = sitePath(
+      site,
+      sectionPath(item.section.slug, locale, tenant.defaultLocale)
+    );
   if (!intro.article && intro.meta && item.authors?.length) {
     const parts = new Intl.ListFormat(locale, { type: 'conjunction' }).formatToParts(
       item.authors.map((a) => a.name)
@@ -326,9 +354,35 @@ export async function loadPublicItem(
   // The JSON-LD `url` is the same canonical as the link and og:url, explicit or not: three
   // answers to "which address is this" must agree. Rejected: the item's own address here, which
   // would tell search one URL in the link and another in the structured data.
+  // The watch page's `VideoObject` hangs in the same hash as the rest (`digest` below), so a
+  // change of selection or of the recording changes the ETag of every page it is on or off.
+  const video = videoData(item, intro.recording, head.canonical, locale, url);
+  const logo = item.vacancy ? await employerLogo() : null;
+  const employer = item.vacancy?.employer
+    ? {
+        name: item.vacancy.employer.name,
+        website: item.vacancy.employer.website,
+        bio: item.vacancy.employer.bio,
+        logo,
+        related: (item.vacancy.related ?? []).map((row) => ({
+          title: row.title,
+          href: sitePath(
+            site,
+            contentPath({ type: 'page', slug: row.slug }, locale, tenant.defaultLocale)
+          ),
+        })),
+      }
+    : null;
   const structured =
-    articleData(item, head.canonical, locale, tenant.defaultLocale, url) ??
-    eventData(item, head.canonical, locale);
+    articleData(item, head.canonical, locale, tenant.defaultLocale, url, video) ??
+    eventData(item, head.canonical, locale) ??
+    (item.vacancy ? jobPosting(item, tenant.name, head.canonical, logo) : null);
+  async function employerLogo() {
+    if (item.vacancy?.employer)
+      return (await shareImage(item.vacancy.employer.imageId, null, reader, url))?.src ?? null;
+    const { logo } = await siteBrand(site);
+    return logo.active ? url(brandPath('logo', logo.version)) : null;
+  }
   const prefooter =
     item.prefooter === false
       ? null
@@ -342,6 +396,7 @@ export async function loadPublicItem(
   const gate = item.gate ? gateOf(site, item, locale) : null;
   const dossiers = renderDossiers(item, locale, tenant.defaultLocale, timeZone);
   const readMore = await renderReadMore(item, source, locale, tenant.defaultLocale, timeZone);
+  const episodes = renderEpisodes(item, locale, tenant.defaultLocale);
   const page = {
     tenant,
     item,
@@ -352,8 +407,10 @@ export async function loadPublicItem(
     dropCap,
     head,
     structured,
+    employer,
     dossiers,
     readMore,
+    episodes,
     prefooter,
     gate,
     restricted,
@@ -380,12 +437,14 @@ export async function loadPublicItem(
         dropCap,
         head,
         structured,
+        employer,
         access: site.access,
         chrome,
         navigation,
         brand,
         dossiers,
         readMore,
+        episodes,
         prefooter,
         gate,
         tracker,

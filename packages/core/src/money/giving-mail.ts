@@ -56,6 +56,10 @@ const SUBJECT: Record<Kind, MessageKey> = {
   'charge-failed': 'mail.giving.failed.subject',
   ended: 'mail.giving.ended.subject',
   cancelled: 'mail.giving.cancelled.subject',
+  paused: 'mail.giving.paused.subject',
+  resumed: 'mail.giving.resumed.subject',
+  'amount-changed': 'mail.giving.amount.subject',
+  'retry-scheduled': 'mail.giving.retry.subject',
 };
 
 export interface GivingMailInput {
@@ -77,7 +81,7 @@ export interface GivingMailInput {
 }
 
 /** A membership says "membership" where a gift says "gift". */
-const MEMBER_SUBJECT: Record<GivingNoticeKind, MessageKey> = {
+const MEMBER_SUBJECT: Partial<Record<GivingNoticeKind, MessageKey>> = {
   started: 'mail.membership.started.subject',
   'charge-failed': 'mail.membership.failed.subject',
   ended: 'mail.membership.ended.subject',
@@ -96,7 +100,7 @@ export function renderGivingMail(input: GivingMailInput): MailMessage {
   };
   const m = (key: MessageKey) => t(locale, key, params);
   const member = input.membership && kind !== 'link' ? kind : null;
-  const subject = m(member ? MEMBER_SUBJECT[member] : SUBJECT[kind]);
+  const subject = m((member && MEMBER_SUBJECT[member]) || SUBJECT[kind]);
   const paragraphs: string[] = [];
   if (member === 'started') paragraphs.push(m('mail.membership.started.intro'));
   else if (member === 'charge-failed')
@@ -131,6 +135,18 @@ export function renderGivingMail(input: GivingMailInput): MailMessage {
         break;
       case 'ended':
         paragraphs.push(m('mail.giving.ended.intro'), m('mail.giving.again'));
+        break;
+      case 'paused':
+        paragraphs.push(m('mail.giving.paused.intro'));
+        break;
+      case 'resumed':
+        paragraphs.push(m('mail.giving.resumed.intro'));
+        break;
+      case 'amount-changed':
+        paragraphs.push(m('mail.giving.amount.intro'));
+        break;
+      case 'retry-scheduled':
+        paragraphs.push(m('mail.giving.retry.intro'));
         break;
       case 'cancelled':
         paragraphs.push(m('mail.giving.cancelled.intro'), m('mail.giving.thanks'));
@@ -174,7 +190,15 @@ ${after.length ? `    <p style="font-size:.875rem;color:#52525b">${after.map(esc
 }
 
 /** The notices that carry the link to the page; a gift that stopped has nothing to manage. */
-const WITH_LINK: readonly Kind[] = ['link', 'started', 'charge-failed'];
+const WITH_LINK: readonly Kind[] = [
+  'link',
+  'started',
+  'charge-failed',
+  'paused',
+  'resumed',
+  'amount-changed',
+  'retry-scheduled',
+];
 
 /** The message for a link request or a notice, or null once there is nobody or nothing to send. */
 export function givingMailSource(deps: ConfirmationMailDeps): MailSource {
@@ -209,7 +233,8 @@ export function givingMailSource(deps: ConfirmationMailDeps): MailSource {
     const read = await deps.uow.run(system, async (ctx) => {
       const sub = subscriptionId ? await ctx.subscriptions.get(subscriptionId) : null;
       const id = supporterId ?? sub?.supporterId ?? null;
-      const giver = id ? await ctx.supporters.getProjectionById(id) : null;
+      const giver =
+        id && !(await ctx.erasures.get(id)) ? await ctx.supporters.getProjectionById(id) : null;
       return {
         giver,
         primary: await ctx.hostnames.primary(),

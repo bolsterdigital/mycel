@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { systemPrincipal, useCases } from '@mycel/core';
 import { callApi } from '../api';
+import { expectNoAxeViolations } from '../axe';
 import { editorReady, postDraftPreview, reloadsEditor } from '../editor';
 import { tenantId, withInvoker } from '../invoker';
 import { layoutGate, NARROW, setTextSize } from '../layout';
@@ -27,7 +28,7 @@ async function upload(page: Page, name: string) {
 export async function exerciseArticleProfiles(page: Page) {
   test.setTimeout(120_000);
   const slug = 'profile-' + randomUUID().slice(0, 8);
-  const photos = [await upload(page, 'otters-drijven'), await upload(page, 'otter-portret')];
+  const photos = [await upload(page, 'otters-drijven'), await upload(page, 'otter-sporen')];
   const createAuthor = (suffix: string, fields: Record<string, string>) =>
     callApi(page.request, 'content.person.create', { slug: slug + suffix, ...fields });
   const first = await createAuthor('-a', {
@@ -39,8 +40,20 @@ export async function exerciseArticleProfiles(page: Page) {
     name: 'Noor van den Berg van Oosterwijk',
     pagePolicy: 'never',
   });
+  const names = {
+    nl: 'Architectuur en stedenbouw in de Rotterdamse wijken',
+    en: 'Architecture and urban planning in the neighbourhoods',
+  };
+  const section = await callApi<{ id: string }>(page.request, 'content.section.create', {
+    slug,
+    title: names,
+  });
   const principal = systemPrincipal(await tenantId(), 'e2e');
   for (const [index, photo] of photos.entries()) {
+    await callApi(page.request, 'media.update', {
+      id: photo,
+      credit: { work: null, photographer: 'Ada Vermeer' },
+    });
     const story = await callApi(page.request, 'content.item.create', {
       slug: slug + index,
       document: {
@@ -54,6 +67,7 @@ export async function exerciseArticleProfiles(page: Page) {
           mediaId: photo,
           framing: { mode: 'manual', point: { x: 0.5, y: index ? 0.3 : 0.5 } },
         },
+        sectionId: section.id,
         authorIds: index ? [second.id, first.id] : [first.id, second.id],
         blocks: [],
         presentation: { profile: 'longread', overrides: { longread: { header: 'standard' } } },
@@ -72,7 +86,9 @@ export async function exerciseArticleProfiles(page: Page) {
       [1440, 900],
     ] as const) {
       await page.setViewportSize({ width, height });
-      await page.goto('/probe/' + (width === 1024 ? '' : 'en/') + 'articles/' + slug + index);
+      await page.goto(
+        '/probe/' + (width === 1024 ? '' : 'en/') + 'articles/' + slug + index + '?edition=compact'
+      );
       const img = page.locator('.article-compact img');
       await expect(img).toBeVisible();
       await expect
@@ -131,8 +147,38 @@ export async function exerciseArticleProfiles(page: Page) {
     await expect(
       advanced.locator('[name="profile.longread.header"][value="standard"]')
     ).toBeChecked();
+    // Resetting the override previews the profile default, while switching to Post
+    // restores its own compact presentation and byline on publication.
+    await header.first().press('Space');
+    await postDraftPreview(page, story.item.id, 'probe', locale);
+    await expect(page.locator('.page-cover')).toBeVisible();
+    await page.goto(edit + '?locale=' + locale);
+    await editorReady(page);
+    await post.press('Space');
+    await saveProfile(page);
+    await expect(post).toBeChecked();
+    const compact = await page.locator(`[data-preview-link="${locale}"]`).getAttribute('href');
+    expect(await (await page.request.get(compact!)).text()).toContain('article-compact');
+    await publishProfile(page, locale);
+    await page.goto(
+      '/probe/' + (locale === 'en' ? 'en/' : '') + 'articles/' + slug + index + '?edition=published'
+    );
+    await expect(page.locator('.article-meta.expanded')).toHaveCount(0);
+    await expect(page.locator('.article-compact img')).toBeVisible();
+    await page.goto(edit + '?locale=' + locale);
+    await editorReady(page);
+    await long.press('Space');
+    await advanced.locator('summary').press('Enter');
+    const wide = advanced.locator('[name="profile.longread.header"][value="wide"]');
+    const crop = page.locator('[data-image-placement][data-picker="heroImageId"]');
+    await expect(crop).toBeVisible();
     await header.first().focus();
-    await page.keyboard.press('Space');
+    await page.keyboard.press('ArrowUp');
+    await expect(wide).toBeChecked();
+    await expect(wide).toBeFocused();
+    await expect(crop).toBeHidden();
+    const wideLabel = advanced.locator('label').filter({ hasText: /^(Wide image|Breed beeld)$/ });
+    await expect(wideLabel).toBeVisible();
     await page.setViewportSize(NARROW);
     await setTextSize(page, '200%');
     await layoutGate(
@@ -157,38 +203,90 @@ export async function exerciseArticleProfiles(page: Page) {
       });
     await setTextSize(page, '100%');
     await postDraftPreview(page, story.item.id, 'probe', locale);
-    await expect(page.locator('.page-cover')).toBeVisible();
+    await expect(page.locator('.wide-article-image img')).toBeVisible();
+    await expect(page.locator('.wide-article-heading a')).toHaveText(names[locale]);
     await page.goto(edit + '?locale=' + locale);
     await editorReady(page);
-    await post.focus();
-    await page.keyboard.press('Space');
-    await reloadsEditor(page, () =>
-      page
-        .getByRole('button', { name: /^(Save|Opslaan)$/ })
-        .first()
-        .press('Enter')
-    );
-    await expect(post).toBeChecked();
+    await long.press('Space');
+    await advanced.locator('summary').press('Enter');
+    await wide.check();
+    const series = locale === 'nl' ? '' : 'Walking the city';
+    await page.locator(`[name="series.${locale}"]`).fill(series);
+    await saveProfile(page);
+    await expect(long).toBeChecked();
     const savedPreview = await page.locator(`[data-preview-link="${locale}"]`).getAttribute('href');
     const saved = await page.request.get(savedPreview!);
     expect(saved.ok()).toBe(true);
-    expect(await saved.text()).toContain('article-compact');
-    await openPublication(page);
-    await page
-      .locator('#publication-' + locale)
-      .getByRole('button', { name: /^(Publish changes|Wijzigingen publiceren)$/i })
-      .press('Enter');
-    await expect(
-      page
-        .getByRole('status')
-        .filter({ hasText: /Published in|Gepubliceerd in/ })
-        .first()
-    ).toBeVisible();
-    // The earlier visit is fresh in this browser's HTTP cache for 60 seconds. Read as a new visitor.
-    await page.goto(
-      '/probe/' + (locale === 'en' ? 'en/' : '') + 'articles/' + slug + index + '?edition=published'
+    expect(await saved.text()).toContain('wide-article-image');
+    await publishProfile(page, locale);
+    const prefix = locale === 'en' ? '/probe/en' : '/probe';
+    const archive = `${prefix}/sections/${slug}`;
+    const article = `${prefix}/articles/${slug}${index}`;
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(archive);
+    // A public card opens the edition as a new visitor, without reusing the compact cached page.
+    await page.locator(`main a[href="${article}"]`).first().click();
+    await expect(page.locator('main h1')).toHaveCount(1);
+    const heading = page.locator('.wide-article-heading');
+    const link = heading.getByRole('link', { name: names[locale], exact: true });
+    await expect(link).toHaveAttribute('href', archive);
+    await expect(page.locator('.article-meta .section-link')).toHaveCount(0);
+    await expect(heading.getByRole('link')).toHaveCount(1);
+    if (series) await expect(heading.locator('.wide-article-series')).toHaveText(series);
+    else await expect(heading.locator('.wide-article-series')).toHaveCount(0);
+    const figure = page.locator('.wide-article-image');
+    await expect(figure.locator('figcaption')).toContainText('Ada Vermeer');
+    await expect(page.locator('.article-authors')).toContainText('Sam de Vries');
+    await expect(page.locator('.article-authors')).not.toContainText('Ada Vermeer');
+    const image = figure.locator('img');
+    await expect
+      .poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth))
+      .toBeGreaterThan(0);
+    const size = await image.evaluate((img: HTMLImageElement) => ({
+      ratio: img.width / img.height,
+      intrinsic: Number(img.getAttribute('width')) / Number(img.getAttribute('height')),
+    }));
+    expect(size.ratio).toBeCloseTo(size.intrinsic, 2);
+    expect((await figure.boundingBox())!.width < (await heading.boundingBox())!.width).toBe(
+      !!index
     );
-    await expect(page.locator('.article-meta.expanded')).toHaveCount(0);
-    await expect(page.locator('.article-compact img')).toBeVisible();
+
+    await page.setViewportSize(NARROW);
+    await setTextSize(page, '200%');
+    await layoutGate(page, 'wide article at 320 and 200%', '.wide-article-heading');
+    await expectNoAxeViolations(page, { label: 'wide article ' + locale, dark: true });
+    for (
+      let tab = 0;
+      tab < 30 && !(await link.evaluate((el) => el === document.activeElement));
+      tab++
+    )
+      await page.keyboard.press('Tab');
+    await expect(link).toBeFocused();
+    await expect(link).toHaveCSS('outline-style', 'solid');
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(new RegExp(`${archive}$`));
   }
+}
+
+async function saveProfile(page: Page) {
+  await reloadsEditor(page, () =>
+    page
+      .getByRole('button', { name: /^(Save|Opslaan)$/ })
+      .first()
+      .press('Enter')
+  );
+}
+
+async function publishProfile(page: Page, locale: string) {
+  await openPublication(page);
+  await page
+    .locator('#publication-' + locale)
+    .getByRole('button', { name: /^(Publish changes|Wijzigingen publiceren)$/i })
+    .press('Enter');
+  await expect(
+    page
+      .getByRole('status')
+      .filter({ hasText: /Published in|Gepubliceerd in/ })
+      .first()
+  ).toBeVisible();
 }

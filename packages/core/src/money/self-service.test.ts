@@ -301,12 +301,15 @@ describe('donor self-service (ADR 005 rule 6)', () => {
   });
 
   it('mails a link only to an address that gives here, once a day, with one answer for all', async () => {
-    await gift();
+    const { subscriptionId } = await gift();
     await supporter('reader@example.org');
     for (const email of ['noor@example.org', 'reader@example.org', 'nobody@example.org'])
       expect(await request(email)).toEqual({ status: 'accepted' });
     expect(uow.store.outbox.filter((e) => e.type === SELF_LINK_REQUESTED)).toHaveLength(1);
     expect(await request('noor@example.org')).toEqual({ status: 'accepted' });
+    expect(await invoker.run(useCases.requestSubscriptionLink, admin, { subscriptionId })).toEqual({
+      queued: false,
+    });
     expect(uow.store.outbox.filter((e) => e.type === SELF_LINK_REQUESTED)).toHaveLength(1);
     // Without the form's honeypot and timing token: a bot, the same answer, nothing sent.
     clock.advance(DAY + 1000);

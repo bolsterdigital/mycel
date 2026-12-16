@@ -60,3 +60,12 @@ test('a property with the same name is not a use', () => {
   };
   assert.deepEqual(deadExports(files, pkgs), ['packages/lib/src/a.ts#name']);
 });
+
+test('the datavis copy is not checked; the entry beside it is', () => {
+  const files = {
+    'packages/chart/src/datavis/model.ts': 'export const used = 1;\nexport const unused = 2;',
+    'packages/chart/src/check.ts':
+      "import { used } from './datavis/model.js';\nexport const entry = used;",
+  };
+  assert.deepEqual(deadExports(files, pkgs), ['packages/chart/src/check.ts#entry']);
+});

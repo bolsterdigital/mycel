@@ -1,5 +1,5 @@
 // The site's sitemap: every published locale of a page or article from the public list
-// (`content.published.list`, the publication pointers, never a draft), plus the public people.
+// (`content.published.list`, the publication pointers, never a draft), plus public people and section archives.
 // A `noindex` locale is left out, and so is one whose canonical is another address (that address
 // is the one to index). A restricted item is listed with its address only: the list
 // carries no text, and its body stays behind the access rule (ADR 018; its page serves the
@@ -8,7 +8,7 @@
 //
 // Size: one response holds at most SEGMENT list rows. A site with more gets a sitemap index at
 // this same address whose parts are `?from=start` and `?from=<cursor>`, each a cursor of the list
-// at a segment boundary; the people go in the first part. The index walks the light rows of the
+// at a segment boundary; people and sections go in the first part. The index walks the light rows of the
 // list once to find those boundaries. Rejected: page numbers (`?page=n`, an offset: a
 // publication between the index and a part shifts every later part, so a crawl repeats or skips
 // URLs), a URL per row without a bound (a large site would be one unbounded response), and a
@@ -24,6 +24,7 @@ import {
   type PublishedListEntry,
 } from '@mycel/core';
 import { personPath } from '#lib/public/person-path.js';
+import { sectionPath } from '#lib/public/section-path.js';
 import { PUBLIC_CACHE } from '#lib/server/http/http-cache.js';
 import { refuse } from '#lib/server/http/refuse.js';
 import { runtime } from '#lib/server/runtime.js';
@@ -77,6 +78,24 @@ async function people(site: Site, reader: Principal, absolute: (path: string) =>
   return urls;
 }
 
+async function sections(site: Site, reader: Principal, absolute: (path: string) => string) {
+  const urls: string[] = [];
+  let after: string | undefined;
+  do {
+    const page = await runtime().invoker.run(useCases.listPublicSections, reader, {
+      after,
+      limit: PAGE,
+    });
+    for (const slug of page.slugs)
+      for (const locale of site.tenant.locales)
+        urls.push(
+          `<url><loc>${xml(absolute(sectionPath(slug, locale, site.tenant.defaultLocale)))}</loc></url>`
+        );
+    after = page.next ?? undefined;
+  } while (after);
+  return urls;
+}
+
 function contentUrl(
   row: PublishedListEntry,
   defaultLocale: string,
@@ -116,11 +135,14 @@ export const GET: RequestHandler = async ({ locals, url }) => {
   const content = first.rows
     .filter((row) => !row.noindex && !row.canonical)
     .map((row) => contentUrl(row, defaultLocale, absolute));
-  if (from !== null)
-    return respond(
-      urlset(from === 'start' ? [...content, ...(await people(site, reader, absolute))] : content)
-    );
-  if (!first.next) return respond(urlset([...content, ...(await people(site, reader, absolute))]));
+  if (from === 'start' || (from === null && !first.next)) {
+    const archives = await Promise.all([
+      people(site, reader, absolute),
+      sections(site, reader, absolute),
+    ]);
+    return respond(urlset([...content, ...archives.flat()]));
+  }
+  if (from !== null) return respond(urlset(content));
 
   // Larger than one response: an index of parts, each starting at a segment boundary.
   const parts = ['start'];

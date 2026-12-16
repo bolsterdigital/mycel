@@ -14,6 +14,7 @@
     SubNav,
     Table,
   } from '#lib/admin/ui/index.js';
+  import GivingFigures from '#lib/admin/donations/GivingFigures.svelte';
   import { formatWhen } from '#lib/admin/format.js';
   import {
     donationTabs,
@@ -21,7 +22,7 @@
     givingTone,
     perInterval,
   } from '#lib/admin/donations/giving.js';
-  import { ui } from '../../../../../../i18n/index.js';
+  import { plural, ui } from '../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
@@ -55,7 +56,15 @@
   {#snippet intro()}<SubNav
       label={t('admin.donations.title')}
       items={donationTabs(t, donations, 'recurring')}
-    />{/snippet}
+    />
+    <GivingFigures summary={data.summary} locale={data.locale} />
+    {#if data.failedCount > 0}
+      <p>
+        <a href="?attention=failed">{plural(t, 'admin.giving.attention.total', data.failedCount)}</a
+        >
+      </p>
+    {/if}
+  {/snippet}
   {#snippet filters()}<form method="get" class="ui-fields">
       <Select
         id="giving-status"
@@ -79,12 +88,30 @@
           ...data.kinds.map((k) => ({ value: k, label: t(`admin.giving.kind.${k}`) })),
         ]}
       />
-      <Actions
-        ><Button>{t('admin.donations.filter')}</Button><Button variant="link" href={base}
-          >{t('admin.donations.clear')}</Button
-        ></Actions
-      >
-    </form>{/snippet}
+      <Select
+        id="giving-attention"
+        name="attention"
+        label={t('admin.giving.attention')}
+        locale={data.locale}
+        value={data.attention}
+        options={[
+          { value: '', label: t('admin.giving.attention.all') },
+          { value: 'failed', label: t('admin.giving.attention.failed') },
+          { value: 'ended', label: t('admin.giving.attention.ended') },
+        ]}
+      />
+      <Actions stack>
+        <Button>{t('admin.donations.filter')}</Button>
+        <Button variant="link" href={base}>{t('admin.donations.clear')}</Button>
+        {#if data.exportUrl}
+          <Button variant="secondary" form="donation-export">{t('admin.donations.export')}</Button>
+        {/if}
+      </Actions>
+    </form>
+    {#if data.exportUrl}
+      <form method="post" id="donation-export" action={data.exportUrl}></form>
+    {/if}
+  {/snippet}
   <Table
     id="giving"
     caption={t('admin.donations.tab.recurring')}

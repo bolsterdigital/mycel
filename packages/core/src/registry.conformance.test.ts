@@ -206,12 +206,13 @@ describe('every capability is required by a use case or planned with a reason', 
   it('lists no capability that has a use case by now', () => {
     expect(planned.filter((c) => required.has(c))).toEqual([]);
   });
-  it('offers a planned capability only to a set that already holds it', () => {
-    expect(offeredCapabilities()).not.toContain('money:refund');
-    expect(offeredCapabilities()).toContain('mailing:send');
-    expect(offeredCapabilities()).toContain('content:read');
-    expect(offeredCapabilities(['mailing:send'])).toContain('mailing:send');
-    expect(offeredCapabilities(['mailing:send'])).not.toContain('money:refund');
+  it('offers live capabilities and preserves any planned capability already held', () => {
+    const offered = offeredCapabilities();
+    for (const capability of Capability.options) {
+      expect(offered.includes(capability)).toBe(!(capability in PLANNED_CAPABILITIES));
+      expect(offeredCapabilities([capability])).toContain(capability);
+    }
+    expect(offered).toContain('money:refund');
   });
 });
 

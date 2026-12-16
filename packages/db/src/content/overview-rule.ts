@@ -4,7 +4,14 @@
 
 import type { z } from 'zod';
 import { randomUUID } from 'node:crypto';
-import { useCases, wallClock, type Invoker, type Principal } from '@mycel/core';
+import {
+  useCases,
+  localDate,
+  startOfLocalDay,
+  wallClock,
+  type Invoker,
+  type Principal,
+} from '@mycel/core';
 import { expectedCampaignIndex, observeCampaignIndex } from '../campaigns/index-rule.js';
 
 interface Clock {
@@ -136,6 +143,7 @@ export async function observeOverview(
   const chosen = [nieuw, pagina, weg, oud, prullenbak, gepland, midden, leden].map((i) => ({
     itemId: i.id,
   }));
+  const zoneForVacancies = (await invoker.run(useCases.getSiteGeneral, admin, {})).value.timeZone;
   const first = (await get({ sectionId: buurt.id, limit: '2' })).entries[1];
   const members = (await get({ sectionId: buurt.id, limit: '1' })).entries[0];
   return {
@@ -192,10 +200,204 @@ export async function observeOverview(
       () => 'answered',
       (e: { code?: string }) => e.code
     ),
+    opening: await (async () => {
+      const props = { layout: 'opening', limit: '4', pinned: [{ itemId: midden.id }] } as const;
+      const read = () => get({ ...props, pinned: [...props.pinned] });
+      const names = (view: Awaited<ReturnType<typeof read>>) => view.entries.map((e) => e.slug);
+      const before = names(await read());
+      const draft = await invoker.run(useCases.updateItem, admin, {
+        itemId: midden.id,
+        baseRevisionId: herzien.revision.id,
+        document: article('midden', {
+          ...inBuurt,
+          title: { nl: 'Kop op het artikel' },
+          lead: { nl: 'Intro op het artikel.' },
+          featured: { title: { nl: 'Kaarttitel' }, description: { nl: 'Kaarttekst.' } },
+        }) as never,
+      });
+      const beforePublish = (await read()).entries[0]?.title;
+      await invoker.run(useCases.publishItem, admin, {
+        itemId: midden.id,
+        revisionId: draft.revision.id,
+        locale: 'nl',
+      });
+      const republished = await read();
+      const f = await create(
+        'zesde-nieuwe',
+        article('zesde-nieuwe', {
+          access: { level: 'members' },
+          lead: { nl: 'De openbare intro.' },
+          blocks: [{ type: 'heading', version: 1, props: { text: { nl: 'SENTINEL-PRIVATE' } } }],
+        })
+      );
+      clock.advance(1000);
+      await publish(f, 'nl');
+      const added = names(await read());
+      await invoker.run(useCases.unpublishItem, admin, { itemId: midden.id, locale: 'nl' });
+      const fallback = await read();
+      await invoker.run(useCases.publishItem, admin, {
+        itemId: midden.id,
+        revisionId: draft.revision.id,
+        locale: 'nl',
+      });
+      const back = names(await read());
+      const newestPinned = names(await get({ ...props, pinned: [{ itemId: f.id }] }));
+      const invalid = (props: Props) =>
+        get(props).then(
+          () => 'answered',
+          (e: { code?: string }) => e.code
+        );
+      const wrongPin = await create('verkeerde-opening', {
+        ...article('x'),
+        type: 'page',
+        blocks: [
+          { type: 'overview', version: 1, props: { ...props, pinned: [{ itemId: pagina.id }] } },
+        ],
+      }).then(
+        () => 'saved',
+        (e: { issues?: { message?: string }[] }) => e.issues?.[0]?.message
+      );
+      await invoker.run(useCases.unpublishItem, admin, { itemId: f.id, locale: 'nl' });
+      const lead = republished.entries[0]!;
+      return {
+        before,
+        beforePublish,
+        republished: names(republished),
+        header: [lead.title, lead.summary, lead.leadStory?.section, lead.imageId],
+        added,
+        fallback: names(fallback),
+        publicTeaser: fallback.entries[0]?.summary,
+        privateBody: JSON.stringify(fallback).includes('SENTINEL-PRIVATE'),
+        back,
+        newestPinned,
+        multi: await invalid({ ...props, pinned: [...props.pinned, { itemId: f.id }] }),
+        filtered: await invalid({ ...props, pinned: [...props.pinned], sectionId: buurt.id }),
+        wrongPin,
+      };
+    })(),
     // Last: the agenda advances the clock past an event's end.
     agenda: await observeAgenda(invoker, admin, clock, pagina.id),
     dossiers: await observeDossiers(invoker, admin, other, clock),
     // After every other list: its landing pages are pages too.
+    vacancies: await (async () => {
+      const employer = await invoker.run(useCases.createPerson, admin, {
+        kind: 'organisation',
+        slug: 'press',
+        name: 'Press',
+      });
+      const general = await invoker.run(useCases.getSiteGeneral, admin, {});
+      await invoker.run(useCases.updateSiteGeneral, admin, {
+        baseVersion: general.version,
+        general: {
+          ...general.value,
+          vacancyFacets: {
+            sectors: [{ key: 'news', label: { nl: 'Nieuws' } }],
+            regions: [{ key: 'west', label: { nl: 'West' } }],
+          },
+        },
+      });
+      const today = localDate(clock.now(), zoneForVacancies);
+      const add = async (slug: string, closesOn?: string, organisationId?: string) => {
+        clock.advance(1000);
+        const item = await create(slug, {
+          ...article(slug),
+          type: 'page',
+          profile: 'vacancy',
+          vacancy: {
+            closesOn,
+            organisationId,
+            ...(organisationId
+              ? {
+                  sectors: ['news'],
+                  region: 'west',
+                  education: 'hbo',
+                  contract: 'fixed-term',
+                  hours: slug === 'vandaag' ? { max: 35 } : { min: 20, max: 25 },
+                }
+              : {}),
+          },
+        });
+        await publish(item, 'nl');
+        return item;
+      };
+      const list = (vacancyState: 'open' | 'closed', order: 'newest' | 'oldest' = 'newest') =>
+        slugs({ source: 'vacancy', vacancyState, order });
+      const empty = await list('open');
+      const ongoing = await add('doorlopend', undefined, employer.id);
+      const closing = await add('vandaag', today, employer.id);
+      await add('vacature-gisteren', '2001-01-02');
+      await add('eergisteren', '2001-01-01');
+      const filter = async (hours: string, page: number, region = 'west', sector = 'news') => {
+        const { entries, older, filters } = await invoker.run(useCases.getOverview, admin, {
+          props: {
+            source: 'vacancy',
+            filters: true,
+            limit: '1',
+            archive: true,
+            pinned: [{ itemId: ongoing.id }, { itemId: closing.id }],
+          },
+          locale: 'nl',
+          page,
+          filters: { sector, region, contract: 'fixed-term', hours, education: 'hbo' },
+        });
+        return {
+          entries: entries.map((entry) => entry.slug),
+          older,
+          total: filters?.total,
+          selection: filters?.selection,
+        };
+      };
+      const filtered = await filter('1-23', 1);
+      const noMatches = await filter('36-60', 1);
+      const ignored = await filter('1-23', 1, 'retired', 'unknown');
+      const paged = await Promise.all(
+        [1, 2].map((page) =>
+          invoker
+            .run(useCases.getOverview, admin, {
+              props: {
+                source: 'vacancy',
+                filters: true,
+                archive: true,
+                limit: '1',
+                pinned: [{ itemId: ongoing.id }],
+              },
+              page,
+              locale: 'nl',
+              filters: { hours: '24-35' },
+            })
+            .then(({ entries, older, filters }) => ({
+              entries: entries.map(({ slug }) => slug),
+              older,
+              total: filters?.total,
+            }))
+        )
+      );
+      const related = async () =>
+        (
+          await invoker.run(useCases.getPublished, admin, { type: 'page', slug: 'doorlopend' })
+        ).vacancy?.related?.map((row) => row.slug);
+      const relatedBefore = await related();
+      const tomorrow = localDate(new Date(clock.now().getTime() + 86400000), zoneForVacancies);
+      const midnight = startOfLocalDay(tomorrow, zoneForVacancies);
+      clock.advance(midnight.getTime() - clock.now().getTime() - 1);
+      const before = [
+        await list('open'),
+        await list('open', 'oldest'),
+        await list('closed', 'oldest'),
+      ];
+      clock.advance(1);
+      return {
+        empty,
+        filtered,
+        noMatches,
+        ignored,
+        paged,
+        before,
+        relatedBefore,
+        relatedAfter: await related(),
+        after: [await list('open'), await list('closed')],
+      };
+    })(),
     campaigns: await observeCampaignIndex(invoker, admin, other, clock),
   };
 }
@@ -422,6 +624,47 @@ async function observeAgenda(invoker: Invoker, admin: Principal, clock: Clock, p
 }
 
 export const expectedOverview = {
+  vacancies: {
+    filtered: {
+      entries: ['doorlopend'],
+      older: false,
+      total: 1,
+      selection: {
+        sector: 'news',
+        region: 'west',
+        contract: 'fixed-term',
+        hours: '1-23',
+        education: 'hbo',
+      },
+    },
+    noMatches: {
+      entries: [],
+      older: false,
+      total: 0,
+      selection: {
+        sector: 'news',
+        region: 'west',
+        contract: 'fixed-term',
+        hours: '36-60',
+        education: 'hbo',
+      },
+    },
+    ignored: {
+      entries: ['doorlopend'],
+      older: false,
+      total: 1,
+      selection: { contract: 'fixed-term', hours: '1-23', education: 'hbo' },
+    },
+    paged: [
+      { entries: ['doorlopend'], older: true, total: 2 },
+      { entries: ['vandaag'], older: false, total: 2 },
+    ],
+    relatedBefore: ['vandaag'],
+    relatedAfter: [],
+    empty: '',
+    before: ['vandaag doorlopend', 'doorlopend vandaag', 'vacature-gisteren eergisteren'],
+    after: ['doorlopend', 'vandaag vacature-gisteren eergisteren'],
+  },
   campaigns: expectedCampaignIndex,
   // `midden` was republished last, and stays where its first publication put it.
   articles: 'leden elders-rubriek nieuw midden oud',
@@ -454,6 +697,21 @@ export const expectedOverview = {
   },
   restricted: { title: 'Titel leden', summary: 'Voor leden.', restricted: true, body: false },
   pageWithSection: 'invalid_input',
+  opening: {
+    before: ['midden', 'vers', 'leden', 'elders-rubriek'],
+    beforePublish: 'Midden herzien',
+    republished: ['midden', 'vers', 'leden', 'elders-rubriek'],
+    header: ['Kop op het artikel', 'Intro op het artikel.', 'Buurt', null],
+    added: ['midden', 'zesde-nieuwe', 'vers', 'leden'],
+    fallback: ['zesde-nieuwe', 'vers', 'leden', 'elders-rubriek'],
+    publicTeaser: 'De openbare intro.',
+    privateBody: false,
+    back: ['midden', 'zesde-nieuwe', 'vers', 'leden'],
+    newestPinned: ['zesde-nieuwe', 'vers', 'leden', 'elders-rubriek'],
+    multi: 'invalid_input',
+    filtered: 'invalid_input',
+    wrongPin: 'content.overview.opening-article',
+  },
   agenda: {
     before: { upcoming: 'bezig morgen ook-morgen +', past: 'gisteren lang-geleden' },
     after: { upcoming: 'morgen ook-morgen straks', past: 'bezig gisteren lang-geleden' },

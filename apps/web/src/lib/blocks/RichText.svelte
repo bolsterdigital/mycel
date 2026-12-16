@@ -11,6 +11,7 @@
     idPrefix,
     class: className = 'block rich-text',
     anchor,
+    inert = false,
   }: {
     doc: RichTextDoc;
     model: RenderModel;
@@ -18,6 +19,8 @@
     depth: number;
     idPrefix: string;
     class?: string;
+    /** A visual excerpt; the regular prose is the accessible copy. */
+    inert?: boolean;
     /** The element id a link to this block lands on (`anchor.ts`). */
     anchor?: string;
   } = $props();
@@ -34,4 +37,4 @@
   );
 </script>
 
-<div id={anchor} class={className}>{@html html}</div>
+<div id={anchor} class={className} aria-hidden={inert || undefined} {inert}>{@html html}</div>

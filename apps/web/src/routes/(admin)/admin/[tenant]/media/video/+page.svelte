@@ -5,6 +5,7 @@
   import {
     Actions,
     Button,
+    Choices,
     Field,
     Fieldset,
     Notice,
@@ -104,6 +105,53 @@
           <input type="hidden" name="version" value={transcript.version} />
           <Actions><Button type="submit">{t('admin.video.transcript.publish')}</Button></Actions>
         </form>
+      {/if}
+    </section>
+  {/if}
+  {#if data.watchPage}
+    {@const watch = data.watchPage}
+    {@const eligible = watch.candidates.filter((c) => c.reason === null)}
+    {@const unavailable = watch.candidates.filter((c) => c.reason !== null)}
+    {@const stale = unavailable.some((c) => c.itemId === watch.selected)}
+    <section id="watch-page">
+      <h2>{t('admin.video.watchPage.title')} ({watch.language})</h2>
+      {#if form?.watchSaved}<p role="status">{t('admin.video.watchPage.saved')}</p>{/if}
+      {#if stale}<Notice title={t('admin.video.watchPage.title')} tone="warning"
+          ><p>{t('admin.video.watchPage.stale')}</p></Notice
+        >{/if}
+      {#if watch.candidates.length}
+        <form
+          method="POST"
+          action={`?/watchPage&${new URLSearchParams({ recording: watch.id, language: watch.language })}#watch-page`}
+        >
+          <input type="hidden" name="id" value={watch.id} />
+          <input type="hidden" name="language" value={watch.language} />
+          <Choices
+            id="watch-page-choice"
+            name="itemId"
+            legend={t('admin.video.watchPage.legend')}
+            hint={t('admin.video.watchPage.hint')}
+            locale={data.locale}
+            options={[
+              ...eligible.map((c) => ({ value: c.itemId, label: c.title })),
+              { value: 'none', label: t('admin.video.watchPage.none') },
+            ]}
+            selected={[watch.selected && !stale ? watch.selected : 'none']}
+          />
+          <Actions><Button type="submit">{t('admin.video.watchPage.save')}</Button></Actions>
+        </form>
+        {#if unavailable.length}
+          <h3>{t('admin.video.watchPage.unavailable')}</h3>
+          <ul>
+            {#each unavailable as candidate (candidate.itemId)}
+              <li>
+                {candidate.title}: {t(`admin.video.watchPage.reason.${candidate.reason!}`)}
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      {:else}
+        <p>{t('admin.video.watchPage.empty')}</p>
       {/if}
     </section>
   {/if}

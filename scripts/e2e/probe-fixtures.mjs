@@ -34,6 +34,35 @@ export async function probeFixtures(invoker, admin, useCases) {
       images: { ...images.value, workCredits: true },
     });
 
+  for (const [slug, nl, en, closesOn] of [
+    ['vacature-veldredacteur', 'Veldredacteur', 'Field editor', '2099-01-04'],
+    ['vacature-oeveronderzoeker', 'Oeveronderzoeker', 'Riverbank researcher', '2001-01-04'],
+  ]) {
+    if ((await invoker.run(useCases.listItems, admin, { type: 'page', slug })).items.length)
+      continue;
+    const { item, revision } = await invoker.run(useCases.createItem, admin, {
+      slug,
+      document: {
+        type: 'page',
+        profile: 'vacancy',
+        defaultLocale: 'nl',
+        locales: ['nl', 'en'],
+        title: { nl, en },
+        blocks: [],
+        vacancy: {
+          closesOn,
+          hours: { min: 24, max: 32 },
+          location: { nl: 'Otterdam', en: 'Otterdam' },
+        },
+      },
+    });
+    for (const locale of ['nl', 'en'])
+      await invoker.run(useCases.publishItem, admin, {
+        itemId: item.id,
+        revisionId: revision.id,
+        locale,
+      });
+  }
   return { dossierId: await seedDossier(invoker, admin, useCases) };
 }
 
@@ -250,4 +279,104 @@ export async function seedManagedVideo({
       state: 'ready',
     });
   });
+}
+
+// The same probe section lists the seeded sample and quality articles. Giving it a cover and
+// real link shapes here keeps the archive's useful state in both the browser and Lighthouse runs.
+export async function seedSectionArchive(invoker, admin, useCases, uow, articleSlug, sectionSlug) {
+  const section = await uow.run(admin, (ctx) => ctx.sections.findBySlug(sectionSlug));
+  if (section.imageId && section.links.length) return;
+  const { items } = await invoker.run(useCases.listItems, admin, {
+    type: 'article',
+    slug: articleSlug,
+  });
+  const { revision } = await invoker.run(useCases.getItem, admin, { itemId: items[0].id });
+  const imageId = revision.document.featuredImageId;
+  if (!imageId) throw new Error('The quality article has no image for the section archive');
+  await invoker.run(useCases.updateSection, admin, {
+    sectionId: section.id,
+    baseUpdatedAt: section.updatedAt,
+    title: section.title,
+    order: section.order,
+    description: { nl: 'Verhalen uit de stad.', en: 'Stories from the city.' },
+    imageId,
+    links: [
+      { kind: 'apple-podcasts', url: 'https://example.org/apple-podcasts' },
+      { kind: 'spotify', url: 'https://example.org/spotify' },
+      {
+        kind: 'other',
+        url: 'https://example.org/radio',
+        label: {
+          nl: 'Luister naar de hele reeks bij onze lokale omroep',
+          en: 'Find the complete series on our local community radio station',
+        },
+      },
+    ],
+  });
+}
+
+// Seed the referenced article first so the same opening example works in both locales.
+export function editorialOpeningFixtures(opening) {
+  return {
+    'editorial-lead': {
+      type: 'article',
+      title: { nl: 'Wat er verandert aan de kade', en: 'What is changing along the quay' },
+      lead: {
+        nl: 'De buurt maakt ruimte voor wandelaars.',
+        en: 'The neighbourhood makes room for walkers.',
+      },
+      heroAlt: { nl: 'Mensen op het Malieveld', en: 'People on the Malieveld' },
+      blocks: ['article-text'],
+    },
+    [opening.slug]: {
+      title: Object.fromEntries(
+        Object.entries(opening.locales).map(([locale, entry]) => [locale, entry.title])
+      ),
+      seo: {
+        description: {
+          nl: 'Lees het hoofdverhaal en het laatste nieuws over de stad.',
+          en: 'Read the lead story and the latest news from the city.',
+        },
+      },
+      blocks: ['overview-editorial-opening'],
+    },
+  };
+}
+
+/** The two measurements use the same long body, lists and images with different headers. */
+export function qualityArticleFixtures(corpus, quality) {
+  const composed = {
+    [corpus.article.slug]: {
+      type: 'article',
+      title: { nl: 'De straat die ruimte maakt', en: 'A street making room' },
+      lead: {
+        nl: 'Een synthetisch lang verhaal over bomen, water en toegankelijkheid.',
+        en: 'A synthetic long read about trees, water and access.',
+      },
+      blocks: [
+        'hero-split-long-label',
+        'quality-long-read',
+        'video-shared',
+        'image-wide-caption-credit',
+        'quote-blockquote',
+        'image-float-left',
+        'image-float-right',
+        'image-full-decorative',
+      ],
+    },
+  };
+  // Keep the reference article in the default shard and measure the new layout in the demo shard.
+  if (quality) {
+    const { slug, locales } = corpus.wideArticle;
+    composed[slug] = {
+      ...composed[corpus.article.slug],
+      title: Object.fromEntries(
+        Object.entries(locales).map(([locale, entry]) => [locale, entry.title])
+      ),
+      heroAlt: { nl: 'Schematische kaart van de wijk', en: 'Schematic map of the neighbourhood' },
+      series: { nl: 'De buurt te voet', en: 'On foot' },
+      presentation: { profile: 'post', overrides: { post: { header: 'wide' } } },
+    };
+  }
+  return composed;
 }

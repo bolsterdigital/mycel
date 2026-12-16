@@ -20,7 +20,17 @@
   import WritingSurface from '#lib/editor/WritingSurface.svelte';
   import { toTiptap } from '#lib/editor/article-document.js';
   import { fromMarkdown } from '#lib/editor/markdown.js';
-  import { BLOCK_DEFINITIONS, type BlockField, type BlockType } from '@mycel/core';
+  import {
+    BLOCK_DEFINITIONS,
+    CHART_SLOTS,
+    CHART_TYPES,
+    defaultSlot,
+    seriesOf,
+    type BlockField,
+    type BlockType,
+    type ChartType,
+  } from '@mycel/core';
+  import { readTable, writeNumber } from '#lib/editor/chart-table.js';
   import RowCard from './RowCard.svelte';
   import TargetPicker from './TargetPicker.svelte';
   import { Button, Checkbox, Choices, Field, Fieldset, Icon, MediaPicker } from '../ui/index.js';
@@ -31,6 +41,7 @@
   interface Option {
     id: string;
     label: string;
+    type?: 'article' | 'page';
   }
   interface Props {
     fields?: readonly BlockField[];
@@ -125,7 +136,42 @@
     const own = `admin.block.option.${field}.${o}`;
     return t(field && isUiKey(own) ? own : (`admin.block.option.${o}` as UiKey));
   };
+  const layoutName = $derived(`${prefix}p.layout`);
+  const pinName = $derived(`${prefix}p.pinned`);
+  let layoutDraft = $state.raw<{
+    initial: Record<string, string>;
+    choice: string;
+    pins: string[];
+  }>();
+  const layout = $derived(
+    layoutDraft?.initial === values ? layoutDraft.choice : values[layoutName]
+  );
+  const overview = $derived(block?.type === 'overview');
+  const opening = $derived(overview && layout === 'opening');
   const v = (name: string) => values[name] ?? '';
+  const pins = $derived(
+    layoutDraft?.initial === values
+      ? layoutDraft.pins
+      : Array.from({ length: Number(v(`${pinName}.rows`)) || 0 }, (_, i) =>
+          v(`${pinName}.${i}.itemId`)
+        )
+  );
+  function changeLayout(event: Event & { currentTarget: HTMLSelectElement }) {
+    const form = event.currentTarget.form;
+    if (!form) return;
+    const posted = new FormData(form);
+    const count = Number(posted.get(`${pinName}.rows`)) || 0;
+    layoutDraft = {
+      initial: values,
+      choice: event.currentTarget.value,
+      pins: Array.from({ length: count }, (_, i) =>
+        String(posted.get(`${pinName}.${i}.itemId`) ?? '')
+      ),
+    };
+  }
+  const offeredArticles = $derived(
+    (references?.items ?? items).filter((o) => o.type === 'article')
+  );
   const id = (name: string) => `${idPrefix}-${name.slice(prefix.length).replaceAll('.', '-')}`;
   const bad = (name: string) => invalid.includes(name);
   const help = $derived(`${idPrefix}-markdown-help`);
@@ -173,6 +219,26 @@
   /** A group starts open when a refusal names one of its fields. */
   const refusedIn = (keys: readonly string[]) =>
     keys.some((k) => invalid.some((name) => name.startsWith(`${prefix}p.${k}`)));
+  /** A field with a `when` shows while the block's choice holds one of its values (a chart's type). */
+  const shown = (f: BlockField) =>
+    (!opening || ['layout', 'pinned', 'width'].includes(f.key)) &&
+    (!f.when || f.when.is.includes(v(`${prefix}p.${f.when.key}`)));
+  /** The chart type the form shows, for the table's hint and the choices made from the table. */
+  const chartType = $derived.by((): ChartType | null => {
+    const chosen = v(`${prefix}p.chart`);
+    return (CHART_TYPES as readonly string[]).includes(chosen) ? (chosen as ChartType) : null;
+  });
+  /** The table the form shows, read as the server reads it, in the first locale of the form. */
+  const chartTable = $derived(
+    readTable(v(`${prefix}p.table.${locales[0] ?? locale}`), locales[0] ?? locale, chartType)
+  );
+  const pickOptions = (of: 'row' | 'series' | 'count'): Option[] =>
+    of === 'series'
+      ? chartTable.columns.slice(1).map((c, i) => ({ id: String(i + 1), label: c }))
+      : chartTable.rows.map((r, i) => ({
+          id: String(of === 'count' ? i + 1 : i),
+          label: of === 'count' ? String(i + 1) : String(r[0] ?? i + 1),
+        }));
   const hasRichText = (fs: readonly BlockField[]): boolean =>
     fs.some((f) => f.kind === 'rich-text' || ('fields' in f && hasRichText(f.fields)));
 </script>
@@ -211,7 +277,70 @@
 {/snippet}
 
 {#snippet field(f: BlockField, name: string)}
-  {#if f.kind === 'text'}
+  {#if overview && name === layoutName && f.kind === 'choice'}
+    <Field id={id(name)} label={label(f.key)} {locale} invalid={bad(name)}>
+      {#snippet control(attributes)}
+        <select {name} {...attributes} onchange={changeLayout}>
+          {#each f.options as o (o)}
+            <option value={o} selected={(layout || f.options[0]) === o}>{option(o, f.key)}</option>
+          {/each}
+        </select>
+      {/snippet}
+    </Field>
+  {:else if overview && name === pinName && (opening || layoutDraft?.initial === values)}
+    {@const count = opening ? Math.max(1, pins.filter(Boolean).length) : pins.length}
+    {@const chosenPins = opening ? pins.filter(Boolean) : pins}
+    <input type="hidden" name="{name}.rows" value={count} />
+    {#if opening}
+      <p class="ui-hint">
+        {t(count > 1 ? 'admin.block.opening.chooseOne' : 'admin.block.opening.hint')}
+      </p>
+    {/if}
+    {#each Array.from({ length: count }, (_, i) => i) as i (i)}
+      {@const fieldName = `${name}.${i}.itemId`}
+      {@const chosen = chosenPins[i] ?? ''}
+      {@const available = opening ? offeredArticles : (references?.items ?? items)}
+      {@const choices = withAbsent(
+        available,
+        (o) => o.id,
+        [chosen].filter(Boolean),
+        (id) => (references?.items ?? items).find((o) => o.id === id) ?? { id, label: shortId(id) }
+      )}
+      {#snippet itemSelect()}
+        <Field
+          id={id(fieldName)}
+          label={opening ? t('admin.block.opening.lead') : label('itemId')}
+          {locale}
+          invalid={bad(fieldName) || bad(name)}
+        >
+          {#snippet control(attributes)}
+            <select name={fieldName} {...attributes}>
+              <option value="">{t('admin.block.none')}</option>
+              {#each choices as item (item.id)}
+                <option value={item.id} selected={chosen === item.id}>{item.label}</option>
+              {/each}
+            </select>
+          {/snippet}
+        </Field>
+      {/snippet}
+      {#if opening}
+        <TargetPicker
+          id={id(fieldName)}
+          choices="{base}/content/choices?type=article&locale={encodeURIComponent(
+            locales[0] ?? locale
+          )}"
+          {locale}
+          label={t('admin.block.opening.lead')}
+          itemOnly
+          refused={bad(fieldName) || bad(name)}
+        >
+          {@render itemSelect()}
+        </TargetPicker>
+      {:else}
+        {@render itemSelect()}
+      {/if}
+    {/each}
+  {:else if f.kind === 'text'}
     {#if imageDescription && name === `${prefix}p.alt`}
       {@const work = locales[0] ?? locale}
       {@const saved = imageDescription}
@@ -447,6 +576,71 @@
         </TargetPicker>
       </Fieldset>
     {/each}
+  {:else if f.kind === 'chart-table'}
+    {#each locales as l (l)}
+      <Field
+        id={id(`${name}.${l}`)}
+        label="{label(f.key)}{per(l)}"
+        {locale}
+        invalid={bad(`${name}.${l}`)}
+        hintInline
+        hint="{t('admin.chart.table.paste')} {fill(t('admin.chart.table.numbers'), {
+          example: `${new Intl.NumberFormat(l).format(1284)} · ${writeNumber(39.5, l)}`,
+        })}{chartType ? ` ${t(`admin.chart.shape.${chartType}`)}` : ''}"
+      >
+        {#snippet control(attributes)}
+          <textarea
+            name="{name}.{l}"
+            rows="8"
+            spellcheck="false"
+            class="ui-chart-table"
+            {...attributes}>{v(`${name}.${l}`)}</textarea
+          >
+        {/snippet}
+      </Field>
+    {/each}
+  {:else if f.kind === 'chart-colours'}
+    {@const series = chartType ? seriesOf(chartType, chartTable) : []}
+    {#if series.length}
+      <Fieldset legend={label(f.key)}>
+        {#each series as s, i (i)}
+          {@const chosen = v(`${name}.${i}`) || defaultSlot(i)}
+          <Field
+            id={id(`${name}.${i}`)}
+            label={fill(t('admin.chart.colour.of'), { name: s })}
+            {locale}
+            invalid={bad(`${name}.${i}`)}
+            size="m"
+          >
+            {#snippet control(attributes)}
+              <select name="{name}.{i}" {...attributes}>
+                {#each CHART_SLOTS as slot (slot)}
+                  <option value={slot} selected={chosen === slot}
+                    >{t(`admin.chart.slot.${slot}`)}</option
+                  >
+                {/each}
+              </select>
+            {/snippet}
+          </Field>
+        {/each}
+      </Fieldset>
+    {:else if chartType && chartType !== 'key-figures'}
+      <p class="ui-hint">{t('admin.chart.colour.later')}</p>
+    {/if}
+  {:else if f.kind === 'chart-pick'}
+    {@const options = pickOptions(f.of)}
+    {#if options.length}
+      {@render select(
+        name,
+        label(f.key),
+        options,
+        f.optional
+          ? t(f.of === 'count' ? 'admin.chart.pick.all' : 'admin.chart.pick.none')
+          : undefined
+      )}
+    {:else}
+      <p class="ui-hint">{label(f.key)}: {t('admin.chart.pick.later')}</p>
+    {/if}
   {:else if f.kind === 'group'}
     <Fieldset legend={label(f.key)}>
       {#if f.optional === 'omit'}
@@ -572,14 +766,14 @@
 
 {#if row && rowList}{@render rowEditor(rowList, rowStyle, arrange)}{/if}
 {#each fields as f (f.key)}
-  {#if !inGroup(f.key)}{@render field(f, `${prefix}p.${f.key}`)}{/if}
+  {#if !inGroup(f.key) && shown(f)}{@render field(f, `${prefix}p.${f.key}`)}{/if}
 {/each}
 {#if groups}
   {#each [['display', groups.display], ['source', groups.source]] as const as [kind, keys] (kind)}
     {#if keys.length}
       <details class="ui-fold ui-block-group" open={refusedIn(keys)}>
         <summary>{groups.labels[kind]}</summary>
-        {#each fields.filter((f) => keys.includes(f.key)) as f (f.key)}
+        {#each fields.filter((f) => keys.includes(f.key) && shown(f)) as f (f.key)}
           {@render field(f, `${prefix}p.${f.key}`)}
         {/each}
       </details>

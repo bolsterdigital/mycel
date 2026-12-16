@@ -18,10 +18,15 @@ export const GET: RequestHandler = async ({ locals, url, params }) => {
   const { principal } = await requireTenantPrincipal(locals, url, params.tenant);
   const q = url.searchParams.get('q')?.replaceAll('\0', '').trim().slice(0, 100) || undefined;
   const locale = url.searchParams.get('locale')?.slice(0, 35) ?? '';
+  const type = url.searchParams.get('type') === 'article' ? 'article' : undefined;
   const headers = { 'cache-control': PRIVATE_NO_STORE };
   if (!q) return json({ items: [] }, { headers });
   try {
-    const list = await runtime().invoker.run(useCases.listItems, principal, { q, limit: PAGE });
+    const list = await runtime().invoker.run(useCases.listItems, principal, {
+      q,
+      limit: PAGE,
+      ...(type ? { type } : {}),
+    });
     return json(
       { items: list.items.map((i) => ({ id: i.id, label: itemLabel(i, locale) })) },
       { headers }

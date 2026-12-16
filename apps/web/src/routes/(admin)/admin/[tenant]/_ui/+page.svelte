@@ -39,11 +39,13 @@
     Icon,
     KeyReveal,
     MetaList,
+    OperatorAvatar,
     NavGroup,
     Notice,
     PageHeader,
     Pagination,
     Panel,
+    RowAction,
     RowActions,
     Select,
     SubNav,
@@ -140,6 +142,11 @@
     </ul>
   </section>
 
+  <section aria-labelledby="ui-account">
+    <h2 id="ui-account">{t('admin.shell.account')}</h2>
+    <p><OperatorAvatar name="Sam Dixon" email="sam@example.test" /> Sam Dixon</p>
+  </section>
+
   <section aria-labelledby="ui-buttons">
     <h2 id="ui-buttons">{t('admin.ui.catalogue.buttons')}</h2>
     <Actions>
@@ -147,11 +154,21 @@
       <Button variant="secondary" href={sample}>{t('admin.media.download.original')}</Button>
       <Button variant="danger">{t('admin.media.delete')}</Button>
       <Button variant="link" href={base}>{t('admin.connections.cancel')}</Button>
+      <Button variant="quiet" href="#ui-buttons"
+        ><Icon name="settings" />{t('admin.forms.settings')}</Button
+      >
     </Actions>
     <Actions stack>
       <Button>{fill(t('admin.content.publication.unschedule'), { locale: 'nl' })}</Button>
       <Button variant="secondary">{t('admin.status.close.cancel')}</Button>
     </Actions>
+  </section>
+
+  <section aria-labelledby="ui-navigation-row">
+    <h2 id="ui-navigation-row">{t('admin.forms.fields')}</h2>
+    <RowAction href="#ui-navigation-row" title={t('admin.forms.label')}>
+      {t('admin.forms.option.text')} · {t('admin.forms.required')}
+    </RowAction>
   </section>
 
   <section aria-labelledby="ui-notices">

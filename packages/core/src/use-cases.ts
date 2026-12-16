@@ -1,12 +1,12 @@
 import { getMailchimpCallback } from './connections/mailchimp/callback.js';
 import { inspectMailchimpAccount } from './connections/mailchimp/service.js';
+import { listForms, getFormForAuthoring, createForm, updateForm } from './forms/authoring.js';
+import { sendFormMailTest } from './forms/mail-test.js';
 import {
-  listForms,
-  getFormForAuthoring,
-  createForm,
-  updateForm,
   listFormSubmissions,
-} from './forms/authoring.js';
+  getFormSubmission,
+  exportFormSubmissions,
+} from './forms/submissions.js';
 // Every use case in the system, in one list (ADR 009). Fronts call `buildRegistry()`; nothing
 // registers itself as an import side effect, so what is exposed is exactly what is listed here.
 
@@ -59,8 +59,16 @@ import {
   getDonation,
   listDonations,
 } from './money/service.js';
-import { cancelSubscription, getSubscription, listSubscriptions } from './money/subscriptions.js';
-import { getDonationSummary } from './money/summary.js';
+import {
+  cancelSubscription,
+  getSubscription,
+  listSubscriptions,
+  updateSubscription,
+  requestSubscriptionLink,
+} from './money/subscriptions.js';
+import { requestRefund } from './money/refunds.js';
+import { exportDonations } from './money/reporting/export.js';
+import { getDonationSummary } from './money/reporting/summary.js';
 import { getOwnGifts, requestOwnGiftsLink, updateOwnGift } from './money/self-service.js';
 import { requestMemberSignin } from './money/member-signin.js';
 import {
@@ -113,6 +121,7 @@ import {
 import { convertHero, getHeroConversion } from './content/header/hero-conversion.js';
 import { getPublished } from './content/public.js';
 import { deleteRedirect, listRedirects, resolveRedirect } from './content/address/redirects.js';
+import { getPublicSection, listPublicSections } from './content/published/section.js';
 import { listPublished } from './content/published/list.js';
 import { getOverview } from './content/published/overview.js';
 import { getFeed } from './content/published/feed.js';
@@ -150,7 +159,9 @@ import {
   listVideos,
   deleteVideo,
 } from './media/video-service.js';
+import { getWatchPage, updateWatchPage } from './media/watch-page.js';
 import { listAutomations, testAutomation, updateAutomation } from './mailing/automation.js';
+import { listFollows, testFollow, updateFollow } from './mailing/follow.js';
 import {
   bulkDeleteMedia,
   deleteMedia,
@@ -249,6 +260,8 @@ export const useCases = {
   createForm,
   updateForm,
   listFormSubmissions,
+  getFormSubmission,
+  exportFormSubmissions,
   getFormFeeds,
   updateFormFeeds,
   testFormFeed,
@@ -257,6 +270,7 @@ export const useCases = {
   previewFormMail,
   getFormMailStatus,
   replayFormMail,
+  sendFormMailTest,
   createBulk,
   resumeBulk,
   withdrawBulk,
@@ -295,6 +309,8 @@ export const useCases = {
   findPublished,
   getPublicPerson,
   listPublicPeople,
+  getPublicSection,
+  listPublicSections,
   createItem,
   duplicateItem,
   updateItem,
@@ -338,9 +354,13 @@ export const useCases = {
   getDonation,
   listDonations,
   getDonationSummary,
+  exportDonations,
+  requestRefund,
   getSubscription,
   listSubscriptions,
   cancelSubscription,
+  updateSubscription,
+  requestSubscriptionLink,
   getOwnGifts,
   updateOwnGift,
   requestMemberSignin,
@@ -379,6 +399,9 @@ export const useCases = {
   sendEdition,
   listAutomations,
   updateAutomation,
+  listFollows,
+  updateFollow,
+  testFollow,
   testAutomation,
   getSupporter,
   listSupporters,
@@ -428,6 +451,8 @@ export const useCases = {
   publishTranscript,
   listVideos,
   deleteVideo,
+  getWatchPage,
+  updateWatchPage,
   getMedia,
   listMedia,
   updateMedia,

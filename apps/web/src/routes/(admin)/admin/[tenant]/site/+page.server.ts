@@ -24,6 +24,7 @@
 import {
   BRAND_LIMITS,
   CAMPAIGN_THEME_ROLES,
+  CHART_COLOURS,
   THEME_ROLES,
   can,
   KEY_ROLES,
@@ -62,8 +63,12 @@ const refused = (e: unknown, action: string, values?: FormData) => {
     conflict: 'admin.site.conflict',
     invalid: 'admin.site.invalid',
     notFound: 'admin.site.invalid',
-    // The one theme refusal that is not about a field's own value: name it, not "check the fields".
-    issues: { 'theme.font.weight-unavailable': 'admin.site.font.weightUnavailable' },
+    // Theme refusals that are not about a field's own value: name them, not "check the fields".
+    issues: {
+      'theme.font.weight-unavailable': 'admin.site.font.weightUnavailable',
+      'theme.chart.indistinct': 'admin.site.chart.refused',
+      'theme.chart.contrast-too-low': 'admin.site.chart.refused',
+    },
   });
   return fail(status, { ...body, ...(values ? { values: Object.fromEntries(values) } : {}) });
 };
@@ -226,6 +231,43 @@ async function chromeForm({ request, locals, url, params }: RequestEvent) {
 }
 
 export const actions: Actions = {
+  vacancyFacets: async ({ request, locals, url, params }) => {
+    const data = await request.formData();
+    const { principal, tenant } = await requireTenantPrincipal(locals, url, params.tenant);
+    if (!can(principal, 'content:write')) refuse(403);
+    try {
+      const current = (await runtime().invoker.run(useCases.getSiteGeneral, principal, {})).value;
+      function rows(group: 'sectors' | 'regions') {
+        return data.getAll(group).flatMap((raw, i) => {
+          const key = String(raw).trim();
+          const previous = current.vacancyFacets?.[group][i];
+          const label = { ...previous?.label };
+          for (const locale of tenant.locales) {
+            const value = text(data, group + '.' + i + '.' + locale);
+            if (value) label[locale] = value;
+            else delete label[locale];
+          }
+          return key || Object.keys(label).length ? [{ key, label }] : [];
+        });
+      }
+      const vacancyFacets = { sectors: rows('sectors'), regions: rows('regions') };
+      try {
+        const result = await runtime().invoker.run(useCases.updateSiteGeneral, principal, {
+          baseVersion: baseVersion(data),
+          general: {
+            timeZone: current.timeZone,
+            vacancyFacets,
+          },
+        });
+        return { saved: 'vacancyFacets', version: result.version };
+      } catch (e) {
+        const failure = refused(e, 'vacancyFacets', data);
+        return fail(failure.status, { ...failure.data, vacancyFacets });
+      }
+    } catch (e) {
+      return refused(e, 'vacancyFacets', data);
+    }
+  },
   general: async ({ request, locals, url, params }) => {
     const data = await request.formData();
     const { principal } = await requireTenantPrincipal(locals, url, params.tenant);
@@ -386,6 +428,15 @@ export const actions: Actions = {
         palette['ctaHighlight'] = { foreground: ctaForeground, background: ctaBackground };
       const fill = text(data, `${mode}.campaignProgressFill`);
       if (fill) palette['campaignProgressFill'] = fill;
+      // MY-324 PR C: an empty chart colour is derived, so only filled ones post; a code that is
+      // not a colour goes to core as it is and is refused there, not dropped here.
+      const chart = Object.fromEntries(
+        CHART_COLOURS.flatMap((c) => {
+          const posted = text(data, `${mode}.chart.${c}`);
+          return posted ? [[c, posted]] : [];
+        })
+      );
+      if (Object.keys(chart).length) palette['chart'] = chart;
       palettes[mode] = palette;
     }
     const theme = {

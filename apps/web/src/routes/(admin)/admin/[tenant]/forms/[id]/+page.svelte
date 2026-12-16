@@ -1,19 +1,60 @@
 <!-- Complete native form administration uses the same registry boundaries as every front. -->
 <script lang="ts">
+  import '#lib/admin/forms/navigation.css';
+  import { page } from '$app/state';
   import { formDefinitionName } from '@mycel/core';
-  import { Actions, Button, Checkbox, Field, Notice, PageHeader } from '#lib/admin/ui/index.js';
+  import {
+    Actions,
+    Button,
+    Field,
+    Notice,
+    PageHeader,
+    Section,
+    SubNav,
+  } from '#lib/admin/ui/index.js';
+  import Form from '#lib/blocks/Form.svelte';
+  import { toRenderForm } from '#lib/blocks/render-form.js';
+  import { blockCopy } from '#lib/blocks/copy.js';
   import Definition from '#lib/admin/forms/Definition.svelte';
-  import Mail from '#lib/admin/forms/Mail.svelte';
+  import FieldEditor from '#lib/admin/forms/FieldEditor.svelte';
+  import { fieldTypes } from '#lib/admin/forms/field-types.js';
+  import Settings from '#lib/admin/forms/Settings.svelte';
   import Feeds from '#lib/admin/forms/Feeds.svelte';
-  import { ui, refusalCopy, type UiKey } from '../../../../../../i18n/index.js';
+  import { ui, refusalCopy } from '../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
   let { data, form }: PageProps = $props();
   const t = $derived(ui(data.locale));
   const definition = $derived(data.definition.form);
+  const title = $derived(formDefinitionName(definition, data.locale, data.tenant.defaultLocale));
   const allowed = (c: string) =>
     data.capabilities.includes(c as (typeof data.capabilities)[number]) ||
     data.capabilities.includes('tenant:admin');
-  const preview = $derived(form && 'preview' in form ? form.preview : null);
+  const selected = $derived(page.url.searchParams.get('field'));
+  const previewLocale = $derived(
+    data.tenant.locales.find((locale) => locale === page.url.searchParams.get('previewLocale')) ??
+      data.contentLocale
+  );
+  const rendered = $derived(
+    toRenderForm(
+      { form: definition, membership: data.membership },
+      previewLocale,
+      data.tenant.defaultLocale
+    )
+  );
+  const draft = $derived(form && 'draft' in form ? form.draft : undefined);
+  const removed = $derived(
+    draft?.values.fieldId &&
+      !definition.fields.some((field) => (field.id ?? field.name) === draft.values.fieldId)
+      ? fieldTypes.find((type) => type === draft.values.type)
+      : undefined
+  );
+  const editing = $derived(
+    allowed('content:publish') && (!!selected || page.url.searchParams.has('newField'))
+  );
+  const reorder = $derived(
+    allowed('content:publish') && !editing && page.url.searchParams.get('reorder') === '1'
+  );
+  const moveError = $derived(reorder && form && 'error' in form ? refusalCopy(t, form) : null);
 </script>
 
 <svelte:head
@@ -25,143 +66,203 @@
     )}</title
   ></svelte:head
 >
-<main class="page admin">
+<main class="page admin form-workspace">
+  {#if editing && !removed}<button
+      hidden
+      form="field-editor"
+      name="command"
+      value="field"
+      data-default-submit>{t('admin.forms.save')}</button
+    >{/if}
   <PageHeader
-    title={t('admin.forms.title')}
+    {title}
     locale={data.locale}
-    description={t('admin.forms.intro')}
-    breadcrumb={[
-      { label: t('admin.forms.title'), href: `/admin/${data.tenant.slug}/forms` },
-      { label: formDefinitionName(definition, data.locale, data.tenant.defaultLocale) },
-    ]}
+    breadcrumb={editing || removed
+      ? []
+      : [
+          { label: t('admin.forms.title'), href: `/admin/${data.tenant.slug}/forms` },
+          { label: title },
+        ]}
   />
-  {#if form && 'error' in form}<Notice tone="error" title={t('error.summary.title')}
-      ><p>{refusalCopy(t, form)}</p></Notice
+  {#if removed}
+    <div id="field-response" tabindex="-1">
+      <Notice tone="error" title={t('admin.forms.removedDraft.title')}>
+        <p>{t('admin.forms.removedDraft.help')}</p>
+      </Notice>
+    </div>
+  {:else if draft?.failed && form && 'error' in form}
+    <div id="field-response" tabindex="-1">
+      <Notice tone="error" title={t('error.summary.title')}
+        ><p>
+          {#if draft.invalidLength && form.error !== 'admin.forms.conflict'}<a
+              href="#edit-maxLength">{t('admin.forms.lengthError')}</a
+            >{:else}{refusalCopy(t, form)}{/if}
+        </p></Notice
+      >
+    </div>
+  {:else if form && 'error' in form && form.action !== 'sendTest' && !moveError}<Notice
+      tone="error"
+      title={t('error.summary.title')}><p>{refusalCopy(t, form)}</p></Notice
     >{:else if form && 'done' in form}<Notice tone="success"><p>{t('admin.forms.saved')}</p></Notice
     >{/if}
-  <Definition
-    form={definition}
-    version={data.definition.version}
-    locale={data.locale}
-    editable={allowed('content:publish')}
-  />
-  {#if data.mail}<Mail
-      form={definition}
-      state={data.mail}
-      locale={data.locale}
-      editable={allowed('mailing:send')}
-    />{/if}
-  {#if data.feeds}<Feeds
-      form={definition}
-      state={data.feeds.state}
-      availability={data.feeds.availability}
-      connections={data.connections}
-      locale={data.locale}
-      editable={allowed('connections:configure')}
-    />{/if}
-  {#if data.mail || (data.feeds && allowed('connections:configure'))}
-    <section>
-      <h2>{t('admin.forms.preview')}</h2>
-      <p>{t('admin.forms.rehearsal')}</p>
-      <form method="post" action="?/preview" class="ui-fields">
-        <Field id="sample-locale" label={t('admin.forms.locale')} locale={data.locale}
-          >{#snippet control(a)}<select {...a} name="locale"
-              >{#each Object.keys(definition.thankYou) as locale}<option value={locale}
-                  >{locale}</option
-                >{/each}</select
-            >{/snippet}</Field
+  {#if editing && !removed}
+    <Actions>
+      <Button variant="link" form="field-editor" name="leave" value="inventory"
+        >{t('admin.forms.title')}</Button
+      >
+      {#if data.submissionCount !== null}<Button
+          variant="link"
+          form="field-editor"
+          name="leave"
+          value="submissions">{t('admin.forms.submissions')} ({data.submissionCount})</Button
+        >{/if}
+      <Button variant="link" form="field-editor" name="leave" value="settings"
+        >{t('admin.forms.settings')}</Button
+      >
+    </Actions>
+  {:else if !removed && !reorder}
+    {#if data.submissionCount !== null}<p>
+        <a href="/admin/{data.tenant.slug}/forms/{definition.id}/submissions"
+          >{t('admin.forms.submissions')} ({data.submissionCount})</a
         >
-        {#each definition.fields as f}
-          {#if ['checkbox', 'consent'].includes(f.type)}<Checkbox
-              id="sample-{f.name}"
-              name="sample.{f.name}"
-              label={f.name}
-            />
-          {:else if f.type === 'choice' || f.type === 'multiple-choice'}
-            <Field id="sample-{f.name}" label={f.name} locale={data.locale}
-              >{#snippet control(a)}<select
-                  {...a}
-                  name="sample.{f.name}"
-                  multiple={f.type === 'multiple-choice'}
-                  >{#each f.options as o}<option value={o.value}>{o.value}</option>{/each}</select
-                >{/snippet}</Field
-            >
-          {:else}<Field
-              id="sample-{f.name}"
-              name="sample.{f.name}"
-              label={f.name}
-              locale={data.locale}
-              value={f.type === 'hidden' ? f.value : ''}
-            />{/if}
-        {/each}
-        <Actions><Button>{t('admin.forms.preview')}</Button></Actions>
-      </form>
-      {#if preview?.mail}
-        {#if preview.mail.confirmation}{@render message(
-            'confirmation',
-            preview.mail.confirmation
-          )}{/if}
-        {#each preview.mail.actions as action}<article>
-            <h3>
-              {action.actionId}: {t(action.matches ? 'admin.forms.matches' : 'admin.forms.noMatch')}
-            </h3>
-            {@render message(action.actionId, action.copy)}
-          </article>{/each}
-      {/if}
-      {#each preview?.feeds ?? [] as feed}<p>
-          {feed.id}: {feed.failure ??
-            t(feed.matches ? 'admin.forms.matches' : 'admin.forms.noMatch')}
-        </p>{/each}
-    </section>
+      </p>{/if}
+    <SubNav
+      label={t('admin.forms.sections')}
+      items={[
+        { href: '#form-fields', current: true, label: t('admin.forms.fields') },
+        {
+          href:
+            page.url.pathname +
+            '/settings/confirmations?previewLocale=' +
+            encodeURIComponent(previewLocale),
+          label: t('admin.forms.settings'),
+        },
+        { href: '#form-settings', label: t('admin.forms.general') },
+      ]}
+    />
   {/if}
-  {#if allowed('supporters:read')}
-    <section>
-      <h2>{t('admin.forms.status')}</h2>
-      {#if !data.submissions.length}<p>{t('admin.forms.empty')}</p>{/if}
-      {#each data.submissions as submission}
-        <details>
-          <summary
-            ><time datetime={submission.createdAt}>{submission.createdAt}</time> · {submission.id}</summary
-          >
-          <p>{t(submission.confirmed ? 'admin.forms.confirmed' : 'admin.forms.unconfirmed')}</p>
-          {#each data.deliveries.find((d) => d.submissionId === submission.id)?.actions ?? [] as action}
-            <article>
-              <h3>{action.actionId}</h3>
-              <p>
-                {t(`admin.forms.${action.state}` as const)}{#if action.state !== 'expired'}
-                  · {t('admin.forms.attempts')}: {action.attempts}{/if}
-              </p>
-              {#if action.lastError}<p>{action.lastError}</p>{/if}
-              <p>{action.version}</p>
-              {#if allowed('mailing:send') && !['sent', 'abandoned', 'expired'].includes(action.state)}
-                <form method="post" action="?/replay">
-                  <input type="hidden" name="submissionId" value={submission.id} /><input
-                    type="hidden"
-                    name="eventId"
-                    value={action.eventId}
-                  /><Actions><Button>{t('admin.forms.replay')}</Button></Actions>
-                </form>
-              {/if}
-            </article>
-          {/each}
-        </details>
-      {/each}
-    </section>
+  <Section id="form-fields" title={t('admin.forms.fields')} locale={data.locale}>
+    <div class="builder">
+      {#if removed}
+        <div id="edit-field">
+          <FieldEditor
+            form={definition}
+            index={definition.fields.length}
+            locale={data.locale}
+            fallback={data.tenant.defaultLocale}
+            locales={data.tenant.locales}
+            version={data.definition.version}
+            type={removed}
+            {draft}
+            {previewLocale}
+            removed
+          />
+        </div>
+      {:else}<div>
+          <Definition
+            form={definition}
+            version={data.definition.version}
+            locale={data.locale}
+            fallback={data.tenant.defaultLocale}
+            locales={data.tenant.locales}
+            {selected}
+            newType={selected ? null : page.url.searchParams.get('newField')}
+            {draft}
+            {previewLocale}
+            {reorder}
+            moved={page.url.searchParams.get('moved')}
+            {moveError}
+            editable={allowed('content:publish')}
+          />
+        </div>{/if}
+      {#if rendered && !removed}
+        <section class="builder-preview" aria-labelledby="public-form-preview">
+          <h3 id="public-form-preview">{t('admin.forms.publicPreview')}</h3>
+          {#if data.tenant.locales.length > 1}
+            <form method="get" action="#public-form-preview" class="ui-fields">
+              {#if selected}<input type="hidden" name="field" value={selected} />{/if}
+              {#if reorder}<input type="hidden" name="reorder" value="1" />{/if}
+              <Field
+                id="form-preview-language"
+                label={t('admin.forms.previewLanguage')}
+                locale={data.locale}
+              >
+                {#snippet control(attrs)}
+                  <select
+                    {...attrs}
+                    name="previewLocale"
+                    form={editing ? 'field-editor' : undefined}
+                  >
+                    {#each data.tenant.locales as locale (locale)}
+                      <option
+                        value={locale}
+                        selected={locale === (draft?.values.previewLocale ?? previewLocale)}
+                        >{locale}</option
+                      >
+                    {/each}
+                  </select>
+                {/snippet}
+              </Field>
+              <Actions
+                ><Button
+                  variant="secondary"
+                  form={editing ? 'field-editor' : undefined}
+                  name={editing ? 'leave' : undefined}
+                  value={editing ? 'preview' : undefined}>{t('admin.forms.showPreview')}</Button
+                ></Actions
+              >
+            </form>
+          {/if}
+          <div lang={previewLocale}>
+            <Form
+              form={rendered}
+              variant="default"
+              width="content"
+              model={{ locale: previewLocale, copy: blockCopy(previewLocale) }}
+              state={null}
+              preview={ui(previewLocale)('admin.forms.previewOnly')}
+            />
+          </div>
+        </section>
+      {/if}
+    </div>
+  </Section>
+  {#if !editing && !removed && !reorder}
+    <Section id="form-settings" title={t('admin.forms.general')} locale={data.locale}>
+      <Settings
+        form={definition}
+        version={data.definition.version}
+        locale={data.locale}
+        editable={allowed('content:publish')}
+      />
+      {#if data.feeds}<Feeds
+          form={definition}
+          state={data.feeds.state}
+          availability={data.feeds.availability}
+          connections={data.connections}
+          locale={data.locale}
+          editable={allowed('connections:configure')}
+        />{/if}
+    </Section>
   {/if}
 </main>
-{#snippet message(
-  id: string,
-  copy: {
-    subject: string;
-    text: string;
-    sources: { subject: 'platform' | 'tenant' | 'local'; text: 'platform' | 'tenant' | 'local' };
+
+<style>
+  .builder {
+    display: grid;
+    gap: var(--space-5);
   }
-)}
-  <p><strong>{copy.subject}</strong></p>
-  <p class="ui-prose">{copy.text}</p>
-  <p>
-    {t('admin.forms.source')}: {t(`admin.forms.${copy.sources.subject}` as const)}, {t(
-      `admin.forms.${copy.sources.text}` as const
-    )}
-  </p>
-{/snippet}
+  .builder > * {
+    min-inline-size: 0;
+  }
+  .builder-preview {
+    display: grid;
+    align-content: start;
+    gap: var(--space-4);
+  }
+  @media (min-width: 76rem) {
+    .builder {
+      grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    }
+  }
+</style>

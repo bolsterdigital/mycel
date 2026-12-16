@@ -1,0 +1,8 @@
+{
+  "resource": "refund",
+  "id": "re_4qqhO89gsT",
+  "amount": { "value": "25.00", "currency": "EUR" },
+  "status": "pending",
+  "paymentId": "tr_7UhSN1zuXS",
+  "metadata": { "mycel_refund": "0194c2a0-0000-7000-8000-000000000001" }
+}

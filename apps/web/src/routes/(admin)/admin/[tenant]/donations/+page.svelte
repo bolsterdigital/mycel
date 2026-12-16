@@ -9,16 +9,16 @@
     Actions,
     Badge,
     Button,
+    Field,
     OverviewPage,
     Select,
     SubNav,
     Table,
   } from '#lib/admin/ui/index.js';
-  import { donationTabs } from '#lib/admin/donations/giving.js';
-  import type { PaymentStatus } from '@mycel/core';
+  import { donationTabs, paymentStatus, paymentTone } from '#lib/admin/donations/giving.js';
   import { formatWhen } from '#lib/admin/format.js';
   import { formatMoney } from '#lib/money.js';
-  import { ui, type UiKey } from '../../../../../i18n/index.js';
+  import { ui } from '../../../../../i18n/index.js';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
@@ -32,18 +32,6 @@
       now,
       relative: data.dateFormat !== 'absolute',
     });
-  const STATUS = {
-    created: 'admin.donations.status.created',
-    open: 'admin.donations.status.open',
-    paid: 'admin.donations.status.paid',
-    failed: 'admin.donations.status.failed',
-    expired: 'admin.donations.status.expired',
-    refunded: 'admin.donations.status.refunded',
-    charged_back: 'admin.donations.status.charged_back',
-  } as const satisfies Record<PaymentStatus, UiKey>;
-  const statusLabel = (s: PaymentStatus) => t(STATUS[s]);
-  const tone = (s: PaymentStatus) =>
-    s === 'paid' ? 'success' : s === 'open' || s === 'created' ? 'neutral' : 'warning';
 </script>
 
 <svelte:head><title>{t('admin.donations.title')} · {data.tenant.name}</title></svelte:head>
@@ -73,15 +61,51 @@
         value={data.status}
         options={[
           { value: '', label: t('admin.donations.status.all') },
-          ...data.filters.map((s) => ({ value: s, label: statusLabel(s) })),
+          ...data.filters.map((s) => ({ value: s, label: paymentStatus(t, s) })),
         ]}
       />
-      <Actions
-        ><Button>{t('admin.donations.filter')}</Button><Button variant="link" href={base}
-          >{t('admin.donations.clear')}</Button
-        ></Actions
-      >
-    </form>{/snippet}
+      <Select
+        id="donations-kind"
+        name="givingKind"
+        label={t('admin.giving.kind')}
+        locale={data.locale}
+        value={data.givingKind}
+        options={[
+          { value: '', label: t('admin.giving.kind.all') },
+          ...data.givingKinds.map((value) => ({
+            value,
+            label: t(`admin.donations.kind.${value}`),
+          })),
+        ]}
+      />
+      <Field
+        id="donations-from"
+        name="dateFrom"
+        type="date"
+        label={t('admin.forms.from')}
+        locale={data.locale}
+        value={data.dateFrom}
+      />
+      <Field
+        id="donations-until"
+        name="dateUntil"
+        type="date"
+        label={t('admin.forms.until')}
+        locale={data.locale}
+        value={data.dateUntil}
+      />
+      <Actions stack>
+        <Button>{t('admin.donations.filter')}</Button>
+        <Button variant="link" href={base}>{t('admin.donations.clear')}</Button>
+        {#if data.exportUrl}
+          <Button variant="secondary" form="donation-export">{t('admin.donations.export')}</Button>
+        {/if}
+      </Actions>
+    </form>
+    {#if data.exportUrl}
+      <form method="post" id="donation-export" action={data.exportUrl}></form>
+    {/if}
+  {/snippet}
   <Table
     id="donations"
     caption={t('admin.donations.title')}
@@ -99,10 +123,10 @@
         {@const at = when(d.createdAt)}
         <tr
           ><th scope="row" data-label={t('admin.donations.amount')}
-            >{formatMoney(d.amount, d.currency, data.locale)}</th
+            ><a href={`${base}/${d.id}`}>{formatMoney(d.amount, d.currency, data.locale)}</a></th
           >
           <td data-label={t('admin.donations.status')}
-            ><Badge tone={tone(d.status)}>{statusLabel(d.status)}</Badge></td
+            ><Badge tone={paymentTone(d.status)}>{paymentStatus(t, d.status)}</Badge></td
           >
           <td data-label={t('admin.donations.date')}
             ><time datetime={at.iso} title={at.full}>{at.text}</time></td

@@ -32,6 +32,7 @@ describe('supporter timeline words', () => {
       'reader.signed_in',
       'donation.payment.succeeded',
       'donation.payment.failed',
+      'donation.payment.refunded',
       'donation.subscription.started',
       'donation.subscription.cancelled',
       'donation.subscription.ended',

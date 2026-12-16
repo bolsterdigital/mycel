@@ -18,45 +18,44 @@ export async function authorForm(page: Page, locale: string) {
     i.run(useCases.inviteMember, principal, { email, capabilities: ['tenant:admin'] })
   );
   await login(page, `/admin/${slug}/forms`, email, { 'accept-language': locale });
-  await page.locator('form[action="?/create"] select').selectOption('signup');
-  await page.locator('form[action="?/create"] button').click();
+  const creation = page.locator('form[action="?/create"]');
+  await creation.locator('[name="name"]').fill('Contact met ons');
+  await creation.locator('select').selectOption('signup');
+  await creation.locator('button').click();
   await expect(page).toHaveURL(/\/forms\/[a-f0-9-]+$/);
   await expect(page.locator('html')).toHaveAttribute('lang', locale);
   const formId = page.url().split('/').pop()!;
-  const settings = page
-    .locator('form[action="?/definition"]')
-    .filter({ has: page.locator('[name="command"][value="settings"]') });
+  const lastEdit = async () =>
+    (await withInvoker((i) => i.run(useCases.listForms, principal, {}))).forms.find(
+      (f) => f.id === formId
+    )!.updatedAt!;
+  const created = await lastEdit();
+  const settings = page.locator('#form-settings form').first();
+  const version = settings.locator('[name="version"]');
+  const before = await version.inputValue();
+  await settings.locator('button').click();
+  await expect(version).toHaveValue(before);
+  expect(await lastEdit()).toBe(created);
   await settings.locator('[name="name.nl"]').fill('Contact met ons');
   await settings.locator('[name="name.en"]').fill('Contact our team');
   await settings.locator('button').click();
   await expect(settings.locator('[name="name.en"]')).toHaveValue('Contact our team');
   await page.goto(`/admin/${slug}/forms`);
+  const edited = await lastEdit();
+  expect(Date.parse(edited)).toBeGreaterThan(Date.parse(created));
+  await expect(page.locator('#form-inventory time')).toHaveAttribute('datetime', edited);
   await expect(page.locator(`a[href="/admin/${slug}/forms/${formId}"]`)).toContainText(
     locale === 'nl' ? 'Contact met ons' : 'Contact our team'
   );
   await page.locator(`a[href="/admin/${slug}/forms/${formId}"]`).click();
-  const field = page
-    .locator('details')
-    .filter({ has: page.locator('input[name="fieldId"][value=""]') })
-    .first();
-  await field.locator('summary').first().click();
-  await field.locator('[name="id"]').fill('topic');
-  await field.locator('[name="name"]').fill('topic');
-  await field.locator('[name="type"]').selectOption('text');
+  await page.getByText(locale === 'nl' ? 'Veld toevoegen' : 'Add field', { exact: true }).click();
+  await page.locator('a[href^="?newField=text&"]').click();
+  const field = page.locator('#edit-field');
   await field.locator('[name="label.nl"]').fill('Onderwerp');
   await field.locator('[name="label.en"]').fill('Topic');
-  await field.locator('[name="command"][value="field"]').click();
-  const topic = page
-    .locator('details')
-    .filter({ has: page.locator('input[name="fieldId"][value="topic"]') })
-    .first();
-  await topic.locator('summary').first().click();
-  await expect(topic.locator('[name="label.en"]')).toHaveValue('Topic');
-  const mail = page
-    .locator('form[action="?/mail"]')
-    .filter({ has: page.locator('[name="command"][value="mailSettings"]') });
-  await mail.locator('[name="enabled"]').check();
-  await mail.locator('button').click();
+  await field.locator('button[name="command"][value="field"]:visible').click();
+  await exerciseFieldRows(page, locale);
+  const formPath = new URL(page.url()).pathname;
   const feed = page
     .locator('details')
     .filter({ has: page.locator('form[action="?/feed"]') })
@@ -65,10 +64,11 @@ export async function authorForm(page: Page, locale: string) {
   await feed.locator('[name="id"]').fill('news');
   await feed.locator('[name="command"][value="feed"]').click();
   await expect(page.locator('main')).toContainText('news');
-  await configureMessages(page);
+  await page.goto(formPath + '/settings/notifications');
+  const [actionId] = await configureMessages(page);
   const preview = page.locator('form[action="?/preview"]');
   await preview.locator('[name="sample.email"]').fill('synthetic@example.org');
-  await preview.locator('[name="sample.topic"]').fill('question');
+  await preview.locator('[name="sample.onderwerp"]').fill('question');
   await preview.locator('[name="sample.consent"]').check();
   await preview.locator('button').click();
   await expect(page.locator('main')).toContainText('Alpha');
@@ -82,7 +82,7 @@ export async function authorForm(page: Page, locale: string) {
       await c.submissions.insert({
         id: submissionId,
         formId,
-        values: { email: 'synthetic@example.org', consent: true, topic: 'question' },
+        values: { email: 'synthetic@example.org', consent: true, onderwerp: 'question' },
         locale: 'en',
         pageUrl: null,
         ipHash: null,
@@ -98,7 +98,7 @@ export async function authorForm(page: Page, locale: string) {
           discardedFieldIds: [],
           mailActions: [
             {
-              actionId: 'question',
+              actionId: actionId!,
               version: 'synthetic-v1',
               eventId,
               recipient: 'team@example.org',
@@ -116,7 +116,7 @@ export async function authorForm(page: Page, locale: string) {
           submissionId,
           email: 'synthetic@example.org',
           formId,
-          actionId: 'question',
+          actionId: actionId!,
           actionVersion: 'synthetic-v1',
           kind: 'notification',
           locale: 'en',
@@ -139,59 +139,276 @@ export async function authorForm(page: Page, locale: string) {
       );
     });
   });
-  await page.reload();
-  const recovery = page
-    .locator('details')
-    .filter({ has: page.locator('form[action="?/replay"]') })
-    .first();
-  await recovery.locator('summary').first().click();
-  await recovery.locator('button').click();
-  await expect(page.locator('[role=alert]')).toHaveCount(0);
+  await page.goto(formPath);
+  await page.locator('a[href$="/submissions"]').click();
   await page.setViewportSize(NARROW);
   await setTextSize(page, '200%');
-  // Open only top-level disclosures; nested condition editors retain their native state.
-  await page
-    .locator('main > section > details')
-    .evaluateAll((ds) => ds.forEach((d) => d.setAttribute('open', '')));
+  await layoutGate(page, 'submission filters and export at 320px / 200%', 'main');
+  for (const control of await page.locator('main .ui-actions .ui-button').all()) {
+    const box = await control.boundingBox();
+    expect(box?.width).toBeGreaterThanOrEqual(44);
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+    expect(await control.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  }
+  await expectNoAxeViolations(page);
+  const listShot = `.scratch/submissions-${locale}-320-200.png`;
+  await page.screenshot({ path: listShot, fullPage: true });
+  await test.info().attach('submissions-' + locale + '-320-200', {
+    path: listShot,
+    contentType: 'image/png',
+  });
+  await page.locator('#submissions tbody a').first().click();
+  await setTextSize(page, '200%');
+  await expect(page.locator('main')).toContainText('synthetic@example.org');
+  await layoutGate(page, 'submission detail at 320px / 200%', 'main');
+  await expectNoAxeViolations(page);
+  await page.locator('form[action="?/replay"] button').click();
+  await expect(page.locator('[role=alert]')).toHaveCount(0);
+  await page.goto(formPath);
+  await setTextSize(page, '200%');
   await layoutGate(page, 'form administration at 320px / 200%', 'main');
   await expectNoAxeViolations(page);
   const screenshot = `.scratch/form-admin-${locale}.png`;
   await page.screenshot({ path: screenshot, fullPage: true });
   await test.info().attach('form-admin-320-200', { path: screenshot, contentType: 'image/png' });
+  const editorEmail = `editor-${slug}@probe.test`;
+  await withInvoker((invoker) =>
+    invoker.run(useCases.inviteMember, principal, {
+      email: editorEmail,
+      capabilities: ['content:write'],
+    })
+  );
+  await page.context().clearCookies();
+  await login(page, formPath, editorEmail);
+  await expect(page.locator('a[href$="/submissions"]')).toHaveCount(0);
+  await page.goto(formPath + '/settings/notifications');
+  await expect(page.locator('#form-notifications, #form-mail-preview')).toHaveCount(0);
+  expect((await page.goto(formPath + '/submissions'))?.status()).toBe(403);
+  await page.goto(`/admin/${slug}/forms`);
+  await expect(page.locator('#form-inventory thead th')).toHaveCount(4);
   await asOwner((db) => closeTenantWork(db, [tenant.id]));
   return formId;
 }
 
+async function exerciseFieldRows(page: Page, locale: string) {
+  const section = page.locator('#form-fields');
+  const original = section.locator('#form-field-onderwerp');
+  await page.locator('#form-preview-language').selectOption('en');
+  await page.locator('.builder-preview form[action="#public-form-preview"] button').click();
+  await original.click();
+  await expect(page.locator('#edit-field [name="label.en"]')).toHaveValue('Topic');
+  await page.locator('#edit-field [name="label.en"]').fill('Draft topic');
+  await page.locator('button[value="settings"]').press('Enter');
+  await page.locator('#edit-field [name="decision"][value="stay"]').click();
+  await expect(page.locator('#edit-field [name="label.en"]')).toHaveValue('Draft topic');
+  await page.locator('[data-field-group="advanced"] > summary').click();
+  await page.locator('button[value="settings"]').click();
+  await page.locator('#edit-field [name="decision"][value="discard"]').click();
+  const nav = page.locator('main .ui-subnav');
+  const decision = page.locator('#settings-leave');
+  const thanks = page.locator('#thankYou-en');
+  const confirmPath = page.url();
+  const notifications = nav.locator('button[value="notifications"]');
+  await thanks.fill('Your answer was received.');
+  await notifications.press('Enter');
+  await expect(decision.getByRole('heading')).toHaveText(
+    locale === 'nl' ? 'Niet opgeslagen' : 'Unsaved changes'
+  );
+  await decision.locator('[value="stay"]').press('Enter');
+  await expect(thanks).toHaveValue('Your answer was received.');
+  await notifications.press('Enter');
+  await decision.locator('[value="save"]').press('Enter');
+  await expect(page).toHaveURL(/\/settings\/notifications/);
+
+  await page.locator('a[href*="editMail=confirmation"]').click();
+  const mailText = page.locator('#confirmation-text-en');
+  const customConfirmation = page.locator('#opt-in-copy');
+  await customConfirmation.check();
+  await mailText.fill('Saved confirmation copy');
+  await nav.locator('button[value="confirmations"]').press('Enter');
+  await decision.locator('[value="save"]').press('Enter');
+  await expect(thanks).toHaveValue('Your answer was received.');
+  await notifications.press('Enter');
+  await page.locator('a[href*="editMail=confirmation"]').click();
+  await expect(mailText).toHaveValue('Saved confirmation copy');
+  await mailText.fill('Draft mail');
+  const back = nav.locator('button[value="fields"]');
+  await back.press('Enter');
+  await page.setViewportSize(NARROW);
+  await setTextSize(page, '200%');
+  await layoutGate(page, 'unsaved settings actions at 320px / 200%', '#settings-leave');
+  for (const button of await decision.getByRole('button').all()) {
+    const box = await button.boundingBox();
+    expect(box?.width).toBeGreaterThanOrEqual(44);
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+    expect(await button.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  }
+  await expectNoAxeViolations(page);
+  await decision.screenshot({ path: test.info().outputPath('settings-leave-320-200.png') });
+  await decision.locator('[value="stay"]').press('Enter');
+  await expect(mailText).toHaveValue('Draft mail');
+
+  // Change the mail version in another tab without disturbing this tab's original version.
+  const secondTab = await page.context().newPage();
+  const noticePath = new URL(page.url());
+  noticePath.searchParams.delete('editMail');
+  await secondTab.goto(noticePath.toString());
+  await secondTab.locator('a[href*="editMail=delivery"]').click();
+  await secondTab.locator('#mail-enabled').check();
+  await secondTab.locator('#settings-editor button[type="submit"]').click();
+  await expect(secondTab).toHaveURL(/\/settings\/notifications(?!.*editMail)/);
+  await secondTab.close();
+  await back.press('Enter');
+  const refused = page.waitForResponse(
+    (response) => response.request().method() === 'POST' && response.url().includes('?/settings')
+  );
+  await decision.locator('[value="save"]').press('Enter');
+  expect((await refused).status()).toBe(409);
+  await expect(mailText).toHaveValue('Draft mail');
+  await decision.locator('[value="discard"]').press('Enter');
+  await expect(page.locator('#edit-field [name="label.en"]')).toHaveValue('Topic');
+  await expect(page.locator('#form-preview-language')).toHaveValue('en');
+  await expect(page.locator('[data-field-group="advanced"]')).toHaveAttribute('open', '');
+  const returnPath = page.url();
+  await page.goto(confirmPath);
+  await expect(thanks).toHaveValue('Your answer was received.');
+  const noticeUrl = new URL(confirmPath);
+  noticeUrl.pathname = noticeUrl.pathname.replace('/confirmations', '/notifications');
+  noticeUrl.searchParams.set('editMail', 'confirmation');
+  await page.goto(noticeUrl.toString());
+  await expect(mailText).toHaveValue('Saved confirmation copy');
+  await page.goto(returnPath);
+
+  await page.locator('#edit-field [value="close"]').click();
+  await page.locator('#edit-field [name="decision"][value="discard"]').click();
+  await expect(original).toBeFocused();
+  const originalRow = original.locator('xpath=ancestor::li[1]');
+  const more = originalRow.locator('.field-more > summary');
+  await page.keyboard.press('Tab');
+  await expect(more).toBeFocused();
+  await more.press('Enter');
+  await originalRow.locator('[name="step"][value="duplicate:onderwerp"]').click();
+  const duplicateLink = section.locator('#form-field-onderwerp_2');
+  const duplicate = duplicateLink.locator('xpath=ancestor::li[1]');
+  await expect(duplicateLink).toContainText(locale === 'nl' ? 'veld 4 van 4' : 'field 4 of 4');
+
+  await page.setViewportSize(NARROW);
+  await setTextSize(page, '200%');
+  const confirm = duplicate.locator('.ui-confirm');
+  await duplicate.locator('.field-more > summary').click();
+  await confirm.locator('summary').click();
+  await layoutGate(page, 'form field actions at 320px / 200%', '#form-fields');
+  for (const control of await duplicate
+    .locator('.ui-actions .ui-button, .field-more > summary')
+    .all()) {
+    const box = await control.boundingBox();
+    expect(box?.width).toBeGreaterThanOrEqual(44);
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+    expect(await control.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  }
+  await expectNoAxeViolations(page);
+  await section.screenshot({ path: test.info().outputPath('form-field-actions-320-200.png') });
+  await confirm.locator('button').click();
+  await expect(duplicateLink).toHaveCount(0);
+
+  const inventory = new URL(page.url());
+  inventory.pathname = inventory.pathname.slice(0, inventory.pathname.lastIndexOf('/'));
+  inventory.search = '';
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(inventory.href);
+  const title = page.locator('#form-inventory tbody .row-action a').last();
+  const settings = page.locator('#form-inventory tbody a[href*="/settings/"]').last();
+  const titleBox = (await title.boundingBox())!;
+  const settingsBox = (await settings.boundingBox())!;
+  expect(settingsBox.x).toBeGreaterThan(titleBox.x);
+  expect(settingsBox.y).toBeLessThan(titleBox.y + titleBox.height);
+  expect(titleBox.y).toBeLessThan(settingsBox.y + settingsBox.height);
+  await page.locator('#form-inventory').screenshot({
+    path: test.info().outputPath(`inventory-settings-${locale}-desktop.png`),
+  });
+  await page.setViewportSize(NARROW);
+  await setTextSize(page, '200%');
+  await layoutGate(page, 'form inventory at 320px / 200%', 'main');
+  await expectNoAxeViolations(page);
+  await page.screenshot({
+    path: test.info().outputPath('inventory-settings-320-200.png'),
+    fullPage: true,
+  });
+  await expect(page.locator('#form-inventory thead th')).toHaveCount(5);
+  await expect(page.locator('#form-inventory td.numeric').last()).toHaveText('0');
+  await expect(title).toHaveCSS('text-decoration-line', 'none');
+  await expect(title.locator('.ui-icon')).toBeVisible();
+  await title.focus();
+  await page.keyboard.press('Tab');
+  await expect(settings).toBeFocused();
+  await expect(settings).toHaveCSS('text-decoration-line', 'none');
+  await expect(settings.locator('svg use')).toHaveAttribute('href', '#icon-settings');
+  await expect(settings).toHaveAccessibleName(
+    locale === 'nl' ? /^Instellingen voor .+/ : /^Settings for .+/
+  );
+  await settings.press('Enter');
+  await setTextSize(page, '200%');
+  const returnToInventory = page.locator('main .ui-subnav button[value="inventory"]');
+  await expect(returnToInventory).toHaveCSS('text-decoration-line', 'none');
+  expect(
+    await returnToInventory.evaluate((item) => getComputedStyle(item, '::after').content)
+  ).toBe('""');
+  await returnToInventory.focus();
+  await expect(returnToInventory).toBeFocused();
+  await layoutGate(page, 'confirmation navigation at 320px / 200%', 'main');
+  await expectNoAxeViolations(page);
+  await page.screenshot({
+    path: test.info().outputPath('confirmations-320-200.png'),
+    fullPage: true,
+  });
+  await expect(page.locator('main [aria-current="page"]')).toHaveText(
+    locale === 'nl' ? 'Bevestigingen' : 'Confirmations'
+  );
+  await returnToInventory.press('Enter');
+  await expect(page).toHaveURL(/forms#form-/);
+  await page.locator('#form-inventory tbody a:not([href*="/settings/"])').last().click();
+  await setTextSize(page, '100%');
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(() => window.innerWidth)).toBe(width);
+    await page.screenshot({ path: test.info().outputPath(`form-builder-${width}.png`) });
+  }
+}
+
 async function configureMessages(page: Page) {
+  const ids = [];
   for (const [id, subject, topic] of [
     ['question', 'Alpha', 'question'],
     ['other', 'Beta', 'other'],
   ]) {
-    const template = page
-      .locator('form[action="?/mail"]')
-      .filter({ has: page.locator('button[name="command"][value="template"]') })
-      .filter({ has: page.locator('input[name="id"]:not([readonly])') });
-    await template.locator('..').locator('summary').first().click();
+    const template = page.locator('#settings-editor');
+    await page.locator('#form-mail-advanced > summary').click();
+    const createTemplate = page.locator('a[href*="editMail=template%3A#"]');
+    await createTemplate.locator('..').locator(':scope > summary').click();
+    await createTemplate.click();
     await template.locator('[name="id"]').fill(id!);
     for (const lang of ['nl', 'en']) {
       await template.locator(`[name="subject.${lang}"]`).fill(subject!);
-      await template.locator(`[name="text.${lang}"]`).fill('Hello {{field:topic}}');
+      await template.locator(`[name="text.${lang}"]`).fill('Hello {{field:onderwerp}}');
     }
     await template.locator('button').click();
-    const action = page
-      .locator('form[action="?/mail"]')
-      .filter({ has: page.locator('button[value="action"]') })
-      .filter({ has: page.locator('input[name="id"]:not([readonly])') });
-    await action.locator('..').locator('summary').first().click();
-    await action.locator('[name="id"]').fill(id!);
-    await action.locator('[name="enabled"]').check();
-    await action.locator('[name="recipients"]').fill('team@example.org');
+    const action = page.locator('#mail-new');
+    await action.locator('a').click();
+    await action.locator('[name="recipient"]').first().fill('team@example.org');
+    await action.getByText(/^(Advanced|Geavanceerd)$/).click();
     await action.locator('[name="templateId"]').selectOption(id!);
     await action.locator('[name="when.mode"]').selectOption('atom');
-    await action.locator('fieldset details > summary').click();
-    await action.locator('[name="when.0.field"]').selectOption('topic');
+    await action
+      .locator('fieldset')
+      .filter({ has: page.locator('[name="when.mode"]') })
+      .locator('details > summary')
+      .click();
+    await action.locator('[name="when.0.field"]').selectOption('onderwerp');
     await action.locator('[name="when.0.value"]').fill(topic!);
-    await action.locator('button[value="action"]').click();
+    await action.locator('button[type="submit"]').click();
     await expect(page.locator('[role="alert"]')).toHaveCount(0);
+    const saved = page.locator('details[id^="mail-notification-"]').last();
+    ids.push((await saved.getAttribute('id'))!.slice('mail-'.length));
   }
+  return ids;
 }

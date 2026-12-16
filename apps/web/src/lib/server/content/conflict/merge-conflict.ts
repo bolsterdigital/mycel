@@ -66,6 +66,7 @@ export interface ConflictView {
 const FIELDS: Record<string, UiKey> = {
   title: 'admin.content.field.title',
   lead: 'admin.content.field.lead',
+  series: 'admin.content.field.series',
   'seo.title': 'admin.content.field.seoTitle',
   'seo.description': 'admin.content.field.seoDescription',
   'seo.noindex': 'admin.content.field.noindex',

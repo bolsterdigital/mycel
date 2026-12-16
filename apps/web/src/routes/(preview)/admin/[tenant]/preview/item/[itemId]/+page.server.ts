@@ -45,6 +45,7 @@ export const load: PageServerLoad = async ({ locals, url, params, setHeaders }) 
   const site = await previewSite(tenant);
   const base = previewBase(tenant.slug);
   const source = runtimeSource({
+    siteName: tenant.name,
     invoker: rt.invoker,
     uow: rt.uow,
     reader: siteReader(site),
@@ -62,7 +63,7 @@ export const load: PageServerLoad = async ({ locals, url, params, setHeaders }) 
     }
   );
   const live = item.publication.find((p) => p.locale === locale)?.publishedAt ?? null;
-  const header = await introOf(principal, doc, locale, live);
+  const header = await introOf(principal, doc, locale, live, site);
   const { intro, model } = placeRecording(
     await resolveIntro(source, header, locale),
     resolved,

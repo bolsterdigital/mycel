@@ -12,6 +12,7 @@
     credit,
     words,
     base = '',
+    linked = true,
   }: {
     credit: MediaCredit & {
       photographerHref?: string | null;
@@ -19,6 +20,7 @@
     };
     words: Record<CreditKind, string>;
     base?: string;
+    linked?: boolean;
   } = $props();
 
   const kind = $derived(creditKind(credit));
@@ -62,14 +64,15 @@
           />{:else}<path
             d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"
           /><circle cx="12" cy="13" r="3" />{/if}</svg
-      >{#if parts[0]}<span class="credit-word">{parts[0]}</span>{/if}{#if credit.photographerHref}<a
-          href="{base}{credit.photographerHref}">{credit.photographer}</a
+      >{#if parts[0]}<span class="credit-word">{parts[0]}</span
+        >{/if}{#if linked && credit.photographerHref}<a href="{base}{credit.photographerHref}"
+          >{credit.photographer}</a
         >{:else}{credit.photographer}{/if}{#if parts[1]}<span class="credit-word">{parts[1]}</span
         >{/if}</span
     >{/if}{#if credit.licence}{#if credit.work || credit.photographer}
       ·
     {/if}<span class="credit-licence"
-      >{#if credit.licence.href}<a href={credit.licence.href} rel="license"
+      >{#if linked && credit.licence.href}<a href={credit.licence.href} rel="license"
           >{credit.licence.label}</a
         >{:else}{credit.licence.label}{/if}</span
     >{/if}</span

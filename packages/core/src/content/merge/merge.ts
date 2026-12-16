@@ -80,8 +80,9 @@ function merge(base: unknown, mine: unknown, theirs: unknown, path: string, out:
     }
     if (!isObject(base) || base['mediaId'] !== mine['mediaId']) base = {};
   }
-  // An optional block-name map still merges per locale when it was absent on the base.
+  // Optional localised maps can merge per locale even when one side has no map.
   if (
+    path === 'series' ||
     /^blocks\[id=[^\]]+\]\.name$/.test(path) ||
     /^presentation\.overrides(?:\.(post|longread|media))?$/.test(path) ||
     (path === 'presentation' &&
@@ -218,6 +219,26 @@ export function takeValue<T>(doc: T, source: unknown, path: string): T {
   const copy = structuredClone(doc);
   // A path is input (a posted choice): it never reaches an object's prototype.
   if (all.some((s) => 'key' in s && UNSAFE.has(s.key))) return copy;
+  const [field, language] = all;
+  if (
+    all.length === 2 &&
+    field &&
+    'key' in field &&
+    field.key === 'series' &&
+    language &&
+    'key' in language &&
+    isObject(copy)
+  ) {
+    const series = child(copy, field);
+    const entries = isObject(series) ? series : {};
+    const value = child(child(source, field), language);
+    if (value === undefined) delete entries[language.key];
+    else entries[language.key] = structuredClone(value);
+    const document: Obj = copy;
+    if (Object.keys(entries).length) document.series = entries;
+    else delete document.series;
+    return copy;
+  }
   let node: unknown = copy;
   let from: unknown = source;
   for (const s of all.slice(0, -1)) {

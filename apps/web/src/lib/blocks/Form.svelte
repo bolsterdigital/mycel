@@ -22,7 +22,7 @@
     form: RenderForm;
     variant: 'default' | 'card';
     width: 'content' | 'wide' | 'full';
-    model: RenderModel;
+    model: Pick<RenderModel, 'locale' | 'copy'>;
     state: FormState | null | undefined;
     preview?: string | null;
     /** The element id a link to this block lands on (`anchor.ts`). */
@@ -53,8 +53,8 @@
     <form
       method="post"
       class="signup"
-      data-proof={JSON.stringify(def.proof)}
-      data-conditions={def.conditionalHelp ? JSON.stringify(def.fields) : undefined}
+      data-proof={preview ? undefined : JSON.stringify(def.proof)}
+      data-conditions={!preview && def.conditionalHelp ? JSON.stringify(def.fields) : undefined}
     >
       {#if preview}
         <p class="muted">{preview}</p>
@@ -269,18 +269,23 @@
               ? 'email'
               : field.type === 'phone'
                 ? 'tel'
-                : field.type === 'date'
-                  ? 'date'
-                  : field.type === 'number' || field.type === 'amount'
-                    ? 'number'
-                    : 'text'}
+                : field.type === 'url'
+                  ? 'url'
+                  : field.type === 'date'
+                    ? 'date'
+                    : field.type === 'number' || field.type === 'amount'
+                      ? 'number'
+                      : 'text'}
+            inputmode={field.type === 'url' ? 'url' : undefined}
             autocomplete={field.type === 'email'
               ? 'email'
               : field.type === 'phone'
                 ? 'tel'
-                : field.name === 'name'
-                  ? 'name'
-                  : 'off'}
+                : field.type === 'url'
+                  ? 'url'
+                  : field.name === 'name'
+                    ? 'name'
+                    : 'off'}
             required={field.required}
             min={field.min}
             max={field.max}

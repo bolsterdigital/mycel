@@ -40,12 +40,16 @@ async function setup(kind: 'petition' | 'signup' = 'petition') {
       blocks: [],
     } as never,
   });
-  const publish = (locale = 'nl') =>
-    invoker.run(useCases.publishItem, admin, {
+  const publish = async (locale = 'nl') => {
+    const out = await invoker.run(useCases.publishItem, admin, {
       itemId: item.id,
       revisionId: item.latestRevisionId,
       locale,
     });
+    // The landing page's first publication is not what this suite follows.
+    uow.store.outbox.splice(0);
+    return out;
+  };
   const form = await invoker.run(useCases.createForm, admin, { kind });
   let campaign = await invoker.run(useCases.createCampaign, admin, {
     kind,

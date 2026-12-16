@@ -202,6 +202,11 @@ export const blocks: Partial<Record<UiKey, string>> = {
   'admin.block.field.archive': 'Toon een link naar ouder',
   'admin.block.option.article': 'Artikelen',
   'admin.block.option.page': 'Pagina’s',
+  'admin.block.option.vacancy': 'Vacatures',
+  'admin.block.field.filters': 'Toon bezoekersfilters voor vacatures',
+  'admin.block.field.vacancyState': 'Welke vacatures',
+  'admin.block.option.open': 'Open',
+  'admin.block.option.closed': 'Gesloten',
   'admin.block.option.event': 'Evenementen',
   'admin.block.option.dossier': 'Dossiers',
   'admin.block.option.campaign': 'Campagnes',
@@ -217,6 +222,15 @@ export const blocks: Partial<Record<UiKey, string>> = {
   'admin.block.field.when': 'Welke evenementen',
   'admin.block.option.upcoming': 'Komend',
   'admin.block.option.past': 'Geweest',
+  'admin.block.option.opening': 'Hoofdverhaal en drie recente stukken',
+  'admin.block.opening.lead': 'Hoofdverhaal',
+  'admin.block.opening.hint':
+    'Kies één artikel. De drie laatst voor het eerst gepubliceerde artikelen vullen de andere plekken.',
+  'admin.block.opening.chooseOne':
+    'Kies één hoofdverhaal. Maak de andere selecties leeg voordat je opslaat.',
+  'admin.block.opening.article': 'Kies een artikel als hoofdverhaal.',
+  'admin.block.opening.settings':
+    'De redactionele opening toont eerst het hoofdverhaal en daarna de drie recentste artikelen.',
   'admin.block.option.cards': 'Kaarten',
   'admin.block.option.1': '1',
   'admin.block.option.5': '5',
@@ -295,6 +309,8 @@ export const blocks: Partial<Record<UiKey, string>> = {
   'admin.block.field.body': 'Tekst',
   'admin.block.field.image': 'Afbeelding',
   'admin.block.field.actions': 'Knoppen',
+  'admin.block.field.continueReading': 'Toon “Doorgaan met lezen” (vul één andere knop in)',
+  'admin.block.issue.continueReading': 'vul één knop in naast “Doorgaan met lezen”',
   'admin.block.field.width': 'Breedte',
   'admin.block.field.align': 'Uitlijning',
   'admin.block.field.cards': 'Kaart',
@@ -382,4 +398,68 @@ export const blocks: Partial<Record<UiKey, string>> = {
   'admin.block.image.preview': 'Groter voorbeeld',
   'admin.block.image.decorative': 'Bewust decoratief',
   'admin.block.image.altMissing': 'Beschrijving ontbreekt',
+  // Het grafiekblok (MY-324): soort, geplakte tabel, kleur per reeks en meldingen.
+  'admin.block.type.chart': 'Grafiek',
+  'admin.block.field.chart': 'Soort grafiek',
+  'admin.block.field.table': 'Tabel',
+  'admin.block.field.colours': 'Kleur per reeks',
+  'admin.block.field.show': 'Plekken in de tekening',
+  'admin.block.field.reference': 'Vergelijkingsrij',
+  'admin.block.field.share': 'Teken het aandeel per periode in plaats van het aantal',
+  'admin.block.field.annotation': 'Aantekening',
+  'admin.block.field.series': 'Reeks',
+  'admin.block.field.period': 'Periode',
+  'admin.block.field.note': 'Noot',
+  'admin.block.option.key-figures': 'Kerncijfers',
+  'admin.block.option.bars': 'Staven',
+  'admin.block.option.balance': 'Balans',
+  'admin.block.option.line': 'Lijn',
+  'admin.block.option.ranking': 'Ranglijst',
+  'admin.block.option.waffle': 'Van elke honderd (wafel)',
+  'admin.chart.slot.series-1': 'Reeks 1',
+  'admin.chart.slot.series-2': 'Reeks 2',
+  'admin.chart.slot.series-3': 'Reeks 3',
+  'admin.chart.slot.rest': 'Grijs',
+  'admin.chart.slot.accent': 'Accent',
+  'admin.chart.colour.of': 'Kleur van {name}',
+  'admin.chart.colour.later': 'Na het opslaan van de tabel kies je hier een kleur per reeks.',
+  'admin.chart.pick.all': 'Alle',
+  'admin.chart.pick.none': 'Geen',
+  'admin.chart.pick.later': 'Dit kies je na het opslaan van de tabel.',
+  'admin.chart.table.paste':
+    'Plak de cellen uit een spreadsheet: de eerste regel zijn de koppen. Tab, puntkomma of komma tussen de cellen.',
+  'admin.chart.table.numbers': 'Getallen zoals {example}; 39% wordt 39.',
+  'admin.chart.shape.key-figures': 'Twee kolommen: wat, en het getal. Twee tot vier rijen.',
+  'admin.chart.shape.bars':
+    'Twee of drie kolommen: de groep, de waarde en eventueel een vergelijking die gestreept ernaast staat. Een rij per groep.',
+  'admin.chart.shape.balance':
+    'Vier of vijf kolommen: de rij, dan links, midden en rechts, en eventueel een rest die apart telt. Een rij per balk.',
+  'admin.chart.shape.line':
+    'De periode, dan een kolom per reeks (één tot vier). Een rij per periode.',
+  'admin.chart.shape.ranking':
+    'Drie kolommen: de naam, de groep en het aantal. Een rij per naam; de grootste komt bovenaan.',
+  'admin.chart.shape.waffle':
+    'Twee kolommen: de reeks en het aantal, getekend als honderd vakjes. Een rij per reeks.',
+  'admin.chart.issue.type': 'deze soort grafiek bestaat niet',
+  'admin.chart.issue.columns':
+    'de tabel heeft {count} kolommen; deze soort neemt er {min} tot {max}',
+  'admin.chart.issue.columns.exact': 'de tabel heeft {count} kolommen; deze soort neemt er {min}',
+  'admin.chart.issue.rows': 'de tabel heeft {count} rijen; deze soort neemt er {min} tot {max}',
+  'admin.chart.issue.rows.atLeast': 'de tabel heeft geen rijen onder de koppen',
+  'admin.chart.issue.empty': 'rij {row}, kolom "{column}" is leeg',
+  'admin.chart.issue.not-a-number':
+    'rij {row}, kolom "{column}": "{value}" is geen getal van nul of meer',
+  'admin.chart.issue.not-a-date': 'rij {row}, kolom "{column}": "{value}" is geen datum',
+  'admin.chart.issue.no-colour': '"{value}" heeft geen kleur',
+  'admin.chart.issue.show': 'toon minstens één plek',
+  'admin.chart.issue.reference': 'de vergelijkingsrij staat niet in de tabel',
+  'admin.chart.issue.annotation':
+    'de aantekening hoort bij een reeks en een periode uit de tabel, met tekst',
+  'admin.chart.issue.heading': 'kolom {column} heeft geen kop',
+  'admin.chart.issue.shape':
+    'een vertaling houdt de tabel zoals hij is: {columns} kolommen en {rows} rijen; verander de vorm in de oorspronkelijke taal',
+  'admin.chart.issue.translated':
+    'de tabel is ook vertaald ({locales}): maak eerst het tabelvak in die taal leeg om rijen of kolommen weg te halen of woorden door getallen te vervangen',
+  'admin.chart.issue.number':
+    'een vertaling houdt de getallen: rij {row}, kolom "{column}" is {value}; verander getallen in de oorspronkelijke taal',
 };

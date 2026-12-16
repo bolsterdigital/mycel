@@ -5,7 +5,7 @@
   import type { Snippet } from 'svelte';
   import type { HTMLAnchorAttributes, HTMLButtonAttributes } from 'svelte/elements';
 
-  type Variant = 'primary' | 'secondary' | 'danger' | 'link';
+  type Variant = 'primary' | 'secondary' | 'danger' | 'link' | 'quiet';
   type Props = { variant?: Variant; children: Snippet } & (
     | ({ href: string } & Omit<HTMLAnchorAttributes, 'href' | 'children'>)
     | ({ href?: undefined } & Omit<HTMLButtonAttributes, 'children'>)

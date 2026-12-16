@@ -11,6 +11,7 @@
 // bookmark of it should keep working for its week), and one action with the change in a field
 // (four small forms each say what their button does).
 
+import { centsOf } from '#lib/money.js';
 import { fail, redirect, type RequestEvent } from '@sveltejs/kit';
 import { pickAny, useCases, type OwnGift, type Principal } from '@mycel/core';
 import { fill, ui } from '../../../../i18n/index.js';
@@ -139,13 +140,6 @@ const text = (data: FormData, name: string): string => {
   const v = data.get(name);
   return typeof v === 'string' ? v : '';
 };
-
-/** "12,50", "12.50", "€ 12" → 1250 cents, or null. */
-export function centsOf(input: string): number | null {
-  const cleaned = input.replace(/[€\s]/g, '').replace(',', '.');
-  if (!/^\d{1,6}(\.\d{1,2})?$/.test(cleaned)) return null;
-  return Math.round(Number(cleaned) * 100);
-}
 
 /**
  * The four changes as SvelteKit actions. `tokenOf` gives the link's token, or undefined on the

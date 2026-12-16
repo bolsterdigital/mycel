@@ -95,18 +95,19 @@ Examples: `hero-minimal`, `hero-cover`, `hero-split-long-label`, `hero-minimal-c
 
 ## `cta` (Call to action)
 
-Version 2.
+Version 3.
 
-| Prop      | Label     | Kind                                                | Presence |
-| --------- | --------- | --------------------------------------------------- | -------- |
-| `variant` | Variant   | one of `band`, `card`, `highlight`                  | required |
-| `title`   | Title     | localised text                                      | required |
-| `body`    | Body text | localised multi-line text                           | optional |
-| `actions` | Buttons   | 1–2 buttons: a localised label and an item or a URL | required |
-| `width`   | Width     | one of `content`, `intermediate`, `wide`, `full`    | required |
-| `align`   | Alignment | one of `start`, `center`, `end`                     | required |
+| Prop              | Label                                             | Kind                                                | Presence |
+| ----------------- | ------------------------------------------------- | --------------------------------------------------- | -------- |
+| `variant`         | Variant                                           | one of `band`, `card`, `highlight`                  | required |
+| `title`           | Title                                             | localised text                                      | required |
+| `body`            | Body text                                         | localised multi-line text                           | optional |
+| `actions`         | Buttons                                           | 1–2 buttons: a localised label and an item or a URL | required |
+| `continueReading` | Offer “Continue reading” (enter one other button) | yes or no                                           | optional |
+| `width`           | Width                                             | one of `content`, `intermediate`, `wide`, `full`    | required |
+| `align`           | Alignment                                         | one of `start`, `center`, `end`                     | required |
 
-Examples: `cta-band`, `cta-card-two-actions`, `cta-highlight-intermediate`, `cta-full-end`.
+Examples: `cta-band`, `cta-card-two-actions`, `cta-highlight-intermediate`, `cta-continue-reading`, `cta-full-end`.
 
 ## `people-grid` (People grid)
 
@@ -286,6 +287,28 @@ Version 1.
 
 Examples: `form-default`, `form-card-wide`, `form-full`.
 
+## `chart` (Chart)
+
+Version 1.
+
+| Prop                | Label                                         | Kind                                                                                                                                                          | Presence                     |
+| ------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| `chart`             | Type of chart                                 | one of `key-figures`, `bars`, `balance`, `line`, `ranking`, `waffle`                                                                                          | required                     |
+| `title`             | Title                                         | localised text                                                                                                                                                | required                     |
+| `table`             | Table                                         | chart table: `columns` (a localised heading each) and `rows` (per cell a number, or a localised text); pasted from a spreadsheet per locale in the no-JS form | required                     |
+| `colours`           | Colour per series                             | colour slot per series, in table order: `series-1`, `series-2`, `series-3`, `rest` or `accent` (default: series 1 to 3, then `rest`)                          | optional                     |
+| `show`              | Places in the drawing                         | number of places                                                                                                                                              | optional, for `ranking` only |
+| `reference`         | Comparison row                                | row of the table (index from 0)                                                                                                                               | optional, for `balance` only |
+| `share`             | Draw each period's share instead of the count | yes or no                                                                                                                                                     | required, for `line` only    |
+| `annotation`        | Annotation                                    | group                                                                                                                                                         | optional, for `line` only    |
+| `annotation.series` | Series                                        | series column of the table (index from 1)                                                                                                                     | required                     |
+| `annotation.period` | Period                                        | row of the table (index from 0)                                                                                                                               | required                     |
+| `annotation.text`   | Text                                          | localised text                                                                                                                                                | required                     |
+| `note`              | Note                                          | localised multi-line text                                                                                                                                     | optional                     |
+| `source`            | Source                                        | localised text                                                                                                                                                | required                     |
+
+Examples: `chart-key-figures`, `chart-bars` (The sentence of the research as a chart, with the seats in parliament hatched beside it), `chart-balance`, `chart-line`, `chart-ranking`, `chart-waffle`.
+
 ## `campaign-card` (Campaign card)
 
 Version 1.
@@ -313,24 +336,26 @@ Examples: `social-conversation-links` (Public HTTPS permalinks using `bsky.app/p
 
 Version 1.
 
-| Prop              | Label                      | Kind                                                                                                                                         | Presence                   |
-| ----------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
-| `source`          | Source                     | one of `article`, `page`, `event`, `dossier`, `selection`, `campaign`                                                                        | required                   |
-| `sectionId`       | Section                    | section reference (id)                                                                                                                       | optional (null when empty) |
-| `dossierId`       | Dossier                    | item reference (id)                                                                                                                          | optional (null when empty) |
-| `tags`            | Tags (all)                 | list of 0–5                                                                                                                                  | required                   |
-| `tags[].tag`      | Tag                        | text                                                                                                                                         | required                   |
-| `when`            | Which events               | one of `upcoming`, `past`                                                                                                                    | required                   |
-| `campaignKind`    | Which campaigns            | one of `petition`, `signup`, `fundraiser`                                                                                                    | required                   |
-| `order`           | Order                      | one of `newest`, `oldest`                                                                                                                    | required                   |
-| `limit`           | Number                     | one of `1`, `2`, `3`, `4`, `5`, `6`, `7`, `8`, `9`, `10`, `11`, `12`, `13`, `14`, `15`, `16`, `17`, `18`, `19`, `20`, `21`, `22`, `23`, `24` | required                   |
-| `pinned`          | Pinned on top              | list of 0–24                                                                                                                                 | required                   |
-| `pinned[].itemId` | Item                       | item reference (id)                                                                                                                          | required                   |
-| `layout`          | Layout                     | one of `cards`, `list`                                                                                                                       | required                   |
-| `archive`         | Show a link to older items | yes or no                                                                                                                                    | required                   |
-| `width`           | Width                      | one of `content`, `wide`, `full`                                                                                                             | required                   |
+| Prop              | Label                              | Kind                                                                                                                                         | Presence                   |
+| ----------------- | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| `source`          | Source                             | one of `article`, `page`, `event`, `vacancy`, `dossier`, `selection`, `campaign`                                                             | required                   |
+| `sectionId`       | Section                            | section reference (id)                                                                                                                       | optional (null when empty) |
+| `dossierId`       | Dossier                            | item reference (id)                                                                                                                          | optional (null when empty) |
+| `tags`            | Tags (all)                         | list of 0–5                                                                                                                                  | required                   |
+| `tags[].tag`      | Tag                                | text                                                                                                                                         | required                   |
+| `filters`         | Show visitor filters for vacancies | yes or no                                                                                                                                    | required                   |
+| `vacancyState`    | Which vacancies                    | one of `open`, `closed`                                                                                                                      | required                   |
+| `when`            | Which events                       | one of `upcoming`, `past`                                                                                                                    | required                   |
+| `campaignKind`    | Which campaigns                    | one of `petition`, `signup`, `fundraiser`                                                                                                    | required                   |
+| `order`           | Order                              | one of `newest`, `oldest`                                                                                                                    | required                   |
+| `limit`           | Number                             | one of `1`, `2`, `3`, `4`, `5`, `6`, `7`, `8`, `9`, `10`, `11`, `12`, `13`, `14`, `15`, `16`, `17`, `18`, `19`, `20`, `21`, `22`, `23`, `24` | required                   |
+| `pinned`          | Pinned on top                      | list of 0–24                                                                                                                                 | required                   |
+| `pinned[].itemId` | Item                               | item reference (id)                                                                                                                          | required                   |
+| `layout`          | Layout                             | one of `cards`, `list`, `opening`                                                                                                            | required                   |
+| `archive`         | Show a link to older items         | yes or no                                                                                                                                    | required                   |
+| `width`           | Width                              | one of `content`, `wide`, `full`                                                                                                             | required                   |
 
-Examples: `overview-articles-cards` (The newest articles of one section, one pinned on top, with an older link), `overview-articles-list`, `overview-pages-full`, `overview-events-upcoming` (An agenda: the next events, soonest first, with when and where on each card), `overview-events-past-list`, `overview-dossier-members` (The articles of one dossier, on the dossier page itself), `overview-dossiers`, `overview-campaigns` (Every published petition, newest first, each with where it stands and its count), `overview-signups-list` (Every signup campaign as a list under one pinned item: a title, and the phase when it is not open), `overview-fundraisers` (Every fundraiser, oldest first, under one pinned item), `overview-selection` (A fixed selection: these items in this order, never filled up).
+Examples: `overview-articles-cards` (The newest articles of one section, one pinned on top, with an older link), `overview-articles-list`, `overview-editorial-opening` (One lead story and three recent articles), `overview-open-vacancies`, `overview-closed-vacancies`, `overview-pages-full`, `overview-events-upcoming` (An agenda: the next events, soonest first, with when and where on each card), `overview-events-past-list`, `overview-dossier-members` (The articles of one dossier, on the dossier page itself), `overview-dossiers`, `overview-campaigns` (Every published petition, newest first, each with where it stands and its count), `overview-signups-list` (Every signup campaign as a list under one pinned item: a title, and the phase when it is not open), `overview-fundraisers` (Every fundraiser, oldest first, under one pinned item), `overview-selection` (A fixed selection: these items in this order, never filled up).
 
 ## `video` (Video from library)
 

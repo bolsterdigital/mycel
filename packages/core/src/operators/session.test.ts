@@ -20,6 +20,25 @@ describe('operator session codec', () => {
     });
   });
 
+  it('binds display data to the signed session and keeps that data optional', async () => {
+    const clock = new FakeClock();
+    const signer = new FakeSigner();
+    const profile = { issuer: 'https://login.example.org', picture: 'https://login.example.org/a' };
+    const { token } = await issueSession(signer, clock, OPERATOR, profile);
+    expect(await readSession(signer, clock, token)).toMatchObject({
+      operatorId: OPERATOR.id,
+      profile,
+    });
+
+    const payload = JSON.parse((await signer.verify(token))!);
+    const invalidProfile = await signer.sign(
+      JSON.stringify({ ...payload, profile: { picture: 17 } })
+    );
+    const session = await readSession(signer, clock, invalidProfile);
+    expect(session?.operatorId).toBe(OPERATOR.id);
+    expect(session?.profile).toBeUndefined();
+  });
+
   it('expires after twelve hours, without renewal', async () => {
     const clock = new FakeClock();
     const signer = new FakeSigner();

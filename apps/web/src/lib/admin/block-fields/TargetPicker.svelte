@@ -16,6 +16,8 @@
     choices,
     locale,
     refused,
+    itemOnly = false,
+    label,
     children,
   }: {
     /** The select's id; the search, its list and its status derive theirs from it. */
@@ -25,6 +27,8 @@
     locale: string;
     /** A refusal names the select or the address: the native pair stays. */
     refused: boolean;
+    itemOnly?: boolean;
+    label?: string;
     children: Snippet;
   } = $props();
   const t = $derived(ui(locale));
@@ -42,14 +46,15 @@
   class="ui-target"
   data-target-picker={refused ? undefined : ''}
   data-choices={choices}
+  data-item-only={itemOnly ? true : undefined}
   data-copy={copy}
 >
   <div class="ui-target-search" data-target-search hidden>
     <Field
       id="{id}-search"
-      label={t('admin.block.field.target')}
+      label={label ?? t('admin.block.field.target')}
       {locale}
-      hint={t('admin.block.target.hint')}
+      hint={itemOnly ? undefined : t('admin.block.target.hint')}
       hintInline
     >
       {#snippet control(attributes)}
@@ -68,7 +73,7 @@
       class="ui-target-options"
       id="{id}-options"
       role="listbox"
-      aria-label={t('admin.block.field.target')}
+      aria-label={label ?? t('admin.block.field.target')}
       hidden
     ></ul>
     <p class="ui-hint" role="status" data-target-status></p>

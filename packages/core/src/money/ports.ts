@@ -21,10 +21,14 @@
 // mail does: correct for an irreversible charge, machinery without a failure to prevent for a
 // checkout.
 
-import type { LedgerEntry, Payment, PaymentStatus } from './model.js';
-import type { MoneyMovement } from './summary.js';
+import type { LedgerEntry, Payment, PaymentGivingKind, PaymentStatus } from './model.js';
+import type { RefundAttempt, RefundRefusal } from './refund-model.js';
+import type { MoneyMovement } from './reporting/summary.js';
 import type {
   ChargeAttempt,
+  EndReason,
+  SubscriptionCause,
+  Interval,
   Mandate,
   Subscription,
   SubscriptionKind,
@@ -99,6 +103,21 @@ export interface ChargeRefusal {
 /** What a charge attempt is found by: its key, and the mandate it was charged against. */
 export type FindChargeRequest = Pick<ChargeRequest, 'key' | 'customerRef' | 'mandateRef'>;
 
+export interface FindRefundRequest {
+  key: string;
+  paymentRef: string;
+}
+
+export interface RefundRequest extends FindRefundRequest {
+  amount: number;
+  currency: string;
+}
+
+/** A read of the refund belonging to this key, with the amount actually agreed by the provider. */
+export type ProviderRefund =
+  | { status: 'pending' | 'refunded'; amount: number; currency: string }
+  | { status: 'refused'; reason: RefundRefusal };
+
 export interface PaymentProvider {
   /** Stable name of the adapter, stored with each payment. */
   readonly id: string;
@@ -117,12 +136,37 @@ export interface PaymentProvider {
    * Throws when it cannot be reached or cannot be certain; the attempt then waits for a later run.
    */
   findCharge?(request: FindChargeRequest): Promise<ProviderPayment | null>;
+  /** A definitive refusal is a value; failures with an uncertain outcome throw. */
+  refund?(request: RefundRequest): Promise<ProviderRefund>;
+  /** Look up by our idempotency key. A missing result never authorises an automatic repeat. */
+  findRefund?(request: FindRefundRequest): Promise<ProviderRefund | null>;
 }
 
 export interface PaymentFilter {
   status?: PaymentStatus | undefined;
   supporterId?: string | undefined;
   subscriptionId?: string | undefined;
+  from?: string | undefined;
+  until?: string | undefined;
+  givingKind?: PaymentGivingKind | undefined;
+  subscriptions?: SubscriptionFilter | undefined;
+}
+
+export interface PaymentExportRow {
+  payment: Pick<
+    Payment,
+    | 'id'
+    | 'amount'
+    | 'currency'
+    | 'status'
+    | 'kind'
+    | 'campaignId'
+    | 'subscriptionId'
+    | 'providerRef'
+    | 'createdAt'
+  >;
+  interval: Interval | null;
+  email: string | null;
 }
 
 export interface PaymentRepository {
@@ -137,6 +181,8 @@ export interface PaymentRepository {
   save(payment: Payment): Promise<void>;
   /** Newest first. */
   list(filter: PaymentFilter, offset: number, limit: number): Promise<Payment[]>;
+  /** Same selection and order as list, with only the fields needed for the CSV. */
+  exportRows(filter: PaymentFilter, limit: number): Promise<PaymentExportRow[]>;
   /**
    * What the paid payments of each campaign add up to in `currency`, and how many there are;
    * absent ids raised nothing. A refunded or charged-back payment is no longer `paid`.
@@ -165,6 +211,26 @@ export interface SubscriptionFilter {
   supporterId?: string | undefined;
   /** The memberships of one paid tier (MY-254 PR 4). */
   tierId?: string | undefined;
+  failed?: boolean | undefined;
+  endedSince?: Date | undefined;
+}
+
+export interface SubscriptionChange {
+  at: string;
+  kind: SubscriptionKind;
+  step: 'activated' | 'cancelled' | 'ended';
+  cause: SubscriptionCause;
+  scheduledBy: SubscriptionCause | null;
+  endReason: EndReason | null;
+}
+
+export interface ActiveSubscriptionTotal {
+  kind: SubscriptionKind;
+  currency: string;
+  interval: Interval;
+  count: number;
+  /** Minor units expected at the next interval. Excludes scheduled endings. */
+  amount: number;
 }
 
 export interface SubscriptionRepository {
@@ -182,8 +248,10 @@ export interface SubscriptionRepository {
   appendLedger(entry: SubscriptionLedgerEntry): Promise<void>;
   /** In the order the entries were appended. */
   ledger(subscriptionId: string): Promise<SubscriptionLedgerEntry[]>;
-  /** How many subscriptions of each kind are `active` now. */
-  countActive(): Promise<Record<SubscriptionKind, number>>;
+  countFailed(): Promise<number>;
+  activeTotals(): Promise<ActiveSubscriptionTotal[]>;
+  /** Paid activations and subsequent terminal steps in the requested period. */
+  changes(from: Date, until: Date): Promise<SubscriptionChange[]>;
   insertMandate(mandate: Mandate): Promise<void>;
   getMandate(id: string): Promise<Mandate | null>;
   insertAttempt(attempt: ChargeAttempt): Promise<void>;
@@ -201,10 +269,18 @@ export interface SubscriptionRepository {
   stale(before: string, limit: number): Promise<ChargeAttempt[]>;
 }
 
+export interface RefundRepository {
+  insert(attempt: RefundAttempt): Promise<void>;
+  latest(paymentId: string): Promise<RefundAttempt | null>;
+  save(attempt: RefundAttempt): Promise<void>;
+  due(before: string, limit: number): Promise<string[]>;
+}
+
 declare module '../ports.js' {
   interface TransactionContext {
     subscriptions: SubscriptionRepository;
     payments: PaymentRepository;
+    refunds: RefundRepository;
     /** Null when this installation has no payment provider: nothing can be started. */
     paymentProvider: PaymentProvider | null;
   }

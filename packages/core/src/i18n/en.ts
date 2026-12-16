@@ -61,6 +61,8 @@ export const en = {
   'forms.error.required': 'This field is required.',
   'forms.error.email.invalid':
     'Enter an e-mail address in the right format, like name@example.org.',
+  'forms.error.url':
+    'Enter a web address that starts with https:// or http://, like https://example.org.',
   'forms.error.consent.required': 'Tick the box to confirm that you want to sign up.',
   'forms.error.unknown-field': 'This field is not part of the form.',
   'forms.rejected.unavailable': 'Signup is temporarily unavailable. Please try again later.',
@@ -141,6 +143,17 @@ export const en = {
     'We tried several times to collect your gift of {amount} {per}, without success. So we have ended it: nothing more will be collected.',
   'mail.giving.again':
     'Would you like to give again? You can always do so on the website of {tenant}.',
+  'mail.giving.paused.subject': 'Your gift to {tenant} is paused',
+  'mail.giving.paused.intro':
+    '{tenant} paused your gift. There will be no further charges until it resumes.',
+  'mail.giving.resumed.subject': 'Your gift to {tenant} has resumed',
+  'mail.giving.resumed.intro': '{tenant} resumed your gift of {amount} {per}.',
+  'mail.giving.amount.subject': 'Your gift to {tenant} has changed',
+  'mail.giving.amount.intro':
+    '{tenant} changed your gift to {amount} {per}. This amount applies from the next charge.',
+  'mail.giving.retry.subject': 'A new collection attempt for your gift to {tenant}',
+  'mail.giving.retry.intro':
+    '{tenant} brought forward the next attempt to collect your gift of {amount} {per}.',
   'mail.giving.cancelled.subject': 'Your gift to {tenant} has stopped',
   'mail.giving.cancelled.intro':
     'Your gift of {amount} {per} has stopped. Nothing more will be collected.',
@@ -166,6 +179,10 @@ export const en = {
   'mail.email.footnotes': 'Notes',
   'mail.email.unsubscribe': 'Unsubscribe from this newsletter',
   'mail.edition.test.subject': '[Test] {subject}',
+  'mail.follow.subject': '{section}: {title}',
+  'mail.follow.label': 'New in {section}',
+  'mail.follow.read': 'Read the article',
+  'mail.follow.watch': 'Watch the episode',
   'mail.email.credit.photo': 'Photo: {name}',
   'mail.email.credit.illustration': 'Illustration: {name}',
   'mail.email.credit.other': 'Image: {name}',
@@ -175,6 +192,7 @@ export const en = {
   'mail.email.web.video': 'Watch the video: {title}',
   'mail.email.web.form': 'Fill in the form on the website',
   'mail.email.web.campaign': 'Take part on the website',
+  'mail.email.chart.view': 'View the chart',
   'mail.email.web.audio': 'Listen on the website: {title}',
   'mail.email.web.more': 'See this part on the website',
   'theme.color.invalid': 'Enter a colour as # followed by six hexadecimal digits, like #1f4f8f.',
@@ -183,6 +201,10 @@ export const en = {
   'theme.key.unknown': 'This setting is not part of a theme.',
   'theme.contrast.too-low':
     'The contrast is too low: text, links or the focus indicator would be hard to see.',
+  'theme.chart.contrast-too-low':
+    'This chart colour does not reach 3:1 on the page, so its bars and lines would be hard to see.',
+  'theme.chart.indistinct':
+    'This chart colour is hard to tell from another colour of the chart, in normal vision or with a colour vision deficiency.',
   'theme.font.weight-unavailable':
     'The heading font has no face in this weight. Choose another weight or another font.',
   'patterns.long-read.name': 'Long read',

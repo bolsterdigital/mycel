@@ -34,6 +34,10 @@ import {
   automationTestMailSubscriber,
   automationTestMailSource,
   AUTOMATION_MAIL_SUBSCRIBER,
+  followSubscriber,
+  followTestMailSubscriber,
+  followTestMailSource,
+  FOLLOW_TEST_SUBSCRIBER,
   AUTOMATION_TEST_SUBSCRIBER,
   EDITION_SUBSCRIBER,
   EDITION_TEST_SUBSCRIBER,
@@ -434,6 +438,8 @@ export function createRuntime(
     automationSubscriber(confirmation),
     automationMailSubscriber(confirmation),
     automationTestMailSubscriber(confirmation),
+    followSubscriber(confirmation),
+    followTestMailSubscriber(confirmation),
     analyticsSubscriber({
       uow,
       tenants,
@@ -454,6 +460,7 @@ export function createRuntime(
     [EDITION_TEST_SUBSCRIBER]: editionTestMailSource(confirmation),
     [AUTOMATION_MAIL_SUBSCRIBER]: automationMailSource(confirmation),
     [AUTOMATION_TEST_SUBSCRIBER]: automationTestMailSource(confirmation),
+    [FOLLOW_TEST_SUBSCRIBER]: followTestMailSource(confirmation),
   };
   const stops: (() => Promise<void>)[] = [];
   // On the authentication login: each platform function enters mycel_platform itself (0010).

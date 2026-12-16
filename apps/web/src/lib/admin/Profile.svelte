@@ -6,14 +6,15 @@
      Rejected: a copy of this form per route (the two would drift). -->
 <script lang="ts">
   import type { OperatorPreferences, Role } from '@mycel/core';
-  import { FormPage, MetaList, Notice, Select } from '#lib/admin/ui/index.js';
+  import { Button, FormPage, MetaList, Notice, Select } from '#lib/admin/ui/index.js';
   import { ui } from '../../i18n/index.js';
 
   type Props = {
     locale: string;
     data: {
       email: string;
-      name?: string | null | undefined;
+      name: string | null;
+      profileLink: string | null;
       sites: readonly { slug: string; name: string; role: Role }[];
       preferences: OperatorPreferences;
       zones: readonly { value: string; label: string }[];
@@ -55,7 +56,11 @@
           { term: t('admin.profile.email'), value: data.email },
         ]}
       />
-      <p class="ui-hint">{t('admin.profile.idp')}</p>
+      {#if data.profileLink}
+        <Button href={data.profileLink} variant="link">{t('admin.profile.dreamkit')}</Button>
+      {:else}
+        <p class="ui-hint">{t('admin.profile.idp')}</p>
+      {/if}
     </section>
     {#if data.sites.length > 0}
       <section aria-labelledby="sites">

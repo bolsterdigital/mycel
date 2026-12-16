@@ -15,3 +15,10 @@ export function formatMoney(minor: number, currency: string, locale: string): st
 /** An amount in euros, as a form's amount field holds it. */
 export const formatEuros = (euros: number, locale: string): string =>
   formatMoney(Math.round(euros * 100), 'EUR', locale);
+
+/** "12,50", "12.50", "€ 12" → 1250 cents, or null. */
+export function centsOf(input: string): number | null {
+  const cleaned = input.replace(/[€\s]/g, '').replace(',', '.');
+  if (!/^\d{1,6}(\.\d{1,2})?$/.test(cleaned)) return null;
+  return Math.round(Number(cleaned) * 100);
+}

@@ -138,6 +138,11 @@ export async function observeSubscription(
   provider.chargesAs = 'failed';
   until(renewed.paidThrough!);
   await charge(monthly.subscriptionId);
+  const failed = await invoker.run(useCases.listSubscriptions, admin, { attention: 'failed' });
+  const retry = await invoker.run(useCases.updateSubscription, admin, {
+    subscriptionId: monthly.subscriptionId,
+    action: 'retry',
+  });
   clock.advance(3 * DAY);
   await charge(monthly.subscriptionId);
   clock.advance(4 * DAY);
@@ -198,10 +203,19 @@ export async function observeSubscription(
       (e: { code: string }) => e.code
     );
 
+  const summary = await invoker.run(useCases.getDonationSummary, admin, {});
+  const exported = await invoker.run(useCases.exportDonations, admin, {
+    givingKind: 'monthly',
+    subscriptions: { status: 'active', kind: 'donation' },
+  });
   return {
     membership,
-    // `donation.summary.get` counts what runs now: `countActive` over the same rows.
-    running: (await invoker.run(useCases.getDonationSummary, admin, {})).running,
+    running: summary.running,
+    expectedMonthly: summary.expectedMonthly,
+    activeExport: {
+      rows: exported.rows,
+      describesGift: exported.csv.includes(`,monthly,,${own.paymentId},${own.subscriptionId},`),
+    },
     started: {
       status: pending,
       firstSequence: (await read(monthly.subscriptionId)).payments.at(-1)?.sequence,
@@ -243,6 +257,14 @@ export async function observeSubscription(
       attempts: refusedAttempts.map((a) => a.status),
       payments: (await read(refusedSub.subscriptionId)).payments.length,
       lastStep: (await steps(refusedSub.subscriptionId)).at(-1),
+    },
+    attention: {
+      activeFailed: failed.subscriptions.map((s) => s.amount),
+      count: failed.failedCount,
+      dueWhenScheduled: retry.subscription.nextChargeAt === renewed.paidThrough,
+      recentlyEnded: (
+        await invoker.run(useCases.listSubscriptions, admin, { attention: 'ended' })
+      ).subscriptions.map((s) => s.amount),
     },
     monthlySteps: await steps(monthly.subscriptionId),
     lapsed: {
@@ -294,6 +316,8 @@ export async function observeSubscription(
 export const expectedSubscription = {
   membership: expectedMembership,
   running: { donations: 1, memberships: 0 },
+  expectedMonthly: [{ currency: 'EUR', amount: 1500 }],
+  activeExport: { rows: 1, describesGift: true },
   started: { status: 'pending', firstSequence: 'first' },
   active: { status: 'active', periodsPaid: 1, mandate: true, dueAtPeriodEnd: true },
   charged: 'charged',
@@ -325,11 +349,13 @@ export const expectedSubscription = {
     payments: 1,
     lastStep: 'active>ended:ended:charge',
   },
+  attention: { activeFailed: [1000], count: 1, dueWhenScheduled: true, recentlyEnded: [900, 1000] },
   monthlySteps: [
     '->pending:started:checkout',
     'pending>active:activated:webhook',
     'active>active:renewed:charge',
     'active>active:charge-failed:charge',
+    'active>active:retry-scheduled:operator',
     'active>active:charge-failed:charge',
     'active>ended:ended:charge',
   ],

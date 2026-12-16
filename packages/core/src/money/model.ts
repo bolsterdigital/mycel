@@ -93,6 +93,16 @@ export type PaymentSequence = z.infer<typeof PaymentSequence>;
 
 const Timestamp = z.string().datetime({ offset: true });
 
+export const PaymentGivingKind = z.enum(['oneoff', 'monthly', 'yearly', 'membership']);
+export type PaymentGivingKind = z.infer<typeof PaymentGivingKind>;
+
+export const PAYMENT_FILTER_FIELDS = {
+  status: PaymentStatus.optional(),
+  from: Timestamp.optional(),
+  until: Timestamp.optional(),
+  givingKind: PaymentGivingKind.optional(),
+};
+
 export const Payment = z.object({
   id: z.string().guid(),
   kind: PaymentKind,

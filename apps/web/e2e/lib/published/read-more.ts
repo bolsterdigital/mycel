@@ -102,7 +102,19 @@ export async function exerciseReadMore(page: Page, request: APIRequestContext) {
   expect((await request.get(path('nl'), { headers: { 'if-none-match': etag } })).status()).toBe(
     304
   );
+  const archive = `/${slug}/sections/stad`;
+  const archiveBefore = await request.get(archive);
+  expect(archiveBefore.status()).toBe(200);
+  const archiveTag = archiveBefore.headers()['etag']!;
+  expect(archiveTag).toMatch(/^"section:/);
+  expect((await request.get(archive, { headers: { 'if-none-match': archiveTag } })).status()).toBe(
+    304
+  );
   await article(principal, 'stad-nieuwst', sectionId);
+  const archiveAfter = await request.get(archive, { headers: { 'if-none-match': archiveTag } });
+  expect(archiveAfter.status()).toBe(200);
+  expect(archiveAfter.headers()['etag']).not.toBe(archiveTag);
+  expect(await archiveAfter.text()).toContain('Stuk stad-nieuwst');
   const after = await request.get(path('nl'), { headers: { 'if-none-match': etag } });
   expect(after.status()).toBe(200);
   expect(after.headers()['etag']).not.toBe(etag);

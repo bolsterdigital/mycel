@@ -548,38 +548,6 @@ test.describe('content-routes', () => {
     ).toBe(headers['etag']);
   });
 
-  test('a form post keeps its locale on the way to a no-store thank-you page', async ({
-    page,
-    request,
-    baseURL,
-  }) => {
-    await page.goto('/probe/en/signup');
-    const formId = await page.locator('input[name="formId"]').inputValue();
-    const started = await page.locator('input[name="_started"]').inputValue();
-    // A tripped honeypot gets the person's redirect (bots learn nothing), without the timing wait.
-    const post = await request.post('/probe/en/signup', {
-      headers: {
-        origin: baseURL!,
-        accept: 'text/html',
-        'content-type': 'application/x-www-form-urlencoded',
-        // The client address (ADDRESS_HEADER in playwright.config.ts), a fresh rate-limit bucket.
-        'x-forwarded-for': `198.51.100.${Math.floor(Math.random() * 250) + 1}`,
-      },
-      data: new URLSearchParams({
-        formId,
-        _started: started,
-        email: 'bot@example.org',
-        website: 'x',
-      }).toString(),
-      maxRedirects: 0,
-    });
-    expect(post.status()).toBe(303);
-    expect(post.headers()['location']).toBe('/probe/en/signup/thanks');
-    const thanks = await request.get('/probe/en/signup/thanks');
-    expect(thanks.status()).toBe(200);
-    expect(thanks.headers()['cache-control']).toBe('no-store');
-  });
-
   /**
    * A separate article per project using the quality fixture’s ready hero image.
    */

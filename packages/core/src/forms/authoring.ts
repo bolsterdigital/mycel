@@ -1,11 +1,13 @@
 // Form authoring is a registry surface, rather than a privileged database write in an admin
 // route. Live changes require publishing permission and preserve pinned submission history.
 import { z } from 'zod';
-import { t } from '../i18n/index.js';
+import { localized, t } from '../i18n/index.js';
 import { defineUseCase } from '../registry.js';
 import { can } from '../principal.js';
 import { notFound, UseCaseError } from '../errors.js';
 import { exampleId } from '../util/ids.js';
+import { iso } from '../util/date.js';
+import { canonicalJson } from '../util/canonical-json.js';
 import { hashInput } from '../audit/model.js';
 import { FormDefinition, FormKind, JOINING_KINDS, parseFormDefinition } from './model.js';
 import { validMailPredicate } from './mail-model.js';
@@ -21,9 +23,16 @@ export const listForms = defineUseCase({
   requires: 'content:write',
   description: 'List the site form definitions for authoring; no recipient or submission data.',
   input: z.object({}).strict(),
-  output: z.object({ forms: z.array(FormDefinition) }),
+  output: z.object({
+    forms: z.array(FormDefinition.safeExtend({ updatedAt: z.iso.datetime().nullable() })),
+  }),
   examples: [{ input: {} }],
-  handler: async (ctx) => ({ forms: await ctx.forms.list() }),
+  handler: async (ctx) => ({
+    forms: (await ctx.forms.list()).map(({ updatedAt, ...form }) => ({
+      ...form,
+      updatedAt: iso(updatedAt),
+    })),
+  }),
 });
 export const getFormForAuthoring = defineUseCase({
   name: 'form.authoring.get',
@@ -54,10 +63,19 @@ export const createForm = defineUseCase({
   consumes: null,
   description:
     'Create an unplaced form; signup, petition, donation and membership creation also require publishing permission. A donation form starts with an e-mail field, amounts to choose from and an optional consent. A membership form needs `tierId`, a paid access tier: the visitor picks an interval the tier has a price for. Never create send actions.',
-  input: z.object({ kind: FormKind, tierId: z.string().guid().optional() }).strict(),
+  input: z
+    .object({
+      kind: FormKind,
+      tierId: z.string().guid().optional(),
+      name: localized(z.string().trim().min(1).max(200)).optional(),
+    })
+    .strict(),
   output: FormDefinition,
-  examples: [{ input: { kind: 'contact' } }],
-  async handler(ctx, { kind, tierId }) {
+  examples: [
+    { input: { kind: 'contact' } },
+    { input: { kind: 'contact', name: { en: 'Contact our team' } } },
+  ],
+  async handler(ctx, { kind, tierId, name }) {
     if (JOINING_KINDS.includes(kind) && !can(ctx.principal, 'content:publish'))
       throw new UseCaseError('forbidden', 'publishing permission required');
     if (kind === 'membership' || tierId !== undefined)
@@ -65,6 +83,7 @@ export const createForm = defineUseCase({
     const form = parseFormDefinition({
       id: ctx.ids.next(),
       kind,
+      ...(name ? { name } : {}),
       ...(kind === 'membership' ? { tierId } : {}),
       list: 'news',
       consentTextVersion: 'v1',
@@ -230,39 +249,10 @@ export const updateForm = defineUseCase({
       )
     )
       throw new UseCaseError('invalid_input', 'invalid feed reference');
+    // A no-op on a locked definition must preserve its last real edit, including unknown dates.
+    if (canonicalJson(base) === canonicalJson(parsed)) return parsed;
     if (!(await ctx.forms.save(base, parsed)))
       throw new UseCaseError('conflict', 'form version changed');
     return parsed;
-  },
-});
-export const listFormSubmissions = defineUseCase({
-  name: 'form.submission.list',
-  kind: 'query',
-  requires: 'supporters:read',
-  description:
-    'List the latest 100 submissions and their pinned definition versions, without visitor values.',
-  input: z.object({ formId: z.string().guid() }).strict(),
-  output: z.object({
-    submissions: z.array(
-      z.object({
-        id: z.string().guid(),
-        createdAt: z.string().datetime(),
-        confirmed: z.boolean(),
-        version: z.string().nullable(),
-      })
-    ),
-  }),
-  examples: [{ input: { formId: exampleId(0xf000) } }],
-  async handler(ctx, { formId }) {
-    if (!(await ctx.forms.findById(formId))) throw notFound('form');
-    return {
-      submissions: (await ctx.submissions.list(formId)).map((s) => ({
-        id: s.id,
-        createdAt: s.createdAt.toISOString(),
-        // The address confirmed what it asked for: consent, a campaign signature, or both.
-        confirmed: !!s.confirmedAt || !!s.participationConfirmedAt,
-        version: s.evaluation?.version ?? null,
-      })),
-    };
   },
 });

@@ -13,7 +13,8 @@
 
 import { z } from 'zod';
 import { Locale } from '../i18n/locale.js';
-import { BLOCK_DEFINITIONS, WIDTHS, type BlockDefinition, type LocalField } from './block-types.js';
+import { BLOCK_DEFINITIONS, type BlockDefinition, type LocalField } from './block-types.js';
+import { CtaV1Props, CtaV2Props } from './blocks/cta-schema.js';
 import type { RichTextDoc } from './rich-text.js';
 
 export * from './block-types.js';
@@ -137,12 +138,11 @@ const CtaV1 = z
     name: BlockNamePatch.optional(),
     type: z.literal('cta'),
     version: z.literal(1),
-    props: BLOCK_DEFINITIONS.cta.props.extend({
-      variant: z.enum(['band', 'card']).default('band'),
-      width: z.enum(WIDTHS).default('content'),
-    }),
+    props: CtaV1Props,
   })
   .strict();
+
+const CtaV2 = CtaV1.extend({ version: z.literal(2), props: CtaV2Props });
 
 /** Upgrade historical blocks for revision and pattern reads without rewriting stored content. */
 export function upgradeBlockVersions(document: unknown): unknown {
@@ -154,9 +154,11 @@ export function upgradeBlockVersions(document: unknown): unknown {
     blocks: input.blocks.map((block: unknown) => {
       if (!block || typeof block !== 'object') return block;
       const value = block as { type?: unknown; version?: unknown };
-      if (value.version !== 1) return block;
-      if (value.type === 'cta') return { ...CtaV1.parse(block), version: 2 };
-      if (value.type === 'faq') {
+      if (value.type === 'cta') {
+        if (value.version === 1) return { ...CtaV1.parse(block), version: 3 };
+        if (value.version === 2) return { ...CtaV2.parse(block), version: 3 };
+      }
+      if (value.type === 'faq' && value.version === 1) {
         const old = FaqV1.parse(block);
         return { ...old, version: 2, props: { ...old.props, width: 'content' } };
       }

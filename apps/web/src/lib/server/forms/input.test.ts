@@ -1,4 +1,5 @@
 // Native predicate decoding is typed and bounded; locale edits preserve unoffered locales.
+import { fieldDraft, fieldDestination } from './draft.js';
 import { describe, it, expect } from 'vitest';
 import { fieldInput, predicate, localizedInput, updateDefinition } from './input.js';
 import { FormDefinition } from '@mycel/core';
@@ -61,15 +62,58 @@ describe('native form authoring input', () => {
         fieldId: field.id ?? field.name,
         id: 'forged',
         name: 'new_email',
-        type: 'email',
+        type: 'text',
         required: 'on',
         'label.en': 'Address',
       }),
       form
     );
-    expect(value.fields[0]?.id).toBe(field.id ?? field.name);
-    expect(value.fields[0]?.name).toBe('new_email');
+    expect(value.fields[0]?.id).toBe(field.id);
+    expect(value.fields[0]?.name).toBe(field.name);
+    expect(value.fields[0]?.type).toBe(field.type);
     expect(FormDefinition.safeParse(value).success).toBe(true);
+  });
+  it('generates identities and preserves option values when relabelling or reordering', () => {
+    const form = conditionalProbeForm('01900000-0000-7000-8000-00000000f000');
+    const submission = data({
+      command: 'field',
+      type: 'choice',
+      'label.fr': 'Équipe',
+      'label.en': 'Team',
+      'option.0.fr': 'Équipe A',
+      'option.1.fr': 'Équipe A',
+    });
+    submission.append('origin', '');
+    submission.append('origin', '');
+    const added = updateDefinition(submission, form, 'fr');
+    const first = added.fields.at(-1)!;
+    expect(first).toMatchObject({
+      name: 'equipe',
+      id: 'equipe',
+      options: [{ value: 'equipe-a' }, { value: 'equipe-a-2' }],
+    });
+    const edit = data({
+      command: 'field',
+      type: 'amount',
+      fieldId: 'equipe',
+      'label.fr': 'Lieu',
+      'option.0.fr': 'Deuxième',
+      'option.1.fr': 'Première',
+    });
+    edit.append('origin', '1');
+    edit.append('origin', '0');
+    expect(updateDefinition(edit, added, 'fr').fields.at(-1)).toMatchObject({
+      name: 'equipe',
+      id: 'equipe',
+      type: 'choice',
+      label: { fr: 'Lieu', en: 'Team' },
+      options: [
+        { value: 'equipe-a-2', label: { fr: 'Deuxième' } },
+        { value: 'equipe-a', label: { fr: 'Première' } },
+      ],
+    });
+    edit.append('origin', '1');
+    expect(() => updateDefinition(edit, added, 'fr')).toThrow();
   });
   it('edits definition names without losing unoffered locales or configuration', () => {
     const form = {
@@ -116,4 +160,57 @@ describe('native form authoring input', () => {
     expect(settings('membership')).toMatchObject({ kind: 'membership', tierId });
     expect(settings('contact').tierId).toBeUndefined();
   });
+});
+
+it('keeps refused controls independent of validation and never redirects to posted copy', () => {
+  const post = data({
+    version: 'before',
+    'help.en': 'Unsaved',
+    'active.mode': 'atom',
+    'active.0.value': 'incomplete',
+    maxLength: '-1',
+    'option.0.nl': 'Anders',
+    'option.1.en': 'Other',
+    leave: 'field:email',
+  });
+  post.append('origin', '1');
+  post.append('origin', '');
+  expect(() => predicate(post, 'active')).toThrow();
+  expect(fieldDraft(post)).toMatchObject({
+    values: {
+      version: 'before',
+      'help.en': 'Unsaved',
+      'active.0.value': 'incomplete',
+      maxLength: '-1',
+    },
+    invalidLength: true,
+    rows: [
+      { origin: '1', label: { nl: 'Anders' } },
+      { origin: '', label: { en: 'Other' } },
+    ],
+  });
+  for (const value of ['', '1', '10000', '10001', '0', '0.5']) {
+    post.set('maxLength', value);
+    expect(fieldDraft(post).invalidLength).toBe(!['', '1', '10000'].includes(value));
+  }
+  expect(fieldDestination('https://outside.test', '/forms/id', 'naam', 'nl')).toBe(
+    '/forms/id?previewLocale=nl#form-fields'
+  );
+});
+
+it('leaves unoffered help intact and distinguishes suppression from inheritance', () => {
+  const field = fieldInput(
+    data({
+      type: 'text',
+      'label.nl': 'Naam',
+      'help.nl': 'Bron',
+      'help.de': 'Quelle',
+      'help.en': 'Old',
+    })
+  );
+  const edit = (mode: string) =>
+    fieldInput(data({ 'helpMode.en': mode, 'help.en': 'New' }), field).help;
+  expect(edit('inherit')).toEqual({ nl: 'Bron', de: 'Quelle' });
+  expect(edit('none')).toEqual({ nl: 'Bron', de: 'Quelle', en: '' });
+  expect(edit('own')).toEqual({ nl: 'Bron', de: 'Quelle', en: 'New' });
 });

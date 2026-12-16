@@ -25,7 +25,6 @@ import type { TransactionContext } from '../ports.js';
 import { defineUseCase } from '../registry.js';
 import { refuseLinkRequest } from '../readers/link-request.js';
 import { liveSession } from '../readers/service.js';
-import { emailKey } from '../supporters/email-key.js';
 import { isTombstone } from '../supporters/erasure.js';
 import '../supporters/ports.js';
 import { EmailAddress } from '../util/email.js';
@@ -35,12 +34,10 @@ import { Currency, MinorUnits } from './model.js';
 import './ports.js';
 import {
   SELF_FORM_SCOPE,
-  SELF_LINK_REQUESTED,
-  SELF_MAIL_COOLDOWN_SECONDS,
   SELF_MIN_FILL_SECONDS,
   SELF_RATE_LIMITS,
   readSelfToken,
-  type SelfLinkRequestedProps,
+  sendGivingLink,
 } from './self-service-model.js';
 import { lockSupporter } from './service.js';
 import {
@@ -50,7 +47,7 @@ import {
   isSubscriptionFinal,
   type Subscription,
 } from './subscription-model.js';
-import { cancelAtPeriodEnd, finish, stepSubscription } from './subscription-steps.js';
+import { cancelAtPeriodEnd, changeGift, finish } from './subscription-steps.js';
 import type { AccessTier } from '../content/access/model.js';
 import '../content/ports.js';
 
@@ -182,7 +179,6 @@ export const updateOwnGift = defineUseCase({
     if (!(await lockSupporter(ctx, supporterId))) throw notFound('gift');
     const sub = await ctx.subscriptions.lock(input.subscriptionId);
     if (!sub || sub.supporterId !== supporterId || !shown(sub)) throw notFound('gift');
-    const now = ctx.clock.now().toISOString();
     const done = async (s: Subscription) => ({ gift: await viewOf(ctx, s) });
 
     if (input.action === 'cancel') {
@@ -192,50 +188,7 @@ export const updateOwnGift = defineUseCase({
         return done(await cancelAtPeriodEnd(ctx, sub, 'donor'));
       return done(await finish(ctx, sub, 'cancelled', 'donor', null));
     }
-    // A membership has one price, the tier's, and no pause (choice 12).
-    if (sub.kind === 'membership')
-      throw new UseCaseError('conflict', 'a membership can only be cancelled');
-    if (isSubscriptionFinal(sub.status))
-      throw new UseCaseError('conflict', 'this gift has stopped');
-
-    if (input.action === 'pause') {
-      if (sub.status === 'paused') return done(sub);
-      return done(
-        await stepSubscription(
-          ctx,
-          sub,
-          { ...sub, status: 'paused', nextChargeAt: null },
-          'paused',
-          'donor'
-        )
-      );
-    }
-
-    if (input.action === 'resume') {
-      if (sub.status === 'active') return done(sub);
-      const within = sub.paidThrough !== null && sub.paidThrough > now;
-      const next: Subscription = within
-        ? { ...sub, status: 'active', nextChargeAt: sub.paidThrough }
-        : {
-            ...sub,
-            status: 'active',
-            startedAt: now,
-            periodsPaid: 0,
-            paidThrough: now,
-            nextChargeAt: now,
-            failedAttempts: 0,
-          };
-      return done(await stepSubscription(ctx, sub, next, 'resumed', 'donor'));
-    }
-
-    // A new amount, from the next charge. Not while a charge is under way: its payment is
-    // recorded at the amount the subscription has then, which must be the amount charged.
-    const amount = input.amount!;
-    if (amount === sub.amount) return done(sub);
-    const attempts = await ctx.subscriptions.attempts(sub.id);
-    if (attempts.some((a) => a.status !== 'done'))
-      throw new UseCaseError('conflict', 'a charge is under way; try again in a moment');
-    return done(await stepSubscription(ctx, sub, { ...sub, amount }, 'amount-changed', 'donor'));
+    return done(await changeGift(ctx, sub, input.action, input.amount, 'donor'));
   },
 });
 
@@ -289,26 +242,7 @@ export const requestOwnGiftsLink = defineUseCase({
     const gifts = await ctx.subscriptions.list({ supporterId: holder.id }, 0, MAX_PAGE_SIZE);
     if (!gifts.some(shown)) return refuse('no-gift');
 
-    // One mail per address per day, after everything that may refuse for the address.
-    const recipient = await emailKey(ctx.principal.tenantId, input.email, 'rate-limit');
-    if (
-      !(await ctx.rateLimits.cooldown(
-        `${SELF_FORM_SCOPE}:${recipient}`,
-        SELF_MAIL_COOLDOWN_SECONDS
-      ))
-    )
-      return refuse('recipient-limited');
-
-    const props: SelfLinkRequestedProps = { supporterId: holder.id, locale: input.locale };
-    await ctx.events.publish({
-      id: ctx.ids.next(),
-      type: SELF_LINK_REQUESTED,
-      tenantId: ctx.principal.tenantId,
-      occurredAt: ctx.clock.now(),
-      // The stored actor of a visitor, without the client hash: the event names a supporter.
-      actor: { kind: 'anonymous', channel: 'web' },
-      props: { ...props },
-    });
+    if (!(await sendGivingLink(ctx, holder, input.locale))) return refuse('recipient-limited');
     return accepted;
   },
 });

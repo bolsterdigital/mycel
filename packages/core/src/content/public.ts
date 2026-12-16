@@ -25,17 +25,20 @@ import type { TransactionContext } from '../ports.js';
 import { z } from 'zod';
 import { ImagePlacement, placementFor } from '../media/placement.js';
 import { notFound } from '../errors.js';
-import { PAGE_HEADERS } from './model.js';
+import { DOCUMENT_HEADERS } from './model.js';
 import { Locale } from '../i18n/locale.js';
 import { defineUseCase } from '../registry.js';
 import { MediaView } from '../media/model.js';
 import { AccessGate, accessProjection, readerMedia } from './access/projection.js';
 import { Block, blockLocalized, projectBlock } from './blocks.js';
 import { ContentType, Slug, type ContentDocument, type Section } from './model.js';
+import { PublishedVacancy, publishedVacancy } from './published/vacancy.js';
 import { PublishedEvent, projectEvent } from './published/event.js';
 import { PublishedDossier, dossierBoxes } from './published/dossier.js';
 import { OverviewEntry } from './published/overview.js';
 import { readMore } from './published/read-more.js';
+import { Episodes, episodeNeighbours } from './published/episodes.js';
+import { PublishedWatchPage, watchPageOf } from './published/watch-page.js';
 import { EffectiveView, effectiveOf } from './header/effective.js';
 import { statusOf } from './lifecycle.js';
 import { personPageEnabled } from './people/public.js';
@@ -118,7 +121,7 @@ export const PublishedItem = z.object({
    */
   presentation: z
     .object({
-      header: z.enum(PAGE_HEADERS),
+      header: z.enum(DOCUMENT_HEADERS),
       action: z
         .object({
           label: z.string(),
@@ -135,6 +138,7 @@ export const PublishedItem = z.object({
    * the wall clock of `timeZone`, the site's zone, which a representation needs for an offset.
    */
   event: PublishedEvent.optional(),
+  vacancy: PublishedVacancy.optional(),
   /** `false` where the item hides the site's pre-footer zone; absent shows it. */
   prefooter: z.literal(false).optional(),
   /**
@@ -148,6 +152,19 @@ export const PublishedItem = z.object({
    * nothing to show. Never an article a dossier box above already lists.
    */
   readMore: z.array(OverviewEntry).optional(),
+  /**
+   * The previous and next episode under a Video/audio article in a section (MY-306): its
+   * section's articles on either side of it by first publication in this locale, as cards;
+   * absent on every other item. Either side is null where there is none; the renderer then still
+   * links the section (`section`). "Read more" never repeats them.
+   */
+  episodes: Episodes.optional(),
+  /**
+   * Present only on the watch page of its recording in this locale (ADR 039 rule 6, MY-306 step
+   * 3): the video's record selects this item here and the served revision is still public,
+   * indexable and carries the video on top. The site then describes the video to search.
+   */
+  watchPage: PublishedWatchPage.optional(),
 });
 export type PublishedItem = z.infer<typeof PublishedItem>;
 /** A split page header's button in one locale, its target as stored. */
@@ -167,6 +184,15 @@ export function contentPath(
   if (item.type === 'page' && item.slug === 'index') return prefix || '/';
   return `${prefix}${item.type === 'article' ? '/articles' : ''}/${item.slug}`;
 }
+
+/** The prefix of a block's element id on the public page; why a prefix: `apps/web` `anchor.ts`. */
+export const BLOCK_ANCHOR_PREFIX = 'block-';
+
+/**
+ * The element id a top-level block carries on the public page, and the fragment a link to it
+ * ends in (ADR 036 rule 3): a menu link with an anchor and the mail's link to a chart land on it.
+ */
+export const blockAnchor = (id: string): string => `${BLOCK_ANCHOR_PREFIX}${id}`;
 
 /**
  * One locale of a document: its title and the blocks reduced to that locale's values. A block
@@ -216,7 +242,9 @@ export const getPublished = defineUseCase({
       : {};
     const effective = effectiveOf(doc, chosen, (await ctx.siteSettings.images()).value);
     const dossiers = await dossierBoxes(ctx, doc, item.id, chosen);
-    const more = await readMore(ctx, doc, item.id, chosen, dossiers);
+    const episodes = await episodeNeighbours(ctx, doc, item.id, chosen, state.firstPublishedAt!);
+    const shown = [episodes?.previous?.id, episodes?.next?.id].filter((id) => id !== undefined);
+    const more = await readMore(ctx, doc, item.id, chosen, dossiers, shown);
     const base = {
       id: item.id,
       type: item.type,
@@ -252,11 +280,22 @@ export const getPublished = defineUseCase({
       ...(doc.prefooter === false ? { prefooter: false as const } : {}),
       ...(dossiers.length ? { dossiers } : {}),
       ...(more.length ? { readMore: more } : {}),
+      ...(episodes ? { episodes } : {}),
     };
     if (doc.type !== 'article') {
-      const event = projectEvent(doc, chosen, (await ctx.siteSettings.general()).value.timeZone);
+      const { timeZone } = (await ctx.siteSettings.general()).value;
+      const event = projectEvent(doc, chosen, timeZone);
+      const vacancy = gate
+        ? null
+        : await publishedVacancy(ctx, doc, chosen, timeZone, state.firstPublishedAt!, item.id);
+      if (vacancy?.closed) base.seo.noindex = true;
       const presentation = pagePresentation(doc, chosen);
-      return { ...base, ...(presentation ? { presentation } : {}), ...(event ? { event } : {}) };
+      return {
+        ...base,
+        ...(vacancy ? { vacancy } : {}),
+        ...(presentation ? { presentation } : {}),
+        ...(event ? { event } : {}),
+      };
     }
 
     // Authors and section as the public sees them: name and slug, never an author's e-mail.
@@ -264,8 +303,16 @@ export const getPublished = defineUseCase({
     const view = articleView(doc, chosen);
     const authors = await publishedAuthors(ctx, doc.authorIds, !!view?.portraits);
     const section = await publicSection(ctx, doc, chosen, item.defaultLocale);
+    const watchPage = await watchPageOf(
+      ctx,
+      item.id,
+      { ...doc, blocks: base.blocks },
+      chosen,
+      state.firstPublishedAt!
+    );
     return {
       ...base,
+      ...(watchPage ? { watchPage } : {}),
       presentation: { header: view?.header ?? doc.presentation?.header ?? 'standard' },
       ...(view ? { articleView: view } : {}),
       corrections: doc.corrections.flatMap((c) => {

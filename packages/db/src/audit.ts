@@ -23,6 +23,7 @@ function toRow(e: AuditEntry): Omit<Row, 'occurred_at'> & { occurred_at: Date } 
     result: e.result,
     request_id: e.requestId,
     subject_id: e.subjectId,
+    exported_rows: e.exportedRows ?? null,
   };
 }
 
@@ -61,6 +62,7 @@ export function auditRepository(trx: Kysely<Database>, tenantId: string): AuditL
         result: r.result,
         requestId: r.request_id,
         subjectId: r.subject_id,
+        exportedRows: r.exported_rows,
       }));
     },
   };

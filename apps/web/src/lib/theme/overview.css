@@ -128,12 +128,22 @@
   line-height: 1.4;
   color: var(--overview-card-meta, var(--color-surface-caption-fg));
 }
+.overview-meta a {
+  color: inherit;
+  pointer-events: auto;
+}
 .overview-meta:dir(rtl) {
   clip-path: inset(0 var(--overview-meta-gap) 0 0);
 }
 .overview-meta > * {
   position: relative;
   padding-inline-start: var(--overview-meta-gap);
+}
+/* All vacancy facts share a flex item. Its first line keeps the leading inset so the metadata
+   clip hides its separator, while subsequent lines start where the text starts. */
+.overview-vacancy {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
 }
 .overview-meta > *::before {
   content: '·';
@@ -234,4 +244,114 @@
 }
 .overview-pages a:only-child {
   margin-inline-start: auto;
+}
+
+/* The previous and next episode under a Video/audio article (MY-306): the older one at the start,
+   the newer one at the end, each a word above the title and the card's play mark and length
+   under it; side by side from 40rem, stacked below so a long title keeps its whole line. The
+   section link closes the box. A rule above parts it from the body like the boxes after it.
+   minmax(0, 1fr) and break-word: a long Dutch word ("verantwoordelijkheid") breaks inside its
+   column at 320 px and 200% text instead of widening the column past the screen. */
+.episode-nav {
+  clear: both;
+  padding-block-start: var(--space-2);
+  border-block-start: 1px solid currentColor;
+}
+.episode-nav-items {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+.episode-nav-items li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: break-word;
+  gap: 0.25rem;
+  align-content: start;
+}
+.episode-nav-kind,
+.episode-nav-meta {
+  font-size: var(--step--1);
+}
+.episode-nav-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-1);
+}
+@media (min-width: 40rem) {
+  .episode-nav-items {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .episode-nav-previous {
+    grid-column: 1;
+  }
+  .episode-nav-next {
+    grid-column: 2;
+    text-align: end;
+  }
+  .episode-nav-next .episode-nav-meta {
+    justify-content: flex-end;
+  }
+}
+
+/* An editorial opening keeps the lead's image above its text at every width. The other
+   headlines occupy a single column and follow the lead in both visual and reading order. */
+.overview-opening .overview-items {
+  gap: var(--space-2);
+}
+.overview-opening .overview-item {
+  min-inline-size: 0;
+}
+.overview-opening .lead-story.campaign-card-inner {
+  grid-template-columns: minmax(0, 1fr);
+}
+.overview-opening .lead-story .campaign-card-text {
+  padding: var(--overview-card-inset, min(var(--space-2), 6cqi));
+}
+.overview-opening .lead-story .campaign-card-image {
+  display: block;
+  aspect-ratio: auto;
+}
+.overview-opening .lead-story .campaign-card-image picture {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 9;
+}
+.overview-opening .lead-story .campaign-card-image picture img {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  aspect-ratio: auto;
+}
+.overview-opening .lead-story .credit {
+  margin: 0.35em 0.65em;
+}
+.overview-opening .lead-story .overview-card-title {
+  font-size: clamp(var(--step-1), 4.5cqi, var(--step-3));
+}
+.overview-opening .recent-story {
+  align-content: start;
+  box-sizing: border-box;
+  min-block-size: 44px;
+  padding: var(--space-1);
+}
+.overview-opening .recent-story .overview-card-title {
+  font-size: var(--step-1);
+}
+@container (min-width: 48rem) {
+  .overview-opening .overview-items {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    grid-template-rows: repeat(3, min-content) 1fr;
+    column-gap: var(--space-3);
+  }
+  .overview-opening .overview-item:first-child {
+    grid-column: 1;
+    grid-row: 1 / -1;
+  }
+  .overview-opening .overview-item:not(:first-child) {
+    grid-column: 2;
+  }
 }

@@ -1,7 +1,9 @@
 // The content ports in memory: items with their revisions and block references, and the site
 // settings and brand assets that sit next to them in a tenant.
 
-import { allBlocks } from '../../content/blocks.js';
+import { matchesVacancyFilters } from '../../content/vacancy/filters.js';
+import { teaserBlocks } from '../../content/access/projection.js';
+import { allBlocks, blockReferences } from '../../content/blocks.js';
 import { documentReferences, type Revision } from '../../content/model.js';
 import { compareItems, matchesItemDocument, matchesItemFilter } from '../../content/listing.js';
 import { comparePublished } from '../../content/published/list.js';
@@ -17,6 +19,7 @@ import {
   searchKind,
 } from '../../content/published/search-facets.js';
 import type {
+  PublishedCardFilter,
   PublishedCardRow,
   BulkPlanRepository,
   ContentRepository,
@@ -115,12 +118,46 @@ function memorySearchRows(s: TenantStore, kept: () => ItemRecord[]) {
 }
 
 /** The public list, by core's order (`comparePublished`), over the publication pointers. */
+function orderPublishedCards(
+  rows: PublishedCardRow[],
+  starts: ReadonlyMap<string, string>,
+  {
+    events,
+    vacancies,
+    beside,
+    order,
+  }: Pick<PublishedCardFilter, 'events' | 'vacancies' | 'beside' | 'order'>
+): PublishedCardRow[] {
+  const byId = (a: PublishedCardRow, b: PublishedCardRow) =>
+    a.itemId < b.itemId ? -1 : a.itemId > b.itemId ? 1 : 0;
+  if (events || vacancies?.state === 'closed') {
+    const sign = events?.when === 'upcoming' ? 1 : -1;
+    const start = (r: PublishedCardRow) => starts.get(r.itemId)!;
+    return rows.sort((a, b) => sign * start(a).localeCompare(start(b)) || byId(a, b));
+  }
+  if (beside) {
+    // The `newest` order's comparison; `newer` reads it in reverse from the position.
+    const newest = (a: PublishedCardRow, b: PublishedCardRow) =>
+      b.firstPublishedAt.getTime() - a.firstPublishedAt.getTime() || byId(a, b);
+    const self = {
+      itemId: beside.itemId,
+      firstPublishedAt: beside.firstPublishedAt,
+    } as PublishedCardRow;
+    const sign = beside.side === 'older' ? 1 : -1;
+    return rows.filter((r) => sign * newest(r, self) > 0).sort((a, b) => sign * newest(a, b));
+  }
+  const sign = order === 'newest' ? -1 : 1;
+  return rows.sort(
+    (a, b) => sign * (a.firstPublishedAt.getTime() - b.firstPublishedAt.getTime()) || byId(a, b)
+  );
+}
+
 function memoryPublished(
   s: TenantStore,
   kept: () => ItemRecord[]
 ): Pick<
   ContentRepository,
-  'listPublished' | 'searchPublished' | 'searchFacets' | 'publishedCards'
+  'listPublished' | 'searchPublished' | 'searchFacets' | 'publishedCards' | 'publicFormPlacement'
 > {
   const matching = memorySearchRows(s, kept);
   return {
@@ -137,6 +174,9 @@ function memoryPublished(
         exclude,
         order,
         events,
+        vacancies,
+        count,
+        beside,
         restricted,
       },
       offset,
@@ -160,6 +200,17 @@ function memoryPublished(
         if (authorId && (doc.type !== 'article' || !doc.authorIds.includes(authorId))) return [];
         if (tags?.length && (doc.type !== 'article' || !tags.every((t) => doc.tags.includes(t))))
           return [];
+        if (vacancies) {
+          const vacancy = doc.type === 'page' ? doc.vacancy : undefined;
+          if (vacancies.organisationId && vacancy?.organisationId !== vacancies.organisationId)
+            return [];
+          if (vacancies.selection && !matchesVacancyFilters(vacancy, vacancies.selection))
+            return [];
+          const deadline = vacancy?.closesOn;
+          const closed = Boolean(deadline && deadline < vacancies.today);
+          if (closed !== (vacancies.state === 'closed')) return [];
+          if (deadline) starts.set(item.id, deadline);
+        }
         if (events) {
           const at = doc.type === 'page' && doc.profile === 'event' ? doc.event : undefined;
           if (!at?.startsAt) return [];
@@ -178,22 +229,10 @@ function memoryPublished(
           },
         ];
       });
-      const byId = (a: PublishedCardRow, b: PublishedCardRow) =>
-        a.itemId < b.itemId ? -1 : a.itemId > b.itemId ? 1 : 0;
-      if (events) {
-        const sign = events.when === 'upcoming' ? 1 : -1;
-        const start = (r: PublishedCardRow) => starts.get(r.itemId)!;
-        return rows
-          .sort((a, b) => sign * start(a).localeCompare(start(b)) || byId(a, b))
-          .slice(offset, offset + limit);
-      }
-      const sign = order === 'newest' ? -1 : 1;
-      return rows
-        .sort(
-          (a, b) =>
-            sign * (a.firstPublishedAt.getTime() - b.firstPublishedAt.getTime()) || byId(a, b)
-        )
-        .slice(offset, offset + limit);
+      const ordered = orderPublishedCards(rows, starts, { events, vacancies, beside, order });
+      return ordered
+        .slice(offset, offset + limit)
+        .map((row) => (count ? { ...row, total: ordered.length } : row));
     },
     async searchPublished({ sort, ...query }, offset, limit) {
       const hits = matching(query).filter((m) => passesSearchFilter(m, query.filter ?? {}));
@@ -204,6 +243,27 @@ function memoryPublished(
     },
     async searchFacets(query) {
       return searchFacetsOf(matching(query), query.filter ?? {});
+    },
+    async publicFormPlacement(formId, locale, inPrefooter, preferred) {
+      const placements = kept()
+        .filter((item) => {
+          if (item.profile === 'zone') return false;
+          const state = item.publication.find((p) => p.locale === locale);
+          const revision = s.revisions.get(state?.publishedRevisionId ?? '');
+          if (!revision) return false;
+          const doc = revision.document;
+          if (inPrefooter && doc.prefooter !== false) return true;
+          if (doc.access.level !== 'public')
+            return blockReferences(teaserBlocks(doc)).forms.includes(formId);
+          return (s.blockRefs.get(revision.id) ?? []).some(
+            (ref) => ref.type === 'form' && ref.refId === formId
+          );
+        })
+        .sort((a, b) => a.id.localeCompare(b.id));
+      const match =
+        placements.find((p) => p.type === preferred?.type && p.slug === preferred.slug) ??
+        placements[0];
+      return match ? { type: match.type, slug: match.slug } : null;
     },
     async listPublished({ type, sectionId }, after, limit) {
       const rows: PublishedEntry[] = kept().flatMap((item) => {
@@ -225,6 +285,7 @@ function memoryPublished(
               revisionId: revision.id,
               publishedAt: new Date(p.publishedAt!.getTime()),
               updatedAt: new Date(revision.createdAt),
+              closesOn: doc.type === 'page' ? doc.vacancy?.closesOn : undefined,
               noindex: doc.seo.noindex,
               canonical: doc.seo.canonical ?? null,
               sectionId: section,

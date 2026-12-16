@@ -12,7 +12,9 @@
 //   node scripts/e2e/mock-oidc.mjs        # MOCK_OIDC_PORT (8799), MOCK_OIDC_USER (prefilled address)
 
 import { createHash, generateKeyPairSync, randomBytes, sign } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { createServer as createTlsServer } from 'node:https';
 
 if (process.env.NODE_ENV === 'production') {
   console.error('mock-oidc: refusing to run with NODE_ENV=production');
@@ -20,17 +22,37 @@ if (process.env.NODE_ENV === 'production') {
 }
 
 const port = Number(process.env.MOCK_OIDC_PORT ?? 8799);
-const issuer = `http://127.0.0.1:${port}`;
+const tlsKey = process.env.MOCK_OIDC_TLS_KEY;
+const tlsCert = process.env.MOCK_OIDC_TLS_CERT;
+const tls = tlsKey && tlsCert && { key: readFileSync(tlsKey), cert: readFileSync(tlsCert) };
+const issuer = `http${tls ? 's' : ''}://127.0.0.1:${port}`;
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const kid = randomBytes(8).toString('hex');
 const jwk = { ...publicKey.export({ format: 'jwk' }), kid, alg: 'RS256', use: 'sig' };
 /** code -> what the token endpoint needs to check and put in the ID token. */
 const codes = new Map();
+const profiles = new Map();
 
 const b64url = (data) => Buffer.from(data).toString('base64url');
 const sha256 = (s) => createHash('sha256').update(s).digest();
 const subjectOf = (email) => `mock-${sha256(email).toString('hex').slice(0, 20)}`;
 const escape = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+// Small, distinct PNGs for the browser's account portrait check.
+const pictures = new Map([
+  [
+    '/picture-a?v=old',
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADElEQVQImWNQs14DAAGYAQ6+cAJOAAAAAElFTkSuQmCC',
+  ],
+  [
+    '/picture-a?v=new',
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADElEQVQImWNo0a4CAAJgASqDFEdpAAAAAElFTkSuQmCC',
+  ],
+  [
+    '/picture-b',
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADElEQVQImWOQaXEBAAGkAOXm5ZXpAAAAAElFTkSuQmCC',
+  ],
+]);
 
 function idToken(claims) {
   const header = b64url(JSON.stringify({ alg: 'RS256', typ: 'JWT', kid }));
@@ -63,11 +85,12 @@ function signInPage(params) {
 <form method="post" action="/authorize">${hidden}
 <p><label for="email">E-mail</label><br><input id="email" name="email" type="email" required value="${escape(user)}"></p>
 <p><label for="name">Name</label><br><input id="name" name="name" type="text"></p>
+<p><label for="picture">Picture</label><br><input id="picture" name="picture" type="url"></p>
 <p><input id="verified" name="verified" type="checkbox" value="1" checked> <label for="verified">Address verified</label></p>
 <p><button type="submit">Sign in</button></p></form></main></body></html>`;
 }
 
-const server = createServer(async (req, res) => {
+const handler = async (req, res) => {
   const url = new URL(req.url ?? '/', issuer);
   try {
     if (req.method === 'GET' && url.pathname === '/.well-known/openid-configuration')
@@ -76,15 +99,33 @@ const server = createServer(async (req, res) => {
         authorization_endpoint: `${issuer}/authorize`,
         token_endpoint: `${issuer}/token`,
         jwks_uri: `${issuer}/jwks`,
+        userinfo_endpoint: `${issuer}/userinfo`,
         response_types_supported: ['code'],
         subject_types_supported: ['public'],
         id_token_signing_alg_values_supported: ['RS256'],
         code_challenge_methods_supported: ['S256'],
         token_endpoint_auth_methods_supported: ['none', 'client_secret_post'],
         scopes_supported: ['openid', 'profile', 'email'],
-        claims_supported: ['sub', 'email', 'email_verified', 'name'],
+        claims_supported: ['sub', 'email', 'email_verified', 'name', 'picture'],
       });
     if (req.method === 'GET' && url.pathname === '/jwks') return send(res, 200, { keys: [jwk] });
+
+    if (req.method === 'GET' && url.pathname === '/userinfo') {
+      const token = req.headers.authorization?.replace(/^Bearer /, '');
+      const profile = profiles.get(token);
+      profiles.delete(token);
+      return profile ? send(res, 200, profile) : send(res, 401, { error: 'invalid_token' });
+    }
+
+    if (req.method === 'GET') {
+      const key = url.pathname + url.search;
+      const picture = pictures.get(key);
+      if (picture) return send(res, 200, Buffer.from(picture, 'base64'), 'image/png');
+      if (key === '/picture-a?v=broken') {
+        res.writeHead(302, { location: '/picture-b' });
+        return res.end();
+      }
+    }
 
     if (url.pathname === '/authorize') {
       const params = req.method === 'POST' ? await formBody(req) : url.searchParams;
@@ -109,6 +150,8 @@ const server = createServer(async (req, res) => {
         email,
         verified: params.get('verified') === '1',
         name: params.get('name') || null,
+        picture: params.get('picture') || null,
+        profile: params.get('scope')?.split(/\s+/).includes('profile'),
         expires: Date.now() + 60_000,
       });
       const back = new URL(params.get('redirect_uri'));
@@ -133,13 +176,23 @@ const server = createServer(async (req, res) => {
       )
         return send(res, 400, { error: 'invalid_grant' });
       const now = Math.floor(Date.now() / 1000);
+      const token = randomBytes(24).toString('base64url');
+      const sub = subjectOf(grant.email.toLowerCase());
+      if (grant.profile) {
+        profiles.set(token, {
+          sub,
+          ...(grant.name && { name: grant.name }),
+          ...(grant.picture && { picture: grant.picture }),
+        });
+        setTimeout(() => profiles.delete(token), 300_000).unref();
+      }
       return send(res, 200, {
-        access_token: randomBytes(24).toString('base64url'),
+        access_token: token,
         token_type: 'Bearer',
         expires_in: 300,
         id_token: idToken({
           iss: issuer,
-          sub: subjectOf(grant.email.toLowerCase()),
+          sub,
           aud: grant.clientId,
           iat: now,
           exp: now + 300,
@@ -155,8 +208,9 @@ const server = createServer(async (req, res) => {
     console.error('mock-oidc:', e);
     send(res, 500, { error: 'server_error' });
   }
-});
+};
 
+const server = tls ? createTlsServer(tls, handler) : createServer(handler);
 server.listen(port, '127.0.0.1', () => console.log(`mock-oidc: issuer ${issuer}`));
 for (const signal of ['SIGINT', 'SIGTERM'])
   process.on(signal, () => server.close(() => process.exit(0)));

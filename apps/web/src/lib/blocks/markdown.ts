@@ -31,6 +31,7 @@ export interface MarkdownOptions {
   /** The site's absolute root without a trailing slash; site-root paths are appended to it. */
   siteRoot: string;
   /** The item's lead, a paragraph under the title (the HTML shows it in the intro). */
+  facts?: { term: string; value: string }[] | undefined;
   lead?: string | null;
   /** An article's corrections, a section after the body as in the HTML. */
   corrections?: RenderCorrections | null;
@@ -122,6 +123,8 @@ export function renderMarkdown(model: RenderModel, options: MarkdownOptions): st
   };
 
   const out: string[] = [`# ${md(model.title)}`, ...(options.lead ? [md(options.lead)] : [])];
+  if (options.facts?.length)
+    out.push(options.facts.map((f) => '- ' + md(f.term) + ': ' + md(f.value)).join('\n'));
   for (const b of model.blocks) {
     const part = blockMarkdown(b);
     if (part) out.push(part);
@@ -145,12 +148,20 @@ export function renderMarkdown(model: RenderModel, options: MarkdownOptions): st
       case 'overview':
         return [
           b.entries
-            .map((e) =>
-              [
-                `- ${link(e.title, e.href)} (${md([e.date.label, e.place, e.restricted && model.copy.overview.restricted].filter(Boolean).join(', '))})`,
-                ...(b.layout === 'cards' && e.summary ? [`  ${md(e.summary)}`] : []),
-              ].join('\n')
-            )
+            .map((e) => {
+              const facts =
+                b.layout === 'opening'
+                  ? [e.leadStory?.section]
+                  : [e.vacancy ?? e.date.label, e.place];
+              if (e.restricted) facts.push(model.copy.overview.restricted);
+              const detail = facts.filter(Boolean).join(', ');
+              return [
+                `- ${link(e.title, e.href)}${detail ? ` (${md(detail)})` : ''}`,
+                ...((b.layout === 'cards' || e.leadStory) && e.summary
+                  ? [`  ${md(e.summary)}`]
+                  : []),
+              ].join('\n');
+            })
             .join('\n'),
           ...[
             b.newer && link(model.copy.overview.newer, b.newer),
@@ -260,6 +271,24 @@ export function renderMarkdown(model: RenderModel, options: MarkdownOptions): st
         return [b.caption ? md(b.caption) : '', b.watch ? link(b.title, b.watch) : '']
           .filter(Boolean)
           .join('\n\n');
+      case 'chart': {
+        if (!b.spec) return null;
+        const { title, note, source, table } = b.spec;
+        const number = new Intl.NumberFormat(model.locale);
+        const cell = (c: string | number) => md(typeof c === 'number' ? number.format(c) : c);
+        // `md` escapes a pipe, so a cell cannot end its column.
+        const row = (cells: string[]) => `| ${cells.join(' | ')} |`;
+        return [
+          heading(BLOCK_DEPTH, title),
+          [
+            row(table.columns.map(md)),
+            row(table.columns.map(() => '---')),
+            ...table.rows.map((r) => row(r.map(cell))),
+          ].join('\n'),
+          ...(note ? [md(note)] : []),
+          `*${md(source)}*`,
+        ].join('\n\n');
+      }
       case 'social-conversation':
         return [
           heading(BLOCK_DEPTH, model.copy.socialConversation),

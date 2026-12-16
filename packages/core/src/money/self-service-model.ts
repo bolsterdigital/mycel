@@ -18,6 +18,8 @@
 import { z } from 'zod';
 import type { Signer, TransactionContext } from '../ports.js';
 import { storedActor } from '../principal.js';
+import { emailKey } from '../supporters/email-key.js';
+import type { SupporterProjection } from '../supporters/model.js';
 import { Interval, type Subscription } from './subscription-model.js';
 
 /** A link is good for this long after the mail it came in. */
@@ -42,8 +44,43 @@ export interface SelfLinkRequestedProps {
   locale: string;
 }
 
+/** One link mail per address, shared by public requests and those made by an operator. */
+export async function sendGivingLink(
+  ctx: TransactionContext,
+  giver: Pick<SupporterProjection, 'id' | 'email'>,
+  locale: string
+): Promise<boolean> {
+  const recipient = await emailKey(ctx.principal.tenantId, giver.email, 'rate-limit');
+  if (
+    !(await ctx.rateLimits.cooldown(`${SELF_FORM_SCOPE}:${recipient}`, SELF_MAIL_COOLDOWN_SECONDS))
+  )
+    return false;
+  const props: SelfLinkRequestedProps = { supporterId: giver.id, locale };
+  await ctx.events.publish({
+    id: ctx.ids.next(),
+    type: SELF_LINK_REQUESTED,
+    tenantId: ctx.principal.tenantId,
+    occurredAt: ctx.clock.now(),
+    actor:
+      ctx.principal.actor.kind === 'anonymous' || ctx.principal.actor.kind === 'reader'
+        ? { kind: 'anonymous', channel: 'web' }
+        : storedActor(ctx.principal.actor),
+    props: { ...props },
+  });
+  return true;
+}
+
 /** What the giver hears about their gift, by mail (brief MY-254 PR 3). */
-export const GivingNoticeKind = z.enum(['started', 'charge-failed', 'ended', 'cancelled']);
+export const GivingNoticeKind = z.enum([
+  'started',
+  'charge-failed',
+  'ended',
+  'cancelled',
+  'paused',
+  'resumed',
+  'amount-changed',
+  'retry-scheduled',
+]);
 export type GivingNoticeKind = z.infer<typeof GivingNoticeKind>;
 
 /**
@@ -78,7 +115,7 @@ export async function noticeGiver(
   sub: Subscription,
   notice: GivingNoticeKind
 ): Promise<void> {
-  if (!sub.supporterId) return;
+  if (!sub.supporterId || (await ctx.erasures.get(sub.supporterId))) return;
   const props: GivingNoticeProps = {
     kind: sub.kind,
     paidThrough: sub.kind === 'membership' && notice === 'cancelled' ? sub.paidThrough : null,

@@ -61,6 +61,8 @@ export const nl: Partial<Messages> = {
     'Sommige velden hangen af van je antwoorden. Laat velden die niet van toepassing zijn leeg; we controleren ze bij het verzenden.',
   'forms.error.required': 'Dit veld is verplicht.',
   'forms.error.email.invalid': 'Vul een e-mailadres in zoals naam@voorbeeld.nl.',
+  'forms.error.url':
+    'Vul een webadres in dat begint met https:// of http://, zoals https://voorbeeld.nl.',
   'forms.error.consent.required': 'Vink het vakje aan om te bevestigen dat je je wilt aanmelden.',
   'forms.error.unknown-field': 'Dit veld hoort niet bij het formulier.',
   'forms.rejected.unavailable':
@@ -143,6 +145,17 @@ export const nl: Partial<Messages> = {
   'mail.giving.ended.intro':
     'We hebben een paar keer geprobeerd je gift van {amount} {per} af te schrijven, zonder succes. Daarom hebben we je gift beëindigd: er wordt niets meer afgeschreven.',
   'mail.giving.again': 'Wil je opnieuw geven? Dat kan altijd op de website van {tenant}.',
+  'mail.giving.paused.subject': 'Je gift aan {tenant} is gepauzeerd',
+  'mail.giving.paused.intro':
+    '{tenant} heeft je gift gepauzeerd. Er wordt pas weer geïncasseerd als de gift wordt hervat.',
+  'mail.giving.resumed.subject': 'Je gift aan {tenant} is hervat',
+  'mail.giving.resumed.intro': '{tenant} heeft je gift van {amount} {per} hervat.',
+  'mail.giving.amount.subject': 'Je gift aan {tenant} is gewijzigd',
+  'mail.giving.amount.intro':
+    '{tenant} heeft je gift gewijzigd naar {amount} {per}. Dit bedrag geldt vanaf de volgende incasso.',
+  'mail.giving.retry.subject': 'Een nieuwe incassopoging voor je gift aan {tenant}',
+  'mail.giving.retry.intro':
+    '{tenant} heeft de volgende incassopoging voor je gift van {amount} {per} vervroegd.',
   'mail.giving.cancelled.subject': 'Je gift aan {tenant} is gestopt',
   'mail.giving.cancelled.intro':
     'Je gift van {amount} {per} is gestopt. Er wordt niets meer afgeschreven.',
@@ -168,6 +181,10 @@ export const nl: Partial<Messages> = {
   'mail.email.footnotes': 'Noten',
   'mail.email.unsubscribe': 'Afmelden voor deze nieuwsbrief',
   'mail.edition.test.subject': '[Test] {subject}',
+  'mail.follow.subject': '{section}: {title}',
+  'mail.follow.label': 'Nieuw in {section}',
+  'mail.follow.read': 'Lees het artikel',
+  'mail.follow.watch': 'Bekijk de aflevering',
   'mail.email.credit.photo': 'Foto: {name}',
   'mail.email.credit.illustration': 'Illustratie: {name}',
   'mail.email.credit.other': 'Beeld: {name}',
@@ -177,6 +194,7 @@ export const nl: Partial<Messages> = {
   'mail.email.web.video': 'Bekijk de video: {title}',
   'mail.email.web.form': 'Vul het formulier in op de website',
   'mail.email.web.campaign': 'Doe mee op de website',
+  'mail.email.chart.view': 'Bekijk de grafiek',
   'mail.email.web.audio': 'Luister op de website: {title}',
   'mail.email.web.more': 'Bekijk dit onderdeel op de website',
   'theme.color.invalid': 'Vul een kleur in als # met zes hexadecimale tekens, zoals #1f4f8f.',
@@ -185,6 +203,10 @@ export const nl: Partial<Messages> = {
   'theme.key.unknown': 'Deze instelling hoort niet bij een thema.',
   'theme.contrast.too-low':
     'Het contrast is te laag: tekst, links of de focusmarkering zijn dan slecht te zien.',
+  'theme.chart.contrast-too-low':
+    'Deze grafiekkleur haalt geen 3:1 op de pagina, dus staven en lijnen zijn slecht te zien.',
+  'theme.chart.indistinct':
+    'Deze grafiekkleur is moeilijk te onderscheiden van een andere kleur van de grafiek, met gewoon kleurzicht of bij kleurenblindheid.',
   'theme.font.weight-unavailable':
     'De kopletter heeft geen variant in dit gewicht. Kies een ander gewicht of een andere letter.',
   'patterns.long-read.name': 'Longread',

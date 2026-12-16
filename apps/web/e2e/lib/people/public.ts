@@ -57,7 +57,7 @@ export async function exercisePublicPeople(page: Page) {
       await setTextSize(page, '100%');
       await page.setViewportSize({ width: 1280, height: 900 });
     }
-    const card = page.locator('.person-articles .overview-card').first();
+    const card = page.locator('.archive-articles .overview-card').first();
     await expect(card.getByRole('link')).toHaveCount(1);
     const link = card.locator('h3.overview-card-title a');
     await expect(link).toHaveAccessibleName(/\S/);
@@ -113,7 +113,7 @@ export async function exercisePublicPeople(page: Page) {
     await expect(page.locator('main article')).toHaveCount(9);
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\?offset=9$/);
     await expect(page.locator('link[hreflang]')).toHaveCount(0);
-    await expect(page.locator('.person-pagination a')).toHaveCount(2);
+    await expect(page.locator('.archive-pagination a')).toHaveCount(2);
     if (isA11y()) {
       await page.setViewportSize(NARROW);
       await setTextSize(page, '200%');
@@ -144,7 +144,8 @@ export async function exercisePublicPeople(page: Page) {
     expect((await page.request.get('/probe/nl/people/e2e-auteur')).status()).toBe(404);
   });
   await page.goto('/probe/articles/bomen-in-de-straat');
-  await expect(page.locator('.page-meta a')).toHaveAttribute('href', '/probe/people/e2e-auteur');
-  await page.locator('.page-meta a').click();
+  const byline = page.locator('.page-meta').getByRole('link', { name: 'Sam de Vries' });
+  await expect(byline).toHaveAttribute('href', '/probe/people/e2e-auteur');
+  await byline.click();
   await expect(page.locator('h1')).toHaveText('Sam de Vries');
 }

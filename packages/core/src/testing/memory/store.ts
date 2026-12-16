@@ -34,6 +34,8 @@ import type {
   MailAutomation,
   MailAutomationRun,
   MailEdition,
+  MailFollow,
+  MailFollowAnnouncement,
   MailSend,
 } from '../../mailing/ports.js';
 import type { NewMedia } from '../../media/model.js';
@@ -101,6 +103,7 @@ export interface TenantStore {
   /** `campaigns` (0049), keyed by id. */
   campaigns: Map<string, Campaign>;
   /** `payments` (0072), keyed by id. */
+  refundAttempts: Map<string, import('../../money/refund-model.js').RefundAttempt>;
   payments: Map<string, import('../../money/model.js').Payment>;
   /** `ledger_entries` (0072), in the order they were appended. */
   ledgerEntries: import('../../money/model.js').LedgerEntry[];
@@ -123,6 +126,7 @@ export interface TenantStore {
   formFeeds: import('../../forms/feed/model.js').FormFeedState;
   formMail: import('../../forms/mail-model.js').FormMailState;
   formMailBudget: { month: string; used: number };
+  formUpdatedAt: Map<string, Date>;
   forms: Map<string, FormDefinition>;
   submissions: Map<string, Submission>;
   counters: Map<string, number>;
@@ -138,6 +142,10 @@ export interface TenantStore {
   mailAutomations: Map<string, MailAutomation>;
   /** `mail_automation_runs`, keyed by `<automationId>:<supporterId>`. */
   mailAutomationRuns: Map<string, MailAutomationRun>;
+  /** `mail_follows` (0097), keyed by section id. */
+  mailFollows: Map<string, MailFollow>;
+  /** `mail_follow_announcements` (0097), keyed by item id. */
+  mailFollowAnnouncements: Map<string, MailFollowAnnouncement>;
   /** `launch_steps` (0085), keyed by step id. */
   launchSteps: Map<string, import('../../launch/ports.js').LaunchStepRecord>;
   /** `reader_signin_links` and `reader_sessions` (0069), keyed by id. */
@@ -220,6 +228,7 @@ const emptyTenant = (): TenantStore => ({
   campaigns: new Map(),
   participations: new Map(),
   payments: new Map(),
+  refundAttempts: new Map(),
   ledgerEntries: [],
   subscriptions: new Map(),
   mandates: new Map(),
@@ -236,6 +245,7 @@ const emptyTenant = (): TenantStore => ({
   formFeeds: { version: 0, value: { feeds: [] }, actor: null },
   formMail: { version: 0, value: { templates: [], forms: [] } },
   formMailBudget: { month: '', used: 0 },
+  formUpdatedAt: new Map(),
   forms: new Map(),
   submissions: new Map(),
   counters: new Map(),
@@ -246,6 +256,8 @@ const emptyTenant = (): TenantStore => ({
   mailEditions: new Map(),
   mailAutomations: new Map(),
   mailAutomationRuns: new Map(),
+  mailFollows: new Map(),
+  mailFollowAnnouncements: new Map(),
   launchSteps: new Map(),
   signinLinks: new Map(),
   readerSessions: new Map(),
@@ -280,6 +292,7 @@ export interface OperatorRow {
 
 /** All tenants' data, keyed by tenant id: isolation is by construction, like RLS. */
 export class MemoryStore {
+  readonly paymentLocks = new Map<string, Promise<void>>();
   readonly bulkLocks = new Map<string, Promise<void>>();
   readonly tenants = new Map<string, TenantStore>();
   readonly outbox: DomainEvent[] = [];

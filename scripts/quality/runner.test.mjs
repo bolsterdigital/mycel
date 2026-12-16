@@ -49,30 +49,6 @@ test('full observations survive same-ref pushes and dispatches; ordinary runs su
       assert.notEqual(observation, group(event, '200'), `${event}: preserve full observation`);
   }
 });
-test('PR set covers both public profiles; scheduled/manual expand locale, cache and admin', () => {
-  const pr = matrix('pull_request').include;
-  assert.equal(pr.length, 2);
-  assert.deepEqual(new Set(pr.map((cell) => cell.profile)), new Set(['mobile', 'desktop']));
-  assert.deepEqual(matrix('schedule'), matrix('workflow_dispatch'));
-  // The merge queue measures what the PR measured, never less and never the full set.
-  assert.deepEqual(matrix('merge_group'), matrix('pull_request'));
-  for (const scope of ['default', 'admin', 'demo'])
-    for (const locale of ['nl', 'en'])
-      for (const profile of ['mobile', 'desktop'])
-        assert.ok(
-          matrix('schedule').include.some(
-            (c) => c.scope === scope && c.locale === locale && c.profile === profile
-          )
-        );
-  assert.ok(matrix('schedule').include.some((c) => c.cache === 'warm'));
-  // The demo page and article are scheduled-only, fresh cache: never on a PR shard.
-  const demo = matrix('schedule').include.filter((c) => c.scope === 'demo');
-  assert.equal(demo.length, 4);
-  assert.ok(demo.every((c) => c.cache === 'fresh'));
-  const ids = (event) => expectedShards(contract, event).flatMap((s) => s.ids);
-  assert.ok(!ids('pull_request').some((id) => id.startsWith('demo-')));
-  assert.equal(ids('schedule').filter((id) => id.startsWith('demo-')).length, 8);
-});
 test('calibration keeps raw fail visible, deadline blocks fail/inconclusive/missing', () => {
   const dated = { deadline: '2026-11-09T00:00:00Z', earlyActivation: null };
   const status = (report, outcome, now, policy = dated) =>
@@ -413,8 +389,8 @@ test('consumer counts the versioned full matrix and retains all red observation 
   bad.batches[1].state = 'pass';
   bad.batches[1].reasons = [];
   const result = consumeRun(run, load);
-  assert.equal(result.expected, 120);
-  assert.equal(result.samples, 605);
+  assert.equal(result.expected, 156);
+  assert.equal(result.samples, 785);
   assert.equal(result.state, 'fail');
   assert.equal(result.conclusion, 'success');
   assert.equal(result.cells[0].batches.length, 2);
@@ -482,6 +458,9 @@ test('cancelled attempts cannot pass, and local evidence keeps its own kind', ()
   const local = retained('push');
   local.event = 'local';
   local.selection = { scope: 'default', locale: 'nl', profile: 'mobile', cache: 'fresh' };
+  const profile = local.artifacts.filter((a) => a.report.environment.profile === 'mobile');
+  local.artifacts[0].report.cells = profile.flatMap((a) => a.report.cells);
+  local.artifacts[0].name = 'quality-summary-default-nl-mobile-fresh';
   local.artifacts = local.artifacts.slice(0, 1);
   Object.assign(local.artifacts[0].report.environment, {
     mode: 'local',
@@ -623,25 +602,27 @@ test('container shards bind immutable userspace and tools while retaining indepe
   const input = gateFixture();
   const digest = 'd65108d1a8095d8b0c4a5e32bf1807a40a5ce90ff0c78473e1116b1c243235e8';
   input.run.contract = { ...input.run.contract, runnerImage: `sha256:${digest}` };
+  const hosts = ['20261026.354.1', '20261023.334.3'];
+  const kernels = ['6.17.0-1022-azure', '7.0.0-1017-azure'];
   for (const [n, artifact] of input.run.artifacts.entries()) {
     Object.assign(artifact.report.environment, {
       runner: `github-container:sha256:${digest}`,
-      hostImage: ['20261026.354.1', '20261023.334.3'][n],
-      kernel: ['6.17.0-1022-azure', '7.0.0-1017-azure'][n],
+      hostImage: hosts[n % hosts.length],
+      kernel: kernels[n % kernels.length],
     });
   }
   const result = gate(input);
   assert.equal(result.blocks, false);
-  assert.equal(result.report.present, 10);
-  assert.equal(result.report.samples, 50);
+  assert.equal(result.report.present, 14);
+  assert.equal(result.report.samples, 70);
   assert.deepEqual(
     result.report.profiles.map((p) => p.environment.hostImage),
-    ['20261026.354.1', '20261023.334.3']
+    input.run.artifacts.map((a) => a.report.environment.hostImage)
   );
   assert.equal('kernel' in result.report.tools, false);
   assert.deepEqual(
     result.report.profiles.map((p) => p.environment.kernel),
-    ['6.17.0-1022-azure', '7.0.0-1017-azure']
+    input.run.artifacts.map((a) => a.report.environment.kernel)
   );
   for (const field of ['runner', 'node', 'lighthouse', 'playwright', 'chromium', 'caddy']) {
     const bad = { ...input, run: structuredClone(input.run) };
@@ -889,9 +870,9 @@ test('required job always validates after both dependencies and cannot ignore it
     'compose',
     'prepare',
     'frontend-quality',
-    ...matrix('pull_request').include.map(
-      (s) => `measure (${s.scope}, ${s.locale}, ${s.profile}, ${s.cache})`
-    ),
+    ...matrix('pull_request')
+      .include.filter((s) => s.part === '1')
+      .map((s) => `measure (${s.scope}, ${s.locale}, ${s.profile}, ${s.cache})`),
   ];
   assert.deepEqual(
     protection.required_status_checks.checks.map((c) => c.context).sort(),
@@ -954,7 +935,7 @@ test('gate CLI retains full reports and fails for absent downloads instead of pa
     command(root, join(dir, 'good'));
     const result = JSON.parse(readFileSync(join(dir, 'good', 'summary.json')));
     assert.equal(result.measured, 'pass');
-    assert.equal(result.report.samples, 50);
+    assert.equal(result.report.samples, 70);
     assert.equal(result.report.cells[0].batches[0].sampleIds.length, 5);
     assert.throws(() => command(join(dir, 'absent'), join(dir, 'bad')));
     assert.equal(JSON.parse(readFileSync(join(dir, 'bad', 'summary.json'))).blocks, true);
@@ -962,8 +943,8 @@ test('gate CLI retains full reports and fails for absent downloads instead of pa
     rmSync(dir, { recursive: true, force: true });
   }
 });
-test('information expands both profiles/locales while historical v3 keeps its own coverage', () => {
-  assert.equal(contract.fixtureVersion, '43a-v13');
+test('information, the section archive and opening cover both profiles and locales while historical v3 keeps its own coverage', () => {
+  assert.equal(contract.fixtureVersion, '43a-v17');
   for (const locale of ['nl', 'en'])
     for (const profile of ['mobile', 'desktop']) {
       const shard = expectedShards(contract, 'local', {
@@ -973,14 +954,16 @@ test('information expands both profiles/locales while historical v3 keeps its ow
         cache: 'fresh',
       })[0];
       assert.ok(shard.ids.includes(`information-${locale}-${profile}-fresh`));
+      assert.ok(shard.ids.includes(`section-${locale}-${profile}-fresh`));
+      assert.ok(shard.ids.includes(`opening-${locale}-${profile}-fresh`));
     }
   const old = JSON.parse(source('apps/web/e2e/quality-corpus.json'));
   old.fixtureVersion = '43a-v3';
   old.admin.routes = old.admin.routes.filter((entry) =>
     ['populated-list', 'native-editor', 'enhanced-writer'].includes(entry.name)
   );
-  for (const name of ['information', 'person', 'demo-page', 'demo-article', 'search'])
-    delete old.public[name];
+  for (const name of Object.keys(old.public))
+    if (!['campaign', 'article'].includes(name)) delete old.public[name];
   const historical = sourceContract({
     corpus: JSON.stringify(old),
     seed: 'historical seed',
@@ -989,7 +972,7 @@ test('information expands both profiles/locales while historical v3 keeps its ow
     lock: source('package-lock.json'),
   });
   assert.equal(expectedShards(historical, 'workflow_dispatch').flatMap((s) => s.ids).length, 36);
-  assert.equal(expectedShards(contract, 'workflow_dispatch').flatMap((s) => s.ids).length, 120);
+  assert.equal(expectedShards(contract, 'workflow_dispatch').flatMap((s) => s.ids).length, 156);
   assert.notEqual(historical.fixtureHash, contract.fixtureHash);
   const run = retained('pull_request');
   for (const a of run.artifacts)

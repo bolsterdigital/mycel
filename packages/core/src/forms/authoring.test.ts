@@ -1,4 +1,6 @@
 // Authoring regressions cover capability separation, stale saves and immutable accepted history.
+import { FormField } from './fields.js';
+import { pick } from '../i18n/locale.js';
 import { beforeEach, describe, it, expect } from 'vitest';
 import { FormDefinition, formDefinitionName } from './model.js';
 import { Invoker } from '../invoke.js';
@@ -76,7 +78,7 @@ describe('form authoring', () => {
       original.form.fields[0]?.label.en
     );
     const listed = await invoker.run(useCases.listFormSubmissions, admin, { formId: id });
-    expect(JSON.stringify(listed)).not.toContain('a@example.org');
+    expect(listed.submissions[0]?.email).toBe('a@example.org');
     expect(listed.submissions[0]?.version).toBe(original.version);
   });
   it('refuses edits that break configured mail references and isolates tenants', async () => {
@@ -98,4 +100,17 @@ describe('form authoring', () => {
       invoker.run(useCases.listFormSubmissions, other, { formId: id })
     ).rejects.toMatchObject({ code: 'not_found' });
   });
+});
+
+it('only inherits help when the translation is absent', () => {
+  const field = { type: 'text', required: false, name: 'name', label: { nl: 'Naam' } };
+  for (const [help, expected] of [
+    [undefined, undefined],
+    [{ nl: 'Naam' }, 'Naam'],
+    [{ nl: 'Naam', en: '' }, ''],
+    [{ nl: 'Naam', en: 'Name' }, 'Name'],
+  ] as const) {
+    const parsed = FormField.parse({ ...field, help });
+    expect(parsed.help && pick(parsed.help, 'en', 'nl')).toBe(expected);
+  }
 });

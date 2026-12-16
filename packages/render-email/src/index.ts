@@ -18,6 +18,7 @@ import type {
   EmailDocument,
   EmailImage,
   EmailRenderer,
+  EmailTable,
   EmailTone,
   Mark,
   RenderedEmail,
@@ -152,6 +153,32 @@ function renderHtml(email: EmailDocument): string {
   const image = (i: EmailImage, width = WIDTH - 2 * GUTTER) =>
     `<img src="${esc(i.src)}" alt="${esc(i.alt)}" width="${Math.min(width, i.width)}" style="display:block;width:100%;max-width:${Math.min(width, i.width)}px;height:auto;border:0;">${caption(i)}`;
 
+  // A data table, not a layout table: no `role="presentation"`, headings as `th` with a scope.
+  const table = (t: EmailTable) => {
+    const align = (k: number) => (t.numeric[k] ? 'right' : 'left');
+    const cell = 'padding:6px 8px;vertical-align:top;';
+    const line = `border-bottom:1px solid ${theme.muted.foreground};`;
+    const headings = t.columns
+      .map(
+        (c, k) =>
+          `<th scope="col" style="${cell}text-align:${align(k)};font-weight:700;border-bottom:2px solid ${theme.body.foreground};">${esc(c)}</th>`
+      )
+      .join('');
+    const rows = t.rows
+      .map(
+        (r) =>
+          `<tr>${r
+            .map((c, k) =>
+              k === 0
+                ? `<th scope="row" style="${cell}${line}text-align:left;font-weight:400;">${esc(c)}</th>`
+                : `<td style="${cell}${line}text-align:${align(k)};">${esc(c)}</td>`
+            )
+            .join('')}</tr>`
+      )
+      .join('');
+    return `<table width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;font-size:15px;line-height:1.4;"><thead><tr>${headings}</tr></thead><tbody>${rows}</tbody></table>`;
+  };
+
   const blockHtml = (b: EmailBlock): string => {
     switch (b.type) {
       case 'heading':
@@ -198,6 +225,16 @@ function renderHtml(email: EmailDocument): string {
         return `<blockquote style="margin:0;padding:0 0 0 16px;border-left:4px solid ${theme.accent.background};"><p style="margin:0;font-family:${head};font-size:21px;line-height:1.4;font-style:italic;">${esc(b.text)}</p>${b.cite ? `<p style="margin:8px 0 0;font-size:15px;">${esc(b.cite)}</p>` : ''}</blockquote>`;
       case 'link':
         return `<p style="margin:0;">${link(b.href, `${esc(b.text)} &rarr;`, 'font-weight:700;')}</p>`;
+      case 'chart':
+        return [
+          heading('h2', esc(b.title), 20, '0 0 12px'),
+          table(b.table),
+          b.note
+            ? `<p style="margin:10px 0 0;font-size:14px;line-height:1.4;">${esc(b.note)}</p>`
+            : '',
+          `<p style="margin:${b.note ? '4px' : '10px'} 0 0;font-size:14px;line-height:1.4;">${esc(b.source)}</p>`,
+          `<p style="margin:12px 0 0;">${link(b.link.href, `${esc(b.link.label)} &rarr;`, 'font-weight:700;')}</p>`,
+        ].join('');
       default:
         return b satisfies never;
     }
@@ -303,6 +340,18 @@ function renderText(email: EmailDocument): string {
       .filter(Boolean)
       .join('\n');
   const action = (a: EmailAction) => `${a.label}: ${a.href}`;
+  // Columns padded to one width, numbers to the right: a grid in a monospaced client, still a
+  // row per line in any other.
+  const table = (t: EmailTable) => {
+    const lines = [t.columns, ...t.rows];
+    const width = t.columns.map((_, k) => Math.max(...lines.map((r) => (r[k] ?? '').length)));
+    const pad = (c: string, k: number) =>
+      t.numeric[k] ? c.padStart(width[k]!) : c.padEnd(width[k]!);
+    const line = (r: string[]) => r.map(pad).join('  ').trimEnd();
+    return [line(t.columns), width.map((w) => '-'.repeat(w)).join('  '), ...t.rows.map(line)].join(
+      '\n'
+    );
+  };
 
   const blockText = (b: EmailBlock): string => {
     switch (b.type) {
@@ -332,6 +381,10 @@ function renderText(email: EmailDocument): string {
         return [`"${b.text}"`, b.cite ?? ''].filter(Boolean).join('\n');
       case 'link':
         return `${b.text}: ${b.href}`;
+      case 'chart':
+        return [underline(b.title, '-'), table(b.table), b.note ?? '', b.source, action(b.link)]
+          .filter(Boolean)
+          .join('\n\n');
       default:
         return b satisfies never;
     }

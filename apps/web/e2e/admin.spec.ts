@@ -4,6 +4,7 @@
 // below was a spec of its own until TODO #50 and #171 folded the suite to its budget (testing.md §
 // End-to-end flows); each keeps its own fixtures alongside its flow.
 
+import { formAuthoring } from './lib/forms/admin';
 import { openPublication } from './lib/publication';
 import { connectionFixture } from './lib/connections/fixture';
 import { capabilitiesFor, UseCaseError, systemPrincipal, useCases } from '@mycel/core';
@@ -17,6 +18,7 @@ import { expectNoAxeViolations } from './lib/axe';
 import { asOwner, finishJobs, stuckJob, tenantId, withInvoker } from './lib/invoker';
 import { NARROW, TEXT_SIZES, layoutGate, setTextSize } from './lib/layout';
 import { ADMIN, erased, login } from './lib/login';
+import { operatorProfile } from './lib/operators/profile';
 import { OTHER_SCRIPTS, isA11y, onlyA11y } from './lib/project';
 import { editorReady } from './lib/editor';
 import * as menus from './lib/site-navigation/admin';
@@ -188,14 +190,17 @@ test.describe('admin', () => {
       await expect(change.getByRole('radio', { name: /^Redacteur/ })).toBeChecked();
       await change.getByRole('radio', { name: /^Aangepast/ }).check();
       await change.locator('summary', { hasText: 'Geavanceerd' }).click();
-      // A capability no use case requires limits nothing, so it is not on offer.
-      await expect(change.getByLabel('money:refund', { exact: true })).toHaveCount(0);
+      // Refunds are available as a custom grant, never part of the editor preset.
+      const refund = change.getByLabel('money:refund', { exact: true });
+      await expect(refund).toBeVisible();
+      await expect(refund).not.toBeChecked();
       await change.getByLabel('forms:read', { exact: true }).uncheck();
       await change.getByRole('button', { name: 'Opslaan' }).click();
       await expect(page.getByRole('status')).toContainText('Rol opgeslagen.');
       await expect(page.getByRole('row', { name: new RegExp(email) })).toContainText('Aangepast');
       expect((await member())?.role).toBe('custom');
       expect((await member())?.capabilities).not.toContain('forms:read');
+      expect((await member())?.capabilities).not.toContain('money:refund');
       await expectNoAxeViolations(page);
     } finally {
       const found = await member();
@@ -711,6 +716,10 @@ test.describe('admin', () => {
   });
 });
 
+test('an operator sees their own OIDC picture and initials at sign-in', async ({ page }, info) => {
+  await operatorProfile(page, info);
+});
+
 // Operator preferences (#88): an operator whose browser speaks English chooses Dutch and a
 // time zone of their own; the menu changes language at once, and a planned time is typed and
 // shown in their zone, named only while it differs from the site's. Its own operator, reset at
@@ -1143,7 +1152,7 @@ test.describe('hostnames', () => {
     await page.getByLabel(/nieuwsbrief ontvangen/).check();
     await page.getByRole('button', { name: 'Aanmelden' }).click();
     // The thank-you page stays on the hostname, without the slug in the path.
-    await expect(page).toHaveURL(`${SITE}/signup/thanks`);
+    await expect(page).toHaveURL(/\/_forms\/.+\/thanks\?back=%2Fsignup$/);
     await expect(page.getByRole('link', { name: 'Terug naar de pagina' })).toHaveAttribute(
       'href',
       '/signup'
@@ -2165,18 +2174,7 @@ test.describe('content-list-bulk', () => {
   });
 });
 
-// Form self-service shares the access flow and runs in the native and enhanced projects.
-for (const locale of ['nl', 'en']) {
-  test.describe(`form admin ${locale}`, () => {
-    test.use({ locale });
-    test(`form self-service retains native saves and whole actions in ${locale}`, async ({
-      page,
-    }) => {
-      const { authorForm } = await import('./lib/forms/authoring');
-      await authorForm(page, locale);
-    });
-  });
-}
+formAuthoring();
 
 for (const locale of ['nl', 'en']) {
   test.describe(`Mailchimp self-service ${locale}`, () => {

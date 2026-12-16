@@ -57,6 +57,8 @@ describe('vertical probe in memory', () => {
     mailer = new MemoryMailer();
     await uow.run(admin, (ctx) => ctx.forms.insert(probeForm(FORM)));
     await publishProbePage(invoker, admin, FORM);
+    // The page's own first publication is not what this suite follows.
+    uow.store.outbox.splice(0);
   });
 
   const reader = () => anonymousPrincipal(TENANT, ['content:read', 'forms:read']);

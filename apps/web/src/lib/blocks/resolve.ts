@@ -31,7 +31,6 @@ import type { ImagePlacement } from '@mycel/core';
 import { personPath } from '../public/person-path.js';
 import {
   wallClock,
-  fieldPattern,
   type FormDefinition,
   type PublicPersonCard,
   resolvePeopleGrid,
@@ -45,6 +44,7 @@ import {
   type LandingCampaign,
   landingCampaignOf,
   type Overview,
+  type VacancyFilterSelection,
   formCampaignCard,
   type ProofChallenge,
   type Invoker,
@@ -56,15 +56,17 @@ import {
   allBlocks,
   contentPath,
   pick,
-  translate,
   publicItemPath,
   socialConversationLinks,
+  chartSpec,
   useCases,
   type Block,
   type MediaCredit,
 } from '@mycel/core';
+import { checkChart } from '@mycel/chart/check';
+import { chartLanguage } from './chart-tokens.js';
 import { ui } from '../../i18n/index.js';
-import { amountChoices, membershipChoices } from './amount-field.js';
+import { toRenderForm } from './render-form.js';
 import { blockCopy, renderLicence } from './copy.js';
 import { referencesOf } from './references.js';
 import { headingsAboveFloats } from './float-order.js';
@@ -82,10 +84,13 @@ import type {
   CardPlaceholder,
 } from './model.js';
 import { videoPlayerUrl, videoUrl, type RenderEvent, type RenderMeta } from './model.js';
+import { vacancyCardText } from '../public/vacancy.js';
 import { cardRecording } from './recording.js';
+import { overviewQuery, renderOverviewFilters } from './overview-filters.js';
 
 /** Where the resolver reads tenant data; `runtimeSource` is the real one, tests may stub it. */
 export interface ResolveSource {
+  siteName?: string | undefined;
   defaultLocale?: string;
   video?(id: string, locale?: string): ReturnType<typeof videoPresentation>;
   creditPerson?(id: string): Promise<{ name: string; slug: string | null } | null>;
@@ -105,7 +110,12 @@ export interface ResolveSource {
   /** The campaign a page is the landing page of, or null (ADR 038 rule 2). */
   landingCampaign?(itemId: string): Promise<LandingCampaign | null>;
   /** What an overview block lists on one page; absent in fixtures without one. */
-  overview?(props: BlockProps<'overview'>, locale: string, page: number): Promise<Overview>;
+  overview?(
+    props: BlockProps<'overview'>,
+    locale: string,
+    page: number,
+    filters?: VacancyFilterSelection
+  ): Promise<Overview>;
 }
 
 /** The input: one locale of one published revision, already projected by the core. */
@@ -124,6 +134,7 @@ const notFound = (e: unknown) => e instanceof UseCaseError && e.code === 'not_fo
  * `defaultLocale` is the site's, the one locale without a path prefix.
  */
 export function runtimeSource(deps: {
+  siteName?: string;
   invoker: Invoker;
   uow: UnitOfWork;
   reader: Principal;
@@ -132,6 +143,7 @@ export function runtimeSource(deps: {
   const { invoker, uow, reader, defaultLocale } = deps;
   return {
     defaultLocale,
+    siteName: deps.siteName,
     video: (id, locale) => uow.run(reader, (ctx) => videoPresentation(ctx, id, locale)),
     creditPerson: (id) => uow.run(reader, (ctx) => resolveCreditPerson(ctx, id)),
     async peopleGrid(props, locale) {
@@ -158,8 +170,8 @@ export function runtimeSource(deps: {
     formCampaign: (formId, locale) =>
       uow.run(reader, (ctx) => formCampaignCard(ctx, formId, locale)),
     landingCampaign: (itemId) => uow.run(reader, (ctx) => landingCampaignOf(ctx, itemId)),
-    overview: (props, locale, page) =>
-      invoker.run(useCases.getOverview, reader, { props, locale, page }),
+    overview: (props, locale, page, filters) =>
+      invoker.run(useCases.getOverview, reader, { props, locale, page, filters }),
     itemPath: (itemId, locale) =>
       uow.run(reader, (ctx) => publicItemPath(ctx, itemId, locale, defaultLocale)),
   };
@@ -185,6 +197,7 @@ export async function resolveIntro(
     header?: DocumentHeader;
     action?: HeaderAction | null;
     meta?: RenderMeta | null;
+    vacancy?: RenderIntro['vacancy'];
     event?: RenderEvent | null;
   },
   locale: string,
@@ -207,7 +220,8 @@ export async function resolveIntro(
     { ...use, placement: intro.heroPlacement, ...(credit ? { credit } : {}) },
     locale
   );
-  const header = hero && intro.header && intro.header !== 'standard' ? intro.header : 'standard';
+  const header =
+    intro.header === 'wide' ? 'wide' : hero ? (intro.header ?? 'standard') : 'standard';
   // An item target that is no longer published renders no button, as in the navigation (ADR 036).
   const target = header === 'split' ? intro.action?.target : undefined;
   const href = target?.kind === 'item' ? await source.itemPath(target.itemId, locale) : target?.url;
@@ -219,6 +233,7 @@ export async function resolveIntro(
     ...(intro.view
       ? {
           article: {
+            ...(intro.view.series ? { series: intro.view.series } : {}),
             portraits: intro.view.portraits,
             initial: intro.view.initial,
             readingTime: intro.view.minutes
@@ -247,6 +262,7 @@ export async function resolveIntro(
         }
       : {}),
     meta: intro.meta ?? null,
+    ...(intro.vacancy ? { vacancy: intro.vacancy } : {}),
     ...(intro.event ? { event: intro.event } : {}),
   };
 }
@@ -380,6 +396,7 @@ export async function resolveDocument(
      * its page links point at; page 1 without either.
      */
     page?: number;
+    vacancyFilters?: VacancyFilterSelection;
     path?: string;
     videoRoute?: string;
     /** The site's time zone for an overview's dates; UTC where a caller has none. */
@@ -469,7 +486,12 @@ export async function resolveDocument(
   const overviews = new Map<string, Overview>();
   for (const b of blocks) {
     if (b.type !== 'overview') continue;
-    const list = (await source.overview?.(b.props, locale, b.props.archive ? page : 1)) ?? {
+    const list = (await source.overview?.(
+      b.props,
+      locale,
+      b.props.archive ? page : 1,
+      options.vacancyFilters
+    )) ?? {
       entries: [],
       older: false,
     };
@@ -595,8 +617,15 @@ export async function resolveDocument(
       return href && label ? [{ label, href }] : [];
     });
 
-  const pageLink = (n: number) =>
-    options.path === undefined ? null : n === 1 ? options.path : `${options.path}?p=${n}`;
+  const selection = options.vacancyFilters
+    ? [...overviews.values()].find((list) => list.filters)?.filters?.selection
+    : undefined;
+  const pageLink = (n: number) => {
+    if (options.path === undefined) return null;
+    const paging = new URLSearchParams(n > 1 ? { p: String(n) } : {});
+    const query = selection ? overviewQuery(selection, paging) : paging;
+    return query.size ? `${options.path}?${query}` : options.path;
+  };
 
   const renderBlock = (b: Block, id: string): RenderBlock | null => {
     switch (b.type) {
@@ -606,6 +635,9 @@ export async function resolveDocument(
         return {
           id,
           type: 'overview',
+          ...(list.filters && options.path !== undefined && options.vacancyFilters
+            ? { filters: renderOverviewFilters(list.filters, options.path, locale, defaultLocale) }
+            : {}),
           layout: b.props.layout,
           width: b.props.width,
           entries: list.entries.map((e) => ({
@@ -615,15 +647,21 @@ export async function resolveDocument(
             summary: e.summary,
             ...overviewWhen(e, locale, timeZone),
             image:
-              b.props.layout === 'cards' && e.imageId
+              (b.props.layout === 'cards' || e.leadStory) && e.imageId
                 ? renderImage(
                     media.get(e.imageId) ?? null,
-                    { decorative: true, alt: null, placement: e.imagePlacement },
+                    {
+                      decorative: !e.leadStory?.alt,
+                      alt: e.leadStory?.alt ? { [locale]: e.leadStory.alt } : null,
+                      placement: e.imagePlacement,
+                    },
                     locale
                   )
                 : null,
+            ...(e.leadStory ? { leadStory: { section: e.leadStory.section } } : {}),
             pinned: e.pinned,
             restricted: e.restricted,
+            ...(e.vacancy ? { vacancy: vacancyCardText(e.vacancy, source.siteName, locale) } : {}),
             campaign: e.campaign ?? null,
             recording: cardRecording(e.recording, locale),
             revisionId: e.revisionId,
@@ -692,6 +730,7 @@ export async function resolveDocument(
           id,
           type: 'cta',
           variant: b.props.variant,
+          continueReading: b.props.continueReading ?? false,
           title: text(b.props.title) ?? '',
           body: text(b.props.body),
           actions: actions(b.props.actions),
@@ -815,6 +854,16 @@ export async function resolveDocument(
           origin: (options.videoRoute && video?.origin) || null,
         };
       }
+      case 'chart': {
+        // Checked again on read: a revision a newer build wrote may hold what this one cannot draw.
+        const spec = chartSpec(b.props, locale, id);
+        return {
+          id,
+          type: 'chart',
+          spec: checkChart(spec).length ? null : spec,
+          language: chartLanguage(locale),
+        };
+      }
       case 'social-conversation': {
         const posts = socialConversationLinks(b.props, locale);
         return posts.length ? { id, type: 'social-conversation', links: posts } : null;
@@ -892,57 +941,6 @@ export async function resolveDocument(
     links,
     copy: blockCopy(locale),
     ...(options.placeholder ? { placeholder: options.placeholder } : {}),
-  };
-}
-
-function toRenderForm(
-  found: {
-    form: FormDefinition;
-    startedToken: string;
-    proof: ProofChallenge;
-    version?: string;
-    membership?: Parameters<typeof membershipChoices>[0];
-  } | null,
-  locale: string,
-  fallback: string
-): RenderForm | null {
-  if (!found) return null;
-  const { form, startedToken, proof } = found;
-  // Form copy has its own locales and falls back to the tenant default, as the probe did; the
-  // page content around it needs no fallback, it is already one locale.
-  const text = (value: Partial<Record<string, string>>) => pick(value, locale, fallback) ?? '';
-  return {
-    formId: form.id,
-    version: found.version,
-    ...membershipChoices(found.membership, locale, fallback),
-    conditionalHelp: form.fields.some((f) => f.activeWhen || f.requiredWhen)
-      ? translate(locale, 'forms.conditional.help')
-      : undefined,
-    startedToken,
-    proof,
-    submitLabel: text(form.submitLabel),
-    thankYou: text(form.thankYou),
-    fields: form.fields.map((f) => ({
-      id: f.id ?? f.name,
-      pattern: fieldPattern(f.type),
-      baseRequired: f.required,
-      activeWhen: f.activeWhen,
-      requiredWhen: f.requiredWhen,
-      name: f.name,
-      type: f.type,
-      ...('layout' in f ? { layout: f.layout } : {}),
-      label: text(f.label),
-      required: f.required && !f.activeWhen,
-      conditional: !!(f.activeWhen || f.requiredWhen),
-      help: f.help ? text(f.help) : undefined,
-      ...('options' in f
-        ? { options: f.options.map((o) => ({ value: o.value, label: text(o.label) })) }
-        : {}),
-      ...('value' in f ? { value: f.value } : {}),
-      ...(f.type === 'number' || f.type === 'amount' ? { min: f.min, max: f.max } : {}),
-      ...('maxLength' in f ? { maxLength: f.maxLength } : {}),
-      ...amountChoices(f, locale),
-    })),
   };
 }
 

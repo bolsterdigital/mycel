@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "fixtureVersion": "43a-v13",
+  "fixtureVersion": "43a-v17",
   "tenant": "probe",
   "themeProfiles": {
     "default": {
@@ -61,6 +61,30 @@
         "quote": true
       }
     },
+    "wideArticle": {
+      "slug": "quality-wide-article",
+      "set": "demo",
+      "routeClass": "article",
+      "indexable": true,
+      "state": "published",
+      "locales": {
+        "nl": {
+          "path": "/probe/articles/quality-wide-article",
+          "title": "Te voet door de wijk"
+        },
+        "en": {
+          "path": "/probe/en/articles/quality-wide-article",
+          "title": "Walking the neighbourhood"
+        }
+      },
+      "expected": {
+        "status": 200,
+        "minWords": 2000,
+        "minImages": 5,
+        "font": "Inter",
+        "wideHeader": true
+      }
+    },
     "information": {
       "slug": "grid-information-v1",
       "routeClass": "page",
@@ -85,6 +109,22 @@
         "minImages": 1,
         "font": "Inter",
         "headings": [1]
+      }
+    },
+    "opening": {
+      "slug": "journalistic-opening",
+      "routeClass": "page",
+      "indexable": true,
+      "state": "published",
+      "locales": {
+        "nl": { "path": "/probe/journalistic-opening", "title": "Nieuws uit de stad" },
+        "en": { "path": "/probe/en/journalistic-opening", "title": "News from the city" }
+      },
+      "expected": {
+        "status": 200,
+        "minImages": 1,
+        "font": "Inter",
+        "headings": [1, 2]
       }
     },
     "demo-page": {
@@ -160,6 +200,29 @@
         "minImages": 2,
         "font": "Inter",
         "headings": [1, 2]
+      }
+    },
+    "section": {
+      "slug": "e2e-stad",
+      "routeClass": "section",
+      "independentImages": true,
+      "indexable": true,
+      "state": "populated",
+      "locales": {
+        "nl": {
+          "path": "/probe/sections/e2e-stad",
+          "title": "Stad"
+        },
+        "en": {
+          "path": "/probe/en/sections/e2e-stad",
+          "title": "City"
+        }
+      },
+      "expected": {
+        "status": 200,
+        "minImages": 2,
+        "font": "Inter",
+        "headings": [1, 2, 3]
       }
     },
     "search": {
@@ -267,6 +330,18 @@
       {
         "name": "form-editor",
         "path": "/admin/probe/forms/{form-id}",
+        "state": "editing",
+        "indexable": false
+      },
+      {
+        "name": "form-confirmations",
+        "path": "/admin/probe/forms/{form-id}/settings/confirmations",
+        "state": "editing",
+        "indexable": false
+      },
+      {
+        "name": "form-notifications",
+        "path": "/admin/probe/forms/{form-id}/settings/notifications",
         "state": "editing",
         "indexable": false
       },

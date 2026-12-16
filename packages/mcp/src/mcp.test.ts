@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { Invoker, buildRegistry, systemPrincipal, type ErrorReporter } from '@mycel/core';
+import {
+  BLOCK_DEFINITIONS,
+  Invoker,
+  buildRegistry,
+  systemPrincipal,
+  type ErrorReporter,
+} from '@mycel/core';
 import { MemoryUnitOfWork, probeForm, probePage, TENANT } from '@mycel/core/testing';
 import { createMcpServer } from './index.js';
 
@@ -66,6 +72,18 @@ describe('MCP front', () => {
     const got = await client.callTool({ name: 'content.item.get', arguments: { itemId: item.id } });
     expect(got.structuredContent).toMatchObject({
       effective: { nl: { summary: { text: 'Kort gezegd.', source: 'lead' } } },
+    });
+  });
+
+  it('returns a chart block with its table as data (MY-324)', async () => {
+    const client = await connect();
+    const input = probePage(FORM);
+    const chart = BLOCK_DEFINITIONS.chart.examples.find((e) => e.name === 'chart-bars')!;
+    input.document.blocks = [{ type: 'chart', version: 1, props: chart.props }];
+    const { item } = text(await client.callTool({ name: 'content.item.create', arguments: input }));
+    const got = await client.callTool({ name: 'content.item.get', arguments: { itemId: item.id } });
+    expect(got.structuredContent).toMatchObject({
+      revision: { document: { blocks: [{ type: 'chart', props: { table: chart.props.table } }] } },
     });
   });
 

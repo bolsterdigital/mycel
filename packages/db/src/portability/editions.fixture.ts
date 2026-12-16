@@ -1,7 +1,8 @@
 // Seed one sent newsletter edition (migration 0070), a welcome series with one person in it
-// (0082) and a launch step with a note (0085), so the export conformance carries
-// `mail_editions`, `mail_automations` and their steps and `launch_steps` through export and import
-// and the RLS conformance has a row to hide in each of those tables.
+// (0082), a launch step with a note (0085) and a followed section with one announcement (0097),
+// so the export conformance carries `mail_editions`, `mail_automations` and their steps,
+// `launch_steps`, `mail_follows` and `mail_follow_announcements` through export and import and
+// the RLS conformance has a row to hide in each of those tables.
 // Written through the repository, as `mailing.edition.send` writes it, against a real revision
 // (the row's foreign key). Rejected: sending through the use case, which needs a published
 // article and an e-mail renderer in suites that are about neither.
@@ -19,9 +20,10 @@ export async function seedEdition(invoker: Invoker, uow: UnitOfWork, admin: Prin
       blocks: [],
     },
   });
+  const editionId = uuidv7();
   await uow.run(admin, (ctx) =>
     ctx.mailEditions.insert({
-      id: uuidv7(),
+      id: editionId,
       itemId: item.id,
       list: 'newsletter',
       recipients: 1,
@@ -49,6 +51,27 @@ export async function seedEdition(invoker: Invoker, uow: UnitOfWork, admin: Prin
       updatedAt: new Date(),
     });
     await ctx.mailAutomations.start(automationId, uuidv7(), new Date());
+  });
+  const section = await invoker.run(useCases.createSection, admin, {
+    slug: 'volgen',
+    title: { nl: 'Volgen' },
+  });
+  const form = await invoker.run(useCases.createForm, admin, { kind: 'signup' });
+  await uow.run(admin, async (ctx) => {
+    await ctx.mailFollows.save({
+      sectionId: section.id,
+      formId: form.id,
+      enabled: true,
+      enabledSince: new Date(),
+      updatedAt: new Date(),
+    });
+    await ctx.mailFollows.announce({
+      itemId: item.id,
+      sectionId: section.id,
+      editionId,
+      skipped: null,
+      announcedAt: new Date(),
+    });
   });
   await invoker.run(useCases.updateLaunchStep, admin, {
     stepId: 'go-no-go',

@@ -10,6 +10,7 @@
 // in two languages has two audiences).
 
 import { createHash } from 'node:crypto';
+import { vacancyFacts } from '../../../public/vacancy.js';
 import { FEED_MAX, anonymousPrincipal, contentPath, useCases } from '@mycel/core';
 import { ui } from '../../../../i18n/index.js';
 import { md } from '../../../blocks/markdown.js';
@@ -38,7 +39,12 @@ export async function llmsResponse(site: Site): Promise<Response> {
         entries
           .map((e) => {
             const url = `${absolute(contentPath(e, locale, defaultLocale))}?format=md`;
-            return `- [${md(e.title)}](<${url}>)${e.summary ? `: ${md(e.summary)}` : ''}`;
+            const facts = e.vacancy
+              ? vacancyFacts(e.vacancy, site.tenant.name, locale)
+                  .facts.map((f) => '\n  - ' + md(f.term) + ': ' + md(f.value))
+                  .join('')
+              : '';
+            return `- [${md(e.title)}](<${url}>)${e.summary ? `: ${md(e.summary)}` : ''}${facts}`;
           })
           .join('\n')
       );

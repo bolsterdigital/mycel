@@ -17,7 +17,7 @@ export function matrix(event, manifest = corpus, partition = true) {
       for (const profile of ['mobile', 'desktop'])
         for (const cache of full && scope === 'default' ? ['fresh', 'warm', 'cold'] : ['fresh']) {
           const shard = { scope, locale, profile, cache };
-          if (!full || !partition) include.push(shard);
+          if (!partition) include.push(shard);
           else {
             const names =
               scope === 'admin'

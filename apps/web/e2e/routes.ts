@@ -62,7 +62,7 @@ export const ADMIN_ROUTES: GateRoute[] = [
   { path: '/admin/probe/media/video', within: 'main' },
   {
     path: `/admin/probe/media/video?recording=${EXAMPLE_IDS.video}&language=nl`,
-    within: '#transcript',
+    within: 'main',
   },
   // The seed holds one pattern, so a card with its rename fold and delete confirmation is measured.
   { path: '/admin/probe/patterns', within: 'main', folds: true },
@@ -98,6 +98,8 @@ export const PUBLIC_ROUTES: GateRoute[] = [
   { path: '/probe/artikel' },
   { path: '/probe/people/e2e-auteur' },
   { path: '/probe/en/people/e2e-auteur' },
+  { path: '/probe/sections/e2e-stad' },
+  { path: '/probe/en/sections/e2e-stad' },
 ];
 
 export const ADMIN_LOCALES = ['nl-NL', 'en-GB'] as const;

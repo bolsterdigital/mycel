@@ -5,8 +5,6 @@
 // another site's link and another giver's gift are core records (`money/self-service.test.ts`,
 // the subscription scenario of the adapter rules).
 
-import { readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { expectNoAxeViolations } from '../axe';
 import { pastMinimumFillTime } from '../form';
@@ -14,21 +12,8 @@ import { NARROW, layoutGate, setTextSize } from '../layout';
 import { forwarded } from '../login';
 import { isA11y } from '../project';
 import { give } from './donation';
+import { mailTo } from './mail';
 import { monthlyPage } from './recurring';
-
-/** The newest spooled mail to `to` whose subject matches (scripts/e2e/e2e.mjs sets the dir). */
-async function mailTo(to: string, subject: RegExp): Promise<{ text: string; subject: string }> {
-  const dir = process.env['MAIL_SPOOL_DIR'];
-  if (!dir) throw new Error('MAIL_SPOOL_DIR is not set; run through scripts/e2e/e2e.mjs');
-  const find = () =>
-    readdirSync(dir)
-      .map((f) => JSON.parse(readFileSync(join(dir, f), 'utf8')))
-      .filter((m) => m.to.email === to && subject.test(m.subject));
-  await expect
-    .poll(() => find().length, { timeout: 15_000, message: `mail ${subject} to ${to}` })
-    .toBeGreaterThan(0);
-  return find().at(-1)!;
-}
 
 const linkIn = (text: string): string => /https?:\/\/\S+\/my-giving\/\S+/.exec(text)![0];
 

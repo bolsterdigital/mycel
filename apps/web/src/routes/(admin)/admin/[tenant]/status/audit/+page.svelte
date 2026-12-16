@@ -15,7 +15,7 @@
   } from '#lib/admin/ui/index.js';
   import { formatWhen } from '#lib/admin/format.js';
   import { actorKindKey, actorLabel, operationKey, resultKey } from '#lib/admin/audit-words.js';
-  import { ui } from '../../../../../../i18n/index.js';
+  import { fill, ui } from '../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
@@ -161,7 +161,10 @@
           <td data-label={t('admin.audit.col.operation')}
             >{#if words}{t(words)}{:else}<code>{row.operation}</code>{/if}</td
           >
-          <td data-label={t('admin.audit.col.result')}>{t(resultKey(row.result))}</td>
+          <td data-label={t('admin.audit.col.result')}
+            >{t(resultKey(row.result))}{#if row.exportedRows !== undefined}
+              · {fill(t('admin.forms.exportRows'), { n: row.exportedRows })}{/if}</td
+          >
         </tr>
       {/each}
     {/snippet}

@@ -3,6 +3,7 @@
 // serialise per item, so "two saves on one base, exactly one wins" and "an old job cannot
 // publish after a reschedule" follow from the lock order, not from timing.
 
+import type { VacancyFilterSelection } from './vacancy/filters.js';
 import type { PersonGroup } from './people/model.js';
 import type { AccessTier } from './access/model.js';
 import type { SearchReader } from './published/search.js';
@@ -100,6 +101,7 @@ export interface PublishedEntry {
   publishedAt: Date;
   /** When the published revision was saved. */
   updatedAt: Date;
+  closesOn?: string | undefined;
   noindex: boolean;
   /** The published revision's canonical URL when it points elsewhere; null for its own address. */
   canonical: string | null;
@@ -135,7 +137,24 @@ export interface PublishedCardFilter {
    * ascending; past is before it, by start descending; item id ascending breaks a tie. Replaces
    * `order`.
    */
+  vacancies?:
+    | {
+        state: 'open' | 'closed';
+        today: string;
+        organisationId?: string;
+        selection?: VacancyFilterSelection;
+      }
+    | undefined;
+  /** Include the full number of matches with each row, before offset and limit. */
+  count?: boolean;
   events?: { when: 'upcoming' | 'past'; now: string } | undefined;
+  /**
+   * The rows on one side of a position in the `newest` order (first publication in this locale
+   * descending, item id ascending), nearest first: `older` continues that order after the
+   * position, `newer` walks it backwards from there, so the nearest newer row is the one the
+   * order lists just above. Replaces `order`; the item at the position itself never matches.
+   */
+  beside?: { firstPublishedAt: Date; itemId: string; side: 'older' | 'newer' } | undefined;
   /**
    * Also restricted items (ADR 016). Off by default: a row carries the whole published document,
    * so a caller that asks for these projects each one (`cardDocument`) before it shows anything.
@@ -152,6 +171,7 @@ export interface PublishedCardRow {
   /** When this locale was first published: an edit republished later does not move it. */
   firstPublishedAt: Date;
   document: ContentDocument;
+  total?: number;
 }
 
 /** Where a page of the published list starts: after this row of its order. */
@@ -295,6 +315,13 @@ export interface ContentRepository {
   trashed(offset: number, limit: number): Promise<{ rows: TrashedItem[]; total: number }>;
   /** How many items publish a revision, in any locale, that uses `ref` (ADR 004 rule 6). */
   liveReferences(ref: { type: ReferenceType; id: string }): Promise<number>;
+  /** A published address where an ordinary form is publicly visible in this locale. */
+  publicFormPlacement(
+    formId: string,
+    locale: string,
+    inPrefooter: boolean,
+    preferred?: { type: ContentType; slug: string }
+  ): Promise<{ type: ContentType; slug: string } | null>;
   /**
    * The document of each item's latest revision, by item id, for what a list says about a row. An
    * unknown id has no entry, and neither has a document that no longer validates: a list fails on

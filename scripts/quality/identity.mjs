@@ -46,6 +46,7 @@ export function validateIdentity(expected, facts) {
     if (facts.words < (expected.minWords ?? 1)) reasons.push('empty-content');
     if (typeof expected.form === 'boolean' && facts.form !== expected.form) reasons.push('form');
     if (typeof expected.hero === 'boolean' && facts.hero !== expected.hero) reasons.push('hero');
+    if (expected.wideHeader && !facts.wideHeader) reasons.push('wide-header');
     if (expected.minProseBlocks && !(facts.proseBlocks >= expected.minProseBlocks))
       reasons.push('prose-blocks');
     if (expected.closingProse && !facts.closingProse) reasons.push('closing-prose');

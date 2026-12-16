@@ -18,7 +18,7 @@
   import HeaderImageFields from '#lib/admin/header-fields/HeaderImageFields.svelte';
   import ImagePlacementFields from '#lib/admin/header-fields/ImagePlacementFields.svelte';
   import HeroConversion from '#lib/admin/hero-conversion/HeroConversion.svelte';
-  import EventFields from '#lib/admin/event-fields/EventFields.svelte';
+  import ProfileFields from '#lib/admin/vacancy-fields/ProfileFields.svelte';
   import HeaderFields from '#lib/admin/header-fields/HeaderFields.svelte';
   import PrefooterSwitch from '#lib/admin/prefooter-switch/PrefooterSwitch.svelte';
   import DossierFields from '#lib/admin/dossier-fields/DossierFields.svelte';
@@ -125,9 +125,7 @@
   const sections = $derived((form && 'sections' in form ? form.sections : null) ?? data.sections);
   const dossiers = $derived((form && 'dossiers' in form ? form.dossiers : null) ?? data.dossiers);
   const pending = $derived(form && 'pending' in form ? form.pending : data.pending);
-  const issues = $derived<{ name: string; list?: string; copy: string }[]>(
-    editorFieldIssues(form, data.blocks)
-  );
+  const issues = $derived(editorFieldIssues(form, data.blocks));
   const docLocales = $derived(list('locales'));
   /** The one locale the screen shows (#66 PR 4); its fields only, while the item has it. */
   const work = $derived(data.workLocale);
@@ -605,9 +603,7 @@
     {@render translateLinks('title', 'title', work, t('admin.content.field.title'))}
     {@render area(`lead.${work}`, t('admin.content.field.lead'), 1000)}
     {@render translateLinks('lead', 'lead', work, t('admin.content.field.lead'))}
-    {#if data.contentProfile === 'event'}
-      <EventFields locale={data.locale} {work} zone={data.siteTimeZone} {v} />
-    {/if}
+    <ProfileFields {data} {work} {v} />
     <HeaderImageFields
       {base}
       locale={data.locale}
@@ -1006,11 +1002,11 @@
       {#if issues.length}
         <p>{refusalCopy(t, form)}</p>
         <ul>
-          {#each issues as i (i.name + i.copy)}
+          {#each issues as i (i.name + i.copy + JSON.stringify(i.values ?? ''))}
             <li>
               {#if i.name}<a href="#{fieldId(i.name)}">{fieldLabel(i.list ?? i.name, !!i.list)}</a
                 >:{' '}
-              {/if}{t(i.copy as UiKey)}
+              {/if}{fill(t(i.copy as UiKey), i.values ?? {})}
             </li>
           {/each}
         </ul>

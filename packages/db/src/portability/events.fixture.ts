@@ -14,11 +14,12 @@ import { useCases, type Invoker, type Principal } from '@mycel/core';
 export async function checkProfilesCarried(tables: string) {
   const read = (table: string) => readFile(join(tables, `${table}.ndjson`), 'utf8');
   const items = await read('content_items');
-  for (const profile of ['event', 'zone', 'dossier'])
+  for (const profile of ['event', 'zone', 'dossier', 'vacancy'])
     expect(items).toContain(`"profile": "${profile}"`);
   const revisions = await read('content_revisions');
   expect(revisions).toContain('"startsAt": "2026-12-05T20:00"');
   expect(revisions).toContain('"prefooter": false');
+  expect(revisions).toContain('"closesOn": "2027-01-04"');
   expect(revisions).toContain('"dossiers": [');
   expect(revisions).toContain('"showDossier": false');
   expect(await read('site_navigation_revisions')).toContain('"prefooter": {');
@@ -46,6 +47,18 @@ export async function seedEvent(invoker: Invoker, admin: Principal) {
     itemId: item.id,
     revisionId: revision.id,
     locale: 'nl',
+  });
+  await invoker.run(useCases.createItem, admin, {
+    slug: 'vacancy',
+    document: {
+      type: 'page',
+      profile: 'vacancy',
+      title: { nl: 'Redacteur' },
+      defaultLocale: 'nl',
+      locales: ['nl'],
+      blocks: [],
+      vacancy: { closesOn: '2027-01-04' },
+    },
   });
   await seedDossier(invoker, admin);
 }

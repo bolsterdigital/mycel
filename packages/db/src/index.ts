@@ -13,6 +13,7 @@ import { mailchimpReceipts } from './connections/mailchimp-receipts.js';
 import { personGroupRepository } from './people/groups.js';
 import { campaignRepository } from './campaigns/repository.js';
 import { paymentRepository } from './money/repository.js';
+import { refundRepository } from './money/refunds.js';
 import { subscriptionRepository } from './money/subscriptions.js';
 import { bulkPlanRepository } from './content-bulk.js';
 import { presenceRepository } from './presence/content-presence.js';
@@ -90,6 +91,7 @@ import {
 import {
   mailAutomationsRepository,
   mailEditionsRepository,
+  mailFollowsRepository,
   mailSendsRepository,
 } from './mailing.js';
 import { rateLimiter } from './operations/rate-limit.js';
@@ -292,6 +294,7 @@ export function createUnitOfWork(db: Kysely<Database>, deps: UnitOfWorkDeps): Un
           content: contentRepository(trx, tenantId),
           campaigns: campaignRepository(trx, tenantId),
           payments: paymentRepository(trx, tenantId),
+          refunds: refundRepository(trx, tenantId),
           subscriptions: subscriptionRepository(trx, tenantId),
           paymentProvider: providerFor(trx, tenantId),
           bulkPlans: bulkPlanRepository(trx, tenantId),
@@ -336,6 +339,7 @@ export function createUnitOfWork(db: Kysely<Database>, deps: UnitOfWorkDeps): Un
           mailSends: mailSendsRepository(trx, tenantId),
           mailEditions: mailEditionsRepository(trx, tenantId),
           mailAutomations: mailAutomationsRepository(trx, tenantId),
+          mailFollows: mailFollowsRepository(trx, tenantId),
           operators: operatorRepository(trx),
           members: membershipRepository(trx, tenantId),
           attentionReads: attentionReadsRepository(trx),

@@ -15,6 +15,7 @@
      Plausible site counts its pageviews and signups, and which managed integrations it places
      (lib/admin/integrations/). -->
 <script lang="ts">
+  import FacetSettings from '#lib/admin/vacancy-fields/FacetSettings.svelte';
   import {
     AI_USES,
     BUTTON_SHAPES,
@@ -25,6 +26,7 @@
     CHROME_ROLES,
     DROP_CAPS,
     PAGE_TRANSITION_CHOICES,
+    type SiteGeneral,
     FONT_KEYS,
     FONTS,
     MAX_READER_ACTIVITY_DAYS,
@@ -53,6 +55,8 @@
     Table,
   } from '#lib/admin/ui/index.js';
   import ApiAccess from '#lib/admin/ApiAccess.svelte';
+  import ChartColours from '#lib/admin/chart-colours/ChartColours.svelte';
+  import { livePalette } from '#lib/admin/chart-colours/live-palette.js';
   import { SOCIAL_NAMES } from '#lib/components/social-icons.js';
   import IntegrationSettings from '#lib/admin/integrations/IntegrationSettings.svelte';
   import UsageList from '#lib/admin/UsageList.svelte';
@@ -237,6 +241,16 @@
         ]}
       />
     </SettingsSection>
+    <FacetSettings
+      facets={form && 'vacancyFacets' in form
+        ? (form.vacancyFacets as SiteGeneral['vacancyFacets'])
+        : data.general.value.vacancyFacets}
+      locale={data.locale}
+      locales={data.tenant.locales}
+      version={data.general.version}
+      action={action('vacancyFacets')}
+      saved={saved('vacancyFacets')}
+    />
     <SettingsSection
       id="site-ai"
       title={t('admin.site.ai.title')}
@@ -562,6 +576,9 @@
                     required
                     locale={data.locale}
                     value={value(`${mode}.${key}`, data.theme.value.palettes[mode][key])}
+                    onchange={(next) => {
+                      changed[`${mode}.${key}`] = next;
+                    }}
                   />
                 </td>
                 <td></td>
@@ -609,6 +626,17 @@
         </Table>
       {/each}
       <p class="ui-hint">{t('admin.site.cards.hint')}</p>
+      <!-- MY-324 PR C: the chart block's colours per mode, derived from the colours above or
+           chosen, checked live with the same core function as the save. -->
+      <ChartColours
+        locale={data.locale}
+        stored={data.theme.value.palettes}
+        palette={(mode) => livePalette(data.theme.value.palettes[mode], mode, colour)}
+        {value}
+        onpick={(name, next) => {
+          changed[name] = next;
+        }}
+      />
       <!-- MY-266: header and footer each stand in one of the role pairs above, never a colour of
            their own, so the contrast shown in the tables is theirs too. -->
       <Fieldset legend={t('admin.site.group.chrome')}>

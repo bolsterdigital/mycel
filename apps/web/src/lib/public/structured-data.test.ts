@@ -1,7 +1,14 @@
 // The data boundary is hostile text, not just a normal profile name.
 import { expect, it } from 'vitest';
 import type { PublishedItem } from '@mycel/core';
-import { articleData, eventData, jsonLd, personData, zonedIso } from './structured-data.js';
+import {
+  articleData,
+  eventData,
+  jsonLd,
+  personData,
+  videoData,
+  zonedIso,
+} from './structured-data.js';
 import { personPath } from './person-path.js';
 
 it('escapes closing script tags without changing the JSON value or publishing private fields', () => {
@@ -115,4 +122,81 @@ it('describes an event page as an Event with the site’s offset, and nothing el
     location: { '@type': 'Place' },
   });
   expect(eventData({ ...item, event: undefined } as PublishedItem, 'x', 'nl')).toBeNull();
+});
+
+it('describes the watch page’s recording as a VideoObject with key moments, and no other (MY-306)', () => {
+  const item = {
+    type: 'article',
+    title: 'Aflevering 3',
+    lead: 'Over de rivier.',
+    access: 'public',
+    publishedAt: '2026-12-01T10:00:00.000Z',
+    updatedAt: '2026-12-02T10:00:00.000Z',
+    watchPage: {
+      videoId: '00000000-0000-4000-8000-000000000010',
+      blockId: 'top',
+      uploadDate: '2026-12-01T10:00:00.000Z',
+    },
+  } as unknown as PublishedItem;
+  const recording = {
+    id: 'top',
+    type: 'video',
+    caption: null,
+    title: 'Otters</script>',
+    duration: 754,
+    poster: { src: '/_media/poster/w960.webp' },
+    maker: null,
+    licence: null,
+    watch: null,
+    transcript: [],
+    chapters: [
+      { start: 0, end: 190.5, title: 'Aan de oever' },
+      { start: 190.5, end: 754, title: 'In het water' },
+    ],
+    play: '/_video/nl/article/aflevering-3/top',
+    origin: 'https://cdn.example',
+  } as unknown as NonNullable<Parameters<typeof videoData>[1]>;
+  const url = 'https://example.org/articles/aflevering-3';
+  const absolute = (p: string) => `https://example.org${p}`;
+  const video = videoData(item, recording, url, 'nl', absolute)!;
+  expect(video).toEqual({
+    '@type': 'VideoObject',
+    name: 'Otters</script>',
+    description: 'Over de rivier.',
+    thumbnailUrl: 'https://example.org/_media/poster/w960.webp',
+    uploadDate: '2026-12-01T10:00:00.000Z',
+    duration: 'PT12M34S',
+    inLanguage: 'nl',
+    hasPart: [
+      { '@type': 'Clip', name: 'Aan de oever', startOffset: 0, endOffset: 191, url: `${url}?t=0` },
+      {
+        '@type': 'Clip',
+        name: 'In het water',
+        startOffset: 190,
+        endOffset: 754,
+        url: `${url}?t=190`,
+      },
+    ],
+  });
+  // No stable file address while search delivery is off (ADR 039 amendment, point 6).
+  expect(video).not.toHaveProperty('contentUrl');
+  expect(video).not.toHaveProperty('embedUrl');
+  // It hangs under the NewsArticle, and escapes like the rest.
+  const article = articleData(item, url, 'nl', 'nl', absolute, video)!;
+  expect(article.video).toBe(video);
+  expect(jsonLd(article)).not.toContain('<');
+  // Without chapters there are no clips.
+  expect(videoData(item, { ...recording, chapters: [] }, url, 'nl', absolute)).not.toHaveProperty(
+    'hasPart'
+  );
+  // Not the selected watch page (core leaves `watchPage` out, also for a restricted article), a
+  // recording that is not the one on top, or one a visitor cannot play: no VideoObject.
+  const { watchPage: _, ...placed } = item;
+  expect(videoData(placed as PublishedItem, recording, url, 'nl', absolute)).toBeNull();
+  expect(videoData(item, { ...recording, id: 'other' }, url, 'nl', absolute)).toBeNull();
+  expect(videoData(item, { ...recording, play: null }, url, 'nl', absolute)).toBeNull();
+  expect(videoData(item, undefined, url, 'nl', absolute)).toBeNull();
+  expect(articleData(placed as PublishedItem, url, 'nl', 'nl', absolute)).not.toHaveProperty(
+    'video'
+  );
 });

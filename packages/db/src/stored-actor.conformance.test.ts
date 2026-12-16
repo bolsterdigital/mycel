@@ -43,6 +43,7 @@ import {
 import { createDb, createUnitOfWork, uuidv7, uuidv7Ids } from './index.js';
 import { readTenant } from './portability/export.js';
 import { STORAGE } from './portability/storage.js';
+import { seedPayment } from './portability/payments.fixture.js';
 import { closeTenantWork, migrateSchema, requireDatabase, testTenant } from './testing.js';
 
 const { skip, operator: operatorUrl, app: appUrl } = requireDatabase('app');
@@ -164,6 +165,7 @@ describe.skipIf(skip)('stored actors over Postgres (ADR 035 rule 4)', () => {
         appliedThrough: { at, id: 'fixture' },
       })
     );
+    await seedPayment(operatorDb, editor, `supporter-${run}@example.org`);
     const feeds = await invoker.run(useCases.updateFormFeeds, editor, {
       baseVersion: 0,
       value: { feeds: [] },
@@ -270,6 +272,7 @@ describe.skipIf(skip)('stored actors over Postgres (ADR 035 rule 4)', () => {
       'content_bulk_effects',
       'media',
       'person_erasures',
+      'refund_attempts',
     ])
       expect(lines.get(table)?.length, table).toBeGreaterThan(0);
     expect(lines.get('tenant_memberships')?.join()).toContain(address);

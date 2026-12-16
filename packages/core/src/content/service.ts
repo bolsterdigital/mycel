@@ -9,6 +9,7 @@
 // because drafts must never reach a public visitor (the public projection is `public.ts`).
 
 import { z } from 'zod';
+import { publishFirstPublications } from './publication/first-published.js';
 import { requireActive } from '../entitlements/guards.js';
 import { type Issue, notFound, UseCaseError } from '../errors.js';
 import { Locale, localized } from '../i18n/locale.js';
@@ -202,9 +203,19 @@ export async function blockReferenceIssues(
   for (const id of refs.personGroups)
     if (!(await ctx.personGroups.get(id)))
       issues.push({ path, message: 'content.reference.person-group-unknown', params: { id } });
-  for (const id of refs.items)
-    if (!(await ctx.content.get(id)))
-      issues.push({ path, message: 'content.reference.item-unknown', params: { id } });
+  const openingPins = new Set(
+    allBlocks(blocks).flatMap((b) =>
+      b.type === 'overview' && b.props.layout === 'opening'
+        ? b.props.pinned.map(({ itemId }) => itemId)
+        : []
+    )
+  );
+  for (const id of refs.items) {
+    const item = await ctx.content.get(id);
+    if (!item) issues.push({ path, message: 'content.reference.item-unknown', params: { id } });
+    else if (openingPins.has(id) && item.type !== 'article')
+      issues.push({ path, message: 'content.overview.opening-article', params: { id } });
+  }
   // Another tenant's campaign is not found under RLS, like any unknown reference (ADR 033 rule
   // 10). An archived one may stay in a draft: it renders nothing and the editor says why.
   for (const id of refs.campaigns)
@@ -232,7 +243,6 @@ export async function blockReferenceIssues(
   }
   return issues;
 }
-
 /** A document slot's rule, next to the image rule: exists, not deleted, a document. */
 async function documentIssue(
   ctx: TransactionContext,
@@ -294,6 +304,21 @@ export async function referenceIssues(
   for (const { path, mediaId } of images) {
     const issue = await imageIssue(ctx, mediaId, path);
     if (issue) issues.push(issue);
+  }
+  if (doc.type === 'page' && (doc.vacancy?.sectors?.length || doc.vacancy?.region)) {
+    const { vacancyFacets } = (await ctx.siteSettings.general()).value;
+    if (doc.vacancy.sectors?.some((key) => !vacancyFacets?.sectors.some((row) => row.key === key)))
+      issues.push({ path: 'vacancy.sectors', message: 'content.vacancy.unknown-facet' });
+    if (
+      doc.vacancy.region &&
+      !vacancyFacets?.regions.some((row) => row.key === doc.vacancy?.region)
+    )
+      issues.push({ path: 'vacancy.region', message: 'content.vacancy.unknown-facet' });
+  }
+  if (doc.type === 'page' && doc.vacancy?.organisationId) {
+    const employer = await ctx.authors.get(doc.vacancy.organisationId);
+    if (employer?.kind !== 'organisation')
+      issues.push({ path: 'vacancy.organisationId', message: 'content.vacancy.organisation' });
   }
   if (doc.type === 'article') {
     for (const id of doc.authorIds)
@@ -767,6 +792,7 @@ export async function changePublication(
     publication: item.publication.map((s) => (s.locale === locale ? next : s)),
   };
   await ctx.content.save(saved);
+  await publishFirstPublications(ctx, item, saved);
   return toContentItem(saved);
 }
 
@@ -921,12 +947,14 @@ export async function publishScheduled(
     throw e;
   }
   await publishableRevision(ctx, job.itemId, run.revisionId, job.locale);
-  await ctx.content.save({
+  const published = {
     ...item,
     publication: item.publication.map((s) =>
       s.locale === job.locale ? publish(s, run.revisionId, ctx.clock.now()) : s
     ),
-  });
+  };
+  await ctx.content.save(published);
+  await publishFirstPublications(ctx, item, published);
   await planShareCard(ctx, job.itemId, job.locale, run.revisionId);
   return {};
 }

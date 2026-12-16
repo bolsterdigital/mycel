@@ -41,6 +41,7 @@ export interface ContentReadDeps {
   access(tenantId: string): Promise<TenantAccess>;
 }
 
+export const SECTION_READ_PATH = '/v1/sites/{tenant}/sections/{slug}';
 export const CONTENT_READ_PATH = '/v1/sites/{tenant}/content/{type}/{slug}';
 const PUBLIC_CACHE = 'public, max-age=60, stale-while-revalidate=600';
 const NO_STORE = 'no-store';
@@ -65,6 +66,7 @@ export function createContentReadApp({ invoker, tenants, access }: ContentReadDe
     let body: string;
     let key: string;
     let noindex = false;
+    let cache = PUBLIC_CACHE;
     try {
       const item = await invoker.run(useCases.getPublished, visitor, {
         type,
@@ -74,6 +76,7 @@ export function createContentReadApp({ invoker, tenants, access }: ContentReadDe
       body = JSON.stringify(item);
       key = `${item.revisionId}:${item.locale}${item.gate ? ':teaser' : ''}`;
       noindex = item.seo.noindex;
+      if (item.vacancy) cache = 'public, max-age=0, must-revalidate';
     } catch (e) {
       if (e instanceof UseCaseError && e.code === 'not_found') return missing();
       if (e instanceof UseCaseError)
@@ -82,10 +85,39 @@ export function createContentReadApp({ invoker, tenants, access }: ContentReadDe
     }
     return conditionalJson(c.req.header('if-none-match'), body, {
       etag: etag(body, key),
-      'cache-control': PUBLIC_CACHE,
+      'cache-control': cache,
       // The editor's `seo.noindex` holds for this representation as for the HTML.
       ...(noindex ? { 'x-robots-tag': 'noindex' } : {}),
     });
+  });
+
+  app.get('/:tenant/sections/:slug', async (c) => {
+    const { tenant: tenantSlug, slug } = c.req.param();
+    const tenant = await tenants.findBySlug(tenantSlug);
+    if (!tenant) return missing();
+    const locale = c.req.query('locale') ?? tenant.defaultLocale;
+    if (!tenant.locales.includes(locale)) return missing();
+    const visitor = anonymousPrincipal({ id: tenant.id, ...(await access(tenant.id)) }, [
+      'content:read',
+    ]);
+    const offset = Number(c.req.query('offset') ?? '0');
+    try {
+      const section = await invoker.run(useCases.getPublicSection, visitor, {
+        slug,
+        locale,
+        offset,
+      });
+      const body = JSON.stringify(section);
+      return conditionalJson(c.req.header('if-none-match'), body, {
+        etag: etag(body, `section:${locale}`),
+        'cache-control': PUBLIC_CACHE,
+      });
+    } catch (e) {
+      if (e instanceof UseCaseError && e.code === 'not_found') return missing();
+      if (e instanceof UseCaseError)
+        return problem(e.code, e.message, e.issues, { 'cache-control': NO_STORE });
+      throw e;
+    }
   });
 
   return app;

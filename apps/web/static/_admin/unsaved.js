@@ -7,11 +7,18 @@
 const changed = new Set();
 
 for (const form of document.querySelectorAll('form[data-unsaved]')) {
+  if (form.id === 'field-editor') {
+    form.addEventListener('formdata', ({ formData }) => {
+      const open = [...form.querySelectorAll('details[data-field-group][open]')];
+      formData.set('groups', open.map((item) => item.dataset.fieldGroup).join(',') || 'none');
+    });
+  }
   const note = form.querySelector('[data-unsaved-note]');
   const mark = () => {
     changed.add(form);
     if (note) note.hidden = false;
   };
+  if (form.dataset.dirty === 'true') mark();
   form.addEventListener('input', mark);
   form.addEventListener('change', mark);
   form.addEventListener('submit', () => changed.delete(form));

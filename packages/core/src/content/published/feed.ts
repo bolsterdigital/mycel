@@ -24,6 +24,8 @@ import { z } from 'zod';
 import { notFound } from '../../errors.js';
 import { Locale } from '../../i18n/locale.js';
 import { defineUseCase } from '../../registry.js';
+import { PublishedVacancy, publishedVacancy } from './vacancy.js';
+import { localDate } from '../../util/time-zone.js';
 import { ContentType, Slug, type ContentDocument } from '../model.js';
 import { cardDocument } from '../access/projection.js';
 import { effectiveOf } from '../header/effective.js';
@@ -47,6 +49,7 @@ export const FeedEntry = z.object({
   summary: z.string().nullable(),
   /** For members or a tier: its address serves the teaser; `llms.txt` leaves it out. */
   restricted: z.boolean(),
+  vacancy: PublishedVacancy.optional(),
 });
 export type FeedEntry = z.infer<typeof FeedEntry>;
 
@@ -106,25 +109,38 @@ export const getFeed = defineUseCase({
       // Room for the rows `indexable` drops, so a few noindex items on top do not shorten it.
       limit * 2
     );
+    const zone = (await ctx.siteSettings.general()).value.timeZone;
+    const today = localDate(ctx.clock.now(), zone);
     return {
       name,
-      entries: rows
-        .filter((r) => indexable(r.document))
-        .slice(0, limit)
-        .map((r) => {
-          const doc = cardDocument(r.document);
-          const effective = effectiveOf(doc, locale, site);
-          return {
-            id: r.itemId,
-            type: r.type,
-            slug: r.slug,
-            revisionId: r.revisionId,
-            date: r.firstPublishedAt.toISOString(),
-            title: effective.title.text,
-            summary: effective.summary.text,
-            restricted: doc.access.level !== 'public',
-          };
-        }),
+      entries: await Promise.all(
+        rows
+          .filter(
+            ({ document: doc }) =>
+              indexable(doc) &&
+              !(doc.type === 'page' && doc.vacancy?.closesOn && doc.vacancy.closesOn < today)
+          )
+          .slice(0, limit)
+          .map(async (r) => {
+            const doc = cardDocument(r.document);
+            const effective = effectiveOf(doc, locale, site);
+            const vacancy =
+              doc.type === 'page' && doc.access.level === 'public'
+                ? await publishedVacancy(ctx, doc, locale, zone, r.firstPublishedAt)
+                : null;
+            return {
+              ...(vacancy ? { vacancy } : {}),
+              id: r.itemId,
+              type: r.type,
+              slug: r.slug,
+              revisionId: r.revisionId,
+              date: r.firstPublishedAt.toISOString(),
+              title: effective.title.text,
+              summary: effective.summary.text,
+              restricted: doc.access.level !== 'public',
+            };
+          })
+      ),
     };
   },
 });

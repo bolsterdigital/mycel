@@ -35,6 +35,19 @@
 {/snippet}
 
 {#snippet event()}
+  {#if intro.vacancy}
+    <dl class="page-event">
+      {#each intro.vacancy.facts as fact (fact.term)}<div>
+          <dt>{fact.term}</dt>
+          <dd>{fact.value}</dd>
+        </div>{/each}
+    </dl>
+    {#if intro.vacancy.action}
+      <div class="vacancy-apply align-center">
+        <Actions actions={[intro.vacancy.action]} base={model.base} />
+      </div>
+    {/if}
+  {/if}
   {#if intro.event}
     <dl class="page-event">
       <div>
@@ -55,6 +68,10 @@
       {/if}
     </dl>
   {/if}
+{/snippet}
+
+{#snippet sectionName(name: string, href: string | undefined)}
+  {#if href}<a class="section-link" {href}>{name}</a>{:else}{name}{/if}
 {/snippet}
 
 {#snippet meta()}
@@ -78,7 +95,9 @@
       {/if}
       {#if intro.meta?.date}<time datetime={intro.meta.date.iso}>{intro.meta.date.label}</time>{/if}
       {#if intro.article.readingTime}<span>{intro.article.readingTime}</span>{/if}
-      {#if intro.meta?.section}<span>{intro.meta.section}</span>{/if}
+      {#if intro.header !== 'wide' && intro.meta?.section}<span
+          >{@render sectionName(intro.meta.section, intro.meta.sectionHref)}</span
+        >{/if}
     </div>
   {:else if intro.meta}
     <p class="page-meta">
@@ -88,8 +107,10 @@
           ? intro.meta.byline
           : ''}{#if intro.meta.bylineParts}{#each intro.meta.bylineParts as part, i (i)}{#if part.href}<a
                 href={part.href}>{part.text}</a
-              >{:else}{part.text}{/if}{/each}{/if}{/if}{#if intro.meta.section}{#if intro.meta.date || intro.meta.byline}{' · '}{/if}{intro
-          .meta.section}{/if}
+              >{:else}{part.text}{/if}{/each}{/if}{/if}{#if intro.meta.section}{#if intro.meta.date || intro.meta.byline}{' · '}{/if}{@render sectionName(
+          intro.meta.section,
+          intro.meta.sectionHref
+        )}{/if}
     </p>
   {/if}
 {/snippet}
@@ -99,6 +120,33 @@
   {@render lead()}
   <MediaStage recording={intro.recording} {model} />
   {@render meta()}
+{:else if intro.header === 'wide'}
+  <header class="wide-article-heading">
+    {#if intro.meta?.section}
+      <p class="wide-article-section">
+        {@render sectionName(intro.meta.section, intro.meta.sectionHref)}
+      </p>
+    {/if}
+    <h1>{model.title}</h1>
+    {#if intro.article?.series}<p class="wide-article-series">{intro.article.series}</p>{/if}
+    {@render lead()}
+  </header>
+  {#if intro.hero}
+    {@const portrait = intro.hero.height > intro.hero.width}
+    <figure class="block image layout-wide wide-article-image" class:portrait>
+      <Picture
+        image={intro.hero}
+        base={model.base}
+        sizes={portrait ? 'min(40dvh, 100vw)' : IMAGE_SIZES.wide}
+        eager
+      />
+      {#if intro.hero.caption || intro.hero.credit}
+        <figcaption>{@render caption()}</figcaption>
+      {/if}
+    </figure>
+  {/if}
+  {@render meta()}
+  {#if !intro.hero}<hr class="page-rule" />{/if}
 {:else if intro.header === 'cover' && intro.hero}
   <header class="page-cover">
     <Picture image={intro.hero} base={model.base} sizes="100vw" framed eager />
@@ -166,3 +214,9 @@
   {@render meta()}
   {#if !intro.hero}<hr class="page-rule" />{/if}
 {/if}
+
+<style>
+  .vacancy-apply {
+    margin-block-end: var(--space-3);
+  }
+</style>

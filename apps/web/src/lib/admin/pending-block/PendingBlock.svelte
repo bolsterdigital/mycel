@@ -4,7 +4,7 @@
      focus on the alt text and asks before leaving. Its own component since the edit screen shows
      it at three places. Rejected: the snippet in the screen, which held its file at its ceiling. -->
 <script lang="ts">
-  import { BLOCK_DEFINITIONS, type BlockType } from '@mycel/core';
+  import { type BlockType } from '@mycel/core';
   import BlockFields from '../block-fields/BlockFields.svelte';
   import { BLOCK_PRESENTATION } from '../block-presentation.js';
   import { Actions, Button } from '../ui/index.js';
@@ -69,7 +69,7 @@
     <input type="hidden" {name} {value} />
   {/each}
   <BlockFields
-    fields={BLOCK_DEFINITIONS[type].fields}
+    block={{ type, image: null }}
     imageDescription={type === 'image' ? { image: '', alt: null, locales } : undefined}
     values={{ ...pending.values, ...values }}
     {locales}

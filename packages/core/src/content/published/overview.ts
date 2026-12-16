@@ -47,10 +47,13 @@ import type { TransactionContext } from '../../ports.js';
 import { exampleId } from '../../util/ids.js';
 import { ContentType, Slug, canonicalTag } from '../model.js';
 import { PublishedEvent, projectEvent } from './event.js';
-import { wallClock } from '../../util/time-zone.js';
+import { VacancyFilterSelection, resolveVacancyFilters } from '../vacancy/filters.js';
+import { VacancyDetails, VacancyFacets } from '../vacancy/details.js';
+import { localDate, wallClock } from '../../util/time-zone.js';
 import { effectiveOf, type ChainSite } from '../header/effective.js';
 import { cardDocument } from '../access/projection.js';
 import { OverviewProps } from '../blocks/overview.js';
+import { publicSection } from '../public.js';
 import type { PublishedCardRow } from '../ports.js';
 import { CampaignStanding, campaignStandings } from '../../campaigns/card.js';
 import { CardRecording, NO_RECORDINGS, cardRecording, cardRecordings } from './recording.js';
@@ -81,6 +84,14 @@ export const OverviewEntry = z.object({
   imagePlacement: ImagePlacement.optional(),
   /** When and where in this locale, for an event page; null for anything else. */
   event: PublishedEvent.nullable(),
+  vacancy: VacancyDetails.pick({ hours: true, closesOn: true })
+    .extend({
+      employer: z.string().nullable(),
+      location: z.string().nullable(),
+    })
+    .optional(),
+  /** Only the first entry of the editorial opening uses the document header. */
+  leadStory: z.object({ section: z.string().nullable(), alt: z.string().nullable() }).optional(),
   pinned: z.boolean(),
   /** For members or a tier (ADR 016): the card says so, and its address serves the teaser. */
   restricted: z.boolean(),
@@ -95,6 +106,13 @@ export const Overview = z.object({
   entries: z.array(OverviewEntry),
   /** Another page follows; the block links to it only with `archive` on. */
   older: z.boolean(),
+  filters: z
+    .object({
+      facets: VacancyFacets,
+      selection: VacancyFilterSelection,
+      total: z.number().int().nonnegative(),
+    })
+    .optional(),
 });
 export type Overview = z.infer<typeof Overview>;
 
@@ -136,20 +154,46 @@ export async function overviewOf(
   ctx: TransactionContext,
   props: OverviewProps,
   locale: string,
-  page: number
+  page: number,
+  requested: VacancyFilterSelection = {}
 ): Promise<Overview> {
+  const opening = props.layout === 'opening';
+  if (opening && page !== 1) return { entries: [], older: false };
   const limit = Number(props.limit);
   const pinIds = props.pinned.map((p) => p.itemId);
   const site = (await ctx.siteSettings.images()).value;
-  const { timeZone } = (await ctx.siteSettings.general()).value;
+  const { timeZone, vacancyFacets } = (await ctx.siteSettings.general()).value;
   const entry = (row: PublishedCardRow, pinned: boolean, recordings?: CardRecordings) =>
     cardEntry(row, pinned, locale, site, timeZone, recordings);
 
+  const facets =
+    props.source === 'vacancy' && props.filters
+      ? (vacancyFacets ?? { sectors: [], regions: [] })
+      : undefined;
+  const selection = facets && resolveVacancyFilters(facets, requested);
+  const vacancies =
+    props.source === 'vacancy'
+      ? {
+          profile: 'vacancy' as const,
+          vacancies: {
+            state: props.vacancyState,
+            today: localDate(ctx.clock.now(), timeZone),
+            ...(selection ? { selection } : {}),
+          },
+        }
+      : undefined;
   // The pins as page 1 shows them, in the editor's order; their count decides where the list
   // starts on every page, so page 2 continues page 1 exactly.
   const pinRows = pinIds.length
     ? await ctx.content.publishedCards(
-        { locale, ids: pinIds, order: 'newest', restricted: true },
+        {
+          locale,
+          ids: pinIds,
+          ...(opening ? { type: 'article' as const } : {}),
+          order: 'newest',
+          restricted: !vacancies,
+          ...vacancies,
+        },
         0,
         pinIds.length
       )
@@ -168,33 +212,89 @@ export async function overviewOf(
     props.source === 'event'
       ? { when: props.when, now: wallClock(ctx.clock.now(), timeZone) }
       : undefined;
-  const rows = await ctx.content.publishedCards(
-    {
-      locale,
-      type: props.source === 'article' ? 'article' : 'page',
-      ...(events ? { events } : {}),
-      ...(props.source === 'dossier' ? { profile: 'dossier' as const } : {}),
-      ...(props.sectionId ? { sectionId: props.sectionId } : {}),
-      ...(props.dossierId ? { dossierId: props.dossierId } : {}),
-      ...(props.tags.length ? { tags: props.tags.map((t) => canonicalTag(t.tag)) } : {}),
-      exclude: pinIds,
-      order: props.order,
-      restricted: !events,
-    },
-    offset,
-    take + 1
-  );
+  const filter = {
+    locale,
+    type: props.source === 'article' ? ('article' as const) : ('page' as const),
+    ...(events ? { events } : {}),
+    ...(props.source === 'dossier' ? { profile: 'dossier' as const } : {}),
+    ...(props.sectionId ? { sectionId: props.sectionId } : {}),
+    ...(props.dossierId ? { dossierId: props.dossierId } : {}),
+    ...(props.tags.length ? { tags: props.tags.map((t) => canonicalTag(t.tag)) } : {}),
+    exclude: pinIds,
+    order: props.order,
+    restricted: !events && !vacancies,
+    ...vacancies,
+    ...(facets ? { count: true } : {}),
+  };
+  const rows = await ctx.content.publishedCards(filter, offset, take + 1);
   const listed = [...(page === 1 ? pins.slice(0, shownPins) : []), ...rows.slice(0, take)];
+  if (opening) {
+    const [lead, ...recent] = listed;
+    if (!lead) return { entries: [], older: false };
+    const doc = cardDocument(lead.document);
+    const [section, asset] = await Promise.all([
+      publicSection(ctx, doc, locale),
+      doc.heroImageId ? ctx.media.get(doc.heroImageId) : null,
+    ]);
+    const imageId =
+      asset?.access === 'public' && asset.state === 'ready' && !asset.deletedAt ? asset.id : null;
+    const placement = placementFor(doc.heroPlacement, imageId);
+    return {
+      entries: [
+        {
+          ...entry(lead, shownPins > 0),
+          title: doc.title[locale] ?? '',
+          summary: doc.lead?.[locale] ?? null,
+          imageId,
+          imagePlacement: placement,
+          leadStory: {
+            section: section?.name ?? null,
+            alt: imageId ? (doc.heroAlt?.[locale] ?? null) : null,
+          },
+        },
+        ...recent.map((row) => ({
+          ...entry(row, false),
+          summary: null,
+          imageId: null,
+          imagePlacement: undefined,
+        })),
+      ],
+      older: false,
+    };
+  }
   const recordings = await cardRecordings(
     ctx,
     listed.map((r) => r.document)
   );
+  const entries = listed.map((row, i) => entry(row, page === 1 && i < shownPins, recordings));
+  if (vacancies) {
+    const employers = new Map<string, string | null>();
+    for (const [i, row] of listed.entries()) {
+      if (row.document.type !== 'page') continue;
+      const { hours, closesOn, location, organisationId } = row.document.vacancy ?? {};
+      if (organisationId && !employers.has(organisationId)) {
+        const org = await ctx.authors.get(organisationId);
+        employers.set(organisationId, org?.kind === 'organisation' ? org.name : null);
+      }
+      entries[i]!.vacancy = {
+        hours,
+        closesOn,
+        location: location?.[locale] ?? null,
+        employer: employers.get(organisationId ?? '') ?? null,
+      };
+    }
+  }
+  const total =
+    facets &&
+    (rows[0]?.total ??
+      (offset > 0 ? (await ctx.content.publishedCards(filter, 0, 1))[0]?.total : undefined) ??
+      0);
   return {
-    entries: [
-      ...(page === 1 ? pins.slice(0, shownPins).map((r) => entry(r, true, recordings)) : []),
-      ...rows.slice(0, take).map((r) => entry(r, false, recordings)),
-    ],
+    entries,
     older: rows.length > take,
+    ...(facets && selection && total !== undefined
+      ? { filters: { facets, selection, total: total + shownPins } }
+      : {}),
   };
 }
 
@@ -244,11 +344,12 @@ export const getOverview = defineUseCase({
   kind: 'query',
   requires: 'content:read',
   description:
-    "Read what an overview block shows in one locale: for a fixed selection only its chosen items that are published, in their order; otherwise its pinned items, then the published articles, pages or dossier pages that match its filter (section, tags, dossier) (a restricted one as a teaser card marked `restricted`), or the public landing pages of one kind of campaign that is not archived, each with its phase and public count, newest or oldest first, or the upcoming (soonest first) or past (latest first) events on the site's clock now, as cards with featured title, summary, image and, for an event, when and where; page 2 and on continue the list without the pins.",
+    "Read what an overview block shows in one locale: an editorial opening shows its chosen article (or the newest available one) with the published header, followed by up to three recent articles; for a fixed selection only its chosen items that are published, in their order; otherwise its pinned items, then the published articles, pages or dossier pages that match its filter (section, tags, dossier) (a restricted one as a teaser card marked `restricted`), or the public landing pages of one kind of campaign that is not archived, each with its phase and public count, newest or oldest first, or open vacancies in first-publication order or closed vacancies by latest closing date, or the upcoming (soonest first) or past (latest first) events on the site's clock now, as cards with featured title, summary, image and, for an event, when and where; page 2 and on continue the list without the pins.",
   input: z
     .object({
       props: OverviewProps,
       locale: Locale,
+      filters: VacancyFilterSelection.optional(),
       page: z.number().int().min(1).max(OVERVIEW_MAX_PAGE).default(1),
     })
     .strict(),
@@ -262,7 +363,7 @@ export const getOverview = defineUseCase({
       note: 'The six newest articles of one section.',
     },
   ],
-  async handler(ctx, { props, locale, page }) {
-    return overviewOf(ctx, props, locale, page);
+  async handler(ctx, { props, locale, page, filters }) {
+    return overviewOf(ctx, props, locale, page, filters);
   },
 });

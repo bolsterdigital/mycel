@@ -48,7 +48,13 @@ export async function shownAnchors(
       throw e;
     });
   if (!item) return null;
-  const source = runtimeSource({ invoker, uow, reader, defaultLocale: tenant.defaultLocale });
+  const source = runtimeSource({
+    siteName: tenant.name,
+    invoker,
+    uow,
+    reader,
+    defaultLocale: tenant.defaultLocale,
+  });
   const model = await resolveDocument(source, item, {
     base: previewBase(tenant.slug),
     fallbackLocale: tenant.defaultLocale,

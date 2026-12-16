@@ -102,3 +102,37 @@ describe('refs.existing', () => {
     expect(typed.refs.existing('verhaal', 'page')).toBe(page.id);
   });
 });
+
+// MY-318: a definition names a signup form's list and follows a section with it; a second run
+// leaves the follow as it found it.
+describe('follows', () => {
+  it('gives a signup form its list, switches the follow on once, and keeps it on a rerun', async () => {
+    const { invoker, admin } = await tenant();
+    const definition: SiteDefinition = {
+      ...site('verhaal'),
+      sections: [{ key: 'revolte', slug: 'de-revolte', title: { nl: 'De Revolte' } }],
+      forms: [{ key: 'volg', kind: 'signup', name: { nl: 'Volg De Revolte' }, list: 'de-revolte' }],
+      follows: [{ section: 'revolte', form: 'volg' }],
+    };
+    const first = await seedSite(invoker, admin, definition, { load: noFiles });
+    expect(first.created['follow']).toEqual(['revolte']);
+    const form = await invoker.run(useCases.getFormForAuthoring, admin, {
+      id: first.refs.form('volg'),
+    });
+    expect(form.form.list).toBe('de-revolte');
+    const { follows } = await invoker.run(useCases.listFollows, admin, {});
+    expect(follows).toMatchObject([
+      { sectionId: first.refs.section('revolte'), formId: form.form.id, enabled: true },
+    ]);
+
+    await invoker.run(useCases.updateFollow, admin, {
+      sectionId: first.refs.section('revolte'),
+      formId: form.form.id,
+      enabled: false,
+    });
+    const second = await seedSite(invoker, admin, definition, { load: noFiles });
+    expect(second.created).toEqual({});
+    const after = await invoker.run(useCases.listFollows, admin, {});
+    expect(after.follows[0]?.enabled).toBe(false);
+  });
+});

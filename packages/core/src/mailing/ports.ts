@@ -202,11 +202,48 @@ export interface MailAutomationsRepository {
   reach(automationId: string): Promise<{ started: number; reached: number[] }>;
 }
 
+/**
+ * Following a section by mail (ADR 010 rule 10, MY-318): the signup form whose list hears of new
+ * articles in the section, and since when it is on. Null `enabledSince` when off.
+ */
+export interface MailFollow {
+  sectionId: string;
+  formId: string;
+  enabled: boolean;
+  enabledSince: Date | null;
+  updatedAt: Date;
+}
+
+/** Why an announcement sent nothing. */
+export type MailFollowSkip = 'monthly_limit' | 'no_recipients';
+
+/** One article announced to the followers of its section: once per article, ever. */
+export interface MailFollowAnnouncement {
+  itemId: string;
+  sectionId: string;
+  /** The edition that carried it; null when it was skipped. */
+  editionId: string | null;
+  skipped: MailFollowSkip | null;
+  announcedAt: Date;
+}
+
+export interface MailFollowsRepository {
+  list(): Promise<MailFollow[]>;
+  get(sectionId: string): Promise<MailFollow | null>;
+  /** Insert or replace the follow of this section. */
+  save(follow: MailFollow): Promise<void>;
+  /** Record the announcement of an article; false when it was announced before (once is once). */
+  announce(announcement: MailFollowAnnouncement): Promise<boolean>;
+  /** The latest announcement in a section, sent or skipped. */
+  latest(sectionId: string): Promise<MailFollowAnnouncement | null>;
+}
+
 declare module '../ports.js' {
   interface TransactionContext {
     mailSends: MailSendsRepository;
     mailEditions: MailEditionsRepository;
     mailAutomations: MailAutomationsRepository;
+    mailFollows: MailFollowsRepository;
     emailRenderer: EmailRenderer;
   }
 }

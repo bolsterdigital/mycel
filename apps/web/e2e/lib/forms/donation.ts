@@ -7,14 +7,16 @@
 // same in the no-js project: the hop is a meta refresh, not a script. The core record is
 // `packages/core/src/money/donation-form.test.ts`; the fixtures are made here.
 
-import { expect, type Page } from '@playwright/test';
-import { systemPrincipal, useCases } from '@mycel/core';
+import { expect, test, type Page } from '@playwright/test';
+import { localDate, systemPrincipal, useCases } from '@mycel/core';
 import { expectNoAxeViolations } from '../axe';
 import { pastMinimumFillTime } from '../form';
 import { tenantId, withInvoker } from '../invoker';
 import { NARROW, layoutGate, setTextSize } from '../layout';
-import { forwarded, login } from '../login';
+import { freshContext } from '../content-admin/fresh-context';
+import { ADMIN, forwarded, login } from '../login';
 import { isA11y } from '../project';
+import { donationReportLayout, downloadDonations } from './donation-reporting';
 
 /** A published page in Dutch with a fresh donation form on it; returns its slug. */
 async function donationPage(project: string): Promise<string> {
@@ -74,6 +76,89 @@ export async function payGift(page: Page, outcome: 'Betaald' | 'Mislukt') {
   await expect(page).toHaveURL(/\/donation\/[^/?]+\?back=/);
 }
 
+async function refundLayout(page: Page, locale: 'nl' | 'en') {
+  await page.setViewportSize(NARROW);
+  await expect(page.locator('html')).toHaveAttribute('lang', locale);
+  const trigger = page.getByRole('button', {
+    name: locale === 'nl' ? 'Betaal terug' : 'Refund',
+    exact: true,
+  });
+  for (const size of ['100%', '200%'] as const) {
+    await setTextSize(page, size);
+    await layoutGate(page, `payment detail ${locale} at 320px / ${size}`, 'main');
+  }
+  await expectNoAxeViolations(page, { label: `payment detail ${locale}` });
+  await trigger.press('Enter');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('button')).toHaveCount(2);
+  await layoutGate(page, `refund dialog ${locale} at 320px / 200%`, 'main');
+  await expectNoAxeViolations(page, { label: `refund dialog ${locale}` });
+  await page.keyboard.press('Tab');
+  const submit = dialog.getByRole('button', {
+    name: locale === 'nl' ? 'Betaal terug' : 'Confirm refund',
+  });
+  await expect(submit).toBeFocused();
+  await expect(submit).toBeInViewport({ ratio: 1 });
+  await dialog.screenshot({ path: test.info().outputPath(`refund-dialog-${locale}-320-200.png`) });
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+  await setTextSize(page, '16px');
+}
+
+async function exerciseRefund(page: Page, email: string, returnUrl: string) {
+  await page.goto('/admin/probe/donations');
+  await page
+    .getByRole('row')
+    .filter({ hasText: email })
+    .getByRole('link', { name: /€\s?25/ })
+    .click();
+  const detail = new URL(page.url()).pathname;
+  const paymentId = detail.split('/').at(-1)!;
+  await expect(page.getByRole('heading', { level: 1, name: /€\s?25/ })).toBeVisible();
+  if (isA11y()) {
+    await refundLayout(page, 'nl');
+    const english = await freshContext(page.context().browser()!, 'en-GB', NARROW);
+    try {
+      const en = await english.newPage();
+      await login(en, detail, ADMIN, { 'accept-language': 'en-GB' });
+      await refundLayout(en, 'en');
+    } finally {
+      await english.close();
+    }
+  }
+
+  await page.getByRole('button', { name: 'Betaal terug' }).press('Enter');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText(email);
+  await expect(dialog).toContainText(/€\s?25/);
+  await dialog.getByRole('button', { name: 'Betaal terug' }).press('Enter');
+  await expect(page.getByText('Terugbetaling aangevraagd')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Betaal terug' })).toHaveCount(0);
+  if (isA11y()) await expectNoAxeViolations(page, { label: 'refund requested' });
+
+  const tenant = await tenantId();
+  await expect
+    .poll(
+      () =>
+        withInvoker(
+          async (invoker) =>
+            (
+              await invoker.run(useCases.getDonation, systemPrincipal(tenant, 'e2e-refund'), {
+                paymentId,
+              })
+            ).refund?.status
+        ),
+      { timeout: 15_000 }
+    )
+    .toBe('sent');
+  // The fake checkout has no public callback. Revisiting its signed return checks the same fact.
+  await page.goto(returnUrl);
+  await page.goto(detail);
+  const ledger = page.getByRole('table', { name: 'Geschiedenis' });
+  await expect(ledger.getByRole('row').filter({ hasText: 'Terugbetaald' })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Betaal terug' })).toHaveCount(0);
+}
+
 export async function exerciseDonation(page: Page, project: string): Promise<void> {
   const slug = await donationPage(project);
   const stamp = `${project}-${Date.now()}`;
@@ -109,6 +194,7 @@ export async function exerciseDonation(page: Page, project: string): Promise<voi
   }
 
   await give(page, slug, paid, { preset: /25/ }, 'Betaald');
+  const returnUrl = page.url();
   await expect(page.getByRole('heading', { name: 'Dank je wel voor je gift' })).toBeVisible();
   await expect(page.getByText(/Bedrag: €\s?25$/)).toBeVisible();
   if (isA11y()) await expectNoAxeViolations(page, { label: 'donation thanks' });
@@ -134,11 +220,23 @@ export async function exerciseDonation(page: Page, project: string): Promise<voi
   await page.goto('/admin/probe/donations?status=failed');
   await expect(row(failed)).toBeVisible();
   await expect(row(paid)).toHaveCount(0);
-  if (isA11y()) {
-    await expectNoAxeViolations(page, { label: 'donations list' });
-    await page.setViewportSize(NARROW);
-    await layoutGate(page, 'donations list at 320px', 'main');
-  }
+  const month = localDate(new Date(), 'Europe/Amsterdam').slice(0, 7);
+  const start = new Date(`${month}-01T00:00:00Z`);
+  const end = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 0));
+  await page.getByLabel('Vanaf').fill(`${month}-01`);
+  await page.getByLabel('Tot en met').fill(end.toISOString().slice(0, 10));
+  await page.getByLabel('Soort', { exact: true }).selectOption('oneoff');
+  await page.getByRole('button', { name: 'Filteren' }).click();
+  await expect(page.getByLabel('Vanaf')).toHaveValue(`${month}-01`);
+  await expect(row(failed)).toBeVisible();
+  const visible = await page
+    .locator('#donations tbody th a')
+    .evaluateAll((links) => links.map((link) => link.getAttribute('href')?.split('/').at(-1)));
+  expect(visible.length).toBeGreaterThan(0);
+  const exported = await downloadDonations(page);
+  expect(exported.map((cells) => cells[6])).toEqual(visible);
+  expect(exported.every((cells) => cells[3] === 'failed' && cells[4] === 'oneoff')).toBe(true);
+  if (isA11y()) await donationReportLayout(page, 'payments');
   await page.goto('/admin/probe/donations');
   await row(paid).getByRole('link', { name: paid }).click();
   await expect(page.getByRole('heading', { name: paid })).toBeVisible();
@@ -163,4 +261,5 @@ export async function exerciseDonation(page: Page, project: string): Promise<voi
     await layoutGate(page, 'dashboard gifts at 320px / 200%', '.ui-widget:has(#dash-gifts)');
     await setTextSize(page, '16px');
   }
+  await exerciseRefund(page, paid, returnUrl);
 }

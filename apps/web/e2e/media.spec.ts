@@ -40,6 +40,7 @@ import { startPhotoStory } from './lib/content-admin/photo-story';
 import { openPublication } from './lib/publication';
 import { block, editorReady, reloadsEditor } from './lib/editor';
 import { exerciseMediaProfile } from './lib/published/media-profile';
+import { exerciseWatchPage } from './lib/integrations/watch-page';
 
 const SITE = 'http://probe.localhost:4173';
 
@@ -2165,3 +2166,6 @@ test.describe('an image that opens larger on the site', () => {
 
 test('a media article reads along with its recording, with or without a script', ({ page }) =>
   exerciseMediaProfile(page));
+
+test('an editor chooses the watch page of a recording per language', ({ page }) =>
+  exerciseWatchPage(page));

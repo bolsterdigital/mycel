@@ -109,7 +109,7 @@
   "apps/web/src/lib/server/site.test.ts": 1,
   "apps/web/src/lib/server/site.ts": 2,
   "apps/web/src/lib/theme/admin.css": 13,
-  "apps/web/src/lib/theme/base.css": 4,
+  "apps/web/src/lib/theme/base.css": 3,
   "apps/web/src/lib/theme/preview.css": 1,
   "apps/web/src/routes/(admin)/+error.svelte": 1,
   "apps/web/src/routes/(admin)/+layout.server.ts": 2,

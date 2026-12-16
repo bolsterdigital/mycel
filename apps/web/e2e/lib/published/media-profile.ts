@@ -107,6 +107,16 @@ export async function exerciseMediaProfile(page: Page) {
   const chapters = stage.getByRole('region', { name: 'Hoofdstukken' }).getByRole('listitem');
   await expect(chapters).toHaveCount(2);
   await expect(chapters.nth(1)).toHaveText(/0:03\s+In het water/);
+  // Under the programme's first episode: no older side, the next article and the archive (MY-306).
+  const episodes = page.getByRole('navigation', { name: 'Afleveringen' });
+  await expect(episodes.locator('.episode-nav-previous')).toHaveCount(0);
+  await expect(episodes.getByRole('link', { name: 'Na de rivier' })).toHaveAttribute(
+    'href',
+    `/probe/articles/${slug}-verder`
+  );
+  await expect(
+    episodes.getByRole('link', { name: 'Alle afleveringen van Programma' })
+  ).toHaveAttribute('href', `/probe/sections/${slug}`);
 
   // Its card under the next article of the programme: play mark, the word and the length.
   await page.goto(`/probe/articles/${slug}-verder`);
@@ -129,7 +139,9 @@ export async function exerciseMediaProfile(page: Page) {
     const result = page
       .locator('.search-results > li')
       .filter({ has: page.locator(`h2 a[href="${path(locale)}"]`) });
-    await expect(result.locator('.overview-kind')).toHaveText(section);
+    const archive = `/probe/${locale === 'en' ? 'en/' : ''}sections/${slug}`;
+    const programme = result.getByRole('link', { name: section, exact: true });
+    await expect(programme).toHaveAttribute('href', archive);
     await expect(result.locator('.overview-recording')).toHaveText('Video · 1 min');
     await expect(result.locator('.overview-excerpt')).toHaveCount(0);
     const moment = result.locator('.search-moments a');
@@ -152,7 +164,14 @@ export async function exerciseMediaProfile(page: Page) {
       await moment.click();
       await expect(page).toHaveURL(new RegExp(`${path(locale)}\\?t=2$`));
       await expect(stage.locator('input[name="t"]')).toHaveValue('2');
+      await page.goto(`/probe/${locale === 'en' ? 'en/' : ''}search?q=${word}`);
     }
+    await programme.click();
+    await expect(page).toHaveURL(new RegExp(`${archive}$`));
+    const episode = page
+      .locator('.archive-article')
+      .filter({ has: page.locator(`h3 a[href="${path(locale)}"]`) });
+    await expect(episode.locator('.overview-recording')).toHaveText('Video · 1 min');
   }
   await page.goto(path('nl'));
 
