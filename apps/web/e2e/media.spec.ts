@@ -41,6 +41,7 @@ import { openPublication } from './lib/publication';
 import { block, editorReady, reloadsEditor } from './lib/editor';
 import { exerciseMediaProfile } from './lib/published/media-profile';
 import { exerciseWatchPage } from './lib/integrations/watch-page';
+import { exerciseImageCreator } from './lib/integrations/image-creator';
 
 const SITE = 'http://probe.localhost:4173';
 
@@ -2169,3 +2170,6 @@ test('a media article reads along with its recording, with or without a script',
 
 test('an editor chooses the watch page of a recording per language', ({ page }) =>
   exerciseWatchPage(page));
+
+test('an image made in the image editor is stored in Media', ({ page }) =>
+  exerciseImageCreator(page));

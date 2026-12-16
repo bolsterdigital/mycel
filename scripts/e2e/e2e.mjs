@@ -871,6 +871,9 @@ const env = {
   SITE_URL_MODE: 'hostnames',
   MAILER: 'console',
   BUNNY_VIDEO_LIBRARIES: JSON.stringify([videoBinding]),
+  // No server answers here: lib/media/image-creator.ts plays the editor's window.
+  IMAGE_CREATOR_ORIGIN: 'https://image-creator.test',
+  IMAGE_CREATOR_PROJECTS: JSON.stringify({ [videoBinding.tenantId]: 'pilot-probe' }),
   SOCIAL_CONVERSATION_BLUESKY: '0',
   SOCIAL_CONVERSATION_MASTODON_ORIGINS: '',
   MAIL_SPOOL_DIR: spool,
