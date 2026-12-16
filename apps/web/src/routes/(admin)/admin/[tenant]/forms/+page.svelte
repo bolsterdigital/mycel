@@ -5,6 +5,7 @@
     Actions,
     Button,
     Field,
+    Icon,
     Notice,
     PageHeader,
     RowAction,
@@ -12,7 +13,7 @@
     Table,
   } from '#lib/admin/ui/index.js';
   import { formatWhen } from '#lib/admin/format.js';
-  import { ui, refusalCopy } from '../../../../../i18n/index.js';
+  import { fill, ui, refusalCopy } from '../../../../../i18n/index.js';
   import type { PageProps } from './$types';
   let { data, form }: PageProps = $props();
   const t = $derived(ui(data.locale));
@@ -24,9 +25,10 @@
     { key: 'name', label: t('admin.forms.definitionName') },
     { key: 'kind', label: t('admin.forms.kind') },
     ...(data.counts
-      ? [{ key: 'count', label: t('admin.forms.recentSubmissions'), numeric: true }]
+      ? [{ key: 'count', label: t('admin.forms.recentSubmissions'), numeric: true, class: 'wrap' }]
       : []),
     { key: 'updatedAt', label: t('admin.forms.updatedAt') },
+    { key: 'actions', label: t('admin.forms.rowActions') },
   ]);
 </script>
 
@@ -45,16 +47,10 @@
   <Table id="form-inventory" caption={t('admin.forms.title')} {columns} stack hideCaption>
     {#snippet rows()}
       {#each data.forms as f, index (f.id)}
+        {@const name = formDefinitionName(f, data.locale, data.tenant.defaultLocale)}
         <tr id="form-{f.id}">
           <th scope="row"
-            ><RowAction
-              href="/admin/{data.tenant.slug}/forms/{f.id}"
-              title={formDefinitionName(f, data.locale, data.tenant.defaultLocale)}
-            /><Button
-              variant="secondary"
-              href="/admin/{data.tenant.slug}/forms/{f.id}/settings/confirmations?from=list"
-              >{t('admin.forms.settings')}</Button
-            ></th
+            ><RowAction href="/admin/{data.tenant.slug}/forms/{f.id}" title={name} /></th
           >
           <td data-label={t('admin.forms.kind')}>{t(`admin.forms.option.${f.kind}`)}</td>
           {#if data.counts}<td class="numeric" data-label={t('admin.forms.recentSubmissions')}
@@ -69,6 +65,14 @@
               })}
               <time datetime={f.updatedAt} title={at.full}>{at.text}</time>
             {:else}{t('admin.forms.dateUnknown')}{/if}
+          </td>
+          <td>
+            <Button
+              variant="quiet"
+              href="/admin/{data.tenant.slug}/forms/{f.id}/settings/confirmations?from=list"
+              aria-label={fill(t('admin.forms.settingsFor'), { name })}
+              ><Icon name="settings" />{t('admin.forms.settings')}</Button
+            >
           </td>
         </tr>
       {/each}

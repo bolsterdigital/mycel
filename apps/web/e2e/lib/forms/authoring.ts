@@ -185,7 +185,7 @@ export async function authorForm(page: Page, locale: string) {
   await expect(page.locator('#form-notifications, #form-mail-preview')).toHaveCount(0);
   expect((await page.goto(formPath + '/submissions'))?.status()).toBe(403);
   await page.goto(`/admin/${slug}/forms`);
-  await expect(page.locator('#form-inventory th')).toHaveCount(4);
+  await expect(page.locator('#form-inventory thead th')).toHaveCount(4);
   await asOwner((db) => closeTenantWork(db, [tenant.id]));
   return formId;
 }
@@ -314,7 +314,19 @@ async function exerciseFieldRows(page: Page, locale: string) {
   const inventory = new URL(page.url());
   inventory.pathname = inventory.pathname.slice(0, inventory.pathname.lastIndexOf('/'));
   inventory.search = '';
+  await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(inventory.href);
+  const title = page.locator('#form-inventory tbody .row-action a').last();
+  const settings = page.locator('#form-inventory tbody a[href*="/settings/"]').last();
+  const titleBox = (await title.boundingBox())!;
+  const settingsBox = (await settings.boundingBox())!;
+  expect(settingsBox.x).toBeGreaterThan(titleBox.x);
+  expect(settingsBox.y).toBeLessThan(titleBox.y + titleBox.height);
+  expect(titleBox.y).toBeLessThan(settingsBox.y + settingsBox.height);
+  await page.locator('#form-inventory').screenshot({
+    path: test.info().outputPath(`inventory-settings-${locale}-desktop.png`),
+  });
+  await page.setViewportSize(NARROW);
   await setTextSize(page, '200%');
   await layoutGate(page, 'form inventory at 320px / 200%', 'main');
   await expectNoAxeViolations(page);
@@ -322,15 +334,18 @@ async function exerciseFieldRows(page: Page, locale: string) {
     path: test.info().outputPath('inventory-settings-320-200.png'),
     fullPage: true,
   });
-  await expect(page.locator('#form-inventory thead th')).toHaveCount(4);
+  await expect(page.locator('#form-inventory thead th')).toHaveCount(5);
   await expect(page.locator('#form-inventory td.numeric').last()).toHaveText('0');
-  const row = page.locator('#form-inventory tbody .row-action a').last();
-  await expect(row).toHaveCSS('text-decoration-line', 'none');
-  await expect(row.locator('.ui-icon')).toBeVisible();
-  await row.focus();
+  await expect(title).toHaveCSS('text-decoration-line', 'none');
+  await expect(title.locator('.ui-icon')).toBeVisible();
+  await title.focus();
   await page.keyboard.press('Tab');
-  const settings = page.locator('#form-inventory tbody a[href*="/settings/"]').last();
   await expect(settings).toBeFocused();
+  await expect(settings).toHaveCSS('text-decoration-line', 'none');
+  await expect(settings.locator('svg use')).toHaveAttribute('href', '#icon-settings');
+  await expect(settings).toHaveAccessibleName(
+    locale === 'nl' ? /^Instellingen voor .+/ : /^Settings for .+/
+  );
   await settings.press('Enter');
   await setTextSize(page, '200%');
   const returnToInventory = page.locator('main .ui-subnav button[value="inventory"]');

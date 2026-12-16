@@ -2,6 +2,10 @@
    ui.css within its size ceiling; a route-local override would miss other record lists. */
 @layer tokens, base, components;
 @layer components {
+  .ui-table thead th.wrap {
+    white-space: normal;
+  }
+
   /* A stacked record name must fit its cell without inventing hyphens. Keep scrolling tables'
      intrinsic column widths: shrinking their title links also squeezes the row actions. */
   @container (max-width: 36rem) {

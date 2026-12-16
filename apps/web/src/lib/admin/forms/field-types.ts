@@ -1,6 +1,7 @@
 // The chooser and native editor use one closed list of field types. A query string may select
 // only one of these, while saving still passes through the core definition schema.
 import type { FormField } from '@mycel/core';
+import type { IconName } from '../ui/icons.js';
 
 export const fieldTypes = [
   'text',
@@ -17,6 +18,22 @@ export const fieldTypes = [
   'amount',
   'hidden',
 ] as const satisfies readonly FormField['type'][];
+
+export const fieldIcons = {
+  text: 'type',
+  textarea: 'text',
+  email: 'mail',
+  phone: 'phone',
+  url: 'link',
+  number: 'hash',
+  date: 'calendar',
+  choice: 'square-chevron-down',
+  'multiple-choice': 'list-checks',
+  checkbox: 'square-check',
+  consent: 'shield',
+  amount: 'euro',
+  hidden: 'eye-off',
+} as const satisfies Record<(typeof fieldTypes)[number], IconName>;
 
 export interface OptionRow {
   origin: string;
