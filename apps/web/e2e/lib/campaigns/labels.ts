@@ -2,10 +2,11 @@
 // card variant and in the body of a campaign page too; only a campaign's own action area carries a
 // short label inside a text field, once the script measured that it fits. One site holds both: a
 // petition whose landing page also places an ordinary form with a long question, and a page with
-// that form, the petition's full card and its teaser. Measured per field at desktop, a phone,
-// 320 CSS px and 200% text, in nl and in the longer en: empty, focused, filled and filled in again
-// by the server after a refusal, label and typed text never share a pixel. Without JavaScript every
-// label stands above its field and the form posts.
+// that form, the petition's full card and its teaser. Measured per field at desktop, a tablet, a
+// phone, 320 CSS px and 200% text, in nl and in the longer en: empty, focused, filled, autofilled
+// and filled in again by the server after a refusal, label and typed text never share a pixel, and
+// the label's box stays on its field, also where the column is wider than the field. Without
+// JavaScript every label stands above its field and the form posts.
 // Rejected: a screenshot comparison, which says nothing about the state a visitor types in.
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
@@ -28,7 +29,7 @@ const QUESTION = {
 };
 const LONG_WORD = 'Luchtkwaliteitsverbeteringsmaatregelenpakketbeoordelingscommissie';
 
-const SHORT = ['email', 'city', 'note'];
+const SHORT = ['email', 'city', 'phone', 'note'];
 const LONG = ['why', 'term'];
 
 const both = (nl: string, en = nl) => ({ nl, en });
@@ -36,6 +37,7 @@ const fields = [
   { name: 'city', type: 'text' as const, label: both('Plaats', 'City'), required: true },
   { name: 'why', type: 'text' as const, label: QUESTION, required: false },
   { name: 'term', type: 'text' as const, label: both(LONG_WORD), required: false },
+  { name: 'phone', type: 'phone' as const, label: both('Telefoon', 'Phone'), required: false },
   {
     name: 'note',
     type: 'textarea' as const,
@@ -158,6 +160,8 @@ interface Placed {
   clear: boolean;
   /** The whole label lies within its field, sideways. */
   whole: boolean;
+  /** The label's own box, which is painted once it is small, stays on its control. */
+  within: boolean;
   lines: number;
 }
 
@@ -175,15 +179,26 @@ const placed = (form: Locator): Promise<Placed[]> =>
       const typed = box.top + parseFloat(style.borderTopWidth) + parseFloat(style.paddingTop);
       const bottom = Math.max(...text.map((r) => r.bottom));
       const column = field.getBoundingClientRect();
+      const strip = label.getBoundingClientRect();
+      const inside = bottom > box.top + 1;
       return {
         name: control.name,
-        inside: bottom > box.top + 1,
+        inside,
         clear: bottom <= typed + 1,
         whole: text.every((r) => r.left >= column.left - 1 && r.right <= column.right + 1),
+        within:
+          !inside ||
+          (strip.left >= box.left &&
+            strip.right <= box.right &&
+            strip.top >= box.top &&
+            strip.bottom <= box.bottom),
         lines: new Set(text.map((r) => Math.round(r.top))).size,
       };
     })
   );
+
+const PLACED = { clear: true, whole: true, within: true };
+const TYPED: Record<string, string> = { email: 'lezer@probe.test', phone: '06 12345678' };
 
 const names = (all: Placed[], inside: boolean) =>
   all
@@ -195,6 +210,26 @@ const settled = (page: Page) =>
   page.evaluate(
     () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
   );
+
+/** Each short field in turn in the state the browser's own autofill gives it, which no script can. */
+async function autofilled(page: Page, form: Locator, check: (name: string) => Promise<void>) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('DOM.enable');
+  await cdp.send('CSS.enable');
+  const { root } = await cdp.send('DOM.getDocument');
+  for (const name of SHORT) {
+    const { nodeId } = await cdp.send('DOM.querySelector', {
+      nodeId: root.nodeId,
+      selector: `.campaign-action form.signup [name="${name}"]`,
+    });
+    await cdp.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: ['autofill'] });
+    const forced = await form.locator(`[name="${name}"]`).evaluate((c) => c.matches(':autofill'));
+    expect(forced, `${name}: autofill is forced`).toBe(true);
+    await check(name);
+    await cdp.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: [] });
+  }
+  await cdp.detach();
+}
 
 /** An ordinary form: every label above its field and whole, whatever the width. */
 async function expectAbove(form: Locator, at: string) {
@@ -210,7 +245,7 @@ async function expectCompact(page: Page, form: Locator, at: string, exact: boole
   if (exact) expect(inside, `${at}: inside`).toEqual([...SHORT].sort());
   for (const name of LONG) expect(inside, `${at}: ${name} stays above`).not.toContain(name);
   for (const p of rest) {
-    expect(p.whole, `${at}: ${p.name} whole`).toBe(true);
+    expect(p, `${at}: ${p.name} at rest`).toMatchObject({ whole: true, within: true });
     if (p.inside) expect(p.lines, `${at}: ${p.name} on one line`).toBe(1);
     else expect(p.clear, `${at}: ${p.name} clear of its field`).toBe(true);
   }
@@ -218,19 +253,25 @@ async function expectCompact(page: Page, form: Locator, at: string, exact: boole
     const control = form.locator(`[name="${name}"]`);
     const state = async () => (await placed(form)).find((p) => p.name === name)!;
     await control.focus();
-    expect(await state(), `${at}: ${name} focused`).toMatchObject({ clear: true, whole: true });
-    await control.fill(name === 'email' ? 'lezer@probe.test' : 'Een antwoord dat blijft staan');
+    expect(await state(), `${at}: ${name} focused`).toMatchObject(PLACED);
+    await control.fill(TYPED[name] ?? 'Een antwoord dat blijft staan');
     await control.blur();
-    expect(await state(), `${at}: ${name} filled`).toMatchObject({ clear: true, whole: true });
+    expect(await state(), `${at}: ${name} filled`).toMatchObject(PLACED);
     expect((await state()).inside, `${at}: ${name} does not jump`).toBe(inside.includes(name));
     await control.fill('');
     await control.blur();
   }
+  await autofilled(page, form, async (name) => {
+    const state = (await placed(form)).find((p) => p.name === name)!;
+    expect(state, `${at}: ${name} autofilled`).toMatchObject(PLACED);
+  });
   await settled(page);
 }
 
 const SIZES = [
   ['desktop', 1366, '16px'],
+  // The action area under the text, as wide as the page: wider than its fields, which stop at 40ch.
+  ['tablet', 768, '16px'],
   ['phone', 390, '16px'],
   ['320px', 320, '16px'],
   ['320px-200', 320, '200%'],
@@ -297,6 +338,7 @@ export async function exerciseCompactLabels(page: Page, stamp: string) {
   await expect(action.locator('[name="city"]')).toHaveAttribute('required', '');
   await action.getByLabel('E-mailadres').fill('lezer@probe');
   await action.getByLabel('Plaats').fill('Rotterdam');
+  await action.getByLabel('Telefoon').fill(TYPED['phone']!);
   await action.getByLabel('Bericht').fill('Een bericht\nvan twee regels');
   for (const consent of await action.locator('input[type="checkbox"][required]').all())
     await consent.check();
@@ -309,7 +351,7 @@ export async function exerciseCompactLabels(page: Page, stamp: string) {
   await expect(action.getByLabel('Bericht')).toHaveAttribute('aria-describedby', /-help/);
   await expect(action.getByLabel('Plaats')).toHaveValue('Rotterdam');
   for (const p of await placed(action))
-    expect(p, `after a refusal: ${p.name}`).toMatchObject({ clear: true, whole: true });
+    expect(p, `after a refusal: ${p.name}`).toMatchObject(PLACED);
   if (isA11y()) {
     expect(names(await placed(action), true)).toEqual([...SHORT].sort());
     await expectNoAxeViolations(page, { label: 'compact labels after a refusal' });

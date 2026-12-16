@@ -77,7 +77,9 @@
    cell. The control keeps a line free at its top at all times, so label and value never meet: with
    focus, a value or autofill the label stands there, small; in an empty field it rests where the
    visitor types. It lets clicks through to the field under it. An error stays above the field, the
-   help goes below it. Rejected: animating the move (it says nothing the two positions do not). */
+   help goes below it, both over the whole column. The shared cell takes the control's own
+   `max-inline-size` (40ch, a phone number 18ch), so the label's painted strip ends where the field
+   does. Rejected: animating the move (it says nothing the two positions do not). */
 .field-label-measure {
   position: relative;
 }
@@ -88,11 +90,14 @@
   white-space: nowrap;
 }
 .field-label-inside {
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 40ch) minmax(0, 1fr);
   gap: 0;
 }
-.field-label-inside:has(> textarea) {
-  max-inline-size: 70ch;
+.field-label-inside:has(> input[type='tel']) {
+  grid-template-columns: minmax(0, 18ch) minmax(0, 1fr);
+}
+.field-label-inside > p {
+  grid-column: 1 / -1;
 }
 .field-label-inside > .error {
   grid-row: 1;
