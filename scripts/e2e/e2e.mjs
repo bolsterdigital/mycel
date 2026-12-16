@@ -39,6 +39,7 @@ import {
   seedSampleArticle,
   seedSectionArchive,
 } from './probe-fixtures.mjs';
+import { closeProbeWork } from './probe-teardown.mjs';
 
 const root = `${ROOT}/`;
 const qualityCorpus = JSON.parse(
@@ -966,18 +967,10 @@ const gate = quality
     });
 const status = gate.status ?? 1;
 stop();
-// The worker planned a `mail.reconcile` per confirmation it sent, RECONCILE_LAG_MS ahead, and is
-// gone before they fall due. Close probe's so they neither wait for the next run's worker nor
-// crowd recovery.test's claim (TODO #32); its other jobs, hostname checks, stay. A red run leaves
-// those jobs just the same, so this runs after one too (TODO #175), and a failure here never
-// turns the run's own red into another exit code.
+// A red run leaves probe's jobs and export archives just the same, so this runs after one too, and
+// a failure here never turns the run's own red into another exit code.
 try {
-  const { createDb, createTenantDirectory } = await import('@mycel/db');
-  const { closeTenantWork } = await import('@mycel/db/testing');
-  const operatorDb = createDb(process.env.DATABASE_URL);
-  const probe = await createTenantDirectory(operatorDb).findBySlug('probe');
-  if (probe) await closeTenantWork(operatorDb, [probe.id], { jobTypes: ['mail.reconcile'] });
-  await operatorDb.destroy();
+  await closeProbeWork(worker);
 } catch (error) {
   console.error(`e2e: could not close the work of tenant probe: ${error.message}`);
   process.exit(status || 1);
