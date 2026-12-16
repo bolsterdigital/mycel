@@ -14,9 +14,21 @@
 // run reuses), a shorter EXPORT_RETENTION_DAYS (the spec reads the 7 days on the page, and a day
 // is still a day of archives), and deleting under `exports/` directly (rows would offer dead
 // links).
+//
+// Both wait for the worker to be gone: on SIGTERM it finishes the job in hand, so an export it was
+// building became ready, with its file, just after a cleanup that did not wait.
 
-/** Reads DATABASE_URL and the API's own configuration; throws when the cleanup fails. */
-export async function closeProbeWork() {
+import { once } from 'node:events';
+
+const WORKER_EXIT_MS = 30_000;
+
+/**
+ * `worker` is the run's worker process, already told to stop. Reads DATABASE_URL and the API's own
+ * configuration; throws when the worker does not exit in time or the cleanup fails.
+ */
+export async function closeProbeWork(worker) {
+  if (worker.exitCode === null && worker.signalCode === null)
+    await once(worker, 'exit', { signal: AbortSignal.timeout(WORKER_EXIT_MS) });
   // Imported here, not above: e2e.mjs reports a missing build itself, before anything needs one.
   const { createDb, createTenantDirectory, expireExports } = await import('@mycel/db');
   const { closeTenantWork } = await import('@mycel/db/testing');

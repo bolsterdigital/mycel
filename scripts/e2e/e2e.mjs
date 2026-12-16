@@ -970,7 +970,7 @@ stop();
 // A red run leaves probe's jobs and export archives just the same, so this runs after one too, and
 // a failure here never turns the run's own red into another exit code.
 try {
-  await closeProbeWork();
+  await closeProbeWork(worker);
 } catch (error) {
   console.error(`e2e: could not close the work of tenant probe: ${error.message}`);
   process.exit(status || 1);
