@@ -4,9 +4,12 @@
      failed post, the honeypot out of sight (and out of reach of the password managers that fill
      a `website` field anyway: the four `data-*ignore` attributes), the signed `_started` token
      and the proof-of-work challenge for `static/_form/proof.js`, which adds nothing visible.
-     `card` is a wrapper class. No ARIA where native semantics suffice. In the admin preview (#11)
-     `preview` is the note to show, the fields sit in a disabled fieldset and the proof script is
-     not loaded: a preview never posts. -->
+     `card` is a wrapper class. Labels stand above their fields wherever a form is a block; only a
+     campaign's action area asks for `labels="compact"` (MY-341), where a short label of a text field
+     may stand inside it once `static/_form/compact-labels.js` has measured that it fits. Where a
+     form renders decides that, not `variant` and nothing stored. No ARIA where native semantics
+     suffice. In the admin preview (#11) `preview` is the note to show, the fields sit in a disabled
+     fieldset and the proof script is not loaded: a preview never posts. -->
 <script lang="ts">
   import type { FormState, RenderForm, RenderModel } from './model.js';
 
@@ -18,6 +21,7 @@
     state,
     preview = null,
     anchor,
+    labels = 'above',
   }: {
     form: RenderForm;
     variant: 'default' | 'card';
@@ -27,7 +31,17 @@
     preview?: string | null;
     /** The element id a link to this block lands on (`anchor.ts`). */
     anchor?: string;
+    /** Where the labels of text fields stand; `compact` is the campaign action area's alone. */
+    labels?: 'above' | 'compact';
   } = $props();
+
+  // A label inside a field suits a line of text someone types. A date shows its own pattern, a
+  // number field is too narrow, and choices and amounts keep their label or legend.
+  const COMPACT_TYPES: readonly string[] = ['text', 'email', 'phone', 'url', 'textarea'];
+  // Render-blocking, so labels do not move after the first paint; a fixed string because Svelte's
+  // types do not know `blocking` (the public layout's `TRANSITIONS_TAG`).
+  const COMPACT_LABELS_TAG =
+    '<script type="module" src="/_form/compact-labels.js" blocking="render"></' + 'script>';
 
   const mine = $derived(state?.formId === def.formId ? state : null);
   const hasProblem = $derived(!!mine && (mine.errors.length > 0 || !!mine.message));
@@ -39,6 +53,7 @@
 </script>
 
 <svelte:head>
+  {#if labels === 'compact'}{@html COMPACT_LABELS_TAG}{/if}
   <!-- Solves the proof-of-work challenge in `data-proof` into `_proof`; one module per page,
        however many forms. Without it the form still posts, on the stricter route. -->
   {#if !preview}<script type="module" src="/_form/proof.js"></script>
@@ -227,6 +242,9 @@
         class:field-compact={!!field.layout}
         class:field-half={field.layout === 'half'}
         data-form-field
+        data-compact-label={labels === 'compact' && COMPACT_TYPES.includes(field.type)
+          ? ''
+          : undefined}
       >
         <label for={id}>{field.label}</label>
         {#if field.help}<p id="{id}-help">{field.help}</p>{/if}

@@ -42,6 +42,7 @@ import { asOwner, tenantId, withInvoker } from './lib/invoker';
 import { campaignCardFixture } from './lib/blocks/campaigns';
 import { exerciseCardText, exerciseCompactCardColumns } from './lib/campaigns/card';
 import { exerciseCampaignActionColours } from './lib/campaigns/action-colours';
+import { exerciseCompactLabels } from './lib/campaigns/labels';
 import { exerciseCampaignLanding, headingOutlineProblems } from './lib/campaigns/landing';
 import { exerciseRestrictedArticle } from './lib/published/restricted';
 import { exerciseReadingSupport } from './lib/access/reading-support';
@@ -507,6 +508,14 @@ test('a campaign landing page: header image, intro, action and body in one outli
 
 test('campaign action colours paint both public representations', async ({ page }) => {
   await exerciseCampaignActionColours(page, `${test.info().project.name}-${Date.now()}`);
+});
+
+// MY-341: labels above the field in every form block; inside it only in a campaign's action area.
+test('labels stand inside a field only in a campaign action, and only where they fit', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await exerciseCompactLabels(page, `${test.info().project.name}-${Date.now()}`);
 });
 
 // ADR 038 rule 8: a campaign's thank-you view is its landing page's, in the campaign layout: the

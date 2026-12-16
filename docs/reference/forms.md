@@ -23,6 +23,8 @@ The optional `name` is localised editorial metadata (1 to 200 trimmed characters
 | `consentTextVersion` | which consent text the visitor saw; copied onto the submission and the events                                                |
 | `minFillSeconds`     | minimum seconds between rendering and submitting, 0 to 60, default 3                                                         |
 
+Where a label stands follows from where the form renders (MY-341), not from the definition or the block. A form block has every label above its field, in the card variant and in the body of a campaign page too. Only a campaign's action area (`CampaignAction.svelte`, ADR 038) passes `labels="compact"`: there `static/_form/compact-labels.js` puts the label of a text, e-mail, phone, URL or textarea field inside the field when it fits on one line at the current width and text size. A longer label stays above, and without JavaScript all of them do.
+
 Conditions use equals, not-equals and present atoms, optionally grouped by bounded AND/OR. Field conditions refer to earlier fields and cannot derive consent from hidden, inactive or invalid input. Native rendering keeps conditional fields reachable without JavaScript; conditional requiredness is enforced on the server. With JavaScript, progressive enhancement reveals active fields and updates requiredness using the same predicates; submission validation remains authoritative. Connector feeds use the versioned registry contract below (ADRs 023, 024).
 
 ## Ports
