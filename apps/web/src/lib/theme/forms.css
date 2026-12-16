@@ -21,6 +21,11 @@
 .field label {
   font-weight: 600;
 }
+/* A question wraps at word boundaries; a word longer than the column breaks instead of widening it. */
+.field > label {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
 .block.form {
   container-type: inline-size;
 }
@@ -66,6 +71,66 @@
     min-block-size: max(var(--tap), 3lh);
     max-block-size: max(16rem, 6lh);
   }
+}
+/* A label inside its field (MY-341), in a campaign's action area and only where
+   `static/_form/compact-labels.js` measured that it fits on one line. Label and control share a grid
+   cell. The control keeps a line free at its top at all times, so label and value never meet: with
+   focus, a value or autofill the label stands there, small; in an empty field it rests where the
+   visitor types. It lets clicks through to the field under it. An error stays above the field, the
+   help goes below it. Rejected: animating the move (it says nothing the two positions do not). */
+.field-label-measure {
+  position: relative;
+}
+.field-label-measure > label {
+  position: absolute;
+  inline-size: max-content;
+  font-size: 1em;
+  white-space: nowrap;
+}
+.field-label-inside {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+.field-label-inside:has(> textarea) {
+  max-inline-size: 70ch;
+}
+.field-label-inside > .error {
+  grid-row: 1;
+  margin-block-end: var(--space-1);
+}
+.field-label-inside > :is(label, input, textarea) {
+  grid-area: 2 / 1;
+}
+.field-label-inside > p:not(.error) {
+  grid-row: 3;
+  margin-block: var(--space-1) 0;
+}
+.signup .field-label-inside > :is(input:not([type='checkbox']), textarea) {
+  padding-block: 1.5rem 0.375rem;
+}
+/* The strip is opaque: a long text scrolls under it, not through it. It leaves the scrollbar free. */
+.field-label-inside > label {
+  z-index: 1;
+  align-self: start;
+  margin: 2px calc(0.75rem + 2px) 0 2px;
+  padding: 0.3125rem 0 0 0.75rem;
+  font-size: 0.75em;
+  line-height: 1.5;
+  white-space: nowrap;
+  color: var(--color-body-fg);
+  background: var(--color-body-bg);
+  border-start-start-radius: var(--radius);
+  pointer-events: none;
+}
+.field-label-inside:has(> :is(input, textarea):placeholder-shown:not(:focus, :autofill)) > label {
+  padding-block-start: 0.9375rem;
+  font-size: 1em;
+  background: none;
+}
+/* Autofill paints the field in the browser's own colours; its text colour goes with them. */
+.field-label-inside:has(> :is(input, textarea):autofill) > label {
+  color: FieldText;
+  background: none;
 }
 .signup .field input[type='tel'] {
   max-inline-size: 18ch;

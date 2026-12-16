@@ -14,7 +14,8 @@ export const onlyA11y = (reason = 'runs with JavaScript, in the a11y project'): 
   test.skip(!isA11y(), reason);
 
 // The scripts a public page may carry (ADR 009 rule 4: no client framework on a content page):
-// a form's proof-of-work module (brief form-intake § D2.3), the lightbox of an image that opens
+// a form's proof-of-work module (brief form-intake § D2.3), the labels inside the fields of a
+// campaign's form (MY-341), the lightbox of an image that opens
 // larger, the site navigation's enhancement (ADR 036 rule 12), the "read more" of a full
 // campaign card's long text (ADR 038 amendment), the floating pairs between pages (MY-269), a
 // managed video playing in the page after its press and a media article's read-along (MY-305),
@@ -30,6 +31,7 @@ export const TRANSITIONS_SCRIPT = '/_site/transitions.js';
 export const PUBLIC_SCRIPTS = [
   '/_form/proof.js',
   '/_form/conditions.js',
+  '/_form/compact-labels.js',
   '/_image/lightbox.js',
   NAVIGATION_SCRIPT,
   '/_site/campaign-body.js',

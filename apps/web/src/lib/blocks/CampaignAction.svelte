@@ -7,7 +7,8 @@
      post it would refuse. The count comes first, a band across the top of the area on the
      landing page (MY-276, Dreamkit's petition card), then the heading and the form; the section
      keeps its name from that heading. A compact form marks the area `campaign-action-sticky`, which
-     campaign.css keeps in view beside the text, bounded by the layout (MY-267 PR 5). -->
+     campaign.css keeps in view beside the text, bounded by the layout (MY-267 PR 5). Every form
+     here, and only here, asks for compact labels (MY-341). -->
 <script lang="ts">
   import CampaignCount from './CampaignCount.svelte';
   import { compactForm } from './campaign-render.js';
@@ -60,7 +61,15 @@
   {#if stand}<p class="campaign-stand">{stand}</p>{/if}
   {#if note}<p class="preview-note preview-note-warning">{note}</p>{/if}
   {#if campaign.form}
-    <Form form={campaign.form} variant="default" width="content" {model} {state} {preview} />
+    <Form
+      form={campaign.form}
+      variant="default"
+      width="content"
+      labels="compact"
+      {model}
+      {state}
+      {preview}
+    />
   {/if}
 {/snippet}
 
