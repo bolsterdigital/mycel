@@ -6,5 +6,7 @@ declare global {
   interface Window {
     /** CSP violations the writing surface reported, collected per page (#11-writer-csp). */
     writerCspViolations: string[];
+    /** Files the page appended to a FormData, in order (lib/media/browser-scale.ts). */
+    sentFiles: File[];
   }
 }

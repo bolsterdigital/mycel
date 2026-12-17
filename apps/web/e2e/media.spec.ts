@@ -42,6 +42,7 @@ import { block, editorReady, reloadsEditor } from './lib/editor';
 import { exerciseMediaProfile } from './lib/published/media-profile';
 import { exerciseWatchPage } from './lib/integrations/watch-page';
 import { exerciseImageCreator } from './lib/integrations/image-creator';
+import { exerciseBrowserScale } from './lib/media/browser-scale';
 
 const SITE = 'http://probe.localhost:4173';
 
@@ -196,11 +197,11 @@ test('an operator uploads, sees, edits, downloads and deletes an image', async (
   await login(page, '/admin/probe');
   await page.getByRole('link', { name: 'Media', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Media' })).toBeVisible();
-  // Only optional enhancements (thumbnails, selection count); everything works without them.
+  // Only optional enhancements (thumbnails, scaling, counts); everything works without them.
   expect(
     await page
       .locator(
-        'script:not([src="/_admin/file-preview.js"], [src="/_admin/drop-upload.js"], [src="/_admin/nav.js"], [src="/_admin/content-bulk.js"])'
+        'script:not([src="/_admin/file-preview.js"], [src="/_admin/shrink-input.js"], [src="/_admin/drop-upload.js"], [src="/_admin/nav.js"], [src="/_admin/content-bulk.js"])'
       )
       .count()
   ).toBe(0);
@@ -2173,3 +2174,8 @@ test('an editor chooses the watch page of a recording per language', ({ page }) 
 
 test('an image made in the image editor is stored in Media', ({ page }) =>
   exerciseImageCreator(page));
+
+test('a photo over the stored edge is scaled down in the browser', async ({ page }) => {
+  onlyA11y('scaling in the browser is an enhancement; without JavaScript the server scales');
+  await exerciseBrowserScale(page, leftovers.names);
+});

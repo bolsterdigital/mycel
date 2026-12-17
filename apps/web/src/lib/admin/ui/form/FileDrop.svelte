@@ -2,7 +2,10 @@
      dropped on a file input, so dragging works without JavaScript and the chosen name stays
      visible. Rejected: a hidden input under a styled box, which needs a script to show what was
      chosen and to accept a drop. With `preview` and JavaScript a chosen image also shows as a thumbnail
-     before upload (editor trial 2026-10-28, static/_admin/file-preview.js; the admin itself ships no client bundle). -->
+     before upload (editor trial 2026-10-28, static/_admin/file-preview.js; the admin itself ships no client bundle).
+     A field that takes photos scales one over the stored edge down before the post, or refuses
+     one the browser cannot scale (static/_admin/shrink-input.js); the server does it
+     without JavaScript. -->
 <script lang="ts">
   import AdminScript from '../../trusted/AdminScript.svelte';
   import { ui } from '../../../../i18n/index.js';
@@ -34,6 +37,8 @@
   } = $props();
 
   const t = $derived(ui(locale));
+  /** No `accept` takes anything, photos too; a font field never loads the script. */
+  const photos = $derived(!accept || /image\/(jpeg|png|webp|avif)/.test(accept));
 </script>
 
 <Field {id} {label} {locale} hint={hint ?? t('admin.ui.file.drop')} hintInline {error} {required}>
@@ -46,7 +51,9 @@
       {multiple}
       {...attributes}
       data-file-preview={preview ? t('admin.ui.file.chosen') : undefined}
+      data-shrink-images={photos ? '' : undefined}
     />
     {#if preview}<AdminScript src="/_admin/file-preview.js" />{/if}
+    {#if photos}<AdminScript src="/_admin/shrink-input.js" />{/if}
   {/snippet}
 </Field>

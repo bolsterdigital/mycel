@@ -27,7 +27,10 @@
      screens. The admin's scripts run once per document and the leave warning is `beforeunload`, so
      a router carrying a click off the editor left a screen that no longer noticed changes (#145).
      Rejected: re-initialising each script per mount, which would need every script to undo its
-     document listeners, for a transition this admin does not want. -->
+     document listeners, for a transition this admin does not want.
+     `data-image-limit` and `data-image-refusal` hold the photo limit for every upload script
+     (static/_admin/shrink-image.js): one place for the number and the words, whichever
+     screen uploads. -->
 <script lang="ts">
   import AdminScript from '#lib/admin/trusted/AdminScript.svelte';
   import { page } from '$app/state';
@@ -42,7 +45,8 @@
   import { navEntries } from '#lib/admin/nav.js';
   import { MANAGE_SOURCES } from '#lib/admin/attention/words.js';
   import '#lib/admin/attention/attention.css';
-  import { plural, ui } from '../../../../i18n/index.js';
+  import { MAX_STORED_EDGE } from '@mycel/core';
+  import { fill, plural, ui } from '../../../../i18n/index.js';
   import type { LayoutProps } from './$types';
 
   let { data, children }: LayoutProps = $props();
@@ -171,7 +175,12 @@
 
 <IconSprite />
 <a class="admin-skip" href="#admin-main">{t('admin.shell.skip')}</a>
-<div class="admin-shell" data-sveltekit-reload>
+<div
+  class="admin-shell"
+  data-sveltekit-reload
+  data-image-limit={MAX_STORED_EDGE}
+  data-image-refusal={fill(t('admin.media.error.browserScale'), { max: MAX_STORED_EDGE })}
+>
   <aside class="admin-sidebar" aria-label={t('admin.shell.navigation')}>
     <div class="admin-sidebar-top">
       <div class="admin-product-row">

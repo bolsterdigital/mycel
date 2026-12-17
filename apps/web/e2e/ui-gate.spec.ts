@@ -297,10 +297,10 @@ test.describe('admin-ui', () => {
     ).toEqual([]);
     if (!isA11y()) {
       // The catalogue holds what screens will hold: no script but KeyReveal's copy enhancement, the
-      // navigation's and a long Choices list's search.
+      // navigation's, a long Choices list's search and a photo field's scaling.
       await expect(
         page.locator(
-          'script:not([src="/_admin/copy.js"], [src="/_admin/nav.js"], [src="/_admin/choices.js"], [src="/_admin/drop-upload.js"])'
+          'script:not([src="/_admin/copy.js"], [src="/_admin/nav.js"], [src="/_admin/choices.js"], [src="/_admin/drop-upload.js"], [src="/_admin/shrink-input.js"])'
         )
       ).toHaveCount(0);
       return;
@@ -1295,7 +1295,7 @@ test.describe('admin-shell', () => {
           nodes.map((node) => ({ src: node.getAttribute('src'), type: node.getAttribute('type') }))
         );
       // The content editor's live preview, the media pickers' search and upload, a button's
-      // target search and the media upload's thumbnails are optional modules, inert in this
+      // target search and the media upload's thumbnails and scaling are optional modules, inert in this
       // project; the native flows (the media list, the target select) remain the no-JS
       // contract. Other shell routes still emit no script. The pickers load once per field, so
       // an editor with two buttons carries the target search twice.
@@ -1318,6 +1318,7 @@ test.describe('admin-shell', () => {
         /\/media$/.test(path)
           ? [
               { src: '/_admin/file-preview.js', type: 'module' },
+              { src: '/_admin/shrink-input.js', type: 'module' },
               { src: '/_admin/drop-upload.js', type: 'module' },
               { src: '/_admin/content-bulk.js', type: 'module' },
             ]

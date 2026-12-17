@@ -177,6 +177,8 @@ export const media: Partial<Record<UiKey, string>> = {
   'admin.media.error.unreadable':
     'Deze afbeelding is niet te lezen. Sla hem opnieuw op en probeer het nog eens.',
   'admin.media.error.pixels': 'De afbeelding heeft meer dan 50 megapixel. Maak hem eerst kleiner.',
+  'admin.media.error.browserScale':
+    'Groter dan {max} pixels en deze browser kan de foto niet verkleinen. Maak hem eerst kleiner, tot hooguit {max} pixels aan de langste kant, en probeer het opnieuw.',
   'admin.media.error.filename': 'Geef het bestand een kortere naam zonder bijzondere tekens.',
   'admin.media.error.invalid': 'Dit bestand kan niet worden geüpload.',
   'admin.media.error.fields':
