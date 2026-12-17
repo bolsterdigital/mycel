@@ -3,7 +3,11 @@
 // fetch has no upload progress. Resolves with `{ choice }` (the route's 201 JSON) or with
 // `{ error, reason }`: the refusal in the operator's words, or '' when there was no answer to
 // read, and which kind of no it was for a script that acts on it (image-creator.js). Never rejects.
+// A photo over the stored edge is scaled down first (`shrink-image.js`); one the browser
+// cannot scale is refused here as `too-large`, without a request.
 // Rejected: a copy per script, which had already drifted (one had a timeout, one did not).
+
+import { shrink } from './shrink-image.js';
 
 /**
  * `unknown` whenever the file may have been stored after all. An expired session is a redirect
@@ -16,7 +20,10 @@ function reasonOf(xhr, error) {
   return xhr.status >= 400 && xhr.status < 500 && error ? 'rejected' : 'unknown';
 }
 
-export function send(url, file, onProgress = () => {}) {
+export async function send(url, chosen, onProgress = () => {}) {
+  const ready = await shrink(chosen).catch(() => ({ file: chosen }));
+  if (!ready.file) return { error: ready.refused, reason: 'too-large' };
+  const file = ready.file;
   return new Promise((resolve) => {
     const xhr = new XMLHttpRequest();
     xhr.open('POST', url);

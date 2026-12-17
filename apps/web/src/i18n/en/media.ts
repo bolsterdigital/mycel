@@ -169,6 +169,8 @@ export const media = {
   'admin.media.error.mismatch': 'The file is not what its name or type says.',
   'admin.media.error.unreadable': 'This image cannot be read. Save it again and retry.',
   'admin.media.error.pixels': 'The image has more than 50 megapixels. Make it smaller first.',
+  'admin.media.error.browserScale':
+    'Larger than {max} pixels, and this browser cannot scale the photo down. Make it smaller first, to at most {max} pixels on its longest side, and try again.',
   'admin.media.error.filename': 'Give the file a shorter name without special characters.',
   'admin.media.error.invalid': 'This file cannot be uploaded.',
   'admin.media.error.fields':
