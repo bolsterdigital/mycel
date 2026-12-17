@@ -28,6 +28,11 @@
      a router carrying a click off the editor left a screen that no longer noticed changes (#145).
      Rejected: re-initialising each script per mount, which would need every script to undo its
      document listeners, for a transition this admin does not want.
+     Under `nieuwsbrief/` the same shell shows the newsletter's own menu instead of the site's
+     (ADR 042 rule 4): Editions, Lists, Subscribers and, last, a way back to the site
+     admin; the site's menu has a Newsletter entry beside the dashboard. One shell keeps session,
+     account, bell and locale switch the same in both. Rejected: a second layout for the
+     newsletter (two copies of the sidebar top that would drift apart).
      `data-image-limit` and `data-image-refusal` hold the photo limit for every upload script
      (static/_admin/shrink-image.js): one place for the number and the words, whichever
      screen uploads. -->
@@ -42,7 +47,7 @@
     OperatorAvatar,
     type IconName,
   } from '#lib/admin/ui/index.js';
-  import { navEntries } from '#lib/admin/nav.js';
+  import { inNewsletter, navEntries, newsletterEntries } from '#lib/admin/nav.js';
   import { MANAGE_SOURCES } from '#lib/admin/attention/words.js';
   import '#lib/admin/attention/attention.css';
   import { MAX_STORED_EDGE } from '@mycel/core';
@@ -85,6 +90,44 @@
     current: boolean;
     children?: readonly { label: string; href: string; current: boolean }[] | undefined;
   };
+  const newsletter = $derived(inNewsletter(base, path));
+  const home = $derived<Item[]>([
+    {
+      href: base,
+      label: t('admin.nav.dashboard'),
+      icon: 'layout-dashboard',
+      current: path === base,
+    },
+    ...(has('content:read')
+      ? [
+          {
+            href: `${base}/nieuwsbrief/edities`,
+            label: t('admin.newsletter.title'),
+            icon: 'mail' as const,
+            current: false,
+          },
+        ]
+      : []),
+  ]);
+  const newsletterGroups = $derived([
+    {
+      id: 'nav-newsletter',
+      label: t('admin.newsletter.title'),
+      items: newsletterEntries({ base, pathname: path, capabilities: data.capabilities, t }),
+    },
+    {
+      id: 'nav-site-admin',
+      label: undefined,
+      items: [
+        {
+          href: base,
+          label: t('admin.newsletter.nav.site'),
+          icon: 'arrow-left-right' as const,
+          current: false,
+        },
+      ],
+    },
+  ]);
   const groups = $derived.by(() => {
     const content: Item[] = has('content:read')
       ? (['page', 'article'] as const).map((type) => ({
@@ -245,20 +288,16 @@
     <details class="admin-menu">
       <summary><Icon name="menu" />{t('admin.shell.menu')}</summary>
       <nav aria-label={t('admin.shell.navigation')}>
-        <NavGroup
-          id="nav-home"
-          items={[
-            {
-              href: base,
-              label: t('admin.nav.dashboard'),
-              icon: 'layout-dashboard',
-              current: path === base,
-            },
-          ]}
-        />
-        {#each groups as group (group.id)}
-          <NavGroup id={group.id} label={group.label} items={group.items} />
-        {/each}
+        {#if newsletter}
+          {#each newsletterGroups as group (group.id)}
+            <NavGroup id={group.id} label={group.label} items={group.items} />
+          {/each}
+        {:else}
+          <NavGroup id="nav-home" items={home} />
+          {#each groups as group (group.id)}
+            <NavGroup id={group.id} label={group.label} items={group.items} />
+          {/each}
+        {/if}
       </nav>
     </details>
   </aside>

@@ -1,5 +1,9 @@
 // flow: consent
 import { exerciseFormConfirmation } from './lib/forms/confirmation';
+import {
+  exerciseNewsletterShell,
+  exerciseNewsletterWithoutSupporters,
+} from './lib/newsletter/shell';
 import { expect, test, type APIRequestContext, type Page, type Response } from '@playwright/test';
 import { createHash } from 'node:crypto';
 import { exerciseAnalyticsSettings } from './lib/analytics/settings';
@@ -1968,3 +1972,13 @@ for (const corrections of [0, 1, 2])
     );
     expect(submissions.total).toBe(1);
   });
+
+// The newsletter's own environment, where its lists and subscribers are read: its menu, a list to
+// its subscribers, a new edition, the way back, and what a member without `supporters:read` sees.
+test.describe('the newsletter environment', () => {
+  test.use({ viewport: NARROW, locale: 'nl-NL' });
+  test('has its own menu; a list leads to its subscribers; New edition makes a draft', ({ page }) =>
+    exerciseNewsletterShell(page));
+  test('shows a member without supporters:read Editions only', ({ page }) =>
+    exerciseNewsletterWithoutSupporters(page));
+});
