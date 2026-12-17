@@ -47,7 +47,7 @@ The contract the code is built against. How a decision gets here, and when one i
 | 040 | [Podcast audio and feeds follow episode publication](040-podcast-audio-and-feeds.md)                                                                            | accepted |
 | 041 | [A wide article header preserves the whole opening image](041-wide-article-header.md)                                                                           | accepted |
 | 042 | [A newsletter edition gathers pieces, has an entrance of its own and is measured per edition](042-newsletter-editions-entrance-and-measurement.md)              | accepted |
-| 043 | [An edition shows the site's own content, lives under the newsletter's address and can be scheduled](043-newsletter-site-content-web-version-and-scheduling.md) | proposed |
+| 043 | [An edition shows the site's own content, lives under the newsletter's address and can be scheduled](043-newsletter-site-content-web-version-and-scheduling.md) | accepted |
 
 ## Summary of the frozen decisions
 
@@ -70,7 +70,7 @@ One line per decision, for orientation before a change; the ADR itself wins wher
 - **Site navigation is one revisioned document per tenant of menus (two levels, closed targets `content | url | system`) and placements, published per locale with `content:publish`; a label is the node's own text, else the target's published featured title, else its title, in one locale; unavailable targets render nothing publicly; the ETag hashes the resolved navigation** (ADR 036).
 - **A campaign renders from one presentation model in two structures: the bound landing page (header image first, `h1`, action column beside the body, form from `campaigns.formId`) and the card (same grid, title at the block's depth, text blocks of the same landing revision in `<details>`); heading levels come from the render depth; thank-you state on the landing page** (ADR 038).
 - **A newsletter edition is an article with the profile `edition` whose pieces point to site items or external links; the newsletter is a second front with its own hostname on the same registry and data; an edition is measured as a whole (delivered, bounced, complained, unsubscribed, clicks per link), never per person, without a tracking pixel or a recipient in a link** (ADR 042).
-- **Proposed (ADR 043): an edition resolves the site's automatic lists when it is sent and its web version keeps those items; the web version lives at `<archive address>/<slug>` of its list, beside an archive page Mycel creates and the site owns; a scheduled edition sends its latest saved revision under the scheduler's `mailing:send`, checked at that moment; the preview line is `delivery.email.preheader`** (ADR 043).
+- **An edition resolves the site's automatic lists when it is sent and its web version keeps those items; the web version lives at `<archive address>/<slug>` of its list, beside an archive page Mycel creates and the site owns; a scheduled edition sends its latest saved revision under the scheduler's `mailing:send`, checked at that moment; the preview line is `delivery.email.preheader`** (ADR 043).
 - **Tenants resolve from the hostname; custom domains are tenant data with on-demand TLS; admin never runs on tenant domains** (ADR 014).
 - **One edition; features and limits are an `entitlements` document per tenant, enforced in core; prices never in this repo** (ADR 015).
 - **Readers are supporters with a magic-link session; content access is enforced server-side, teaser plus prompt for everyone else** (ADR 016).
