@@ -225,6 +225,12 @@ function renderHtml(email: EmailDocument): string {
         return `<blockquote style="margin:0;padding:0 0 0 16px;border-left:4px solid ${theme.accent.background};"><p style="margin:0;font-family:${head};font-size:21px;line-height:1.4;font-style:italic;">${esc(b.text)}</p>${b.cite ? `<p style="margin:8px 0 0;font-size:15px;">${esc(b.cite)}</p>` : ''}</blockquote>`;
       case 'link':
         return `<p style="margin:0;">${link(b.href, `${esc(b.text)} &rarr;`, 'font-weight:700;')}</p>`;
+      case 'story':
+        return [
+          b.image ? `<div style="margin:0 0 12px;">${image(b.image)}</div>` : '',
+          heading('h2', link(b.href, esc(b.title), 'color:inherit;'), 22, '0'),
+          b.text ? `<p style="margin:6px 0 0;">${esc(b.text)}</p>` : '',
+        ].join('');
       case 'chart':
         return [
           heading('h2', esc(b.title), 20, '0 0 12px'),
@@ -381,6 +387,8 @@ function renderText(email: EmailDocument): string {
         return [`"${b.text}"`, b.cite ?? ''].filter(Boolean).join('\n');
       case 'link':
         return `${b.text}: ${b.href}`;
+      case 'story':
+        return [b.title.toUpperCase(), b.text ?? '', b.href].filter(Boolean).join('\n');
       case 'chart':
         return [underline(b.title, '-'), table(b.table), b.note ?? '', b.source, action(b.link)]
           .filter(Boolean)

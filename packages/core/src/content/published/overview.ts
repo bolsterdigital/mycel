@@ -38,6 +38,9 @@
 // closed petition stays findable with its result and a hidden counter stays hidden. A restricted
 // landing page is left out, as its campaign card is (ADR 033 rule 5). Archived campaigns never
 // show: archiving is how a site takes one out of its public history.
+//
+// Editions (ADR 042 rule 1): every list here leaves a newsletter edition out (`publishedCards`)
+// unless it asks for the profile `edition`, which only the source `edition` does.
 
 import { z } from 'zod';
 import { ImagePlacement, placementFor } from '../../media/placement.js';
@@ -212,11 +215,13 @@ export async function overviewOf(
     props.source === 'event'
       ? { when: props.when, now: wallClock(ctx.clock.now(), timeZone) }
       : undefined;
+  const articles = props.source === 'article' || props.source === 'edition';
   const filter = {
     locale,
-    type: props.source === 'article' ? ('article' as const) : ('page' as const),
+    type: articles ? ('article' as const) : ('page' as const),
     ...(events ? { events } : {}),
     ...(props.source === 'dossier' ? { profile: 'dossier' as const } : {}),
+    ...(props.source === 'edition' ? { profile: 'edition' as const } : {}),
     ...(props.sectionId ? { sectionId: props.sectionId } : {}),
     ...(props.dossierId ? { dossierId: props.dossierId } : {}),
     ...(props.tags.length ? { tags: props.tags.map((t) => canonicalTag(t.tag)) } : {}),
@@ -344,7 +349,7 @@ export const getOverview = defineUseCase({
   kind: 'query',
   requires: 'content:read',
   description:
-    "Read what an overview block shows in one locale: an editorial opening shows its chosen article (or the newest available one) with the published header, followed by up to three recent articles; for a fixed selection only its chosen items that are published, in their order; otherwise its pinned items, then the published articles, pages or dossier pages that match its filter (section, tags, dossier) (a restricted one as a teaser card marked `restricted`), or the public landing pages of one kind of campaign that is not archived, each with its phase and public count, newest or oldest first, or open vacancies in first-publication order or closed vacancies by latest closing date, or the upcoming (soonest first) or past (latest first) events on the site's clock now, as cards with featured title, summary, image and, for an event, when and where; page 2 and on continue the list without the pins.",
+    "Read what an overview block shows in one locale: an editorial opening shows its chosen article (or the newest available one) with the published header, followed by up to three recent articles; for a fixed selection only its chosen items that are published, in their order; otherwise its pinned items, then the published articles, pages, dossier pages or newsletter editions (which no other source lists) that match its filter (section, tags, dossier) (a restricted one as a teaser card marked `restricted`), or the public landing pages of one kind of campaign that is not archived, each with its phase and public count, newest or oldest first, or open vacancies in first-publication order or closed vacancies by latest closing date, or the upcoming (soonest first) or past (latest first) events on the site's clock now, as cards with featured title, summary, image and, for an event, when and where; page 2 and on continue the list without the pins.",
   input: z
     .object({
       props: OverviewProps,

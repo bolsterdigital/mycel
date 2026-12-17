@@ -145,6 +145,18 @@ export function renderMarkdown(model: RenderModel, options: MarkdownOptions): st
 
   function blockMarkdown(b: RenderBlock): string | null {
     switch (b.type) {
+      case 'stories':
+        return b.entries.length
+          ? b.entries
+              .map((e) => {
+                const restricted = e.restricted ? ` (${md(model.copy.overview.restricted)})` : '';
+                return [
+                  `- ${link(e.title, e.href)}${restricted}`,
+                  ...(e.summary ? [`  ${md(e.summary)}`] : []),
+                ].join('\n');
+              })
+              .join('\n')
+          : null;
       case 'overview':
         return [
           b.entries

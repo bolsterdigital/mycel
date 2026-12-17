@@ -63,7 +63,7 @@ export const getFeed = defineUseCase({
   kind: 'query',
   requires: 'content:read',
   description:
-    'Read the newest published articles (or pages) of the site in one locale, optionally of one section or one author (by slug), with featured title and summary, for RSS, Atom and llms.txt. A restricted item is its teaser, marked `restricted`. Leaves out noindex items and items whose canonical is elsewhere.',
+    'Read the newest published articles (or pages) of the site in one locale, optionally of one section or one author (by slug), with featured title and summary, for RSS, Atom and llms.txt. A restricted item is its teaser, marked `restricted`. Leaves out noindex items, items whose canonical is elsewhere and newsletter editions.',
   input: z
     .object({
       locale: Locale,

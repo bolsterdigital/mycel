@@ -562,7 +562,6 @@
   "packages/core/src/tenants/service.test.ts": 1,
   "packages/core/src/tenants/service.ts": 3,
   "packages/core/src/tenants/url.ts": 1,
-  "packages/core/src/testing/demo-content.test.ts": 1,
   "packages/core/src/testing/export-lifecycle.ts": 1,
   "packages/core/src/testing/memory.ts": 2,
   "packages/core/src/testing/memory/erasures/repository.ts": 1,

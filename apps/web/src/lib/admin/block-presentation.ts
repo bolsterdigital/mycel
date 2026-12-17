@@ -31,6 +31,7 @@ export const BLOCK_ICONS: Readonly<Record<BlockType, IconName>> = {
   'signup-form': 'mail',
   'campaign-card': 'megaphone',
   overview: 'newspaper',
+  stories: 'newspaper',
   paywall: 'lock',
   hero: 'image',
   chart: 'chart-column',
@@ -107,6 +108,8 @@ export const BLOCK_PRESENTATION: { readonly [T in BlockType]: BlockPresentation 
   'campaign-card': { rest: 'text', display: ['variant', 'width'], source: [], stage: 'C3' },
   // The generated fields for now; pickers for pins and the section follow with the editor work.
   overview: { rest: 'text', display: ['layout', 'width'], source: [], stage: 'C3' },
+  // ADR 042: a newsletter's pieces, as the generated list until an edition screen of its own.
+  stories: { rest: 'text', display: ['width'], source: [], stage: 'C3' },
   paywall: { rest: 'text', display: [], source: [], stage: 'C4' },
   hero: { rest: 'text', display: ['variant', 'width', 'align'], source: [], stage: 'C4' },
   // MY-324: the title at rest; the source and note fold away like a video's credits.

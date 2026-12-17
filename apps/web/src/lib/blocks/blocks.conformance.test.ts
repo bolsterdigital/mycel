@@ -41,7 +41,7 @@ import {
 import { formValues } from '../editor/block-form.js';
 import Blocks from './Blocks.svelte';
 import BlockText from '../admin/ui/display/BlockText.svelte';
-import { overviewFixture } from './overview-fixture.js';
+import { overviewFixture, storiesFixture } from './overview-fixture.js';
 import { textRestOf } from '../server/content/content-blocks.js';
 import { headingTag } from './headings.js';
 import { renderMarkdown } from './markdown.js';
@@ -255,11 +255,10 @@ const fixtures: ResolveSource = {
       formId: EXAMPLE_IDS.form,
     };
   },
-  async formCampaign() {
-    return null;
-  },
-  // How a list renders, not which items it holds: `overview-fixture.ts`.
+  formCampaign: async () => null,
+  // How a list or a newsletter's pieces render, not which items they hold: `overview-fixture.ts`.
   overview: async (props, locale) => overviewFixture(props, locale),
+  stories: async (props, locale) => storiesFixture(props, locale),
 };
 
 function paragraph(text: string) {

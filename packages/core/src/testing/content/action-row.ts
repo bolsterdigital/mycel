@@ -53,8 +53,11 @@ export function pageWays(articleSlug: string): BlockIn {
   };
 }
 
-/** The fictional project's posts at the end of the demo article. */
-export function articleClosingActions(): BlockIn[] {
+/**
+ * The fictional project's posts at the end of the demo article, then where to read on: the demo
+ * page and a piece elsewhere, as a newsletter edition lists them (ADR 042).
+ */
+export function articleClosingActions(pageId: string): BlockIn[] {
   return [
     say({
       nl: 'We sturen alleen die ene mail per maand, en we delen je adres met niemand.',
@@ -73,6 +76,23 @@ export function articleClosingActions(): BlockIn[] {
     say({
       nl: 'Nieuwe reacties en vragen nemen we mee bij de volgende meting.',
       en: 'We will take new responses and questions into account in the next study.',
+    }),
+    block('stories', {
+      stories: [
+        { itemId: pageId },
+        {
+          title: { nl: 'Zout in brood, tien jaar later', en: 'Salt in bread, ten years on' },
+          text: {
+            nl: 'Hoe bakkers het zout in brood al eens halveerden.',
+            en: 'How bakers halved the salt in bread once before.',
+          },
+          url: 'https://example.org/zout-in-brood',
+        },
+      ],
+    }),
+    say({
+      nl: 'Wie de hele reeks wil volgen, krijgt elke maand één mail.',
+      en: 'Whoever wants to follow the whole series gets one e-mail a month.',
     }),
   ];
 }

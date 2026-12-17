@@ -44,6 +44,8 @@ import {
   type LandingCampaign,
   landingCampaignOf,
   type Overview,
+  type StoryCard,
+  storiesOf,
   type VacancyFilterSelection,
   formCampaignCard,
   type ProofChallenge,
@@ -109,6 +111,8 @@ export interface ResolveSource {
   formCampaign?(formId: string, locale: string): Promise<CampaignCard | null>;
   /** The campaign a page is the landing page of, or null (ADR 038 rule 2). */
   landingCampaign?(itemId: string): Promise<LandingCampaign | null>;
+  /** A `stories` block's cards in this locale (ADR 042); absent in fixtures without one. */
+  stories?(props: BlockProps<'stories'>, locale: string): Promise<StoryCard[]>;
   /** What an overview block lists on one page; absent in fixtures without one. */
   overview?(
     props: BlockProps<'overview'>,
@@ -170,6 +174,8 @@ export function runtimeSource(deps: {
     formCampaign: (formId, locale) =>
       uow.run(reader, (ctx) => formCampaignCard(ctx, formId, locale)),
     landingCampaign: (itemId) => uow.run(reader, (ctx) => landingCampaignOf(ctx, itemId)),
+    stories: (props, locale) =>
+      uow.run(reader, (ctx) => storiesOf(ctx, props, locale, defaultLocale)),
     overview: (props, locale, page, filters) =>
       invoker.run(useCases.getOverview, reader, { props, locale, page, filters }),
     itemPath: (itemId, locale) =>
@@ -480,6 +486,12 @@ export async function resolveDocument(
     grids.set(b.id, people);
     for (const person of people) if (person.imageId) mediaIds.add(person.imageId);
   }
+  // A newsletter's pieces: one query per block for the pieces of the site (`storiesOf`).
+  const stories = new Map<string, StoryCard[]>();
+  for (const b of blocks.filter((b) => b.type === 'stories')) {
+    stories.set(b.id, (await source.stories?.(b.props, locale)) ?? []);
+    for (const card of stories.get(b.id)!) if (card.imageId) mediaIds.add(card.imageId);
+  }
   // An overview reads its list once per block (one query for the list, one for the pins); only a
   // block with an archive follows `?p=`, so a second overview on the page stays on page 1.
   const page = options.page ?? 1;
@@ -670,6 +682,20 @@ export async function resolveDocument(
           newer: paged && page > 1 ? pageLink(page - 1) : null,
         };
       }
+      case 'stories':
+        return {
+          id,
+          type: 'stories',
+          width: b.props.width,
+          entries: (stories.get(id) ?? []).map(({ imageId, imageAlt, imagePlacement, ...card }) => {
+            const use = { decorative: !imageAlt, alt: imageAlt ? { [locale]: imageAlt } : null };
+            const asset = imageId ? (media.get(imageId) ?? null) : null;
+            return {
+              ...card,
+              image: renderImage(asset, { ...use, placement: imagePlacement }, locale),
+            };
+          }),
+        };
       case 'people-grid':
         return {
           id,

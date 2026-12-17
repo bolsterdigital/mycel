@@ -97,6 +97,7 @@ export const content: Partial<Record<UiKey, string>> = {
   'admin.content.list.count.vacancy.one': '{n} vacature',
   'admin.content.list.count.vacancy.other': '{n} vacatures',
   'admin.content.filter.dossier': 'Dossiers',
+  'admin.content.filter.edition': 'Nieuwsbriefedities',
   'admin.content.list.more': 'Meer filters',
   'admin.content.list.author.all': 'Alle auteurs',
   'admin.content.list.section.all': 'Alle rubrieken',
@@ -172,6 +173,9 @@ export const content: Partial<Record<UiKey, string>> = {
   'admin.content.empty.dossier': 'Nog geen dossiers.',
   'admin.content.empty.dossier.body':
     'Een dossier is een themapagina die verwante pagina’s en artikelen bundelt; elk daarvan toont een vak dat ernaar linkt.',
+  'admin.content.empty.edition': 'Nog geen edities.',
+  'admin.content.empty.edition.body':
+    'Een editie is een artikel dat je als nieuwsbrief verstuurt: een inleiding, tekst en stukken van de site of van elders.',
   'admin.content.empty.article.body': 'Schrijf het eerste artikel.',
   'admin.content.more': 'Volgende pagina',
   'admin.content.column.updated': 'Laatst opgeslagen',
@@ -203,6 +207,8 @@ export const content: Partial<Record<UiKey, string>> = {
   'admin.content.list.count.zone.other': '{n} zones',
   'admin.content.list.count.dossier.one': '{n} dossier',
   'admin.content.list.count.dossier.other': '{n} dossiers',
+  'admin.content.list.count.edition.one': '{n} editie',
+  'admin.content.list.count.edition.other': '{n} edities',
   'admin.content.list.count.article.one': '{n} artikel',
   'admin.content.list.count.article.other': '{n} artikelen',
   'admin.content.list.found.one': '{n} gevonden',
@@ -238,6 +244,7 @@ export const content: Partial<Record<UiKey, string>> = {
   'admin.content.new.event': 'Nieuw evenement',
   'admin.content.new.zone': 'Nieuwe zone',
   'admin.content.new.dossier': 'Nieuw dossier',
+  'admin.content.new.edition': 'Nieuwe editie',
   'admin.content.dossier.title': 'Dossiers',
   'admin.content.dossier.hint':
     'Hooguit drie. Onder dit stuk staat per dossier een vak dat ernaar linkt, met een paar andere stukken eruit.',
@@ -624,6 +631,7 @@ export const content: Partial<Record<UiKey, string>> = {
   'admin.content.issue.teaserLeadRequired':
     'alleen voor lezers met de intro als teaser: de intro ontbreekt',
   'admin.content.issue.eventStartRequired': 'het evenement heeft nog geen begintijd',
+  'admin.content.issue.editionDeliveryRequired': 'de editie heeft nog geen lijst en onderwerp',
   'admin.content.issue.referenceUnknown': 'verwijst naar iets dat niet (meer) bestaat',
   'admin.content.issue.authorOrganisation':
     'is een organisatie; alleen een persoon kan auteur zijn',

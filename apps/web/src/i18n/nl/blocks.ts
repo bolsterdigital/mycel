@@ -155,6 +155,13 @@ export const blocks: Partial<Record<UiKey, string>> = {
     'dit zou twee tekstblokken samenvoegen die niet dezelfde talen of bloknamen hebben, en dan raken vertalingen door elkaar; maak eerst de talen en namen van beide tekstblokken gelijk',
   'admin.block.issue.tooMany': 'een item heeft hoogstens 200 blokken',
   'admin.block.issue.tooFewCards': 'vul minstens twee kaarten in',
+  'admin.block.issue.storyInternalOnly':
+    'een stuk van de site heeft geen eigen titel, zin, adres of afbeelding: kies het stuk, of vul alleen die velden in',
+  'admin.block.issue.storyTitle': 'geef een stuk van elders een titel',
+  'admin.block.issue.storyUrl':
+    'geef een stuk van elders een adres dat begint met https:// of http://',
+  'admin.block.issue.tooFewStories': 'kies minstens één stuk',
+  'admin.block.issue.tooManyStories': 'een blok heeft hoogstens twaalf stukken',
   'admin.block.issue.tooManyCards': 'een rij heeft hoogstens vier kaarten',
   'admin.block.issue.tooFewImages': 'vul minstens twee afbeeldingen in',
   'admin.block.issue.tooFewEvents': 'vul minstens twee gebeurtenissen in',
@@ -191,6 +198,9 @@ export const blocks: Partial<Record<UiKey, string>> = {
   'admin.block.type.form': 'Formulier',
   'admin.block.type.campaign-card': 'Campagnekaart',
   'admin.block.type.overview': 'Overzicht',
+  'admin.block.type.stories': 'Stukken',
+  'admin.block.field.stories': 'Stuk',
+  'admin.block.option.edition': 'Nieuwsbriefedities',
   'admin.block.field.sectionId': 'Rubriek',
   'admin.block.section.all': 'Alle rubrieken',
   'admin.block.section.articles': 'Rubriek en tags filteren alleen artikelen.',

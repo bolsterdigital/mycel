@@ -7,7 +7,9 @@
 // overview, a people grid and a file list link to the item's web version (the "read in browser"
 // copy and its archive); a video links to the video itself. A chart keeps its title and the table
 // it is drawn from, in the notation of the table under the chart, with a link to the drawing on
-// the page: mail shows no SVG (Gmail, Outlook). A paywall adds nothing: restricted
+// the page: mail shows no SVG (Gmail, Outlook). The pieces of a `stories` block are stories,
+// each a linked title with its sentence and image, read as the site reads them
+// (`content/published/stories.ts`). A paywall adds nothing: restricted
 // items are not sent. References fail closed as on the site: a restricted,
 // deleted or unready image is left out, and a link to an item that is not published and public in
 // this locale stays text.
@@ -24,6 +26,7 @@ import { exampleId } from '../util/ids.js';
 import { cellText, chartLanguage, checkChart } from '@mycel/chart/check';
 import { allBlocks, type Block, type BlockProps, type BlockType } from '../content/blocks.js';
 import { chartSpec } from '../content/blocks/chart.js';
+import { storiesOf } from '../content/published/stories.js';
 import { statusOf } from '../content/lifecycle.js';
 import type { ContentDocument } from '../content/model.js';
 import { blockAnchor, contentPath } from '../content/public.js';
@@ -117,6 +120,11 @@ export type EmailBlock =
       /** The chart's block on the web page. */
       link: EmailAction;
     }
+  /**
+   * A piece of a newsletter (ADR 042 rule 2): its title links to it, here or elsewhere; the image,
+   * from the tenant's own library, is decorative beside that title.
+   */
+  | { type: 'story'; title: string; text: string | null; image: EmailImage | null; href: string }
   /** What mail cannot show: one sentence linking to where it can be seen. */
   | { type: 'link'; text: string; href: string };
 
@@ -508,6 +516,21 @@ export async function emailDocument(
             link: { label: copy('mail.email.chart.view'), href: `${webUrl}#${blockAnchor(b.id)}` },
           },
         ];
+      }
+      case 'stories': {
+        const list: EmailBlock[] = [];
+        for (const card of await storiesOf(ctx, b.props, locale, site.defaultLocale)) {
+          const img = card.imageId
+            ? await image({
+                mediaId: card.imageId,
+                decorative: !card.imageAlt,
+                alt: card.imageAlt ? { [locale]: card.imageAlt } : null,
+              })
+            : null;
+          const { title, summary: text } = card;
+          list.push({ type: 'story', title, text, image: img, href: abs(card.href) });
+        }
+        return list;
       }
       case 'overview':
       case 'people-grid':

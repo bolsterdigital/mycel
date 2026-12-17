@@ -21,6 +21,8 @@
 // for a page "All petitions" that fills itself: archived campaigns never, closed ones with their
 // result. Rejected: a campaign-card block per campaign (an editor adds one after every launch)
 // and an archive route per kind (an address the site did not choose, outside its navigation).
+// The source `edition` (ADR 042 rule 1) lists the site's newsletter editions, the articles that
+// every other source leaves out, for an archive page of the newsletter.
 import { z } from 'zod';
 import { CampaignKind } from '../../campaigns/model.js';
 import type { BlockDefinition, WIDTHS } from '../block-types.js';
@@ -34,6 +36,7 @@ export const OVERVIEW_SOURCES = [
   'dossier',
   'selection',
   'campaign',
+  'edition',
 ] as const;
 /** Which campaigns the source `campaign` lists. */
 export const OVERVIEW_CAMPAIGN_KINDS = CampaignKind.options;
@@ -230,6 +233,11 @@ export const overviewDefinition: BlockDefinition<typeof OverviewProps, 1> = {
         pinned: [{ itemId: EXAMPLE_IDS.item }],
         order: 'oldest',
       },
+    },
+    {
+      name: 'overview-editions',
+      note: 'The newsletter archive: the editions sent, newest first, as a list.',
+      props: { source: 'edition', layout: 'list', archive: true, limit: '12' },
     },
     {
       name: 'overview-selection',

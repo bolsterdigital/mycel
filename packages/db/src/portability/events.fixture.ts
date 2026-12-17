@@ -5,7 +5,8 @@
 // navigation fixture's zone put in: the profiles on the items, the event's details and
 // `prefooter: false` in the revisions, and the placement in the navigation revision. A dossier
 // (MY-260) and an article that names it travel the same way: the profile on the item, the
-// membership in the article's revision.
+// membership in the article's revision. So does a newsletter edition (ADR 042): the article's
+// profile on the item, its stories in the revision.
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect } from 'vitest';
@@ -14,7 +15,7 @@ import { useCases, type Invoker, type Principal } from '@mycel/core';
 export async function checkProfilesCarried(tables: string) {
   const read = (table: string) => readFile(join(tables, `${table}.ndjson`), 'utf8');
   const items = await read('content_items');
-  for (const profile of ['event', 'zone', 'dossier', 'vacancy'])
+  for (const profile of ['event', 'zone', 'dossier', 'vacancy', 'edition'])
     expect(items).toContain(`"profile": "${profile}"`);
   const revisions = await read('content_revisions');
   expect(revisions).toContain('"startsAt": "2026-12-05T20:00"');
@@ -22,6 +23,7 @@ export async function checkProfilesCarried(tables: string) {
   expect(revisions).toContain('"closesOn": "2027-01-04"');
   expect(revisions).toContain('"dossiers": [');
   expect(revisions).toContain('"showDossier": false');
+  expect(revisions).toContain('"type": "stories"');
   expect(await read('site_navigation_revisions')).toContain('"prefooter": {');
 }
 
@@ -77,6 +79,28 @@ async function seedDossier(invoker: Invoker, admin: Principal) {
       title: { nl: 'Huur' },
       dossiers: [{ itemId: dossier.id }],
       showDossier: false,
+    },
+  });
+  await invoker.run(useCases.createItem, admin, {
+    slug: 'editie-1',
+    document: {
+      ...page,
+      type: 'article',
+      profile: 'edition',
+      title: { nl: 'Editie 1' },
+      delivery: { email: { listId: 'nieuwsbrief', subject: { nl: 'Editie 1' } } },
+      blocks: [
+        {
+          type: 'stories',
+          version: 1,
+          props: {
+            stories: [
+              { itemId: dossier.id },
+              { title: { nl: 'Elders' }, url: 'https://example.org/elders' },
+            ],
+          },
+        },
+      ],
     },
   });
 }
