@@ -51,6 +51,12 @@ export const ADMIN_ROUTES: GateRoute[] = [
   // Welcome mails: the lists, and the form of a list without a series (MY-258 PR 2).
   { path: '/admin/probe/welcome-mails', within: 'main' },
   { path: '/admin/probe/welcome-mails/newsletter', within: 'main' },
+  // The newsletter's environment: Editions with its menu open, a view, Lists, and
+  // Subscribers with its filter on.
+  { path: '/admin/probe/nieuwsbrief/edities', menu: true },
+  { path: '/admin/probe/nieuwsbrief/edities?view=draft', within: 'main' },
+  { path: '/admin/probe/nieuwsbrief/lijsten', within: 'main' },
+  { path: '/admin/probe/nieuwsbrief/abonnees?list=newsletter&status=pending&q=a', within: 'main' },
   { path: '/admin/probe/connections', within: 'main', folds: true },
   { path: '/admin/probe/export', within: 'main', folds: true },
   { path: '/admin/probe/status', within: 'main', folds: true },

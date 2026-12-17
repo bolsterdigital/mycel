@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ui } from '../../i18n/index.js';
-import { MANAGE, navEntries, SETTINGS } from './nav.js';
+import { inNewsletter, MANAGE, navEntries, newsletterEntries, SETTINGS } from './nav.js';
 
 const t = ui('en');
 const base = '/admin/probe';
@@ -77,5 +77,34 @@ describe('admin navigation data (#114)', () => {
     const linked = at(`${base}/connections`, ['connections:read']);
     expect(linked.map((e) => e.id)).toEqual(['manage']);
     expect(labels(linked[0])).toEqual(['Connections']);
+  });
+});
+
+describe('the newsletter menu', () => {
+  const newsletter = (pathname: string, capabilities: string[] = ['tenant:admin']) =>
+    newsletterEntries({ base, pathname, capabilities, t });
+
+  it('lists Editions, Lists and Subscribers and marks the screen and what is below it', () => {
+    expect(newsletter(`${base}/nieuwsbrief/lijsten`)).toEqual([
+      { href: `${base}/nieuwsbrief/edities`, label: 'Editions', icon: 'newspaper', current: false },
+      { href: `${base}/nieuwsbrief/lijsten`, label: 'Lists', icon: 'list', current: true },
+      { href: `${base}/nieuwsbrief/abonnees`, label: 'Subscribers', icon: 'users', current: false },
+    ]);
+    const below = newsletter(`${base}/nieuwsbrief/edities/0198c0de-0000-7000-8000-000000000001`);
+    expect(below.filter((e) => e.current).map((e) => e.label)).toEqual(['Editions']);
+  });
+
+  it('leaves out Lists and Subscribers for a member without supporters:read', () => {
+    expect(newsletter(`${base}/nieuwsbrief/edities`, ['content:read']).map((e) => e.label)).toEqual(
+      ['Editions']
+    );
+    expect(newsletter(`${base}/nieuwsbrief/edities`, ['media:read'])).toEqual([]);
+  });
+
+  it('knows which routes are the newsletter, and that a lookalike is not', () => {
+    expect(inNewsletter(base, `${base}/nieuwsbrief`)).toBe(true);
+    expect(inNewsletter(base, `${base}/nieuwsbrief/abonnees`)).toBe(true);
+    expect(inNewsletter(base, `${base}/nieuwsbrieven`)).toBe(false);
+    expect(inNewsletter(base, `${base}/content`)).toBe(false);
   });
 });

@@ -255,3 +255,65 @@ export function navEntries(input: {
     ];
   });
 }
+
+/**
+ * The newsletter's own menu (ADR 042 rule 4): its screens below `/admin/<tenant>/`, in
+ * the order of the newsletter's work. The shell shows this menu instead of the site's on every
+ * route under `nieuwsbrief/`, on the same session and capabilities. Insights and Settings join
+ * when they have something to show; the menu never offers an empty screen.
+ * Rejected: a third group in the site's menu (the newsletter would stay a corner of the site
+ * admin, which is what ADR 042 rule 4 moves it out of) and "Campaigns" for the editions (in Mycel
+ * a campaign is a petition or an action, which you put in an edition).
+ */
+export const NEWSLETTER_PATH = 'nieuwsbrief';
+
+export const NEWSLETTER: readonly (NavScreen & { icon: IconName })[] = [
+  {
+    path: 'nieuwsbrief/edities',
+    label: 'admin.newsletter.nav.editions',
+    needs: 'content:read',
+    hint: 'admin.newsletter.editions.intro',
+    icon: 'newspaper',
+  },
+  {
+    path: 'nieuwsbrief/lijsten',
+    label: 'admin.newsletter.nav.lists',
+    needs: 'supporters:read',
+    hint: 'admin.newsletter.lists.intro',
+    icon: 'list',
+  },
+  {
+    path: 'nieuwsbrief/abonnees',
+    label: 'admin.newsletter.nav.subscribers',
+    needs: 'supporters:read',
+    hint: 'admin.newsletter.subscribers.intro',
+    icon: 'users',
+  },
+];
+
+/** Whether `pathname` is in the newsletter's part of the admin of `base`. */
+export const inNewsletter = (base: string, pathname: string) =>
+  pathname === `${base}/${NEWSLETTER_PATH}` || pathname.startsWith(`${base}/${NEWSLETTER_PATH}/`);
+
+/**
+ * The newsletter menu for one member: the screens they may open, the current one marked by its
+ * path or anything below it (an edition under Editions). Visibility is never an authorization
+ * check; each screen's load asks its own use case.
+ */
+export function newsletterEntries(input: {
+  base: string;
+  pathname: string;
+  capabilities: readonly string[];
+  t: (key: UiKey) => string;
+}): { href: string; label: string; icon: IconName; current: boolean }[] {
+  const { base, pathname, capabilities, t } = input;
+  return NEWSLETTER.filter((s) => opens(capabilities, s.needs)).map((s) => {
+    const href = `${base}/${s.path}`;
+    return {
+      href,
+      label: t(s.label),
+      icon: s.icon,
+      current: pathname === href || pathname.startsWith(`${href}/`),
+    };
+  });
+}
