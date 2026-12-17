@@ -51,10 +51,8 @@ test.describe('content-blocks', () => {
     request,
   }) => {
     requireApi();
-    // One pass over every block type, so the time grows with the registry: with `stories` (MY-356
-    // A) the a11y run took 31 to 32 s on a busy CI shard against the 30 s budget. Rejected: a
-    // fixed higher number (the next block type crosses it again) and splitting the pass (the
-    // single save of every block at once is what this test proves).
+    // Edits every block type, so its time grows with the registry (31 s once `stories` joined).
+    // Rejected: a fixed timeout, which the next block type crosses again.
     test.slow();
     const { edit } = await copiedBlockPage(request);
     await login(page, edit);
