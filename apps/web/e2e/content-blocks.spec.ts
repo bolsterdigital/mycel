@@ -51,6 +51,9 @@ test.describe('content-blocks', () => {
     request,
   }) => {
     requireApi();
+    // Edits every block type, so its time grows with the registry (31 s once `stories` joined).
+    // Rejected: a fixed timeout, which the next block type crosses again.
+    test.slow();
     const { edit } = await copiedBlockPage(request);
     await login(page, edit);
     const stamp = String(Date.now());
