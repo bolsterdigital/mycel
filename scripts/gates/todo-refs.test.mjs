@@ -1,9 +1,12 @@
-// References to the private planning board (`TODO #n`, or a bare `#n` in a comment) in packages/,
-// apps/, scripts/, docker/ and .github/ only go down: each file against
-// scripts/gates/todo-refs.baseline.json, and docs/adr, docs/architecture and the README hold none. A reader of this public repository cannot follow such a number; the constraint belongs in
-// the comment and the history in git. Run by `npm run lint:infra`, offline.
-// Rejected: one total (a removed reference and a new one elsewhere cancel out silently), and
-// rewriting all of them at once (the replacement waits on a maintainer decision).
+// References to the private planning board (`TODO #n`, or a bare `#n` or an item key `MY-n` in a
+// comment) in packages/, apps/, scripts/, docker/ and .github/, and item keys anywhere in docs/adr,
+// docs/architecture and the README, only go down: each file against
+// scripts/gates/todo-refs.baseline.json. Those docs hold no `TODO #n` at all. A reader of this
+// public repository cannot follow such a number; the constraint belongs in the comment and the
+// history in git. Run by `npm run lint:infra`, offline.
+// Rejected: one total (a removed reference and a new one elsewhere cancel out silently),
+// rewriting all of them at once (the replacement waits on a maintainer decision), and counting
+// `MY-n` in code as well (a test title or fixture string is not a note to a reader).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,8 +18,16 @@ export const BASELINE = 'scripts/gates/todo-refs.baseline.json';
 const REF = /TODO #\d/g;
 /** A bare `#n`. `PR #n` is a public number a reader can follow, and `&#n;` is an entity. */
 const NUMBER = /(?<![\w&/#-])(?<!PRs? )(?<!TODO )#\d{1,3}\b/;
-/** The same number after a comment marker on its line, so a colour or an anchor does not count. */
-const BARE = new RegExp(String.raw`(?:^\s*(?:\*|#)|\/\/|\/\*|<!--|\s#\s).*?` + NUMBER.source);
+/** An item key on the board, `MY-304`. Not after a letter or a hyphen (`ARMY-1`, `X-MY-1`). */
+const KEY = /(?<![\w-])MY-\d+\b/;
+/** A bare number or an item key: what counts inside a comment. */
+const NOTE = new RegExp(`${NUMBER.source}|${KEY.source}`);
+/** The same note after a comment marker on its line, so a colour or an anchor does not count. */
+const BARE = new RegExp(
+  String.raw`(?:^\s*(?:\*|#)|\/\/|\/\*|<!--|\s#\s).*?(?:` + NOTE.source + ')'
+);
+/** Markdown is prose throughout: an item key counts on any line, a bare `#n` is left to review. */
+const isProse = (path) => path.endsWith('.md');
 
 /**
  * The comment forms that run over lines, per kind of file, and whether they only open in code (an
@@ -52,18 +63,22 @@ function code(line, path) {
   return out;
 }
 
-/** The lines with a bare number: after a marker, or anywhere inside an open block comment. */
+/**
+ * The lines with a bare number or an item key: after a marker, anywhere inside an open block
+ * comment, and for an item key anywhere in prose.
+ */
 function bareRefs(text, path) {
   const forms = blockComments(path);
+  const prose = isProse(path);
   let close = null;
   let n = 0;
   for (const line of text.split('\n')) {
-    let hit = BARE.test(line) && close === null;
+    let hit = (BARE.test(line) && close === null) || (prose && KEY.test(line));
     let rest = line;
     while (rest) {
       if (close !== null) {
         const end = rest.indexOf(close);
-        if (NUMBER.test(end < 0 ? rest : rest.slice(0, end))) hit = true;
+        if (NOTE.test(end < 0 ? rest : rest.slice(0, end))) hit = true;
         if (end < 0) break;
         rest = rest.slice(end + close.length);
         close = null;
@@ -106,8 +121,13 @@ export function countRefs(paths, read) {
 const tracked = gitFiles() ?? [];
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
 
-test('references to the private board in code, scripts and workflows only go down', () => {
-  const paths = tracked.filter((p) => /^(packages|apps|scripts|docker|\.github)\//.test(p));
+/** ADRs, architecture docs and the README: prose a reader of the repository is sent to. */
+const isPublicDoc = (p) => /^docs\/(adr|architecture)\/.*\.md$/.test(p) || p === 'README.md';
+
+test('references to the private board in code, scripts, workflows and docs only go down', () => {
+  const paths = tracked.filter(
+    (p) => /^(packages|apps|scripts|docker|\.github)\//.test(p) || isPublicDoc(p)
+  );
   assert.ok(paths.length > 100, 'found the sources');
   const { grew, shrank, stale } = ratchet(
     countRefs(paths, read),
@@ -119,11 +139,10 @@ test('references to the private board in code, scripts and workflows only go dow
   assert.deepEqual(stale, [], `no references left: remove these entries from ${BASELINE}`);
 });
 
-test('ADRs, architecture docs and the README reference no private board item', () => {
-  const paths = tracked.filter(
-    (p) => /^docs\/(adr|architecture)\/.*\.md$/.test(p) || p === 'README.md'
-  );
-  // Prose has no comment marker to go by, so a bare number there is left to review.
+test('ADRs, architecture docs and the README hold no TODO number', () => {
+  const paths = tracked.filter(isPublicDoc);
+  // Prose has no comment marker to go by, so a bare number there is left to review; an item key
+  // is unambiguous and goes down with the code above.
   assert.deepEqual(
     paths.filter((p) => read(p).match(REF)),
     []
@@ -139,6 +158,21 @@ test('a bare number counts in a comment, not as a public PR, a colour or an enti
   assert.equal(count('// PR #28 and PRs #175'), 0);
   assert.equal(count("const color = '#123';"), 0);
   assert.equal(count('<a href="#12">&#39;</a>'), 0);
+});
+
+test('an item key counts in a comment and in prose, not in code', () => {
+  const count = (text, path = 'a.ts') => countRefs([path], () => text)[path] ?? 0;
+  assert.equal(count('// the share card (MY-304) waits'), 1);
+  assert.equal(count('/*\n * since MY-266 PR F\n */\nconst a = 1;'), 1);
+  assert.equal(count('<!--\n  footer (MY-273)\n-->', 'a.svelte'), 1);
+  assert.equal(count('# expire the archives (MY-317)', 'a.yml'), 1);
+  assert.equal(count('// MY-1 and MY-2 on one line'), 1);
+  assert.equal(count('Since MY-266 the header stands in a pair.', 'a.md'), 1);
+  // Code: a test title, a fixture, an identifier; and keys of another board or word.
+  assert.equal(count("test('puts labels inside fields (MY-341)', () => {});"), 0);
+  assert.equal(count("const key = 'MY-12';\nconst army = 'ARMY-1';"), 0);
+  assert.equal(count('// ARMY-12 and X-MY-3 and MY-'), 0);
+  assert.equal(count('<p>MY-12</p>', 'a.svelte'), 0);
 });
 
 test('a bare number on a later line of a block comment counts, and only inside it', () => {
