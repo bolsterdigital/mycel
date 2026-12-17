@@ -469,6 +469,21 @@ export type RenderBlock = { id: string } & (
       newer: string | null;
     }
   | {
+      /** A newsletter's pieces (ADR 042 rule 2), each a card whose title is its one link. */
+      type: 'stories';
+      width: Width;
+      entries: {
+        /** Site-root path of a piece of the site; absolute address of one elsewhere. */
+        href: string;
+        external: boolean;
+        title: string;
+        summary: string | null;
+        /** Usually decorative: the title beside it names the piece. */
+        image: RenderImage | null;
+        restricted: boolean;
+      }[];
+    }
+  | {
       type: 'campaign-card';
       variant: 'compact' | 'full';
       width: Width;

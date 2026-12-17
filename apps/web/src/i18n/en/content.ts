@@ -94,6 +94,7 @@ export const content = {
   'admin.content.list.count.vacancy.one': '{n} vacancy',
   'admin.content.list.count.vacancy.other': '{n} vacancies',
   'admin.content.filter.dossier': 'Dossiers',
+  'admin.content.filter.edition': 'Newsletter editions',
   'admin.content.list.more': 'More filters',
   'admin.content.list.author.all': 'All authors',
   'admin.content.list.section.all': 'All sections',
@@ -169,6 +170,9 @@ export const content = {
   'admin.content.empty.dossier': 'No dossiers yet.',
   'admin.content.empty.dossier.body':
     'A dossier is a theme page that bundles related pages and articles; each of them shows a box that links to it.',
+  'admin.content.empty.edition': 'No editions yet.',
+  'admin.content.empty.edition.body':
+    'An edition is an article you send as a newsletter: an introduction, text and pieces from the site or from elsewhere.',
   'admin.content.empty.article.body': 'Write the first article.',
   'admin.content.more': 'Next page',
   'admin.content.column.updated': 'Last saved',
@@ -200,6 +204,8 @@ export const content = {
   'admin.content.list.count.zone.other': '{n} zones',
   'admin.content.list.count.dossier.one': '{n} dossier',
   'admin.content.list.count.dossier.other': '{n} dossiers',
+  'admin.content.list.count.edition.one': '{n} edition',
+  'admin.content.list.count.edition.other': '{n} editions',
   'admin.content.list.count.article.one': '{n} article',
   'admin.content.list.count.article.other': '{n} articles',
   'admin.content.list.found.one': '{n} found',
@@ -235,6 +241,7 @@ export const content = {
   'admin.content.new.event': 'New event',
   'admin.content.new.zone': 'New zone',
   'admin.content.new.dossier': 'New dossier',
+  'admin.content.new.edition': 'New edition',
   'admin.content.dossier.title': 'Dossiers',
   'admin.content.dossier.hint':
     'Up to three. Under this item, each dossier shows a box that links to it and to a few other items in it.',
@@ -616,6 +623,7 @@ export const content = {
   'admin.content.issue.teaserLeadRequired':
     'readers only, with the lead as teaser: the lead is missing',
   'admin.content.issue.eventStartRequired': 'the event has no start time yet',
+  'admin.content.issue.editionDeliveryRequired': 'the edition has no list and subject yet',
   'admin.content.issue.referenceUnknown': 'refers to something that does not exist (any more)',
   'admin.content.issue.authorOrganisation': 'is an organisation; only a person can be an author',
   'admin.content.issue.mediaNotImage': 'refers to a file that is not an image',

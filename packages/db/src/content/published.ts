@@ -169,6 +169,7 @@ export function publishedCards(trx: Kysely<Database>): ContentRepository['publis
         ${sectionId ? sql`and i.type = 'article' and r.document->>'sectionId' = ${sectionId}` : sql``}
         ${dossierId ? sql`and r.document->'dossiers' @> ${JSON.stringify([{ itemId: dossierId }])}::jsonb` : sql``}
         ${profile ? sql`and i.profile = ${profile}` : sql``}
+        ${profile === 'edition' ? sql`` : sql`and i.profile is distinct from 'edition'`}
         ${authorId ? sql`and i.type = 'article' and r.document->'authorIds' @> ${JSON.stringify([authorId])}::jsonb` : sql``}
         ${tags?.length ? sql`and i.type = 'article' and r.document->'tags' @> ${JSON.stringify(tags)}::jsonb` : sql``}
         ${ids ? sql`and l.item_id = any(${[...ids]}::uuid[])` : sql``}

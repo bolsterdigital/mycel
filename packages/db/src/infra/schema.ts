@@ -231,8 +231,8 @@ export interface Database {
     tenant_id: string;
     type: 'page' | 'article';
     profile: ColumnType<
-      'event' | 'zone' | 'dossier' | 'vacancy' | null,
-      'event' | 'zone' | 'dossier' | 'vacancy' | null | undefined,
+      'event' | 'zone' | 'dossier' | 'vacancy' | 'edition' | null,
+      'event' | 'zone' | 'dossier' | 'vacancy' | 'edition' | null | undefined,
       never
     >;
     slug: string;

@@ -78,7 +78,8 @@
     sizes: string;
     placeholder?: Placeholder | undefined;
     heading: HeadingTag;
-    date: { iso: string; label: string };
+    /** Absent on a piece without one (a newsletter's piece elsewhere): no date line. */
+    date?: { iso: string; label: string } | undefined;
     summary: string | null;
     place?: string | null;
     restrictedLabel?: string | null;
@@ -106,13 +107,13 @@
     <svelte:element this={heading} class="overview-card-title">
       <a {href}>{title}</a>
     </svelte:element>
-    {#if !leadStory || leadStory.section || restrictedLabel}
+    {#if leadStory ? leadStory.section || restrictedLabel : date || metadata || recording || place || restrictedLabel}
       <p class="overview-meta">
         {#if leadStory}
           {#if leadStory.section}<span>{leadStory.section}</span>{/if}
         {:else if metadata}
           {@render metadata()}
-        {:else}
+        {:else if date}
           <time class="overview-date" datetime={date.iso}>{date.label}</time>
         {/if}
         {#if recording}

@@ -1,0 +1,115 @@
+// Newsletter editions through Postgres (ADR 042, migration 0104): `publishedCards` leaves an
+// edition out of an article overview, a section archive and a feed, and lists it where editions
+// are asked for; a `stories` block reads its piece of the site from the published revision; and
+// the table refuses an edition that is a page and a page profile on an article, whatever the
+// caller. The cases one by one are the memory suite
+// (packages/core/src/content/published/stories.test.ts); this proves the adapter answers the same.
+
+import { describe, expect, it } from 'vitest';
+import { sql } from 'kysely';
+import { Invoker, anonymousPrincipal, buildRegistry, useCases } from '@mycel/core';
+import {
+  FakeClock,
+  FakeDns,
+  FakeInputHasher,
+  FakeSigner,
+  MemoryLogger,
+  adminOf,
+  memoryPlatform,
+  runSuffix,
+} from '@mycel/core/testing';
+import { createDb, createUnitOfWork, uuidv7Ids } from './index.js';
+import { requireDatabase, testTenant } from './testing.js';
+
+const { skip, operator: operatorUrl, app: appUrl } = requireDatabase('app');
+const HOUR = 60 * 60 * 1000;
+const DELIVERY = { email: { listId: 'nieuwsbrief', subject: { nl: 'Editie' } } };
+
+describe.skipIf(skip)('newsletter editions in Postgres (ADR 042)', () => {
+  it('lists an edition only where editions are asked for and reads its pieces', async () => {
+    const operatorDb = createDb(operatorUrl);
+    const appDb = createDb(appUrl);
+    const clock = new FakeClock(new Date(Date.now() - 48 * HOUR));
+    const uow = createUnitOfWork(appDb, {
+      clock,
+      log: new MemoryLogger(),
+      ids: uuidv7Ids,
+      signer: new FakeSigner(),
+      inputHasher: new FakeInputHasher(),
+      dns: new FakeDns(),
+      platform: memoryPlatform,
+    });
+    const invoker = new Invoker(buildRegistry(), uow);
+    try {
+      const tenant = (await testTenant(operatorDb, `ed-${runSuffix()}`)).id;
+      const admin = adminOf(tenant);
+      const visitor = anonymousPrincipal(tenant, ['content:read']);
+      const section = (
+        await invoker.run(useCases.createSection, admin, { slug: 'stad', title: { nl: 'Stad' } })
+      ).id;
+      const item = async (slug: string, over: Record<string, unknown> = {}) => {
+        clock.advance(HOUR);
+        const { item, revision } = await invoker.run(useCases.createItem, admin, {
+          slug,
+          document: {
+            type: 'article',
+            defaultLocale: 'nl',
+            locales: ['nl'],
+            title: { nl: `NL ${slug}` },
+            blocks: [],
+            ...over,
+          } as never,
+        });
+        await invoker.run(useCases.publishItem, admin, {
+          itemId: item.id,
+          revisionId: revision.id,
+          locale: 'nl',
+        });
+        return item.id;
+      };
+      const piece = await item('stuk', { sectionId: section, lead: { nl: 'Zo begint het.' } });
+      await item('editie', {
+        profile: 'edition',
+        delivery: DELIVERY,
+        sectionId: section,
+        blocks: [{ type: 'stories', version: 1, props: { stories: [{ itemId: piece }] } }],
+      });
+
+      const listed = async (source: 'article' | 'edition') =>
+        (
+          await invoker.run(useCases.getOverview, visitor, {
+            props: { source, limit: '12' } as never,
+            locale: 'nl',
+          })
+        ).entries.map((e) => e.slug);
+      expect(await listed('article')).toEqual(['stuk']);
+      expect(await listed('edition')).toEqual(['editie']);
+      const feed = await invoker.run(useCases.getFeed, visitor, { locale: 'nl' });
+      expect(feed.entries.map((e) => e.slug)).toEqual(['stuk']);
+      const archive = await invoker.run(useCases.getPublicSection, visitor, {
+        slug: 'stad',
+        locale: 'nl',
+      });
+      expect(archive.articles.map((a) => a.slug)).toEqual(['stuk']);
+
+      const edition = await invoker.run(useCases.getPublished, visitor, {
+        type: 'article',
+        slug: 'editie',
+        locale: 'nl',
+      });
+      expect(edition.blocks.map((b) => b.type)).toEqual(['stories']);
+
+      // The table holds the rule too: an edition is an article, a page profile is a page's.
+      for (const [type, profile] of [
+        ['page', 'edition'],
+        ['article', 'event'],
+      ] as const)
+        await expect(
+          sql`update content_items set type = ${type}, profile = ${profile}
+              where id = ${piece}::uuid`.execute(operatorDb)
+        ).rejects.toThrow(/content_items_profile_type_check/);
+    } finally {
+      await Promise.all([operatorDb.destroy(), appDb.destroy()]);
+    }
+  });
+});

@@ -27,7 +27,6 @@ import {
   MAX_PAGE_SIZE,
   MAX_TRANSLATION_WALK,
   pickAny,
-  ContentProfile,
   ContentType,
   startSlug,
   useCases,
@@ -49,6 +48,7 @@ import {
   listPath,
   listViewFrom,
   NO_FILTERS,
+  profileFor,
   translationTooBroad,
   type ListView,
 } from '#lib/server/content/content-list.js';
@@ -330,15 +330,16 @@ export const actions: Actions = {
           event.params.tenant
         );
         const type = ContentType.parse(form.get('type'));
-        // "New event" and "New zone" are pages with a profile; an event's date waits for the editor.
-        const profile =
-          type === 'page' ? (ContentProfile.safeParse(form.get('profile')).data ?? null) : null;
+        // "New event" and "New zone" are pages with a profile, "New edition" an article with one
+        // (ADR 042); an event's date and an edition's list wait for the editor.
+        const profile = profileFor(type, form.get('profile'));
         return runtime().invoker.run(useCases.createItem, principal, {
           // A placeholder until the first save with a title; core then moves it there.
           slug: startSlug(type, randomUUID()),
           document: {
-            type,
-            ...(profile ? { profile } : {}),
+            ...(type === 'page'
+              ? { type, ...(profile && profile !== 'edition' ? { profile } : {}) }
+              : { type, ...(profile === 'edition' ? { profile } : {}) }),
             title: { [tenant.defaultLocale]: ui(tenant.defaultLocale)('admin.content.untitled') },
             defaultLocale: tenant.defaultLocale,
             locales: tenant.locales,

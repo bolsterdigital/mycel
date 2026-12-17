@@ -184,8 +184,8 @@ function memoryPublished(
     ) {
       const starts = new Map<string, string>();
       const rows: PublishedCardRow[] = kept().flatMap((item) => {
-        // A zone is shown inside pages, never as a card or a row of its own.
-        if (item.profile === 'zone') return [];
+        // A zone is never a card or a row of its own; an edition only where asked for (ADR 042).
+        if (item.profile === 'zone' || (item.profile === 'edition' && !profile)) return [];
         if (type && item.type !== type) return [];
         if (profile && item.profile !== profile) return [];
         if (ids && !ids.includes(item.id)) return [];

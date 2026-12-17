@@ -148,6 +148,13 @@ export const blocks = {
     'this would join two text blocks that do not have the same languages or block names, and their translations would get mixed up; first make the languages and names of both text blocks the same',
   'admin.block.issue.tooMany': 'an item has at most 200 blocks',
   'admin.block.issue.tooFewCards': 'fill in at least two cards',
+  'admin.block.issue.storyInternalOnly':
+    'a piece of the site has no title, sentence, address or image of its own: choose the piece, or fill in only those fields',
+  'admin.block.issue.storyTitle': 'give a piece from elsewhere a title',
+  'admin.block.issue.storyUrl':
+    'give a piece from elsewhere an address that starts with https:// or http://',
+  'admin.block.issue.tooFewStories': 'choose at least one piece',
+  'admin.block.issue.tooManyStories': 'a block holds at most twelve pieces',
   'admin.block.issue.tooManyCards': 'a row has at most four cards',
   'admin.block.issue.tooFewImages': 'fill in at least two images',
   'admin.block.issue.tooFewEvents': 'fill in at least two events',
@@ -184,6 +191,9 @@ export const blocks = {
   'admin.block.type.form': 'Form',
   'admin.block.type.campaign-card': 'Campaign card',
   'admin.block.type.overview': 'Overview',
+  'admin.block.type.stories': 'Pieces',
+  'admin.block.field.stories': 'Piece',
+  'admin.block.option.edition': 'Newsletter editions',
   'admin.block.field.sectionId': 'Section',
   'admin.block.section.all': 'All sections',
   'admin.block.section.articles': 'Section and tags filter articles only.',

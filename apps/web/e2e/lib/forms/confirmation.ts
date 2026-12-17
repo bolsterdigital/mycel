@@ -77,7 +77,7 @@ export async function exerciseFormConfirmation(
     const create = async (
       slug: string,
       blocks: ContentDocumentInput['blocks'],
-      extra: Partial<ContentDocumentInput> = {}
+      extra: Partial<Extract<ContentDocumentInput, { type: 'page' }>> = {}
     ) => {
       const { item, revision } = await invoker.run(useCases.createItem, principal, {
         slug,

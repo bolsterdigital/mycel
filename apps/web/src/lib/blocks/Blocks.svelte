@@ -12,6 +12,7 @@
   import CampaignNotice from './CampaignNotice.svelte';
   import Cards from './Cards.svelte';
   import Overview from './Overview.svelte';
+  import Stories from './Stories.svelte';
   import PeopleGrid from './PeopleGrid.svelte';
   import Cta from './Cta.svelte';
   import Faq from './Faq.svelte';
@@ -70,7 +71,7 @@
             (((b.type === 'image' || b.type === 'hero') && b.image) ||
               ((b.type === 'video-embed' || b.type === 'video') && b.poster) ||
               (b.type === 'people-grid' && b.people.some((p) => p.image)) ||
-              (b.type === 'overview' && b.entries.some((e) => e.image)))
+              ((b.type === 'overview' || b.type === 'stories') && b.entries.some((e) => e.image)))
         )?.id
       : undefined
   );
@@ -114,6 +115,14 @@
     />
   {:else if block.type === 'overview'}
     <Overview
+      anchor={anchors.get(block.id)}
+      {depth}
+      {block}
+      {model}
+      eager={block.id === firstImage}
+    />
+  {:else if block.type === 'stories'}
+    <Stories
       anchor={anchors.get(block.id)}
       {depth}
       {block}

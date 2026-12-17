@@ -128,6 +128,18 @@ function perFrom(raw: string | null): number | null {
   return LIST_PAGE_SIZES.find((size) => String(size) === raw) ?? null;
 }
 
+/**
+ * A profile of `type` (a page's, or an article's `edition`, ADR 042), or null: a profile of the
+ * other type is not one this list can show or create.
+ */
+export function profileFor(
+  type: ContentType,
+  value: FormDataEntryValue | null
+): ContentProfile | null {
+  const profile = ContentProfile.safeParse(value).data ?? null;
+  return profile && (profile === 'edition') === (type === 'article') ? profile : null;
+}
+
 /** The view a query asks for; anything it does not understand is the default. */
 export function listViewFrom(params: URLSearchParams, type: ContentType): ListView {
   const sort = oneOf(LIST_SORTS, params.get('sort')) ?? DEFAULT_SORT;
@@ -136,8 +148,7 @@ export function listViewFrom(params: URLSearchParams, type: ContentType): ListVi
   const article = type === 'article';
   const tag = canonicalTag(params.get('tag') ?? '').slice(0, 50);
   return {
-    profile:
-      type === 'page' ? (ContentProfile.safeParse(params.get('profile')).data ?? null) : null,
+    profile: profileFor(type, params.get('profile')),
     // A NUL is no search anyone typed, and core refuses it.
     q: q.includes('\0') ? '' : q,
     status: oneOf(LIST_STATUSES, params.get('status')),

@@ -1079,7 +1079,7 @@ export function demoArticle(refs: {
           'Signing up takes one click, and unsubscribing is just as quick.'
         ),
         signup!,
-        ...articleClosingActions(),
+        ...articleClosingActions(refs.pageId),
       ],
     },
   };

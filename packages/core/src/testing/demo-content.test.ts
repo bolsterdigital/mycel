@@ -118,8 +118,8 @@ describe('demo content', () => {
         ),
       });
       expect(stored.blocks.length).toBeGreaterThanOrEqual(10);
-      // 28 since the chart block (MY-324): the article's figure, with a sentence after it.
-      expect(stored.blocks.length).toBeLessThanOrEqual(28);
+      // 30 since the stories block (ADR 042): where to read on, with a sentence after it.
+      expect(stored.blocks.length).toBeLessThanOrEqual(30);
       expect(stored.lead?.['nl']).toBeTruthy();
       expect(stored.heroImageId).toBeDefined();
       for (const locale of ['nl', 'en']) expect(readinessIssues(stored, locale)).toEqual([]);

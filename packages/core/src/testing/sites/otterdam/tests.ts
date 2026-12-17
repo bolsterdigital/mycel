@@ -140,6 +140,21 @@ const BASES: Record<string, (r: SiteRefs) => Record<string, unknown>> = {
   'video-embed': () => ({ videoId: 'aqz-KE-bpKQ', title: nl('Testvideo') }),
   form: (r) => ({ formId: r.form('contact') }),
   'campaign-card': (r) => ({ campaignId: r.campaign('vistrappen') }),
+  stories: (r) => ({
+    stories: [
+      { itemId: r.item('contact') },
+      {
+        title: nl('Otters terug in de Rotte'),
+        text: nl('Wat de waterschapsmeting dit voorjaar liet zien.'),
+        url: 'https://otterdam.example/rotte',
+        image: {
+          mediaId: (image(r, 'portret').props as { mediaId: string }).mediaId,
+          decorative: true,
+          alt: null,
+        },
+      },
+    ],
+  }),
   overview: () => ({
     sectionId: null,
     dossierId: null,

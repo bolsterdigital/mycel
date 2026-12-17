@@ -338,7 +338,7 @@ Version 1.
 
 | Prop              | Label                              | Kind                                                                                                                                         | Presence                   |
 | ----------------- | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
-| `source`          | Source                             | one of `article`, `page`, `event`, `vacancy`, `dossier`, `selection`, `campaign`                                                             | required                   |
+| `source`          | Source                             | one of `article`, `page`, `event`, `vacancy`, `dossier`, `selection`, `campaign`, `edition`                                                  | required                   |
 | `sectionId`       | Section                            | section reference (id)                                                                                                                       | optional (null when empty) |
 | `dossierId`       | Dossier                            | item reference (id)                                                                                                                          | optional (null when empty) |
 | `tags`            | Tags (all)                         | list of 0–5                                                                                                                                  | required                   |
@@ -355,7 +355,7 @@ Version 1.
 | `archive`         | Show a link to older items         | yes or no                                                                                                                                    | required                   |
 | `width`           | Width                              | one of `content`, `wide`, `full`                                                                                                             | required                   |
 
-Examples: `overview-articles-cards` (The newest articles of one section, one pinned on top, with an older link), `overview-articles-list`, `overview-editorial-opening` (One lead story and three recent articles), `overview-open-vacancies`, `overview-closed-vacancies`, `overview-pages-full`, `overview-events-upcoming` (An agenda: the next events, soonest first, with when and where on each card), `overview-events-past-list`, `overview-dossier-members` (The articles of one dossier, on the dossier page itself), `overview-dossiers`, `overview-campaigns` (Every published petition, newest first, each with where it stands and its count), `overview-signups-list` (Every signup campaign as a list under one pinned item: a title, and the phase when it is not open), `overview-fundraisers` (Every fundraiser, oldest first, under one pinned item), `overview-selection` (A fixed selection: these items in this order, never filled up).
+Examples: `overview-articles-cards` (The newest articles of one section, one pinned on top, with an older link), `overview-articles-list`, `overview-editorial-opening` (One lead story and three recent articles), `overview-open-vacancies`, `overview-closed-vacancies`, `overview-pages-full`, `overview-events-upcoming` (An agenda: the next events, soonest first, with when and where on each card), `overview-events-past-list`, `overview-dossier-members` (The articles of one dossier, on the dossier page itself), `overview-dossiers`, `overview-campaigns` (Every published petition, newest first, each with where it stands and its count), `overview-signups-list` (Every signup campaign as a list under one pinned item: a title, and the phase when it is not open), `overview-fundraisers` (Every fundraiser, oldest first, under one pinned item), `overview-editions` (The newsletter archive: the editions sent, newest first, as a list), `overview-selection` (A fixed selection: these items in this order, never filled up).
 
 ## `video` (Video from library)
 
@@ -367,6 +367,25 @@ Version 1.
 | `caption` | Caption  | localised multi-line text | optional |
 
 Examples: `video-shared`.
+
+## `stories` (Pieces)
+
+Version 1.
+
+| Prop                         | Label                       | Kind                             | Presence                   |
+| ---------------------------- | --------------------------- | -------------------------------- | -------------------------- |
+| `stories`                    | Piece                       | list of 1–12                     | required                   |
+| `stories[].itemId`           | Item                        | item reference (id)              | optional                   |
+| `stories[].title`            | Title                       | localised text                   | optional                   |
+| `stories[].text`             | Text                        | localised multi-line text        | optional                   |
+| `stories[].url`              | Address (URL)               | text                             | optional                   |
+| `stories[].image`            | Image                       | group                            | optional                   |
+| `stories[].image.mediaId`    | Image                       | image (media id)                 | required                   |
+| `stories[].image.decorative` | Decorative (no description) | yes or no                        | required                   |
+| `stories[].image.alt`        | Description (alt text)      | localised text                   | optional (null when empty) |
+| `width`                      | Width                       | one of `content`, `wide`, `full` | required                   |
+
+Examples: `stories-mixed` (A piece from elsewhere with an image, one of the site and one more from elsewhere), `stories-content`, `stories-full`.
 
 ## Rich text in the no-JavaScript form
 

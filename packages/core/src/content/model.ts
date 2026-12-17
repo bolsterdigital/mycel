@@ -11,6 +11,7 @@ import { ImagePlacement } from '../media/placement.js';
 import { VacancyDetails } from './vacancy/details.js';
 import { ArticlePresentation } from './header/article-profile.js';
 import { z } from 'zod';
+import { httpUrl } from '../util/http-url.js';
 import { Actor } from '../principal.js';
 import { Locale, localized } from '../i18n/locale.js';
 import { isBlankDoc } from './rich-text.js';
@@ -99,19 +100,6 @@ export const Tags = z
   .transform((tags) => [...new Set(tags.map(canonicalTag))])
   .pipe(z.array(z.string().min(1).max(50).regex(TAG, 'content.tag.invalid')).max(MAX_TAGS));
 
-/** Absolute http(s) URL without credentials, refused with `message`. */
-const httpUrl = (message: string) =>
-  z
-    .string()
-    .max(2048)
-    .refine((v) => {
-      try {
-        const u = new URL(v);
-        return (u.protocol === 'http:' || u.protocol === 'https:') && !u.username && !u.password;
-      } catch {
-        return false;
-      }
-    }, message);
 const CanonicalUrl = httpUrl('content.seo.canonical.invalid');
 
 /**
@@ -211,8 +199,15 @@ const HeroAlt = z
  * `zone` is a page that is shown inside other pages, never on its own (brief prefooter): the
  * pre-footer that the navigation places between the content and the footer. It has no public
  * route and is left out of search, the sitemap, feeds and overviews.
+ *
+ * `edition` is the one profile of an article (ADR 042 rule 1): a newsletter edition, published
+ * with `delivery.email` and left out of the site's article overviews, section archives and feeds,
+ * which list it only when they ask for editions. Rejected: a third stored type, which would need a
+ * second editor, revision history, read route, export and erasure path (ADR 012).
  */
-export const CONTENT_PROFILES = ['event', 'zone', 'dossier', 'vacancy'] as const;
+export const PAGE_PROFILES = ['event', 'zone', 'dossier', 'vacancy'] as const;
+export const ARTICLE_TYPE_PROFILES = ['edition'] as const;
+export const CONTENT_PROFILES = [...PAGE_PROFILES, ...ARTICLE_TYPE_PROFILES] as const;
 export const ContentProfile = z.enum(CONTENT_PROFILES);
 export type ContentProfile = z.infer<typeof ContentProfile>;
 
@@ -245,12 +240,12 @@ export const EventDetails = z
   .strict();
 export type EventDetails = z.infer<typeof EventDetails>;
 
-/** A document's profile, null for an ordinary page and for every article. */
+/** A document's profile, null for an ordinary page or article. */
 export function profileOf(doc: {
   type: ContentType;
   profile?: ContentProfile | undefined;
 }): ContentProfile | null {
-  return doc.type === 'page' ? (doc.profile ?? null) : null;
+  return doc.profile ?? null;
 }
 
 /** How many dossiers one page or article can belong to. */
@@ -323,7 +318,7 @@ function documentSchemas<B extends typeof Block | typeof BlockInput>(block: B) {
       type: z.literal('page'),
       ...base,
       /** Fixed at creation (`content.profile.immutable`); absent on an ordinary page. */
-      profile: ContentProfile.optional(),
+      profile: z.enum(PAGE_PROFILES).optional(),
       /** Only on a page with the `event` profile. */
       event: EventDetails.optional(),
       vacancy: VacancyDetails.optional(),
@@ -343,6 +338,8 @@ function documentSchemas<B extends typeof Block | typeof BlockInput>(block: B) {
     .object({
       type: z.literal('article'),
       ...base,
+      /** `edition` (ADR 042), fixed at creation like a page's profile; absent on an article. */
+      profile: z.enum(ARTICLE_TYPE_PROFILES).optional(),
       authorIds: z
         .array(z.string().guid())
         .max(20)
@@ -526,6 +523,10 @@ export function readinessIssues(
   if (doc.type === 'article') {
     if (doc.access.level !== 'public' && doc.access.teaser === 'lead' && !doc.lead)
       issues.push({ path: 'lead', message: 'content.publish.teaser-lead-required' });
+    // An edition is published to be sent: a list and a subject (ADR 042 rule 1), the subject per
+    // locale through `localizedFields` like every required visible field.
+    if (doc.profile === 'edition' && !doc.delivery.email)
+      issues.push({ path: 'delivery.email', message: 'content.publish.edition-delivery-required' });
   }
   for (const path of doc.machineTranslation?.[locale] ?? [])
     issues.push({ path, message: 'content.publish.machine-translation-unreviewed' });

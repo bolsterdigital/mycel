@@ -82,6 +82,7 @@ export * from './content/entities.js';
 export * from './content/public.js';
 export * from './content/published/list.js';
 export * from './content/published/overview.js';
+export * from './content/published/stories.js';
 export * from './content/vacancy/filters.js';
 export * from './content/published/event.js';
 export { publishedVacancy } from './content/published/vacancy.js';
@@ -89,6 +90,7 @@ export * from './content/published/dossier.js';
 export * from './content/published/feed.js';
 export * from './content/published/share-card.js';
 export * from './content/blocks/overview.js';
+export * from './content/blocks/stories.js';
 export { socialConversationLinks } from './content/blocks/social-conversation.js';
 export {
   CHART_SHAPES,

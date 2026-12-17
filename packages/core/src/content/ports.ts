@@ -28,7 +28,7 @@ import type {
 export interface ItemRecord {
   id: string;
   type: ContentType;
-  /** A page's type profile, fixed at creation; null on an ordinary page and every article. */
+  /** The item's type profile, fixed at creation; null on an ordinary page or article. */
   profile: ContentProfile | null;
   slug: string;
   /** The latest revision's title, kept on the item so lists need no revision reads. */
@@ -115,7 +115,8 @@ export interface PublishedEntry {
  * under the list). Section and tags apply to articles; every tag must be on the article. `events`
  * narrows to pages with the `event` profile and a start, and orders by that start instead.
  * `dossierId` keeps the members whose published revision names that dossier (MY-260); `profile`
- * keeps the pages with that profile.
+ * keeps the items with that profile. A newsletter edition (ADR 042 rule 1) is left out unless
+ * `profile` is `edition`, so no overview, section archive, feed or read-more lists one by chance.
  */
 export interface PublishedCardFilter {
   locale: string;

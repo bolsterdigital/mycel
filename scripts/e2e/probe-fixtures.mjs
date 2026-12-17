@@ -63,7 +63,56 @@ export async function probeFixtures(invoker, admin, useCases) {
         locale,
       });
   }
-  return { dossierId: await seedDossier(invoker, admin, useCases) };
+  const dossierId = await seedDossier(invoker, admin, useCases);
+  await seedEdition(invoker, admin, useCases, dossierId);
+  return { dossierId };
+}
+
+/**
+ * A newsletter edition in nl and en (ADR 042), so the example `overview-editions` renders the
+ * archive; its pieces are the dossier page and one elsewhere. Publishing it mails nobody: an
+ * edition goes out only through its own send action.
+ */
+async function seedEdition(invoker, admin, useCases, dossierId) {
+  if (
+    (await invoker.run(useCases.listItems, admin, { type: 'article', slug: 'e2e-editie' })).items
+      .length
+  )
+    return;
+  const { item, revision } = await invoker.run(useCases.createItem, admin, {
+    slug: 'e2e-editie',
+    document: {
+      type: 'article',
+      profile: 'edition',
+      defaultLocale: 'nl',
+      locales: ['nl', 'en'],
+      title: { nl: 'Nieuwsbrief december', en: 'December newsletter' },
+      delivery: {
+        email: { listId: 'nieuwsbrief', subject: { nl: 'Nieuws uit de wijk', en: 'Local news' } },
+      },
+      blocks: [
+        {
+          type: 'stories',
+          version: 1,
+          props: {
+            stories: [
+              { itemId: dossierId },
+              {
+                title: { nl: 'Elders gelezen', en: 'Read elsewhere' },
+                url: 'https://example.org/elders',
+              },
+            ],
+          },
+        },
+      ],
+    },
+  });
+  for (const locale of ['nl', 'en'])
+    await invoker.run(useCases.publishItem, admin, {
+      itemId: item.id,
+      revisionId: revision.id,
+      locale,
+    });
 }
 
 /**

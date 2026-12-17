@@ -75,7 +75,11 @@ describe('a menu anchor lands only on a block that renders', () => {
       'overview-campaigns',
       'overview-signups-list',
       'overview-fundraisers',
+      'overview-editions',
       'overview-selection',
+      'stories-mixed',
+      'stories-content',
+      'stories-full',
     ]);
   });
 });
