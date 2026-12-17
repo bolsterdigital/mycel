@@ -2,6 +2,10 @@
 // An operator writes and publishes: the content lifecycle, revisions, conflicts and preview.
 
 import { exerciseVacancyIndex } from './lib/events/vacancy-index';
+import {
+  exerciseNewsletterShell,
+  exerciseNewsletterWithoutSupporters,
+} from './lib/newsletter/shell';
 import { exerciseVacancy } from './lib/events/vacancy-page';
 import { nativeTabNavigation, showEditorTab } from './lib/editor';
 import { createApp } from '@mycel/api';
@@ -2112,3 +2116,13 @@ test('a vacancy opens for applications and closes after its deadline', ({ page }
 
 test('an editor publishes separate open and closed vacancy lists', ({ page }) =>
   exerciseVacancyIndex(page));
+
+// The newsletter's own environment, where its lists and subscribers are read: its menu, a list to
+// its subscribers, a new edition, the way back, and what a member without `supporters:read` sees.
+test.describe('the newsletter environment', () => {
+  test.use({ viewport: NARROW, locale: 'nl-NL' });
+  test('has its own menu; a list leads to its subscribers; New edition makes a draft', ({ page }) =>
+    exerciseNewsletterShell(page));
+  test('shows a member without supporters:read Editions only', ({ page }) =>
+    exerciseNewsletterWithoutSupporters(page));
+});
