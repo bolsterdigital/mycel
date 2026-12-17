@@ -3,7 +3,13 @@
 
 import { compareMedia, mediaMissingAlt, type MediaFilter } from '../../media/listing.js';
 import type { MediaRecord } from '../../media/model.js';
-import type { BlobStore, ImageProbe, ImageProcessor, MediaRepository } from '../../media/ports.js';
+import type {
+  BlobStore,
+  ImageProbe,
+  ImageProcessor,
+  MediaRepository,
+  OpenedImage,
+} from '../../media/ports.js';
 import type { BrandProcessor } from '../../theme/ports.js';
 import type { Clock } from '../../ports.js';
 import { FakeClock } from './fakes.js';
@@ -84,9 +90,10 @@ const sniff = (b: Uint8Array, at: number, text: string) =>
 
 /**
  * An `ImageProcessor` without a codec: `probe` recognises the five formats by their magic bytes
- * and reads the size from a PNG's IHDR or a GIF's header (anything else is 1x1); `render` returns
- * the bytes unchanged with the requested width. Enough for the core's rules; real decoding is
- * `@mycel/media-sharp`'s contract test.
+ * and reads the size from a PNG's IHDR or a GIF's header (anything else is 1x1); `open` scales
+ * that size down to `maxEdge`, and its `render` returns the bytes unchanged with the requested
+ * width (at most the opened one) and the height that keeps the ratio. Enough for the core's rules;
+ * real decoding is `@mycel/media-sharp`'s contract test.
  */
 export const memoryImageProcessor: ImageProcessor = {
   async probe(b) {
@@ -106,8 +113,11 @@ export const memoryImageProcessor: ImageProcessor = {
     // A GIF header does not say how many frames follow; a test that needs frames stubs `probe`.
     return found && found.width > 0 && found.height > 0 ? { ...found, pages: 1 } : null;
   },
-  async render(bytes, { width }) {
-    return { bytes: new Uint8Array(bytes), width, height: width };
+  async open(bytes, { maxEdge }) {
+    const found = (await memoryImageProcessor.probe(bytes)) ?? { width: 1, height: 1 };
+    const scale = Math.min(1, maxEdge / Math.max(found.width, found.height));
+    const [w, h] = [found.width, found.height].map((n) => Math.max(1, Math.round(n * scale)));
+    return opened(bytes, w!, h!);
   },
   /** A fixed PNG signature plus the drawing as JSON: a test reads back what was drawn. */
   async shareCard(card) {
@@ -120,6 +130,22 @@ export const memoryImageProcessor: ImageProcessor = {
     ]);
   },
 };
+
+/** An opened image in memory: renders keep the bytes and scale the size, never up. */
+export function opened(bytes: Uint8Array, width: number, height: number): OpenedImage {
+  return {
+    width,
+    height,
+    async render({ width: wanted }) {
+      const w = Math.min(wanted, width);
+      return {
+        bytes: new Uint8Array(bytes),
+        width: w,
+        height: Math.max(1, Math.round((w * height) / width)),
+      };
+    },
+  };
+}
 
 /** `ctx.media`; `lock` is the tenant's media lock of the current run (TODO #8b2). */
 export function memoryMedia(s: TenantStore, lock: () => Promise<void>): MediaRepository {

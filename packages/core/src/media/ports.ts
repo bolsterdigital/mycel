@@ -53,6 +53,25 @@ export interface RenderOptions {
   stripMetadata: true;
 }
 
+export interface OpenOptions {
+  /** What `probe` found: a GIF keeps its frames, so it is opened differently from a still. */
+  format: ImageFormat;
+  /** The longest side the opened image may have; a larger image is scaled down to fit. */
+  maxEdge: number;
+}
+
+/**
+ * An image decoded once, oriented, and scaled down to fit `maxEdge`. Every `render` reads from
+ * these pixels, never from the uploaded file again, so a large photo is decoded one time per
+ * upload instead of once per variant. `width` and `height` are what a viewer sees.
+ */
+export interface OpenedImage {
+  width: number;
+  height: number;
+  /** Never wider than the opened image: a larger `width` gives the opened size. */
+  render(options: RenderOptions): Promise<{ bytes: Uint8Array; width: number; height: number }>;
+}
+
 /** The size every generated share card has: what Open Graph previews ask for. */
 export const SHARE_CARD_WIDTH = 1200;
 export const SHARE_CARD_HEIGHT = 630;
@@ -74,15 +93,12 @@ export interface ShareCardDrawing {
 
 /**
  * Image processing. `probe` reads the header only (magic bytes and dimensions), so a decompression
- * bomb is caught before anything is decoded; `render` applies the EXIF orientation and writes no
- * metadata at all. A GIF is rendered with all its frames.
+ * bomb is caught before anything is decoded; `open` decodes once, applies the EXIF orientation and
+ * scales down to `maxEdge`, and its renders write no metadata at all. A GIF keeps all its frames.
  */
 export interface ImageProcessor {
   probe(bytes: Uint8Array): Promise<ImageProbe | null>;
-  render(
-    bytes: Uint8Array,
-    options: RenderOptions
-  ): Promise<{ bytes: Uint8Array; width: number; height: number }>;
+  open(bytes: Uint8Array, options: OpenOptions): Promise<OpenedImage>;
   /** A PNG of `SHARE_CARD_WIDTH` by `SHARE_CARD_HEIGHT`. */
   shareCard(card: ShareCardDrawing): Promise<Uint8Array>;
 }

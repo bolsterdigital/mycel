@@ -1,16 +1,20 @@
 // `ImageProcessor` on sharp (libvips, Apache-2.0; TODO #10). `probe` reads the header only, so a
-// decompression bomb is refused by the core's pixel limit before a pixel is decoded; `render`
-// also refuses one itself (`limitInputPixels`), so this adapter is safe on its own. Every render
-// applies the EXIF orientation and writes no metadata: sharp drops EXIF, XMP, IPTC and ICC
-// unless asked to keep them, and nothing here asks. A GIF rendered to GIF keeps its frames; to
-// any other format it is its first frame.
+// decompression bomb is refused by the core's pixel limit before a pixel is decoded; `open` also
+// refuses one itself (`limitInputPixels`), so this adapter is safe on its own. `open` decodes a
+// still once, applies the EXIF orientation, scales it down to `maxEdge` and keeps the raw pixels;
+// every render encodes from those. Renders write no metadata: sharp drops EXIF, XMP, IPTC and ICC
+// unless asked to keep them, and nothing here asks (an embedded profile is converted to sRGB
+// while decoding). A GIF rendered to GIF keeps its frames; to any other format it is its first
+// frame.
 //
-// Rejected: ImageMagick or a CLI (a process per image and a larger attack surface) and squoosh
-// (unmaintained). sharp ships prebuilt binaries for linux-x64 and arm64 through optional
-// dependencies, so `npm ci --ignore-scripts` (the Dockerfile) installs it without a compiler.
+// Rejected: ImageMagick or a CLI (a process per image and a larger attack surface), squoosh
+// (unmaintained), and decoding the upload once per variant (twenty decodes of a 50 MP progressive
+// JPEG took 1.6 GB, more than a small web container has). sharp ships prebuilt binaries for
+// linux-x64 and arm64 through optional dependencies, so `npm ci --ignore-scripts` (the
+// Dockerfile) installs it without a compiler.
 
 import sharp, { type Metadata, type Sharp } from 'sharp';
-import { MAX_PIXELS, type ImageFormat, type ImageProcessor } from '@mycel/core';
+import { MAX_PIXELS, type ImageFormat, type ImageProcessor, type OpenedImage } from '@mycel/core';
 import { renderShareCard } from './share-card.js';
 
 export interface SharpProcessorOptions {
@@ -50,24 +54,64 @@ export function createSharpProcessor({
       const width = m.autoOrient?.width ?? m.width;
       const height = m.autoOrient?.height ?? m.height;
       if (!format || !width || !height) return null;
-      // `render` of a GIF loads every frame (`animated`), and `limitInputPixels` then counts
+      // Rendering a GIF loads every frame (`animated`), and `limitInputPixels` then counts
       // the whole roll; the core multiplies by `pages` so that refusal is its own, not an error.
       return { format, width, height, pages: Math.max(1, m.pages ?? 1) };
     },
 
-    async render(bytes, { width, format }) {
-      const animated = format === 'gif';
-      const pipeline = sharp(bytes, { limitInputPixels: maxPixels, animated })
+    async open(bytes, { format: source, maxEdge }) {
+      // An animation stays a file: decoding every frame to raw pixels would hold the whole roll,
+      // and a GIF is rendered twice at most (the file and its thumbnail).
+      if (source === 'gif') return openAnimation(bytes, maxEdge, maxPixels);
+      const { data, info } = await sharp(bytes, { limitInputPixels: maxPixels })
         .autoOrient()
-        .resize({ width, withoutEnlargement: true });
-      const { data, info } = await QUALITY[format](pipeline).toBuffer({ resolveWithObject: true });
+        .resize({ width: maxEdge, height: maxEdge, fit: 'inside', withoutEnlargement: true })
+        .raw({ depth: 'uchar' })
+        .toBuffer({ resolveWithObject: true });
+      const raw = { width: info.width, height: info.height, channels: info.channels };
       return {
-        bytes: new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
         width: info.width,
-        height: info.pageHeight ?? info.height,
+        height: info.height,
+        render: ({ width, format }) =>
+          encode(sharp(data, { raw }).resize({ width, withoutEnlargement: true }), format),
       };
     },
 
     shareCard: renderShareCard,
+  };
+}
+
+/** A GIF opened from its file: the size after fitting, every render from the file itself. */
+async function openAnimation(
+  bytes: Uint8Array,
+  maxEdge: number,
+  maxPixels: number
+): Promise<OpenedImage> {
+  const m = await sharp(bytes, { limitInputPixels: false }).metadata();
+  const [w, h] = [m.autoOrient?.width ?? m.width, m.autoOrient?.height ?? m.height];
+  const scale = Math.min(1, maxEdge / Math.max(w, h));
+  const width = Math.max(1, Math.round(w * scale));
+  return {
+    width,
+    height: Math.max(1, Math.round(h * scale)),
+    render: ({ width: wanted, format }) =>
+      encode(
+        sharp(bytes, { limitInputPixels: maxPixels, animated: format === 'gif' })
+          .autoOrient()
+          .resize({ width: Math.min(wanted, width), withoutEnlargement: true }),
+        format
+      ),
+  };
+}
+
+async function encode(
+  pipeline: Sharp,
+  format: ImageFormat
+): Promise<{ bytes: Uint8Array; width: number; height: number }> {
+  const { data, info } = await QUALITY[format](pipeline).toBuffer({ resolveWithObject: true });
+  return {
+    bytes: new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
+    width: info.width,
+    height: info.pageHeight ?? info.height,
   };
 }

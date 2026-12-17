@@ -30,6 +30,16 @@ export type MediaContentType = z.infer<typeof MediaContentType>;
 export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 /** Decompression bombs: a small file that decodes into billions of pixels. */
 export const MAX_PIXELS = 50_000_000;
+/**
+ * The longest side of a stored image (owner decision 2026-12-16): an upload is scaled down to fit
+ * before the original and the variants are made from it. The library serves sites, and the
+ * largest variant is 1920 wide; a full-resolution archive belongs in an external image archive
+ * (DAM). Decoding a 50 MP upload once, not per variant, is what keeps the web process within a
+ * small container. Rejected: keeping the original at full size (a 50 MP progressive JPEG took
+ * 1.6 GB per upload) and a lower edge such as 2560 (a crop or a 2x hero at 1920 would have no
+ * headroom).
+ */
+export const MAX_STORED_EDGE = 4096;
 
 /**
  * Fixed variant widths; never upscaled, see `variantWidths`. A browser takes the first width at

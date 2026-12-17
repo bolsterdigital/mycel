@@ -1,6 +1,7 @@
 // Media use cases (TODO #10) and the two jobs that clean up after them. Upload is synchronous:
-// probe, render every variant, check the storage cap under the tenant's media lock, write the
-// files, then the row. Rendering happens before the lock, so the lock covers only the count and
+// probe, open the image once (scaled down to `MAX_STORED_EDGE`), render the original and every
+// variant from it, check the storage cap under the tenant's media lock, write the files, then the
+// row. Rendering happens before the lock, so the lock covers only the count and
 // the writes; the cap is still exact, because the count and the row are under one lock.
 // Rejected: processing in a job (an editor would wait on "processing" for every upload, while
 // sharp renders these sizes in seconds; `state` exists so a later video flow can be asynchronous)
@@ -25,6 +26,7 @@ import {
   CENTRE,
   CONTENT_TYPE_OF,
   MAX_PIXELS,
+  MAX_STORED_EDGE,
   MAX_UPLOAD_BYTES,
   MEDIA_TRASH_RETENTION_MS,
   MediaAccess,
@@ -191,7 +193,11 @@ function asStored(
   };
 }
 
-/** Check what the bytes are, then render everything that will be stored. */
+/**
+ * Check what the bytes are, then render everything that will be stored. The image is decoded once
+ * and at most `MAX_STORED_EDGE` on its longest side; the stored original and every variant come
+ * from those pixels.
+ */
 async function prepare(
   ctx: TransactionContext,
   contentType: MediaContentType,
@@ -225,10 +231,11 @@ async function prepare(
         (probe.pages > 1 ? `, ${probe.pages} frames)` : ')')
     );
 
+  const image = await ctx.images.open(bytes, { format: probe.format, maxEdge: MAX_STORED_EDGE });
   const files: PreparedFile[] = [];
   const variants: StoredVariant[] = [];
   const add = async (name: string, format: 'avif' | 'webp' | 'gif', width: number) => {
-    const out = await ctx.images.render(bytes, { width, format, stripMetadata: true });
+    const out = await image.render({ width, format, stripMetadata: true });
     const variant: StoredVariant = {
       name,
       format,
@@ -249,12 +256,12 @@ async function prepare(
   let size: { width: number; height: number };
   if (probe.format === 'gif') {
     // Delivered as stored (all frames, no metadata): there is no separate private original.
-    const out = await add('file', 'gif', probe.width);
+    const out = await add('file', 'gif', image.width);
     primary = out.bytes;
     size = out;
   } else {
-    const original = await ctx.images.render(bytes, {
-      width: probe.width,
+    const original = await image.render({
+      width: image.width,
       format: probe.format,
       stripMetadata: true,
     });
@@ -289,7 +296,7 @@ export const uploadMedia = defineUseCase({
   name: 'media.upload',
   kind: 'command',
   description:
-    'Upload an image (JPEG, PNG, WebP, AVIF, GIF), a PDF or an MP3 as base64, up to 25 MB; images are stored without metadata, with AVIF and WebP variants; a PDF or MP3 is stored as it came, its own metadata included.',
+    'Upload an image (JPEG, PNG, WebP, AVIF, GIF), a PDF or an MP3 as base64, up to 25 MB; images are stored at most 4096 px on the longest side, without metadata, with AVIF and WebP variants; a PDF or MP3 is stored as it came, its own metadata included.',
   requires: 'media:write',
   consumes: 'media.storage_max_bytes',
   input: z

@@ -25,6 +25,7 @@ import {
 } from '../testing/index.js';
 import {
   FORMAT_OF,
+  MAX_STORED_EDGE,
   MEDIA_PURGE_DELAY_MS,
   MEDIA_TRASH_RETENTION_MS,
   VARIANT_MAX_STEP,
@@ -139,6 +140,25 @@ describe('media', () => {
       expect(m.variants.at(-2)!.width).toBe(1920);
     });
 
+    it('stores at most MAX_STORED_EDGE on the longest side, from one open per upload', async () => {
+      const open = vi.spyOn(memoryImageProcessor, 'open');
+      try {
+        const wide = await upload({ bytes: pngHeader(8000, 4000) });
+        expect(wide).toMatchObject({ width: MAX_STORED_EDGE, height: MAX_STORED_EDGE / 2 });
+        const tall = await upload({ bytes: pngHeader(3000, 6000) });
+        expect(tall).toMatchObject({ width: MAX_STORED_EDGE / 2, height: MAX_STORED_EDGE });
+        // Exactly at the edge stays as it is.
+        const square = await upload({ bytes: pngHeader(MAX_STORED_EDGE, MAX_STORED_EDGE) });
+        expect(square).toMatchObject({ width: MAX_STORED_EDGE, height: MAX_STORED_EDGE });
+        expect(open).toHaveBeenCalledTimes(3);
+        expect(open.mock.calls.map(([, o]) => o)).toEqual(
+          Array(3).fill({ format: 'png', maxEdge: MAX_STORED_EDGE })
+        );
+      } finally {
+        open.mockRestore();
+      }
+    });
+
     it('refuses SVG with its reason, and any type outside the allowlist', async () => {
       await expectCode(
         upload({ contentType: 'image/svg+xml', bytes: text('<svg/>') }),
@@ -185,7 +205,7 @@ describe('media', () => {
         images: {
           ...memoryImageProcessor,
           probe: async () => ({ format: 'gif', width: 500, height: 500, pages: frames }),
-          render: async (bytes, { width }) => ({ bytes, width, height: width }),
+          open: () => Promise.reject(new Error('a refused image is never opened')),
         },
       });
       invoker = new Invoker(buildRegistry(), uow);
