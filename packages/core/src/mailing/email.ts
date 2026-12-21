@@ -610,6 +610,20 @@ async function mediaOf(
   };
 }
 
+/** These blocks have no inline representation of their content in the mail. */
+export const EMAIL_WEB_ONLY_BLOCKS: readonly BlockType[] = [
+  'social-conversation',
+  'form',
+  'signup-form',
+  'campaign-card',
+  'audio',
+  'overview',
+  'people-grid',
+  'video',
+  'file-download',
+  'paywall',
+];
+
 export const getEmail = defineUseCase({
   name: 'mailing.email.get',
   kind: 'query',

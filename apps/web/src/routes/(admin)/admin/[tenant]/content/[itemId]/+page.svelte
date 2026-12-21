@@ -14,6 +14,10 @@
   import WritingSurface from '#lib/editor/WritingSurface.svelte';
   import ItemTitleField from '#lib/editor/ItemTitleField.svelte';
   import { languageName } from '#lib/admin/format.js';
+  import BlockRest from '#lib/admin/block-fields/BlockRest.svelte';
+  import EditionMail from '#lib/admin/email-preview/EditionMail.svelte';
+  import { editionPicker, editionBlockLabel } from '#lib/editor/edition/picker.js';
+  import { editionOverviewPath, editionWorkspacePath } from '#lib/editor/edition/path.js';
   import BlockFields from '#lib/admin/block-fields/BlockFields.svelte';
   import HeaderImageFields from '#lib/admin/header-fields/HeaderImageFields.svelte';
   import ImagePlacementFields from '#lib/admin/header-fields/ImagePlacementFields.svelte';
@@ -41,10 +45,7 @@
     Actions,
     Badge,
     BlockCard,
-    BlockImage,
     BlockInserter,
-    BlockSummary,
-    BlockText,
     Button,
     Checkbox,
     DocumentOutline,
@@ -67,9 +68,8 @@
   import BlockNameField from '#lib/admin/block-fields/BlockNameField.svelte';
   import { DOC_FIELDS, fieldAnchor, WRITER_FIELD } from '#lib/admin/issue-label.js';
   import { BLOCK_ICONS, BLOCK_PRESENTATION } from '#lib/admin/block-presentation.js';
-  import { blockNotice, restWords } from '#lib/admin/block-rest-words.js';
-  import { pickAny, BLOCK_DEFINITIONS, pick, type BlockType, type MediaCredit } from '@mycel/core';
-  import { creditText, creditWords } from '#lib/blocks/credit.js';
+  import { blockNotice } from '#lib/admin/block-rest-words.js';
+  import { pickAny, BLOCK_DEFINITIONS, pick, type BlockType } from '@mycel/core';
   import { fill, ui, type UiKey, refusalCopy } from '../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
 
@@ -105,9 +105,12 @@
   const posted = $derived(form && 'values' in form ? form.values : null);
   /** Input kept through a login (`recover`, session-restore.js), or a row rearranged (`arrange`). */
   const recovered = $derived(!!(form && 'recovered' in form && form.recovered));
-  /** Discarding it is opening the item again, in the locale the screen shows. */
+  const workspace = $derived(data.workspace);
+  const overviewHref = $derived(
+    `${editionOverviewPath(data.tenant.slug, data.item.id)}?locale=${data.workLocale}`
+  );
   const discardHref = $derived(
-    `/admin/${data.tenant.slug}/content/${data.item.id}?${new URLSearchParams({ locale: data.workLocale })}`
+    `${workspace ? editionWorkspacePath(data.tenant.slug, data.item.id) : `/admin/${data.tenant.slug}/content/${data.item.id}`}?${new URLSearchParams({ locale: data.workLocale })}`
   );
   const values: Record<string, string | string[]> = $derived({
     ...(posted ?? data.values),
@@ -224,7 +227,6 @@
             p.status === 'unpublished' ? 'admin.content.state.offline' : 'admin.content.state.draft'
           );
 
-  /** A stored value: a refused post carries only the locale on screen. */
   const saved = (k: string): string => {
     const x = data.values[k];
     return typeof x === 'string' ? x : '';
@@ -274,7 +276,7 @@
   /** The values of a block's fields: what a refused post typed, else what is stored. */
   const blockValues = (b: (typeof data.blocks)[number]) =>
     typedOver(b.values, { ...posted, ...early }, `b.${b.id}.`);
-  /** The chain of one locale (#86); images are the same in every locale. */
+  /** The chain of one locale (#86). */
   const chain = (l: string) => data.effective[l] ?? data.effective[defaultLocale]!;
   /** Whether a field is empty both as typed and as stored, so what it inherits applies. */
   const empty = (name: string) => !v(name).trim() && !data.values[name];
@@ -282,8 +284,6 @@
     id && data.media.some((m) => m.id === id && m.thumb) ? thumbPath(base, id) : null;
   const cardLabels = $derived(blockCardLabels(t));
   const groupLabels = $derived(blockGroupLabels(t));
-  /** A credit as the page words it (`lib/blocks/Credit.svelte`), in the content locale. */
-  const creditLine = (c: MediaCredit): string => creditText(c, creditWords(ui(work)));
   /** What every insertion point offers: the block types, then the site's patterns (ADR 013.4). */
   const picker = $derived({
     locale: data.locale,
@@ -294,6 +294,7 @@
       icon: BLOCK_ICONS[type],
     })),
     patterns: (data.patterns?.own ?? []).map((p) => ({ value: `pattern:${p.id}`, label: p.name })),
+    ...(workspace ? editionPicker(data.blockTypes, t) : {}),
   });
 </script>
 
@@ -373,59 +374,6 @@
 
 {#snippet nativeProse()}{@render articlePreview(true)}{/snippet}
 
-{#snippet blockRest(b: (typeof data.blocks)[number])}
-  {#snippet picture(img: NonNullable<typeof b.image>, field: string)}
-    {@const prefix = `b.${b.id}.p.${b.type === 'hero' ? 'image.' : ''}`}
-    {@const values = blockValues(b)}
-    <BlockImage
-      src={img.card ? `${base}/media/${img.mediaId}/variant/${img.card.file}` : null}
-      width={img.card?.width ?? 4}
-      height={img.card?.height ?? 3}
-      caption={img.caption}
-      captionSource={img.captionSource}
-      credit={img.credit ? creditLine(img.credit) : null}
-      missing={fill(t('admin.block.image.missing'), { file: img.label })}
-      replace={{ href: `#b-${b.id}-p-${field}`, label: t('admin.block.image.replace') }}
-      thumbSrc={thumbPath(base, img.mediaId)}
-      previewLabel={t('admin.block.image.preview')}
-      alt={{
-        text: values[`${prefix}alt.${work}`] ?? '',
-        decorative: values[`${prefix}decorative`] === 'on',
-        from: `${prefix}alt.${work}`,
-        decorativeFrom: `${prefix}decorative`,
-        label: t('admin.block.field.alt'),
-        decorativeLabel: t('admin.block.image.decorative'),
-        missingLabel: t('admin.block.image.altMissing'),
-      }}
-    />
-  {/snippet}
-  {#if BLOCK_PRESENTATION[b.type].rest === 'image' && b.image}
-    {@render picture(b.image, 'mediaId')}
-  {:else if BLOCK_PRESENTATION[b.type].rest === 'text' && b.text}
-    {#if b.type === 'hero' && b.image}{@render picture(b.image, 'image-mediaId')}{/if}
-    {@const words = restWords(b.text, data.restricted, t, data.locale)}
-    <BlockText view={b.text} {...words} />
-    {#if b.type === 'hero'}
-      <p class="ui-hint">
-        {t('admin.block.hero.legacy')}
-        {#if data.heroConversion?.heroId === b.id}
-          <a href="#hero-conversion">{t('admin.block.hero.move')}</a>
-        {/if}
-      </p>
-    {/if}
-  {:else}
-    {@const image = b.preview.mediaId
-      ? data.media.find((m) => m.id === b.preview.mediaId && m.thumb)
-      : undefined}
-    <BlockSummary
-      text={b.preview.text}
-      thumb={image ? thumbPath(base, image.id) : null}
-      entries={b.preview.entries}
-      empty={t('admin.block.emptySummary')}
-    />
-  {/if}
-{/snippet}
-
 {#snippet blockCard(b: (typeof data.blocks)[number], i: number)}
   {@const prefix = `b.${b.id}.`}
   {@const refused = issues.some((x) => x.name.startsWith(prefix))}
@@ -434,7 +382,7 @@
     id={article && b.type === 'rich-text' ? `native-block-${b.id}` : `block-${b.id}`}
     class="block"
     number={i + 1}
-    type={t(`admin.block.type.${b.type}` as const)}
+    type={workspace ? editionBlockLabel(b.type, t) : t(`admin.block.type.${b.type}` as const)}
     icon={BLOCK_ICONS[b.type]}
     name={b.naming.name}
     nameIfEmpty={b.type === 'image' ? b.image?.label : ''}
@@ -458,7 +406,16 @@
     {#snippet nameField()}
       <BlockNameField block={b} values={blockValues(b)} {work} {t} editable={data.canWrite} />
     {/snippet}
-    {#snippet rest()}{@render blockRest(b)}{/snippet}
+    {#snippet rest()}<BlockRest
+        {b}
+        values={blockValues(b)}
+        {work}
+        {base}
+        locale={data.locale}
+        restricted={data.restricted}
+        heroId={data.heroConversion?.heroId}
+        media={data.media}
+      />{/snippet}
     {#snippet actions()}
       {#if data.canWrite}
         {#if !pending}
@@ -596,44 +553,53 @@
   <!-- MY-110 B3 (ADR 025): title, lead and main image are one header, in the order the page
        shows them; the blocks follow as their own section. The heading is for the outline only:
        the big title field already says where the header starts. -->
-  <section aria-labelledby="item-header" class="item-header">
-    <h3 id="item-header" class="ui-visually-hidden">{t('admin.content.header.title')}</h3>
-    <ItemTitleField
-      locale={work}
-      label={t('admin.content.edit.titleLabel')}
-      value={v(`title.${work}`)}
-      required={work === defaultLocale}
-    />
-    {@render translateLinks('title', 'title', work, t('admin.content.field.title'))}
-    {@render area(`lead.${work}`, t('admin.content.field.lead'), 1000)}
-    {@render translateLinks('lead', 'lead', work, t('admin.content.field.lead'))}
-    <ProfileFields {data} {work} {v} />
-    <HeaderImageFields
-      {base}
-      locale={data.locale}
-      {work}
-      {docLocales}
-      {v}
-      {saved}
-      media={data.media}
-      upload={data.upload}
-      {heroAltRefused}
-    />
-    {#if data.heroConversion}
-      <div id="hero-conversion">
-        <HeroConversion
-          c={data.heroConversion}
-          locale={data.locale}
-          {work}
-          {defaultLocale}
-          formaction={action('convertHero')}
-        />
-      </div>
-    {/if}
-  </section>
-
+  {#if workspace}
+    <section aria-labelledby="edition-intro">
+      <h2 id="edition-intro">{t('admin.newsletter.overview.intro')}</h2>
+      {#if saved(`lead.${work}`)}<p>{saved(`lead.${work}`)}</p>{/if}
+      <p><a href={`${overviewHref}#intro`}>{t('admin.newsletter.workspace.editIntro')}</a></p>
+    </section>
+  {:else}
+    <section aria-labelledby="item-header" class="item-header">
+      <h3 id="item-header" class="ui-visually-hidden">{t('admin.content.header.title')}</h3>
+      <ItemTitleField
+        locale={work}
+        label={t('admin.content.edit.titleLabel')}
+        value={v(`title.${work}`)}
+        required={work === defaultLocale}
+      />
+      {@render translateLinks('title', 'title', work, t('admin.content.field.title'))}
+      {@render area(`lead.${work}`, t('admin.content.field.lead'), 1000)}
+      {@render translateLinks('lead', 'lead', work, t('admin.content.field.lead'))}
+      <ProfileFields {data} {work} {v} />
+      <HeaderImageFields
+        {base}
+        locale={data.locale}
+        {work}
+        {docLocales}
+        {v}
+        {saved}
+        media={data.media}
+        upload={data.upload}
+        {heroAltRefused}
+      />
+      {#if data.heroConversion}
+        <div id="hero-conversion">
+          <HeroConversion
+            c={data.heroConversion}
+            locale={data.locale}
+            {work}
+            {defaultLocale}
+            formaction={action('convertHero')}
+          />
+        </div>
+      {/if}
+    </section>
+  {/if}
   <section aria-labelledby="blocks" class="item-blocks">
-    <h3 id="blocks">{t('admin.block.title')}</h3>
+    <svelte:element this={workspace ? 'h2' : 'h3'} id="blocks"
+      >{t('admin.block.title')}</svelte:element
+    >
     {#if article && data.canWrite}
       <WritingSurface
         content={data.articleEditor}
@@ -654,7 +620,7 @@
     {/if}
     {#if data.blocks.length === 0 && !pending}
       <EmptyState title={t('admin.block.empty')} level={3} />
-      {#if data.canWrite && offers(data.patterns)}
+      {#if data.canWrite && !workspace && offers(data.patterns)}
         <PatternChoice id="patternId" locale={data.locale} choices={data.patterns} />
         <Button variant="secondary" formaction={action('pattern')}
           >{t('admin.content.new.pattern')}</Button
@@ -706,7 +672,12 @@
         <Fieldset legend={t('admin.block.add')}>
           <BlockInserter id="end" place="end" label={t('admin.block.insert.end')} {...picker} />
         </Fieldset>
-        <SavePattern blocks={data.blocks} locale={data.locale} {action} failed={form?.error} />
+        {#if !workspace}<SavePattern
+            blocks={data.blocks}
+            locale={data.locale}
+            {action}
+            failed={form?.error}
+          />{/if}
       </div>
     {/if}
   </section>
@@ -1049,25 +1020,36 @@
       tabindex="-1"
       aria-hidden="true">{t('admin.content.edit.save')}</button
     >
+    {#snippet editorDock()}
+      <Button variant="secondary" form="item-edit" formaction={action('save')}
+        >{t('admin.content.edit.save')}</Button
+      >
+      {#if mainPublication || others.length}<Button href="#publication-panel"
+          >{t('admin.content.action.openPublication')}</Button
+        >{/if}
+    {/snippet}
     <ItemBar
-      compact
+      dock={workspace ? undefined : editorDock}
+      compact={!workspace}
       locale={data.locale}
-      back={{ href: data.listPath, label: backLabel }}
-      title={fill(t('admin.content.edit.title'), { type: typeName })}
-      state={mainPublication
-        ? compactStateOf(mainPublication)
-        : data.translating
-          ? fill(t('admin.locale.translate.title'), { locale: work })
-          : undefined}
-      stateDetail={state?.text}
-      tone={state?.tone}
+      back={{ href: workspace ? overviewHref : data.listPath, label: backLabel }}
+      title={workspace ? title : fill(t('admin.content.edit.title'), { type: typeName })}
+      state={workspace?.sent
+        ? t('admin.newsletter.editions.view.sent')
+        : mainPublication
+          ? compactStateOf(mainPublication)
+          : data.translating
+            ? fill(t('admin.locale.translate.title'), { locale: work })
+            : undefined}
+      stateDetail={workspace?.sent ? undefined : state?.text}
+      tone={workspace?.sent ? 'success' : state?.tone}
       save={data.canWrite
         ? {
             text: recovered
               ? t('admin.content.save.unsaved')
               : form
                 ? t('admin.content.save.refused')
-                : data.saved
+                : data.saved || workspace
                   ? t('admin.content.save.saved')
                   : '',
             unsaved: t('admin.content.save.unsaved'),
@@ -1088,7 +1070,21 @@
         {/if}
       {/snippet}
       {#snippet actions()}
-        {#if livePreview}
+        {#if workspace}
+          <Button href="#edition-mail" variant="secondary"
+            >{t('admin.newsletter.workspace.preview')}</Button
+          >
+          {#if data.canWrite}<Button
+              variant="secondary"
+              form="item-edit"
+              formaction={action('save')}>{t('admin.content.edit.save')}</Button
+            >{/if}
+          {#if data.canWrite}
+            <Button form="item-edit" formaction={action('save')} name="finishEdition" value="yes"
+              >{t('admin.newsletter.workspace.finish')}</Button
+            >
+          {:else}<Button href={overviewHref}>{t('admin.newsletter.workspace.finish')}</Button>{/if}
+        {:else if livePreview}
           <button
             type="button"
             class="ui-button secondary ui-preview-toggle"
@@ -1100,7 +1096,7 @@
             >{t('admin.content.edit.previewShort')}</button
           >
         {/if}
-        {#if !data.translating}
+        {#if !workspace && !data.translating}
           <Button
             variant="secondary"
             class="ui-preview-link"
@@ -1111,14 +1107,6 @@
             ><Icon name="external-link" />{t('admin.content.edit.previewShort')}</Button
           >
         {/if}
-      {/snippet}
-      {#snippet dock()}
-        <Button variant="secondary" form="item-edit" formaction={action('save')}
-          >{t('admin.content.edit.save')}</Button
-        >
-        {#if mainPublication || others.length}<Button href="#publication-panel"
-            >{t('admin.content.action.openPublication')}</Button
-          >{/if}
       {/snippet}
     </ItemBar>
   {/snippet}
@@ -1164,18 +1152,21 @@
     {/if}
   {/snippet}
 
-  <p id="new-tab" class="ui-visually-hidden">{t('admin.content.edit.newTab')}</p>
-  <Tabs
-    id="item-tabs"
-    label={t('admin.content.tab.label')}
-    tabs={[
-      { id: 'content', label: t('admin.content.tab.content'), content: contentTab },
-      { id: 'featured', label: t('admin.content.tab.featured'), content: featuredTab },
-      { id: 'findability', label: t('admin.content.tab.findability'), content: findabilityTab },
-      { id: 'settings', label: t('admin.content.tab.settings'), content: settingsTab },
-    ]}
-  />
-
+  {#if !workspace}<p id="new-tab" class="ui-visually-hidden">
+      {t('admin.content.edit.newTab')}
+    </p>{/if}
+  {#if workspace}{@render contentTab()}{:else}
+    <Tabs
+      id="item-tabs"
+      label={t('admin.content.tab.label')}
+      tabs={[
+        { id: 'content', label: t('admin.content.tab.content'), content: contentTab },
+        { id: 'featured', label: t('admin.content.tab.featured'), content: featuredTab },
+        { id: 'findability', label: t('admin.content.tab.findability'), content: findabilityTab },
+        { id: 'settings', label: t('admin.content.tab.settings'), content: settingsTab },
+      ]}
+    />
+  {/if}
   {#snippet preview()}
     {#if livePreview}
       <section
@@ -1218,108 +1209,116 @@
   {/snippet}
 
   {#snippet aside()}
-    <ItemPanels campaign={data.campaign} {article} locale={data.locale} />
-    {#if mainPublication || others.length}
-      <PublicationDrawer
-        id="publication-panel"
-        title={t('admin.content.publication.title')}
-        locale={data.locale}
-        refused={!!(form && 'locale' in form && !form.conflict)}
-      >
-        {#if form && 'locale' in form && !form.conflict}{@render refusalNotice()}{/if}
-        {#if mainPublication}{@render statusCard(mainPublication)}{:else}<h3>
-            {languageName(work)}
-          </h3>
-          <p>{fill(t('admin.locale.translate.title'), { locale: work })}</p>{/if}
-        {#if multi && others.length}
-          <section aria-labelledby="other-locales" class="item-locales">
-            <h3 id="other-locales">{t('admin.content.item.locales')}</h3>
-            {#each others as o (o.locale)}
-              <div class="ui-publication-locale">
-                <div>
-                  <strong>{languageName(o.locale)}</strong>
-                  {#if o.publication}<span>{stateOf(o.publication).text}</span>{/if}
-                  {#if o.state !== 'ok'}<span class="ui-hint">{stateWords(o.state)}</span>{/if}
+    {#if workspace}<EditionMail locale={data.locale} mail={workspace} />{:else}
+      <ItemPanels campaign={data.campaign} {article} locale={data.locale} />
+      {#if mainPublication || others.length}
+        <PublicationDrawer
+          id="publication-panel"
+          title={t('admin.content.publication.title')}
+          locale={data.locale}
+          refused={!!(form && 'locale' in form && !form.conflict)}
+        >
+          {#if form && 'locale' in form && !form.conflict}{@render refusalNotice()}{/if}
+          {#if mainPublication}{@render statusCard(mainPublication)}{:else}<h3>
+              {languageName(work)}
+            </h3>
+            <p>{fill(t('admin.locale.translate.title'), { locale: work })}</p>{/if}
+          {#if multi && others.length}
+            <section aria-labelledby="other-locales" class="item-locales">
+              <h3 id="other-locales">{t('admin.content.item.locales')}</h3>
+              {#each others as o (o.locale)}
+                <div class="ui-publication-locale">
+                  <div>
+                    <strong>{languageName(o.locale)}</strong>
+                    {#if o.publication}<span>{stateOf(o.publication).text}</span>{/if}
+                    {#if o.state !== 'ok'}<span class="ui-hint">{stateWords(o.state)}</span>{/if}
+                  </div>
+                  <Button
+                    variant="secondary"
+                    formaction={action('switchLocale')}
+                    name="to"
+                    value={o.locale}>{t('admin.block.card.edit')}</Button
+                  >
                 </div>
-                <Button
-                  variant="secondary"
-                  formaction={action('switchLocale')}
-                  name="to"
-                  value={o.locale}>{t('admin.block.card.edit')}</Button
-                >
-              </div>
-            {/each}
-          </section>
+              {/each}
+            </section>
+          {/if}
+          <p class="ui-hint">{t('admin.content.publication.chosenLocale')}</p>
+        </PublicationDrawer>
+      {/if}
+      <section aria-labelledby="this-item">
+        <h2 id="this-item">{t('admin.content.item.title')}</h2>
+        <HeaderFields
+          legacy={!data.values.articleProfile}
+          locale={data.locale}
+          {work}
+          {article}
+          {v}
+          items={data.items}
+          choices="{base}/content/choices?locale={encodeURIComponent(work)}"
+          bad={(name) => issues.some((i) => i.name === name || i.name.startsWith(`${name}.`))}
+        />
+        <MetaList items={[{ term: t('admin.content.item.url'), value: data.item.path }]} />
+        {#if data.canWrite}
+          <SlugField
+            locale={data.locale}
+            slug={v('slug')}
+            baseSlug={v('baseSlug')}
+            stored={data.item.slug}
+            flagged={flagged('slug')}
+          />
         {/if}
-        <p class="ui-hint">{t('admin.content.publication.chosenLocale')}</p>
-      </PublicationDrawer>
-    {/if}
-    <section aria-labelledby="this-item">
-      <h2 id="this-item">{t('admin.content.item.title')}</h2>
-      <HeaderFields
-        legacy={!data.values.articleProfile}
-        locale={data.locale}
-        {work}
-        {article}
-        {v}
-        items={data.items}
-        choices="{base}/content/choices?locale={encodeURIComponent(work)}"
-        bad={(name) => issues.some((i) => i.name === name || i.name.startsWith(`${name}.`))}
-      />
-      <MetaList items={[{ term: t('admin.content.item.url'), value: data.item.path }]} />
-      {#if data.canWrite}
-        <SlugField
+        <OldAddresses {data} {action} />
+        {#if article}
+          <AuthorPicker
+            locale={data.locale}
+            {authors}
+            selected={list('authorIds')}
+            write={data.canWrite}
+            name={v('newAuthorName')}
+            slug={v('newAuthorSlug')}
+            action={action('addAuthor')}
+          />
+          <Select
+            id="sectionId"
+            name="sectionId"
+            label={t('admin.content.field.section')}
+            locale={data.locale}
+            value={v('sectionId')}
+            options={[
+              { value: '', label: t('admin.content.edit.noSection') },
+              ...sections.map((s) => ({ value: s.id, label: s.title })),
+            ]}
+          />
+          {@render translateLinks('sectionId', 'sectionId', work, '')}
+          {@render text('tags', t('admin.content.field.tags'), { max: 2000 })}
+        {/if}
+        <DossierFields
           locale={data.locale}
-          slug={v('slug')}
-          baseSlug={v('baseSlug')}
-          stored={data.item.slug}
-          flagged={flagged('slug')}
-        />
-      {/if}
-      <OldAddresses {data} {action} />
-      {#if article}
-        <AuthorPicker
-          locale={data.locale}
-          {authors}
-          selected={list('authorIds')}
+          {base}
+          choices={dossiers}
+          selected={list('dossierIds')}
+          noBox={v('noDossierBox') === 'on'}
           write={data.canWrite}
-          name={v('newAuthorName')}
-          slug={v('newAuthorSlug')}
-          action={action('addAuthor')}
+          removeAction={action('save')}
+          invalid={flagged('dossiers')}
         />
-        <Select
-          id="sectionId"
-          name="sectionId"
-          label={t('admin.content.field.section')}
-          locale={data.locale}
-          value={v('sectionId')}
-          options={[
-            { value: '', label: t('admin.content.edit.noSection') },
-            ...sections.map((s) => ({ value: s.id, label: s.title })),
-          ]}
-        />
-        {@render translateLinks('sectionId', 'sectionId', work, '')}
-        {@render text('tags', t('admin.content.field.tags'), { max: 2000 })}
-      {/if}
-      <DossierFields
-        locale={data.locale}
-        {base}
-        choices={dossiers}
-        selected={list('dossierIds')}
-        noBox={v('noDossierBox') === 'on'}
-        write={data.canWrite}
-        removeAction={action('save')}
-        invalid={flagged('dossiers')}
-      />
-      <p>
-        <a href="{base}/content/{data.item.id}/revisions">{t('admin.content.revisions')}</a>
-      </p>
-    </section>
-    {#if data.canWrite}<EditorShortcuts locale={data.locale} />{/if}
+        <p>
+          <a href="{base}/content/{data.item.id}/revisions">{t('admin.content.revisions')}</a>
+        </p>
+      </section>
+      {#if data.canWrite}<EditorShortcuts locale={data.locale} />{/if}
+    {/if}
   {/snippet}
 </EditPage>
 
 <style>
+  :global(.ui-edit-page:has(#edition-mail) .ui-item-bar-back) {
+    text-decoration: none;
+  }
+  :global(.ui-edit-page:has(#edition-mail) .ui-item-bar-title) {
+    line-height: 1.16;
+  }
   .native-block {
     border: 0;
     padding: 0;

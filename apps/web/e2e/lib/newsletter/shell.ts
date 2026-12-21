@@ -21,6 +21,7 @@ import { isA11y } from '../project';
 import { freshContext } from '../content-admin/fresh-context';
 import { mailTo } from '../forms/mail';
 import { ADMIN, login } from '../login';
+import { exerciseEditionWorkspace } from './workspace';
 
 const AUTHOR = 'newsletter-author@probe.test';
 
@@ -177,6 +178,7 @@ export async function exerciseNewsletterShell(page: Page) {
       path: test.info().outputPath('edition-overview-320-200.png'),
       fullPage: true,
     });
+  await exerciseEditionWorkspace(page, overviewUrl, subject);
   await page.getByRole('button', { name: 'Test naar mij sturen' }).click();
   await mailTo(ADMIN, new RegExp(`^\\[Test\\] ${subject}$`));
   await page.locator('#send').getByRole('link', { name: 'Versturen…' }).click();
@@ -222,6 +224,13 @@ export async function exerciseNewsletterShell(page: Page) {
     await expect(iframe).toHaveAttribute('src', sentSource!);
     await expect(frame).toContainText(intro);
     await expect(frame).not.toContainText(correction);
+    await page.getByRole('link', { name: /Inhoud samenstellen/ }).click();
+    await expect(page.locator('#edition-mail iframe')).toHaveAttribute('src', sentSource!);
+    await expect(page.frameLocator('#edition-mail iframe').locator('body')).toContainText(intro);
+    await expect(page.frameLocator('#edition-mail iframe').locator('body')).not.toContainText(
+      correction
+    );
+    await page.getByRole('link', { name: 'Overzicht', exact: true }).click();
     await page.setViewportSize(NARROW);
   }
   await page.getByRole('button', { name: 'Dupliceren' }).click();

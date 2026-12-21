@@ -1,6 +1,7 @@
 // flow: publish
 // An operator writes and publishes: the content lifecycle, revisions, conflicts and preview.
 
+import { checkEditionWorkspace } from './lib/newsletter/workspace';
 import { exerciseVacancyIndex } from './lib/events/vacancy-index';
 import {
   exerciseNewsletterShell,
@@ -2123,6 +2124,8 @@ test.describe('the newsletter environment', () => {
   test.use({ viewport: NARROW, locale: 'nl-NL' });
   test('has its own menu; a list leads to its subscribers; New edition makes a draft', ({ page }) =>
     exerciseNewsletterShell(page));
+  test('the edition workbench keeps its actions readable and accessible', ({ page }) =>
+    checkEditionWorkspace(page));
   test('shows a member without supporters:read Editions only', ({ page }) =>
     exerciseNewsletterWithoutSupporters(page));
 });

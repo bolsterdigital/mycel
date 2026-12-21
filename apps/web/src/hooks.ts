@@ -12,6 +12,7 @@
 
 import type { Reroute } from '@sveltejs/kit/hooks';
 import type { Runtime } from '@mycel/api/compose';
+import { editionEditorTarget } from '#lib/editor/edition/path.js';
 import { RUNTIME_KEY } from '#lib/runtime-key.js';
 
 const hostAgnostic = (path: string) =>
@@ -25,6 +26,8 @@ const hostAgnostic = (path: string) =>
   path.startsWith('/admin/');
 
 export const reroute: Reroute = async ({ url }) => {
+  const editor = editionEditorTarget(url.pathname);
+  if (editor) return editor;
   if (!import.meta.env.SSR || hostAgnostic(url.pathname)) return;
   const rt = (globalThis as typeof globalThis & { [RUNTIME_KEY]?: Runtime })[RUNTIME_KEY];
   if (!rt) return;

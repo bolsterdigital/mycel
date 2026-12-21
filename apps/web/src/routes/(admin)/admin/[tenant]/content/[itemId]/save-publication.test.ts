@@ -86,7 +86,9 @@ describe('save before a publication action', () => {
         return run(uc, p, input);
       });
       const outcome = await Promise.resolve(
-        actions[action]!(event(item.id, revision.id, revision.document, action))
+        actions[action as keyof typeof actions]!(
+          event(item.id, revision.id, revision.document, action)
+        )
       ).catch((e: unknown) => e);
       expect(other).toBeDefined();
       expect(outcome).toMatchObject({

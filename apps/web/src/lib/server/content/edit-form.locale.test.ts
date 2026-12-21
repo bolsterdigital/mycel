@@ -149,6 +149,32 @@ describe('a save in one locale (#66 PR 4)', () => {
     );
   });
 
+  it('keeps edition metadata when the workbench posts only its blocks', () => {
+    const base = ContentDocument.parse({
+      ...documentOf('article', [], false),
+      profile: 'edition',
+      delivery: {
+        web: false,
+        email: {
+          listId: 'news',
+          subject: { nl: 'Onderwerp' },
+          preheader: { nl: 'Voorbeeldregel' },
+        },
+      },
+    });
+    const data = formData({ editLocale: 'nl' });
+    const { document } = formDocument(
+      base,
+      valuesFromForm(data),
+      posted(data),
+      '2026-10-30',
+      'nl',
+      undefined,
+      true
+    );
+    expect(document).toEqual(base);
+  });
+
   it('keeps a list row whose shown locale is emptied while another locale has text', () => {
     const faq = examples.findIndex((e) => e.type === 'faq');
     const base = documentOf('page', [faq], false);

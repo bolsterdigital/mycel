@@ -330,6 +330,22 @@ describe('the one edit form', () => {
     expect(pendingUntouched(image, postedValues(picked), LOCALES)).toBe(false);
   });
 
+  it('starts the edition overview choices as articles or upcoming events', () => {
+    const form = new FormData();
+    expect(insertQuery('overview:articles|end', form)).toEqual({
+      insert: 'overview',
+      place: 'end',
+    });
+    const query = insertQuery('overview:events|end', form);
+    expect(query).toEqual({ insert: 'overview', place: 'end', source: 'event' });
+    const pending = pendingBlock(query.insert!, query.place!, null, [])!;
+    const view = pendingView(pending, ['nl'], undefined, [], query.source);
+    expect(view.values['new.p.source']).toBe('event');
+    expect(view.values['new.p.when']).toBe('upcoming');
+    expect(view.dropped).toBe(false);
+    expect(insertQuery('image:unknown|end', form).insert).toBe('image:unknown');
+  });
+
   // Images dropped on the screen: their ids reach the pending block through the query, each
   // once and valid, and the block starts with the pictures and without alt text.
   it('starts a pending image or gallery with the dropped images', () => {

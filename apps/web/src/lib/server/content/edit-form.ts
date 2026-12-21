@@ -163,8 +163,11 @@ export function insertQuery(choice: string, data: FormData): Record<string, stri
     return typeof value === 'string' ? value : '';
   };
   const media = droppedMedia(field('insertMedia'));
+  const selected = divider < 0 ? field(`insertType.${anchor || place}`) : choice.slice(0, divider);
+  const overview = selected === 'overview:articles' || selected === 'overview:events';
   return {
-    insert: divider < 0 ? field(`insertType.${anchor || place}`) : choice.slice(0, divider),
+    insert: overview ? 'overview' : selected,
+    ...(selected === 'overview:events' ? { source: 'event' } : {}),
     place,
     ...(anchor ? { anchor } : {}),
     ...(media.length ? { media: media.join(',') } : {}),
@@ -179,11 +182,16 @@ export function pendingView(
   p: PendingBlock,
   locales: readonly string[],
   typed?: Record<string, string | string[]>,
-  media: readonly string[] = []
+  media: readonly string[] = [],
+  source?: string | null
 ): PendingView {
   const hidden = pendingFields(p);
   const values: Record<string, string> = {};
-  const props = typed ? undefined : droppedProps(p.type, media);
+  const dropped = typed ? undefined : droppedProps(p.type, media);
+  const props =
+    !typed && p.type === 'overview' && source === 'event'
+      ? { source: 'event', when: 'upcoming' }
+      : dropped;
   if (typed) {
     for (const [k, v] of Object.entries(typed))
       if (k.startsWith(`${NEW_BLOCK}p.`) || k.endsWith('.rows'))
@@ -197,7 +205,7 @@ export function pendingView(
     anchor: hidden[`${NEW_BLOCK}anchor`] || null,
     hidden,
     values,
-    dropped: !!props,
+    dropped: !!dropped,
   };
 }
 
@@ -440,9 +448,10 @@ export function formDocument(
   post: Posted,
   today: string,
   editing?: string | null,
-  skip?: string
+  skip?: string,
+  blocksOnly = false
 ): { document: ContentDocumentInput; blocks: Block[]; errors: FormError[] } {
-  const doc = documentFrom(base, values, today, editing);
+  const doc = blocksOnly ? base : documentFrom(base, values, today, editing);
   let kept = doc.blocks as Block[];
   const article = post.get('articleEditor');
   if (article && editing && base.type === 'article') {
