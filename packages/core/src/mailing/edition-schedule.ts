@@ -49,9 +49,9 @@ export const scheduleEdition = defineUseCase({
   examples: [{ input: { ...example, at: '2030-01-01T08:00:00+01:00' } }],
   async handler(ctx, { itemId, at, locales, site }) {
     requireEntitled(ctx.principal, 'mailing.enabled');
+    const item = await draft(ctx, itemId);
     if (!can(ctx.principal, 'content:publish'))
       throw refusal('authorization', 'missing capability content:publish', 'forbidden');
-    const item = await draft(ctx, itemId);
     const now = ctx.clock.now();
     const time = new Date(at);
     if (time <= now)

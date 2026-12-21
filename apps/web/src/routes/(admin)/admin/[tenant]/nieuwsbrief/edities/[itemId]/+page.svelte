@@ -217,7 +217,8 @@
           zone: data.scheduleZone,
         })}
       </p>
-      <p>{t('admin.newsletter.schedule.latest')}</p></Notice
+      <p>{t('admin.newsletter.schedule.latest')}</p>
+      {#if !data.canWithdraw}<p>{t('admin.newsletter.schedule.write')}</p>{/if}</Notice
     >
   {/if}
   {#if form && 'withdrawn' in form && form.withdrawn}<Notice tone="success"
