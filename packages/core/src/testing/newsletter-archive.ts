@@ -57,23 +57,7 @@ export async function observeNewsletterArchive(
     archiveAddresses: {},
   });
   const second = await invoker.run(useCases.getArchive, admin, { list: secondForm.list });
-  for (const list of [form.list, secondForm.list])
-    await uow.run(admin, (ctx) =>
-      ingest(
-        ctx,
-        SupporterEvent.parse({
-          schema: 'wings.supporter-event.v1',
-          id: `signup-${list}`,
-          type: 'newsletter.subscribed',
-          email: `${list}@example.org`,
-          occurred_at: ctx.clock.now().toISOString(),
-          source: 'test',
-          source_site: 'urn:test',
-          source_ref: `test:${list}`,
-          props: { list, confirmed: true, locale: 'nl' },
-        })
-      )
-    );
+  await subscribeArchiveLists(uow, admin, [form.list, secondForm.list]);
   const mail = await sendArchiveEdition(invoker, admin, 'first', form.list);
   await sendArchiveEdition(invoker, admin, 'second', form.list);
   await sendArchiveEdition(invoker, admin, 'other', secondForm.list);
@@ -161,6 +145,26 @@ export async function observeNewsletterArchive(
     withoutPage: [contentPath(withoutPage, 'nl', 'nl'), withoutPage.edition?.archive],
     confirmation: confirmation.status,
   };
+}
+
+async function subscribeArchiveLists(uow: UnitOfWork, admin: Principal, lists: string[]) {
+  for (const list of lists)
+    await uow.run(admin, (ctx) =>
+      ingest(
+        ctx,
+        SupporterEvent.parse({
+          schema: 'wings.supporter-event.v1',
+          id: `signup-${list}`,
+          type: 'newsletter.subscribed',
+          email: `${list}@example.org`,
+          occurred_at: ctx.clock.now().toISOString(),
+          source: 'test',
+          source_site: 'urn:test',
+          source_ref: `test:${list}`,
+          props: { list, confirmed: true, locale: 'nl' },
+        })
+      )
+    );
 }
 
 async function sendArchiveEdition(
