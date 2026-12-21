@@ -295,7 +295,6 @@
     min-height: var(--tap);
   }
   .ui-choice input {
-    /* A native choice keeps its 24px minimum even beside other fields in a narrow editor. */
     width: max(1.25rem, 24px);
     height: max(1.25rem, 24px);
     margin: 0;
