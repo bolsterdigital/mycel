@@ -7,6 +7,7 @@
 // scheduling run, so a fallback never makes an unfinished translation look published. Rejected:
 // one document per locale, and draft and live as two tables of documents (ADR 012 rule 4).
 
+import { Uuid } from '../util/ids.js';
 import { ImagePlacement } from '../media/placement.js';
 import { VacancyDetails } from './vacancy/details.js';
 import { ArticlePresentation } from './header/article-profile.js';
@@ -113,7 +114,7 @@ export const Seo = z
     description: localized(z.string().min(1).max(500)).optional(),
     noindex: z.boolean().default(false),
     canonical: CanonicalUrl.optional(),
-    imageId: z.string().guid().optional(),
+    imageId: Uuid.optional(),
     /**
      * The alt of the own share image per locale (`og:image:alt`): alt text belongs to a use, so a
      * share image chosen here is described here. Ignored without `imageId`.
@@ -144,7 +145,7 @@ export const Teaser = z.union([
 export const Access = z
   .object({
     level: z.enum(['public', 'members', 'tier']),
-    tierIds: z.array(z.string().guid()).min(1).max(20).optional(),
+    tierIds: z.array(Uuid).min(1).max(20).optional(),
     teaser: Teaser.default('lead'),
   })
   .strict();
@@ -260,7 +261,7 @@ const MAX_DOSSIERS = 3;
  * members refuse the trash, where the brief wants its boxes to disappear.
  */
 const Dossiers = z
-  .array(z.object({ itemId: z.string().guid() }).strict())
+  .array(z.object({ itemId: Uuid }).strict())
   .max(MAX_DOSSIERS, 'content.dossier.too-many')
   .refine((d) => new Set(d.map((v) => v.itemId)).size === d.length, 'content.dossier.duplicate');
 
@@ -283,7 +284,7 @@ function documentSchemas<B extends typeof Block | typeof BlockInput>(block: B) {
     blocks: z.array(block).max(1000),
     machineTranslation: z.record(Locale, z.array(z.string().min(1))).optional(),
     /** The image on the item's own page, after title and lead (#86); nothing inherits into it. */
-    heroImageId: z.string().guid().optional(),
+    heroImageId: Uuid.optional(),
     /**
      * What the hero image says, per locale (#99), like an image block's alt. Absent: the image is
      * decorative and the title and lead carry the meaning. Present: it describes the image, so
@@ -294,7 +295,7 @@ function documentSchemas<B extends typeof Block | typeof BlockInput>(block: B) {
      * Where the item is featured elsewhere (cards, grids, collections): its own image, title and
      * description. Each falls back along the chain in `effective.ts` when absent.
      */
-    featuredImageId: z.string().guid().optional(),
+    featuredImageId: Uuid.optional(),
     heroPlacement: ImagePlacement.optional(),
     featuredPlacement: ImagePlacement.optional(),
     featured: Featured.optional(),
@@ -342,11 +343,11 @@ function documentSchemas<B extends typeof Block | typeof BlockInput>(block: B) {
       /** `edition` (ADR 042), fixed at creation like a page's profile; absent on an article. */
       profile: z.enum(ARTICLE_TYPE_PROFILES).optional(),
       authorIds: z
-        .array(z.string().guid())
+        .array(Uuid)
         .max(20)
         .refine((a) => new Set(a).size === a.length, 'content.authors.duplicate')
         .default([]),
-      sectionId: z.string().guid().nullable().default(null),
+      sectionId: Uuid.nullable().default(null),
       series: localized(z.string().trim().min(1).max(160)).optional(),
       tags: Tags.default([]),
       corrections: z.array(Correction).max(100).default([]),
@@ -628,12 +629,12 @@ const Timestamp = z.string().datetime({ offset: true });
 export const LocalePublication = z.object({
   locale: Locale,
   status: LocaleStatus,
-  publishedRevisionId: z.string().guid().nullable(),
+  publishedRevisionId: Uuid.nullable(),
   publishedAt: Timestamp.nullable(),
   firstPublishedAt: Timestamp.nullable(),
-  scheduledRevisionId: z.string().guid().nullable(),
+  scheduledRevisionId: Uuid.nullable(),
   scheduledFor: Timestamp.nullable(),
-  scheduleId: z.string().guid().nullable(),
+  scheduleId: Uuid.nullable(),
   /** Published, and the latest revision is not the published one (ADR 018 rule 3). */
   hasUnpublishedChanges: z.boolean(),
   /** Offered for publication: since when, with the writer's note; null when not offered. */
@@ -642,7 +643,7 @@ export const LocalePublication = z.object({
 export type LocalePublication = z.infer<typeof LocalePublication>;
 
 export const ContentItem = z.object({
-  id: z.string().guid(),
+  id: Uuid,
   type: ContentType,
   /** A page's type profile (ADR 022 rule 3), fixed at creation; null on every other item. */
   profile: ContentProfile.nullable(),
@@ -650,7 +651,7 @@ export const ContentItem = z.object({
   title: localized(z.string()),
   defaultLocale: Locale,
   locales: z.array(Locale),
-  latestRevisionId: z.string().guid(),
+  latestRevisionId: Uuid,
   createdAt: Timestamp,
   updatedAt: Timestamp,
   publication: z.array(LocalePublication),
@@ -658,13 +659,11 @@ export const ContentItem = z.object({
 export type ContentItem = z.infer<typeof ContentItem>;
 
 /** A bulk effect composes with an existing assist or merge origin, never replaces it. */
-const BulkOrigin = z
-  .object({ runId: z.string().guid(), phase: z.enum(['apply', 'undo']) })
-  .strict();
+const BulkOrigin = z.object({ runId: Uuid, phase: z.enum(['apply', 'undo']) }).strict();
 
 export const Revision = z.object({
-  id: z.string().guid(),
-  itemId: z.string().guid(),
+  id: Uuid,
+  itemId: Uuid,
   createdAt: Timestamp,
   actor: Actor,
   /**
@@ -677,7 +676,7 @@ export const Revision = z.object({
       z
         .object({
           bulk: BulkOrigin.optional(),
-          suggestionId: z.string().guid(),
+          suggestionId: Uuid,
           task: z.enum(['alt', 'translate', 'lead', 'headline', 'section']),
           provider: z.string(),
           model: z.string(),
@@ -687,9 +686,7 @@ export const Revision = z.object({
       z
         .object({
           bulk: BulkOrigin.optional(),
-          merged: z
-            .object({ baseRevisionId: z.string().guid(), latestRevisionId: z.string().guid() })
-            .strict(),
+          merged: z.object({ baseRevisionId: Uuid, latestRevisionId: Uuid }).strict(),
         })
         .strict(),
       z.object({ bulk: BulkOrigin }).strict(),
@@ -720,7 +717,7 @@ export const PersonInput = z
     publicEmail: z.string().email().max(320).optional(),
     phone: z.string().min(1).max(100).optional(),
     pagePolicy: z.enum(['auto', 'always', 'never']).default('auto'),
-    imageId: z.string().guid().optional(),
+    imageId: Uuid.optional(),
     imagePlacement: ImagePlacement.optional(),
     links: z
       .array(
@@ -751,7 +748,7 @@ export const PersonInput = z
   })
   .strict();
 export const Person = PersonInput.extend({
-  id: z.string().guid(),
+  id: Uuid,
   slug: Slug,
   createdAt: Timestamp,
   updatedAt: Timestamp,
@@ -791,16 +788,16 @@ export const SectionInput = z.strictObject({
   title: localized(z.string().min(1).max(200)),
   description: localized(z.string().min(1).max(2000)).optional(),
   order: z.number().int().min(0).max(10_000).default(0),
-  imageId: z.string().guid().nullish(),
+  imageId: Uuid.nullish(),
   imagePlacement: ImagePlacement.nullish(),
   links: SectionLinks.optional(),
 });
 export const Section = SectionInput.extend({
-  id: z.string().guid(),
+  id: Uuid,
   slug: Slug,
   createdAt: Timestamp,
   updatedAt: Timestamp,
-  imageId: z.string().guid().optional(),
+  imageId: Uuid.optional(),
   imagePlacement: ImagePlacement.optional(),
   links: SectionLinks.default([]),
 });
@@ -823,7 +820,7 @@ export const PatternInput = z
   .strict();
 export type PatternInput = z.infer<typeof PatternInput>;
 export const Pattern = PatternInput.extend({
-  id: z.string().guid(),
+  id: Uuid,
   blocks: z.array(Block),
   createdAt: Timestamp,
   updatedAt: Timestamp,

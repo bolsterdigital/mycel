@@ -207,6 +207,7 @@ export const blocks: Partial<Record<UiKey, string>> = {
   'admin.block.field.tags': 'Tags (alle)',
   'admin.block.field.tag': 'Tag',
   'admin.block.field.limit': 'Aantal',
+  'admin.block.field.resolved': 'Vastgelegde selectie',
   'admin.block.field.pinned': 'Vastgepind bovenaan',
   'admin.block.field.itemId': 'Item',
   'admin.block.field.archive': 'Toon een link naar ouder',

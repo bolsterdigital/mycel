@@ -52,12 +52,8 @@ export const duplicateItem = defineUseCase({
       title: { ...source.title, ...title },
       ...(source.type === 'article' ? { corrections: [], delivery } : {}),
     } as ContentDocumentInput;
-    const copied = blocks.map((block) => {
-      if (source.profile !== 'edition' || block.type !== 'overview') return block;
-      const { resolved: _resolved, ...props } = block.props;
-      return { ...block, props };
-    });
-    const doc = finalize(ctx, document, copied);
+    // insertDraft clears the send-time resolutions while retaining the editorial selection.
+    const doc = finalize(ctx, document, blocks);
     await assertReferences(ctx, doc);
     const slug = await freeSlug(ctx, doc);
     return insertDraft(ctx, slug, doc, () => slugTaken(doc.type, slug));

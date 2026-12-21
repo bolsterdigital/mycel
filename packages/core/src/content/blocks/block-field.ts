@@ -23,6 +23,8 @@ export type BlockField = (
       multiline?: boolean;
       optional?: 'omit' | 'null';
     }
+  /** A structural value written by the domain and kept from the stored props in a form save. */
+  | { key: string; kind: 'computed' }
   | { key: string; kind: 'caption' }
   | { key: string; kind: 'rich-text' }
   | { key: string; kind: 'media'; accept?: 'document' | 'audio' }

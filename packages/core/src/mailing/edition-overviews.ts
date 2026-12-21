@@ -45,7 +45,7 @@ export async function resolveEditionOverviews(
 
 /** References in the previous sent revision, even if a referenced article has since changed. */
 export const previousEditionPieces = defineUseCase({
-  name: 'mailing.edition.previous',
+  name: 'mailing.previous_edition.get',
   kind: 'query',
   requires: 'content:read',
   description:

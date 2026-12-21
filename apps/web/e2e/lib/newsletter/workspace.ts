@@ -34,7 +34,17 @@ export async function exerciseEditionWorkspace(page: Page, overview: string, sub
   expect(ids).toMatch(/[0-9a-f-]{36}/);
   await layoutGate(page, 'automatic edition selection');
   await expectNoAxeViolations(page);
+  if (isA11y()) {
+    expect(await fix.evaluate((button) => getComputedStyle(button).textDecorationLine)).toContain(
+      'underline'
+    );
+    await page.screenshot({
+      path: test.info().outputPath('edition-site-content-nl-320-200.png'),
+      fullPage: true,
+    });
+  }
   await fix.focus();
+  await expect(fix).toBeFocused();
   await fix.press('Enter');
   await expect(page.getByRole('button', { name: 'Zet deze vast' })).toHaveCount(0);
   await withInvoker(async (invoker) => {

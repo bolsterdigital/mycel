@@ -77,8 +77,8 @@
   {#if siteContent.entries.length}
     <ul>
       {#each siteContent.entries as entry (entry.id)}
-        <li lang={work}>
-          {entry.title}
+        <li>
+          <span lang={work}>{entry.title}</span>
           {#if siteContent.previous?.includes(entry.id)}<span class="ui-hint">
               · {t('admin.newsletter.workspace.repeated')}</span
             >{/if}

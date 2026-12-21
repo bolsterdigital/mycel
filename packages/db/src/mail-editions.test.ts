@@ -213,6 +213,7 @@ describe.skipIf(skip)('mail editions over Postgres', () => {
         type: 'article',
         profile: 'edition',
         delivery: { email: { listId: LIST, subject: { nl: 'Nieuws' } } },
+        blocks: [{ type: 'overview', version: 1, props: { limit: '1' } }],
       },
     });
     await invoker.run(useCases.sendEdition, admin, {
@@ -223,7 +224,12 @@ describe.skipIf(skip)('mail editions over Postgres', () => {
     });
     const previous = (locale: string, list = LIST, exclude = itemId) =>
       uow.run(admin, (ctx) => ctx.mailEditions.previous(list, locale, exclude));
-    expect(await previous('nl')).toEqual({ itemId: made.item.id, revisionId: made.revision.id });
+    const latest = await invoker.run(useCases.getItem, admin, { itemId: made.item.id });
+    expect(latest.revision.id).not.toBe(made.revision.id);
+    expect(latest.revision.document.blocks[0]?.props).toMatchObject({
+      resolved: { items: { nl: [itemId] } },
+    });
+    expect(await previous('nl')).toEqual({ itemId: made.item.id, revisionId: latest.revision.id });
     expect(await previous('en')).toBeNull();
     expect(await previous('nl', 'different')).toBeNull();
     expect(await previous('nl', LIST, made.item.id)).toBeNull();

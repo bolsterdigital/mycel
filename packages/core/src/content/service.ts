@@ -20,6 +20,7 @@ import { defineUseCase } from '../registry.js';
 import { MAX_PAGE_SIZE } from '../util/page-size.js';
 import { allBlocks, blockReferences, type Block, type BlockInput } from './blocks.js';
 import { EXAMPLE_IDS } from './block-types.js';
+import { carryOverviewResolutions } from './blocks/overview.js';
 import { diffDocuments } from './diff.js';
 import { EffectiveView, effectiveOf } from './header/effective.js';
 import {
@@ -169,7 +170,11 @@ export async function writeRevision(
   const previous = await ctx.content.revision(item.id, item.latestRevisionId);
   if (!previous) throw notFound('revision');
   doc = ContentDocument.parse(
-    preserveTranslationReview(previous.document, doc, clearTranslationLocale)
+    preserveTranslationReview(
+      previous.document,
+      { ...doc, blocks: carryOverviewResolutions(doc.blocks, previous.document.blocks) },
+      clearTranslationLocale
+    )
   );
   return storeRevision(ctx, item, doc, provenance);
 }
@@ -483,6 +488,7 @@ export async function insertDraft(
 ) {
   const now = ctx.clock.now();
   const itemId = ctx.ids.next();
+  doc = { ...doc, blocks: carryOverviewResolutions(doc.blocks) };
   // ADR 034 rule 4: a new item stores no name beside an erased person's credit either.
   const revision = newRevision(ctx, itemId, await withoutErasedCredits(ctx, doc), now);
   const item: ItemRecord = {

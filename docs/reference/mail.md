@@ -87,13 +87,13 @@ Form notifications and designated transactional receipts use the same `sendOnce`
 
 An article with `delivery.email` goes out as a newsletter through these use cases (`packages/core/src/mailing/edition.ts`; ADR 010 rules 6 to 9, ADR 018 rule 4):
 
-| Use case                   | Needs                                                         | Does                                                                                                                         |
-| -------------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `mailing.edition.get`      | `content:read`                                                | mail from a published article or the latest edition draft, with list and count. With `editionId`: the immutable mail as sent |
-| `mailing.edition.list`     | `content:read`                                                | the editions of one article, newest first: when, list, count, locales and subjects, delivered or not; no mail                |
-| `mailing.edition.previous` | `content:read`                                                | item ids and external story URLs from the previous send of the same list and locale                                          |
-| `mailing.edition.test`     | `mailing:send`                                                | that mail to the operator's own address, marked `[Test]`; no edition, no list                                                |
-| `mailing.edition.send`     | `mailing:send` (also `content:publish` for profile `edition`) | stores the edition and plans delivery                                                                                        |
+| Use case                       | Needs                                                         | Does                                                                                                                         |
+| ------------------------------ | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `mailing.edition.get`          | `content:read`                                                | mail from a published article or the latest edition draft, with list and count. With `editionId`: the immutable mail as sent |
+| `mailing.edition.list`         | `content:read`                                                | the editions of one article, newest first: when, list, count, locales and subjects, delivered or not; no mail                |
+| `mailing.previous_edition.get` | `content:read`                                                | item ids and external story URLs from the previous send of the same list and locale                                          |
+| `mailing.edition.test`         | `mailing:send`                                                | that mail to the operator's own address, marked `[Test]`; no edition, no list                                                |
+| `mailing.edition.send`         | `mailing:send` (also `content:publish` for profile `edition`) | stores the edition and plans delivery                                                                                        |
 
 `site` (name, root URL, default locale) is input, as for `mailing.email.get`; the admin derives it on the server from the tenant and its primary hostname (`apps/web/src/lib/server/mail/newsletter.ts`), never from a form.
 

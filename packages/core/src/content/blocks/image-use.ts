@@ -1,5 +1,6 @@
 // The image block and the video poster use the same alt-text rules, so choosing an image
 // for a poster participates in the same media references and readiness checks.
+import { Uuid } from '../../util/ids.js';
 import { z } from 'zod';
 import { localized } from '../../i18n/locale.js';
 import { MediaCredit } from '../../media/model.js';
@@ -12,7 +13,7 @@ const CaptionText = z.string().max(2000);
  * inherits the asset's; an empty caption string hides it in that locale.
  */
 export const IMAGE_USE = {
-  mediaId: z.string().guid(),
+  mediaId: Uuid,
   decorative: z.boolean(),
   alt: localized(z.string().min(1).max(1000).regex(/\S/, 'content.image.alt-empty')).nullable(),
   caption: localized(CaptionText).optional(),

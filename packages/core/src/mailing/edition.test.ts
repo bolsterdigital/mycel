@@ -268,6 +268,16 @@ describe('mailing.edition', () => {
     if (copied.type !== 'overview') throw new Error('overview expected');
     expect(copied.props.resolved).toBeUndefined();
     expect((await listed(copied.props, 'nl')).entries.map((e) => e.id)).toEqual([newer.item.id]);
+    const { resolved: _resolved, ...automatic } = block.props;
+    const saved = await invoker.run(useCases.updateItem, admin, {
+      itemId: draft.item.id,
+      baseRevisionId: live.revision.id,
+      document: {
+        ...live.revision.document,
+        blocks: [{ ...block, props: automatic }, ...live.revision.document.blocks.slice(1)],
+      },
+    });
+    expect(saved.revision.document.blocks[0]).toEqual(block);
     expect(copy.revision.document.blocks[1]).toEqual(live.revision.document.blocks[1]);
     expect(
       await invoker.run(useCases.previousEditionPieces, admin, {

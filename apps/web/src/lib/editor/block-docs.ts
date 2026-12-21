@@ -13,6 +13,8 @@ const label = (key: string) => en[`admin.block.field.${key}` as UiKey] ?? key;
 
 function kind(f: BlockField): string {
   switch (f.kind) {
+    case 'computed':
+      return 'server-computed, read-only';
     case 'text':
       return `${f.localized ? 'localised ' : ''}${f.multiline ? 'multi-line ' : ''}text`;
     case 'caption':
@@ -56,7 +58,7 @@ function presence(f: BlockField): string {
 function presenceOf(f: BlockField): string {
   if ('optional' in f && f.optional === 'omit') return 'optional';
   if ('optional' in f && f.optional === 'null') return 'optional (null when empty)';
-  if (f.kind === 'caption') return 'optional';
+  if (f.kind === 'caption' || f.kind === 'computed') return 'optional';
   return 'required';
 }
 

@@ -284,10 +284,7 @@ function overviewFormProps(
         .map((itemId) => ({ itemId })),
     };
   }
-  return {
-    ...blockProps('overview', props, posted),
-    ...(base.resolved ? { resolved: base.resolved } : {}),
-  };
+  return blockProps('overview', props, posted);
 }
 
 /** Fixed settings belong to the editor's layout choice. Keep every posted pin for validation. */

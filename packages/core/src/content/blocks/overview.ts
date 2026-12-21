@@ -23,6 +23,8 @@
 // and an archive route per kind (an address the site did not choose, outside its navigation).
 // The source `edition` (ADR 042 rule 1) lists the site's newsletter editions, the articles that
 // every other source leaves out, for an archive page of the newsletter.
+import { Uuid } from '../../util/ids.js';
+import type { Block } from '../blocks.js';
 import { z } from 'zod';
 import { localized } from '../../i18n/locale.js';
 import { CampaignKind } from '../../campaigns/model.js';
@@ -61,9 +63,9 @@ const OVERVIEW_WIDTHS: typeof WIDTHS = ['content', 'wide', 'full'];
 export const OverviewProps = z
   .object({
     source: z.enum(OVERVIEW_SOURCES).default('article'),
-    sectionId: z.string().guid().nullable().default(null),
+    sectionId: Uuid.nullable().default(null),
     /** Members of this dossier page only; articles and pages. */
-    dossierId: z.string().guid().nullable().default(null),
+    dossierId: Uuid.nullable().default(null),
     /** Every tag must be on an article; compared in canonical form (`canonicalTag`). */
     tags: z
       .array(z.object({ tag: z.string().trim().min(1).max(50) }).strict())
@@ -78,7 +80,7 @@ export const OverviewProps = z
     order: z.enum(OVERVIEW_ORDERS).default('newest'),
     limit: z.enum(OVERVIEW_LIMITS).default('6'),
     pinned: z
-      .array(z.object({ itemId: z.string().guid() }).strict())
+      .array(z.object({ itemId: Uuid }).strict())
       .max(OVERVIEW_MAX_SELECTION)
       .default([]),
     /** Send-time selection, in order per locale. The automatic source survives for duplication. */
@@ -87,7 +89,7 @@ export const OverviewProps = z
         at: z.string().datetime({ offset: true }),
         items: localized(
           z
-            .array(z.string().guid())
+            .array(Uuid)
             .max(OVERVIEW_MAX_SELECTION)
             .refine((ids) => new Set(ids).size === ids.length)
         ),
@@ -135,6 +137,26 @@ export const OverviewProps = z
   );
 export type OverviewProps = z.infer<typeof OverviewProps>;
 
+/** Send-time data belongs to a stored block, and never comes from an editorial save or a copy. */
+export function carryOverviewResolutions(
+  blocks: readonly Block[],
+  previous: readonly Block[] = []
+): Block[] {
+  const resolutions = new Map(
+    previous.flatMap((block) =>
+      block.type === 'overview' && block.props.resolved
+        ? [[block.id, block.props.resolved] as const]
+        : []
+    )
+  );
+  return blocks.map((block) => {
+    if (block.type !== 'overview') return block;
+    const { resolved: _resolved, ...props } = block.props;
+    const resolved = resolutions.get(block.id);
+    return { ...block, props: { ...props, ...(resolved ? { resolved } : {}) } };
+  });
+}
+
 export const overviewDefinition: BlockDefinition<typeof OverviewProps, 1> = {
   version: 1,
   props: OverviewProps,
@@ -162,6 +184,7 @@ export const overviewDefinition: BlockDefinition<typeof OverviewProps, 1> = {
       max: OVERVIEW_MAX_SELECTION,
       fields: [{ key: 'itemId', kind: 'reference', to: 'item' }],
     },
+    { key: 'resolved', kind: 'computed' },
     { key: 'layout', kind: 'choice', options: OVERVIEW_LAYOUTS },
     { key: 'archive', kind: 'boolean' },
     { key: 'width', kind: 'choice', options: OVERVIEW_WIDTHS, initial: 'wide' },

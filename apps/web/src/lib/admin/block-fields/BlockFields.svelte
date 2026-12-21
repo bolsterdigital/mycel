@@ -222,6 +222,7 @@
     keys.some((k) => invalid.some((name) => name.startsWith(`${prefix}p.${k}`)));
   /** A field with a `when` shows while the block's choice holds one of its values (a chart's type). */
   const shown = (f: BlockField) =>
+    f.kind !== 'computed' &&
     (!opening || ['layout', 'pinned', 'width'].includes(f.key)) &&
     (!f.when || f.when.is.includes(v(`${prefix}p.${f.when.key}`)));
   /** The chart type the form shows, for the table's hint and the choices made from the table. */
