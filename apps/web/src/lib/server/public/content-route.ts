@@ -36,7 +36,13 @@ export function parseContentPath(path: string): ContentRoute | null {
     return { type: 'page', slug: parts[0], thanks };
   if (parts.length === 2 && parts[0] === 'articles' && valid(parts[1]))
     return { type: 'article', slug: parts[1], thanks };
-  if (parts.length === 2 && valid(parts[0]) && !isReservedPageSlug(parts[0]) && valid(parts[1]))
+  if (
+    parts.length === 2 &&
+    valid(parts[0]) &&
+    !isReservedPageSlug(parts[0]) &&
+    valid(parts[1]) &&
+    parts[1] !== 'thanks'
+  )
     return { type: 'article', slug: parts[1], archive: parts[0], thanks };
   return null;
 }

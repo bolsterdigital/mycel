@@ -17,6 +17,9 @@ import type { Database } from '../infra/schema.js';
 import { readableDocument } from './read-document.js';
 
 type Access = PublishedEntry['access'];
+// Sent editions keep their list through corrections; an edition published directly for a demo
+// has no send record yet and reads the list from its published revision.
+const editionList = sql`coalesce((select m.list from mail_editions m where m.item_id = i.id order by m.sent_at desc, m.id limit 1), r.document#>>'{delivery,email,listId}')`;
 
 interface Row {
   item_id: string;
@@ -57,7 +60,7 @@ export function listPublished(trx: Kysely<Database>): ContentRepository['listPub
              case when i.type = 'article' then r.document->>'sectionId' end as section_id,
              coalesce(r.document->'access'->>'level', 'public') as access,
              (select jsonb_object_agg(a.locale, a.slug) from mail_archives a
-              where (i.profile = 'edition' and a.list = r.document#>>'{delivery,email,listId}')
+              where (i.profile = 'edition' and a.list = ${editionList})
               or (i.type = 'page' and a.page_id = i.id and exists (select 1 from mail_archives p where p.page_id = i.id and p.locale = i.default_locale and p.slug = i.slug))) as archive_slugs
       from content_item_locales l
       join content_items i on i.id = l.item_id and i.deleted_at is null
@@ -166,7 +169,7 @@ export function publishedCards(trx: Kysely<Database>): ContentRepository['publis
     const { rows } = await sql<CardRow>`
       select l.item_id, i.type, i.slug, r.id as revision_id, l.first_published_at, r.document,
         (select jsonb_object_agg(a.locale, a.slug) from mail_archives a
-         where (i.profile = 'edition' and a.list = r.document#>>'{delivery,email,listId}')
+         where (i.profile = 'edition' and a.list = ${editionList})
          or (i.type = 'page' and a.page_id = i.id and exists (select 1 from mail_archives p where p.page_id = i.id and p.locale = i.default_locale and p.slug = i.slug))) as archive_slugs
         ${count ? sql`, count(*) over () as total` : sql``}
       from content_item_locales l
@@ -181,7 +184,7 @@ export function publishedCards(trx: Kysely<Database>): ContentRepository['publis
         ${dossierId ? sql`and r.document->'dossiers' @> ${JSON.stringify([{ itemId: dossierId }])}::jsonb` : sql``}
         ${profile ? sql`and i.profile = ${profile}` : sql``}
         ${profile === 'edition' ? sql`and coalesce((r.document#>>'{delivery,web}')::boolean, true)` : sql`and i.profile is distinct from 'edition'`}
-        ${listId ? sql`and r.document#>>'{delivery,email,listId}' = ${listId}` : sql``}
+        ${listId ? sql`and ${editionList} = ${listId}` : sql``}
         ${authorId ? sql`and i.type = 'article' and r.document->'authorIds' @> ${JSON.stringify([authorId])}::jsonb` : sql``}
         ${tags?.length ? sql`and i.type = 'article' and r.document->'tags' @> ${JSON.stringify(tags)}::jsonb` : sql``}
         ${ids ? sql`and l.item_id = any(${[...ids]}::uuid[])` : sql``}

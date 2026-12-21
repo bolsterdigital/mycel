@@ -152,10 +152,17 @@ function orderPublishedCards(
   );
 }
 
+function memoryEditionList(s: TenantStore, item: ItemRecord, doc: PublishedCardRow['document']) {
+  if (doc.type !== 'article' || doc.profile !== 'edition') return undefined;
+  return (
+    [...s.mailEditions.values()].find((edition) => edition.itemId === item.id)?.list ??
+    doc.delivery.email?.listId
+  );
+}
+
 function memoryArchiveSlugs(s: TenantStore, item: ItemRecord, doc: PublishedCardRow['document']) {
   const rows = [...s.mailArchives.values()];
-  const list =
-    doc.type === 'article' && doc.profile === 'edition' ? doc.delivery.email?.listId : undefined;
+  const list = memoryEditionList(s, item, doc);
   const selected = list
     ? rows.filter((row) => row.list === list)
     : rows.filter((row) => row.pageId === item.id);
@@ -209,7 +216,7 @@ function memoryPublished(
         const revision = s.revisions.get(state.publishedRevisionId!)!;
         const doc = revision.document;
         if (doc.type === 'article' && doc.profile === 'edition' && !doc.delivery.web) return [];
-        if (listId && (doc.type !== 'article' || doc.delivery.email?.listId !== listId)) return [];
+        if (listId && memoryEditionList(s, item, doc) !== listId) return [];
         if (doc.access.level !== 'public' && !restricted) return [];
         if (sectionId && (doc.type !== 'article' || doc.sectionId !== sectionId)) return [];
         if (dossierId && !doc.dossiers?.some((d) => d.itemId === dossierId)) return [];

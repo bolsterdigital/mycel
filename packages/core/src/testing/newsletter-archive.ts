@@ -79,6 +79,27 @@ export async function observeNewsletterArchive(
   const mailOnly = await sendArchiveEdition(invoker, admin, 'mail-only', form.list, false);
   const get = (slug: string, locale = 'nl', root?: string) =>
     invoker.run(useCases.getPublished, visitor, { type: 'article', slug, locale, archive: root });
+  const before = await get('first', 'nl', 'nieuwsbrief');
+  const { item: original, revision } = await invoker.run(useCases.getItem, admin, {
+    itemId: before.id,
+  });
+  if (revision.document.type !== 'article') throw new Error('fixture');
+  const changed = await invoker.run(useCases.updateItem, admin, {
+    itemId: original.id,
+    baseRevisionId: revision.id,
+    document: {
+      ...revision.document,
+      delivery: {
+        ...revision.document.delivery,
+        email: { ...revision.document.delivery.email!, listId: secondForm.list },
+      },
+    },
+  });
+  await invoker.run(useCases.publishItem, admin, {
+    itemId: changed.item.id,
+    revisionId: changed.revision.id,
+    locale: 'nl',
+  });
   const first = await get('first', 'nl', 'nieuwsbrief');
   const english = await get('first', 'en', 'newsletter');
   const page = await invoker.run(useCases.getPublished, visitor, {

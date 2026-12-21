@@ -132,13 +132,25 @@ export async function publishedArchivePage(
     : null;
 }
 
+/** An edition stays with the list it was sent to, even after a web correction. */
+export async function editionArchiveList(
+  ctx: TransactionContext,
+  itemId: string,
+  doc: ContentDocument
+) {
+  if (doc.type !== 'article' || doc.profile !== 'edition') return undefined;
+  return (await ctx.mailEditions.forItem(itemId))[0]?.list ?? doc.delivery.email?.listId;
+}
+
 export async function itemArchiveSlugs(
   ctx: TransactionContext,
   item: Pick<ItemRecord, 'id' | 'type' | 'slug' | 'defaultLocale'>,
   doc: ContentDocument
 ) {
-  if (doc.type === 'article' && doc.profile === 'edition' && doc.delivery.email?.listId)
-    return archiveSlugs(await ctx.mailArchives.forList(doc.delivery.email.listId));
+  if (doc.type === 'article' && doc.profile === 'edition') {
+    const list = await editionArchiveList(ctx, item.id, doc);
+    if (list) return archiveSlugs(await ctx.mailArchives.forList(list));
+  }
   if (item.type === 'page') {
     const rows = await ctx.mailArchives.forPage(item.id);
     if (rows.some((row) => row.locale === item.defaultLocale && row.slug === item.slug))

@@ -57,7 +57,7 @@ import {
   readinessIssues,
 } from './model.js';
 import type { ItemPosition, ItemRecord } from './ports.js';
-import { freeSlug, slugFollowingTitle, slugHeld, slugTaken } from './address/slugs.js';
+import { freeSlug, isStartSlug, slugFollowingTitle, slugHeld, slugTaken } from './address/slugs.js';
 import { preserveTranslationReview } from './translation-review.js';
 import './ports.js';
 import '../theme/ports.js';
@@ -69,7 +69,7 @@ export { restoreRevision } from './revisions/write.js';
 import { iso } from '../util/date.js';
 import { knownPerson, withoutErasedCredits } from './people/erasure.js';
 import { exampleId } from '../util/ids.js';
-import { ensureArchiveAddresses } from '../mailing/archive.js';
+import { editionArchiveList, ensureArchiveAddresses } from '../mailing/archive.js';
 import { planShareCard } from './published/share-card.js';
 
 export const DEFAULT_PAGE_SIZE = 20;
@@ -537,6 +537,7 @@ export const updateItem = defineUseCase({
   ],
   async handler(ctx, { itemId, baseRevisionId, document }) {
     const item = await lockItem(ctx, itemId);
+    if (item.type === 'page' && isStartSlug(item.type, item.slug)) await ctx.mailArchives.lock();
     const { next, previous, merge, provenance, unchanged } = await prepareItemSave(
       ctx,
       item,
@@ -817,13 +818,10 @@ export const publishItem = defineUseCase({
     changePublication(ctx, itemId, locale, async (state) => {
       const revision = await publishableRevision(ctx, itemId, revisionId, locale);
       const doc = revision.document;
-      if (
-        doc.type === 'article' &&
-        doc.profile === 'edition' &&
-        doc.delivery.web &&
-        doc.delivery.email?.listId
-      )
-        await ensureArchiveAddresses(ctx, doc.delivery.email.listId, [locale]);
+      if (doc.type === 'article' && doc.profile === 'edition' && doc.delivery.web) {
+        const list = await editionArchiveList(ctx, itemId, doc);
+        if (list) await ensureArchiveAddresses(ctx, list, [locale]);
+      }
       const now = ctx.clock.now();
       const originallyAt = firstPublishedAt ? new Date(firstPublishedAt) : undefined;
       if (originallyAt && originallyAt > now)

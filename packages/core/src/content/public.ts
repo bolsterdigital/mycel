@@ -342,7 +342,10 @@ export const getPublished = defineUseCase({
 
     // Authors and section as the public sees them: name and slug, never an author's e-mail.
     // A reference that no longer resolves is left out rather than failing the page.
-    const list = doc.profile === 'edition' ? doc.delivery.email?.listId : undefined;
+    const list =
+      doc.profile === 'edition' && addresses?.[chosen]
+        ? (await ctx.mailArchives.bySlug(addresses[chosen]))?.list
+        : undefined;
     const edition =
       list && addresses?.[chosen]
         ? await editionNavigation(ctx, item, list, chosen, state.firstPublishedAt!, addresses)
