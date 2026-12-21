@@ -668,6 +668,13 @@ export interface Database {
     correlation: string | null;
     created_at: Generated<Date>;
   };
+  mail_archives: {
+    tenant_id: string;
+    list: string;
+    locale: string;
+    slug: string;
+    page_id: string | null;
+  };
   mail_editions: {
     tenant_id: string;
     id: string;

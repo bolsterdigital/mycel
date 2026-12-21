@@ -64,6 +64,11 @@
     {#each data.head.share.alternateLocales as alternate (alternate)}
       <meta property="og:locale:alternate" content={alternate} />
     {/each}
+    {#if data.view === 'item'}
+      {#each data.archiveFeeds as feed (feed.href)}
+        <link rel="alternate" type={feed.type} href={feed.href} title={feed.title} />
+      {/each}
+    {/if}
     <meta property="og:url" content={data.head.canonical} />
     {#if data.head.description}<meta
         property="og:description"
@@ -169,6 +174,14 @@
       </CampaignLayout>
     {:else}
       <Intro intro={data.intro} model={data.model} />
+      {#if data.edition}
+        <div class="block width-normal edition-date">
+          <time datetime={data.edition.date}>{data.edition.dateLabel}</time>
+          {#if data.edition.archive}<a href={data.edition.archive}
+              >{ui(data.locale)('public.edition.all')}</a
+            >{/if}
+        </div>
+      {/if}
       {@render refused()}
       <Blocks
         model={data.model}
@@ -179,6 +192,27 @@
     {/if}
     {#if data.corrections}<Corrections corrections={data.corrections} />{/if}
     {#if data.gate}<ReaderGate gate={data.gate} />{/if}
+    {#if data.edition && (data.edition.previous || data.edition.next)}
+      <nav
+        class="block width-normal edition-neighbours"
+        aria-label={ui(data.locale)('public.edition.navigation')}
+      >
+        {#if data.edition.previous}
+          <a href={data.edition.previous.href}
+            ><span>← {ui(data.locale)('public.edition.previous')}</span><strong
+              >{data.edition.previous.title}</strong
+            ></a
+          >
+        {/if}
+        {#if data.edition.next}
+          <a href={data.edition.next.href}
+            ><span>{ui(data.locale)('public.edition.next')} →</span><strong
+              >{data.edition.next.title}</strong
+            ></a
+          >
+        {/if}
+      </nav>
+    {/if}
     {#if data.episodes}<EpisodeNav episodes={data.episodes} base={data.model.base} />{/if}
     {#if data.dossiers}<DossierBox dossiers={data.dossiers} base={data.model.base} />{/if}
     {#if data.employer}
@@ -206,6 +240,38 @@
 {/if}
 
 <style>
+  .edition-date,
+  .edition-neighbours {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    align-items: center;
+  }
+  .edition-date a {
+    text-decoration: underline;
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+  }
+  .edition-neighbours a {
+    flex: 1 1 14rem;
+    min-inline-size: 0;
+    min-block-size: 44px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 1rem;
+    border: 1px solid currentColor;
+    text-decoration: none;
+    overflow-wrap: break-word;
+  }
+  .edition-neighbours a:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+  }
+  .edition-neighbours span {
+    font-size: 0.875em;
+  }
   .vacancy-employer img {
     object-fit: contain;
     max-width: 100%;

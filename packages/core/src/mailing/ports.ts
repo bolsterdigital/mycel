@@ -119,6 +119,24 @@ export interface EmailRenderer {
   render(email: EmailDocument): RenderedEmail;
 }
 
+/** A stable public address, and the draft page originally created for this list. */
+export interface MailArchive {
+  list: string;
+  locale: string;
+  slug: string;
+  pageId: string | null;
+}
+
+export interface MailArchivesRepository {
+  site(): Promise<{ slug: string; defaultLocale: string; locales: string[] }>;
+  forList(list: string): Promise<MailArchive[]>;
+  forPage(pageId: string): Promise<MailArchive[]>;
+  bySlug(slug: string): Promise<MailArchive | null>;
+  insert(archive: MailArchive): Promise<boolean>;
+  setPage(list: string, pageId: string): Promise<void>;
+  lock(): Promise<void>;
+}
+
 /** One locale of an edition: the revision that was published then and the mail made from it. */
 export interface MailEditionLocale {
   locale: string;
@@ -247,6 +265,7 @@ export interface MailFollowsRepository {
 declare module '../ports.js' {
   interface TransactionContext {
     mailSends: MailSendsRepository;
+    mailArchives: MailArchivesRepository;
     mailEditions: MailEditionsRepository;
     mailAutomations: MailAutomationsRepository;
     mailFollows: MailFollowsRepository;

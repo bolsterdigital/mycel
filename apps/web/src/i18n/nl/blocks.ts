@@ -221,6 +221,7 @@ export const blocks: Partial<Record<UiKey, string>> = {
   'admin.block.option.event': 'Evenementen',
   'admin.block.option.dossier': 'Dossiers',
   'admin.block.option.campaign': 'Campagnes',
+  'admin.block.field.listId': 'Nieuwsbrieflijst',
   'admin.block.field.campaignKind': 'Welke campagnes',
   'admin.block.option.petition': 'Petities',
   'admin.block.option.signup': 'Inschrijfacties',

@@ -28,6 +28,7 @@ export const PublishedListEntry = z.object({
   id: z.string().guid(),
   type: ContentType,
   slug: Slug,
+  archiveSlugs: z.record(Locale, Slug).optional(),
   locale: Locale,
   /** Every published locale of the item: the language links its page names. */
   locales: z.array(Locale),
@@ -103,6 +104,7 @@ export const listPublished = defineUseCase({
         id: r.itemId,
         type: r.type,
         slug: r.slug,
+        ...(r.archiveSlugs ? { archiveSlugs: r.archiveSlugs } : {}),
         locale: r.locale,
         locales: r.locales,
         revisionId: r.revisionId,

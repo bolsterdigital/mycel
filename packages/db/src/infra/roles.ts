@@ -64,6 +64,7 @@ export function asRole<T>(
 /** What an advisory lock serialises; the scope keeps two kinds of lock on one id apart. */
 export type LockScope =
   | 'admissions'
+  | 'mail-archives'
   | 'assist'
   | 'media'
   | 'members'

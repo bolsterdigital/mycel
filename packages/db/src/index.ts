@@ -89,6 +89,7 @@ import {
   submissionRepository,
 } from './forms.js';
 import {
+  mailArchivesRepository,
   mailAutomationsRepository,
   mailEditionsRepository,
   mailFollowsRepository,
@@ -338,6 +339,7 @@ export function createUnitOfWork(db: Kysely<Database>, deps: UnitOfWorkDeps): Un
           admissions: supporterAdmissions(trx, tenantId, deps.clock),
           mailSends: mailSendsRepository(trx, tenantId),
           mailEditions: mailEditionsRepository(trx, tenantId),
+          mailArchives: mailArchivesRepository(trx, tenantId),
           mailAutomations: mailAutomationsRepository(trx, tenantId),
           mailFollows: mailFollowsRepository(trx, tenantId),
           operators: operatorRepository(trx),

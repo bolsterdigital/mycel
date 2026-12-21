@@ -302,7 +302,11 @@ button {
   font: inherit;
   font-weight: 600;
   min-height: var(--tap);
-  padding: calc(0.75rem - 2px) calc(1.25rem - 2px);
+  /* Preserve whole words when the site uses a large root text size on a narrow screen. */
+  max-inline-size: 100%;
+  hyphens: none;
+  overflow-wrap: break-word;
+  padding: calc(0.75rem - 2px) calc(min(1.25rem, 4vw) - 2px);
   /* Transparent until forced colours give it the system's text colour, as on `.button`. */
   border: 2px solid transparent;
   border-radius: var(--radius);

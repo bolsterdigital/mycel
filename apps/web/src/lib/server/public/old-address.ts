@@ -21,7 +21,7 @@ import type { ContentRoute } from './content-route.js';
 /** Throws the forward when `route` is an old address with a target; returns otherwise. */
 export async function forwardOldAddress(
   site: Site,
-  route: Pick<ContentRoute, 'type' | 'slug'>,
+  route: Pick<ContentRoute, 'type' | 'slug' | 'archive'>,
   locale: string,
   url: URL,
   setHeaders: (headers: Record<string, string>) => void

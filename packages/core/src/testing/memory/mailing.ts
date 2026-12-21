@@ -1,6 +1,7 @@
 // `mail_sends` in memory: the intent rows that make a delivery at-most-once (ADR 019 rule 6).
 
 import type {
+  MailArchivesRepository,
   MailAutomationsRepository,
   MailFollowsRepository,
   MailDayCount,
@@ -10,6 +11,37 @@ import type {
 } from '../../mailing/ports.js';
 import { dayIn } from '../../ops/model.js';
 import type { TenantStore } from './store.js';
+import type { TenantInfo } from '../../tenants/ports.js';
+
+export function memoryMailArchives(
+  s: TenantStore,
+  tenant: TenantInfo | undefined,
+  lock: () => Promise<void>
+): MailArchivesRepository {
+  const rows = () => [...s.mailArchives.values()];
+  return {
+    site: async () => tenant ?? { slug: 'probe', defaultLocale: 'nl', locales: ['nl', 'en'] },
+    forList: async (list) =>
+      rows()
+        .filter((a) => a.list === list)
+        .map((a) => ({ ...a })),
+    forPage: async (pageId) =>
+      rows()
+        .filter((a) => a.pageId === pageId)
+        .map((a) => ({ ...a })),
+    bySlug: async (slug) => rows().find((a) => a.slug === slug) ?? null,
+    async insert(archive) {
+      const key = `${archive.list}:${archive.locale}`;
+      if (s.mailArchives.has(key) || rows().some((a) => a.slug === archive.slug)) return false;
+      s.mailArchives.set(key, { ...archive });
+      return true;
+    },
+    async setPage(list, pageId) {
+      for (const archive of rows()) if (archive.list === list) archive.pageId = pageId;
+    },
+    lock,
+  };
+}
 
 export function memoryMailSends(s: TenantStore): MailSendsRepository {
   return {

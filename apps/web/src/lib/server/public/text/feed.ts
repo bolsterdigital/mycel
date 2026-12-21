@@ -25,7 +25,7 @@ import { localeOf } from '../content-route.js';
 export type FeedFormat = 'rss' | 'atom';
 
 /** Whose feed: the site's, one section's or one person's, by slug. */
-export type FeedScope = { section?: string; author?: string };
+export type FeedScope = { section?: string; author?: string; archive?: string };
 
 const FEED_SIZE = 20;
 

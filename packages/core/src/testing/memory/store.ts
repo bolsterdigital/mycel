@@ -33,6 +33,7 @@ import type { JobRecord } from '../../jobs/ports.js';
 import type {
   MailAutomation,
   MailAutomationRun,
+  MailArchive,
   MailEdition,
   MailFollow,
   MailFollowAnnouncement,
@@ -138,6 +139,7 @@ export interface TenantStore {
   /** Keyed by intent key. */
   mailSends: Map<string, MailSend>;
   mailEditions: Map<string, MailEdition>;
+  mailArchives: Map<string, MailArchive>;
   /** `mail_automations` with their steps (0082), keyed by id. */
   mailAutomations: Map<string, MailAutomation>;
   /** `mail_automation_runs`, keyed by `<automationId>:<supporterId>`. */
@@ -254,6 +256,7 @@ const emptyTenant = (): TenantStore => ({
   projections: new Map(),
   mailSends: new Map(),
   mailEditions: new Map(),
+  mailArchives: new Map(),
   mailAutomations: new Map(),
   mailAutomationRuns: new Map(),
   mailFollows: new Map(),
@@ -292,6 +295,8 @@ export interface OperatorRow {
 
 /** All tenants' data, keyed by tenant id: isolation is by construction, like RLS. */
 export class MemoryStore {
+  readonly archiveLocks = new Map<string, Promise<void>>();
+  readonly tenantInfo = new Map<string, TenantInfo>();
   readonly paymentLocks = new Map<string, Promise<void>>();
   readonly bulkLocks = new Map<string, Promise<void>>();
   readonly tenants = new Map<string, TenantStore>();
@@ -352,6 +357,7 @@ export class MemoryStore {
    * verified, and primary unless the tenant already has a primary.
    */
   addPlatformHostname(tenant: TenantInfo, platformDomain: string, at = new Date()): void {
+    this.tenantInfo.set(tenant.id, tenant);
     const s = this.for(tenant.id);
     const hostname = platformHostname(tenant.slug, platformDomain);
     if (s.hostnames.has(hostname)) return;

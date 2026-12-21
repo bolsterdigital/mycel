@@ -3,11 +3,11 @@
      remain whole and separate when a list label or form name wraps. The row is recognisable
      by its place, border and chevron. -->
 <script lang="ts">
-  import { Actions, Button, OverviewPage, RowAction } from '#lib/admin/ui/index.js';
-  import { fill, plural, ui } from '../../../../../../i18n/index.js';
+  import { Actions, Button, Field, Notice, OverviewPage, RowAction } from '#lib/admin/ui/index.js';
+  import { fill, plural, refusalCopy, ui } from '../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
 
-  let { data }: PageProps = $props();
+  let { data, form }: PageProps = $props();
   const t = $derived(ui(data.locale));
   const base = $derived(`/admin/${data.tenant.slug}`);
 </script>
@@ -20,6 +20,46 @@
   listTitle={t('admin.newsletter.nav.lists')}
   empty={data.lists.length ? undefined : { title: t('admin.welcome.empty') }}
 >
+  {#snippet intro()}
+    {#if form && 'error' in form}<Notice tone="error" title={t('error.summary.title')}
+        ><p>{refusalCopy(t, form)}</p></Notice
+      >{/if}
+    {#if data.canCreate}
+      <details class="new-list" open={!!form}>
+        <summary>{t('admin.newsletter.lists.create')}</summary>
+        <form method="POST" action="?/create" class="form-stack">
+          <Field
+            id="new-list-name"
+            locale={data.locale}
+            label={t('admin.forms.definitionName')}
+            name="name"
+            required
+            maxlength={200}
+          />
+          <Field
+            id="new-list-scope"
+            locale={data.locale}
+            label={t('admin.newsletter.lists.scope')}
+            name="list"
+            required
+            maxlength={63}
+            pattern="[a-z0-9][a-z0-9-]*"
+          />
+          {#each data.locales as locale (locale)}
+            <Field
+              id="new-list-archive-{locale}"
+              locale={data.locale}
+              label={fill(t('admin.newsletter.lists.address'), { locale })}
+              name="archive-{locale}"
+              maxlength={63}
+              pattern="[a-z0-9][a-z0-9-]*"
+            />
+          {/each}
+          <Button type="submit">{t('admin.newsletter.lists.create')}</Button>
+        </form>
+      </details>
+    {/if}
+  {/snippet}
   <ul class="newsletter-lists">
     {#each data.lists as list (list.id)}
       <li>
@@ -30,7 +70,22 @@
             ? ` · ${plural(t, 'admin.newsletter.lists.pending', list.pending)}`
             : ''}</RowAction
         >
+        {#if list.archive && Object.keys(list.archive.addresses).length}
+          <p class="archive-addresses">
+            {Object.entries(list.archive.addresses)
+              .map(
+                ([locale, address]) =>
+                  `${locale}: ${locale === data.tenant.defaultLocale ? '' : `/${locale}`}/${address}`
+              )
+              .join(' · ')}
+          </p>
+        {/if}
         <Actions>
+          {#if list.archive?.pageId}<Button
+              variant="link"
+              href="{base}/content/{list.archive.pageId}"
+              >{t('admin.newsletter.lists.archive')}</Button
+            >{/if}
           <Button variant="link" href="{base}/welcome-mails/{encodeURIComponent(list.id)}"
             >{t(`admin.newsletter.lists.welcome.${list.welcome}`)}</Button
           >
@@ -46,6 +101,17 @@
 </OverviewPage>
 
 <style>
+  .new-list {
+    max-inline-size: 32rem;
+    margin-block-end: 1.5rem;
+  }
+  .new-list summary {
+    cursor: pointer;
+    min-block-size: 44px;
+  }
+  .archive-addresses {
+    overflow-wrap: anywhere;
+  }
   .newsletter-lists {
     list-style: none;
     margin: 0;

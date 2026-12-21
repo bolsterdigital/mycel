@@ -214,6 +214,7 @@ export const blocks = {
   'admin.block.option.event': 'Events',
   'admin.block.option.dossier': 'Dossiers',
   'admin.block.option.campaign': 'Campaigns',
+  'admin.block.field.listId': 'Newsletter list',
   'admin.block.field.campaignKind': 'Which campaigns',
   'admin.block.option.petition': 'Petitions',
   'admin.block.option.signup': 'Signup campaigns',

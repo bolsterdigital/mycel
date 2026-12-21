@@ -20,6 +20,13 @@
 // revision when nothing is published (a frontend must never promote a draft on its own), and
 // keeping `content.page.get` as an alias (two names for one contract drift apart).
 
+import {
+  activeArchivePage,
+  itemArchiveSlugs,
+  listSignupForm,
+  publishedArchivePage,
+} from '../mailing/archive.js';
+import { siteUrl } from '../tenants/url.js';
 import { ArticleView, articleView } from './header/article-profile.js';
 import type { TransactionContext } from '../ports.js';
 import { z } from 'zod';
@@ -49,6 +56,17 @@ export const PublishedItem = z.object({
   id: z.string().guid(),
   type: ContentType,
   slug: Slug,
+  archiveSlugs: z.record(Locale, Slug).optional(),
+  edition: z
+    .object({
+      date: z.string().datetime({ offset: true }),
+      webUrl: z.string().url(),
+      archive: Slug.nullable(),
+      previous: z.object({ slug: Slug, title: z.string() }).nullable(),
+      next: z.object({ slug: Slug, title: z.string() }).nullable(),
+    })
+    .optional(),
+  archiveList: Slug.optional(),
   revisionId: z.string().guid(),
   /** The one locale this projection carries. */
   locale: Locale,
@@ -176,11 +194,18 @@ export type HeaderAction = NonNullable<NonNullable<PublishedItem['presentation']
  * the site's default (ADR 007 rule 3). Absolute URLs are this path through `siteUrl`.
  */
 export function contentPath(
-  item: { type: ContentType; slug: string },
+  item: {
+    type: ContentType;
+    slug: string;
+    archiveSlugs?: Record<string, string> | undefined;
+    archive?: string | undefined;
+  },
   locale: string,
   defaultLocale: string
 ): string {
   const prefix = locale === defaultLocale ? '' : `/${locale}`;
+  const archive = item.archiveSlugs?.[locale] ?? item.archive;
+  if (archive) return `${prefix}/${archive}${item.type === 'article' ? `/${item.slug}` : ''}`;
   if (item.type === 'page' && item.slug === 'index') return prefix || '/';
   return `${prefix}${item.type === 'article' ? '/articles' : ''}/${item.slug}`;
 }
@@ -218,13 +243,23 @@ export const getPublished = defineUseCase({
   description:
     'Get the published version of a page or article in one published locale (the default when none is asked). A restricted item comes whole only to a signed-in reader with access; every other caller gets its title, lead and teaser, with `gate` naming the prompt.',
   requires: 'content:read',
-  input: z.object({ type: ContentType, slug: Slug, locale: Locale.optional() }),
+  input: z.object({
+    type: ContentType,
+    slug: Slug,
+    locale: Locale.optional(),
+    archive: Slug.optional(),
+  }),
   output: PublishedItem,
   resource: { uriTemplate: 'mycel://published/{type}/{slug}' },
   examples: [{ input: { type: 'page', slug: 'signup' } }],
-  async handler(ctx, { type, slug, locale }) {
+  async handler(ctx, { type, slug, locale, archive }) {
     const missing = () => notFound(`published ${type}`, `slug "${slug}"`);
-    const item = await ctx.content.findBySlug(type, slug);
+    let item = await ctx.content.findBySlug(type, slug);
+    if (!item && type === 'page' && locale) {
+      const address = await ctx.mailArchives.bySlug(slug);
+      if (address?.locale === locale)
+        item = await activeArchivePage(ctx, await ctx.mailArchives.forList(address.list), locale);
+    }
     // A zone is shown inside other pages, never at an address of its own.
     if (!item || item.profile === 'zone') throw missing();
     const live = item.publication.filter((s) => statusOf(s) === 'published');
@@ -235,6 +270,11 @@ export const getPublished = defineUseCase({
     const state = live.find((s) => s.locale === chosen)!;
     const revision = await ctx.content.revision(item.id, state.publishedRevisionId!);
     if (!revision) throw missing();
+    const source = revision.document;
+    if (source.type === 'article' && source.profile === 'edition' && !source.delivery.web)
+      throw missing();
+    const addresses = await itemArchiveSlugs(ctx, item, source);
+    if (archive && (type !== 'article' || addresses?.[chosen] !== archive)) throw missing();
     // The one access decision (ADR 016 rule 3): everything below reads `doc`, never the revision.
     const { document: doc, gate, until } = await accessProjection(ctx, revision.document);
     const signed = until
@@ -244,9 +284,13 @@ export const getPublished = defineUseCase({
     const dossiers = await dossierBoxes(ctx, doc, item.id, chosen);
     const episodes = await episodeNeighbours(ctx, doc, item.id, chosen, state.firstPublishedAt!);
     const shown = [episodes?.previous?.id, episodes?.next?.id].filter((id) => id !== undefined);
-    const more = await readMore(ctx, doc, item.id, chosen, dossiers, shown);
+    const more =
+      doc.type === 'article' && doc.profile === 'edition'
+        ? []
+        : await readMore(ctx, doc, item.id, chosen, dossiers, shown);
     const base = {
       id: item.id,
+      ...(addresses && Object.keys(addresses).length ? { archiveSlugs: addresses } : {}),
       type: item.type,
       slug: item.slug,
       revisionId: revision.id,
@@ -290,8 +334,11 @@ export const getPublished = defineUseCase({
         : await publishedVacancy(ctx, doc, chosen, timeZone, state.firstPublishedAt!, item.id);
       if (vacancy?.closed) base.seo.noindex = true;
       const presentation = pagePresentation(doc, chosen);
+      const archiveList =
+        addresses?.[chosen] && (await ctx.mailArchives.bySlug(addresses[chosen]))?.list;
       return {
         ...base,
+        ...(archiveList ? { archiveList } : {}),
         ...(vacancy ? { vacancy } : {}),
         ...(presentation ? { presentation } : {}),
         ...(event ? { event } : {}),
@@ -300,6 +347,31 @@ export const getPublished = defineUseCase({
 
     // Authors and section as the public sees them: name and slug, never an author's e-mail.
     // A reference that no longer resolves is left out rather than failing the page.
+    const list =
+      doc.profile === 'edition' && addresses?.[chosen]
+        ? (await ctx.mailArchives.bySlug(addresses[chosen]))?.list
+        : undefined;
+    const edition =
+      list && addresses?.[chosen]
+        ? await editionNavigation(ctx, item, list, chosen, state.firstPublishedAt!, addresses)
+        : undefined;
+    // The signup uses the current form for this scope, just as a reader of the archive does.
+    const signup = edition && list ? await listSignupForm(ctx, list) : null;
+    if (
+      signup &&
+      !gate &&
+      !base.blocks.some(
+        (block) =>
+          (block.type === 'form' || block.type === 'signup-form') &&
+          block.props.formId === signup.id
+      )
+    )
+      base.blocks.push({
+        id: `edition-signup-${signup.id}`,
+        type: 'signup-form',
+        version: 1,
+        props: { formId: signup.id },
+      });
     const view = articleView(doc, chosen);
     const authors = await publishedAuthors(ctx, doc.authorIds, !!view?.portraits);
     const section = await publicSection(ctx, doc, chosen, item.defaultLocale);
@@ -313,6 +385,7 @@ export const getPublished = defineUseCase({
     return {
       ...base,
       ...(watchPage ? { watchPage } : {}),
+      ...(edition ? { edition } : {}),
       presentation: { header: view?.header ?? doc.presentation?.header ?? 'standard' },
       ...(view ? { articleView: view } : {}),
       corrections: doc.corrections.flatMap((c) => {
@@ -324,6 +397,50 @@ export const getPublished = defineUseCase({
     };
   },
 });
+
+/** Previous and next by first publication, only web editions of the same list and locale. */
+async function editionNavigation(
+  ctx: TransactionContext,
+  item: { id: string; slug: string; type: ContentType },
+  list: string,
+  locale: string,
+  firstPublishedAt: Date,
+  addresses: Record<string, string>
+) {
+  const side = async (side: 'older' | 'newer') => {
+    const [row] = await ctx.content.publishedCards(
+      {
+        locale,
+        type: 'article',
+        profile: 'edition',
+        listId: list,
+        order: 'newest',
+        beside: { firstPublishedAt, itemId: item.id, side },
+      },
+      0,
+      1
+    );
+    return row ? { slug: row.slug, title: row.document.title[locale] ?? '' } : null;
+  };
+  const [previous, next, page, site, hostname] = await Promise.all([
+    side('older'),
+    side('newer'),
+    ctx.mailArchives.forList(list).then((rows) => publishedArchivePage(ctx, rows, locale)),
+    ctx.mailArchives.site(),
+    ctx.hostnames.primary(),
+  ]);
+  return {
+    date: firstPublishedAt.toISOString(),
+    previous,
+    next,
+    archive: page ? addresses[locale]! : null,
+    webUrl: siteUrl(
+      { slug: site.slug, primaryHostname: hostname?.hostname ?? null },
+      ctx.platform,
+      contentPath({ ...item, archiveSlugs: addresses }, locale, site.defaultLocale)
+    ),
+  };
+}
 
 /**
  * A page's header in one locale: absent for the standard header, as on an older revision, so a

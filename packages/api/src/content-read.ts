@@ -73,6 +73,10 @@ export function createContentReadApp({ invoker, tenants, access }: ContentReadDe
         slug,
         ...(locale === undefined ? {} : { locale }),
       });
+      if (item.edition) {
+        c.header('cache-control', PUBLIC_CACHE);
+        return c.redirect(item.edition.webUrl, 301);
+      }
       body = JSON.stringify(item);
       key = `${item.revisionId}:${item.locale}${item.gate ? ':teaser' : ''}`;
       noindex = item.seo.noindex;

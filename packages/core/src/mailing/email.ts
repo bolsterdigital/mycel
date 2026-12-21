@@ -1,3 +1,4 @@
+import { archiveSlugs, itemArchiveSlugs } from './archive.js';
 // An item as a newsletter e-mail (ADR 010 rule 6, ADR 012 rule 5): one locale of one revision
 // with every tenant reference resolved, as plain data an `EmailRenderer` turns into table HTML and
 // a text part. The core decides what a block becomes in mail; the renderer only decides markup
@@ -229,7 +230,10 @@ export async function publicItemPath(
   if (!item || item.profile === 'zone') return null;
   const state = item.publication.find((s) => s.locale === locale && statusOf(s) === 'published');
   if (!state?.publishedRevisionId) return null;
-  return contentPath(item, locale, defaultLocale);
+  const revision = await ctx.content.revision(itemId, state.publishedRevisionId);
+  if (!revision) return null;
+  const addresses = await itemArchiveSlugs(ctx, item, revision.document);
+  return contentPath({ ...item, archiveSlugs: addresses }, locale, defaultLocale);
 }
 
 /** A credit as one line, in the words the site uses ('Foto: {name}'). */
@@ -285,7 +289,11 @@ export async function emailDocument(
   const { item, doc, locale, site } = input;
   const l = <T>(m: Localized<T>): T | undefined => m?.[locale];
   const abs = (href: string) => (href.startsWith('/') ? `${site.url}${href}` : href);
-  const webUrl = abs(contentPath(item, locale, site.defaultLocale));
+  const archive =
+    doc.type === 'article' && doc.profile === 'edition' && doc.delivery.email?.listId
+      ? archiveSlugs(await ctx.mailArchives.forList(doc.delivery.email.listId))
+      : undefined;
+  const webUrl = abs(contentPath({ ...item, archiveSlugs: archive }, locale, site.defaultLocale));
   const mailOnly = doc.type === 'article' && doc.profile === 'edition' && !doc.delivery.web;
   const copy = (key: MessageKey, params?: Record<string, string>) => t(locale, key, params);
 

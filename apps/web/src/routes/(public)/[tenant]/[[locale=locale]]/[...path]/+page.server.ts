@@ -36,6 +36,7 @@ import { refusedPost, submitPublicForm, thanked } from '#lib/server/public/forms
 import { NO_STORE, itemCacheHeaders } from '#lib/server/http/http-cache.js';
 import { forwardOldAddress } from '#lib/server/public/old-address.js';
 import { loadPublicItem } from '#lib/server/public/public-page.js';
+import { feedLinks } from '#lib/server/public/text/feed.js';
 import { pageviewTag } from '#lib/server/public/scripts/analytics.js';
 import { pagePlacement } from '#lib/server/public/scripts/integrations.js';
 import { overviewQuery, readVacancyFilters } from '#lib/blocks/overview-filters.js';
@@ -87,6 +88,16 @@ export const load: PageServerLoad = async ({
       await forwardOldAddress(site, route, locale, url, setHeaders);
     throw e;
   });
+  const canonicalPath = contentPath(view.item, locale, site.tenant.defaultLocale);
+  const canonicalHere = sitePath(site, canonicalPath);
+  if (
+    !route.thanks &&
+    (request.method === 'GET' || request.method === 'HEAD') &&
+    url.pathname !== canonicalHere &&
+    view.item.archiveSlugs?.[locale]
+  ) {
+    redirect(301, canonicalHere + url.search);
+  }
   const filterBlock = view.model.blocks.find((block) => block.type === 'overview' && block.filters);
   if (!route.thanks && filterBlock?.type === 'overview' && filterBlock.filters) {
     const query = overviewQuery(filterBlock.filters.selection, url.searchParams);
@@ -180,6 +191,10 @@ export const load: PageServerLoad = async ({
     blocks
   );
   if (sources) locals.pageSources = sources;
+  const intro = withMoment(view.intro, url.search);
+  const editionDate = view.item.edition ? intro.meta?.date : null;
+  if (editionDate && intro.meta)
+    intro.meta = intro.meta.byline || intro.meta.section ? { ...intro.meta, date: null } : null;
   return {
     view: 'item' as const,
     recovery,
@@ -189,8 +204,61 @@ export const load: PageServerLoad = async ({
     employer: view.employer,
     readMore: view.readMore,
     episodes: view.episodes,
+    archiveFeeds: view.item.archiveList
+      ? feedLinks(site, locale, `/${view.item.archiveSlugs![locale]}/`, view.item.title)
+      : [],
+    edition: view.item.edition
+      ? {
+          date: view.item.edition.date,
+          dateLabel: editionDate?.label ?? view.item.edition.date,
+          archive: view.item.edition.archive
+            ? sitePath(
+                site,
+                contentPath(
+                  { type: 'page', slug: view.item.edition.archive },
+                  locale,
+                  site.tenant.defaultLocale
+                )
+              )
+            : null,
+          previous: view.item.edition.previous
+            ? {
+                title: view.item.edition.previous.title,
+                href: sitePath(
+                  site,
+                  contentPath(
+                    {
+                      type: 'article',
+                      slug: view.item.edition.previous.slug,
+                      archiveSlugs: view.item.archiveSlugs,
+                    },
+                    locale,
+                    site.tenant.defaultLocale
+                  )
+                ),
+              }
+            : null,
+          next: view.item.edition.next
+            ? {
+                title: view.item.edition.next.title,
+                href: sitePath(
+                  site,
+                  contentPath(
+                    {
+                      type: 'article',
+                      slug: view.item.edition.next.slug,
+                      archiveSlugs: view.item.archiveSlugs,
+                    },
+                    locale,
+                    site.tenant.defaultLocale
+                  )
+                ),
+              }
+            : null,
+        }
+      : null,
     gate: view.gate,
-    intro: withMoment(view.intro, url.search),
+    intro,
     corrections: view.corrections,
     dropCap: view.dropCap,
     readingProgress: view.item.type === 'article',

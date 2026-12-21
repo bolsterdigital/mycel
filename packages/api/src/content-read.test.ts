@@ -72,6 +72,27 @@ describe('GET /v1/sites/{tenant}/content/{type}/{slug}', () => {
     expect((await read('probe/content/post/about')).status).toBe(404);
   });
 
+  it('redirects a published newsletter edition to its locale archive and refuses mail-only', async () => {
+    const { publish, read } = await setup();
+    const delivery = { email: { listId: 'news', subject: { nl: 'Editie', en: 'Edition' } } };
+    await publish(A, 'issue', doc('Editie', { type: 'article', profile: 'edition', delivery }), [
+      'nl',
+      'en',
+    ]);
+    const response = await read('probe/content/article/issue?locale=en');
+    expect(response.status).toBe(301);
+    expect(response.headers.get('location')).toBe(
+      'http://localhost:5173/probe/en/newsletter/issue'
+    );
+    expect((await read('other/content/article/issue')).status).toBe(404);
+    await publish(
+      A,
+      'mail-only',
+      doc('Mail', { type: 'article', profile: 'edition', delivery: { ...delivery, web: false } })
+    );
+    expect((await read('probe/content/article/mail-only')).status).toBe(404);
+  });
+
   it('has a strong ETag that follows revision and locale, and answers 304 on a match', async () => {
     const { invoker, publish, read } = await setup();
     const { item, revision, admin } = await publish(A, 'about', doc('Over ons'), ['nl', 'en']);

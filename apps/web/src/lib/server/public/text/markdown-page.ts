@@ -11,10 +11,11 @@
 // suffix on the path (a second address per item, which old-address forwarding and the reserved
 // slugs would have to learn) and Accept negotiation (a cache would then need `Vary: Accept`).
 
+import { contentPath } from '@mycel/core';
 import { createHash } from 'node:crypto';
 import { isHttpError, type Cookies } from '@sveltejs/kit';
 import { renderMarkdown } from '../../../blocks/markdown.js';
-import { NO_STORE, itemCacheHeaders } from '../../http/http-cache.js';
+import { NO_STORE, PUBLIC_CACHE, itemCacheHeaders } from '../../http/http-cache.js';
 import { siteUrls, type Site } from '../../site.js';
 import { localeOf, parseContentPath } from '../content-route.js';
 import { loadPublicItem } from '../public-page.js';
@@ -53,6 +54,15 @@ export async function markdownResponse(
     throw e;
   }
   const url = await siteUrls(site);
+  const canonicalPath = contentPath(view.item, locale, site.tenant.defaultLocale);
+  if (
+    view.item.archiveSlugs?.[locale] &&
+    canonicalPath !== `/${path.split('/').filter(Boolean).join('/')}`
+  )
+    return new Response(null, {
+      status: 301,
+      headers: { location: url(`${canonicalPath}?format=md`), 'cache-control': PUBLIC_CACHE },
+    });
   const siteRoot = url('/').replace(/\/$/, '');
   const body = renderMarkdown(view.model, {
     canonicalUrl: view.head.canonical,

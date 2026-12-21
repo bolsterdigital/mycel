@@ -6,14 +6,15 @@
 // Rejected: a lists table of its own (a list is still the name forms and supporters share, ADR
 // 010 rule 6; a sender and an archive address per list come with the ADR 043 work).
 import { can, formDefinitionName, useCases } from '@mycel/core';
-import { loaded } from '#lib/server/admin/admin-actions.js';
+import { act, loaded, text } from '#lib/server/admin/admin-actions.js';
 import { refuse } from '#lib/server/http/refuse.js';
 import { welcomeOverview } from '#lib/server/mail/welcome.js';
 import { runtime } from '#lib/server/runtime.js';
-import type { PageServerLoad } from './$types';
+import { redirect } from '@sveltejs/kit';
+import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ parent, locals }) => {
-  const { locale } = await parent();
+  const { locale, tenant } = await parent();
   const principal = locals.principal!;
   if (!can(principal, 'supporters:read')) refuse(403);
   const { invoker } = runtime();
@@ -25,10 +26,15 @@ export const load: PageServerLoad = async ({ parent, locals }) => {
     (await loaded(invoker.run(useCases.listSupporters, principal, { list, status, limit: 1 })))
       .total;
   return {
+    canCreate: can(principal, 'content:write') && can(principal, 'content:publish'),
+    locales: tenant.locales,
     lists: await Promise.all(
       rows.map(async (row) => ({
         id: row.list,
         label: row.label,
+        archive: can(principal, 'content:read')
+          ? await loaded(invoker.run(useCases.getArchive, principal, { list: row.list }))
+          : null,
         confirmed: await total(row.list, 'confirmed'),
         pending: await total(row.list, 'pending'),
         welcome: (row.series ? (row.series.enabled ? 'on' : 'off') : 'none') as
@@ -39,4 +45,30 @@ export const load: PageServerLoad = async ({ parent, locals }) => {
       }))
     ),
   };
+};
+
+export const actions: Actions = {
+  create: (event) =>
+    act(
+      event,
+      'create',
+      { conflict: 'admin.newsletter.lists.conflict', invalid: 'admin.forms.invalid' },
+      async (principal, data) => {
+        const tenant = await runtime().tenants.findById(principal.tenantId);
+        if (!tenant) refuse(404);
+        const addresses = Object.fromEntries(
+          tenant.locales.flatMap((locale) => {
+            const address = text(data, `archive-${locale}`).trim();
+            return address ? [[locale, address]] : [];
+          })
+        );
+        await runtime().invoker.run(useCases.createForm, principal, {
+          kind: 'signup',
+          list: text(data, 'list').trim(),
+          name: { [tenant.defaultLocale]: text(data, 'name').trim() },
+          archiveAddresses: addresses,
+        });
+        redirect(303, `/admin/${tenant.slug}/nieuwsbrief/lijsten`);
+      }
+    ),
 };

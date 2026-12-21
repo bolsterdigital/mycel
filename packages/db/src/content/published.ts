@@ -17,6 +17,9 @@ import type { Database } from '../infra/schema.js';
 import { readableDocument } from './read-document.js';
 
 type Access = PublishedEntry['access'];
+// Sent editions keep their list through corrections; an edition published directly for a demo
+// has no send record yet and reads the list from its published revision.
+const editionList = sql`coalesce((select m.list from mail_editions m where m.item_id = i.id order by m.sent_at desc, m.id limit 1), r.document#>>'{delivery,email,listId}')`;
 
 interface Row {
   item_id: string;
@@ -32,6 +35,7 @@ interface Row {
   canonical: string | null;
   section_id: string | null;
   access: Access;
+  archive_slugs: Record<string, string> | null;
 }
 
 export function listPublished(trx: Kysely<Database>): ContentRepository['listPublished'] {
@@ -54,12 +58,16 @@ export function listPublished(trx: Kysely<Database>): ContentRepository['listPub
              r.document->'vacancy'->>'closesOn' as closes_on,
              r.document->'seo'->>'canonical' as canonical,
              case when i.type = 'article' then r.document->>'sectionId' end as section_id,
-             coalesce(r.document->'access'->>'level', 'public') as access
+             coalesce(r.document->'access'->>'level', 'public') as access,
+             (select jsonb_object_agg(a.locale, a.slug) from mail_archives a
+              where (i.profile = 'edition' and a.list = ${editionList})
+              or (i.type = 'page' and a.page_id = i.id and exists (select 1 from mail_archives p where p.page_id = i.id and p.locale = i.default_locale and p.slug = i.slug))) as archive_slugs
       from content_item_locales l
       join content_items i on i.id = l.item_id and i.deleted_at is null
        and i.profile is distinct from 'zone'
       join content_revisions r on r.id = l.published_revision_id
       where l.published_revision_id is not null
+        and (i.profile is distinct from 'edition' or coalesce((r.document#>>'{delivery,web}')::boolean, true))
         ${type ? sql`and i.type = ${type}` : sql``}
         ${sectionId ? sql`and i.type = 'article' and r.document->>'sectionId' = ${sectionId}` : sql``}
         ${position}
@@ -80,6 +88,7 @@ export function listPublished(trx: Kysely<Database>): ContentRepository['listPub
       canonical: r.canonical,
       sectionId: r.section_id,
       access: r.access,
+      ...(r.archive_slugs ? { archiveSlugs: r.archive_slugs } : {}),
     }));
   };
 }
@@ -92,6 +101,7 @@ interface CardRow {
   first_published_at: Date | string;
   document: unknown;
   total?: string | number;
+  archive_slugs: Record<string, string> | null;
 }
 
 /**
@@ -112,6 +122,7 @@ export function publishedCards(trx: Kysely<Database>): ContentRepository['publis
       sectionId,
       dossierId,
       profile,
+      listId,
       authorId,
       tags,
       ids,
@@ -156,7 +167,10 @@ export function publishedCards(trx: Kysely<Database>): ContentRepository['publis
         : sql`${at} asc, l.item_id desc`
       : sql`${at} ${direction}, l.item_id asc`;
     const { rows } = await sql<CardRow>`
-      select l.item_id, i.type, i.slug, r.id as revision_id, l.first_published_at, r.document
+      select l.item_id, i.type, i.slug, r.id as revision_id, l.first_published_at, r.document,
+        (select jsonb_object_agg(a.locale, a.slug) from mail_archives a
+         where (i.profile = 'edition' and a.list = ${editionList})
+         or (i.type = 'page' and a.page_id = i.id and exists (select 1 from mail_archives p where p.page_id = i.id and p.locale = i.default_locale and p.slug = i.slug))) as archive_slugs
         ${count ? sql`, count(*) over () as total` : sql``}
       from content_item_locales l
       join content_items i on i.id = l.item_id and i.deleted_at is null
@@ -169,7 +183,8 @@ export function publishedCards(trx: Kysely<Database>): ContentRepository['publis
         ${sectionId ? sql`and i.type = 'article' and r.document->>'sectionId' = ${sectionId}` : sql``}
         ${dossierId ? sql`and r.document->'dossiers' @> ${JSON.stringify([{ itemId: dossierId }])}::jsonb` : sql``}
         ${profile ? sql`and i.profile = ${profile}` : sql``}
-        ${profile === 'edition' ? sql`` : sql`and i.profile is distinct from 'edition'`}
+        ${profile === 'edition' ? sql`and coalesce((r.document#>>'{delivery,web}')::boolean, true)` : sql`and i.profile is distinct from 'edition'`}
+        ${listId ? sql`and ${editionList} = ${listId}` : sql``}
         ${authorId ? sql`and i.type = 'article' and r.document->'authorIds' @> ${JSON.stringify([authorId])}::jsonb` : sql``}
         ${tags?.length ? sql`and i.type = 'article' and r.document->'tags' @> ${JSON.stringify(tags)}::jsonb` : sql``}
         ${ids ? sql`and l.item_id = any(${[...ids]}::uuid[])` : sql``}
@@ -214,6 +229,7 @@ export function publishedCards(trx: Kysely<Database>): ContentRepository['publis
           revisionId: r.revision_id,
           firstPublishedAt: new Date(r.first_published_at),
           document,
+          ...(r.archive_slugs ? { archiveSlugs: r.archive_slugs } : {}),
           ...(r.total !== undefined ? { total: Number(r.total) } : {}),
         },
       ];

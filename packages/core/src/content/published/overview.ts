@@ -74,6 +74,7 @@ export const OverviewEntry = z.object({
   id: z.string().guid(),
   type: ContentType,
   slug: Slug,
+  archiveSlugs: z.record(Locale, Slug).optional(),
   /** The published revision the card shows; part of the host page's ETag. */
   revisionId: z.string().guid(),
   /** First publication in this locale. */
@@ -142,6 +143,7 @@ export function cardEntry(
     id: row.itemId,
     type: row.type,
     slug: row.slug,
+    ...(row.archiveSlugs ? { archiveSlugs: row.archiveSlugs } : {}),
     revisionId: row.revisionId,
     date: row.firstPublishedAt.toISOString(),
     title: effective.title.text,
@@ -196,6 +198,9 @@ export async function overviewOf(
           locale,
           ids: pinIds,
           ...(opening ? { type: 'article' as const } : {}),
+          ...(props.source === 'edition'
+            ? { profile: 'edition' as const, listId: props.listId }
+            : {}),
           order: 'newest',
           restricted: !vacancies,
           ...vacancies,
@@ -204,15 +209,6 @@ export async function overviewOf(
         pinIds.length
       )
     : [];
-  if (props.resolved && props.source === 'edition' && pinIds.length) {
-    pinRows.push(
-      ...(await ctx.content.publishedCards(
-        { locale, ids: pinIds, order: 'newest', profile: 'edition', restricted: true },
-        0,
-        pinIds.length
-      ))
-    );
-  }
   const pins = pinIds.flatMap((id) => pinRows.filter((r) => r.itemId === id).slice(0, 1));
   if (fixed) {
     if (page !== 1) return { entries: [], older: false };
@@ -253,7 +249,7 @@ export async function overviewOf(
     type: articles ? ('article' as const) : ('page' as const),
     ...(events ? { events } : {}),
     ...(props.source === 'dossier' ? { profile: 'dossier' as const } : {}),
-    ...(props.source === 'edition' ? { profile: 'edition' as const } : {}),
+    ...(props.source === 'edition' ? { profile: 'edition' as const, listId: props.listId } : {}),
     ...(props.sectionId ? { sectionId: props.sectionId } : {}),
     ...(props.dossierId ? { dossierId: props.dossierId } : {}),
     ...(props.tags.length ? { tags: props.tags.map((t) => canonicalTag(t.tag)) } : {}),

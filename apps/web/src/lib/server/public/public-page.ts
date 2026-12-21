@@ -176,7 +176,7 @@ export interface PublicZone {
 /** The site comes from the hooks (hostname or dev path, ADR 014), never from a route param. */
 export async function loadPublicItem(
   site: Site,
-  route: Pick<ContentRoute, 'type' | 'slug'>,
+  route: Pick<ContentRoute, 'type' | 'slug' | 'archive'>,
   locale: string,
   /** The archive page of an overview (`?p=`); 1 without one. */
   archivePage = 1,
@@ -269,7 +269,7 @@ export async function loadPublicItem(
             ...(item.articleView ? { view: item.articleView, authors: item.authors ?? [] } : {}),
             meta: renderMeta(
               {
-                publishedAt: item.publishedAt,
+                publishedAt: item.edition?.date ?? item.publishedAt,
                 authors: (item.authors ?? []).map((a) => a.name),
                 section: item.section?.name ?? null,
               },
