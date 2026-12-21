@@ -479,6 +479,11 @@ export const audience: Partial<Record<UiKey, string>> = {
   'admin.newsletter.overview.changed':
     'De editie is na het bevestigen gewijzigd. Controleer de nieuwe versie en bevestig opnieuw.',
   'admin.newsletter.overview.noRecipients': 'De lijst heeft geen bevestigde abonnees.',
+  'admin.newsletter.overview.conflict':
+    'Een ander heeft hetzelfde onderdeel gewijzigd. Je invoer is behouden. Vergelijk met de huidige versie en sla bewust opnieuw op.',
+  'admin.newsletter.overview.current': 'Huidige opgeslagen versie',
+  'admin.newsletter.overview.saveError':
+    'Opslaan is niet gelukt. Je invoer staat er nog, probeer opnieuw.',
   'admin.newsletter.overview.progress': 'Stand van zaken',
   'admin.newsletter.overview.complete': 'Gereed',
   'admin.newsletter.overview.incomplete': 'Open',
@@ -510,9 +515,13 @@ export const audience: Partial<Record<UiKey, string>> = {
   'admin.newsletter.overview.sentSummary.other': 'Verstuurd naar {n} abonnees.',
   'admin.newsletter.overview.blocked': 'Vul de ontbrekende onderdelen in voordat je verstuurt.',
   'admin.newsletter.overview.confirm': 'Versturen',
-  'admin.newsletter.overview.confirmWeb':
+  'admin.newsletter.overview.confirmWeb.one':
+    'Deze editie met onderwerp “{subject}” gaat naar {n} bevestigde abonnee van {list} en verschijnt op de site. Een verstuurde mail kun je niet terughalen.',
+  'admin.newsletter.overview.confirmWeb.other':
     'Deze editie met onderwerp “{subject}” gaat naar {n} bevestigde abonnees van {list} en verschijnt op de site. Een verstuurde mail kun je niet terughalen.',
-  'admin.newsletter.overview.confirmMail':
+  'admin.newsletter.overview.confirmMail.one':
+    'Deze editie met onderwerp “{subject}” gaat naar {n} bevestigde abonnee van {list} als mail. Een verstuurde mail kun je niet terughalen.',
+  'admin.newsletter.overview.confirmMail.other':
     'Deze editie met onderwerp “{subject}” gaat naar {n} bevestigde abonnees van {list} als mail. Een verstuurde mail kun je niet terughalen.',
   'admin.newsletter.overview.sendWeb': 'Verstuur en zet op de site',
   'admin.newsletter.overview.sendMail': 'Verstuur alleen als mail',

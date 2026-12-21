@@ -2,7 +2,7 @@
      existing sandboxed mail frame; a narrow page has the ordinary preview link instead. -->
 <script lang="ts">
   import { enhance } from '$app/forms';
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { Actions, Button, Field, Select, Notice } from '#lib/admin/ui/index.js';
   import { plural, ui } from '../../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
@@ -26,41 +26,122 @@
     { id: 'subject', label: 'admin.newsletter.overview.subject', done: !!data.subject },
     { id: 'intro', label: 'admin.newsletter.overview.intro', done: !!data.lead },
     { id: 'web', label: 'admin.newsletter.overview.web', done: !!data.title && !!data.item.slug },
+    { id: 'sender', label: 'admin.newsletter.overview.sender', done: !!data.sender },
     { id: 'send', label: 'admin.newsletter.overview.send', done: !!data.last },
   ] as const);
-  const next = $derived(panels.find((p) => !p.done && p.id !== 'intro'));
+  const next = $derived(panels.find((p) => !p.done && p.id !== 'intro' && p.id !== 'sender'));
   const saved = $derived(form && 'saved' in form ? form.saved : null);
   const failure = $derived(form && 'panel' in form ? form : null);
-  const value = (panel: string, name: string, fallback: string) =>
-    failure?.panel === panel ? (failure.posted[name] ?? fallback) : fallback;
-  const editable = $derived(data.canWrite && !data.last);
-  let dirty = $state<string[]>([]);
+  type PanelDraft = { values: Record<string, string>; version: number };
+  let drafts = $state<Record<string, PanelDraft>>({});
   let pending = $state<string[]>([]);
-  function mark(panel: string) {
-    if (!dirty.includes(panel)) dirty = [...dirty, panel];
+  let enhanced = $state(false);
+  let saveErrors = $state<string[]>([]);
+  const value = (panel: string, name: string, fallback: string) =>
+    drafts[panel]?.values[name] ??
+    (failure?.panel === panel ? failure.posted[name] : undefined) ??
+    fallback;
+  const baseRevision = (panel: string) =>
+    drafts[panel]?.values.baseRevisionId ??
+    (failure?.panel === panel && 'latestRevisionId' in failure
+      ? failure.latestRevisionId
+      : undefined) ??
+    data.revisionId;
+  const editable = $derived(data.canWrite && !data.last);
+  function mark(event: Event, panel: string) {
+    const form = event.currentTarget as HTMLFormElement;
+    const values = Object.fromEntries([...new FormData(form)].map(([key, v]) => [key, String(v)]));
+    const previous = drafts[panel];
+    values.baseRevisionId = baseRevision(panel);
+    if (previous?.values.baseSlug) values.baseSlug = previous.values.baseSlug;
+    drafts = { ...drafts, [panel]: { values, version: (previous?.version ?? 0) + 1 } };
   }
   function blur(event: FocusEvent, panel: string) {
     const form = event.currentTarget as HTMLFormElement;
-    if (event.relatedTarget instanceof Node && form.contains(event.relatedTarget)) return;
-    if (dirty.includes(panel) && !pending.includes(panel) && form.checkValidity())
+    // Clicking the panel's submit button already posts it, so do not post twice.
+    if (event.relatedTarget instanceof HTMLButtonElement && form.contains(event.relatedTarget))
+      return;
+    if (
+      drafts[panel] &&
+      !pending.includes(panel) &&
+      failure?.panel !== panel &&
+      !saveErrors.includes(panel) &&
+      form.checkValidity()
+    )
       form.requestSubmit();
   }
-  const save: NonNullable<Parameters<typeof enhance>[1]> = ({ formData, cancel }) => {
+  const save: NonNullable<Parameters<typeof enhance>[1]> = ({ formData, formElement, cancel }) => {
     const panel = String(formData.get('panel'));
     if (pending.includes(panel)) {
       cancel();
       return;
     }
+    const submitted = drafts[panel]?.version;
+    formData.set('baseRevisionId', baseRevision(panel));
+    if (drafts[panel]?.values.baseSlug) formData.set('baseSlug', drafts[panel].values.baseSlug);
     pending = [...pending, panel];
+    saveErrors = saveErrors.filter((p) => p !== panel);
     return async ({ result, update }) => {
-      if (result.type === 'success') dirty = dirty.filter((p) => p !== panel);
+      if (result.type === 'error') {
+        saveErrors = [...saveErrors, panel];
+        pending = pending.filter((p) => p !== panel);
+        return;
+      }
+      const focused = document.activeElement;
+      const focusedId =
+        focused instanceof HTMLElement && formElement.contains(focused) ? focused.id : '';
       await update({ reset: false });
+      const current = drafts[panel];
+      if (result.type === 'success') {
+        if (current?.version === submitted) {
+          const { [panel]: _saved, ...remaining } = drafts;
+          drafts = remaining;
+        } else if (current && typeof result.data?.revisionId === 'string') {
+          // New typing while the save was in flight is based on the revision just stored.
+          drafts = {
+            ...drafts,
+            [panel]: {
+              ...current,
+              values: {
+                ...current.values,
+                baseRevisionId: result.data.revisionId,
+                ...(typeof result.data.slug === 'string' ? { baseSlug: result.data.slug } : {}),
+              },
+            },
+          };
+        }
+      } else if (
+        result.type === 'failure' &&
+        current &&
+        typeof result.data?.latestRevisionId === 'string'
+      ) {
+        // Keep typed values and put the current revision beside them. A deliberate save resolves
+        // the conflict; blur must never do so on behalf of the operator.
+        drafts = {
+          ...drafts,
+          [panel]: {
+            ...current,
+            values: { ...current.values, baseRevisionId: result.data.latestRevisionId },
+          },
+        };
+      }
       pending = pending.filter((p) => p !== panel);
+      await tick();
+      if (focusedId && document.activeElement === document.body)
+        document.getElementById(focusedId)?.focus({ preventScroll: true });
+      if (
+        result.type === 'success' &&
+        drafts[panel] &&
+        !formElement.contains(document.activeElement) &&
+        formElement.checkValidity()
+      )
+        formElement.requestSubmit();
     };
   };
   onMount(() => {
+    enhanced = true;
     const warn = (event: BeforeUnloadEvent) => {
-      if (dirty.length || pending.length) event.preventDefault();
+      if (Object.keys(drafts).length || pending.length) event.preventDefault();
     };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
@@ -71,7 +152,7 @@
   ><title>{data.title || t('admin.content.untitled')} · {t('admin.newsletter.title')}</title
   ></svelte:head
 >
-<main class="page admin edition-overview">
+<main class="page admin edition-overview" data-autosave-ready={enhanced ? 'true' : undefined}>
   <p><a href={base}>{t('admin.newsletter.nav.editions')}</a></p>
   <header class="edition-heading">
     <div>
@@ -131,7 +212,7 @@
             method="post"
             action="?/save#recipients"
             use:enhance={save}
-            oninput={() => mark('recipients')}
+            oninput={(e) => mark(e, 'recipients')}
             onfocusout={(e) => blur(e, 'recipients')}
           >
             {@render hidden('recipients')}
@@ -161,7 +242,7 @@
             method="post"
             action="?/save#subject"
             use:enhance={save}
-            oninput={() => mark('subject')}
+            oninput={(e) => mark(e, 'subject')}
             onfocusout={(e) => blur(e, 'subject')}
           >
             {@render hidden('subject')}
@@ -199,7 +280,7 @@
             method="post"
             action="?/save#intro"
             use:enhance={save}
-            oninput={() => mark('intro')}
+            oninput={(e) => mark(e, 'intro')}
             onfocusout={(e) => blur(e, 'intro')}
           >
             {@render hidden('intro')}
@@ -226,10 +307,14 @@
             method="post"
             action="?/save#web"
             use:enhance={save}
-            oninput={() => mark('web')}
+            oninput={(e) => mark(e, 'web')}
             onfocusout={(e) => blur(e, 'web')}
           >
-            {@render hidden('web')}<input type="hidden" name="baseSlug" value={data.item.slug} />
+            {@render hidden('web')}<input
+              type="hidden"
+              name="baseSlug"
+              value={value('web', 'baseSlug', data.item.slug)}
+            />
             <Field
               id="edition-title"
               name="title"
@@ -272,10 +357,12 @@
           </form>{:else}<p>{data.title}</p>
           <p>{data.item.slug}</p>{/if}
       </section>
-      <section id="sender" aria-labelledby="sender-heading">
-        <h2 id="sender-heading">{t('admin.newsletter.overview.sender')}</h2>
-        <p>{data.sender}</p>
-        <p class="ui-hint">{t('admin.newsletter.overview.senderHint')}</p>
+      <section id="sender" aria-label={t('admin.newsletter.overview.sender')}>
+        <details class="ui-fold">
+          <summary>{t('admin.newsletter.overview.sender')}</summary>
+          <p>{data.sender}</p>
+          <p class="ui-hint">{t('admin.newsletter.overview.senderHint')}</p>
+        </details>
       </section>
       <section id="send" aria-labelledby="send-heading">
         <h2 id="send-heading">{t('admin.newsletter.overview.send')}</h2>
@@ -329,15 +416,22 @@
   <input type="hidden" name="panel" value={panel} /><input
     type="hidden"
     name="baseRevisionId"
-    value={data.revisionId}
+    value={baseRevision(panel)}
   /><input type="hidden" name="locale" value={data.work} />
 {/snippet}
 {#snippet feedback(panel: string)}
-  {#if failure?.panel === panel}<Notice tone="error"><p>{t(failure.error)}</p></Notice>{/if}
+  {#if failure?.panel === panel}<Notice tone="error"
+      ><p>{t(failure.error)}</p>
+      {#if 'current' in failure && failure.current}<p>
+          {t('admin.newsletter.overview.current')}: {failure.current}
+        </p>{/if}</Notice
+    >{/if}
   {#if saved === panel}<p class="ui-hint" role="status">
       {t('admin.newsletter.overview.saved')}
     </p>{/if}
-  {#if dirty.includes(panel)}<p class="ui-hint">{t('admin.content.save.unsaved')}</p>{/if}
+  {#if saveErrors.includes(panel)}<Notice tone="error"
+      ><p>{t('admin.newsletter.overview.saveError')}</p></Notice
+    >{/if}{#if drafts[panel]}<p class="ui-hint">{t('admin.content.save.unsaved')}</p>{/if}
 {/snippet}
 
 <style>

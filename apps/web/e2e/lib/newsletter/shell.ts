@@ -92,8 +92,44 @@ export async function exerciseNewsletterShell(page: Page) {
     );
   });
   await page.reload();
-  await page.getByLabel('Onderwerp van de e-mail').fill(subject);
-  await page.getByLabel('Voorbeeldregel').fill('De laatste berichten');
+  const subjectField = page.getByLabel('Onderwerp van de e-mail');
+  const previewField = page.getByLabel('Voorbeeldregel');
+  if (isA11y()) {
+    await expect(page.locator('.edition-overview')).toHaveAttribute('data-autosave-ready', 'true');
+    // The subject saves on blur. Type in the next field while that save is in flight, then
+    // check that the server refresh cannot replace the newer text with the old value.
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const saveRequest = (url: URL) => url.search.includes('/save');
+    let first = true;
+    await page.route(saveRequest, async (route) => {
+      if (first) {
+        first = false;
+        await held;
+      }
+      await route.continue();
+    });
+    try {
+      await subjectField.fill(subject);
+      const posted = page.waitForRequest(
+        (request) => request.method() === 'POST' && saveRequest(new URL(request.url()))
+      );
+      await previewField.focus();
+      await posted;
+      await previewField.fill('De laatste berichten');
+      release();
+      await expect(page.locator('#subject')).toContainText('Opgeslagen');
+      await expect(previewField).toHaveValue('De laatste berichten');
+    } finally {
+      release();
+      await page.unroute(saveRequest);
+    }
+  } else {
+    await subjectField.fill(subject);
+    await previewField.fill('De laatste berichten');
+  }
   await page.locator('#subject').getByRole('button', { name: 'Opslaan' }).click();
   await expect(page.locator('#subject')).toContainText('Opgeslagen');
   await expect(page.locator('.edition-inbox')).toContainText('De laatste berichten');

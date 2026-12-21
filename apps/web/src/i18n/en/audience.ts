@@ -470,6 +470,10 @@ export const audience = {
   'admin.newsletter.overview.changed':
     'The edition changed after confirmation. Review the new version and confirm again.',
   'admin.newsletter.overview.noRecipients': 'The list has no confirmed subscribers.',
+  'admin.newsletter.overview.conflict':
+    'Someone else edited the same section. Your input is retained. Compare the saved version and save again deliberately.',
+  'admin.newsletter.overview.current': 'Current saved version',
+  'admin.newsletter.overview.saveError': 'Saving failed. Your input is retained; try again.',
   'admin.newsletter.overview.progress': 'Progress',
   'admin.newsletter.overview.complete': 'Complete',
   'admin.newsletter.overview.incomplete': 'Open',
@@ -501,9 +505,13 @@ export const audience = {
   'admin.newsletter.overview.sentSummary.other': 'Sent to {n} subscribers.',
   'admin.newsletter.overview.blocked': 'Complete the missing sections before sending.',
   'admin.newsletter.overview.confirm': 'Send',
-  'admin.newsletter.overview.confirmWeb':
+  'admin.newsletter.overview.confirmWeb.one':
+    'This edition with subject “{subject}” goes to {n} confirmed subscriber of {list} and appears on the site. A sent email cannot be recalled.',
+  'admin.newsletter.overview.confirmWeb.other':
     'This edition with subject “{subject}” goes to {n} confirmed subscribers of {list} and appears on the site. A sent email cannot be recalled.',
-  'admin.newsletter.overview.confirmMail':
+  'admin.newsletter.overview.confirmMail.one':
+    'This edition with subject “{subject}” goes to {n} confirmed subscriber of {list} by email. A sent email cannot be recalled.',
+  'admin.newsletter.overview.confirmMail.other':
     'This edition with subject “{subject}” goes to {n} confirmed subscribers of {list} by email. A sent email cannot be recalled.',
   'admin.newsletter.overview.sendWeb': 'Send and publish on the site',
   'admin.newsletter.overview.sendMail': 'Send email only',

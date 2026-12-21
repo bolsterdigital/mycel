@@ -1,7 +1,7 @@
 <!-- A native confirmation page says exactly what will happen before the single send action. -->
 <script lang="ts">
   import { Button, Actions, Notice, Choices } from '#lib/admin/ui/index.js';
-  import { fill, ui } from '../../../../../../../../i18n/index.js';
+  import { plural, ui } from '../../../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
   let { data, form }: PageProps = $props();
   const t = $derived(ui(data.locale));
@@ -17,13 +17,11 @@
   {#if form?.copy}<Notice tone="error"><p>{t(form.copy)}</p></Notice>{/if}
   {#if data.ready && !data.last}
     <p>
-      {fill(
-        t(
-          data.web
-            ? 'admin.newsletter.overview.confirmWeb'
-            : 'admin.newsletter.overview.confirmMail'
-        ),
-        { n: String(data.recipients), list: data.label, subject: data.subject }
+      {plural(
+        t,
+        data.web ? 'admin.newsletter.overview.confirmWeb' : 'admin.newsletter.overview.confirmMail',
+        data.recipients ?? 0,
+        { list: data.label, subject: data.subject }
       )}
     </p>
     <form method="post" action="?/send&locale={encodeURIComponent(data.work)}">

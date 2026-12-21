@@ -121,20 +121,42 @@ export const actions: Actions = {
       }
     }
     try {
-      await invoker.run(useCases.updateItem, principal, {
+      const saved = await invoker.run(useCases.updateItem, principal, {
         itemId: item.id,
         baseRevisionId: revision.id,
         document: next,
       });
-      if (slug && slug !== item.slug)
-        await invoker.run(useCases.updateSlug, principal, { itemId: item.id, slug });
-      return { saved: panel };
+      const address =
+        slug && slug !== item.slug
+          ? await invoker.run(useCases.updateSlug, principal, { itemId: item.id, slug })
+          : saved.item;
+      return { saved: panel, revisionId: saved.revision.id, slug: address.slug };
     } catch (thrown) {
       const error = refusalOf(thrown);
       const { status, body } = failureOf(error, panel, {
         conflict: 'admin.content.error.invalid',
         invalid: 'admin.content.error.invalid',
       });
+      const conflict = error.issues.find((i) => i.message === 'content.revision.conflict');
+      if (conflict) {
+        const current = await readEdition(principal, item.id);
+        const latest = current.doc;
+        const facts = {
+          recipients: latest.delivery.email?.listId ?? '',
+          subject: [latest.delivery.email?.subject[work], latest.delivery.email?.preheader?.[work]]
+            .filter(Boolean)
+            .join(' · '),
+          intro: latest.lead?.[work] ?? '',
+          web: [latest.title[work], current.item.slug].filter(Boolean).join(' · '),
+        };
+        return fail(status, {
+          panel,
+          posted: fields(posted),
+          error: 'admin.newsletter.overview.conflict' as const,
+          latestRevisionId: current.revision.id,
+          current: facts[panel],
+        });
+      }
       return fail(status, { panel, posted: fields(posted), error: body.error });
     }
   },
