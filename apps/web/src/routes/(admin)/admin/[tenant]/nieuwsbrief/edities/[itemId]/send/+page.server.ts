@@ -46,7 +46,10 @@ export const actions: Actions = {
       await runtime().invoker.run(useCases.scheduleEdition, principal, {
         itemId: params.itemId,
         locales: data.getAll('locales').map(String),
-        at: instant(text(data, 'at'), (await adminTimeZone(locals)).site),
+        at: instant(
+          `${text(data, 'date')}T${text(data, 'time')}`,
+          (await adminTimeZone(locals)).site
+        ),
         site: await emailSite(principal, tenant),
       });
     } catch (error) {

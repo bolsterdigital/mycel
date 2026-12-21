@@ -205,10 +205,12 @@ export async function exerciseNewsletterShell(page: Page) {
       await context.close();
     }
   }
-  await page.getByLabel('Verzenddatum en tijd').fill('2099-01-02T08:00');
+  await page.getByLabel('Verzenddatum', { exact: true }).fill('2099-01-02');
+  await page.getByLabel('Verzendtijd', { exact: true }).fill('08:00');
   await page.getByRole('button', { name: 'Verzending inplannen' }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByText('Ingepland voor', { exact: false })).toBeVisible();
+  await setTextSize(page, '200%');
   await layoutGate(page, 'scheduled edition');
   await expectNoAxeViolations(page);
   if (isA11y())

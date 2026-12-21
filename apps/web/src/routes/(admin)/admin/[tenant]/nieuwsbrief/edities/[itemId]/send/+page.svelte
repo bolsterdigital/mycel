@@ -37,11 +37,18 @@
         selected={data.choices.map((c) => c.locale)}
       />
       <Field
-        id="schedule-at"
-        name="at"
-        type="datetime-local"
+        id="schedule-date"
+        name="date"
+        type="date"
         locale={data.locale}
-        label={t('admin.newsletter.schedule.at')}
+        label={t('admin.newsletter.schedule.date')}
+      />
+      <Field
+        id="schedule-time"
+        name="time"
+        type="time"
+        locale={data.locale}
+        label={t('admin.newsletter.schedule.time')}
         hint={data.scheduleZone}
         hintInline
       />
