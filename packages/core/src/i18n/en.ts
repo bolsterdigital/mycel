@@ -175,6 +175,8 @@ export const en = {
   'mail.membership.cancelled.until':
     'Your membership of {amount} {per} is cancelled. Nothing more will be collected, and you remain a member until {until}.',
   'mail.archive.slug': 'newsletter',
+  'mail.archive.description':
+    'Read previous newsletter editions and receive new editions by email.',
   'mail.archive.title': 'Newsletter',
   'mail.email.viewInBrowser': 'View this e-mail in your browser',
   'mail.email.footer': 'You receive this e-mail from {site}.',

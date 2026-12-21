@@ -97,6 +97,11 @@ export async function ensureArchivePage(
     title: Object.fromEntries(
       locales.map((locale) => [locale, form.name?.[locale] ?? t(locale, 'mail.archive.title')])
     ),
+    seo: {
+      description: Object.fromEntries(
+        locales.map((locale) => [locale, t(locale, 'mail.archive.description')])
+      ),
+    },
     blocks: [
       { type: 'signup-form', version: 1, props: { formId: form.id } },
       {

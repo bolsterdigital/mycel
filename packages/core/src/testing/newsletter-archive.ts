@@ -128,6 +128,7 @@ export async function observeNewsletterArchive(
   return {
     archive: archive.addresses,
     second: second.addresses,
+    description: page.seo.description,
     draft: draft.revision.document.blocks.map((block) =>
       block.type === 'overview'
         ? [block.type, block.props.source, block.props.listId]
@@ -213,6 +214,7 @@ async function changeArchiveDraftTitle(
 export const expectedNewsletterArchive = {
   archive: { nl: 'nieuwsbrief', en: 'newsletter' },
   second: { nl: 'nieuwsbrief-2', en: 'newsletter-2' },
+  description: 'Read previous newsletter editions and receive new editions by email.',
   draft: [['signup-form'], ['overview', 'edition', 'city-news']],
   collision: 'conflict',
   draftInvisible: 'not_found',
