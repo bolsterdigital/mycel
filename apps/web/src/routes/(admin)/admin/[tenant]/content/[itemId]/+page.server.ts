@@ -4,22 +4,8 @@
 // opened on as `baseRevisionId` (ADR 018 rule 2); every other action of the screen (publish,
 // schedule, move, remove, insert, duplicate) is a button of the same form that saves first and
 // then runs its own use case on the revision that save made, so no action loses what was typed.
-// Authors and section always list what the document or a failed post has (`withAssigned`).
-//
-// A conflict shows both versions, as the ADR asks: the form keeps what was typed, a notice names
-// who saved the newer revision and when, and a table lists what changed between the revision the
-// form was opened on and the newest. The form then carries the newest id, so saving again is a
-// deliberate choice to put these values on top.
-//
-// The status card (brief § 4) acts per locale: publish, take offline, schedule (a time in the site
-// zone, `content-admin-publication.ts`) and cancel a schedule; pinning the newest revision is a
-// schedule of it at the pinned time. Buttons show only for `content:publish`, and a member
-// without it is refused before anything is saved; the registry refuses the rest regardless.
-//
-// One locale at a time (#66 PR 4): the screen shows the content locale (`content-locale.ts`) and
-// carries it as `editLocale`; a save reads only that locale and keeps every other one as the base
-// revision has it (`formDocument`). Switching locale saves first and remembers the choice; a
-// locale the document lacks shows "start the translation", empty or as a copy of another locale.
+// A conflict shows both versions and the newest revision becomes the next explicit save's base.
+// Publication and locale switches also save first; registry capabilities own each operation.
 import { editorReferences } from '#lib/server/content/editor-references.js';
 import { editorRelationships, postedChoices } from '#lib/server/people/relationships.js';
 import { dossiersOf } from '#lib/server/content/dossier-choices.js';
@@ -124,18 +110,21 @@ import { insertedBefore } from '#lib/server/content/conflict/merge-conflict.js';
 import { adminSiteUrls } from '#lib/server/site.js';
 import { langOf, ui, type UiKey } from '../../../../../../i18n/index.js';
 import type { Actions, PageServerLoad } from './$types';
+import { editionEditorTarget } from '#lib/editor/edition/path.js';
+import {
+  editionActions,
+  finishEdition,
+  workspaceMail,
+} from '#lib/server/mail/edition-workspace.js';
 import { refuse, refusalOf } from '#lib/server/http/refuse.js';
-
 /** The item with its latest revision, or a 404 for an unknown id or another site's. */
 async function latest(principal: Principal, itemId: string) {
   if (!isUuid(itemId)) refuse(404);
   return loaded(runtime().invoker.run(useCases.getItem, principal, { itemId }));
 }
 
-/** A post without block fields: the document as stored, to tell a change from none. */
 const unposted: Posted = { get: () => null, names: () => [] };
 
-/** Form values under a name prefix. */
 const prefixed = (values: Record<string, string>, prefix: string): Record<string, string> =>
   Object.fromEntries(Object.entries(values).map(([k, v]) => [`${prefix}${k}`, v]));
 
@@ -145,15 +134,19 @@ export const load: PageServerLoad = async ({ parent, locals, params, url, cookie
   const { zone, site } = await adminTimeZone(locals);
   const { item, revision, effective } = await latest(principal, params.itemId);
   const doc = revision.document;
-  // The site's locales first, then any the document has that the site no longer does.
+  const workspace = !!editionEditorTarget(url.pathname);
+  if (workspace && item.profile !== 'edition') refuse(404);
   const locales = [...new Set([...tenant.locales, ...doc.locales])];
-  const work = contentLocale(cookies, tenant, url.searchParams.get('locale'), locales);
-  // The fields of one locale only; none while the document lacks it (start the translation).
+  const work = contentLocale(
+    cookies,
+    tenant,
+    url.searchParams.get('locale'),
+    workspace ? doc.locales : locales
+  );
   const shown = doc.locales.includes(work) ? [work] : [];
   const read = shown[0] ?? item.defaultLocale;
   const { invoker } = runtime();
   const names = await actorNames(principal, locals);
-  // Which revision is live or pinned, in the words of the revisions page; one lookup per id.
   const seen = new Map<string, Promise<{ when: string; who: string; latest: boolean }>>();
   const describe = (id: string) => {
     if (!seen.has(id))
@@ -204,12 +197,12 @@ export const load: PageServerLoad = async ({ parent, locals, params, url, cookie
   const refs = await editorReferences(principal, doc.blocks, read, tenant.defaultLocale);
   rememberListFromReferer(cookies, request.headers.get('referer'), url, params.tenant, item.type);
   return {
+    workspace: workspace ? await workspaceMail(principal, tenant.slug, item.id, work) : null,
     ...refs.choices,
     contentType: item.type,
     contentProfile: item.profile,
     ...vacancyChoices,
     presence: await presenceOnLoad(principal, params.tenant, item.id, revision.id, names),
-    // Back to the list as it was left: its search, status, order and page, at this item's row.
     listPath: recalledListPath(cookies, params.tenant, item.type, item.id, item.profile),
     patterns: await patternChoices(principal, item.type, [work, tenant.defaultLocale], true),
     articleEditor: shown.length ? toArticleEditor(doc, work) : null,
@@ -234,19 +227,25 @@ export const load: PageServerLoad = async ({ parent, locals, params, url, cookie
       values: prefixed(blockFormValues(b.type, b.props, shown), blockPrefix(b.id)),
     })),
     openBlocks: (url.searchParams.get('block') ?? '').split(','),
-    /** No `hero` (ADR 025) and no second `paywall`. */
     blockTypes: insertableBlockTypes(doc.blocks),
     pending:
-      canWrite && pending && shown.length ? pendingView(pending, shown, undefined, dropped) : null,
+      canWrite && pending && shown.length
+        ? pendingView(
+            pending,
+            shown,
+            undefined,
+            dropped,
+            workspace ? url.searchParams.get('source') : null
+          )
+        : null,
     invalidInsert: !!url.searchParams.get('insert') && !pending,
     docLocales: doc.locales,
-    /** The one locale the screen shows and saves (#66 PR 4). */
     workLocale: work,
-    /** The document lacks the content locale: the screen offers to start the translation. */
     translating: !shown.length,
-    /** Every locale of the site with where its translation stands, for the switch. */
-    translations: locales.map((l) => ({ locale: l, state: translationState(doc, l) })),
-    /** The shell's own locale switch steps aside: the item's bar switches, and saves first. */
+    translations: (workspace ? doc.locales : locales).map((l) => ({
+      locale: l,
+      state: translationState(doc, l),
+    })),
     itemLocale: true,
     ...options,
     item: {
@@ -288,11 +287,9 @@ export const load: PageServerLoad = async ({ parent, locals, params, url, cookie
     tiers: await loaded(tierChoices(principal, tenant.defaultLocale)),
     dossiers: await dossiersOf(principal, tenant.defaultLocale, doc),
     timeZone: zone,
-    // Named next to the field only where the operator's own zone is not the site's (#88).
     timeZoneNamed: zone !== site,
     siteTimeZone: site,
     done: DONE[url.searchParams.get('done') ?? ''] ?? null,
-    // "Undo" after a removal: `<revision>:<block>`, posted back as is to `restore`.
     undo:
       canWrite && url.searchParams.get('done') === 'blockRemoved'
         ? (url.searchParams.get('undo') ?? null)
@@ -305,29 +302,21 @@ export const load: PageServerLoad = async ({ parent, locals, params, url, cookie
     },
     corrections: doc.type === 'article' ? doc.corrections : [],
     values: valuesOf(doc),
-    // A legacy hero's way into the header (ADR 025 rule 5); only for who may save it.
     heroConversion: canWrite ? proposeHeroConversion(doc) : null,
-    // What every empty field inherits, per locale, with its source (#86): `Inherited` shows it.
     effective,
     locales,
     authors,
     sections,
     saved: url.searchParams.has('saved'),
-    // Who saved what the save before the last action merged with (ADR 026): `merged` names that
-    // revision, so the notice holds also when an action made a newer one after it. Read as a
-    // revision of this item, so an id from elsewhere names nobody.
+    // A merge identifies the revision of this item the editor merged with (ADR 026).
     merged: isUuid(url.searchParams.get('merged') ?? '')
       ? await describe(url.searchParams.get('merged')!).then(
           ({ who, when }) => ({ who, when }),
           () => null
         )
       : null,
-    // The action that was not taken because the save before it merged (`held`).
     held: url.searchParams.has('held') && isUuid(url.searchParams.get('merged') ?? ''),
-    /**
-     * Where static/_admin/session-restore.js keeps unsaved input through a login: this site,
-     * this operator, this item, this locale. The operator is the signed-in one, never input.
-     */
+    // Session recovery is scoped to the signed-in operator, the item and locale.
     restore: canWrite ? `${tenant.slug}:${locals.session!.operatorId}:${item.id}:${work}` : null,
     operatorId: canWrite ? locals.session!.operatorId : null,
   };
@@ -427,6 +416,7 @@ async function commit(
   if (!opts.always && !can(principal, 'content:write')) return done(baseRevisionId);
   const values = valuesFromForm(data);
   const post = posted(data);
+  const blocksOnly = !!editionEditorTarget(event.url.pathname);
   const rt = runtime();
   let blocks: readonly { id: string }[] = [];
   let pending: PendingBlock | null = null;
@@ -466,7 +456,8 @@ async function commit(
       post,
       today,
       editing,
-      text(data, 'remove') || undefined
+      text(data, 'remove') || undefined,
+      blocksOnly
     );
     const added = pending && pendingProps(pending, post);
     // Rich text the form could not read never reaches core.
@@ -509,7 +500,15 @@ async function commit(
         failure: await refused(tenant, principal, itemId, values, null, moved),
       };
     movedTo = slugChange(item, data);
-    const untouched = formDocument(base, valuesOf(base), unposted, today, editing).document;
+    const untouched = formDocument(
+      base,
+      valuesOf(base),
+      unposted,
+      today,
+      editing,
+      undefined,
+      blocksOnly
+    ).document;
     if (opts.always || !isDeepStrictEqual(document, untouched)) {
       const { revision: made, merge } = await rt.invoker.run(useCases.updateItem, principal, {
         itemId,
@@ -745,7 +744,7 @@ async function blockStep(
   );
 }
 
-export const actions: Actions = {
+const editorActions = {
   addAuthor: (event) => addAuthor(event, { latest, show: refused }),
   dropOldAddress: (event) => dropOldAddress(event, commit),
   pattern: async (event) => {
@@ -769,10 +768,10 @@ export const actions: Actions = {
     const saved = await commit(event, { always: true });
     if ('failure' in saved) return saved.failure;
     const { tenant, inserted, changed } = saved;
+    if (editionEditorTarget(event.url.pathname))
+      finishEdition(tenant.slug, event.params.itemId, saved.data);
     const open = inserted ? [inserted] : changed;
-    // Nothing changed to land at: stay at the card the editor was looking at (edit-screen.js).
-    // Without JavaScript the field is empty and the page opens at its top. Only its form reaches
-    // the redirect; a stale id finds no element and lands at the top as well.
+    // If unchanged, return to the card in view (edit-screen.js); without JS, to the top.
     const near = text(saved.data, 'nearBlock');
     redirect(
       303,
@@ -1126,4 +1125,5 @@ export const actions: Actions = {
     }
     redirect(303, itemPath(tenant.slug, itemId, to, { saved: '', ...mergedQuery(saved) }));
   },
-};
+} satisfies Actions;
+export const actions = editionActions<Event, typeof editorActions>(editorActions);

@@ -12,6 +12,8 @@
   import type { IconName } from '../icons.js';
   import { ui } from '../../../../i18n/index.js';
 
+  type Option = { value: string; label: string; icon: IconName; note?: string };
+
   let {
     id,
     place,
@@ -19,6 +21,7 @@
     locale,
     options,
     patterns = [],
+    groups = [],
     action = '?/insert',
   }: {
     id: string;
@@ -26,7 +29,8 @@
     place: string;
     label: string;
     locale: string;
-    options: readonly { value: string; label: string; icon: IconName }[];
+    options: readonly Option[];
+    groups?: readonly { label: string; options: readonly Option[] }[];
     /** The site's patterns: `pattern:<id>` and the name. */
     patterns?: readonly { value: string; label: string }[];
     action?: string;
@@ -42,20 +46,29 @@
     <p class="ui-hint" role="status" data-type-count hidden></p>
   </div>
   <p class="ui-block-picker-place" id="insert-place-{id}">{label}</p>
-  <div class="ui-picker-grid">
-    {#each options as option (option.value)}
-      <button
-        class="ui-picker-option"
-        type="submit"
-        formaction={action}
-        name="insert"
-        value="{option.value}|{place}"
-        aria-describedby="insert-place-{id}"
-        data-block-type={option.value}
-        ><Icon name={option.icon} /><span>{option.label}</span></button
-      >
-    {/each}
-  </div>
+  {#snippet choices(items: readonly Option[])}
+    <div class="ui-picker-grid">
+      {#each items as option (option.value)}
+        <button
+          class="ui-picker-option"
+          type="submit"
+          formaction={action}
+          name="insert"
+          value="{option.value}|{place}"
+          aria-describedby="insert-place-{id}"
+          data-block-type={option.value}
+          ><Icon name={option.icon} /><span
+            >{option.label}{#if option.note}<small>{option.note}</small>{/if}</span
+          ></button
+        >
+      {/each}
+    </div>
+  {/snippet}
+  {#each groups as group (group.label)}
+    <p class="ui-block-picker-place">{group.label}</p>
+    {@render choices(group.options)}
+  {/each}
+  {#if options.length}{@render choices(options)}{/if}
   {#if patterns.length}
     <p class="ui-block-picker-place" id="insert-patterns-{id}">{t('admin.pattern.insert.group')}</p>
     <div class="ui-picker-grid" role="group" aria-labelledby="insert-patterns-{id}">
@@ -73,3 +86,10 @@
     </div>
   {/if}
 </div>
+
+<style>
+  small {
+    display: block;
+    font-size: var(--step--1);
+  }
+</style>

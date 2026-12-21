@@ -1,6 +1,7 @@
 <!-- A compact checklist and independent native forms for an edition. The preview is from the
      existing sandboxed mail frame; a narrow page has the ordinary preview link instead. -->
 <script lang="ts">
+  import { editionWorkspacePath } from '#lib/editor/edition/path.js';
   import { enhance } from '$app/forms';
   import { onMount, tick } from 'svelte';
   import { Actions, Button, Field, Select, Notice } from '#lib/admin/ui/index.js';
@@ -12,7 +13,7 @@
   const base = $derived(`/admin/${data.tenant.slug}/nieuwsbrief/edities`);
   const here = $derived(`${base}/${data.item.id}`);
   const editor = $derived(
-    `/admin/${data.tenant.slug}/content/${data.item.id}?locale=${encodeURIComponent(data.work)}`
+    `${editionWorkspacePath(data.tenant.slug, data.item.id)}?locale=${encodeURIComponent(data.work)}`
   );
   const preview = $derived(
     `/admin/${data.tenant.slug}/content/${data.item.id}/email?${new URLSearchParams({ locale: data.work, ...(data.last ? { edition: data.last.id } : {}) })}`
