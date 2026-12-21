@@ -26,6 +26,7 @@ import { cellText, chartLanguage, checkChart } from '@mycel/chart/check';
 import { allBlocks, type Block, type BlockProps, type BlockType } from '../content/blocks.js';
 import { chartSpec } from '../content/blocks/chart.js';
 import { overviewOf, type Overview } from '../content/published/overview.js';
+import { formatEventRange } from '../content/published/event.js';
 import { campaignCardOf, type CampaignStanding } from '../campaigns/card.js';
 import { storiesOf } from '../content/published/stories.js';
 import { statusOf } from '../content/lifecycle.js';
@@ -382,19 +383,6 @@ export async function emailDocument(
     return id ? image({ mediaId: id, decorative: true, alt: null }) : null;
   }
 
-  function eventDate(event: { startsAt: string; endsAt: string | null }) {
-    // Event dates are site wall-clock values already, so format without shifting the clock.
-    const format = (value: string) =>
-      new Intl.DateTimeFormat(locale, {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-        timeZone: 'UTC',
-      }).format(new Date(`${value}Z`));
-    return [format(event.startsAt), event.endsAt ? format(event.endsAt) : null]
-      .filter(Boolean)
-      .join(' – ');
-  }
-
   function mailCounter(campaign: Pick<CampaignStanding, 'kind' | 'counter'>) {
     const counter = campaign.counter;
     if (!counter) return null;
@@ -640,8 +628,10 @@ export async function emailDocument(
             text: entry.summary,
             image: layout === 'cards' ? await cardImage(entry.imageId) : null,
             href: abs(contentPath(entry, locale, site.defaultLocale)),
-            date: entry.event ? eventDate(entry.event) : null,
-            location: entry.event?.location ?? null,
+            date: entry.event ? formatEventRange(entry.event, locale, 'medium') : null,
+            location:
+              entry.event?.location ??
+              (entry.event?.onlineUrl ? new URL(entry.event.onlineUrl).host : null),
             counter: entry.campaign ? mailCounter(entry.campaign) : null,
           });
         }

@@ -30,3 +30,20 @@ export function projectEvent(
     timeZone,
   };
 }
+
+/** The site's event wall clock is already local. Format the range without shifting its dates. */
+export function formatEventRange(
+  event: Pick<PublishedEvent, 'startsAt' | 'endsAt'>,
+  locale: string,
+  dateStyle: 'full' | 'medium' = 'full'
+): string {
+  const at = (value: string) => new Date(`${value}:00Z`);
+  const format = new Intl.DateTimeFormat(locale, {
+    dateStyle,
+    timeStyle: 'short',
+    timeZone: 'UTC',
+  });
+  return event.endsAt && event.endsAt !== event.startsAt
+    ? format.formatRange(at(event.startsAt), at(event.endsAt))
+    : format.format(at(event.startsAt));
+}

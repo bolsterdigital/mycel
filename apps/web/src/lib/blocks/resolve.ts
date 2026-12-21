@@ -31,6 +31,7 @@ import type { ImagePlacement } from '@mycel/core';
 import { personPath } from '../public/person-path.js';
 import {
   wallClock,
+  formatEventRange,
   type FormDefinition,
   type PublicPersonCard,
   resolvePeopleGrid,
@@ -314,16 +315,7 @@ export function renderEvent(
   locale: string
 ): RenderEvent {
   const t = ui(locale);
-  const at = (v: string) => new Date(`${v}:00Z`);
-  const format = new Intl.DateTimeFormat(locale, {
-    dateStyle: 'full',
-    timeStyle: 'short',
-    timeZone: 'UTC',
-  });
-  const label =
-    event.endsAt && event.endsAt !== event.startsAt
-      ? format.formatRange(at(event.startsAt), at(event.endsAt))
-      : format.format(at(event.startsAt));
+  const label = formatEventRange(event, locale);
   return {
     when: { iso: event.startsAt, label, term: t('block.event.when') },
     where: event.location ? { text: event.location, term: t('block.event.where') } : null,
