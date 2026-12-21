@@ -16,6 +16,12 @@ describe('parseContentPath', () => {
       slug: 'story',
       thanks: false,
     });
+    expect(parseContentPath('nieuwsbrief/story')).toEqual({
+      type: 'article',
+      slug: 'story',
+      archive: 'nieuwsbrief',
+      thanks: false,
+    });
     expect(parseContentPath('articles/story/thanks')).toEqual({
       type: 'article',
       slug: 'story',
@@ -29,7 +35,6 @@ describe('parseContentPath', () => {
       'articles',
       'articles/',
       'authors/sam',
-      'a/b',
       'About',
       'articles/Story',
       'about/thanks/thanks',

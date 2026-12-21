@@ -16,6 +16,8 @@ import '../campaigns/ports.js';
 import '../content/ports.js';
 import type { TransactionContext } from '../ports.js';
 import { validFeed } from './feed/rules.js';
+import { entitled, requireEntitled } from '../entitlements/guards.js';
+import { ArchiveAddresses, ensureArchivePage } from '../mailing/archive.js';
 
 export const listForms = defineUseCase({
   name: 'form.list',
@@ -62,10 +64,12 @@ export const createForm = defineUseCase({
   requires: 'content:write',
   consumes: null,
   description:
-    'Create an unplaced form; signup, petition, donation and membership creation also require publishing permission. A donation form starts with an e-mail field, amounts to choose from and an optional consent. A membership form needs `tierId`, a paid access tier: the visitor picks an interval the tier has a price for. Never create send actions.',
+    'Create an unplaced form; signup, petition, donation and membership creation also require publishing permission. A donation form starts with an e-mail field, amounts to choose from and an optional consent. A membership form needs `tierId`, a paid access tier: the visitor picks an interval the tier has a price for. A new signup list creates a draft archive; `archiveAddresses` explicitly creates a new list with optional locale addresses. Never create send actions.',
   input: z
     .object({
       kind: FormKind,
+      list: FormDefinition.shape.list.optional(),
+      archiveAddresses: ArchiveAddresses.optional(),
       tierId: z.string().guid().optional(),
       name: localized(z.string().trim().min(1).max(200)).optional(),
     })
@@ -75,7 +79,7 @@ export const createForm = defineUseCase({
     { input: { kind: 'contact' } },
     { input: { kind: 'contact', name: { en: 'Contact our team' } } },
   ],
-  async handler(ctx, { kind, tierId, name }) {
+  async handler(ctx, { kind, tierId, name, list, archiveAddresses }) {
     if (JOINING_KINDS.includes(kind) && !can(ctx.principal, 'content:publish'))
       throw new UseCaseError('forbidden', 'publishing permission required');
     if (kind === 'membership' || tierId !== undefined)
@@ -85,7 +89,7 @@ export const createForm = defineUseCase({
       kind,
       ...(name ? { name } : {}),
       ...(kind === 'membership' ? { tierId } : {}),
-      list: 'news',
+      list: list ?? 'news',
       consentTextVersion: 'v1',
       // The button names what the visitor does: "Send" on a petition reads like a contact form.
       submitLabel: Object.fromEntries(
@@ -166,7 +170,29 @@ export const createForm = defineUseCase({
           : []),
       ],
     });
+    if (archiveAddresses !== undefined) {
+      requireEntitled(ctx.principal, 'mailing.enabled');
+      requireEntitled(ctx.principal, 'blocks.signup-form');
+      requireEntitled(ctx.principal, 'blocks.overview');
+      if (kind !== 'signup' || !list)
+        throw new UseCaseError(
+          'invalid_input',
+          'a newsletter list needs a signup form and a scope'
+        );
+      await ctx.mailArchives.lock();
+      if (
+        (await ctx.mailArchives.forList(list)).length ||
+        (await ctx.forms.list()).some((f) => f.kind === 'signup' && f.list === list)
+      )
+        throw new UseCaseError('conflict', 'newsletter list already exists');
+    }
     await ctx.forms.insert(form);
+    if (
+      entitled(ctx.principal, 'mailing.enabled') &&
+      entitled(ctx.principal, 'blocks.signup-form') &&
+      entitled(ctx.principal, 'blocks.overview')
+    )
+      await ensureArchivePage(ctx, form, archiveAddresses);
     return form;
   },
 });
@@ -253,6 +279,8 @@ export const updateForm = defineUseCase({
     if (canonicalJson(base) === canonicalJson(parsed)) return parsed;
     if (!(await ctx.forms.save(base, parsed)))
       throw new UseCaseError('conflict', 'form version changed');
+    if (parsed.list !== base.list || parsed.kind !== base.kind)
+      await ensureArchivePage(ctx, parsed);
     return parsed;
   },
 });

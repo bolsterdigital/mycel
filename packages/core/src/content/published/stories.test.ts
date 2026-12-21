@@ -11,6 +11,9 @@ import { EXAMPLE_PNG } from '../../media/service.js';
 import { anonymousPrincipal, systemPrincipal } from '../../principal.js';
 import {
   EMAIL_SITE,
+  expectedNewsletterArchive,
+  observeNewsletterArchive,
+  memoryEmailRenderer,
   FakeClock,
   MemoryBlobStore,
   MemoryUnitOfWork,
@@ -69,6 +72,14 @@ describe('newsletter editions and their pieces (ADR 042)', () => {
         locale: 'nl',
       })
     ).entries.map((e) => e.slug);
+
+  it('reserves list archive addresses, serves and links web editions', async () => {
+    const archiveUow = new MemoryUnitOfWork({ clock, emailRenderer: memoryEmailRenderer });
+    const archiveInvoker = new Invoker(buildRegistry(), archiveUow);
+    expect(await observeNewsletterArchive(archiveInvoker, archiveUow, admin)).toEqual(
+      expectedNewsletterArchive
+    );
+  });
 
   it('fixes the profile to articles and publishes an edition only with a list and a subject', async () => {
     await expect(create('event-article', { profile: 'event' })).rejects.toMatchObject({

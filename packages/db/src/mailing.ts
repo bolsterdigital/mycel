@@ -2,6 +2,8 @@
 
 import { sql, type Kysely, type Selectable } from 'kysely';
 import {
+  type MailArchive,
+  type MailArchivesRepository,
   type MailAutomation,
   type MailAutomationsRepository,
   type MailEdition,
@@ -15,8 +17,69 @@ import {
   type MailSendsRepository,
 } from '@mycel/core';
 import type { Database } from './infra/schema.js';
+import { advisoryLock } from './infra/roles.js';
 
 type Trx = Kysely<Database>;
+
+/** Addresses belong to one tenant and survive the page they originally named. */
+export function mailArchivesRepository(trx: Trx, tenantId: string): MailArchivesRepository {
+  const row = (a: Selectable<Database['mail_archives']>): MailArchive => ({
+    list: a.list,
+    locale: a.locale,
+    slug: a.slug,
+    pageId: a.page_id,
+  });
+  return {
+    async site() {
+      const site = await trx
+        .selectFrom('tenant_directory')
+        .select(['slug', 'default_locale', 'locales'])
+        .where('id', '=', tenantId)
+        .executeTakeFirstOrThrow();
+      return { slug: site.slug, defaultLocale: site.default_locale, locales: site.locales };
+    },
+    async forList(list) {
+      return (
+        await trx.selectFrom('mail_archives').selectAll().where('list', '=', list).execute()
+      ).map(row);
+    },
+    async forPage(pageId) {
+      return (
+        await trx.selectFrom('mail_archives').selectAll().where('page_id', '=', pageId).execute()
+      ).map(row);
+    },
+    async bySlug(slug) {
+      const found = await trx
+        .selectFrom('mail_archives')
+        .selectAll()
+        .where('slug', '=', slug)
+        .executeTakeFirst();
+      return found ? row(found) : null;
+    },
+    async insert(archive) {
+      const inserted = await trx
+        .insertInto('mail_archives')
+        .values({
+          tenant_id: tenantId,
+          list: archive.list,
+          locale: archive.locale,
+          slug: archive.slug,
+          page_id: archive.pageId,
+        })
+        .onConflict((conflict) => conflict.doNothing())
+        .executeTakeFirst();
+      return inserted.numInsertedOrUpdatedRows === 1n;
+    },
+    async setPage(list, pageId) {
+      await trx
+        .updateTable('mail_archives')
+        .set({ page_id: pageId })
+        .where('list', '=', list)
+        .execute();
+    },
+    lock: () => advisoryLock(trx, 'mail-archives', tenantId),
+  };
+}
 
 /** Intent rows for transactional mail (ADR 019 rule 6); `sendOnce` in the core has the protocol. */
 export function mailSendsRepository(trx: Trx, tenantId: string): MailSendsRepository {

@@ -84,6 +84,7 @@ const IMPORT_RULE = {
   payments: 'as-exported',
   refund_attempts: 'as-exported',
   ledger_entries: 'as-exported',
+  mail_archives: 'as-exported',
   mail_editions: 'as-exported',
   mail_automations: 'as-exported',
   mail_automation_steps: 'as-exported',

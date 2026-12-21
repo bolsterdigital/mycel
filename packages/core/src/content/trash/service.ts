@@ -119,7 +119,7 @@ export const restoreItem = defineUseCase({
   async handler(ctx, { itemId }) {
     const item = await ctx.content.lockTrashed(itemId);
     if (!item) throw notFound('item in the trash');
-    const slug = await firstFreeSlug(ctx, item.type, item.slug);
+    const slug = await firstFreeSlug(ctx, item.type, item.slug, item.id);
     const now = ctx.clock.now();
     if (!(await ctx.content.restore(itemId, slug, now))) throw slugTaken(item.type, slug);
     return {

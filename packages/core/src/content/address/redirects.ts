@@ -11,6 +11,7 @@
 // leak its new slug through `Location`.
 
 import { z } from 'zod';
+import { itemArchiveSlugs } from '../../mailing/archive.js';
 import { notFound } from '../../errors.js';
 import { Locale } from '../../i18n/locale.js';
 import { defineUseCase } from '../../registry.js';
@@ -28,10 +29,14 @@ export const resolveRedirect = defineUseCase({
   description:
     'Where an old address of a page or article goes now: the type and current slug of the item it forwards to, when that item is published in the given locale; otherwise not found.',
   requires: 'content:read',
-  input: z.object({ type: ContentType, slug: Slug, locale: Locale }),
-  output: z.object({ type: ContentType, slug: Slug }),
+  input: z.object({ type: ContentType, slug: Slug, locale: Locale, archive: Slug.optional() }),
+  output: z.object({
+    type: ContentType,
+    slug: Slug,
+    archiveSlugs: z.record(Locale, Slug).optional(),
+  }),
   examples: [{ input: { type: 'page', slug: 'about', locale: 'nl' } }],
-  async handler(ctx, { type, slug, locale }) {
+  async handler(ctx, { type, slug, locale, archive }) {
     const missing = () => notFound(`old ${type} address`, `slug "${slug}"`);
     const itemId = await ctx.content.redirectOf(type, slug);
     const item = itemId ? await ctx.content.get(itemId) : null;
@@ -40,7 +45,19 @@ export const resolveRedirect = defineUseCase({
     if (!state || statusOf(state) !== 'published') throw missing();
     const revision = await ctx.content.revision(item.id, state.publishedRevisionId!);
     if (!revision) throw missing();
-    return { type: item.type, slug: item.slug };
+    if (
+      revision.document.type === 'article' &&
+      revision.document.profile === 'edition' &&
+      !revision.document.delivery.web
+    )
+      throw missing();
+    const addresses = await itemArchiveSlugs(ctx, item, revision.document);
+    if (archive && addresses?.[locale] !== archive) throw missing();
+    return {
+      type: item.type,
+      slug: item.slug,
+      ...(addresses && Object.keys(addresses).length ? { archiveSlugs: addresses } : {}),
+    };
   },
 });
 

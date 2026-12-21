@@ -69,6 +69,7 @@ export { restoreRevision } from './revisions/write.js';
 import { iso } from '../util/date.js';
 import { knownPerson, withoutErasedCredits } from './people/erasure.js';
 import { exampleId } from '../util/ids.js';
+import { ensureArchiveAddresses } from '../mailing/archive.js';
 import { planShareCard } from './published/share-card.js';
 
 export const DEFAULT_PAGE_SIZE = 20;
@@ -814,7 +815,15 @@ export const publishItem = defineUseCase({
   ],
   handler: (ctx, { itemId, revisionId, locale, firstPublishedAt }) =>
     changePublication(ctx, itemId, locale, async (state) => {
-      await publishableRevision(ctx, itemId, revisionId, locale);
+      const revision = await publishableRevision(ctx, itemId, revisionId, locale);
+      const doc = revision.document;
+      if (
+        doc.type === 'article' &&
+        doc.profile === 'edition' &&
+        doc.delivery.web &&
+        doc.delivery.email?.listId
+      )
+        await ensureArchiveAddresses(ctx, doc.delivery.email.listId, [locale]);
       const now = ctx.clock.now();
       const originallyAt = firstPublishedAt ? new Date(firstPublishedAt) : undefined;
       if (originallyAt && originallyAt > now)

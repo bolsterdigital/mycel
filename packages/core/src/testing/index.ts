@@ -12,3 +12,4 @@ export * from './sites/runner.js';
 export * as rich from './sites/rich.js';
 export * from './sites/otterdam/index.js';
 export * from './content/locale-sentinel.js';
+export * from './newsletter-archive.js';

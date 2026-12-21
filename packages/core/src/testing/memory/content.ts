@@ -152,6 +152,19 @@ function orderPublishedCards(
   );
 }
 
+function memoryArchiveSlugs(s: TenantStore, item: ItemRecord, doc: PublishedCardRow['document']) {
+  const rows = [...s.mailArchives.values()];
+  const list =
+    doc.type === 'article' && doc.profile === 'edition' ? doc.delivery.email?.listId : undefined;
+  const selected = list
+    ? rows.filter((row) => row.list === list)
+    : rows.filter((row) => row.pageId === item.id);
+  return selected.length &&
+    (list || selected.some((row) => row.locale === item.defaultLocale && row.slug === item.slug))
+    ? { archiveSlugs: Object.fromEntries(selected.map((row) => [row.locale, row.slug])) }
+    : {};
+}
+
 function memoryPublished(
   s: TenantStore,
   kept: () => ItemRecord[]
@@ -168,6 +181,7 @@ function memoryPublished(
         sectionId,
         dossierId,
         profile,
+        listId,
         authorId,
         tags,
         ids,
@@ -194,6 +208,8 @@ function memoryPublished(
         if (!state) return [];
         const revision = s.revisions.get(state.publishedRevisionId!)!;
         const doc = revision.document;
+        if (doc.type === 'article' && doc.profile === 'edition' && !doc.delivery.web) return [];
+        if (listId && (doc.type !== 'article' || doc.delivery.email?.listId !== listId)) return [];
         if (doc.access.level !== 'public' && !restricted) return [];
         if (sectionId && (doc.type !== 'article' || doc.sectionId !== sectionId)) return [];
         if (dossierId && !doc.dossiers?.some((d) => d.itemId === dossierId)) return [];
@@ -226,6 +242,7 @@ function memoryPublished(
             revisionId: revision.id,
             firstPublishedAt: new Date(state.firstPublishedAt!.getTime()),
             document: structuredClone(doc),
+            ...memoryArchiveSlugs(s, item, doc),
           },
         ];
       });
@@ -265,40 +282,49 @@ function memoryPublished(
         placements[0];
       return match ? { type: match.type, slug: match.slug } : null;
     },
-    async listPublished({ type, sectionId }, after, limit) {
-      const rows: PublishedEntry[] = kept().flatMap((item) => {
-        if (item.profile === 'zone') return [];
-        if (type && item.type !== type) return [];
-        const live = item.publication.filter((p) => p.publishedRevisionId);
-        return live.flatMap((p) => {
-          const revision = s.revisions.get(p.publishedRevisionId!)!;
-          const doc = revision.document;
-          const section = doc.type === 'article' ? (doc.sectionId ?? null) : null;
-          if (sectionId && section !== sectionId) return [];
-          return [
-            {
-              itemId: item.id,
-              type: item.type,
-              slug: item.slug,
-              locale: p.locale,
-              locales: live.map((l) => l.locale),
-              revisionId: revision.id,
-              publishedAt: new Date(p.publishedAt!.getTime()),
-              updatedAt: new Date(revision.createdAt),
-              closesOn: doc.type === 'page' ? doc.vacancy?.closesOn : undefined,
-              noindex: doc.seo.noindex,
-              canonical: doc.seo.canonical ?? null,
-              sectionId: section,
-              access: doc.access.level,
-            },
-          ];
-        });
+    listPublished: memoryPublishedList(s, kept),
+  };
+}
+
+function memoryPublishedList(
+  s: TenantStore,
+  kept: () => ItemRecord[]
+): ContentRepository['listPublished'] {
+  return async ({ type, sectionId }, after, limit) => {
+    const rows: PublishedEntry[] = kept().flatMap((item) => {
+      if (item.profile === 'zone') return [];
+      if (type && item.type !== type) return [];
+      const live = item.publication.filter((p) => p.publishedRevisionId);
+      return live.flatMap((p) => {
+        const revision = s.revisions.get(p.publishedRevisionId!)!;
+        const doc = revision.document;
+        if (doc.type === 'article' && doc.profile === 'edition' && !doc.delivery.web) return [];
+        const section = doc.type === 'article' ? (doc.sectionId ?? null) : null;
+        if (sectionId && section !== sectionId) return [];
+        return [
+          {
+            itemId: item.id,
+            type: item.type,
+            slug: item.slug,
+            locale: p.locale,
+            locales: live.map((l) => l.locale),
+            revisionId: revision.id,
+            publishedAt: new Date(p.publishedAt!.getTime()),
+            updatedAt: new Date(revision.createdAt),
+            closesOn: doc.type === 'page' ? doc.vacancy?.closesOn : undefined,
+            noindex: doc.seo.noindex,
+            canonical: doc.seo.canonical ?? null,
+            sectionId: section,
+            access: doc.access.level,
+            ...memoryArchiveSlugs(s, item, doc),
+          },
+        ];
       });
-      return rows
-        .sort(comparePublished)
-        .filter((r) => after === null || comparePublished(after, r) < 0)
-        .slice(0, limit);
-    },
+    });
+    return rows
+      .sort(comparePublished)
+      .filter((r) => after === null || comparePublished(after, r) < 0)
+      .slice(0, limit);
   };
 }
 

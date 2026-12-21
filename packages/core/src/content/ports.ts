@@ -107,6 +107,7 @@ export interface PublishedEntry {
   canonical: string | null;
   sectionId: string | null;
   access: 'public' | 'members' | 'tier';
+  archiveSlugs?: Record<string, string>;
 }
 
 /**
@@ -124,6 +125,7 @@ export interface PublishedCardFilter {
   sectionId?: string | undefined;
   dossierId?: string | undefined;
   profile?: ContentProfile | undefined;
+  listId?: string | undefined;
   /** Articles whose published revision names this person among its authors. */
   authorId?: string | undefined;
   /** Canonical tags (`canonicalTag`), all required. */
@@ -172,6 +174,7 @@ export interface PublishedCardRow {
   /** When this locale was first published: an edit republished later does not move it. */
   firstPublishedAt: Date;
   document: ContentDocument;
+  archiveSlugs?: Record<string, string>;
   total?: number;
 }
 

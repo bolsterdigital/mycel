@@ -53,6 +53,11 @@ export async function slugHeld(
   slug: string,
   itemId?: string
 ): Promise<boolean> {
+  if (type === 'page') {
+    await ctx.mailArchives.lock();
+    const archive = await ctx.mailArchives.bySlug(slug);
+    if (archive && archive.pageId !== itemId) return true;
+  }
   const holder = await ctx.content.findBySlug(type, slug);
   if (holder && holder.id !== itemId) return true;
   const forwards = await ctx.content.redirectOf(type, slug);
@@ -78,13 +83,14 @@ export async function freeSlug(
 export async function firstFreeSlug(
   ctx: TransactionContext,
   type: ContentType,
-  stem: string
+  stem: string,
+  itemId?: string
 ): Promise<string> {
   for (let n = 1; n <= 100; n++) {
     const suffix = n === 1 ? '' : `-${n}`;
     const slug = `${stem.slice(0, 63 - suffix.length).replace(/-+$/, '')}${suffix}`;
     if (type === 'page' && isReservedPageSlug(slug)) continue;
-    if (!(await slugHeld(ctx, type, slug))) return slug;
+    if (!(await slugHeld(ctx, type, slug, itemId))) return slug;
   }
   throw new UseCaseError('conflict', `no free slug for "${stem}"`);
 }

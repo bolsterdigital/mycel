@@ -176,6 +176,8 @@ export const nl: Partial<Messages> = {
     'Je lidmaatschap van {amount} {per} is gestopt. Er wordt niets meer afgeschreven.',
   'mail.membership.cancelled.until':
     'Je lidmaatschap van {amount} {per} is opgezegd. Er wordt niets meer afgeschreven, en je blijft lid tot {until}.',
+  'mail.archive.slug': 'nieuwsbrief',
+  'mail.archive.title': 'Nieuwsbrief',
   'mail.email.viewInBrowser': 'Bekijk deze e-mail in je browser',
   'mail.email.footer': 'Je ontvangt deze e-mail van {site}.',
   'mail.email.footnotes': 'Noten',

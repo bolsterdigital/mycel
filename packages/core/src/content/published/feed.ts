@@ -21,6 +21,7 @@
 // newest; a reader's client keeps the older entries).
 
 import { z } from 'zod';
+import { publishedArchivePage } from '../../mailing/archive.js';
 import { notFound } from '../../errors.js';
 import { Locale } from '../../i18n/locale.js';
 import { defineUseCase } from '../../registry.js';
@@ -40,6 +41,7 @@ export const FeedEntry = z.object({
   id: z.string().guid(),
   type: ContentType,
   slug: Slug,
+  archiveSlugs: z.record(Locale, Slug).optional(),
   revisionId: z.string().guid(),
   /** First publication in this locale. */
   date: z.string().datetime({ offset: true }),
@@ -70,6 +72,7 @@ export const getFeed = defineUseCase({
       type: ContentType.default('article'),
       section: Slug.optional(),
       author: Slug.optional(),
+      archive: Slug.optional(),
       limit: z.number().int().min(1).max(FEED_MAX).default(20),
     })
     .strict(),
@@ -79,7 +82,7 @@ export const getFeed = defineUseCase({
     entries: z.array(FeedEntry),
   }),
   examples: [{ input: { locale: 'nl', limit: 20 }, note: "The site's twenty newest articles." }],
-  async handler(ctx, { locale, type, section, author, limit }) {
+  async handler(ctx, { locale, type, section, author, archive, limit }) {
     let name: string | null = null;
     let sectionId: string | undefined;
     let authorId: string | undefined;
@@ -95,11 +98,23 @@ export const getFeed = defineUseCase({
       authorId = found.id;
       name = found.name;
     }
+    const address = archive ? await ctx.mailArchives.bySlug(archive) : null;
+    if (archive && (!address || address.locale !== locale)) throw notFound('archive');
+    if (address) {
+      const page = await publishedArchivePage(
+        ctx,
+        await ctx.mailArchives.forList(address.list),
+        locale
+      );
+      if (!page) throw notFound('archive');
+      name = page.title[locale] ?? null;
+    }
     const site = (await ctx.siteSettings.images()).value;
     const rows = await ctx.content.publishedCards(
       {
         locale,
-        type: sectionId || authorId ? 'article' : type,
+        type: sectionId || authorId || address ? 'article' : type,
+        ...(address ? { profile: 'edition' as const, listId: address.list } : {}),
         ...(sectionId ? { sectionId } : {}),
         ...(authorId ? { authorId } : {}),
         order: 'newest',
@@ -133,6 +148,7 @@ export const getFeed = defineUseCase({
               id: r.itemId,
               type: r.type,
               slug: r.slug,
+              ...(r.archiveSlugs ? { archiveSlugs: r.archiveSlugs } : {}),
               revisionId: r.revisionId,
               date: r.firstPublishedAt.toISOString(),
               title: effective.title.text,

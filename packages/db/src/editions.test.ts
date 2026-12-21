@@ -10,6 +10,9 @@ import { sql } from 'kysely';
 import { Invoker, anonymousPrincipal, buildRegistry, useCases } from '@mycel/core';
 import {
   FakeClock,
+  expectedNewsletterArchive,
+  observeNewsletterArchive,
+  memoryEmailRenderer,
   FakeDns,
   FakeInputHasher,
   FakeSigner,
@@ -26,6 +29,31 @@ const HOUR = 60 * 60 * 1000;
 const DELIVERY = { email: { listId: 'nieuwsbrief', subject: { nl: 'Editie' } } };
 
 describe.skipIf(skip)('newsletter editions in Postgres (ADR 042)', () => {
+  it('reserves archives per list and locale in both representations', async () => {
+    const owner = createDb(operatorUrl);
+    const app = createDb(appUrl);
+    try {
+      const tenant = await testTenant(owner, `archive-${runSuffix()}`, { locales: ['nl', 'en'] });
+      const uow = createUnitOfWork(app, {
+        clock: new FakeClock(),
+        ids: uuidv7Ids,
+        log: new MemoryLogger(),
+        signer: new FakeSigner(),
+        inputHasher: new FakeInputHasher(),
+        dns: new FakeDns(),
+        platform: memoryPlatform,
+        emailRenderer: memoryEmailRenderer,
+      });
+      const invoker = new Invoker(buildRegistry(), uow);
+      expect(await observeNewsletterArchive(invoker, uow, adminOf(tenant.id))).toEqual(
+        expectedNewsletterArchive
+      );
+    } finally {
+      await app.destroy();
+      await owner.destroy();
+    }
+  });
+
   it('lists an edition only where editions are asked for and reads its pieces', async () => {
     const operatorDb = createDb(operatorUrl);
     const appDb = createDb(appUrl);

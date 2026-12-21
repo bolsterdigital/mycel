@@ -77,6 +77,10 @@ export const OverviewProps = z
     when: z.enum(OVERVIEW_WHEN).default('upcoming'),
     /** The source `campaign` only; ignored for another source. */
     campaignKind: CampaignKind.default('petition'),
+    listId: z
+      .string()
+      .regex(/^[a-z0-9][a-z0-9-]{0,62}$/)
+      .optional(),
     order: z.enum(OVERVIEW_ORDERS).default('newest'),
     limit: z.enum(OVERVIEW_LIMITS).default('6'),
     pinned: z
@@ -175,6 +179,13 @@ export const overviewDefinition: BlockDefinition<typeof OverviewProps, 1> = {
     { key: 'vacancyState', kind: 'choice', options: VACANCY_STATES },
     { key: 'when', kind: 'choice', options: OVERVIEW_WHEN },
     { key: 'campaignKind', kind: 'choice', options: OVERVIEW_CAMPAIGN_KINDS },
+    {
+      key: 'listId',
+      kind: 'text',
+      localized: false,
+      optional: 'omit',
+      when: { key: 'source', is: ['edition'] },
+    },
     { key: 'order', kind: 'choice', options: OVERVIEW_ORDERS },
     { key: 'limit', kind: 'choice', options: OVERVIEW_LIMITS, initial: '6' },
     {

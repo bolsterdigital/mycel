@@ -49,6 +49,7 @@ import {
 import { memoryFormMail, memoryForms, memoryRateLimits, memorySubmissions } from './forms.js';
 import { MemoryJobRecovery, MemoryScheduler } from './operations/jobs.js';
 import {
+  memoryMailArchives,
   memoryMailAutomations,
   memoryMailEditions,
   memoryMailFollows,
@@ -140,6 +141,7 @@ export class MemoryUnitOfWork implements UnitOfWork {
     const { store, clock, ids } = this;
     const tenantId = principal.tenantId;
     const s = store.for(tenantId);
+    const archiveLock = tenantLock(store.archiveLocks, tenantId);
     const paymentLock = tenantLock(store.paymentLocks, tenantId);
     const bulkLock = tenantLock(store.bulkLocks, tenantId);
     const memberLock = tenantLock(store.memberLocks, tenantId);
@@ -218,6 +220,7 @@ export class MemoryUnitOfWork implements UnitOfWork {
         admissions: memoryAdmissions(s, tenantId, clock),
         mailSends: memoryMailSends(s),
         mailEditions: memoryMailEditions(s),
+        mailArchives: memoryMailArchives(s, store.tenantInfo.get(tenantId), archiveLock.lock),
         mailAutomations: memoryMailAutomations(s),
         mailFollows: memoryMailFollows(s),
         signinLinks: memorySigninLinks(s),
@@ -245,6 +248,7 @@ export class MemoryUnitOfWork implements UnitOfWork {
         exports: memoryExports(s.exports),
       });
     } finally {
+      archiveLock.release();
       paymentLock.release();
       bulkLock.release();
       memberLock.release();

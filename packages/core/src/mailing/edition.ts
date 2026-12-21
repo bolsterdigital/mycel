@@ -43,6 +43,7 @@ import { emailDocument, EmailSite, UNSUBSCRIBE_PLACEHOLDER, withUnsubscribeUrl }
 import type { MailEditionLocale } from './ports.js';
 import type { Overview } from '../content/published/overview.js';
 import { resolveEditionOverviews } from './edition-overviews.js';
+import { ensureArchiveAddresses } from './archive.js';
 import { UNSUBSCRIBE_PATH } from './unsubscribe.js';
 import '../content/ports.js';
 import '../entitlements/ports.js';
@@ -321,6 +322,8 @@ export const sendEdition = defineUseCase({
     }
     const revision =
       item.profile === 'edition' ? await ctx.content.revision(itemId, item.latestRevisionId) : null;
+    if (revision?.document.type === 'article' && revision.document.delivery.email?.listId)
+      await ensureArchiveAddresses(ctx, revision.document.delivery.email.listId, locales);
     const resolved = revision && (await resolveEditionOverviews(ctx, item, revision));
     const made = [];
     for (const locale of locales)
