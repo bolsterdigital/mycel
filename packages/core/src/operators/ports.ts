@@ -79,6 +79,8 @@ export interface OperatorRepository {
 }
 
 export interface MembershipRepository {
+  /** Lock the current tenant membership against removal or demotion during a send. */
+  lockCapabilities(operatorId: string): Promise<Capability[] | null>;
   /** Serialise membership changes of this tenant until the transaction ends. */
   lock(): Promise<void>;
   list(): Promise<Member[]>;
@@ -102,6 +104,8 @@ export interface NewApiKey {
 }
 
 export interface ApiKeyRepository {
+  /** Lock the live key against revocation while a scheduled effect is committed. */
+  lockActive(id: string): Promise<Capability[] | null>;
   list(): Promise<ApiKeySummary[]>;
   insert(key: NewApiKey): Promise<void>;
   /** False when there is no such key or it was already revoked. */

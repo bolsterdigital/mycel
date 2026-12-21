@@ -40,6 +40,9 @@ export const NEWSLETTER_OUTCOMES = {
   'no-delivery': 'admin.email.refused.noDelivery',
   'no-subject': 'admin.email.refused.noSubject',
   'already-sent': 'admin.newsletter.overview.alreadySent',
+  scheduled: 'admin.newsletter.schedule.already',
+  'schedule-due': 'admin.newsletter.schedule.due',
+  'schedule-time': 'admin.newsletter.schedule.timeInvalid',
   changed: 'admin.newsletter.overview.changed',
   'no-recipients': 'admin.newsletter.overview.noRecipients',
   'lists-differ': 'admin.email.refused.listsDiffer',
@@ -58,6 +61,7 @@ export function refusalOutcome(e: UseCaseError): NewsletterOutcome {
   if (e.code === 'forbidden') return 'forbidden';
   if (e.code === 'limit_exceeded') return 'limit';
   const issue = e.issues[0]?.message ?? '';
+  if (issue === 'admin.content.publication.time-invalid') return 'schedule-time';
   const named = issue.startsWith('mailing.edition.') ? issue.slice('mailing.edition.'.length) : '';
   return newsletterOutcome(named) ?? 'failed';
 }

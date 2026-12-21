@@ -29,7 +29,9 @@ export async function overviewOf(
 ) {
   const { item, revision, doc } = await readEdition(principal, itemId);
   const invoker = runtime().invoker;
-  const { editions } = await loaded(invoker.run(useCases.listEditions, principal, { itemId }));
+  const { editions, schedule } = await loaded(
+    invoker.run(useCases.listEditions, principal, { itemId })
+  );
   const lists = await signupLists(principal, ui);
   const email = doc.delivery.email;
   const selected = email?.listId ?? '';
@@ -77,11 +79,15 @@ export async function overviewOf(
     lists,
     recipients,
     last,
+    schedule,
     issues,
     refusal,
     canSend,
     canTest: can(principal, 'mailing:send') && principal.actor.kind === 'operator',
-    canWrite: can(principal, 'content:write'),
+    canWrite:
+      can(principal, 'content:write') &&
+      (!schedule || !!schedule.failure || can(principal, 'mailing:send')),
+    canWithdraw: can(principal, 'mailing:send'),
     ready: !!selected && !issues.length && !refusal && recipients !== null && recipients > 0,
     sender: runtime().config.MAIL_FROM,
   };

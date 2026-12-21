@@ -31,6 +31,7 @@ describe.skipIf(skip)('storage catalog against the schema', () => {
       ['tenants.name', 'the name of the organisation that runs the site, no person'],
       ['tenant_directory.name', 'the same organisation name, through the view'],
       ['tenants.entitlements', 'features and limits, no person'],
+      ['mail_edition_schedules.site', 'the sending organisation name and the root URL of its site'],
       ['site_settings.theme', 'validated theme values, no free text'],
       ['site_settings.images', 'media ids of the default images, no person'],
       ['site_settings.retention', 'a number of months, no person'],

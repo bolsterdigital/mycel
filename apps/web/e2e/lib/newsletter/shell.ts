@@ -181,7 +181,7 @@ export async function exerciseNewsletterShell(page: Page) {
   await exerciseEditionWorkspace(page, overviewUrl, subject);
   await page.getByRole('button', { name: 'Test naar mij sturen' }).click();
   await mailTo(ADMIN, new RegExp(`^\\[Test\\] ${subject}$`));
-  await page.locator('#send').getByRole('link', { name: 'Versturen…' }).click();
+  await page.locator('#send').getByRole('link', { name: 'Versturen of inplannen…' }).click();
   await expect(page.getByRole('heading', { name: 'Versturen', exact: true })).toBeVisible();
   await setTextSize(page, '200%');
   await layoutGate(page, 'edition send confirmation');
@@ -205,6 +205,24 @@ export async function exerciseNewsletterShell(page: Page) {
       await context.close();
     }
   }
+  await page.getByLabel('Verzenddatum en tijd').fill('2099-01-02T08:00');
+  await page.getByRole('button', { name: 'Verzending inplannen' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Ingepland voor', { exact: false })).toBeVisible();
+  await layoutGate(page, 'scheduled edition');
+  await expectNoAxeViolations(page);
+  if (isA11y())
+    await page.screenshot({
+      path: test.info().outputPath('edition-scheduled-320-200.png'),
+      fullPage: true,
+    });
+  await page.goto('/admin/probe/nieuwsbrief/edities?view=scheduled');
+  await expect(page.getByRole('link', { name: new RegExp(subject) })).toBeVisible();
+  await page.goto(overviewUrl);
+  await page.getByRole('button', { name: 'Inplanning intrekken' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('De inplanning is ingetrokken.')).toBeVisible();
+  await page.locator('#send').getByRole('link', { name: 'Versturen of inplannen…' }).click();
   await page.getByRole('button', { name: 'Verstuur alleen als mail' }).click();
   await expect(page.getByText('Verstuurd naar 1 abonnee.')).toBeVisible();
   await mailTo(subscriber, new RegExp(`^${subject}$`));

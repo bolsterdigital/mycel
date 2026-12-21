@@ -1,6 +1,7 @@
 // Revision persistence shared by normal saves and exact-state bulk restoration. Rejected:
 // implementing undo as an old-base save, which would merge and erase the actual pre-effect state.
 import { UseCaseError } from '../../errors.js';
+import { assertEditionWritable } from '../../mailing/edition-guard.js';
 import type { TransactionContext } from '../../ports.js';
 import '../../campaigns/ports.js';
 import type { ItemRecord } from '../ports.js';
@@ -44,6 +45,7 @@ export async function storeRevision(
   // ADR 034 rule 4: after any merge and whatever the caller sent, a credit of an erased person
   // is stored without its free-text name. Every save, block operation, restore and bulk apply or
   // undo stores its revision here.
+  await assertEditionWritable(ctx, item);
   doc = await withoutErasedCredits(ctx, doc);
   await assertReferences(ctx, doc);
   // ADR 033 rule 5: a landing page bound to a campaign stays public. Every save, restore and

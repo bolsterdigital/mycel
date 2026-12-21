@@ -335,9 +335,16 @@ function memoryPublishedList(
   };
 }
 
-function matchesEditionState(s: TenantStore, itemId: string, sent: boolean | undefined): boolean {
+function matchesEditionState(
+  s: TenantStore,
+  itemId: string,
+  sent: boolean | undefined,
+  scheduled: boolean | undefined
+): boolean {
   return (
-    sent === undefined || [...s.mailEditions.values()].some((e) => e.itemId === itemId) === sent
+    (sent === undefined ||
+      [...s.mailEditions.values()].some((e) => e.itemId === itemId) === sent) &&
+    (scheduled === undefined || (s.editionSchedules.get(itemId)?.failure === null) === scheduled)
   );
 }
 
@@ -365,7 +372,7 @@ export function memoryContent(s: TenantStore): ContentRepository {
           matchesItemFilter(i, filter) &&
           latest &&
           matchesItemDocument(latest.document, filter) &&
-          matchesEditionState(s, i.id, filter.editionSent)
+          matchesEditionState(s, i.id, filter.editionSent, filter.editionScheduled)
         );
       });
       // Found by id alone: the item a page continues after may no longer match the filter. In

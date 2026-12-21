@@ -24,6 +24,9 @@ import {
   purgeMedia,
   reconcileMail,
   deliverEdition,
+  runScheduledEdition,
+  failEditionSchedule,
+  UseCaseError,
   runAutomationStep,
   type EditionMailDeps,
   intentOf,
@@ -489,6 +492,30 @@ export function jobHandlers({
     // A recheck is not a publication: it runs whatever the status (`requireActive` is for #8a).
     'hostnames.reverify': tenantJob({ uow, identity }, 'hostnames.reverify', reverifyHostname),
     'content.publish': tenantJob({ uow, identity }, 'content.publish', publishScheduled),
+    'mailing.edition.schedule': async (job) => {
+      const run = tenantJob({ uow, identity }, 'mailing.edition.schedule', runScheduledEdition);
+      try {
+        return await run(job);
+      } catch (error) {
+        // A refusal rolls the whole send back before the overview records why it stayed a draft.
+        if (!(error instanceof UseCaseError) && job.attempts < job.maxAttempts) throw error;
+        const reason =
+          error instanceof UseCaseError
+            ? error.code === 'limit_exceeded'
+              ? 'limit'
+              : error.code === 'suspended'
+                ? 'suspended'
+                : error.code === 'forbidden'
+                  ? 'authorization'
+                  : 'readiness'
+            : 'failed';
+        await tenantJob({ uow, identity }, 'mailing.edition.schedule', (ctx, payload) =>
+          failEditionSchedule(ctx, payload, reason)
+        )(job);
+        if (!(error instanceof UseCaseError)) throw error;
+        return {};
+      }
+    },
     // Drawing a card is not publishing: a suspended site keeps the cards it has.
     'content.share-card': tenantJob({ uow, identity }, 'content.share-card', renderShareCard),
     'content.share-cards': tenantJob({ uow, identity }, 'content.share-cards', (ctx) =>

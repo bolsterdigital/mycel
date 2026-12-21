@@ -158,6 +158,7 @@ export * from './mailing/service.js';
 export * from './mailing/email.js';
 export * from './mailing/unsubscribe.js';
 export * from './mailing/edition.js';
+export * from './mailing/edition-schedule.js';
 export * from './mailing/edition-delivery.js';
 export * from './mailing/automation.js';
 export * from './mailing/follow.js';

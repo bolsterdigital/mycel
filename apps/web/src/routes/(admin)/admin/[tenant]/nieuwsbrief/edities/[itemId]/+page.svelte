@@ -5,7 +5,7 @@
   import { enhance } from '$app/forms';
   import { onMount, tick } from 'svelte';
   import { Actions, Button, Field, Select, Notice } from '#lib/admin/ui/index.js';
-  import { plural, ui } from '../../../../../../../i18n/index.js';
+  import { fill, plural, ui } from '../../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
@@ -36,6 +36,16 @@
     { id: 'send', label: 'admin.newsletter.overview.send', done: !!data.last },
   ] as const);
   const next = $derived(panels.find((p) => !p.done && p.id !== 'intro' && p.id !== 'sender'));
+  const scheduled = $derived(data.schedule && !data.schedule.failure);
+  const scheduleTime = $derived(
+    data.schedule
+      ? new Intl.DateTimeFormat(data.locale, {
+          dateStyle: 'medium',
+          timeStyle: 'short',
+          timeZone: data.scheduleZone,
+        }).format(new Date(data.schedule.at))
+      : ''
+  );
   const saved = $derived(form && 'saved' in form ? form.saved : null);
   const failure = $derived(form && 'panel' in form ? form : null);
   type PanelDraft = { values: Record<string, string>; version: number };
@@ -164,7 +174,13 @@
     <div>
       <h1>{data.title || t('admin.content.untitled')}</h1>
       <p>
-        {t(data.last ? 'admin.newsletter.editions.view.sent' : 'admin.newsletter.overview.draft')}
+        {t(
+          data.last
+            ? 'admin.newsletter.editions.view.sent'
+            : scheduled
+              ? 'admin.newsletter.editions.view.scheduled'
+              : 'admin.newsletter.overview.draft'
+        )}
       </p>
     </div>
     <Actions stack>
@@ -188,6 +204,24 @@
         {plural(t, 'admin.newsletter.overview.sentSummary', data.last.recipients)}
       </p>
       <p>{t('admin.email.edition.hint')}</p></Notice
+    >{/if}
+  {#if data.schedule?.failure}
+    <Notice tone="warning"
+      ><p>{t(`admin.newsletter.schedule.failure.${data.schedule.failure}`)}</p></Notice
+    >
+  {:else if scheduled}
+    <Notice tone="success"
+      ><p>
+        {fill(t('admin.newsletter.schedule.planned'), {
+          at: scheduleTime,
+          zone: data.scheduleZone,
+        })}
+      </p>
+      <p>{t('admin.newsletter.schedule.latest')}</p></Notice
+    >
+  {/if}
+  {#if form && 'withdrawn' in form && form.withdrawn}<Notice tone="success"
+      ><p>{t('admin.newsletter.schedule.withdrawn')}</p></Notice
     >{/if}
   <section class="edition-checklist" aria-labelledby="edition-checklist-title">
     <h2 id="edition-checklist-title">{t('admin.newsletter.overview.progress')}</h2>
@@ -390,10 +424,15 @@
                 >{t('admin.email.test')}</Button
               >
             </form>{/if}
-          {#if data.canSend && data.ready && !data.last}<Button
+          {#if data.canSend && data.ready && !data.last && !scheduled}<Button
               href="{here}/send?locale={encodeURIComponent(data.work)}"
-              >{t('admin.newsletter.overview.confirm')}…</Button
+              >{t('admin.newsletter.schedule.sendOrPlan')}…</Button
             >{/if}
+          {#if scheduled && data.canWithdraw && data.schedule && Date.parse(data.schedule.at) > Date.now()}
+            <form method="post" action="?/unschedule">
+              <Button variant="secondary">{t('admin.newsletter.schedule.withdraw')}</Button>
+            </form>
+          {/if}
         </Actions>
       </section>
     </div>

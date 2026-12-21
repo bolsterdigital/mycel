@@ -199,6 +199,7 @@ export function contentRepository(trx: Trx, tenantId: string): ContentRepository
         locale,
         status,
         editionSent,
+        editionScheduled,
         hasUnpublishedChanges,
         authorId,
         sectionId,
@@ -213,6 +214,10 @@ export function contentRepository(trx: Trx, tenantId: string): ContentRepository
       if (editionSent !== undefined)
         matches.push(
           sql<boolean>`exists (select 1 from mail_editions e where e.item_id = i.id and e.tenant_id = i.tenant_id) = ${editionSent}`
+        );
+      if (editionScheduled !== undefined)
+        matches.push(
+          sql<boolean>`exists (select 1 from mail_edition_schedules s where s.item_id = i.id and s.tenant_id = i.tenant_id and s.failure is null) = ${editionScheduled}`
         );
       if (slug) matches.push(sql<boolean>`i.slug = ${slug}`);
       if (q) {

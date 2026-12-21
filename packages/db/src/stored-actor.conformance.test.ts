@@ -120,6 +120,17 @@ describe.skipIf(skip)('stored actors over Postgres (ADR 035 rule 4)', () => {
       ...useCases.createItem.examples[0].input,
       slug: `stored-actor-${run}`,
     });
+    await uow.run(editor, (ctx) =>
+      ctx.mailEditions.setSchedule({
+        id: uuidv7(),
+        itemId: item.id,
+        at: new Date(),
+        locales: ['nl'],
+        site: { name: 'Probe', url: 'https://probe.example.org', defaultLocale: 'nl' },
+        actor: editor.actor,
+        failure: null,
+      })
+    );
     const plan = await invoker.run(useCases.createBulk, editor, {
       locale: 'nl',
       items: [
@@ -249,7 +260,7 @@ describe.skipIf(skip)('stored actors over Postgres (ADR 035 rule 4)', () => {
       [...stored].filter(([, values]) => JSON.stringify(values).includes(address)).map(([c]) => c),
       'operator copies that hold the address'
     ).toEqual([]);
-    for (const copy of migrated) {
+    for (const copy of [...migrated, 'mail_edition_schedules.actor']) {
       const actors = (stored.get(copy) ?? []).flatMap(operatorActors);
       const own = actors.filter((a) => (a['operatorId'] ?? a['id']) === operatorId);
       expect(own.length, `${copy}: no actor of this flow`).toBeGreaterThan(0);

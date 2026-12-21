@@ -462,6 +462,29 @@ export const audience: Partial<Record<UiKey, string>> = {
   'admin.newsletter.editions.intro': 'Alle edities van de nieuwsbrief, de nieuwste eerst.',
   'admin.newsletter.editions.views': 'Toon',
   'admin.newsletter.editions.view.all': 'Alle',
+  'admin.newsletter.editions.view.scheduled': 'Ingepland',
+  'admin.newsletter.schedule.at': 'Verzenddatum en tijd',
+  'admin.newsletter.schedule.plan': 'Verzending inplannen',
+  'admin.newsletter.schedule.sendOrPlan': 'Versturen of inplannen',
+  'admin.newsletter.schedule.withdraw': 'Inplanning intrekken',
+  'admin.newsletter.schedule.withdrawn': 'De inplanning is ingetrokken.',
+  'admin.newsletter.schedule.planned': 'Ingepland voor {at} ({zone})',
+  'admin.newsletter.schedule.latest': 'Op dat moment gaat de laatste opgeslagen revisie weg.',
+  'admin.newsletter.schedule.write':
+    'Alleen iemand met verzendrecht kan een ingeplande editie opslaan.',
+  'admin.newsletter.schedule.already': 'Trek eerst de inplanning in.',
+  'admin.newsletter.schedule.due': 'Het geplande moment is aangebroken.',
+  'admin.newsletter.schedule.timeInvalid': 'Kies een datum en tijd in de toekomst.',
+  'admin.newsletter.schedule.failure.late':
+    'De editie is niet verstuurd omdat het geplande moment meer dan een uur verstreken was.',
+  'admin.newsletter.schedule.failure.authorization':
+    'De planner heeft geen recht meer om te versturen en te publiceren.',
+  'admin.newsletter.schedule.failure.suspended': 'De site was op het geplande moment opgeschort.',
+  'admin.newsletter.schedule.failure.readiness':
+    'De editie was op het geplande moment niet gereed.',
+  'admin.newsletter.schedule.failure.limit': 'De verzendlimiet verhinderde de verzending.',
+  'admin.newsletter.schedule.failure.failed':
+    'Het versturen is mislukt. Controleer de editie en probeer opnieuw.',
   'admin.newsletter.editions.view.draft': 'Concepten',
   'admin.newsletter.editions.view.sent': 'Verstuurd',
   'admin.newsletter.editions.new': 'Nieuwe editie',

@@ -675,6 +675,16 @@ export interface Database {
     slug: string;
     page_id: string | null;
   };
+  mail_edition_schedules: {
+    tenant_id: string;
+    item_id: string;
+    id: string;
+    run_at: Timestamp;
+    locales: string[];
+    site: Json<import('@mycel/core').EmailSite>;
+    actor: Json<import('@mycel/core').Actor>;
+    failure: import('@mycel/core').EditionScheduleFailure | null;
+  };
   mail_editions: {
     tenant_id: string;
     id: string;

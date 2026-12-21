@@ -350,6 +350,27 @@ describe.skipIf(skip)('row level security conformance', () => {
     await seedCampaign(invoker, operatorDb, admin, email);
     await seedPayment(operatorDb, admin, email);
     await seedEdition(invoker, uow, admin);
+    const scheduled = await invoker.run(useCases.createItem, admin, {
+      document: {
+        type: 'article',
+        profile: 'edition',
+        defaultLocale: 'nl',
+        locales: ['nl'],
+        title: { nl: 'Planned' },
+        blocks: [],
+      },
+    });
+    await uow.run(admin, (ctx) =>
+      ctx.mailEditions.setSchedule({
+        id: ctx.ids.next(),
+        itemId: scheduled.item.id,
+        at: new Date(),
+        locales: ['nl'],
+        site: { name: 'Probe', url: 'https://probe.example.org', defaultLocale: 'nl' },
+        actor: admin.actor,
+        failure: null,
+      })
+    );
     await seedNavigation(invoker, admin);
     await seedSiteFont(operatorDb, admin.tenantId);
     // Ingest released that signup's admission seat (0010); a reservation without a signup keeps

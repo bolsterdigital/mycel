@@ -8,7 +8,8 @@
 // a status enum on the intent row, which has to be kept in step with three transactions; the
 // state is derived from which timestamps are set (docs/reference/mail.md).
 
-import type { EmailDocument, RenderedEmail } from './email.js';
+import type { EmailDocument, EmailSite, RenderedEmail } from './email.js';
+import type { Actor } from '../principal.js';
 
 export interface MailAddress {
   email: string;
@@ -169,7 +170,25 @@ export type MailEditionSummary = Omit<MailEdition, 'locales' | 'deliveredThrough
   locales: Pick<MailEditionLocale, 'locale' | 'subject'>[];
 };
 
+export type EditionScheduleFailure =
+  'late' | 'authorization' | 'suspended' | 'readiness' | 'limit' | 'failed';
+
+/** An installation-local plan, distinct from the immutable mail that may result. */
+export interface EditionSchedule {
+  id: string;
+  itemId: string;
+  at: Date;
+  locales: string[];
+  site: EmailSite;
+  actor: Actor;
+  failure: EditionScheduleFailure | null;
+}
+
 export interface MailEditionsRepository {
+  /** All writes to a plan hold the content item lock. */
+  schedule(itemId: string): Promise<EditionSchedule | null>;
+  setSchedule(schedule: EditionSchedule): Promise<void>;
+  clearSchedule(itemId: string): Promise<void>;
   insert(edition: Omit<MailEdition, 'deliveredThrough' | 'completedAt'>): Promise<void>;
   get(id: string): Promise<MailEdition | null>;
   /** The editions of one item, newest first. */

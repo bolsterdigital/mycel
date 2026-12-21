@@ -2,7 +2,8 @@
 // the item lock, then publishes (if requested) and stores the mail in the same transaction.
 import { can, useCases } from '@mycel/core';
 import { fail, redirect } from '@sveltejs/kit';
-import { requireTenantPrincipal } from '#lib/server/admin/admin.js';
+import { adminTimeZone, requireTenantPrincipal } from '#lib/server/admin/admin.js';
+import { instant } from '#lib/server/content/content-admin-publication.js';
 import { text } from '#lib/server/admin/admin-actions.js';
 import { refusalOf, refuse } from '#lib/server/http/refuse.js';
 import { overviewOf, readEdition } from '#lib/server/mail/edition-overview.js';
@@ -32,10 +33,30 @@ export const load: PageServerLoad = async ({ parent, locals, params, url }) => {
       refusalOf(error);
     }
   }
-  return { ...overview, choices };
+  return { ...overview, choices, scheduleZone: (await adminTimeZone(locals)).site };
 };
 
 export const actions: Actions = {
+  schedule: async ({ locals, url, params, request }) => {
+    const { tenant, principal } = await requireTenantPrincipal(locals, url, params.tenant);
+    await readEdition(principal, params.itemId);
+    const data = await request.formData();
+    const work = text(data, 'locale');
+    try {
+      await runtime().invoker.run(useCases.scheduleEdition, principal, {
+        itemId: params.itemId,
+        locales: data.getAll('locales').map(String),
+        at: instant(text(data, 'at'), (await adminTimeZone(locals)).site),
+        site: await emailSite(principal, tenant),
+      });
+    } catch (error) {
+      return fail(409, { copy: NEWSLETTER_OUTCOMES[refusalOutcome(refusalOf(error))] });
+    }
+    redirect(
+      303,
+      `/admin/${tenant.slug}/nieuwsbrief/edities/${params.itemId}?${new URLSearchParams({ locale: work })}`
+    );
+  },
   send: async ({ locals, url, params, request }) => {
     const { tenant, principal } = await requireTenantPrincipal(locals, url, params.tenant);
     await readEdition(principal, params.itemId);
