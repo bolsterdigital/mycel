@@ -156,6 +156,12 @@ export interface MailEditionsRepository {
   get(id: string): Promise<MailEdition | null>;
   /** The editions of one item, newest first. */
   forItem(itemId: string): Promise<MailEditionSummary[]>;
+  /** The preceding edition on the same list in this locale, by send time. */
+  previous(
+    list: string,
+    locale: string,
+    excludeItemId: string
+  ): Promise<{ itemId: string; revisionId: string } | null>;
   advance(id: string, supporterId: string): Promise<void>;
   complete(id: string, at: Date): Promise<void>;
 }

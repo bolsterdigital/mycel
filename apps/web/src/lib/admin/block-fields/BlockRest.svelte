@@ -5,6 +5,9 @@
   import { restWords } from '../block-rest-words.js';
   import { thumbPath } from '../ui/thumb.js';
   import { creditText, creditWords } from '#lib/blocks/credit.js';
+  import { Button } from '../ui/index.js';
+  import { countFigures } from '#lib/campaign-count.js';
+  import type { SiteContent } from '#lib/server/mail/edition-workspace.js';
   import { fill, ui } from '../../../i18n/index.js';
   import type { previewOf, imageRestOf } from '#lib/server/content/content-blocks.js';
   import type { TextRest } from '#lib/server/content/content-blocks.js';
@@ -18,6 +21,10 @@
     restricted,
     heroId,
     media,
+    siteContent,
+    canWrite = false,
+    saveAction,
+    repeated = false,
   }: {
     b: {
       id: string;
@@ -32,6 +39,10 @@
     base: string;
     restricted: boolean;
     heroId?: string;
+    siteContent?: SiteContent;
+    canWrite?: boolean;
+    saveAction?: string;
+    repeated?: boolean;
     media: readonly { id: string; thumb: boolean }[];
   } = $props();
   const t = $derived(ui(locale));
@@ -61,7 +72,44 @@
     }}
   />
 {/snippet}
-{#if BLOCK_PRESENTATION[b.type].rest === 'image' && b.image}
+{#if siteContent}
+  {#if siteContent.automatic}<p>{t('admin.newsletter.workspace.current')}</p>{/if}
+  {#if siteContent.entries.length}
+    <ul>
+      {#each siteContent.entries as entry (entry.id)}
+        <li lang={work}>
+          {entry.title}
+          {#if siteContent.previous?.includes(entry.id)}<span class="ui-hint">
+              · {t('admin.newsletter.workspace.repeated')}</span
+            >{/if}
+          {#if entry.campaign?.counter}
+            {@const numbers = countFigures(
+              entry.campaign.counter,
+              entry.campaign.counter.target,
+              work
+            )}
+            <span> · {numbers.count} {t(`block.campaign.unit.${entry.campaign.kind}`)}</span>
+            {#if numbers.target}<span>
+                · {fill(t('block.campaign.goal'), { target: numbers.target })}</span
+              >{/if}
+          {/if}
+        </li>
+      {/each}
+    </ul>
+  {:else}<p>{t('admin.newsletter.workspace.emptyList')}</p>{/if}
+  {#if siteContent.automatic && canWrite}
+    <Button
+      variant="link"
+      formaction={saveAction}
+      name={`b.${b.id}.p.fix`}
+      value={siteContent.entries.map((entry) => entry.id).join(',')}
+      >{t('admin.newsletter.workspace.fix')}</Button
+    >
+  {/if}
+  {#if b.type === 'campaign-card' || siteContent.entries.some((entry) => entry.campaign)}
+    <p class="ui-hint">{t('admin.newsletter.workspace.counter')}</p>
+  {/if}
+{:else if BLOCK_PRESENTATION[b.type].rest === 'image' && b.image}
   {@render picture(b.image, 'mediaId')}
 {:else if BLOCK_PRESENTATION[b.type].rest === 'text' && b.text}
   {#if b.type === 'hero' && b.image}{@render picture(b.image, 'image-mediaId')}{/if}
@@ -86,3 +134,5 @@
     empty={t('admin.block.emptySummary')}
   />
 {/if}
+
+{#if repeated}<p class="ui-hint">{t('admin.newsletter.workspace.repeatedStories')}</p>{/if}

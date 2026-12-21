@@ -23,6 +23,7 @@ import {
   isUuid,
   teaserFollowing,
   type Block,
+  type BlockProps,
   type BlockType,
   type ContentDocument,
   type ContentDocumentInput,
@@ -164,10 +165,13 @@ export function insertQuery(choice: string, data: FormData): Record<string, stri
   };
   const media = droppedMedia(field('insertMedia'));
   const selected = divider < 0 ? field(`insertType.${anchor || place}`) : choice.slice(0, divider);
-  const overview = selected === 'overview:articles' || selected === 'overview:events';
+  const overview = ['overview:articles', 'overview:events', 'overview:campaigns'].includes(
+    selected
+  );
   return {
     insert: overview ? 'overview' : selected,
     ...(selected === 'overview:events' ? { source: 'event' } : {}),
+    ...(selected === 'overview:campaigns' ? { source: 'campaign' } : {}),
     place,
     ...(anchor ? { anchor } : {}),
     ...(media.length ? { media: media.join(',') } : {}),
@@ -189,8 +193,8 @@ export function pendingView(
   const values: Record<string, string> = {};
   const dropped = typed ? undefined : droppedProps(p.type, media);
   const props =
-    !typed && p.type === 'overview' && source === 'event'
-      ? { source: 'event', when: 'upcoming' }
+    !typed && p.type === 'overview' && (source === 'event' || source === 'campaign')
+      ? { source, when: 'upcoming' }
       : dropped;
   if (typed) {
     for (const [k, v] of Object.entries(typed))
@@ -244,7 +248,10 @@ export function blocksFrom(
     const result = {
       ...block,
 
-      props: blockProps(block.type, read.props, within(posted, prefix)),
+      props:
+        block.type === 'overview'
+          ? overviewFormProps(block.props, read.props, within(posted, prefix))
+          : blockProps(block.type, read.props, within(posted, prefix)),
     } as Block;
     // Empty metadata must not make an untouched form look changed before core parses it.
     if (name) result.name = name;
@@ -252,6 +259,35 @@ export function blocksFrom(
     return result;
   });
   return { blocks: out, errors };
+}
+
+/** The explicit choice saves the displayed ids, even if a newer item was published meanwhile. */
+function overviewFormProps(
+  base: BlockProps<'overview'>,
+  props: Record<string, unknown>,
+  posted: Posted
+) {
+  const fix = posted.get('p.fix');
+  if (typeof fix === 'string' && !base.resolved) {
+    return {
+      ...props,
+      source: 'selection',
+      layout: props.layout === 'opening' ? 'cards' : props.layout,
+      sectionId: null,
+      dossierId: null,
+      tags: [],
+      filters: false,
+      archive: false,
+      pinned: fix
+        .split(',')
+        .filter(Boolean)
+        .map((itemId) => ({ itemId })),
+    };
+  }
+  return {
+    ...blockProps('overview', props, posted),
+    ...(base.resolved ? { resolved: base.resolved } : {}),
+  };
 }
 
 /** Fixed settings belong to the editor's layout choice. Keep every posted pin for validation. */

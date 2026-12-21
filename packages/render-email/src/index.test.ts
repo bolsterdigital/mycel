@@ -31,6 +31,21 @@ describe('render-email', () => {
         expect(stable(text)).toMatchSnapshot('text');
       });
 
+  it('shows an event date, the campaign bar and the chosen article in each mail part', () => {
+    const { html, text } = renderEmail(fixture.siteContent.nl);
+    expect(html).toContain('width="64%"');
+    for (const word of [
+      'Buurtfestival',
+      'Bibliotheek',
+      '3.214 van 5.000 handtekeningen',
+      'Het rapport',
+    ]) {
+      expect(html).toContain(word);
+      expect(text.toLowerCase()).toContain(word.toLowerCase());
+    }
+    expect(html).toContain(`${fixture.siteContent.nl.site.url}/bibliotheek`);
+  });
+
   it('renders the header, the frame and the footer', () => {
     for (const locale of ['nl', 'en'] as const) {
       const { html, text } = renderEmail(fixture.header[locale]);

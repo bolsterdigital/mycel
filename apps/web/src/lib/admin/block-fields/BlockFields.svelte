@@ -69,6 +69,7 @@
     upload: boolean;
     items?: readonly Option[];
     references?: {
+      workspace?: unknown;
       forms?: readonly Option[] | null;
       /** The site's own campaigns that are not archived (ADR 033 rule 4); null: not offered. */
       campaigns?: readonly Option[] | null;
@@ -281,7 +282,7 @@
     <Field id={id(name)} label={label(f.key)} {locale} invalid={bad(name)}>
       {#snippet control(attributes)}
         <select {name} {...attributes} onchange={changeLayout}>
-          {#each f.options as o (o)}
+          {#each f.options.filter((o) => !references?.workspace || o !== 'opening' || layout === 'opening') as o (o)}
             <option value={o} selected={(layout || f.options[0]) === o}>{option(o, f.key)}</option>
           {/each}
         </select>

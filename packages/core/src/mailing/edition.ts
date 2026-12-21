@@ -41,6 +41,8 @@ import { assertPublishable, publishItem, unpublishItem } from '../content/servic
 import type { ItemRecord } from '../content/ports.js';
 import { emailDocument, EmailSite, UNSUBSCRIBE_PLACEHOLDER, withUnsubscribeUrl } from './email.js';
 import type { MailEditionLocale } from './ports.js';
+import type { Overview } from '../content/published/overview.js';
+import { resolveEditionOverviews } from './edition-overviews.js';
 import { UNSUBSCRIBE_PATH } from './unsubscribe.js';
 import '../content/ports.js';
 import '../entitlements/ports.js';
@@ -83,7 +85,8 @@ export async function editionLocale(
   item: ItemRecord,
   locale: string,
   site: EmailSite,
-  testRevisionId?: string
+  testRevisionId?: string,
+  overviews?: ReadonlyMap<string, Overview>
 ): Promise<MailEditionLocale & { list: string }> {
   const state = item.publication.find((s) => s.locale === locale);
   let revisionId: string;
@@ -110,6 +113,7 @@ export async function editionLocale(
     locale,
     site,
     unsubscribe: UNSUBSCRIBE_PLACEHOLDER,
+    overviews,
   });
   if (!email.subject)
     throw refuse('mailing.edition.no-subject', `${locale} has no subject`, { locale });
@@ -315,8 +319,21 @@ export const sendEdition = defineUseCase({
       if (expectedRevisionId !== item.latestRevisionId)
         throw refuse('mailing.edition.changed', 'the edition changed after confirmation');
     }
+    const revision =
+      item.profile === 'edition' ? await ctx.content.revision(itemId, item.latestRevisionId) : null;
+    const resolved = revision && (await resolveEditionOverviews(ctx, item, revision));
     const made = [];
-    for (const locale of locales) made.push(await editionLocale(ctx, item, locale, site));
+    for (const locale of locales)
+      made.push(
+        await editionLocale(
+          ctx,
+          item,
+          locale,
+          site,
+          resolved?.revision.id,
+          resolved?.overviews.get(locale)
+        )
+      );
     const list = made[0]!.list;
     if (made.some((m) => m.list !== list))
       throw refuse('mailing.edition.lists-differ', 'the published locales name different lists');
@@ -325,12 +342,11 @@ export const sendEdition = defineUseCase({
 
     if (item.profile === 'edition') {
       if (!recipients) throw refuse('mailing.edition.no-recipients', 'the list has no recipients');
-      const revision = await ctx.content.revision(itemId, item.latestRevisionId);
-      if (!revision || revision.document.type !== 'article') throw notFound('revision');
+      if (!resolved || resolved.revision.document.type !== 'article') throw notFound('revision');
       // The item lock spans publication and the stored mail. A refusal rolls both back.
-      if (revision.document.delivery.web) {
+      if (resolved.revision.document.delivery.web) {
         for (const locale of locales)
-          await publishItem.handler(ctx, { itemId, revisionId: revision.id, locale });
+          await publishItem.handler(ctx, { itemId, revisionId: resolved.revision.id, locale });
       } else {
         for (const state of item.publication)
           if (state.publishedRevisionId || state.scheduleId)

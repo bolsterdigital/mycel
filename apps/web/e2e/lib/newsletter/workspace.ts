@@ -21,14 +21,32 @@ export async function exerciseEditionWorkspace(page: Page, overview: string, sub
   await expect(page.getByRole('textbox', { name: 'Inleiding', exact: true })).toHaveCount(0);
   const picker = page.locator('#insert-end .ui-block-picker');
   await expect(picker.getByText('Van je site', { exact: true })).toBeVisible();
-  await expect(
-    picker.getByRole('button', { name: /Nieuwste artikelen.*Alleen op de site/ })
-  ).toBeVisible();
-  await expect(
-    picker.getByRole('button', { name: /Komende activiteiten.*Alleen op de site/ })
-  ).toBeVisible();
+  await expect(picker.getByRole('button', { name: /Nieuwste artikelen/ })).toBeVisible();
+  await expect(picker.getByRole('button', { name: /Komende activiteiten/ })).toBeVisible();
   await setTextSize(page, '200%');
   await layoutGate(page, 'edition workspace');
+  await picker.getByRole('button', { name: 'Nieuwste artikelen', exact: true }).click();
+  await expect(page).toHaveURL(/\/inhoud\?[^#]*insert=overview/);
+  await page.locator('#block-new').getByRole('button', { name: 'Toevoegen en opslaan' }).click();
+  await expect(page.getByText('Zo gaat het mee als je nu verstuurt')).toBeVisible();
+  const fix = page.getByRole('button', { name: 'Zet deze vast' });
+  const ids = await fix.getAttribute('value');
+  expect(ids).toMatch(/[0-9a-f-]{36}/);
+  await layoutGate(page, 'automatic edition selection');
+  await expectNoAxeViolations(page);
+  await fix.focus();
+  await fix.press('Enter');
+  await expect(page.getByRole('button', { name: 'Zet deze vast' })).toHaveCount(0);
+  await withInvoker(async (invoker) => {
+    const itemId = new URL(page.url()).pathname.split('/').at(-2)!;
+    const actor = systemPrincipal(await tenantId(), 'edition-workspace');
+    const { revision } = await invoker.run(useCases.getItem, actor, { itemId });
+    const list = revision.document.blocks.find((b) => b.type === 'overview');
+    expect(list?.props).toMatchObject({
+      source: 'selection',
+      pinned: ids!.split(',').map((itemId) => ({ itemId })),
+    });
+  });
   await picker.getByRole('button', { name: 'Kop', exact: true }).click();
   await expect(page).toHaveURL(/\/inhoud\?[^#]*insert=heading/);
   const pending = page.locator('#block-new');

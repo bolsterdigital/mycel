@@ -534,6 +534,15 @@ export const audience = {
   'admin.newsletter.subscribers.count.other': '{n} subscribers',
   'admin.newsletter.workspace.latestArticles': 'Latest articles',
   'admin.newsletter.workspace.upcomingEvents': 'Upcoming events',
+  'admin.newsletter.workspace.campaigns': 'Campaigns',
+  'admin.newsletter.workspace.current': 'This is what will be included if you send now',
+  'admin.newsletter.workspace.fix': 'Fix these items',
+  'admin.newsletter.workspace.emptyList': 'No published items in this selection.',
+  'admin.newsletter.workspace.counter':
+    'The email keeps the counter at sending. On the site it keeps counting.',
+  'admin.newsletter.workspace.repeated': 'Also included in the previous edition',
+  'admin.newsletter.workspace.repeatedStories':
+    'This block includes a piece from the previous edition.',
   'admin.newsletter.workspace.campaign': 'Campaign',
   'admin.newsletter.workspace.site': 'From your site',
   'admin.newsletter.workspace.writing': 'Writing',

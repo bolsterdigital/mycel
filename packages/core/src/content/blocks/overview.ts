@@ -24,6 +24,7 @@
 // The source `edition` (ADR 042 rule 1) lists the site's newsletter editions, the articles that
 // every other source leaves out, for an archive page of the newsletter.
 import { z } from 'zod';
+import { localized } from '../../i18n/locale.js';
 import { CampaignKind } from '../../campaigns/model.js';
 import type { BlockDefinition, WIDTHS } from '../block-types.js';
 import { EXAMPLE_IDS } from './example-ids.js';
@@ -80,6 +81,19 @@ export const OverviewProps = z
       .array(z.object({ itemId: z.string().guid() }).strict())
       .max(OVERVIEW_MAX_SELECTION)
       .default([]),
+    /** Send-time selection, in order per locale. The automatic source survives for duplication. */
+    resolved: z
+      .object({
+        at: z.string().datetime({ offset: true }),
+        items: localized(
+          z
+            .array(z.string().guid())
+            .max(OVERVIEW_MAX_SELECTION)
+            .refine((ids) => new Set(ids).size === ids.length)
+        ),
+      })
+      .strict()
+      .optional(),
     layout: z.enum(OVERVIEW_LAYOUTS).default('cards'),
     /** A plain "older" link to `?p=2` on the same page, without JavaScript. */
     archive: z.boolean().default(false),

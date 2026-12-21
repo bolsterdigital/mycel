@@ -205,6 +205,30 @@ describe.skipIf(skip)('mail editions over Postgres', () => {
     });
   });
 
+  it('reads the previous sent revision of the same edition list and locale', async () => {
+    const admin = adminOf(tenantId);
+    const made = await invoker.run(useCases.createItem, admin, {
+      document: {
+        ...pageDocument({ title: { nl: 'Eerdere nieuwsbrief', en: 'Previous newsletter' } }),
+        type: 'article',
+        profile: 'edition',
+        delivery: { email: { listId: LIST, subject: { nl: 'Nieuws' } } },
+      },
+    });
+    await invoker.run(useCases.sendEdition, admin, {
+      itemId: made.item.id,
+      locales: ['nl'],
+      site: SITE,
+      expectedRevisionId: made.revision.id,
+    });
+    const previous = (locale: string, list = LIST, exclude = itemId) =>
+      uow.run(admin, (ctx) => ctx.mailEditions.previous(list, locale, exclude));
+    expect(await previous('nl')).toEqual({ itemId: made.item.id, revisionId: made.revision.id });
+    expect(await previous('en')).toBeNull();
+    expect(await previous('nl', 'different')).toBeNull();
+    expect(await previous('nl', LIST, made.item.id)).toBeNull();
+  });
+
   it('makes one provider call per recipient when two workers run one edition', async () => {
     const { editionId } = await send();
     const mailer = new RecordingMailer();

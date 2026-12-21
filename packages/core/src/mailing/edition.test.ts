@@ -207,6 +207,127 @@ describe('mailing.edition', () => {
     ).toEqual([copy.item.id]);
   });
 
+  it('freezes automatic lists per locale at send and refreshes them on duplication', async () => {
+    await signup('edition-reader@example.org');
+    const make = async (slug: string, title: string, locales = ['nl', 'en']) => {
+      clock.advance(1000);
+      const made = await invoker.run(useCases.createItem, admin, {
+        slug,
+        document: article({ title: { nl: title, en: title } }),
+      });
+      await publish(made.item.id, made.revision.id, locales);
+      return made;
+    };
+    const old = await make('old-story', 'Old story');
+    const dutch = await make('dutch-story', 'Dutch story', ['nl']);
+    const draft = await invoker.run(useCases.createItem, admin, {
+      document: article({
+        profile: 'edition',
+        blocks: [
+          { type: 'overview', version: 1, props: { limit: '1' } },
+          {
+            type: 'overview',
+            version: 1,
+            props: { source: 'selection', pinned: [{ itemId: old.item.id }] },
+          },
+        ],
+      }),
+    });
+    const sent = await invoker.run(useCases.sendEdition, admin, {
+      itemId: draft.item.id,
+      locales: ['nl', 'en'],
+      site: SITE,
+      expectedRevisionId: draft.revision.id,
+    });
+    const stored = (await edition(sent.editionId))!;
+    const live = await invoker.run(useCases.getItem, admin, { itemId: draft.item.id });
+    const block = live.revision.document.blocks[0]!;
+    if (block.type !== 'overview') throw new Error('overview expected');
+    expect(block.props.resolved?.items).toEqual({ nl: [dutch.item.id], en: [old.item.id] });
+    expect(stored.locales.every((l) => l.revisionId === live.revision.id)).toBe(true);
+    expect(live.item.publication.every((l) => l.publishedRevisionId === live.revision.id)).toBe(
+      true
+    );
+    expect(JSON.parse(stored.locales[0]!.html).blocks[0].title).toBe('Dutch story');
+    expect(JSON.parse(stored.locales[1]!.html).blocks[0].title).toBe('Old story');
+    const newer = await make('new-story', 'New story');
+    const listed = (props: typeof block.props, locale: string) =>
+      invoker.run(useCases.getOverview, admin, { props, locale });
+    expect((await listed(block.props, 'nl')).entries.map((e) => e.id)).toEqual([dutch.item.id]);
+    const corrected = await invoker.run(useCases.updateItem, admin, {
+      itemId: dutch.item.id,
+      baseRevisionId: dutch.revision.id,
+      document: { ...dutch.revision.document, title: { nl: 'Corrected story', en: 'Dutch story' } },
+    });
+    await publish(dutch.item.id, corrected.revision.id, ['nl']);
+    expect((await listed(block.props, 'nl')).entries[0]?.title).toBe('Corrected story');
+    await invoker.run(useCases.unpublishItem, admin, { itemId: dutch.item.id, locale: 'nl' });
+    expect((await listed(block.props, 'nl')).entries).toEqual([]);
+    const copy = await invoker.run(useCases.duplicateItem, admin, { itemId: draft.item.id });
+    const copied = copy.revision.document.blocks[0]!;
+    if (copied.type !== 'overview') throw new Error('overview expected');
+    expect(copied.props.resolved).toBeUndefined();
+    expect((await listed(copied.props, 'nl')).entries.map((e) => e.id)).toEqual([newer.item.id]);
+    expect(copy.revision.document.blocks[1]).toEqual(live.revision.document.blocks[1]);
+    expect(
+      await invoker.run(useCases.previousEditionPieces, admin, {
+        itemId: copy.item.id,
+        locale: 'nl',
+      })
+    ).toEqual({ items: [dutch.item.id, old.item.id], urls: [] });
+    expect(await edition(sent.editionId)).toEqual(stored);
+  });
+
+  it('keeps the mailed campaign count while a frozen overview reads the live count', async () => {
+    await signup('edition-reader@example.org');
+    const landing = await invoker.run(useCases.createItem, admin, {
+      document: pageDocument({ title: { nl: 'Bibliotheek', en: 'Library' } }),
+    });
+    await publish(landing.item.id, landing.revision.id);
+    const campaign = await invoker.run(useCases.createCampaign, admin, {
+      kind: 'petition',
+      landingItemId: landing.item.id,
+      startingCount: 3214,
+      goal: { target: 5000 },
+    });
+    const draft = await invoker.run(useCases.createItem, admin, {
+      document: article({
+        profile: 'edition',
+        blocks: [
+          { type: 'overview', version: 1, props: { source: 'campaign' } },
+          { type: 'campaign-card', version: 1, props: { campaignId: campaign.id } },
+        ],
+      }),
+    });
+    const sent = await invoker.run(useCases.sendEdition, admin, {
+      itemId: draft.item.id,
+      locales: ['nl'],
+      site: SITE,
+      expectedRevisionId: draft.revision.id,
+    });
+    const stored = (await edition(sent.editionId))!;
+    expect(
+      JSON.parse(stored.locales[0]!.html).blocks.map((b: { counter: unknown }) => b.counter)
+    ).toEqual([
+      { text: '3.214 van 5.000 handtekeningen', percent: 64 },
+      { text: '3.214 van 5.000 handtekeningen', percent: 64 },
+    ]);
+    await invoker.run(useCases.updateCampaign, admin, {
+      campaignId: campaign.id,
+      baseUpdatedAt: campaign.updatedAt,
+      startingCount: 4000,
+    });
+    const block = (await invoker.run(useCases.getItem, admin, { itemId: draft.item.id })).revision
+      .document.blocks[0]!;
+    if (block.type !== 'overview') throw new Error('overview expected');
+    const current = await invoker.run(useCases.getOverview, admin, {
+      props: block.props,
+      locale: 'nl',
+    });
+    expect(current.entries[0]?.campaign?.counter?.participants).toBe(4000);
+    expect(await edition(sent.editionId)).toEqual(stored);
+  });
+
   it('stores one edition with a row per locale, publishes its event and plans the delivery', async () => {
     await signup('ada@example.org');
     await signup('bob@example.org');

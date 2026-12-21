@@ -114,7 +114,7 @@ import { editionEditorTarget } from '#lib/editor/edition/path.js';
 import {
   editionActions,
   finishEdition,
-  workspaceMail,
+  workspaceMail as workbench,
 } from '#lib/server/mail/edition-workspace.js';
 import { refuse, refusalOf } from '#lib/server/http/refuse.js';
 /** The item with its latest revision, or a 404 for an unknown id or another site's. */
@@ -197,7 +197,9 @@ export const load: PageServerLoad = async ({ parent, locals, params, url, cookie
   const refs = await editorReferences(principal, doc.blocks, read, tenant.defaultLocale);
   rememberListFromReferer(cookies, request.headers.get('referer'), url, params.tenant, item.type);
   return {
-    workspace: workspace ? await workspaceMail(principal, tenant.slug, item.id, work) : null,
+    workspace: workspace
+      ? await workbench(principal, tenant.slug, item.id, work, doc.blocks)
+      : null,
     ...refs.choices,
     contentType: item.type,
     contentProfile: item.profile,
@@ -217,7 +219,6 @@ export const load: PageServerLoad = async ({ parent, locals, params, url, cookie
       image: imageRestOf(b, read, options.media, doc.locales, options.people),
       text: refs.rest(b, blockPrefix(b.id)),
       duplicable: !SINGLE.has(b.type),
-      // The other locales a text block has, to translate the shown one from (AI help).
       translatable:
         b.type === 'rich-text' && shown.length
           ? doc.locales.filter(
@@ -771,7 +772,6 @@ const editorActions = {
     if (editionEditorTarget(event.url.pathname))
       finishEdition(tenant.slug, event.params.itemId, saved.data);
     const open = inserted ? [inserted] : changed;
-    // If unchanged, return to the card in view (edit-screen.js); without JS, to the top.
     const near = text(saved.data, 'nearBlock');
     redirect(
       303,

@@ -234,6 +234,21 @@ export function mailEditionsRepository(trx: Trx, tenantId: string): MailEditions
       }
       return [...editions.values()];
     },
+    async previous(list, locale, excludeItemId) {
+      const row = await trx
+        .selectFrom('mail_editions as e')
+        .innerJoin('content_items as i', 'i.id', 'e.item_id')
+        .select(['e.item_id as itemId', 'e.revision_id as revisionId'])
+        .where('i.profile', '=', 'edition')
+        .where('e.list', '=', list)
+        .where('e.locale', '=', locale)
+        .where('e.item_id', '!=', excludeItemId)
+        .orderBy('e.sent_at', 'desc')
+        .orderBy('e.id', 'desc')
+        .limit(1)
+        .executeTakeFirst();
+      return row ?? null;
+    },
     async advance(id, supporterId) {
       await trx
         .updateTable('mail_editions')

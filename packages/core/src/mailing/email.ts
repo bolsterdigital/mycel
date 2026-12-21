@@ -3,8 +3,7 @@
 // a text part. The core decides what a block becomes in mail; the renderer only decides markup
 // (ADR 004 rule 2), so a second renderer (or a test) sees the same choices.
 //
-// What mail cannot carry becomes one sentence with a link: a form, a campaign card, audio, an
-// overview, a people grid and a file list link to the item's web version (the "read in browser"
+// What mail cannot carry becomes one sentence with a link: a form, audio, a people grid and a file list link to the item's web version (the "read in browser"
 // copy and its archive); a video links to the video itself. A chart keeps its title and the table
 // it is drawn from, in the notation of the table under the chart, with a link to the drawing on
 // the page: mail shows no SVG (Gmail, Outlook). The pieces of a `stories` block are stories,
@@ -16,7 +15,7 @@
 //
 // Rejected: rendering from the web's render model (`apps/web/src/lib/blocks`), which the send use
 // case cannot reach (sending renders inside the core), and copying its full resolver: mail
-// needs one image size and plain links, not forms, counters or srcsets.
+// needs one image size, simple counters and plain links, without forms or srcsets.
 
 import { z } from 'zod';
 import { notFound } from '../errors.js';
@@ -26,6 +25,8 @@ import { exampleId } from '../util/ids.js';
 import { cellText, chartLanguage, checkChart } from '@mycel/chart/check';
 import { allBlocks, type Block, type BlockProps, type BlockType } from '../content/blocks.js';
 import { chartSpec } from '../content/blocks/chart.js';
+import { overviewOf, type Overview } from '../content/published/overview.js';
+import { campaignCardOf, type CampaignStanding } from '../campaigns/card.js';
 import { storiesOf } from '../content/published/stories.js';
 import { statusOf } from '../content/lifecycle.js';
 import type { ContentDocument } from '../content/model.js';
@@ -125,6 +126,17 @@ export type EmailBlock =
    * from the tenant's own library, is decorative beside that title.
    */
   | { type: 'story'; title: string; text: string | null; image: EmailImage | null; href: string }
+  | {
+      type: 'site-content';
+      layout: 'cards' | 'list';
+      title: string;
+      text: string | null;
+      image: EmailImage | null;
+      href: string;
+      date: string | null;
+      location: string | null;
+      counter: { text: string; percent: number | null } | null;
+    }
   /** What mail cannot show: one sentence linking to where it can be seen. */
   | { type: 'link'; text: string; href: string };
 
@@ -194,10 +206,8 @@ export interface RenderedEmail {
 export const EMAIL_FALLBACK_TYPES: readonly BlockType[] = [
   'form',
   'signup-form',
-  'campaign-card',
   'audio',
   'video',
-  'overview',
   'people-grid',
   'file-download',
   'social-conversation',
@@ -267,6 +277,8 @@ export async function emailDocument(
     site: EmailSite;
     /** Where the footer's unsubscribe link points; without it the mail has none. */
     unsubscribe?: string;
+    /** The send has already read these cards to record their ids in the sent revision. */
+    overviews?: ReadonlyMap<string, Overview> | undefined;
   }
 ): Promise<EmailDocument> {
   const { item, doc, locale, site } = input;
@@ -365,6 +377,49 @@ export async function emailDocument(
       ? { unsubscribe: { label: copy('mail.email.unsubscribe'), href: input.unsubscribe } }
       : {}),
   };
+
+  function cardImage(id: string | null) {
+    return id ? image({ mediaId: id, decorative: true, alt: null }) : null;
+  }
+
+  function eventDate(event: { startsAt: string; endsAt: string | null }) {
+    // Event dates are site wall-clock values already, so format without shifting the clock.
+    const format = (value: string) =>
+      new Intl.DateTimeFormat(locale, {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+        timeZone: 'UTC',
+      }).format(new Date(`${value}Z`));
+    return [format(event.startsAt), event.endsAt ? format(event.endsAt) : null]
+      .filter(Boolean)
+      .join(' – ');
+  }
+
+  function mailCounter(campaign: Pick<CampaignStanding, 'kind' | 'counter'>) {
+    const counter = campaign.counter;
+    if (!counter) return null;
+    const value = counter.raised?.amount ?? counter.participants;
+    const format = (n: number) =>
+      counter.raised
+        ? new Intl.NumberFormat(locale, {
+            style: 'currency',
+            currency: counter.raised.currency,
+          }).format(n / 100)
+        : new Intl.NumberFormat(locale).format(n);
+    const unit = copy(`mail.email.counter.${campaign.kind}`);
+    return {
+      text:
+        counter.target === null
+          ? copy('mail.email.counter.count', { count: format(value), unit })
+          : copy('mail.email.counter.goal', {
+              count: format(value),
+              target: format(counter.target),
+              unit,
+            }),
+      percent:
+        counter.target === null ? null : Math.min(100, Math.round((100 * value) / counter.target)),
+    };
+  }
 
   async function emailBlocks(b: Block): Promise<EmailBlock[]> {
     switch (b.type) {
@@ -508,8 +563,28 @@ export async function emailDocument(
       case 'form':
       case 'signup-form':
         return web('mail.email.web.form');
-      case 'campaign-card':
-        return web('mail.email.web.campaign');
+      case 'campaign-card': {
+        const card = await campaignCardOf(
+          ctx,
+          await ctx.campaigns.get(b.props.campaignId),
+          b.props.campaignId,
+          locale
+        );
+        if (!card.available) return [];
+        return [
+          {
+            type: 'site-content',
+            layout: 'cards',
+            title: card.landing.title,
+            text: card.landing.summary,
+            image: await cardImage(card.landing.imageId),
+            href: abs(contentPath(card.landing, locale, site.defaultLocale)),
+            date: null,
+            location: null,
+            counter: mailCounter(card),
+          },
+        ];
+      }
       case 'audio':
         return web('mail.email.web.audio', { title: l(b.props.title) ?? '' });
       case 'chart': {
@@ -552,7 +627,26 @@ export async function emailDocument(
         }
         return list;
       }
-      case 'overview':
+      case 'overview': {
+        const { entries } =
+          input.overviews?.get(b.id) ?? (await overviewOf(ctx, b.props, locale, 1));
+        const layout = b.props.layout === 'list' ? 'list' : 'cards';
+        const cards: EmailBlock[] = [];
+        for (const entry of entries) {
+          cards.push({
+            type: 'site-content',
+            layout,
+            title: entry.title,
+            text: entry.summary,
+            image: layout === 'cards' ? await cardImage(entry.imageId) : null,
+            href: abs(contentPath(entry, locale, site.defaultLocale)),
+            date: entry.event ? eventDate(entry.event) : null,
+            location: entry.event?.location ?? null,
+            counter: entry.campaign ? mailCounter(entry.campaign) : null,
+          });
+        }
+        return cards;
+      }
       case 'people-grid':
       case 'video':
       case 'file-download':
@@ -615,9 +709,7 @@ export const EMAIL_WEB_ONLY_BLOCKS: readonly BlockType[] = [
   'social-conversation',
   'form',
   'signup-form',
-  'campaign-card',
   'audio',
-  'overview',
   'people-grid',
   'video',
   'file-download',
