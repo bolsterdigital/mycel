@@ -14,7 +14,7 @@ export async function exerciseNewsletterArchive(page: Page) {
   const nl = `nieuws-${list}`;
   const en = `news-${list}`;
   await login(page, '/admin/probe/nieuwsbrief/lijsten', ADMIN, { 'accept-language': 'nl' });
-  await page.getByText('Nieuwe lijst', { exact: true }).click();
+  await page.locator('.new-list summary').click();
   await page.locator('#new-list-name').fill(list);
   await page.locator('#new-list-scope').fill(list);
   await page.locator('#new-list-archive-nl').fill(nl);

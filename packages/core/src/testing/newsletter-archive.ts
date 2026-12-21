@@ -50,6 +50,7 @@ export async function observeNewsletterArchive(
       revisionId: draft.revision.id,
       locale,
     });
+  await changeArchiveDraftTitle(invoker, admin, draft);
   const secondForm = await invoker.run(useCases.createForm, admin, {
     kind: 'signup',
     list: 'other-news',
@@ -148,6 +149,7 @@ export async function observeNewsletterArchive(
     ),
     listed: overview.entries.map((entry) => contentPath(entry, 'nl', 'nl')).sort(),
     feed: feed.entries.map((entry) => contentPath(entry, 'nl', 'nl')).sort(),
+    feedTitle: feed.name,
     siteFeed: siteFeed.entries.map((entry) => entry.slug),
     sitemap: listing.items
       .filter((item) => item.type === 'article')
@@ -193,6 +195,21 @@ async function sendArchiveEdition(
   });
 }
 
+async function changeArchiveDraftTitle(
+  invoker: Invoker,
+  admin: Principal,
+  draft: Awaited<ReturnType<typeof useCases.getItem.handler>>
+) {
+  await invoker.run(useCases.updateItem, admin, {
+    itemId: draft.item.id,
+    baseRevisionId: draft.revision.id,
+    document: {
+      ...draft.revision.document,
+      title: { nl: 'Unpublished title', en: 'Unpublished title' },
+    },
+  });
+}
+
 export const expectedNewsletterArchive = {
   archive: { nl: 'nieuwsbrief', en: 'newsletter' },
   second: { nl: 'nieuwsbrief-2', en: 'newsletter-2' },
@@ -208,6 +225,7 @@ export const expectedNewsletterArchive = {
   signup: true,
   listed: ['/nieuwsbrief/first', '/nieuwsbrief/second'],
   feed: ['/nieuwsbrief/first', '/nieuwsbrief/second'],
+  feedTitle: 'Nieuwsbrief',
   siteFeed: [],
   sitemap: [
     '/en/newsletter-2/other',

@@ -20,7 +20,12 @@
 // revision when nothing is published (a frontend must never promote a draft on its own), and
 // keeping `content.page.get` as an alias (two names for one contract drift apart).
 
-import { activeArchivePage, itemArchiveSlugs, publishedArchivePage } from '../mailing/archive.js';
+import {
+  activeArchivePage,
+  itemArchiveSlugs,
+  listSignupForm,
+  publishedArchivePage,
+} from '../mailing/archive.js';
 import { siteUrl } from '../tenants/url.js';
 import { ArticleView, articleView } from './header/article-profile.js';
 import type { TransactionContext } from '../ports.js';
@@ -351,9 +356,7 @@ export const getPublished = defineUseCase({
         ? await editionNavigation(ctx, item, list, chosen, state.firstPublishedAt!, addresses)
         : undefined;
     // The signup uses the current form for this scope, just as a reader of the archive does.
-    const signup =
-      edition &&
-      (await ctx.forms.list()).find((form) => form.kind === 'signup' && form.list === list);
+    const signup = edition && list ? await listSignupForm(ctx, list) : null;
     if (
       signup &&
       !gate &&

@@ -17,7 +17,7 @@ import '../content/ports.js';
 import type { TransactionContext } from '../ports.js';
 import { validFeed } from './feed/rules.js';
 import { entitled, requireEntitled } from '../entitlements/guards.js';
-import { ArchiveAddresses, ensureArchivePage } from '../mailing/archive.js';
+import { ArchiveAddresses, ensureArchiveAddresses, ensureArchivePage } from '../mailing/archive.js';
 
 export const listForms = defineUseCase({
   name: 'form.list',
@@ -185,6 +185,7 @@ export const createForm = defineUseCase({
         (await ctx.forms.list()).some((f) => f.kind === 'signup' && f.list === list)
       )
         throw new UseCaseError('conflict', 'newsletter list already exists');
+      await ensureArchiveAddresses(ctx, list, [], archiveAddresses);
     }
     await ctx.forms.insert(form);
     if (

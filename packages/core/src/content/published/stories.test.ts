@@ -81,6 +81,17 @@ describe('newsletter editions and their pieces (ADR 042)', () => {
     );
   });
 
+  it('refuses an archive address that would shadow a specialised public route', async () => {
+    await expect(
+      invoker.run(useCases.createForm, admin, {
+        kind: 'signup',
+        list: 'news',
+        archiveAddresses: { nl: 'people' },
+      })
+    ).rejects.toMatchObject({ code: 'invalid_input' });
+    expect((await invoker.run(useCases.listForms, admin, {})).forms).toEqual([]);
+  });
+
   it('fixes the profile to articles and publishes an edition only with a list and a subject', async () => {
     await expect(create('event-article', { profile: 'event' })).rejects.toMatchObject({
       code: 'invalid_input',

@@ -198,6 +198,9 @@ export async function overviewOf(
           locale,
           ids: pinIds,
           ...(opening ? { type: 'article' as const } : {}),
+          ...(props.source === 'edition'
+            ? { profile: 'edition' as const, listId: props.listId }
+            : {}),
           order: 'newest',
           restricted: !vacancies,
           ...vacancies,
@@ -206,22 +209,6 @@ export async function overviewOf(
         pinIds.length
       )
     : [];
-  if (props.resolved && props.source === 'edition' && pinIds.length) {
-    pinRows.push(
-      ...(await ctx.content.publishedCards(
-        {
-          locale,
-          ids: pinIds,
-          order: 'newest',
-          profile: 'edition',
-          listId: props.listId,
-          restricted: true,
-        },
-        0,
-        pinIds.length
-      ))
-    );
-  }
   const pins = pinIds.flatMap((id) => pinRows.filter((r) => r.itemId === id).slice(0, 1));
   if (fixed) {
     if (page !== 1) return { entries: [], older: false };

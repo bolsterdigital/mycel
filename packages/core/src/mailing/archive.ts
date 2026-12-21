@@ -23,6 +23,11 @@ import './ports.js';
 
 export const ArchiveAddresses = z.record(Locale, Slug);
 
+// A list root serves both a page and nested edition paths; the latter cannot shadow the site's
+// specialised people, giving or unsubscribe routes even if the single page slug was free.
+const otherRoots = new Set(['index', 'people', 'donation', 'my-giving', 'unsubscribe']);
+const reservedArchive = (slug: string) => isReservedPageSlug(slug) || otherRoots.has(slug);
+
 export const getArchive = defineUseCase({
   name: 'mailing.archive.get',
   kind: 'query',
@@ -55,7 +60,7 @@ export async function ensureArchiveAddresses(
   if (new Set(Object.values(requested)).size !== Object.keys(requested).length)
     throw new UseCaseError('conflict', 'archive addresses must be unique');
   for (const [locale, slug] of Object.entries(requested)) {
-    if (!site.locales.includes(locale) || slug === 'index' || isReservedPageSlug(slug))
+    if (!site.locales.includes(locale) || reservedArchive(slug))
       throw new UseCaseError('invalid_input', 'invalid archive address');
     const existing = rows.find((row) => row.locale === locale);
     if (existing ? existing.slug !== slug : await slugHeld(ctx, 'page', slug))
@@ -105,6 +110,13 @@ export async function ensureArchivePage(
   await assertReferences(ctx, doc);
   const { item } = await insertDraft(ctx, slug, doc, () => slugTaken('page', slug));
   await ctx.mailArchives.setPage(form.list, item.id);
+}
+
+export async function listSignupForm(ctx: TransactionContext, list: string) {
+  for (const form of await ctx.forms.list())
+    if (form.kind === 'signup' && form.list === list && !(await ctx.campaigns.byForm(form.id)))
+      return form;
+  return null;
 }
 
 /** An archive page can be renamed, unpublished or removed like any other page. */

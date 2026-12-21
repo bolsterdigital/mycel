@@ -269,7 +269,7 @@ export async function loadPublicItem(
             ...(item.articleView ? { view: item.articleView, authors: item.authors ?? [] } : {}),
             meta: renderMeta(
               {
-                publishedAt: item.publishedAt,
+                publishedAt: item.edition?.date ?? item.publishedAt,
                 authors: (item.authors ?? []).map((a) => a.name),
                 section: item.section?.name ?? null,
               },

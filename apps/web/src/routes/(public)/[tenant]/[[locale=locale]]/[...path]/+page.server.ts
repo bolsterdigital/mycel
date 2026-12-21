@@ -191,6 +191,10 @@ export const load: PageServerLoad = async ({
     blocks
   );
   if (sources) locals.pageSources = sources;
+  const intro = withMoment(view.intro, url.search);
+  const editionDate = view.item.edition ? intro.meta?.date : null;
+  if (editionDate && intro.meta)
+    intro.meta = intro.meta.byline || intro.meta.section ? { ...intro.meta, date: null } : null;
   return {
     view: 'item' as const,
     recovery,
@@ -206,6 +210,7 @@ export const load: PageServerLoad = async ({
     edition: view.item.edition
       ? {
           date: view.item.edition.date,
+          dateLabel: editionDate?.label ?? view.item.edition.date,
           archive: view.item.edition.archive
             ? sitePath(
                 site,
@@ -253,7 +258,7 @@ export const load: PageServerLoad = async ({
         }
       : null,
     gate: view.gate,
-    intro: withMoment(view.intro, url.search),
+    intro,
     corrections: view.corrections,
     dropCap: view.dropCap,
     readingProgress: view.item.type === 'article',

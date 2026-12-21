@@ -107,7 +107,10 @@ export const getFeed = defineUseCase({
         locale
       );
       if (!page) throw notFound('archive');
-      name = page.title[locale] ?? null;
+      const state = page.publication.find((publication) => publication.locale === locale)!;
+      const revision = await ctx.content.revision(page.id, state.publishedRevisionId!);
+      if (!revision) throw notFound('archive');
+      name = revision.document.title[locale] ?? null;
     }
     const site = (await ctx.siteSettings.images()).value;
     const rows = await ctx.content.publishedCards(

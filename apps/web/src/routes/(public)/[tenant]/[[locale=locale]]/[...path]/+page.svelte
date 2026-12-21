@@ -176,11 +176,7 @@
       <Intro intro={data.intro} model={data.model} />
       {#if data.edition}
         <div class="block width-normal edition-date">
-          <time datetime={data.edition.date}
-            >{new Intl.DateTimeFormat(data.locale, { dateStyle: 'long' }).format(
-              new Date(data.edition.date)
-            )}</time
-          >
+          <time datetime={data.edition.date}>{data.edition.dateLabel}</time>
           {#if data.edition.archive}<a href={data.edition.archive}
               >{ui(data.locale)('public.edition.all')}</a
             >{/if}
