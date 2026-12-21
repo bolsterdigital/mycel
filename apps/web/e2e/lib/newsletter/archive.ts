@@ -92,6 +92,8 @@ export async function exerciseNewsletterArchive(page: Page) {
     await expect(page.getByRole('link', { name: all })).toBeVisible();
     await setTextSize(page, '200%');
     await layoutGate(page, 'web edition');
+    const signup = page.locator('main form button[type=submit]').last();
+    expect(await signup.evaluate((button) => getComputedStyle(button).hyphens)).toBe('none');
     await expectNoAxeViolations(page);
     const neighbour = page.getByRole('link', { name: new RegExp(next) });
     await expect(neighbour).toBeVisible();
