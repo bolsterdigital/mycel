@@ -78,6 +78,11 @@ export async function exerciseNewsletterArchive(page: Page) {
     ['', nl, 'Alle edities', 'Volgende editie'],
     ['/en', en, 'All editions', 'Next edition'],
   ] as const) {
+    const oldMarkdown = await page.request.get(`/probe${prefix}/articles/${list}-first?format=md`, {
+      maxRedirects: 0,
+    });
+    expect(oldMarkdown.status()).toBe(301);
+    expect(oldMarkdown.headers().location).toContain(`/${archive}/${list}-first?format=md`);
     await page.goto(`/probe${prefix}/articles/${list}-first`);
     await expect(page).toHaveURL(new RegExp(`/probe${prefix}/${archive}/${list}-first$`));
     await expect(page.locator('head link[rel="canonical"]')).toHaveAttribute(
