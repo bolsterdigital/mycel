@@ -94,7 +94,13 @@ export async function exerciseNewsletterShell(page: Page) {
       )
     );
   });
-  await page.reload();
+  const overviewUrl = page.url();
+  await page.goto('/admin/probe/nieuwsbrief/lijsten');
+  await expect(page.getByRole('link', { name: `Aanmeldformulier: ${list}` })).toBeVisible();
+  await setTextSize(page, '200%');
+  await layoutGate(page, 'newsletter list links');
+  await expectNoAxeViolations(page);
+  await page.goto(overviewUrl);
   const subjectField = page.getByLabel('Onderwerp van de e-mail');
   const previewField = page.getByLabel('Voorbeeldregel');
   if (isA11y()) {
