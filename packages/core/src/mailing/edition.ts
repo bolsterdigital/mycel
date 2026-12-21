@@ -36,6 +36,8 @@ import { defineUseCase } from '../registry.js';
 import { exampleId } from '../util/ids.js';
 import { iso } from '../util/date.js';
 import { statusOf } from '../content/lifecycle.js';
+import { can } from '../principal.js';
+import { assertPublishable, publishItem, unpublishItem } from '../content/service.js';
 import type { ItemRecord } from '../content/ports.js';
 import { emailDocument, EmailSite, UNSUBSCRIBE_PLACEHOLDER, withUnsubscribeUrl } from './email.js';
 import type { MailEditionLocale } from './ports.js';
@@ -62,6 +64,7 @@ export interface EditionTestProps {
   itemId: string;
   locale: string;
   operatorId: string;
+  revisionId?: string;
   site: EmailSite;
 }
 
@@ -79,18 +82,28 @@ export async function editionLocale(
   ctx: TransactionContext,
   item: ItemRecord,
   locale: string,
-  site: EmailSite
+  site: EmailSite,
+  testRevisionId?: string
 ): Promise<MailEditionLocale & { list: string }> {
   const state = item.publication.find((s) => s.locale === locale);
-  if (!state || statusOf(state) !== 'published' || !state.publishedRevisionId)
-    throw refuse('mailing.edition.not-published', `${locale} is not published`, { locale });
-  const revision = await ctx.content.revision(item.id, state.publishedRevisionId);
+  let revisionId: string;
+  if (item.profile === 'edition') {
+    // An edition is composed and tested as a draft. Ordinary articles retain their
+    // published-revision send contract.
+    revisionId = testRevisionId ?? item.latestRevisionId;
+  } else {
+    if (!state || statusOf(state) !== 'published' || !state.publishedRevisionId)
+      throw refuse('mailing.edition.not-published', `${locale} is not published`, { locale });
+    revisionId = state.publishedRevisionId;
+  }
+  const revision = await ctx.content.revision(item.id, revisionId);
   if (!revision) throw notFound('revision');
   const doc = revision.document;
-  if (doc.type !== 'article' || !doc.delivery.email)
+  if (doc.type !== 'article' || !doc.delivery.email?.listId)
     throw refuse('mailing.edition.no-delivery', 'the published article names no list to mail');
   if (doc.access.level !== 'public')
     throw refuse('mailing.edition.restricted', 'restricted content is not sent by e-mail');
+  if (item.profile === 'edition') await assertPublishable(ctx, doc, locale);
   const email = await emailDocument(ctx, {
     item,
     doc,
@@ -133,7 +146,7 @@ export const getEdition = defineUseCase({
   name: 'mailing.edition.get',
   kind: 'query',
   description:
-    'Read the newsletter a send would make of one published locale of an article, without sending: subject, HTML, text part, the list and how many confirmed subscribers it has now. Refuses a locale that is not published, an article without e-mail delivery and restricted content. With `editionId`, read that sent edition of the article instead, as it went out, with the number it went to.',
+    'Read the newsletter a send would make of one published locale of an article, or the latest edition draft, without sending: subject, HTML, text part, the list and how many confirmed subscribers it has now. Refuses a locale that is not published, an article without e-mail delivery and restricted content. With `editionId`, read that sent edition of the article instead, as it went out, with the number it went to.',
   requires: 'content:read',
   input: OneLocale.extend({ editionId: z.string().guid().optional() }).strict(),
   output: z.object({
@@ -218,7 +231,7 @@ export const testEdition = defineUseCase({
   name: 'mailing.edition.test',
   kind: 'command',
   description:
-    "Send the newsletter of one published locale of an article to the operator's own address, as a test: the same mail a send would make, marked as a test in the subject, to nobody else and without making an edition.",
+    "Send the newsletter of one published locale of an article (or latest edition draft) to the operator's own address, as a test: the same mail a send would make, marked as a test in the subject, to nobody else and without making an edition.",
   requires: 'mailing:send',
   effect: 'send',
   // A test goes to the address of whoever asks; a key and an agent have none.
@@ -239,6 +252,7 @@ export const testEdition = defineUseCase({
       itemId,
       locale,
       operatorId: principal.actor.operatorId,
+      ...(item.profile === 'edition' ? { revisionId: item.latestRevisionId } : {}),
       site,
     };
     await ctx.events.publish({
@@ -257,7 +271,7 @@ export const sendEdition = defineUseCase({
   name: 'mailing.edition.send',
   kind: 'command',
   description:
-    "Send an article as a newsletter to every confirmed subscriber of its list: stores the edition (per locale the published revision and the mail made from it, unchangeable afterwards) and plans its delivery. A subscriber gets the locale they signed up in when it is among `locales`, else the site's default locale, else the first. Refuses a locale that is not published, restricted content and a send past the monthly mail limit. Sending again makes a new edition.",
+    "Send an article as a newsletter to every confirmed subscriber of its list: stores the edition (per locale the published revision and the mail made from it, unchangeable afterwards) and plans its delivery. A subscriber gets the locale they signed up in when it is among `locales`, else the site's default locale, else the first. Refuses a locale that is not published, restricted content and a send past the monthly mail limit. Ordinary articles may send again; an edition profile needs the current expectedRevisionId and content:publish, sends once and publishes only when delivery.web is true.",
   requires: 'mailing:send',
   effect: 'send',
   consumes: 'mail.monthly_max',
@@ -270,6 +284,7 @@ export const sendEdition = defineUseCase({
         .max(20)
         .refine((l) => new Set(l).size === l.length, 'mailing.edition.locales.duplicate'),
       site: EmailSite,
+      expectedRevisionId: z.string().guid().optional(),
     })
     .strict(),
   output: z.object({
@@ -280,7 +295,7 @@ export const sendEdition = defineUseCase({
     sentAt: z.string().datetime(),
   }),
   examples: [{ input: { itemId: exampleId(0x1), locales: ['nl'], site: EXAMPLE_SITE } }],
-  async handler(ctx, { itemId, locales, site }) {
+  async handler(ctx, { itemId, locales, site, expectedRevisionId }) {
     const { principal } = ctx;
     requireEntitled(principal, 'mailing.enabled');
     const used = await ctx.usage.mailsThisMonth();
@@ -290,6 +305,16 @@ export const sendEdition = defineUseCase({
     // reading the pointer and storing the edition.
     const item = await ctx.content.lock(itemId);
     if (!item) throw notFound('content item');
+    if (item.profile === 'edition') {
+      // Sending an edition can publish it. Enforce the separate publication capability
+      // inside the registry path, including API and MCP callers (ADR 018 rule 5).
+      if (!can(principal, 'content:publish'))
+        throw new UseCaseError('forbidden', 'missing capability content:publish');
+      if ((await ctx.mailEditions.forItem(itemId)).length)
+        throw refuse('mailing.edition.already-sent', 'duplicate the edition to send again');
+      if (expectedRevisionId !== item.latestRevisionId)
+        throw refuse('mailing.edition.changed', 'the edition changed after confirmation');
+    }
     const made = [];
     for (const locale of locales) made.push(await editionLocale(ctx, item, locale, site));
     const list = made[0]!.list;
@@ -297,6 +322,21 @@ export const sendEdition = defineUseCase({
       throw refuse('mailing.edition.lists-differ', 'the published locales name different lists');
     const recipients = await ctx.supporters.countMembers(list);
     withinLimit(ctx, 'mail.monthly_max', used, recipients);
+
+    if (item.profile === 'edition') {
+      if (!recipients) throw refuse('mailing.edition.no-recipients', 'the list has no recipients');
+      const revision = await ctx.content.revision(itemId, item.latestRevisionId);
+      if (!revision || revision.document.type !== 'article') throw notFound('revision');
+      // The item lock spans publication and the stored mail. A refusal rolls both back.
+      if (revision.document.delivery.web) {
+        for (const locale of locales)
+          await publishItem.handler(ctx, { itemId, revisionId: revision.id, locale });
+      } else {
+        for (const state of item.publication)
+          if (state.publishedRevisionId || state.scheduleId)
+            await unpublishItem.handler(ctx, { itemId, locale: state.locale });
+      }
+    }
 
     const id = ctx.ids.next();
     const now = await storeEdition(ctx, {

@@ -274,7 +274,7 @@ function deliveryFrom(
   const filled = { ...subject };
   const named = shown ? title[shown] : undefined;
   if (shown && !filled[shown] && named) filled[shown] = named.slice(0, 200);
-  return { ...delivery, email: { listId, subject: filled } };
+  return { ...delivery, email: { ...doc.delivery.email, listId, subject: filled } };
 }
 
 /**

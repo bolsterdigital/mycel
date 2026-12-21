@@ -39,6 +39,17 @@ describe('render-email', () => {
     }
   });
 
+  it('renders the inbox preview and omits the web link for mail-only editions', () => {
+    const mail = renderEmail({
+      ...fixture.header.en,
+      preheader: 'Preview & <text>',
+      mailOnly: true,
+    });
+    expect(mail.html).toContain('mso-hide:all;">Preview &amp; &lt;text&gt;</div>');
+    expect(mail.html).not.toContain(fixture.header.en.copy.viewInBrowser);
+    expect(mail.text).not.toContain(fixture.header.en.copy.viewInBrowser);
+  });
+
   it('puts the unsubscribe link in the footer of a mail that goes to a list, and only there', () => {
     const href = 'https://unsubscribe.invalid/recipient';
     const { html, text } = renderEmail({

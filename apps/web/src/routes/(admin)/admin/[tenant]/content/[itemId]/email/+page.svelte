@@ -24,7 +24,16 @@
   <h1>
     {fill(t(data.edition ? 'admin.email.edition.title' : 'admin.email.preview.title'), { title })}
   </h1>
-  <p><a href={base}>{t('admin.email.preview.back')}</a></p>
+  <p>
+    <a
+      href={data.profile === 'edition'
+        ? `/admin/${data.tenant.slug}/nieuwsbrief/edities/${data.item.id}`
+        : base}
+      >{t(
+        data.profile === 'edition' ? 'admin.newsletter.overview.back' : 'admin.email.preview.back'
+      )}</a
+    >
+  </p>
   {#if data.edition}
     <p>{plural(t, 'admin.email.sent', data.edition.recipients, { at: data.edition.at })}</p>
     <p class="ui-hint">{t('admin.email.edition.hint')}</p>

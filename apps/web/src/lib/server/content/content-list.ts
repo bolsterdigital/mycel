@@ -353,6 +353,7 @@ export function recalledListPath(
   itemId: string,
   profile: ContentProfile | null = null
 ): string {
+  if (profile === 'edition') return `/admin/${tenant}/nieuwsbrief/edities/${itemId}`;
   const kept = cookies.get(cookieOf(type));
   const params = new URLSearchParams(kept ?? '');
   if (profile) params.set('profile', profile);

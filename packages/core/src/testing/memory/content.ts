@@ -302,6 +302,12 @@ function memoryPublished(
   };
 }
 
+function matchesEditionState(s: TenantStore, itemId: string, sent: boolean | undefined): boolean {
+  return (
+    sent === undefined || [...s.mailEditions.values()].some((e) => e.itemId === itemId) === sent
+  );
+}
+
 export function memoryContent(s: TenantStore): ContentRepository {
   const insertRevision = (r: Revision) => {
     s.revisions.set(r.id, structuredClone(r));
@@ -323,7 +329,10 @@ export function memoryContent(s: TenantStore): ContentRepository {
       const matching = kept().filter((i) => {
         const latest = s.revisions.get(i.latestRevisionId);
         return (
-          matchesItemFilter(i, filter) && latest && matchesItemDocument(latest.document, filter)
+          matchesItemFilter(i, filter) &&
+          latest &&
+          matchesItemDocument(latest.document, filter) &&
+          matchesEditionState(s, i.id, filter.editionSent)
         );
       });
       // Found by id alone: the item a page continues after may no longer match the filter. In

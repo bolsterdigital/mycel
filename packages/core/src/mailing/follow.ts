@@ -213,7 +213,7 @@ async function announceable(
   item: ItemRecord,
   sectionId: string
 ): Promise<Announceable[]> {
-  if (item.type !== 'article') return [];
+  if (item.type !== 'article' || item.profile === 'edition') return [];
   const out: Announceable[] = [];
   for (const state of item.publication) {
     if (statusOf(state) !== 'published' || !state.publishedRevisionId) continue;

@@ -349,7 +349,10 @@ export const actions: Actions = {
       }
     );
     if ('status' in result) return result;
-    redirect(303, `/admin/${event.params.tenant}/content/${result.item.id}`);
+    redirect(
+      303,
+      `/admin/${event.params.tenant}/${result.item.profile === 'edition' ? 'nieuwsbrief/edities' : 'content'}/${result.item.id}`
+    );
   },
   // The title says it is a copy in each locale's own words; a title at its limit is cut, so the
   // copy still has one instead of a refusal the operator cannot act on from the list.
@@ -371,7 +374,10 @@ export const actions: Actions = {
       }
     );
     if ('status' in result) return result;
-    redirect(303, `/admin/${event.params.tenant}/content/${result.item.id}`);
+    redirect(
+      303,
+      `/admin/${event.params.tenant}/${result.item.profile === 'edition' ? 'nieuwsbrief/edities' : 'content'}/${result.item.id}`
+    );
   },
   // A person's way of reading this list: back to the same view on its first page, now following
   // the choice. Asks only that the operator may be here; it changes nothing but their own browser.

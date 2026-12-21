@@ -39,6 +39,9 @@ export const NEWSLETTER_OUTCOMES = {
   restricted: 'admin.email.refused.restricted',
   'no-delivery': 'admin.email.refused.noDelivery',
   'no-subject': 'admin.email.refused.noSubject',
+  'already-sent': 'admin.newsletter.overview.alreadySent',
+  changed: 'admin.newsletter.overview.changed',
+  'no-recipients': 'admin.newsletter.overview.noRecipients',
   'lists-differ': 'admin.email.refused.listsDiffer',
   limit: 'admin.email.refused.limit',
   forbidden: 'admin.error.forbidden',
@@ -159,7 +162,7 @@ export async function newsletterPanel(
       refusalOf(e);
       return null;
     });
-  if (!item || item.type !== 'article') return null;
+  if (!item || item.type !== 'article' || item.profile === 'edition') return null;
   const base = `/admin/${tenant.slug}/content/${item.id}/email`;
   const { editions } = await invoker.run(useCases.listEditions, principal, { itemId });
   const send = await sendState(principal, tenant, item);

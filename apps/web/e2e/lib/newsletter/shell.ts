@@ -4,9 +4,22 @@
 // details and one form post, so the no-JS project walks the same path at 320 CSS px. A member
 // without `supporters:read` sees Editions only and is refused Lists. Layout and axe of the three
 // screens are the generic gate's (routes.ts); the menu's place is the data test (nav.test.ts).
-import { capabilitiesFor, systemPrincipal, UseCaseError, useCases } from '@mycel/core';
-import { expect, type Page } from '@playwright/test';
+import { randomBytes } from 'node:crypto';
+import {
+  capabilitiesFor,
+  systemPrincipal,
+  UseCaseError,
+  useCases,
+  ingest,
+  SupporterEvent,
+} from '@mycel/core';
+import { expect, test, type Page } from '@playwright/test';
 import { tenantId, withInvoker } from '../invoker';
+import { layoutGate, setTextSize, NARROW } from '../layout';
+import { expectNoAxeViolations } from '../axe';
+import { isA11y } from '../project';
+import { freshContext } from '../content-admin/fresh-context';
+import { mailTo } from '../forms/mail';
 import { ADMIN, login } from '../login';
 
 const AUTHOR = 'newsletter-author@probe.test';
@@ -19,10 +32,13 @@ export async function exerciseNewsletterShell(page: Page) {
   await menu(page).getByRole('link', { name: 'Nieuwsbrief', exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/probe\/nieuwsbrief\/edities$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Edities' })).toBeVisible();
-  // The seeded edition (scripts/e2e/probe-fixtures.mjs) is a row link with its state.
-  await expect(
-    page.getByRole('main').getByRole('link', { name: /Nieuwsbrief december/ })
-  ).toBeVisible();
+  // The seed has an edition; after a prior local run it can be on a later page. The first
+  // available row must have the overview destination, regardless of newest-first pagination.
+  const row = page.locator('.newsletter-editions li').first().getByRole('link');
+  await expect(row).toHaveAttribute('href', /\/admin\/probe\/nieuwsbrief\/edities\/[0-9a-f-]{36}$/);
+  await row.click();
+  await expect(page.getByRole('heading', { name: 'Stand van zaken' })).toBeVisible();
+  await page.goto('/admin/probe/nieuwsbrief/edities');
 
   await page.locator('.admin-menu > summary').click();
   await expect(menu(page).getByRole('link')).toHaveText([
@@ -42,8 +58,176 @@ export async function exerciseNewsletterShell(page: Page) {
   expect(new URL(page.url()).searchParams.get('list')).toBe('newsletter');
 
   await page.goto('/admin/probe/nieuwsbrief/edities');
+  await page.getByLabel('Begin met').selectOption('');
   await page.getByRole('button', { name: 'Nieuwe editie', exact: true }).click();
-  await expect(page).toHaveURL(/\/admin\/probe\/content\/[0-9a-f-]{36}$/);
+  await expect(page).toHaveURL(/\/admin\/probe\/nieuwsbrief\/edities\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole('heading', { name: 'Stand van zaken' })).toBeVisible();
+  const suffix = randomBytes(4).toString('hex');
+  const subject = `Een nieuwe editie voor de wijk ${suffix}`;
+  const intro = `Het nieuws uit de wijk ${suffix}`;
+  const list = `editie-${suffix}`;
+  const subscriber = `${list}@probe.test`;
+  await withInvoker(async (invoker, uow) => {
+    const actor = systemPrincipal(await tenantId(), 'edition-overview');
+    const form = await invoker.run(useCases.createForm, actor, {
+      kind: 'signup',
+      name: { nl: list, en: list },
+    });
+    const { version } = await invoker.run(useCases.getFormForAuthoring, actor, { id: form.id });
+    await invoker.run(useCases.updateForm, actor, {
+      baseVersion: version,
+      value: { ...form, list },
+    });
+    await uow.run(actor, (ctx) =>
+      ingest(
+        ctx,
+        SupporterEvent.parse({
+          schema: 'wings.supporter-event.v1',
+          id: list,
+          type: 'newsletter.subscribed',
+          email: subscriber,
+          occurred_at: new Date().toISOString(),
+          source: 'e2e',
+          source_site: 'urn:e2e',
+          source_ref: list,
+          props: { list, confirmed: true, locale: 'nl' },
+        })
+      )
+    );
+  });
+  const overviewUrl = page.url();
+  await page.goto('/admin/probe/nieuwsbrief/lijsten');
+  await expect(page.getByRole('link', { name: `Formulier: ${list}` })).toBeVisible();
+  await setTextSize(page, '200%');
+  await layoutGate(page, 'newsletter list links');
+  await expectNoAxeViolations(page);
+  await page.goto(overviewUrl);
+  const subjectField = page.getByLabel('Onderwerp van de e-mail');
+  const previewField = page.getByLabel('Voorbeeldregel');
+  if (isA11y()) {
+    await expect(page.locator('.edition-overview')).toHaveAttribute('data-autosave-ready', 'true');
+    // The inline frame is hidden at the narrow viewport. Exercise the saved draft at desktop
+    // width before setting a preheader, so the inbox line and mail body both follow the lead.
+    await page.setViewportSize({ width: 1500, height: 1000 });
+    const frame = page.frameLocator('.edition-preview iframe').locator('body');
+    const lead = page.getByRole('textbox', { name: 'Inleiding', exact: true });
+    await expect(frame).toBeVisible();
+    await expect(frame).not.toContainText(intro);
+    const documentStart = await page.evaluate(() => performance.timeOrigin);
+    const saveLead = page.locator('#intro').getByRole('button', { name: 'Opslaan' });
+    await lead.fill(intro);
+    await lead.press('Tab');
+    await expect(saveLead).toBeFocused();
+    await saveLead.press('Enter');
+    await expect(page.locator('#intro')).toContainText('Opgeslagen');
+    await expect(page.locator('.edition-inbox')).toContainText(intro);
+    await expect(frame).toContainText(intro);
+    expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentStart);
+    await page.screenshot({ path: test.info().outputPath('edition-preview-saved.png') });
+    await page.setViewportSize(NARROW);
+    // The subject saves on blur. Type in the next field while that save is in flight, then
+    // check that the server refresh cannot replace the newer text with the old value.
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const saveRequest = (url: URL) => url.search.includes('/save');
+    let first = true;
+    await page.route(saveRequest, async (route) => {
+      if (first) {
+        first = false;
+        await held;
+      }
+      await route.continue();
+    });
+    try {
+      await subjectField.fill(subject);
+      const posted = page.waitForRequest(
+        (request) => request.method() === 'POST' && saveRequest(new URL(request.url()))
+      );
+      await previewField.focus();
+      await posted;
+      await previewField.fill('De laatste berichten');
+      release();
+      await expect(page.locator('#subject')).toContainText('Opgeslagen');
+      await expect(previewField).toHaveValue('De laatste berichten');
+      await expect(previewField).toBeFocused();
+    } finally {
+      release();
+      await page.unroute(saveRequest);
+    }
+  } else {
+    await subjectField.fill(subject);
+    await previewField.fill('De laatste berichten');
+  }
+  await page.locator('#subject').getByRole('button', { name: 'Opslaan' }).click();
+  await expect(page.locator('#subject')).toContainText('Opgeslagen');
+  await expect(page.locator('.edition-inbox')).toContainText('De laatste berichten');
+  await page.getByLabel('Lijst', { exact: true }).selectOption(list);
+  await page.locator('#recipients').getByRole('button', { name: 'Opslaan' }).click();
+  await expect(page.locator('#recipients')).toContainText('1 bevestigde abonnee');
+  await page.getByRole('combobox', { name: 'Webversie', exact: true }).selectOption('false');
+  await page.locator('#web').getByRole('button', { name: 'Opslaan' }).click();
+  await expect(page.locator('#web')).toContainText('Opgeslagen');
+  await setTextSize(page, '200%');
+  await layoutGate(page, 'edition overview');
+  await expectNoAxeViolations(page);
+  if (isA11y())
+    await page.screenshot({
+      path: test.info().outputPath('edition-overview-320-200.png'),
+      fullPage: true,
+    });
+  await page.getByRole('button', { name: 'Test naar mij sturen' }).click();
+  await mailTo(ADMIN, new RegExp(`^\\[Test\\] ${subject}$`));
+  await page.locator('#send').getByRole('link', { name: 'Versturen…' }).click();
+  await expect(page.getByRole('heading', { name: 'Versturen', exact: true })).toBeVisible();
+  await setTextSize(page, '200%');
+  await layoutGate(page, 'edition send confirmation');
+  await expectNoAxeViolations(page);
+  if (isA11y()) {
+    await page.screenshot({
+      path: test.info().outputPath('edition-send-320-200.png'),
+      fullPage: true,
+    });
+    const context = await freshContext(page.context().browser()!, 'en-GB', NARROW);
+    try {
+      const english = await context.newPage();
+      await login(english, `${new URL(page.url()).pathname}?locale=nl`, ADMIN, {
+        'accept-language': 'en',
+      });
+      await expect(english.getByRole('button', { name: 'Send email only' })).toBeVisible();
+      await setTextSize(english, '200%');
+      await layoutGate(english, 'edition confirmation English');
+      await expectNoAxeViolations(english);
+    } finally {
+      await context.close();
+    }
+  }
+  await page.getByRole('button', { name: 'Verstuur alleen als mail' }).click();
+  await expect(page.getByText('Verstuurd naar 1 abonnee.')).toBeVisible();
+  await mailTo(subscriber, new RegExp(`^${subject}$`));
+  if (isA11y()) {
+    // Editing the introduction after sending must leave the stored mail intact.
+    await page.setViewportSize({ width: 1500, height: 1000 });
+    await expect(page.locator('.edition-overview')).toHaveAttribute('data-autosave-ready', 'true');
+    const iframe = page.locator('.edition-preview iframe');
+    const frame = page.frameLocator('.edition-preview iframe').locator('body');
+    await expect(frame).toContainText(intro);
+    await expect(iframe).toHaveAttribute('src', /[?&]edition=/);
+    const sentSource = await iframe.getAttribute('src');
+    const correction = `Een correctie voor de site ${suffix}`;
+    await page.getByRole('textbox', { name: 'Inleiding', exact: true }).fill(correction);
+    await page.locator('#intro').getByRole('button', { name: 'Opslaan' }).click();
+    await expect(page.locator('#intro')).toContainText('Opgeslagen');
+    await expect(iframe).toHaveAttribute('src', sentSource!);
+    await expect(frame).toContainText(intro);
+    await expect(frame).not.toContainText(correction);
+    await page.setViewportSize(NARROW);
+  }
+  await page.getByRole('button', { name: 'Dupliceren' }).click();
+  await expect(page.getByLabel('Voorbeeldregel')).toHaveValue('De laatste berichten');
+  await expect(page.getByLabel('Lijst', { exact: true })).toHaveValue(list);
+  await expect(page.getByText('Verstuurd naar 1 abonnee.')).toHaveCount(0);
 
   await page.goto('/admin/probe/nieuwsbrief/edities');
   await page.locator('.admin-menu > summary').click();

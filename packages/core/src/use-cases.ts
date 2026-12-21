@@ -132,7 +132,6 @@ import {
   approveTranslation,
   createItem,
   diffRevisions,
-  duplicateItem,
   getItem,
   listItems,
   listRevisions,
@@ -143,6 +142,7 @@ import {
   updateItem,
   updateSlug,
 } from './content/service.js';
+import { duplicateItem } from './content/duplicate/service.js';
 import { listPresence, updatePresence } from './content/presence/service.js';
 import { requestContentReview, withdrawContentReview } from './content/review/review.js';
 import { getEntitlements, getUsage } from './entitlements/service.js';
