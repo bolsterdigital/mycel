@@ -6,7 +6,13 @@ import { FormDefinition, formDefinitionName } from './model.js';
 import { Invoker } from '../invoke.js';
 import { buildRegistry, useCases } from '../use-cases.js';
 import { systemPrincipal, anonymousPrincipal, type Principal } from '../principal.js';
-import { MemoryUnitOfWork, TENANT, conditionalProbeForm, probeFormMail } from '../testing/index.js';
+import {
+  MemoryUnitOfWork,
+  TENANT,
+  conditionalProbeForm,
+  probeFormMail,
+  principal,
+} from '../testing/index.js';
 const id = '01900000-0000-7000-8000-00000000f000';
 const admin = systemPrincipal(TENANT, 'authoring-test');
 describe('form authoring', () => {
@@ -41,6 +47,63 @@ describe('form authoring', () => {
     expect(await label('petition')).toEqual({ en: 'Sign the petition', nl: 'Teken de petitie' });
     expect(await label('rsvp')).toEqual({ en: 'Register', nl: 'Aanmelden' });
     expect(await label('contact')).toEqual({ en: 'Send', nl: 'Versturen' });
+  });
+  it.each([
+    { 'mailing.enabled': false },
+    { blocks: { 'signup-form': false } },
+    { blocks: { overview: false } },
+  ])('skips implicit archives and refuses explicit archives with %j', async (entitlements) => {
+    const editor = principal({
+      actor: { kind: 'operator', operatorId: 'editor' },
+      capabilities: ['content:write', 'content:publish'],
+      entitlements,
+    });
+    const archive = (list: string) => invoker.run(useCases.getArchive, editor, { list });
+    await expect(
+      invoker.run(useCases.createForm, editor, {
+        kind: 'signup',
+        list: 'other-news',
+        archiveAddresses: {},
+      })
+    ).rejects.toMatchObject({ code: 'limit_exceeded' });
+    expect(await archive('other-news')).toEqual({ addresses: {}, pageId: null });
+    const created = await invoker.run(useCases.createForm, editor, { kind: 'signup' });
+    expect(await archive(created.list)).toEqual({ addresses: {}, pageId: null });
+    const { form, version } = await invoker.run(useCases.getFormForAuthoring, editor, {
+      id: created.id,
+    });
+    const updated = await invoker.run(useCases.updateForm, editor, {
+      baseVersion: version,
+      value: { ...form, list: 'other-news' },
+    });
+    expect(updated.list).toBe('other-news');
+    expect(await archive(updated.list)).toEqual({ addresses: {}, pageId: null });
+    expect((await invoker.run(useCases.getFormForAuthoring, editor, { id: form.id })).form).toEqual(
+      updated
+    );
+  });
+  it('creates an archive for an entitled editor on list creation and scope change', async () => {
+    const editor = principal({ capabilities: ['content:write', 'content:publish'] });
+    const created = await invoker.run(useCases.createForm, editor, {
+      kind: 'signup',
+      list: 'first-news',
+      archiveAddresses: { nl: 'eerste-nieuwsbrief', en: 'first-newsletter' },
+    });
+    expect(await invoker.run(useCases.getArchive, editor, { list: created.list })).toEqual({
+      addresses: { nl: 'eerste-nieuwsbrief', en: 'first-newsletter' },
+      pageId: expect.any(String),
+    });
+    const { form, version } = await invoker.run(useCases.getFormForAuthoring, editor, {
+      id: created.id,
+    });
+    const updated = await invoker.run(useCases.updateForm, editor, {
+      baseVersion: version,
+      value: { ...form, list: 'second-news' },
+    });
+    expect(await invoker.run(useCases.getArchive, editor, { list: updated.list })).toEqual({
+      addresses: { nl: 'nieuwsbrief', en: 'newsletter' },
+      pageId: expect.any(String),
+    });
   });
   it('retains ids, conflicts on stale saves and leaves accepted snapshots unchanged', async () => {
     const accepted = await invoker.run(useCases.submitForm, admin, {

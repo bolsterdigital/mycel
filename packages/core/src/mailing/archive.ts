@@ -6,6 +6,8 @@ import { Locale } from '../i18n/locale.js';
 import { defineUseCase } from '../registry.js';
 import type { TransactionContext } from '../ports.js';
 import type { FormDefinition } from '../forms/model.js';
+import type { Principal } from '../principal.js';
+import { entitled, requireEntitled } from '../entitlements/guards.js';
 import { t } from '../i18n/index.js';
 import { UseCaseError } from '../errors.js';
 import {
@@ -22,6 +24,13 @@ import type { MailArchive } from './ports.js';
 import './ports.js';
 
 export const ArchiveAddresses = z.record(Locale, Slug);
+
+const archiveFeatures = ['mailing.enabled', 'blocks.signup-form', 'blocks.overview'] as const;
+
+/** An explicit request for a new newsletter list must report a disabled feature. */
+export function requireArchiveEntitlements(principal: Principal): void {
+  for (const feature of archiveFeatures) requireEntitled(principal, feature);
+}
 
 // A list root serves both a page and nested edition paths; the latter cannot shadow the site's
 // specialised people, giving or unsubscribe routes even if the single page slug was free.
@@ -84,7 +93,12 @@ export async function ensureArchivePage(
   form: FormDefinition,
   requested: Record<string, string> = {}
 ) {
-  if (form.kind !== 'signup') return;
+  // Ordinary form edits are allowed even when the automatic archive cannot be created.
+  if (
+    form.kind !== 'signup' ||
+    !archiveFeatures.every((feature) => entitled(ctx.principal, feature))
+  )
+    return;
   const rows = await ensureArchiveAddresses(ctx, form.list, [], requested);
   if (rows.some((row) => row.pageId)) return;
   const { defaultLocale, locales } = await ctx.mailArchives.site();

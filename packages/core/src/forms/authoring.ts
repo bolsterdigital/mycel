@@ -16,8 +16,12 @@ import '../campaigns/ports.js';
 import '../content/ports.js';
 import type { TransactionContext } from '../ports.js';
 import { validFeed } from './feed/rules.js';
-import { entitled, requireEntitled } from '../entitlements/guards.js';
-import { ArchiveAddresses, ensureArchiveAddresses, ensureArchivePage } from '../mailing/archive.js';
+import {
+  ArchiveAddresses,
+  ensureArchiveAddresses,
+  ensureArchivePage,
+  requireArchiveEntitlements,
+} from '../mailing/archive.js';
 
 export const listForms = defineUseCase({
   name: 'form.list',
@@ -171,9 +175,7 @@ export const createForm = defineUseCase({
       ],
     });
     if (archiveAddresses !== undefined) {
-      requireEntitled(ctx.principal, 'mailing.enabled');
-      requireEntitled(ctx.principal, 'blocks.signup-form');
-      requireEntitled(ctx.principal, 'blocks.overview');
+      requireArchiveEntitlements(ctx.principal);
       if (kind !== 'signup' || !list)
         throw new UseCaseError(
           'invalid_input',
@@ -188,12 +190,7 @@ export const createForm = defineUseCase({
       await ensureArchiveAddresses(ctx, list, [], archiveAddresses);
     }
     await ctx.forms.insert(form);
-    if (
-      entitled(ctx.principal, 'mailing.enabled') &&
-      entitled(ctx.principal, 'blocks.signup-form') &&
-      entitled(ctx.principal, 'blocks.overview')
-    )
-      await ensureArchivePage(ctx, form, archiveAddresses);
+    await ensureArchivePage(ctx, form, archiveAddresses);
     return form;
   },
 });
