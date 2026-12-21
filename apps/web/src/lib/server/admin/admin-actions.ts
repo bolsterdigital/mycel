@@ -151,7 +151,9 @@ export function failureOf(
       : e.code === 'not_found'
         ? (copy.notFound ?? 'admin.error.notFound')
         : e.code === 'forbidden'
-          ? (issue ?? 'admin.error.forbidden')
+          ? e.issues[0]?.message === 'mailing.edition.scheduled-write'
+            ? 'admin.newsletter.schedule.write'
+            : 'admin.error.forbidden'
           : (issue ?? copy.invalid ?? 'admin.error.invalid');
   return { status, body: { action, error } };
 }

@@ -448,6 +448,8 @@ export const admin = {
   'admin.audit.op.mailing.opt_in.confirm': 'Subscription confirmed',
   'admin.audit.op.mailing.opt_out.confirm': 'Unsubscribed',
   'admin.audit.op.mailing.edition.test': 'Newsletter test sent',
+  'admin.audit.op.mailing.edition.schedule': 'Newsletter scheduled',
+  'admin.audit.op.mailing.edition.unschedule': 'Newsletter schedule withdrawn',
   'admin.audit.op.mailing.edition.send': 'Newsletter sent',
   'admin.audit.op.mailing.automation.update': 'Welcome mails changed',
   'admin.audit.op.mailing.automation.test': 'Welcome mails test sent',
