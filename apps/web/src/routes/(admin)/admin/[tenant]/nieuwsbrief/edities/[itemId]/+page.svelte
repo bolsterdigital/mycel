@@ -17,6 +17,11 @@
   const preview = $derived(
     `/admin/${data.tenant.slug}/content/${data.item.id}/email?${new URLSearchParams({ locale: data.work, ...(data.last ? { edition: data.last.id } : {}) })}`
   );
+  // Invalidation after a panel save updates page data, but the browser only navigates the
+  // existing frame when its URL changes. A sent edition already identifies its frozen mail.
+  const frame = $derived(
+    data.last ? data.frame : `${data.frame}&v=${encodeURIComponent(data.revisionId)}`
+  );
   const panels = $derived([
     {
       id: 'recipients',
@@ -404,7 +409,7 @@
       >
       <iframe
         class:phone={data.phone}
-        src={data.frame}
+        src={frame}
         title={t('admin.email.preview')}
         sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
       ></iframe>

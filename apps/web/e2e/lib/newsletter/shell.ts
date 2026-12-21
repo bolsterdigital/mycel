@@ -64,6 +64,7 @@ export async function exerciseNewsletterShell(page: Page) {
   await expect(page.getByRole('heading', { name: 'Stand van zaken' })).toBeVisible();
   const suffix = randomBytes(4).toString('hex');
   const subject = `Een nieuwe editie voor de wijk ${suffix}`;
+  const intro = `Het nieuws uit de wijk ${suffix}`;
   const list = `editie-${suffix}`;
   const subscriber = `${list}@probe.test`;
   await withInvoker(async (invoker, uow) => {
@@ -105,6 +106,25 @@ export async function exerciseNewsletterShell(page: Page) {
   const previewField = page.getByLabel('Voorbeeldregel');
   if (isA11y()) {
     await expect(page.locator('.edition-overview')).toHaveAttribute('data-autosave-ready', 'true');
+    // The inline frame is hidden at the narrow viewport. Exercise the saved draft at desktop
+    // width before setting a preheader, so the inbox line and mail body both follow the lead.
+    await page.setViewportSize({ width: 1500, height: 1000 });
+    const frame = page.frameLocator('.edition-preview iframe').locator('body');
+    const lead = page.getByRole('textbox', { name: 'Inleiding', exact: true });
+    await expect(frame).toBeVisible();
+    await expect(frame).not.toContainText(intro);
+    const documentStart = await page.evaluate(() => performance.timeOrigin);
+    const saveLead = page.locator('#intro').getByRole('button', { name: 'Opslaan' });
+    await lead.fill(intro);
+    await lead.press('Tab');
+    await expect(saveLead).toBeFocused();
+    await saveLead.press('Enter');
+    await expect(page.locator('#intro')).toContainText('Opgeslagen');
+    await expect(page.locator('.edition-inbox')).toContainText(intro);
+    await expect(frame).toContainText(intro);
+    expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentStart);
+    await page.screenshot({ path: test.info().outputPath('edition-preview-saved.png') });
+    await page.setViewportSize(NARROW);
     // The subject saves on blur. Type in the next field while that save is in flight, then
     // check that the server refresh cannot replace the newer text with the old value.
     let release!: () => void;
@@ -131,6 +151,7 @@ export async function exerciseNewsletterShell(page: Page) {
       release();
       await expect(page.locator('#subject')).toContainText('Opgeslagen');
       await expect(previewField).toHaveValue('De laatste berichten');
+      await expect(previewField).toBeFocused();
     } finally {
       release();
       await page.unroute(saveRequest);
@@ -185,6 +206,24 @@ export async function exerciseNewsletterShell(page: Page) {
   await page.getByRole('button', { name: 'Verstuur alleen als mail' }).click();
   await expect(page.getByText('Verstuurd naar 1 abonnee.')).toBeVisible();
   await mailTo(subscriber, new RegExp(`^${subject}$`));
+  if (isA11y()) {
+    // Editing the introduction after sending must leave the stored mail intact.
+    await page.setViewportSize({ width: 1500, height: 1000 });
+    await expect(page.locator('.edition-overview')).toHaveAttribute('data-autosave-ready', 'true');
+    const iframe = page.locator('.edition-preview iframe');
+    const frame = page.frameLocator('.edition-preview iframe').locator('body');
+    await expect(frame).toContainText(intro);
+    await expect(iframe).toHaveAttribute('src', /[?&]edition=/);
+    const sentSource = await iframe.getAttribute('src');
+    const correction = `Een correctie voor de site ${suffix}`;
+    await page.getByRole('textbox', { name: 'Inleiding', exact: true }).fill(correction);
+    await page.locator('#intro').getByRole('button', { name: 'Opslaan' }).click();
+    await expect(page.locator('#intro')).toContainText('Opgeslagen');
+    await expect(iframe).toHaveAttribute('src', sentSource!);
+    await expect(frame).toContainText(intro);
+    await expect(frame).not.toContainText(correction);
+    await page.setViewportSize(NARROW);
+  }
   await page.getByRole('button', { name: 'Dupliceren' }).click();
   await expect(page.getByLabel('Voorbeeldregel')).toHaveValue('De laatste berichten');
   await expect(page.getByLabel('Lijst', { exact: true })).toHaveValue(list);
