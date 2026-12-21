@@ -79,3 +79,28 @@ export async function seedEdition(invoker: Invoker, uow: UnitOfWork, admin: Prin
     note: 'Approved',
   });
 }
+
+/** A pending send is installation-local, but RLS still has a row to isolate. */
+export async function seedEditionSchedule(invoker: Invoker, uow: UnitOfWork, admin: Principal) {
+  const scheduled = await invoker.run(useCases.createItem, admin, {
+    document: {
+      type: 'article',
+      profile: 'edition',
+      defaultLocale: 'nl',
+      locales: ['nl'],
+      title: { nl: 'Planned' },
+      blocks: [],
+    },
+  });
+  await uow.run(admin, (ctx) =>
+    ctx.mailEditions.setSchedule({
+      id: ctx.ids.next(),
+      itemId: scheduled.item.id,
+      at: new Date(),
+      locales: ['nl'],
+      site: { name: 'Probe', url: 'https://probe.example.org', defaultLocale: 'nl' },
+      actor: admin.actor,
+      failure: null,
+    })
+  );
+}
