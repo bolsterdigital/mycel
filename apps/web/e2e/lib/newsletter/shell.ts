@@ -32,10 +32,13 @@ export async function exerciseNewsletterShell(page: Page) {
   await menu(page).getByRole('link', { name: 'Nieuwsbrief', exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/probe\/nieuwsbrief\/edities$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Edities' })).toBeVisible();
-  // The seeded edition (scripts/e2e/probe-fixtures.mjs) is a row link with its state.
-  await expect(
-    page.getByRole('main').getByRole('link', { name: /Nieuwsbrief december/ })
-  ).toBeVisible();
+  // The seed has an edition; after a prior local run it can be on a later page. The first
+  // available row must have the overview destination, regardless of newest-first pagination.
+  const row = page.locator('.newsletter-editions li').first().getByRole('link');
+  await expect(row).toHaveAttribute('href', /\/admin\/probe\/nieuwsbrief\/edities\/[0-9a-f-]{36}$/);
+  await row.click();
+  await expect(page.getByRole('heading', { name: 'Stand van zaken' })).toBeVisible();
+  await page.goto('/admin/probe/nieuwsbrief/edities');
 
   await page.locator('.admin-menu > summary').click();
   await expect(menu(page).getByRole('link')).toHaveText([
