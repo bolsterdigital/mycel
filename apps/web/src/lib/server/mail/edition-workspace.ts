@@ -7,7 +7,13 @@ import { readEdition } from './edition-overview.js';
 import { requireTenantPrincipal } from '../admin/admin.js';
 import { loaded, text } from '../admin/admin-actions.js';
 import { runtime } from '../runtime.js';
-import { useCases, type Principal } from '@mycel/core';
+import {
+  useCases,
+  type Principal,
+  type Block,
+  type OverviewEntry,
+  type CampaignStanding,
+} from '@mycel/core';
 import { emailFramePath } from './email-preview.js';
 
 export function editionActions<
@@ -44,11 +50,20 @@ export function editionActions<
   ) as T;
 }
 
+export interface SiteContent {
+  entries: (Pick<OverviewEntry, 'id' | 'title'> & {
+    campaign?: Pick<CampaignStanding, 'kind' | 'counter'> | null;
+  })[];
+  automatic: boolean;
+  previous?: string[];
+}
+
 export async function workspaceMail(
   principal: Principal,
   tenant: string,
   itemId: string,
-  work: string
+  work: string,
+  blocks: readonly Block[]
 ) {
   const { editions } = await loaded(
     runtime().invoker.run(useCases.listEditions, principal, { itemId })
@@ -56,7 +71,59 @@ export async function workspaceMail(
   const last = editions[0];
   const locale =
     last?.locales.find((l) => l.locale === work)?.locale ?? last?.locales[0]?.locale ?? work;
-  return { frame: emailFramePath(tenant, itemId, locale, last?.id ?? null), sent: !!last };
+  const previous = last
+    ? null
+    : await loaded(
+        runtime().invoker.run(useCases.previousEditionPieces, principal, { itemId, locale: work })
+      );
+  const content: Record<string, SiteContent> = {};
+  const repeated: string[] = [];
+  for (const block of blocks) {
+    if (
+      block.type === 'stories' &&
+      previous &&
+      block.props.stories.some((story) =>
+        story.itemId
+          ? previous.items.includes(story.itemId)
+          : !!story.url && previous.urls.includes(story.url)
+      )
+    )
+      repeated.push(block.id);
+    if (block.type === 'overview') {
+      const { entries } = await loaded(
+        runtime().invoker.run(useCases.getOverview, principal, {
+          props: block.props,
+          locale: work,
+        })
+      );
+      content[block.id] = {
+        entries,
+        previous: previous
+          ? entries.filter((e) => previous.items.includes(e.id)).map((e) => e.id)
+          : [],
+        automatic: block.props.source !== 'selection' && !block.props.resolved && !last,
+      };
+    } else if (block.type === 'campaign-card') {
+      const card = await loaded(
+        runtime().invoker.run(useCases.getCampaignCard, principal, {
+          campaignId: block.props.campaignId,
+          locale: work,
+        })
+      );
+      content[block.id] = {
+        entries: card.available
+          ? [{ id: card.landing.id, title: card.landing.title, campaign: card }]
+          : [],
+        automatic: false,
+      };
+    }
+  }
+  return {
+    frame: emailFramePath(tenant, itemId, locale, last?.id ?? null),
+    sent: !!last,
+    content,
+    repeated,
+  };
 }
 
 export function finishEdition(tenant: string, id: string, data: FormData) {

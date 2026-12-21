@@ -36,6 +36,11 @@ export function editionPicker(types: readonly BlockType[], t: (key: UiKey) => st
             value: 'overview:events',
             label: t('admin.newsletter.workspace.upcomingEvents'),
           })),
+          ...options(['overview']).map((option) => ({
+            ...option,
+            value: 'overview:campaigns',
+            label: t('admin.newsletter.workspace.campaigns'),
+          })),
           ...options(['campaign-card']).map((option) => ({
             ...option,
             label: t('admin.newsletter.workspace.campaign'),

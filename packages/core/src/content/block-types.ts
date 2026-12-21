@@ -6,9 +6,10 @@
 // (#8c) and the editor (#11) import; they are not copied.
 //
 // The #8a types keep their version 1 schemas so stored revisions parse; no type has child blocks.
-// Larger entries have a file of their own. Rejected: localised fields derived from the Zod schema
+// Rejected: localised fields derived from the Zod schema
 // (unions and effects make that guesswork) and one hand-kept list of types per consumer.
 
+import { Uuid } from '../util/ids.js';
 import { chartDefinition } from './blocks/chart.js';
 import { ctaExamples } from './blocks/cta-examples.js';
 import { CTA_VARIANTS, CTA_WIDTHS, CtaV3Props } from './blocks/cta-schema.js';
@@ -27,7 +28,6 @@ import { EXAMPLE_IDS } from './blocks/example-ids.js';
 import type { BlockField } from './blocks/block-field.js';
 export { EXAMPLE_IDS } from './blocks/example-ids.js';
 export type { BlockField } from './blocks/block-field.js';
-
 /** A localised map inside a block's props, with its path from `props`. */
 export interface LocalField {
   path: (string | number)[];
@@ -281,7 +281,7 @@ export const BLOCK_DEFINITIONS = {
   // supported legacy type next to `form`, with its own entitlement.
   'signup-form': define({
     version: 1,
-    props: z.object({ formId: z.string().guid() }).strict(),
+    props: z.object({ formId: Uuid }).strict(),
     fields: [{ key: 'formId', kind: 'reference', to: 'form' }],
     variants: {},
     localized: () => [],
@@ -1034,7 +1034,7 @@ export const BLOCK_DEFINITIONS = {
     version: 1,
     props: z
       .object({
-        formId: z.string().guid(),
+        formId: Uuid,
         variant: z.enum(FORM_VARIANTS).default('default'),
         width: Width.default('content'),
       })

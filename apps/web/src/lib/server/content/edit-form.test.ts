@@ -101,6 +101,7 @@ function inputsOf(
       case 'chart-table':
         return locales.map((l) => [`${n}.${l}`, 'x']);
       // Offered once the table is saved: an empty form has no choice of them yet.
+      case 'computed':
       case 'chart-colours':
       case 'chart-pick':
         return [];

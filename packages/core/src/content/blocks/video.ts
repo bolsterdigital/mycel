@@ -1,4 +1,5 @@
 // Blocks hold a local record id, so revisions and translations can reuse the same recording.
+import { Uuid } from '../../util/ids.js';
 import { z } from 'zod';
 import { localized } from '../../i18n/locale.js';
 import type { BlockDefinition } from '../block-types.js';
@@ -6,7 +7,7 @@ import { EXAMPLE_IDS } from './example-ids.js';
 
 const props = z
   .object({
-    videoId: z.string().guid(),
+    videoId: Uuid,
     caption: localized(z.string().max(2000)).optional(),
   })
   .strict();

@@ -334,7 +334,6 @@
     value={v(name)}
   />
 {/snippet}
-
 {#snippet area(name: string, label: string, max: number)}
   <Field id={name} {label} locale={data.locale}>
     {#snippet control(attributes)}
@@ -371,9 +370,7 @@
     {native}
   />
 {/snippet}
-
 {#snippet nativeProse()}{@render articlePreview(true)}{/snippet}
-
 {#snippet blockCard(b: (typeof data.blocks)[number], i: number)}
   {@const prefix = `b.${b.id}.`}
   {@const refused = issues.some((x) => x.name.startsWith(prefix))}
@@ -415,6 +412,10 @@
         restricted={data.restricted}
         heroId={data.heroConversion?.heroId}
         media={data.media}
+        siteContent={workspace?.content[b.id]}
+        canWrite={data.canWrite}
+        saveAction={action('save')}
+        repeated={workspace?.repeated.includes(b.id)}
       />{/snippet}
     {#snippet actions()}
       {#if data.canWrite}
@@ -499,7 +500,6 @@
     {/if}
   </BlockCard>
 {/snippet}
-
 {#snippet inserter(b: (typeof data.blocks)[number], i: number)}
   <details class="ui-block-insert" id="insert-{b.id}">
     <summary><Icon name="plus" />{t('admin.block.insert.fold')}</summary>

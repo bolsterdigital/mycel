@@ -69,6 +69,7 @@
     upload: boolean;
     items?: readonly Option[];
     references?: {
+      workspace?: unknown;
       forms?: readonly Option[] | null;
       /** The site's own campaigns that are not archived (ADR 033 rule 4); null: not offered. */
       campaigns?: readonly Option[] | null;
@@ -221,6 +222,7 @@
     keys.some((k) => invalid.some((name) => name.startsWith(`${prefix}p.${k}`)));
   /** A field with a `when` shows while the block's choice holds one of its values (a chart's type). */
   const shown = (f: BlockField) =>
+    f.kind !== 'computed' &&
     (!opening || ['layout', 'pinned', 'width'].includes(f.key)) &&
     (!f.when || f.when.is.includes(v(`${prefix}p.${f.when.key}`)));
   /** The chart type the form shows, for the table's hint and the choices made from the table. */
@@ -281,7 +283,7 @@
     <Field id={id(name)} label={label(f.key)} {locale} invalid={bad(name)}>
       {#snippet control(attributes)}
         <select {name} {...attributes} onchange={changeLayout}>
-          {#each f.options as o (o)}
+          {#each f.options.filter((o) => !references?.workspace || o !== 'opening' || layout === 'opening') as o (o)}
             <option value={o} selected={(layout || f.options[0]) === o}>{option(o, f.key)}</option>
           {/each}
         </select>

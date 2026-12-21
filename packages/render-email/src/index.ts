@@ -231,6 +231,24 @@ function renderHtml(email: EmailDocument): string {
           heading('h2', link(b.href, esc(b.title), 'color:inherit;'), 22, '0'),
           b.text ? `<p style="margin:6px 0 0;">${esc(b.text)}</p>` : '',
         ].join('');
+      case 'site-content': {
+        const date = b.date
+          ? `<p style="margin:0 0 8px;padding:8px;background-color:${theme.muted.background};color:${theme.muted.foreground};font-weight:700;">${esc(b.date)}${b.location ? `<br>${esc(b.location)}` : ''}</p>`
+          : '';
+        const counter = b.counter
+          ? `<p style="margin:12px 0 4px;font-weight:700;">${esc(b.counter.text)}</p>${b.counter.percent === null ? '' : `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;background-color:${theme.body.background};"><tr><td style="height:8px;padding:0;background-color:${theme.primary.background};" width="${b.counter.percent}%"></td><td style="height:8px;padding:0;" width="${100 - b.counter.percent}%"></td></tr></table>`}`
+          : '';
+        const body = [
+          b.image
+            ? `<div style="margin:0 0 12px;">${image(b.image, WIDTH - 2 * GUTTER - 40)}</div>`
+            : '',
+          date,
+          heading('h2', link(b.href, esc(b.title), 'color:inherit;'), 20, '0'),
+          b.text ? `<p style="margin:6px 0 0;">${esc(b.text)}</p>` : '',
+          counter,
+        ].join('');
+        return b.layout === 'cards' ? box(theme.surface, body) : body;
+      }
       case 'chart':
         return [
           heading('h2', esc(b.title), 20, '0 0 12px'),
@@ -396,6 +414,17 @@ function renderText(email: EmailDocument): string {
         return `${b.text}: ${b.href}`;
       case 'story':
         return [b.title.toUpperCase(), b.text ?? '', b.href].filter(Boolean).join('\n');
+      case 'site-content':
+        return [
+          b.title.toUpperCase(),
+          b.date ?? '',
+          b.location ?? '',
+          b.text ?? '',
+          b.counter?.text ?? '',
+          b.href,
+        ]
+          .filter(Boolean)
+          .join('\n');
       case 'chart':
         return [
           underline(b.title, '-'),

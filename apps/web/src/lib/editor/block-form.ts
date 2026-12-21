@@ -92,6 +92,8 @@ function fieldValues(
   button = false
 ): void {
   switch (field.kind) {
+    case 'computed':
+      return;
     case 'chart-table':
       for (const l of locales)
         out[join(name, l)] = tableText(value as ChartTableProps | undefined, l);
@@ -352,6 +354,8 @@ function reader(form: Posted, errors: FieldError[], ctx: ChartContext): Read {
     });
   const read: Read = (field, base, name) => {
     switch (field.kind) {
+      case 'computed':
+        return base;
       case 'chart-table':
         return chartTableFrom(form, base, name, ctx, errors);
       case 'chart-colours': {

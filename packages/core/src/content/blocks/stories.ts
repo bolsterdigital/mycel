@@ -8,6 +8,7 @@
 // ceiling. Rejected: a discriminated union per entry, which the generated no-JavaScript form
 // cannot offer as one row (the entry is flat, and the refinement says which fields go together),
 // and copying an internal piece's title into the block, which a correction would not reach.
+import { Uuid } from '../../util/ids.js';
 import { z } from 'zod';
 import { localized } from '../../i18n/locale.js';
 import { httpUrl } from '../../util/http-url.js';
@@ -22,7 +23,7 @@ const STORIES_WIDTHS: typeof WIDTHS = ['content', 'wide', 'full'];
 export const StoryEntry = z
   .object({
     /** A page or article of this tenant; alone, without any field of an external piece. */
-    itemId: z.string().guid().optional(),
+    itemId: Uuid.optional(),
     title: localized(z.string().min(1).max(200)).optional(),
     text: localized(z.string().min(1).max(500)).optional(),
     url: httpUrl('content.stories.url-invalid').optional(),

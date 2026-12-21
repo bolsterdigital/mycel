@@ -125,6 +125,23 @@ export function memoryMailEditions(s: TenantStore): MailEditionsRepository {
               .sort((a, b) => (a.locale < b.locale ? -1 : 1)),
           })
         ),
+    async previous(list, locale, excludeItemId) {
+      const edition = [...s.mailEditions.values()]
+        .filter(
+          (e) =>
+            e.list === list &&
+            e.itemId !== excludeItemId &&
+            s.items.get(e.itemId)?.profile === 'edition' &&
+            e.locales.some((l) => l.locale === locale)
+        )
+        .sort((a, b) => b.sentAt.getTime() - a.sentAt.getTime() || (a.id < b.id ? 1 : -1))[0];
+      return edition
+        ? {
+            itemId: edition.itemId,
+            revisionId: edition.locales.find((l) => l.locale === locale)!.revisionId,
+          }
+        : null;
+    },
     async advance(id, supporterId) {
       const row = s.mailEditions.get(id);
       if (row) row.deliveredThrough = supporterId;

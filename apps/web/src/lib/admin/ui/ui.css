@@ -295,8 +295,8 @@
     min-height: var(--tap);
   }
   .ui-choice input {
-    width: 1.25rem;
-    height: 1.25rem;
+    width: max(1.25rem, 24px);
+    height: max(1.25rem, 24px);
     margin: 0;
     accent-color: var(--color-primary-bg);
   }

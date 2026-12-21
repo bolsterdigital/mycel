@@ -151,6 +151,7 @@ import { confirmSubscription, previewConfirmation } from './mailing/service.js';
 import { getEmail } from './mailing/email.js';
 import { confirmOptOut, previewOptOut } from './mailing/unsubscribe.js';
 import { getEdition, listEditions, sendEdition, testEdition } from './mailing/edition.js';
+import { previousEditionPieces } from './mailing/edition-overviews.js';
 import { getTranscript, saveTranscript, publishTranscript } from './media/transcript-service.js';
 import {
   createVideo,
@@ -395,6 +396,7 @@ export const useCases = {
   getEmail,
   getEdition,
   listEditions,
+  previousEditionPieces,
   testEdition,
   sendEdition,
   listAutomations,

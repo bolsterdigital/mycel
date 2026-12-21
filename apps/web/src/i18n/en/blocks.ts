@@ -200,6 +200,7 @@ export const blocks = {
   'admin.block.field.tags': 'Tags (all)',
   'admin.block.field.tag': 'Tag',
   'admin.block.field.limit': 'Number',
+  'admin.block.field.resolved': 'Resolved selection',
   'admin.block.field.pinned': 'Pinned on top',
   'admin.block.field.itemId': 'Item',
   'admin.block.field.archive': 'Show a link to older items',

@@ -33,6 +33,7 @@ export async function emailExamples(): Promise<{
   header: Record<'nl' | 'en', EmailDocument>;
   imageId: string;
   linkedItemId: string;
+  siteContent: Record<'nl' | 'en', EmailDocument>;
 }> {
   const uow = new MemoryUnitOfWork();
   const invoker = new Invoker(buildRegistry(), uow);
@@ -47,7 +48,12 @@ export async function emailExamples(): Promise<{
   const imageId = upload.id;
   const linked = await invoker.run(useCases.createItem, admin, {
     slug: 'rapport',
-    document: { ...articleBase('Het rapport', 'The report'), blocks: [] },
+    document: {
+      ...articleBase('Het rapport', 'The report'),
+      heroImageId: imageId,
+      heroAlt: { nl: 'Het Malieveld', en: 'The Malieveld' },
+      blocks: [],
+    },
   });
   const linkedItemId = linked.item.id;
   for (const locale of ['nl', 'en'])
@@ -57,6 +63,38 @@ export async function emailExamples(): Promise<{
       locale,
     });
 
+  const publishPage = async (slug: string, document: Record<string, unknown>) => {
+    const made = await invoker.run(useCases.createItem, admin, {
+      slug,
+      document: { ...articleBase(slug, slug), type: 'page', ...document, blocks: [] },
+    });
+    for (const locale of ['nl', 'en'])
+      await invoker.run(useCases.publishItem, admin, {
+        itemId: made.item.id,
+        revisionId: made.revision.id,
+        locale,
+      });
+    return made.item.id;
+  };
+  const landingItemId = await publishPage('bibliotheek', {
+    title: { nl: 'Behoud de bibliotheek', en: 'Save the library' },
+  });
+  const campaign = await invoker.run(useCases.createCampaign, admin, {
+    kind: 'petition',
+    landingItemId,
+    startingCount: 3214,
+    goal: { target: 5000 },
+  });
+  await publishPage('festival', {
+    profile: 'event',
+    title: { nl: 'Buurtfestival', en: 'Neighbourhood festival' },
+    event: {
+      startsAt: '2020-01-01T10:00',
+      endsAt: '2099-01-02T18:00',
+      location: { nl: 'Bibliotheek', en: 'Library' },
+    },
+  });
+
   // The examples' synthetic ids become the real image and item; other references stay unresolved.
   const real = (value: unknown) =>
     JSON.parse(
@@ -64,6 +102,7 @@ export async function emailExamples(): Promise<{
         .replaceAll(EXAMPLE_IDS.image, imageId)
         .replaceAll(EXAMPLE_IDS.portrait, imageId)
         .replaceAll(EXAMPLE_IDS.item, linkedItemId)
+        .replaceAll(EXAMPLE_IDS.campaign, campaign.id)
     ) as unknown;
   const item = { id: exampleItemId, type: 'article' as const, slug: 'buurtbatterij' };
   const mail = (doc: ContentDocument, locale: 'nl' | 'en') =>
@@ -107,7 +146,21 @@ export async function emailExamples(): Promise<{
     blocks: [],
   });
   const header = { nl: await mail(headerDoc, 'nl'), en: await mail(headerDoc, 'en') };
-  return { examples, header, imageId, linkedItemId };
+  const content = ContentDocument.parse({
+    ...articleBase('Nieuws', 'News'),
+    blocks: [
+      { id: 'nl-events', type: 'overview', version: 1, props: { source: 'event', layout: 'list' } },
+      { id: 'nl-campaigns', type: 'overview', version: 1, props: { source: 'campaign' } },
+      {
+        id: 'nl-articles',
+        type: 'overview',
+        version: 1,
+        props: { source: 'selection', pinned: [{ itemId: linkedItemId }] },
+      },
+    ],
+  });
+  const siteContent = { nl: await mail(content, 'nl'), en: await mail(content, 'en') };
+  return { examples, header, imageId, linkedItemId, siteContent };
 }
 
 const exampleItemId = '00000000-0000-4000-8000-0000000e0a11';

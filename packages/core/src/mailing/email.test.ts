@@ -47,6 +47,35 @@ describe('an item as mail', () => {
       }
   });
 
+  it('includes scheduled events, the public campaign counter and a fixed article in both locales', () => {
+    expect(fixture.siteContent.nl.blocks).toMatchObject([
+      {
+        type: 'site-content',
+        layout: 'list',
+        title: 'Buurtfestival',
+        date: expect.stringContaining('2020'),
+        location: 'Bibliotheek',
+      },
+      {
+        type: 'site-content',
+        title: 'Behoud de bibliotheek',
+        counter: { text: '3.214 van 5.000 handtekeningen', percent: 64 },
+      },
+      {
+        type: 'site-content',
+        title: 'Het rapport',
+        image: expect.objectContaining({ src: expect.stringContaining('/media/') }),
+      },
+    ]);
+    expect(fixture.siteContent.en.blocks[1]).toMatchObject({
+      counter: { text: '3,214 of 5,000 signatures' },
+    });
+    expect(of('campaign-card').email.blocks[0]).toMatchObject({
+      title: 'Behoud de bibliotheek',
+      counter: { percent: 64 },
+    });
+  });
+
   it('links a video to the video itself, never to an embed', () => {
     const [video] = of('video-embed').email.blocks;
     expect(video).toMatchObject({ type: 'link', href: expect.stringMatching(/^https:\/\//) });

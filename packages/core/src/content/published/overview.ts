@@ -163,19 +163,22 @@ export async function overviewOf(
   const opening = props.layout === 'opening';
   if (opening && page !== 1) return { entries: [], older: false };
   const limit = Number(props.limit);
-  const pinIds = props.pinned.map((p) => p.itemId);
+  const fixed = props.source === 'selection' || !!props.resolved;
+  const pinIds = props.resolved
+    ? (props.resolved.items[locale] ?? [])
+    : props.pinned.map((p) => p.itemId);
   const site = (await ctx.siteSettings.images()).value;
   const { timeZone, vacancyFacets } = (await ctx.siteSettings.general()).value;
   const entry = (row: PublishedCardRow, pinned: boolean, recordings?: CardRecordings) =>
     cardEntry(row, pinned, locale, site, timeZone, recordings);
 
   const facets =
-    props.source === 'vacancy' && props.filters
+    !fixed && props.source === 'vacancy' && props.filters
       ? (vacancyFacets ?? { sectors: [], regions: [] })
       : undefined;
   const selection = facets && resolveVacancyFilters(facets, requested);
   const vacancies =
-    props.source === 'vacancy'
+    !fixed && props.source === 'vacancy'
       ? {
           profile: 'vacancy' as const,
           vacancies: {
@@ -201,10 +204,39 @@ export async function overviewOf(
         pinIds.length
       )
     : [];
+  if (props.resolved && props.source === 'edition' && pinIds.length) {
+    pinRows.push(
+      ...(await ctx.content.publishedCards(
+        { locale, ids: pinIds, order: 'newest', profile: 'edition', restricted: true },
+        0,
+        pinIds.length
+      ))
+    );
+  }
   const pins = pinIds.flatMap((id) => pinRows.filter((r) => r.itemId === id).slice(0, 1));
-  if (props.source === 'selection') {
-    const recordings = await cardRecordings(ctx, page === 1 ? pins.map((r) => r.document) : []);
-    return { entries: page === 1 ? pins.map((r) => entry(r, true, recordings)) : [], older: false };
+  if (fixed) {
+    if (page !== 1) return { entries: [], older: false };
+    const recordings = await cardRecordings(
+      ctx,
+      pins.map((r) => r.document)
+    );
+    const campaigns = (
+      await Promise.all(
+        pins.map((row) =>
+          row.document.access.level === 'public' ? ctx.campaigns.byLandingItem(row.itemId) : null
+        )
+      )
+    )
+      .filter((c) => c !== null)
+      .filter((c) => !c.archivedAt);
+    const standings = await campaignStandings(ctx, campaigns);
+    return {
+      entries: pins.map((r) => ({
+        ...entry(r, true, recordings),
+        ...(standings.has(r.itemId) ? { campaign: standings.get(r.itemId)! } : {}),
+      })),
+      older: false,
+    };
   }
   if (props.source === 'campaign') return campaignIndex(ctx, props, locale, page, pins, entry);
   const shownPins = Math.min(pins.length, limit);

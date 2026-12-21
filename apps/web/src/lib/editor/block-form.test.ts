@@ -35,6 +35,21 @@ describe('block forms', () => {
     expect(propsFromForm(e.fields, postedValues(values))).toEqual({ props: e.props, errors: [] });
   });
 
+  it('keeps the send-time overview selection without putting it into editable form values', () => {
+    const definition = BLOCK_DEFINITIONS.overview;
+    const resolved = {
+      at: '2026-01-01T10:00:00Z',
+      items: { nl: ['01900000-0000-7000-8000-000000000001'], en: [] },
+    };
+    const base = definition.props.parse({ resolved });
+    const values = formValues(definition.fields, base, LOCALES);
+    expect(Object.keys(values).some((key) => key.startsWith('p.resolved'))).toBe(false);
+    expect(
+      propsFromForm(definition.fields, postedValues({ ...values, 'p.resolved': '{}' }), base).props
+        .resolved
+    ).toEqual(resolved);
+  });
+
   it('omits the continue link when an editor unchecks it', () => {
     const cta = examples.find((e) => e.name === 'cta-continue-reading')!;
     const values = formValues(cta.fields, cta.props, LOCALES);

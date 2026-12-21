@@ -6,6 +6,7 @@
 // types so no value import runs in a circle. Rejected: copying the title or the count into the
 // block (they would drift from the landing page) and following the host's revision pin.
 import { z } from 'zod';
+import { Uuid } from '../../util/ids.js';
 import type { BlockDefinition, WIDTHS } from '../block-types.js';
 import { EXAMPLE_IDS } from './example-ids.js';
 
@@ -14,7 +15,7 @@ const CARD_WIDTHS: typeof WIDTHS = ['content', 'wide', 'full'];
 
 export const CampaignCardProps = z
   .object({
-    campaignId: z.string().guid(),
+    campaignId: Uuid,
     variant: z.enum(CAMPAIGN_CARD_VARIANTS).default('compact'),
     width: z.enum(CARD_WIDTHS).default('content'),
   })
