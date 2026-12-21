@@ -96,7 +96,7 @@ export async function exerciseNewsletterShell(page: Page) {
   });
   const overviewUrl = page.url();
   await page.goto('/admin/probe/nieuwsbrief/lijsten');
-  await expect(page.getByRole('link', { name: `Aanmeldformulier: ${list}` })).toBeVisible();
+  await expect(page.getByRole('link', { name: `Formulier: ${list}` })).toBeVisible();
   await setTextSize(page, '200%');
   await layoutGate(page, 'newsletter list links');
   await expectNoAxeViolations(page);

@@ -538,7 +538,7 @@ export const audience: Partial<Record<UiKey, string>> = {
   'admin.newsletter.lists.welcome.on': 'Welkomstmail: aan',
   'admin.newsletter.lists.welcome.off': 'Welkomstmail: uit',
   'admin.newsletter.lists.welcome.none': 'Geen welkomstmail',
-  'admin.newsletter.lists.form': 'Aanmeldformulier: {name}',
+  'admin.newsletter.lists.form': 'Formulier: {name}',
   'admin.newsletter.subscribers.intro': 'Wie op een lijst staat, bevestigd of nog niet.',
   'admin.newsletter.subscribers.empty': 'Nog niemand op deze lijst',
   'admin.newsletter.subscribers.count.one': '{n} abonnee',
