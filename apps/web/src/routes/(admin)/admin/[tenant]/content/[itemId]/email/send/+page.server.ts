@@ -33,6 +33,8 @@ export const load: PageServerLoad = async ({ parent, locals, params, url }) => {
     runtime().invoker.run(useCases.getItem, principal, { itemId: params.itemId })
   );
   if (item.type !== 'article') refuse(404);
+  if (item.profile === 'edition')
+    redirect(303, `/admin/${tenant.slug}/nieuwsbrief/edities/${item.id}/send`);
   const work = url.searchParams.get('locale') ?? item.defaultLocale;
   const send = await sendState(principal, tenant, item);
   const lists = await signupLists(principal, langOf(locals));

@@ -198,6 +198,7 @@ export function contentRepository(trx: Trx, tenantId: string): ContentRepository
         q,
         locale,
         status,
+        editionSent,
         hasUnpublishedChanges,
         authorId,
         sectionId,
@@ -209,6 +210,10 @@ export function contentRepository(trx: Trx, tenantId: string): ContentRepository
       const matches: RawBuilder<boolean>[] = [];
       if (type) matches.push(sql<boolean>`i.type = ${type}`);
       if (profile) matches.push(sql<boolean>`i.profile = ${profile}`);
+      if (editionSent !== undefined)
+        matches.push(
+          sql<boolean>`exists (select 1 from mail_editions e where e.item_id = i.id and e.tenant_id = i.tenant_id) = ${editionSent}`
+        );
       if (slug) matches.push(sql<boolean>`i.slug = ${slug}`);
       if (q) {
         // `%`, `_` and the backslash stand for themselves.

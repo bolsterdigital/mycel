@@ -50,6 +50,7 @@ export const itemListFields = {
   q: z.string().trim().min(1).max(100).optional(),
   locale: Locale.optional(),
   status: LocaleStatus.optional(),
+  editionSent: z.boolean().optional(),
   hasUnpublishedChanges: z.boolean().optional(),
   authorId: z.string().guid().optional(),
   sectionId: z.string().guid().optional(),
@@ -77,6 +78,8 @@ export interface ItemFilter {
   /** The locale `status`, `hasUnpublishedChanges` and a title order look at; else the item's default. */
   locale?: string | undefined;
   status?: LocaleStatus | undefined;
+  /** Whether there is a stored mail edition for this item. */
+  editionSent?: boolean | undefined;
   /** Live with a newer revision that is not (true), or any other state of the locale (false). */
   hasUnpublishedChanges?: boolean | undefined;
   /** In the latest revision, like the three that follow; only an article has them. */

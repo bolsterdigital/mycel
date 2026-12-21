@@ -68,7 +68,7 @@ describe.skipIf(skip)('newsletter editions in Postgres (ADR 042)', () => {
         return item.id;
       };
       const piece = await item('stuk', { sectionId: section, lead: { nl: 'Zo begint het.' } });
-      await item('editie', {
+      const editionId = await item('editie', {
         profile: 'edition',
         delivery: DELIVERY,
         sectionId: section,
@@ -98,6 +98,36 @@ describe.skipIf(skip)('newsletter editions in Postgres (ADR 042)', () => {
         locale: 'nl',
       });
       expect(edition.blocks.map((b) => b.type)).toEqual(['stories']);
+
+      const filter = (editionSent: boolean) =>
+        invoker.run(useCases.listItems, admin, {
+          type: 'article',
+          profile: 'edition',
+          editionSent,
+        });
+      expect((await filter(false)).items.map((i) => i.id)).toEqual([editionId]);
+      expect((await filter(true)).total).toBe(0);
+      const stored = await invoker.run(useCases.getItem, admin, { itemId: editionId });
+      await uow.run(admin, (ctx) =>
+        ctx.mailEditions.insert({
+          id: ctx.ids.next(),
+          itemId: editionId,
+          list: 'nieuwsbrief',
+          recipients: 1,
+          sentAt: clock.now(),
+          locales: [
+            {
+              locale: 'nl',
+              revisionId: stored.revision.id,
+              subject: 'Editie',
+              html: '<p>Test</p>',
+              text: 'Test',
+            },
+          ],
+        })
+      );
+      expect((await filter(false)).total).toBe(0);
+      expect((await filter(true)).items.map((i) => i.id)).toEqual([editionId]);
 
       // The table holds the rule too: an edition is an article, a page profile is a page's.
       for (const [type, profile] of [

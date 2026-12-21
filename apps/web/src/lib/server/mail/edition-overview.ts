@@ -1,0 +1,99 @@
+// The edition overview works on the revision an editor saw (ADR 026). Each panel changes
+// only its own fields; the registry merges the result with intervening saves. Rejected: a
+// second newsletter document or a partial save that bypasses the content registry.
+import { can, inboxPreview, isUuid, readinessIssues, useCases, type Principal } from '@mycel/core';
+import { loaded } from '../admin/admin-actions.js';
+import { refuse, refusalOf } from '../http/refuse.js';
+import { runtime } from '../runtime.js';
+import { emailSite, refusalOutcome, signupLists, type NewsletterTenant } from './newsletter.js';
+
+export async function readEdition(principal: Principal, itemId: string, revisionId?: string) {
+  if (!isUuid(itemId)) refuse(404);
+  const { item, revision } = await loaded(
+    runtime().invoker.run(useCases.getItem, principal, {
+      itemId,
+      ...(revisionId ? { revisionId } : {}),
+    })
+  );
+  const doc = revision.document;
+  if (doc.type !== 'article' || doc.profile !== 'edition') refuse(404);
+  return { item, revision, doc };
+}
+
+export async function overviewOf(
+  principal: Principal,
+  tenant: NewsletterTenant,
+  itemId: string,
+  work: string,
+  ui: string
+) {
+  const { item, revision, doc } = await readEdition(principal, itemId);
+  const invoker = runtime().invoker;
+  const { editions } = await loaded(invoker.run(useCases.listEditions, principal, { itemId }));
+  const lists = await signupLists(principal, ui);
+  const email = doc.delivery.email;
+  const selected = email?.listId ?? '';
+  const label = lists.find((l) => l.id === selected)?.label ?? selected;
+  const last = editions[0] ?? null;
+  const issues = readinessIssues(doc, work);
+  let recipients: number | null = null;
+  if (selected && can(principal, 'supporters:read'))
+    recipients = (
+      await loaded(
+        invoker.run(useCases.listSupporters, principal, {
+          list: selected,
+          status: 'confirmed',
+          limit: 1,
+        })
+      )
+    ).total;
+  const canSend = can(principal, 'mailing:send') && can(principal, 'content:publish');
+  let refusal = null;
+  if (!last && selected && !issues.length) {
+    try {
+      const mail = await invoker.run(useCases.getEdition, principal, {
+        itemId,
+        locale: work,
+        site: await emailSite(principal, tenant),
+      });
+      recipients = mail.recipients;
+    } catch (error) {
+      refusal = refusalOutcome(refusalOf(error));
+    }
+  }
+  return {
+    item,
+    revisionId: revision.id,
+    work,
+    locales: doc.locales,
+    title: doc.title[work] ?? '',
+    subject: email?.subject[work] ?? '',
+    preheader: email?.preheader?.[work] ?? '',
+    previewLine: inboxPreview(email?.preheader?.[work], doc.lead?.[work]),
+    lead: doc.lead?.[work] ?? '',
+    web: doc.delivery.web,
+    selected,
+    label,
+    lists,
+    recipients,
+    last,
+    issues,
+    refusal,
+    canSend,
+    canTest: can(principal, 'mailing:send') && principal.actor.kind === 'operator',
+    canWrite: can(principal, 'content:write'),
+    ready: !!selected && !issues.length && !refusal && recipients !== null && recipients > 0,
+    sender: runtime().config.MAIL_FROM,
+  };
+}
+
+export function localizedEdit(
+  values: Record<string, string> | undefined,
+  locale: string,
+  value: string
+) {
+  const next = { ...values };
+  if (value) next[locale] = value;
+  else delete next[locale];
+  return next;
+}

@@ -41,6 +41,7 @@ export const load: PageServerLoad = async ({ parent, locals, params, url, cookie
       ? { id: sent.id, at: when(sent.sentAt, zone), recipients: sent.recipients }
       : null,
     contentType: item.type,
+    profile: item.profile,
     item: { id: item.id, title: pickAny(item.title, work, item.defaultLocale) ?? '' },
     work,
     locales,

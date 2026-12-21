@@ -166,8 +166,9 @@ const Delivery = z
     web: z.boolean().default(true),
     email: z
       .object({
-        listId: z.string().regex(/^[a-z0-9][a-z0-9-]{0,62}$/),
-        subject: localized(z.string().min(1).max(200)),
+        listId: z.string().regex(/^(?:[a-z0-9][a-z0-9-]{0,62})?$/),
+        subject: z.record(Locale, z.string().min(1).max(200)),
+        preheader: localized(z.string().min(1).max(150)).optional(),
       })
       .strict()
       .optional(),
@@ -418,12 +419,19 @@ export function localizedFields(
     doc.corrections.forEach((c, i) =>
       fields.push({ path: ['corrections', i, 'text'], value: c.text, required: true })
     );
-    if (doc.delivery.email)
+    if (doc.delivery.email) {
       fields.push({
         path: ['delivery', 'email', 'subject'],
         value: doc.delivery.email.subject,
         required: true,
       });
+      if (doc.delivery.email.preheader)
+        fields.push({
+          path: ['delivery', 'email', 'preheader'],
+          value: doc.delivery.email.preheader,
+          required: false,
+        });
+    }
   }
   return fields;
 }
@@ -438,6 +446,15 @@ function documentIssues(doc: DocumentShape): { path: (string | number)[]; messag
     for (const key of Object.keys(field.value))
       if (!doc.locales.includes(key))
         issues.push({ path: [...field.path, key], message: 'i18n.locale-not-in-document' });
+  if (doc.type === 'article' && doc.profile !== 'edition' && doc.delivery.email) {
+    if (!doc.delivery.email.listId)
+      issues.push({
+        path: ['delivery', 'email', 'listId'],
+        message: 'content.publish.edition-delivery-required',
+      });
+    if (!Object.keys(doc.delivery.email.subject).length)
+      issues.push({ path: ['delivery', 'email', 'subject'], message: 'i18n.localized.empty' });
+  }
   if (doc.heroAlt && !doc.heroImageId)
     issues.push({ path: ['heroAlt'], message: 'content.hero.alt-without-image' });
   if (doc.type === 'page' && doc.vacancy && doc.profile !== 'vacancy')
@@ -525,7 +542,7 @@ export function readinessIssues(
       issues.push({ path: 'lead', message: 'content.publish.teaser-lead-required' });
     // An edition is published to be sent: a list and a subject (ADR 042 rule 1), the subject per
     // locale through `localizedFields` like every required visible field.
-    if (doc.profile === 'edition' && !doc.delivery.email)
+    if (doc.profile === 'edition' && !doc.delivery.email?.listId)
       issues.push({ path: 'delivery.email', message: 'content.publish.edition-delivery-required' });
   }
   for (const path of doc.machineTranslation?.[locale] ?? [])

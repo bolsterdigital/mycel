@@ -31,7 +31,7 @@ import {
   type EditionMailDeps,
 } from './edition-delivery.js';
 import { EDITION_SENT, EDITION_TEST_REQUESTED } from './edition.js';
-import { UNSUBSCRIBE_PLACEHOLDER } from './email.js';
+import { inboxPreview, UNSUBSCRIBE_PLACEHOLDER } from './email.js';
 import { recipientIntentKey } from './send-attempts.js';
 import { ONE_CLICK_VALUE } from './unsubscribe.js';
 
@@ -111,6 +111,100 @@ describe('mailing.edition', () => {
     });
     itemId = item.id;
     await publish(item.id, revision.id);
+  });
+
+  it('uses the localized preview line and shortens the lead at a word boundary', () => {
+    expect(inboxPreview('Override', 'Original')).toBe('Override');
+    const lead = `${'a'.repeat(140)} additional words come after the limit`;
+    expect(inboxPreview(undefined, lead)).toBe('a'.repeat(140));
+  });
+
+  it('sends an edition draft once with both capabilities, publishing only a web edition', async () => {
+    await signup('edition-reader@example.org');
+    const source = await invoker.run(useCases.createItem, admin, {
+      slug: 'issue',
+      document: article({
+        profile: 'edition',
+        delivery: {
+          web: false,
+          email: {
+            listId: LIST,
+            subject: { nl: 'Onderwerp', en: 'Subject' },
+            preheader: { nl: 'Voorbeeldregel' },
+          },
+        },
+      }),
+    });
+    const input = {
+      itemId: source.item.id,
+      locales: ['nl', 'en'],
+      site: SITE,
+      expectedRevisionId: source.revision.id,
+    };
+    const preview = await invoker.run(useCases.getEdition, admin, {
+      itemId: source.item.id,
+      locale: 'nl',
+      site: SITE,
+    });
+    expect(preview.subject).toBe('Onderwerp');
+    await expect(
+      invoker.run(useCases.sendEdition, principal({ capabilities: ['mailing:send'] }), input)
+    ).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(
+      invoker.run(useCases.sendEdition, admin, { ...input, expectedRevisionId: exampleId(0xff) })
+    ).rejects.toMatchObject({ code: 'conflict' });
+    const made = await invoker.run(useCases.sendEdition, admin, input);
+    expect((await edition(made.editionId))?.recipients).toBe(1);
+    expect(
+      (
+        await invoker.run(useCases.getItem, admin, { itemId: source.item.id })
+      ).item.publication.every((p) => p.status === 'draft')
+    ).toBe(true);
+    await expect(invoker.run(useCases.sendEdition, admin, input)).rejects.toMatchObject({
+      code: 'conflict',
+    });
+    const copy = await invoker.run(useCases.duplicateItem, admin, { itemId: source.item.id });
+    expect(copy.revision.document).toMatchObject({
+      profile: 'edition',
+      delivery: {
+        web: false,
+        email: { listId: LIST, subject: { nl: 'Onderwerp' }, preheader: { nl: 'Voorbeeldregel' } },
+      },
+    });
+    expect(copy.item.slug).not.toBe(source.item.slug);
+    expect(
+      (await invoker.run(useCases.listEditions, admin, { itemId: copy.item.id })).editions
+    ).toEqual([]);
+    const web = await invoker.run(useCases.createItem, admin, {
+      document: article({ profile: 'edition' }),
+    });
+    await invoker.run(useCases.sendEdition, admin, {
+      ...input,
+      itemId: web.item.id,
+      expectedRevisionId: web.revision.id,
+    });
+    expect(
+      (await invoker.run(useCases.getItem, admin, { itemId: web.item.id })).item.publication.every(
+        (p) => p.status === 'published'
+      )
+    ).toBe(true);
+    const sent = await invoker.run(useCases.listItems, admin, {
+      type: 'article',
+      profile: 'edition',
+      editionSent: true,
+    });
+    expect(sent.items.map((i) => i.id)).toEqual(
+      expect.arrayContaining([source.item.id, web.item.id])
+    );
+    expect(
+      (
+        await invoker.run(useCases.listItems, admin, {
+          type: 'article',
+          profile: 'edition',
+          editionSent: false,
+        })
+      ).items.map((i) => i.id)
+    ).toEqual([copy.item.id]);
   });
 
   it('stores one edition with a row per locale, publishes its event and plans the delivery', async () => {

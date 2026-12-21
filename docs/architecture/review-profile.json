@@ -101,6 +101,7 @@
         "apps/web/src/lib/server/media.ts",
         "apps/web/src/lib/server/content/preview.ts",
         "apps/web/src/lib/server/mail/email-preview.ts",
+        "apps/web/src/lib/server/mail/edition-overview.ts",
         "apps/web/src/lib/server/mail/follow.ts",
         "apps/web/src/lib/server/mail/newsletter.ts",
         "apps/web/src/lib/server/mail/welcome.ts",

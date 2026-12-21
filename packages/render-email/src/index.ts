@@ -239,7 +239,9 @@ function renderHtml(email: EmailDocument): string {
             ? `<p style="margin:10px 0 0;font-size:14px;line-height:1.4;">${esc(b.note)}</p>`
             : '',
           `<p style="margin:${b.note ? '4px' : '10px'} 0 0;font-size:14px;line-height:1.4;">${esc(b.source)}</p>`,
-          `<p style="margin:12px 0 0;">${link(b.link.href, `${esc(b.link.label)} &rarr;`, 'font-weight:700;')}</p>`,
+          b.link
+            ? `<p style="margin:12px 0 0;">${link(b.link.href, `${esc(b.link.label)} &rarr;`, 'font-weight:700;')}</p>`
+            : '',
         ].join('');
       default:
         return b satisfies never;
@@ -248,8 +250,9 @@ function renderHtml(email: EmailDocument): string {
 
   const hero = email.hero ? row(image(email.hero)) : '';
   const blocks = email.blocks.map((b) => row(blockHtml(b))).join('');
-  const preheader = email.lead
-    ? `<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">${esc(email.lead)}</div>`
+  const preview = email.preheader ?? email.lead;
+  const preheader = preview
+    ? `<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">${esc(preview)}</div>`
     : '';
   const outer = `background-color:${theme.surface.background};color:${theme.surface.foreground};`;
   return [
@@ -260,9 +263,13 @@ function renderHtml(email: EmailDocument): string {
     `<body style="margin:0;padding:0;${outer}">`,
     preheader,
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;${outer}">`,
-    `<tr><td align="center" style="padding:12px 8px;font-family:${SANS};font-size:13px;">`,
-    `<a href="${esc(email.webUrl)}" style="color:${theme.surface.foreground};text-decoration:underline;">${esc(email.copy.viewInBrowser)}</a>`,
-    '</td></tr>',
+    ...(email.mailOnly
+      ? []
+      : [
+          `<tr><td align="center" style="padding:12px 8px;font-family:${SANS};font-size:13px;">`,
+          `<a href="${esc(email.webUrl)}" style="color:${theme.surface.foreground};text-decoration:underline;">${esc(email.copy.viewInBrowser)}</a>`,
+          '</td></tr>',
+        ]),
     '<tr><td align="center" style="padding:0 8px 24px;">',
     `<table role="presentation" width="${WIDTH}" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:${WIDTH}px;background-color:${theme.body.background};color:${theme.body.foreground};font-family:${SANS};font-size:17px;line-height:1.55;">`,
     `<tr><td style="padding:16px ${GUTTER}px;background-color:${theme.primary.background};font-size:18px;font-weight:700;"><a href="${esc(email.site.url)}" style="color:${theme.primary.foreground};text-decoration:none;">${esc(email.site.name)}</a></td></tr>`,
@@ -390,7 +397,13 @@ function renderText(email: EmailDocument): string {
       case 'story':
         return [b.title.toUpperCase(), b.text ?? '', b.href].filter(Boolean).join('\n');
       case 'chart':
-        return [underline(b.title, '-'), table(b.table), b.note ?? '', b.source, action(b.link)]
+        return [
+          underline(b.title, '-'),
+          table(b.table),
+          b.note ?? '',
+          b.source,
+          b.link ? action(b.link) : '',
+        ]
           .filter(Boolean)
           .join('\n\n');
       default:
@@ -400,7 +413,7 @@ function renderText(email: EmailDocument): string {
 
   return `${[
     `${email.site.name}`,
-    `${email.copy.viewInBrowser}: ${email.webUrl}`,
+    ...(!email.mailOnly ? [`${email.copy.viewInBrowser}: ${email.webUrl}`] : []),
     underline(email.title, '='),
     email.lead ?? '',
     email.hero ? image(email.hero) : '',

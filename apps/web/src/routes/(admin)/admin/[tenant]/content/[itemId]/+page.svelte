@@ -139,10 +139,14 @@
   const base = $derived(`/admin/${data.tenant.slug}`);
   const article = $derived(data.item.type === 'article');
   const listed = $derived(article ? 'article' : (data.contentProfile ?? 'page'));
-  /**
-   * From this many blocks a page gets its compact table of contents (#66 PR 6d): about two
-   * screens of closed cards. An article with JavaScript is one running editor, not cards.
-   */
+  const backLabel = $derived(
+    t(
+      data.contentProfile === 'edition'
+        ? 'admin.newsletter.overview.back'
+        : `admin.content.filter.${listed}`
+    )
+  );
+  // About two screens of closed cards get an outline; enhanced articles are one running editor.
   const OUTLINE_FROM = 8;
   const outline = $derived(
     !article && data.blocks.length >= OUTLINE_FROM
@@ -1037,8 +1041,7 @@
 >
   {#snippet bar()}
     {@const state = mainPublication ? stateOf(mainPublication) : null}
-    <!-- Enter in a text field submits with the form's first submit button in document order;
-         without this one that is the bar's locale switch, which saves and then switches. -->
+    <!-- Enter submits this first button rather than the bar's locale switch. -->
     <button
       form="item-edit"
       formaction={action('save')}
@@ -1049,10 +1052,7 @@
     <ItemBar
       compact
       locale={data.locale}
-      back={{
-        href: data.listPath,
-        label: t(`admin.content.filter.${listed}`),
-      }}
+      back={{ href: data.listPath, label: backLabel }}
       title={fill(t('admin.content.edit.title'), { type: typeName })}
       state={mainPublication
         ? compactStateOf(mainPublication)

@@ -1,15 +1,11 @@
-<!-- Editions, the newsletter's start screen (ADR 042 rule 4): one row link per
-     edition with a chevron, its title and what happened to it, newest first. The views are links
-     (Alle / Concepten / Gepubliceerd), so the page works without JavaScript; paging too. A row
-     opens the article editor until the edition overview exists. "New edition" is the
-     one action in the header: a form posting to the content list's create action. -->
+<!-- Each edition is one row link to its overview; views and new editions work without JS. -->
 <script lang="ts">
-  import { Button, OverviewPage, RowAction } from '#lib/admin/ui/index.js';
+  import { Button, OverviewPage, RowAction, Select, Notice } from '#lib/admin/ui/index.js';
   import { formatWhen } from '#lib/admin/format.js';
   import { fill, plural, ui } from '../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
 
-  let { data }: PageProps = $props();
+  let { data, form }: PageProps = $props();
   const t = $derived(ui(data.locale));
   const base = $derived(`/admin/${data.tenant.slug}`);
   const now = new Date();
@@ -21,7 +17,7 @@
       relative: data.dateFormat !== 'absolute',
     }).text;
   const views = $derived(
-    (['all', 'draft', 'published'] as const).map((view) => ({
+    (['all', 'draft', 'sent'] as const).map((view) => ({
       href: view === 'all' ? '?' : `?view=${view}`,
       label: t(`admin.newsletter.editions.view.${view}`),
       current: data.view === view,
@@ -61,17 +57,41 @@
       }}
   paging={data.paging}
 >
-  {#snippet actions()}{#if data.canWrite}<form method="POST" action="{base}/content?/create">
-        <input type="hidden" name="type" value="article" /><input
-          type="hidden"
-          name="profile"
-          value="edition"
-        /><Button>{t('admin.newsletter.editions.new')}</Button>
+  {#snippet actions()}{#if data.canWrite}<form method="POST" action="?/create" class="new-edition">
+        {#if data.previous}<Select
+            id="edition-source"
+            name="source"
+            label={t('admin.newsletter.overview.source')}
+            locale={data.locale}
+            options={[
+              {
+                value: data.previous.id,
+                label: fill(t('admin.newsletter.overview.previous'), {
+                  title: data.previous.title,
+                }),
+              },
+              { value: '', label: t('admin.newsletter.overview.empty') },
+            ]}
+            value={data.previous.id}
+          />{/if}
+        {#if data.lists.length > 1}<Select
+            id="new-edition-list"
+            name="list"
+            label={t('admin.email.field.list')}
+            locale={data.locale}
+            value=""
+            options={[
+              { value: '', label: t('admin.newsletter.overview.chooseList') },
+              ...data.lists.map((l) => ({ value: l.id, label: l.label })),
+            ]}
+          />{/if}
+        <Button>{t('admin.newsletter.editions.new')}</Button>
       </form>{/if}{/snippet}
+  {#if form?.error}<Notice tone="error"><p>{t(form.error)}</p></Notice>{/if}
   <ul class="newsletter-editions">
     {#each data.editions as edition (edition.id)}
       <li>
-        <RowAction href="{base}/content/{edition.id}" title={edition.title}
+        <RowAction href="{base}/nieuwsbrief/edities/{edition.id}" title={edition.title}
           >{facts(edition)}</RowAction
         >
       </li>
@@ -80,6 +100,11 @@
 </OverviewPage>
 
 <style>
+  .new-edition {
+    display: grid;
+    gap: 0.5rem;
+    min-inline-size: 0;
+  }
   .newsletter-editions {
     list-style: none;
     margin: 0;

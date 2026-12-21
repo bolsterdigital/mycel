@@ -118,7 +118,7 @@ export type EmailBlock =
       note: string | null;
       source: string;
       /** The chart's block on the web page. */
-      link: EmailAction;
+      link: EmailAction | null;
     }
   /**
    * A piece of a newsletter (ADR 042 rule 2): its title links to it, here or elsewhere; the image,
@@ -135,12 +135,15 @@ export interface EmailDocument {
   subject: string;
   title: string;
   lead: string | null;
+  preheader?: string | null;
   hero: EmailImage | null;
   blocks: EmailBlock[];
   /** Item id to absolute URL, or null when that item is not public here: the text stays text. */
   links: Record<string, string | null>;
   /** This locale of the item on the site, the "read in browser" link. */
   webUrl: string;
+  /** Mail-only editions have no read-in-browser link. */
+  mailOnly?: boolean;
   site: { name: string; url: string };
   theme: {
     body: EmailTone;
@@ -239,6 +242,18 @@ export function emailCredit(credit: MediaCredit | undefined | null, locale: stri
 
 type Localized<T> = Partial<Record<string, T>> | undefined;
 
+/** The inbox preview uses the lead when no override is set (ADR 043 rule 4). */
+export function inboxPreview(
+  override: string | undefined,
+  lead: string | undefined | null
+): string {
+  if (override) return override;
+  const text = (lead ?? '').replace(/\s+/g, ' ').trim();
+  if (text.length <= 150) return text;
+  const end = text.lastIndexOf(' ', 150);
+  return text.slice(0, end > 0 ? end : 150).trimEnd();
+}
+
 /**
  * One locale of `doc` as mail. `doc` is the revision to show: the latest for a preview, the
  * published one for a send. Values missing in the locale are left out, as a preview does.
@@ -258,6 +273,7 @@ export async function emailDocument(
   const l = <T>(m: Localized<T>): T | undefined => m?.[locale];
   const abs = (href: string) => (href.startsWith('/') ? `${site.url}${href}` : href);
   const webUrl = abs(contentPath(item, locale, site.defaultLocale));
+  const mailOnly = doc.type === 'article' && doc.profile === 'edition' && !doc.delivery.web;
   const copy = (key: MessageKey, params?: Record<string, string>) => t(locale, key, params);
 
   const blocks = allBlocks(doc.blocks);
@@ -298,11 +314,8 @@ export async function emailDocument(
       const href = a.target.kind === 'item' ? links[a.target.itemId] : abs(a.target.url);
       return label && href ? [{ label, href }] : [];
     });
-  const web = (key: MessageKey, params?: Record<string, string>): EmailBlock => ({
-    type: 'link',
-    text: copy(key, params),
-    href: webUrl,
-  });
+  const web = (key: MessageKey, params?: Record<string, string>): EmailBlock[] =>
+    mailOnly ? [] : [{ type: 'link', text: copy(key, params), href: webUrl }];
 
   const out: EmailBlock[] = [];
   for (const b of doc.blocks) out.push(...(await emailBlocks(b)));
@@ -322,6 +335,11 @@ export async function emailDocument(
     subject: ('delivery' in doc ? l(doc.delivery.email?.subject) : undefined) ?? l(doc.title) ?? '',
     title: l(doc.title) ?? '',
     lead: l(doc.lead) ?? null,
+    preheader: inboxPreview(
+      doc.type === 'article' ? l(doc.delivery.email?.preheader) : undefined,
+      l(doc.lead)
+    ),
+    ...(mailOnly ? { mailOnly: true } : {}),
     hero: heroImage,
     blocks: out,
     links,
@@ -470,7 +488,7 @@ export async function emailDocument(
       }
       case 'social-conversation':
         return b.props.blueskyPost?.[locale] || b.props.mastodonPost?.[locale]
-          ? [web('mail.email.web.more')]
+          ? web('mail.email.web.more')
           : [];
       case 'video-embed': {
         const title = l(b.props.title) ?? '';
@@ -489,11 +507,11 @@ export async function emailDocument(
       }
       case 'form':
       case 'signup-form':
-        return [web('mail.email.web.form')];
+        return web('mail.email.web.form');
       case 'campaign-card':
-        return [web('mail.email.web.campaign')];
+        return web('mail.email.web.campaign');
       case 'audio':
-        return [web('mail.email.web.audio', { title: l(b.props.title) ?? '' })];
+        return web('mail.email.web.audio', { title: l(b.props.title) ?? '' });
       case 'chart': {
         // As on the site: the chart the core checks, and nothing when it does not pass (a
         // revision a newer build wrote). A locale without its own title is left out, as above.
@@ -513,7 +531,9 @@ export async function emailDocument(
             },
             note: spec.note ?? null,
             source: spec.source,
-            link: { label: copy('mail.email.chart.view'), href: `${webUrl}#${blockAnchor(b.id)}` },
+            link: mailOnly
+              ? null
+              : { label: copy('mail.email.chart.view'), href: `${webUrl}#${blockAnchor(b.id)}` },
           },
         ];
       }
@@ -536,7 +556,7 @@ export async function emailDocument(
       case 'people-grid':
       case 'video':
       case 'file-download':
-        return [web('mail.email.web.more')];
+        return web('mail.email.web.more');
       default:
         return b satisfies never;
     }

@@ -244,7 +244,7 @@ export function editionTestMailSource(deps: EditionMailDeps): MailSource {
       const item = await ctx.content.get(p.itemId);
       if (!member || !item) return null;
       try {
-        const mail = await editionLocale(ctx, item, p.locale, p.site);
+        const mail = await editionLocale(ctx, item, p.locale, p.site, p.revisionId);
         return {
           from: { email: deps.from.email, name: p.site.name },
           to: { email: member.email },
