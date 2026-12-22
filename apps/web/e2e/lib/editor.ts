@@ -77,6 +77,19 @@ export async function block(page: Page, n: number): Promise<Locator> {
   return details;
 }
 
+/** Sends text through the writer's real paste handler, as a browser clipboard event. */
+export const pasteText = (writer: Locator, text: string, type = 'text/plain') =>
+  writer.evaluate(
+    (element, { source, type }) => {
+      const clipboardData = new DataTransfer();
+      clipboardData.setData(type, source);
+      element.dispatchEvent(
+        new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData })
+      );
+    },
+    { source: text, type }
+  );
+
 /** Opens "More actions" of block `n` (MY-110 A) and returns its card. */
 export async function more(page: Page, n: number): Promise<Locator> {
   const menu = card(page, n).locator('details.ui-block-card-more');
