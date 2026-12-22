@@ -2,7 +2,7 @@
 // loads. The surrounding content scenario still proves the native checkbox POST. Rejected: a
 // second browser spec, which would duplicate that fixture and exceed the spec budget.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { forwarded } from '../login';
+import { freshContext } from '../content-admin/fresh-context';
 import { isA11y } from '../project';
 import { NARROW, layoutGate, setTextSize } from '../layout';
 
@@ -93,27 +93,32 @@ export async function exerciseAuthorChoices(
 }
 
 // Keep the just-saved choice visible and usable in the other interface language as well.
-export async function checkAuthorChoicesInEnglish(page: Page, itemId: string, name: string) {
-  await page.context().setExtraHTTPHeaders({ ...forwarded(), 'accept-language': 'en' });
-  await page.goto(`/admin/probe/content/${itemId}`);
-  const authors = page.locator('#authors');
-  const search = authors.getByRole('searchbox', { name: 'Search' });
-  await expect(authors.getByRole('group', { name: 'Authors' })).toBeVisible();
-  await expect(authors.getByLabel(name)).toBeChecked();
-  await expect(authors.getByLabel('Ver Weg')).toBeChecked();
-  if (isA11y()) {
-    await expect(search).toBeVisible();
-    const chosen = authors.locator('[data-choice-chosen]');
-    await expect(chosen).toContainText('Chosen:');
-    await expect(chosen).toContainText(name);
-    await search.fill(name.replace('Müller', 'muller'));
-    await expect(authors.getByRole('status')).toContainText('1 of ');
-    await search.press('Escape');
-  } else {
-    await expect(authors.locator('[data-choice-search]')).toBeHidden();
+export async function checkAuthorChoicesInEnglish(original: Page, itemId: string, name: string) {
+  const context = await freshContext(original.context().browser()!, 'en-GB', NARROW);
+  try {
+    await context.addCookies(await original.context().cookies());
+    const page = await context.newPage();
+    await page.goto(`/admin/probe/content/${itemId}`);
+    const authors = page.locator('#authors');
+    const search = authors.getByRole('searchbox', { name: 'Search' });
+    await expect(authors.getByRole('group', { name: 'Authors' })).toBeVisible();
+    await expect(authors.getByLabel(name)).toBeChecked();
+    await expect(authors.getByLabel('Ver Weg')).toBeChecked();
+    if (isA11y()) {
+      await expect(search).toBeVisible();
+      const chosen = authors.locator('[data-choice-chosen]');
+      await expect(chosen).toContainText('Chosen:');
+      await expect(chosen).toContainText(name);
+      await search.fill(name.replace('Müller', 'muller'));
+      await expect(authors.getByRole('status')).toContainText('1 of ');
+      await search.press('Escape');
+    } else {
+      await expect(authors.locator('[data-choice-search]')).toBeHidden();
+    }
+    await setTextSize(page, '200%');
+    await layoutGate(page, 'English author list', '#authors');
+    await authors.screenshot({ path: test.info().outputPath('authors-en-320-200.png') });
+  } finally {
+    await context.close();
   }
-  await page.setViewportSize(NARROW);
-  await setTextSize(page, '200%');
-  await layoutGate(page, 'English author list', '#authors');
-  await authors.screenshot({ path: test.info().outputPath('authors-en-320-200.png') });
 }
