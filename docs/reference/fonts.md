@@ -11,27 +11,33 @@ Archive checksums (SHA-256): `Inter-4.1.zip` `9883fdd4a49d4fb66bd8177ba6625ef9a6
 
 ## The files
 
-Each variable TTF is subset to Latin and compressed to WOFF2 with fontTools 4.44, all OpenType layout features and both axes kept, except the Inter italic (below):
+Each variable TTF is subset to Latin and compressed to WOFF2 with fontTools 4.44, all OpenType layout features and both axes kept, except in Inter (below):
 
 ```sh
 pyftsubset <font>.ttf --flavor=woff2 --layout-features='*' --output-file=<name>.woff2 \
   --unicodes='U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD'
 ```
 
-The Inter italic is first instanced to `wght` 400–700 with `opsz` fixed at its text size, which halves it (116 KB to 53 KB): italic only appears in running text (`em`, `cite`), between regular and bold, and on a page that uses it the file sits on the mobile LCP path. Headings and pull quotes are plain text and never italic.
+Inter is the default font, so nearly every first visit downloads it, and on a slow phone it is most of what stands before the largest element. Both its files keep every character, weight and size of the subset, but only the layout features a browser applies by itself plus `tnum`, the one our stylesheets ask for (`font-variant-numeric: tabular-nums`). The stylistic alternates (`cv01`–`cv13`, `ss01`–`ss08`, `salt`, `aalt`, `zero`, `case` and the like) were half the glyphs and a third of the bytes (105 KB to 71 KB roman, 53 KB to 36 KB italic), and nothing could select them. A stylesheet that needs another feature adds it here first; without it the declaration does nothing. `theme/tokens.test.ts` holds the two sizes.
+
+```sh
+pyftsubset InterVariable.ttf --flavor=woff2 --layout-features+=tnum ...   # same --unicodes as above
+```
+
+The Inter italic is first instanced to `wght` 400–700 with `opsz` fixed at its text size, which halved it (116 KB to 53 KB, before the features went): italic only appears in running text (`em`, `cite`), between regular and bold, and on a page that uses it the file sits on the mobile LCP path. Headings and pull quotes are plain text and never italic.
 
 ```sh
 # The instancer stamps head.modified with the current time; a fixed epoch makes the output byte-identical.
 export SOURCE_DATE_EPOCH=1793463045
 fonttools varLib.instancer InterVariable-Italic.ttf wght=400:700 opsz=14 -o InterItalic-text.ttf
-pyftsubset InterItalic-text.ttf ...   # same arguments as above
+pyftsubset InterItalic-text.ttf --flavor=woff2 --layout-features+=tnum ...   # same --unicodes as above
 ```
 
 | File                                               | SHA-256                                                            |
 | -------------------------------------------------- | ------------------------------------------------------------------ |
 | `gabarito/gabarito-latin-roman.woff2`              | `2de44d9498fb3ea0d006bc17a50eaca72d14bc2dad6dfa70d3a12a4da41a8216` |
-| `inter/inter-latin-italic.woff2`                   | `81764e52069ea0efbd520ba568be50bf95bf472615c232ed8cba5d8a429feac7` |
-| `inter/inter-latin-roman.woff2`                    | `83e66d11579a69748d03ee5fe1ef296c45ce7e3da0099460f8c8df3654d5135d` |
+| `inter/inter-latin-italic.woff2`                   | `d4837d811a61e1d4155b1e2a7c9aff855ccdd97499ee31826cd64bb1b6473f11` |
+| `inter/inter-latin-roman.woff2`                    | `0ecfd7101d9f836445d0af7c413323cd8b74528668a87d2176420f1577889c91` |
 | `open-sans/open-sans-latin-italic.woff2`           | `e3b527d0dc7f56ffceb453c641dee8d1c3daae1a406100ff67bbf268808b35ec` |
 | `open-sans/open-sans-latin-roman.woff2`            | `4f75d5000b5f2ef23bc2e90ccc1bda2177989202386d6a43f661297b7d810b83` |
 | `poppins/poppins-latin-400-italic.woff2`           | `9be545181cc0ff8a277c43a946f82e8caa2d20b90d1859ef526ada24c59ee95d` |
