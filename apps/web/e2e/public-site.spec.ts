@@ -20,7 +20,7 @@ import { exerciseFeeds } from './lib/published/feeds';
 import { exerciseShareCards, shareCardOf } from './lib/published/share-cards';
 import { exerciseOldAddresses } from './lib/published/old-addresses';
 import { exerciseArticleProfiles } from './lib/published/article-profiles';
-import { exerciseSplitHeader } from './lib/published/page-headers';
+import { exerciseCoverArrow, exerciseSplitHeader } from './lib/published/page-headers';
 import { exercisePublicSearch } from './lib/published/search';
 import { openPublication, closePublication } from './lib/publication';
 import { randomBytes } from 'node:crypto';
@@ -978,6 +978,7 @@ test.describe('content-routes', () => {
         '#page-content'
       );
     }
+    if (!isA11y()) await exerciseCoverArrow(page);
   });
 
   test('a cover header is whole and reachable, and the editor chooses it (#105)', async ({
@@ -1025,11 +1026,11 @@ test.describe('content-routes', () => {
       expect(fit.lines, `unbroken title wraps at ${size}`).toBeGreaterThan(1);
       expect(fit.past, `unbroken title stays inside the cover at ${size}`).toBe(0);
     }
-    await page.reload();
+    // Load at the final width. A resize after reload can scroll the focused arrow
+    // while the header is still being measured, before Enter starts the fragment.
     await page.setViewportSize(WIDE);
-    await page.locator('.page-cover-arrow').focus();
-    await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/#page-content$/);
+    await page.goto(path);
+    await exerciseCoverArrow(page);
 
     // The choice sits in the editor of an article, and the preview of the unsaved form shows the
     // same header, whole in a narrow frame; an article has no live-preview panel yet (#11), so

@@ -131,3 +131,72 @@ export async function exerciseSplitHeader(page: Page, request: APIRequestContext
   });
   await setTextSize(page, '100%');
 }
+
+/** Capture the first scroll event in the page: a worker polling for an intermediate
+ *  position could miss the entire scroll. The native jump lands at the padding in one go. */
+export async function exerciseCoverArrow(page: Page) {
+  const arrow = page.locator('.page-cover-arrow');
+  const target = page.locator('#page-content');
+  if (isA11y()) {
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      await new Promise<void>((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => done()))
+      );
+    });
+  }
+  const distance = () =>
+    target.evaluate((el) => {
+      const padding = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+      return Math.abs(el.getBoundingClientRect().top - padding);
+    });
+  const activate = async (smooth: boolean) => {
+    await arrow.focus();
+    if (isA11y()) {
+      await arrow.evaluate((link) => {
+        link.removeAttribute('data-scroll-ended');
+        link.removeAttribute('data-first-frame');
+        const start = scrollY;
+        // A fast browser may scroll smoothly even if the style disappears before
+        // the first paint. Check that frame as well as the actual movement below.
+        link.addEventListener(
+          'click',
+          () =>
+            requestAnimationFrame(() => {
+              const behaviour = getComputedStyle(document.documentElement).scrollBehavior;
+              link.setAttribute('data-first-frame', behaviour);
+            }),
+          { once: true }
+        );
+        document.addEventListener(
+          'scroll',
+          () => {
+            const top = document.querySelector('#page-content')!.getBoundingClientRect().top;
+            link.toggleAttribute('data-intermediate', scrollY > start && top > innerHeight / 3);
+          },
+          { once: true }
+        );
+        // Back before the last pixel has settled can race a pending compositor scroll.
+        document.addEventListener('scrollend', () => link.setAttribute('data-scroll-ended', ''), {
+          once: true,
+        });
+      });
+    }
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/#page-content$/);
+    if (isA11y()) await expect(arrow).toHaveAttribute('data-scroll-ended', '');
+    await expect.poll(distance, { intervals: [50] }).toBeLessThanOrEqual(1);
+    await expect(page.locator('html')).toHaveCSS('scroll-behavior', 'auto');
+    if (isA11y())
+      await expect(arrow).toHaveAttribute('data-first-frame', smooth ? 'smooth' : 'auto');
+    expect(await arrow.evaluate((link) => link.hasAttribute('data-intermediate'))).toBe(smooth);
+  };
+  await activate(isA11y());
+  if (!isA11y()) return;
+  await page.goBack();
+  await expect(page).not.toHaveURL(/#page-content$/);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await activate(false);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+}

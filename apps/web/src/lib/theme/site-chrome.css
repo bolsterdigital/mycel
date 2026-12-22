@@ -48,6 +48,64 @@
 ::view-transition-new(*) {
   animation-duration: 250ms;
 }
+@media (prefers-reduced-motion: no-preference) {
+  /* Use the same 250ms as the rest of the page. The transition layer takes
+     clicks until its last animation ends, even over the stationary header. */
+  ::view-transition-group(doc-title),
+  ::view-transition-old(doc-title),
+  ::view-transition-new(doc-title) {
+    animation-timing-function: cubic-bezier(0.22, 0.61, 0.36, 1);
+  }
+  /* On Back the photo used to cover the moving title. Fit each snapshot without
+     stretching its lines and switch wraps briefly, before the heading lands. A
+     full-length cross-fade superimposes two different line breaks. */
+  ::view-transition-group(doc-title) {
+    z-index: 1;
+  }
+  ::view-transition-old(doc-title),
+  ::view-transition-new(doc-title) {
+    height: 100%;
+    object-fit: contain;
+  }
+  ::view-transition-old(doc-title) {
+    animation-name: title-out;
+  }
+  ::view-transition-new(doc-title) {
+    animation-name: title-in;
+  }
+  @keyframes title-out {
+    0%,
+    32% {
+      opacity: 1;
+    }
+    45%,
+    100% {
+      opacity: 0;
+    }
+  }
+  @keyframes title-in {
+    0%,
+    32% {
+      opacity: 0;
+    }
+    45%,
+    100% {
+      opacity: 1;
+    }
+  }
+  /* Capture the surface behind the letters too, including an inverted card.
+     Otherwise white text travels across the page without its background. */
+  .overview-card:has([data-transition='doc-title']) > .campaign-card-text,
+  .overview-card-title[data-transition='doc-title'] {
+    background-color: inherit;
+  }
+  .page > h1[data-transition='doc-title'] {
+    background-color: var(--color-body-bg);
+  }
+  :root[data-cover-scroll] {
+    scroll-behavior: smooth;
+  }
+}
 /* Floating pairs (MY-269 PR 2): `static/_site/transitions.js` marks a card's parts and the
    header of the page it opens with `data-transition` for one navigation; these rules turn the
    mark into the name, so no element needs a style attribute. A card's image and the header's
