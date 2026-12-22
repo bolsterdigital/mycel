@@ -339,7 +339,31 @@ function enhance(header) {
   header.toggleAttribute('data-enhanced', true);
 }
 
-if (typeof document !== 'undefined')
+// Let the browser follow the fragment, including focus and history. Smooth only this
+// default action: leaving the root smooth would also animate skip links and Back.
+function enhanceCoverArrow() {
+  const arrow = document.querySelector(
+    '[data-page-transitions] a.page-cover-arrow[href="#page-content"]'
+  );
+  const root = document.scrollingElement;
+  if (!arrow || !root) return;
+  arrow.addEventListener('click', (event) => {
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey
+    )
+      return;
+    root.setAttribute('data-cover-scroll', '');
+    requestAnimationFrame(() => root.removeAttribute('data-cover-scroll'));
+  });
+}
+
+if (typeof document !== 'undefined') {
+  enhanceCoverArrow();
   for (const header of document.querySelectorAll('.site-header[data-site-nav]')) {
     try {
       enhance(header);
@@ -348,3 +372,4 @@ if (typeof document !== 'undefined')
       console.error('site navigation not enhanced', error);
     }
   }
+}

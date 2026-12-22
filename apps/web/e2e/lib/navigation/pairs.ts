@@ -54,12 +54,41 @@ function probe() {
     if (!transition) return record('probe.reveal', false);
     transition.ready.then(
       () => {
-        const snapshots = document
-          .getAnimations()
-          .flatMap(({ effect }) =>
-            effect instanceof KeyframeEffect && effect.pseudoElement ? [effect.pseudoElement] : []
-          );
-        sessionStorage.setItem('probe.snapshots', JSON.stringify(snapshots));
+        const animations = document.getAnimations();
+        // Sample the real group at three positions before the first frame. Restore its
+        // clock so the normal finish and cleanup still run, even on a busy runner.
+        const title = animations.find(
+          (a) =>
+            a.effect instanceof KeyframeEffect &&
+            a.effect.pseudoElement === '::view-transition-group(doc-title)'
+        );
+        if (title?.effect instanceof KeyframeEffect) {
+          const start = title.currentTime;
+          const duration = Number(title.effect.getComputedTiming().duration);
+          const positions = [0, 0.5, 0.99].map((fraction) => {
+            title.currentTime = duration * fraction;
+            const css = getComputedStyle(
+              document.documentElement,
+              '::view-transition-group(doc-title)'
+            );
+            return new DOMMatrix(css.transform).m42;
+          });
+          title.currentTime = start;
+          sessionStorage.setItem('probe.positions', JSON.stringify(positions));
+        }
+        const timings = animations.flatMap(({ effect }) => {
+          if (!(effect instanceof KeyframeEffect) || !effect.pseudoElement) return [];
+          const { duration, delay } = effect.getComputedTiming();
+          return [
+            {
+              pseudo: effect.pseudoElement,
+              duration,
+              delay,
+              easing: effect.getKeyframes()[0]?.easing,
+            },
+          ];
+        });
+        sessionStorage.setItem('probe.timings', JSON.stringify(timings));
         record('probe.reveal', true);
       },
       () => record('probe.reveal', false)
@@ -68,22 +97,27 @@ function probe() {
 }
 
 /** What the probe saw on both sides of the last navigation; clears it for the next. */
-async function sides(
-  page: Page
-): Promise<{ swap: Side | null; reveal: Side | null; snapshots: string[] }> {
+async function sides(page: Page) {
   await expect
     .poll(() => page.evaluate(() => sessionStorage.getItem('probe.reveal')))
     .not.toBeNull();
   return page.evaluate(() => {
     const read = (key: string) => JSON.parse(sessionStorage.getItem(key) ?? 'null');
     const out = {
-      swap: read('probe.swap'),
-      reveal: read('probe.reveal'),
-      snapshots: read('probe.snapshots') ?? [],
+      swap: read('probe.swap') as Side | null,
+      reveal: read('probe.reveal') as Side | null,
+      positions: read('probe.positions') as [number, number, number] | null,
+      timings: (read('probe.timings') ?? []) as {
+        pseudo: string;
+        duration: number;
+        delay: number;
+        easing: string;
+      }[],
     };
     sessionStorage.removeItem('probe.swap');
     sessionStorage.removeItem('probe.reveal');
-    sessionStorage.removeItem('probe.snapshots');
+    sessionStorage.removeItem('probe.positions');
+    sessionStorage.removeItem('probe.timings');
     return out;
   });
 }
@@ -102,14 +136,32 @@ async function expectSides(page: Page, swap: Side, reveal: Side) {
     const observed = await sides(page);
     expect(observed.swap).toEqual(swap);
     expect(observed.reveal).toEqual(reveal);
+    const snapshots = observed.timings.map(({ pseudo }) => pseudo);
+    if (reveal.title.length && reveal.media.length) {
+      expect(snapshots).toContain('::view-transition-group(doc-title)');
+      const [from, middle, to] = observed.positions!;
+      expect(middle).toBeGreaterThan(Math.min(from, to));
+      expect(middle).toBeLessThan(Math.max(from, to));
+      for (const timing of observed.timings) {
+        if (timing.pseudo.endsWith('(doc-title)')) {
+          expect(timing).toMatchObject({
+            duration: 360,
+            delay: 0,
+            easing: 'cubic-bezier(0.22, 0.61, 0.36, 1)',
+          });
+        } else {
+          expect(timing.duration, timing.pseudo).toBe(250);
+        }
+      }
+    }
     for (const [elements, name] of [
       [reveal.media, 'doc-media'],
       [reveal.title, 'doc-title'],
       [reveal.portrait, 'person-portrait'],
     ] as const) {
       if (!elements.length) continue;
-      expect(observed.snapshots).toContain(`::view-transition-old(${name})`);
-      expect(observed.snapshots).toContain(`::view-transition-new(${name})`);
+      expect(snapshots).toContain(`::view-transition-old(${name})`);
+      expect(snapshots).toContain(`::view-transition-new(${name})`);
     }
   }
   await transitionSettled(page);
@@ -133,6 +185,10 @@ export async function exerciseFloatingPairs(page: Page) {
     'render'
   );
   const card = page.locator('.overview-card').filter({ hasText: LONG });
+
+  expect(
+    await card.getByRole('link').evaluate((link) => link.getClientRects().length)
+  ).toBeGreaterThan(1);
 
   // Card to article: the card's image and title fly to the header's.
   await card.getByRole('link').click();
