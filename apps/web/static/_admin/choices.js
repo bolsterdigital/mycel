@@ -16,7 +16,7 @@ for (const picker of document.querySelectorAll('[data-choice-picker]')) {
   if (!tools || !search || !list || !count || !chosen || !names) continue;
   const rows = () => [...list.querySelectorAll('.ui-choice')];
 
-  const filter = () => {
+  const filter = (resetScroll) => {
     const query = fold(search.value.trim());
     const all = rows();
     let shown = 0;
@@ -27,7 +27,7 @@ for (const picker of document.querySelectorAll('[data-choice-picker]')) {
     count.textContent = query
       ? count.dataset.template.replace('{shown}', shown).replace('{total}', all.length)
       : '';
-    list.scrollTop = 0;
+    if (resetScroll) list.scrollTop = 0;
   };
   const showChosen = () => {
     const picked = rows().filter((row) => row.querySelector('input')?.checked);
@@ -38,7 +38,7 @@ for (const picker of document.querySelectorAll('[data-choice-picker]')) {
   // A search changes nothing to save, so a form watching for edits should not hear about it.
   search.addEventListener('input', (event) => {
     event.stopPropagation();
-    filter();
+    filter(true);
   });
   search.addEventListener('change', (event) => event.stopPropagation());
   search.addEventListener('keydown', (event) => {
@@ -47,13 +47,14 @@ for (const picker of document.querySelectorAll('[data-choice-picker]')) {
     if (event.key === 'Escape' && search.value) {
       event.preventDefault();
       search.value = '';
-      filter();
+      filter(true);
     }
   });
   list.addEventListener('change', showChosen);
 
   tools.hidden = false;
-  // A reload can restore what was typed and ticked before it.
-  filter();
+  // A reload can restore what was typed, ticked and scrolled before it. Resetting the scroll
+  // after these DOM changes would also force layout during startup.
+  filter(false);
   showChosen();
 }

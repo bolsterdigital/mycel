@@ -229,6 +229,9 @@ export function layoutProblems(page: Page, within = 'body'): Promise<string[]> {
     // (a radio's label at 200% text did).
     const card = '.ui-card-body, .card, .ui-card, .ui-panel, .ui-fieldset';
     for (const l of document.querySelectorAll(`:is(${card}) :is(label, legend, summary, dd)`)) {
+      // A closed disclosure can retain stale text geometry until its first layout. Check its
+      // labels when opened, just as the action checks above measure only visible controls.
+      if (!l.checkVisibility()) continue;
       const box = l.closest(card)!.getBoundingClientRect();
       const range = document.createRange();
       range.selectNodeContents(l);

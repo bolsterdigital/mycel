@@ -19,6 +19,7 @@ import { expectNoAxeViolations } from './lib/axe';
 import { bfcacheBack, bfcacheBrowser } from './lib/navigation/bfcache';
 import { blockPage, card, editorReady, more, newPage, reloadsEditor } from './lib/editor';
 import { exercisePeople } from './lib/people/manage';
+import { checkAuthorChoicesInEnglish, exerciseAuthorChoices } from './lib/people/choices';
 import { exerciseErasedAuthor } from './lib/people/erased';
 import { exerciseDossierPicker } from './lib/dossiers/dossiers';
 import { exerciseSiteSocial } from './lib/site-navigation/social';
@@ -878,24 +879,7 @@ test.describe('content-admin', () => {
     const search = authors.getByRole('searchbox', { name: 'Zoeken' });
     const name = `Müller ${run}`;
     if (isA11y()) {
-      await expect(authors.getByText('Gekozen: Ver Weg')).toBeVisible();
-      // Already in the tree, or its first count is never read out.
-      await expect(authors.getByRole('status')).toBeAttached();
-      const saves: string[] = [];
-      page.on('request', (r) => {
-        if (r.method() === 'POST' && new URL(r.url()).pathname.endsWith(item.id))
-          saves.push(r.url());
-      });
-      await search.fill(`muller ${run}`);
-      await expect(authors.locator('.ui-choice:visible')).toHaveCount(1);
-      await expect(authors.getByRole('status')).toContainText('1 van ');
-      await search.press('Enter');
-      await authors.getByLabel(name).check();
-      await expect(authors.getByText(`Gekozen: Ver Weg, ${name}`)).toBeVisible();
-      await search.press('Escape');
-      await expect(search).toHaveValue('');
-      expect(await authors.locator('.ui-choice:visible').count()).toBeGreaterThan(100);
-      expect(saves).toEqual([]);
+      await exerciseAuthorChoices(page, authors, name, item.id);
     } else {
       await expect(search).toBeHidden();
       await authors.getByLabel(name).check();
@@ -915,6 +899,7 @@ test.describe('content-admin', () => {
       { itemId: item.id }
     );
     expect(revision.document.authorIds).toEqual([old.id, fresh.id]);
+    await checkAuthorChoicesInEnglish(page, item.id, name);
   });
 
   test('a reserved slug comes back as a message with what was typed', async ({ page }) => {
