@@ -348,6 +348,7 @@ test.describe('admin-ui', () => {
         await setTextSize(page, '200%');
         for (const summary of await page.locator('.ui-fold:not(.ui-confirm) > summary').all())
           await summary.click();
+        await expect(page.locator('#ui-channels-newsletter')).toBeVisible();
         await layoutGate(page, 'catalogue');
         // Each stacking group stands in one column: every button as wide as its group.
         const widths = await page.locator('.ui-actions.stack').evaluateAll((groups) =>
