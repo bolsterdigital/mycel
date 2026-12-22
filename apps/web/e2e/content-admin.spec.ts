@@ -881,6 +881,55 @@ test.describe('content-admin', () => {
       await expect(authors.getByText('Gekozen: Ver Weg')).toBeVisible();
       // Already in the tree, or its first count is never read out.
       await expect(authors.getByRole('status')).toBeAttached();
+      const list = authors.locator('[data-choice-list]');
+      // Restore native control state while the enhancement is still loading, as on a reload.
+      // A filter containing many rows still has room to scroll after the enhancement runs.
+      for (const restored of ['', 'Vul']) {
+        let resume!: () => void;
+        const pending = new Promise<void>((resolve) => (resume = resolve));
+        await page.route('**/_admin/choices.js', async (route) => {
+          await pending;
+          await route.continue();
+        });
+        try {
+          await page.reload({ waitUntil: 'commit' });
+          await expect.poll(() => authors.locator('.ui-choice').count()).toBeGreaterThan(100);
+          await authors
+            .locator('[data-choice-search]')
+            .evaluate((input: HTMLInputElement, value) => {
+              input.value = value;
+            }, restored);
+          expect(
+            await list.evaluate((element) => {
+              element.scrollTop = 300;
+              return element.scrollTop;
+            })
+          ).toBeGreaterThan(0);
+        } finally {
+          resume();
+        }
+        await page.waitForLoadState('load');
+        await expect(search).toBeVisible();
+        await page.unroute('**/_admin/choices.js');
+        await expect(search).toHaveValue(restored);
+        await expect(authors.getByText('Gekozen: Ver Weg')).toBeVisible();
+        expect(await list.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+        if (restored) {
+          const matching = await authors
+            .locator('.ui-choice')
+            .filter({ hasText: restored })
+            .count();
+          await expect(authors.locator('.ui-choice:visible')).toHaveCount(matching);
+          await expect(authors.getByRole('status')).toContainText(`${matching} van `);
+        } else await expect(authors.getByRole('status')).toBeEmpty();
+      }
+      await search.fill('Vu');
+      expect(await list.evaluate((element) => element.scrollTop)).toBe(0);
+      await list.evaluate((element) => {
+        element.scrollTop = 300;
+      });
+      await search.press('Escape');
+      expect(await list.evaluate((element) => element.scrollTop)).toBe(0);
       const saves: string[] = [];
       page.on('request', (r) => {
         if (r.method() === 'POST' && new URL(r.url()).pathname.endsWith(item.id))
@@ -888,13 +937,22 @@ test.describe('content-admin', () => {
       });
       await search.fill(`muller ${run}`);
       await expect(authors.locator('.ui-choice:visible')).toHaveCount(1);
+      expect(await list.evaluate((element) => element.scrollTop)).toBe(0);
+      await expect(page.locator('#item-edit')).not.toHaveAttribute('data-has-unsaved', '');
       await expect(authors.getByRole('status')).toContainText('1 van ');
       await search.press('Enter');
-      await authors.getByLabel(name).check();
+      await search.press('Tab');
+      await expect(authors.getByLabel(name)).toBeFocused();
+      await page.keyboard.press('Space');
+      await expect(authors.getByLabel(name)).toBeChecked();
       await expect(authors.getByText(`Gekozen: Ver Weg, ${name}`)).toBeVisible();
       await search.press('Escape');
       await expect(search).toHaveValue('');
       expect(await authors.locator('.ui-choice:visible').count()).toBeGreaterThan(100);
+      expect(await list.evaluate((element) => element.scrollTop)).toBe(0);
+      // The selected author is still a native form value while hidden by the search.
+      await search.fill('Vul');
+      await expect(authors.getByLabel(name)).toBeHidden();
       expect(saves).toEqual([]);
     } else {
       await expect(search).toBeHidden();
