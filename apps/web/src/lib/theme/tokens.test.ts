@@ -4,7 +4,7 @@
 // because no preset chooses one. That grammar (`theme tokens`) holds the stylesheet complete,
 // finite and inside its own properties for the presets and for random valid themes; it stood in
 // the block conformance suite until that suite reached its size ceiling.
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import {
   CARD_STYLES,
   CHROME_ROLES,
@@ -420,6 +420,17 @@ describe('theme tokens', () => {
     expect(poppins).not.toContain('vesper-libre-latin-400');
     const quicksand = page(preloadFonts({ ...DEFAULT_THEME, bodyFont: 'quicksand' }), '<em>x</em>');
     expect(withItalicPreload(quicksand)).toBe(quicksand);
+  });
+
+  // On a slow phone the default font is most of what stands before the largest element: the whole
+  // Inter with every stylistic alternate (159 KB) held a full article at 0.98. A new
+  // Inter version built with `--layout-features='*'` turns this red; see docs/reference/fonts.md.
+  it('keeps the default font light: every first visit downloads it', () => {
+    const bytes = (style: string) =>
+      statSync(new URL(`../../../static/fonts/inter/inter-latin-${style}.woff2`, import.meta.url))
+        .size;
+    expect(bytes('roman')).toBeLessThan(75_000);
+    expect(bytes('italic')).toBeLessThan(40_000);
   });
 
   it('stays inside the grammar for random valid themes', () => {
