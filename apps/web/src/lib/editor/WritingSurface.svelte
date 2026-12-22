@@ -7,6 +7,9 @@
   import { articleExtensions, proseExtensions } from './article-extensions.js';
   import { Editor, type JSONContent } from '@tiptap/core';
   import MarkdownIt from 'markdown-it';
+  // A named import lets the browser build shed the unused core exports. The first paste
+  // and link command need this check as soon as the writer is available.
+  import { isSafeHref } from '@mycel/core';
   import { DOMParser as PMDOMParser } from '@tiptap/pm/model';
   import { parseInert, withoutLineBreakNodes } from './inert-html.js';
   import HeroAltRow from '#lib/admin/hero-alt/HeroAltRow.svelte';
@@ -65,7 +68,6 @@
     upload,
     tenant: { slug: base.split('/').at(-1) ?? '' },
   });
-  let isSafeHref: typeof import('@mycel/core').isSafeHref = () => false;
   type Pending = {
     id: string;
     type: 'quote' | 'image';
@@ -339,9 +341,6 @@
   }
   onMount(() => {
     if (fallback || (!article && host.closest('[data-native-prose]'))) return;
-    void import('@mycel/core').then((core) => {
-      isSafeHref = core.isSafeHref;
-    });
     let initial = content;
     try {
       if (value) {

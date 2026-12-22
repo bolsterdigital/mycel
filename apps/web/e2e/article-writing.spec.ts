@@ -29,6 +29,7 @@ import {
   emptyProse,
   more,
   newPage,
+  pasteText,
   reloadsEditor,
   wipeFirstCard,
 } from './lib/editor';
@@ -893,16 +894,11 @@ test.describe('article-writing', () => {
     const writing = page.locator('.writing-surface .ProseMirror');
     await writing.locator('p').first().click();
     const before = await writing.locator('p').count();
-    await writing.evaluate((element) => {
-      const clipboardData = new DataTransfer();
-      clipboardData.setData(
-        'text/html',
-        '<p>Eerste <strong>alinea</strong>.</p>\n<script>window.pasted = 1</script>\n<p>Tweede alinea.</p>\n'
-      );
-      element.dispatchEvent(
-        new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData })
-      );
-    });
+    await pasteText(
+      writing,
+      '<p>Eerste <strong>alinea</strong>.</p>\n<script>window.pasted = 1</script>\n<p>Tweede alinea.</p>\n',
+      'text/html'
+    );
     await expect(writing.locator('strong', { hasText: 'alinea' })).toBeVisible();
     await expect(writing.locator('p', { hasText: 'Tweede alinea.' })).toHaveCount(1);
     expect(await writing.locator('p').count()).toBeLessThanOrEqual(before + 2);
@@ -995,22 +991,21 @@ test.describe('article-writing', () => {
     requireApi();
     await login(page, await article(request));
     const writing = page.locator('.writing-surface .ProseMirror');
-    const paste = (text: string) =>
-      writing.evaluate((element, source) => {
-        const clipboardData = new DataTransfer();
-        clipboardData.setData('text/plain', source);
-        element.dispatchEvent(
-          new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData })
-        );
-      }, text);
     await writing.locator('p').first().click();
+    // A link in the first paste already uses the normal link rules, without waiting for
+    // another module to arrive after the writing surface becomes editable.
+    await pasteText(writing, '[Voorbeeld](https://example.org)');
+    await expect(writing.getByRole('link', { name: 'Voorbeeld' })).toHaveAttribute(
+      'href',
+      'https://example.org'
+    );
     // The characters stay what they are: no toggle swallows them.
-    await paste('snake_case_naam en **open');
+    await pasteText(writing, 'snake_case_naam en **open');
     await expect(writing.locator('p', { hasText: 'snake_case_naam en **open' })).toHaveCount(1);
     // And what is recognised takes the same route as pasted HTML.
-    await paste('# Kop van elders');
+    await pasteText(writing, '# Kop van elders');
     await expect(writing.getByRole('heading', { name: 'Kop van elders' })).toBeVisible();
-    await paste('> Een stem uit de buurt.');
+    await pasteText(writing, '> Een stem uit de buurt.');
     await expect(page.getByRole('heading', { name: 'Geplakt citaat' })).toBeVisible();
   });
 
