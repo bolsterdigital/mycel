@@ -44,10 +44,13 @@ let transition = null;
 
 // A single image has the name in each capture, even on a page with several galleries.
 // The dialog changes in the update callback, so its native focus behaviour runs in either path.
+// An image that is still loading has no size in the dialog, so animating it would shrink the
+// picture to nothing (a lazy thumbnail opened early): then the view changes at once.
 function changeView(from, to, update) {
   if (updating) return;
   if (
-    !from ||
+    !from?.complete ||
+    !from.naturalWidth ||
     !to ||
     transition ||
     typeof document.startViewTransition !== 'function' ||
