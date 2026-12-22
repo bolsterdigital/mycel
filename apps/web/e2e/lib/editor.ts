@@ -4,8 +4,10 @@
 // Rejected: a page object for the whole screen, because the specs mostly use the page itself and
 // these few steps are the only ones they repeat.
 
-import { type Locator, type Page, expect, test } from '@playwright/test';
+import { type APIRequestContext, type Locator, type Page, expect, test } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
+import { callApi } from './api';
+import { login } from './login';
 import { isA11y } from './project';
 
 /** With JavaScript: the edit screen's own script has run (`edit-screen.js`). */
@@ -221,3 +223,47 @@ export async function postDraftPreview(page: Page, itemId: string, site = 'probe
     { id: itemId, site, locale }
   );
 }
+
+/** Articles with specific card and prose positions, read back through the same API. */
+export const storedBlocks = async (request: APIRequestContext, itemId: string) =>
+  (
+    await callApi<{
+      revision: {
+        document: {
+          blocks: {
+            id: string;
+            type: string;
+            props: { text?: { nl?: string }; content?: Record<string, unknown> };
+          }[];
+        };
+      };
+    }>(request, 'content.item.get', { itemId })
+  ).revision.document.blocks;
+
+export const openWriter = async (
+  page: Page,
+  request: APIRequestContext,
+  blocks: unknown[],
+  locales = ['nl']
+): Promise<string> => {
+  const { item } = await callApi<{ item: { id: string } }>(request, 'content.item.create', {
+    slug: `writer-gone-${test.info().project.name}-${test.info().title.length}-${Date.now()}`,
+    document: {
+      type: 'article',
+      defaultLocale: 'nl',
+      locales,
+      title: { nl: 'Leeg' },
+      blocks,
+    },
+  });
+  await login(page, `/admin/probe/content/${item.id}`);
+  await editScreen(page);
+  return item.id;
+};
+
+// A field in a folded card: the fold hides it from `fill`.
+export const setFoldedField = (page: Page, name: string, value: string) =>
+  page.locator(`[name="${name}"]`).evaluate((field, text) => {
+    (field as HTMLTextAreaElement).value = text as string;
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+  }, value);

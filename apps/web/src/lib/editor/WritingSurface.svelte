@@ -390,6 +390,27 @@
       content: initial as JSONContent,
       editorProps: {
         handleDOMEvents: {
+          // A click can place the browser caret before ProseMirror receives selectionchange.
+          // Otherwise the first key can still replace the selected card below.
+          click(view, event) {
+            const { selection, doc } = view.state;
+            if (
+              !(selection instanceof NodeSelection) ||
+              selection.node.type.name !== 'mycelCard' ||
+              !(event.target instanceof Element) ||
+              !event.target.closest('[data-mycel-prose]') ||
+              view.composing ||
+              !view.hasFocus()
+            )
+              return false;
+            const caret = view.dom.ownerDocument.getSelection();
+            if (caret?.isCollapsed && caret.anchorNode && view.dom.contains(caret.anchorNode)) {
+              const pos = view.posAtDOM(caret.anchorNode, caret.anchorOffset);
+              if (doc.resolve(pos).parent.inlineContent)
+                view.dispatch(view.state.tr.setSelection(TextSelection.create(doc, pos)));
+            }
+            return false;
+          },
           keydown: noteUserEdit,
           beforeinput: noteUserEdit,
           cut: noteUserEdit,

@@ -29,8 +29,11 @@ import {
   emptyProse,
   more,
   newPage,
+  openWriter as open,
   pasteText,
   reloadsEditor,
+  setFoldedField as setField,
+  storedBlocks as stored,
   wipeFirstCard,
 } from './lib/editor';
 
@@ -39,6 +42,11 @@ import {
 // project proves the adjacent form can write the same prose without hydrating the editor.
 test.describe('article-writing', () => {
   test.use({ locale: 'nl-NL' });
+
+  const line = (text: string) => ({
+    type: 'doc',
+    content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
+  });
 
   test('a refused save from a direct locale link keeps English through the next post', async ({
     page,
@@ -106,10 +114,6 @@ test.describe('article-writing', () => {
     request,
   }, info) => {
     test.skip(!isA11y(), 'the writer needs JavaScript; the native route is the #130 test');
-    const line = (text: string) => ({
-      type: 'doc',
-      content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
-    });
     const create = async (locales: string[], content: Record<string, unknown>) => {
       const { item } = await callApi<{ item: { id: string } }>(request, 'content.item.create', {
         slug: `writer-empty-${info.project.name}-${locales.length}-${Date.now()}`,
@@ -303,57 +307,50 @@ test.describe('article-writing', () => {
   test.describe('after a prose block went', () => {
     test.skip(() => !isA11y(), 'the writer needs JavaScript');
 
-    const line = (text: string) => ({
-      type: 'doc',
-      content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
-    });
     const quote = (text: string) => ({
       type: 'quote',
       version: 1,
       props: { text: { nl: text }, attribution: { name: 'Bron' } },
     });
-    const stored = async (request: APIRequestContext, itemId: string) =>
-      (
-        await callApi<{
-          revision: {
-            document: {
-              blocks: {
-                id: string;
-                type: string;
-                props: { text?: { nl?: string }; content?: Record<string, unknown> };
-              }[];
-            };
-          };
-        }>(request, 'content.item.get', { itemId })
-      ).revision.document.blocks;
-    const open = async (
-      page: Page,
-      request: APIRequestContext,
-      blocks: unknown[],
-      locales = ['nl']
-    ): Promise<string> => {
-      const { item } = await callApi<{ item: { id: string } }>(request, 'content.item.create', {
-        slug: `writer-gone-${test.info().project.name}-${test.info().title.length}-${Date.now()}`,
-        document: {
-          type: 'article',
-          defaultLocale: 'nl',
-          locales,
-          title: { nl: 'Leeg' },
-          blocks,
-        },
-      });
-      await login(page, `/admin/probe/content/${item.id}`);
-      await editScreen(page);
-      return item.id;
-    };
     const prose = { type: 'rich-text', version: 1, props: { content: { nl: line('Wordt leeg') } } };
-    // A field in a folded card: the fold hides it from `fill`.
-    const setField = (page: Page, name: string, value: string) =>
-      page.locator(`[name="${name}"]`).evaluate((field, text) => {
-        (field as HTMLTextAreaElement).value = text as string;
-        field.dispatchEvent(new Event('input', { bubbles: true }));
-      }, value);
     const save = (page: Page) => page.getByRole('button', { name: 'Opslaan', exact: true }).click();
+
+    test('typing immediately after a paragraph click keeps the opening card', async ({
+      page,
+      request,
+    }) => {
+      const nl = line('Wordt leeg');
+      const heading = {
+        type: 'heading',
+        attrs: { level: 1 },
+        content: [{ type: 'text', text: 'Kop' }],
+      };
+      const body = { ...nl, content: [heading, ...nl.content] };
+      const content = { nl: body, en: line('English retained') };
+      const itemId = await open(
+        page,
+        request,
+        [quote('Blijft staan'), { ...prose, props: { content } }],
+        ['nl', 'en']
+      );
+      const before = await stored(request, itemId);
+      const paragraph = page.locator('[data-article-writer] .ProseMirror .editor-prose p').first();
+      // No checks between click and type: selectionchange can arrive after the first key.
+      await paragraph.click({ position: { x: 1, y: 10 } });
+      await page.keyboard.type('Nu ');
+      await expect(paragraph).toHaveText('Nu Wordt leeg');
+      await save(page);
+      await expect(page).toHaveURL(/saved/);
+      const after = await stored(request, itemId);
+      expect(after.map((b) => b.id)).toEqual(before.map((b) => b.id));
+      expect(after[1]!.props.content).toEqual({
+        nl: { ...body, content: [heading, ...line('Nu Wordt leeg').content] },
+        en: content.en,
+      });
+      await page.reload();
+      await expect(paragraph).toHaveText('Nu Wordt leeg');
+      await expect(page.locator('.ProseMirror .editor-card')).toHaveCount(1);
+    });
 
     for (const action of ['erase all', 'type over first card', 'undo removal'] as const) {
       test(`a visible card removal: ${action}`, async ({ page, request }) => {
