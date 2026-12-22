@@ -13,6 +13,7 @@ import { NARROW, expectOneRow, layoutGate, setTextSize } from './lib/layout';
 import { login } from './lib/login';
 import { closePublication, openPublication } from './lib/publication';
 import { isA11y, onlyA11y } from './lib/project';
+import { writingPaste } from './lib/writing/paste';
 import {
   article,
   articleWithAmbiguousJoin,
@@ -30,7 +31,6 @@ import {
   more,
   newPage,
   openWriter as open,
-  pasteText,
   reloadsEditor,
   setFoldedField as setField,
   storedBlocks as stored,
@@ -881,57 +881,6 @@ test.describe('article-writing', () => {
     }
   });
 
-  test('pasted text keeps its paragraphs and marks, and no stray empty ones', async ({
-    page,
-    request,
-  }) => {
-    onlyA11y();
-    requireApi();
-    await login(page, await article(request));
-    const writing = page.locator('.writing-surface .ProseMirror');
-    await writing.locator('p').first().click();
-    const before = await writing.locator('p').count();
-    await pasteText(
-      writing,
-      '<p>Eerste <strong>alinea</strong>.</p>\n<script>window.pasted = 1</script>\n<p>Tweede alinea.</p>\n',
-      'text/html'
-    );
-    await expect(writing.locator('strong', { hasText: 'alinea' })).toBeVisible();
-    await expect(writing.locator('p', { hasText: 'Tweede alinea.' })).toHaveCount(1);
-    expect(await writing.locator('p').count()).toBeLessThanOrEqual(before + 2);
-    await expect(writing.locator('p:empty, p:has(> br:only-child)')).toHaveCount(0);
-    expect(await page.evaluate(() => 'pasted' in window)).toBe(false);
-  });
-
-  test('pasted blockquote becomes a structured quote card after attribution', async ({
-    page,
-    request,
-  }) => {
-    onlyA11y();
-    requireApi();
-    const edit = await article(request);
-    await login(page, edit);
-    const writing = page.locator('.writing-surface .ProseMirror');
-    await writing.click();
-    await writing.evaluate((element) => {
-      const clipboardData = new DataTransfer();
-      clipboardData.setData('text/html', '<blockquote><p>Een stem uit de buurt.</p></blockquote>');
-      element.dispatchEvent(
-        new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData })
-      );
-    });
-    await expect(page.getByRole('heading', { name: 'Geplakt citaat' })).toBeVisible();
-    await page.getByLabel('Naam voor bronvermelding').fill('Sam');
-    await page.getByRole('button', { name: 'Kaart toevoegen' }).click();
-    await page.getByRole('button', { name: 'Opslaan', exact: true }).click();
-    await expect(page).toHaveURL(/saved/);
-    await page.goto(edit);
-    await expect(page.locator('details.block')).toHaveCount(2);
-    await expect(page.locator('.writing-surface .ui-block-card-title')).toContainText(
-      /Quote|Citaat/
-    );
-  });
-
   // ADR 026 in the writer: a colleague's title merges with my text; the same text both changed
   // asks once, the writer keeps mine, and the next save stands instead of refusing a block.
   test('the writer merges a colleague’s save and asks only about the text both changed', async ({
@@ -983,28 +932,7 @@ test.describe('article-writing', () => {
     expect(JSON.stringify((await get()).revision.document.blocks[0])).toContain('Weer mijn tekst');
   });
 
-  test('pasted plain text is read as text written elsewhere', async ({ page, request }) => {
-    onlyA11y();
-    requireApi();
-    await login(page, await article(request));
-    const writing = page.locator('.writing-surface .ProseMirror');
-    await writing.locator('p').first().click();
-    // A link in the first paste already uses the normal link rules, without waiting for
-    // another module to arrive after the writing surface becomes editable.
-    await pasteText(writing, '[Voorbeeld](https://example.org)');
-    await expect(writing.getByRole('link', { name: 'Voorbeeld' })).toHaveAttribute(
-      'href',
-      'https://example.org'
-    );
-    // The characters stay what they are: no toggle swallows them.
-    await pasteText(writing, 'snake_case_naam en **open');
-    await expect(writing.locator('p', { hasText: 'snake_case_naam en **open' })).toHaveCount(1);
-    // And what is recognised takes the same route as pasted HTML.
-    await pasteText(writing, '# Kop van elders');
-    await expect(writing.getByRole('heading', { name: 'Kop van elders' })).toBeVisible();
-    await pasteText(writing, '> Een stem uit de buurt.');
-    await expect(page.getByRole('heading', { name: 'Geplakt citaat' })).toBeVisible();
-  });
+  writingPaste();
 
   // The axe floor is WCAG only and heading-order is a best practice, so Lighthouse alone saw this
   // (#162): the h2s of the prose come between the cards, and a card's title follows them.

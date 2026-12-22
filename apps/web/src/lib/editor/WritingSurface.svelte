@@ -191,17 +191,21 @@
         }
       }
       pending = [...pending, ...waiting];
-      editor.commands.setContent({ type: 'doc', content });
+      editor.chain().setContent({ type: 'doc', content }).setMeta('paste', true).run();
       reason = t('admin.editor.completeCards');
       return true;
     }
     // TipTap parses only our configured schema; unsupported formatting has no storage route.
     // Parsed here, not by TipTap: a string would reach its own DOMParser, a Trusted Types sink.
-    editor.commands.insertContent(
-      PMDOMParser.fromSchema(editor.schema).parseSlice(withoutLineBreakNodes(parsed.body), {
-        preserveWhitespace: 'full',
-      }).content
-    );
+    editor
+      .chain()
+      .insertContent(
+        PMDOMParser.fromSchema(editor.schema).parseSlice(withoutLineBreakNodes(parsed.body), {
+          preserveWhitespace: 'full',
+        }).content
+      )
+      .setMeta('paste', true)
+      .run();
     return true;
   }
 
@@ -502,11 +506,15 @@
           userEdit
         ).filter((id) => baseCardIds.has(id));
       },
-      onUpdate: ({ editor: current }) => {
+      onUpdate: ({ editor: current, transaction }) => {
         const json = current.getJSON();
         payload = JSON.stringify(
           article ? { ...json, content: json.content ?? [], removedCardIds } : json
         );
+        // Paste commands bypass the browser's input event. Use ProseMirror's paste metadata
+        // on actual document updates to notify the same form that tracks native edits.
+        if (transaction.getMeta('paste'))
+          host.dispatchEvent(new Event('change', { bubbles: true }));
       },
     });
     // TipTap installs extension node views at creation; set the native form portals afterwards.
