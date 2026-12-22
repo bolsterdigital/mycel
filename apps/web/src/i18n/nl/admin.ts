@@ -454,6 +454,8 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.audit.op.mailing.opt_in.confirm': 'Inschrijving bevestigd',
   'admin.audit.op.mailing.opt_out.confirm': 'Afgemeld',
   'admin.audit.op.mailing.edition.test': 'Testmail van nieuwsbrief verstuurd',
+  'admin.audit.op.mailing.edition.schedule': 'Nieuwsbrief ingepland',
+  'admin.audit.op.mailing.edition.unschedule': 'Nieuwsbriefplanning ingetrokken',
   'admin.audit.op.mailing.edition.send': 'Nieuwsbrief verstuurd',
   'admin.audit.op.mailing.automation.update': 'Welkomstmails gewijzigd',
   'admin.audit.op.mailing.automation.test': 'Testmail van welkomstmails verstuurd',

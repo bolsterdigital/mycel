@@ -71,6 +71,12 @@ describe('failureOf', () => {
     });
   });
 
+  it('names the specific permission needed to save a scheduled edition', () => {
+    expect(
+      failureOf(refusal('forbidden', 'mailing.edition.scheduled-write'), 'save', copy)
+    ).toEqual({ status: 403, body: { action: 'save', error: 'admin.newsletter.schedule.write' } });
+  });
+
   it('keeps forbidden and not found on their own copy', () => {
     expect(failureOf(refusal('forbidden', 'content.slug.taken'), 'save', copy).body.error).toBe(
       'admin.error.forbidden'

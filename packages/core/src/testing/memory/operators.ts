@@ -72,6 +72,7 @@ export function memoryMembers(
   };
   return {
     lock,
+    lockCapabilities: async (operatorId) => memberOf(operatorId)?.capabilities ?? null,
     list: async () =>
       [...s.members.keys()]
         .map(memberOf)
@@ -129,6 +130,10 @@ const summary = (k: StoredApiKey) =>
 
 export function memoryApiKeys(s: TenantStore): ApiKeyRepository {
   return {
+    async lockActive(id) {
+      const key = s.apiKeys.get(id);
+      return key && !key.revokedAt ? [...key.capabilities] : null;
+    },
     list: async () => [...s.apiKeys.values()].sort((a, b) => b.id.localeCompare(a.id)).map(summary),
     async insert(key) {
       s.apiKeys.set(key.id, { ...structuredClone(key), lastUsedAt: null, revokedAt: null });

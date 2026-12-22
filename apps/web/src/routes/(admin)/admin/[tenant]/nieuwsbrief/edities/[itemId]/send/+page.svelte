@@ -1,6 +1,9 @@
-<!-- A native confirmation page says exactly what will happen before the single send action. -->
+<!-- A native confirmation page says exactly what will happen before anything is mailed. Scheduling
+     is the form's own action and its first submit button, so Enter in any field plans and can
+     never send; sending now is a button of its own. Rejected: a script that catches Enter, which
+     leaves the page without JavaScript mailing the list. -->
 <script lang="ts">
-  import { Button, Actions, Notice, Choices } from '#lib/admin/ui/index.js';
+  import { Button, Actions, Notice, Choices, Field } from '#lib/admin/ui/index.js';
   import { plural, ui } from '../../../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
   let { data, form }: PageProps = $props();
@@ -15,7 +18,7 @@
   <h1>{t('admin.newsletter.overview.confirm')}</h1>
   <p><a href={back}>{t('admin.newsletter.overview.back')}</a></p>
   {#if form?.copy}<Notice tone="error"><p>{t(form.copy)}</p></Notice>{/if}
-  {#if data.ready && !data.last}
+  {#if data.ready && !data.last && (!data.schedule || data.schedule.failure)}
     <p>
       {plural(
         t,
@@ -24,7 +27,7 @@
         { list: data.label, subject: data.subject }
       )}
     </p>
-    <form method="post" action="?/send&locale={encodeURIComponent(data.work)}">
+    <form method="post" action="?/schedule&locale={encodeURIComponent(data.work)}">
       <input type="hidden" name="locale" value={data.work} />
       <input type="hidden" name="revisionId" value={data.revisionId} />
       <Choices
@@ -34,10 +37,33 @@
         legend={t('admin.email.send.locales')}
         locale={data.locale}
         options={data.choices.map((c) => ({ value: c.locale, label: `${c.locale}: ${c.subject}` }))}
-        selected={data.choices.map((c) => c.locale)}
+        selected={form?.locales ?? data.choices.map((c) => c.locale)}
       />
+      <Field
+        id="schedule-date"
+        name="date"
+        type="date"
+        locale={data.locale}
+        label={t('admin.newsletter.schedule.date')}
+        value={form?.date ?? ''}
+      />
+      <Field
+        id="schedule-time"
+        name="time"
+        type="time"
+        locale={data.locale}
+        label={t('admin.newsletter.schedule.time')}
+        value={form?.time ?? ''}
+        hint={data.scheduleZone}
+        hintInline
+      />
+      <p class="ui-hint">{t('admin.newsletter.schedule.latest')}</p>
       <Actions stack>
-        <Button type="submit"
+        <Button type="submit">{t('admin.newsletter.schedule.plan')}</Button>
+        <Button
+          variant="secondary"
+          type="submit"
+          formaction="?/send&locale={encodeURIComponent(data.work)}"
           >{t(
             data.web ? 'admin.newsletter.overview.sendWeb' : 'admin.newsletter.overview.sendMail'
           )}</Button

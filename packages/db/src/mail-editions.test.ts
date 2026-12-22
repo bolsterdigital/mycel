@@ -15,6 +15,8 @@ import {
   Invoker,
   buildRegistry,
   deliverEdition,
+  runScheduledEdition,
+  type Principal,
   recipientIntentKey,
   useCases,
   type EditionMailDeps,
@@ -233,6 +235,46 @@ describe.skipIf(skip)('mail editions over Postgres', () => {
     expect(await previous('en')).toBeNull();
     expect(await previous('nl', 'different')).toBeNull();
     expect(await previous('nl', LIST, made.item.id)).toBeNull();
+  });
+
+  it('serialises two workers on the same scheduled edition and reads the current key', async () => {
+    const admin = adminOf(tenantId);
+    const key = await invoker.run(useCases.createKey, admin, {
+      name: 'Newsletter planner',
+      capabilities: ['mailing:send', 'content:publish'],
+    });
+    const planner: Principal = {
+      ...admin,
+      actor: { kind: 'api-key', keyId: key.id },
+      capabilities: ['mailing:send', 'content:publish'],
+    };
+    const id = (
+      await invoker.run(useCases.createItem, admin, {
+        document: {
+          ...pageDocument({ title: { nl: 'Scheduled' }, locales: ['nl'] }),
+          type: 'article',
+          profile: 'edition',
+          delivery: { email: { listId: LIST, subject: { nl: 'Scheduled' } } },
+        },
+      })
+    ).item.id;
+    const at = new Date(Date.now() + 60_000);
+    await invoker.run(useCases.scheduleEdition, planner, {
+      itemId: id,
+      locales: ['nl'],
+      site: SITE,
+      at: at.toISOString(),
+    });
+    const job = await uow.run(admin, async (ctx) => ({
+      itemId: id,
+      scheduleId: (await ctx.mailEditions.schedule(id))!.id,
+    }));
+    const run = (db: typeof appDb) =>
+      uowOn(db).run(admin, (ctx) => runScheduledEdition({ ...ctx, clock: { now: () => at } }, job));
+    await Promise.all([run(appDb), run(appDb2)]);
+    const result = await invoker.run(useCases.listEditions, admin, { itemId: id });
+    expect(result.editions).toHaveLength(1);
+    expect(result.schedule).toBeNull();
   });
 
   it('makes one provider call per recipient when two workers run one edition', async () => {

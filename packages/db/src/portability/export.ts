@@ -130,6 +130,7 @@ export const TABLES = {
   mail_sends: 'operational',
   // What was sent, as it was sent (0070, ADR 018 rule 4): the tenant's newsletter archive.
   mail_archives: 'export',
+  mail_edition_schedules: 'operational',
   mail_editions: 'export',
   // A welcome series and its steps are site configuration (0082) and travel with the site. Who
   // is in a series is this installation's sending state, like `mail_sends`: an import starts

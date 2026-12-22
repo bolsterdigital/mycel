@@ -18,6 +18,7 @@ import { unpublish, withdrawReview } from '../lifecycle.js';
 import { ContentItem, ContentType, Slug } from '../model.js';
 import type { ItemRecord } from '../ports.js';
 import { lockItem, toContentItem } from '../service.js';
+import { assertEditionWritable } from '../../mailing/edition-guard.js';
 import { placingNavigation } from '../../navigation/prefooter.js';
 import '../../campaigns/ports.js';
 import '../../navigation/ports.js';
@@ -59,6 +60,7 @@ export const deleteItem = defineUseCase({
     // a navigation save waits, so it cannot add a reference this check has not seen.
     await ctx.navigation.lock('shared');
     const item = await lockItem(ctx, itemId);
+    await assertEditionWritable(ctx, item);
     // ADR 033 rule 9: a landing page leaves only after its campaign is archived, so a campaign
     // never points at a page in the trash while it can still take part or show a card.
     const campaign = await ctx.campaigns.byLandingItem(itemId);
@@ -102,6 +104,7 @@ export const deleteItem = defineUseCase({
       updatedAt: now,
       publication: item.publication.map((s) => withdrawReview(unpublish(s))),
     });
+    if (item.profile === 'edition') await ctx.mailEditions.clearSchedule(itemId);
     await ctx.content.trash(itemId, now);
     return { id: itemId, deletedAt: now.toISOString() };
   },

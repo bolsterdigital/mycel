@@ -5,14 +5,14 @@ import { randomUUID } from 'node:crypto';
 import { can, pickAny, startSlug, useCases, UseCaseError } from '@mycel/core';
 import { redirect } from '@sveltejs/kit';
 import { act, text, loaded } from '#lib/server/admin/admin-actions.js';
-import { requireTenantPrincipal } from '#lib/server/admin/admin.js';
+import { adminTimeZone, requireTenantPrincipal } from '#lib/server/admin/admin.js';
 import { runtime } from '#lib/server/runtime.js';
 import { signupLists } from '#lib/server/mail/newsletter.js';
 import { ui } from '../../../../../../i18n/index.js';
 import type { Actions, PageServerLoad } from './$types';
 
 const PAGE_SIZE = 25;
-const EDITION_VIEWS = ['all', 'draft', 'sent'] as const;
+const EDITION_VIEWS = ['all', 'draft', 'scheduled', 'sent'] as const;
 type View = (typeof EDITION_VIEWS)[number];
 
 export const load: PageServerLoad = async ({ parent, locals, url }) => {
@@ -27,14 +27,18 @@ export const load: PageServerLoad = async ({ parent, locals, url }) => {
       type: 'article',
       profile: 'edition',
       locale: work,
-      ...(view === 'all' ? {} : { editionSent: view === 'sent' }),
+      ...(view === 'all'
+        ? {}
+        : view === 'sent'
+          ? { editionSent: true }
+          : { editionSent: false, editionScheduled: view === 'scheduled' }),
       limit: PAGE_SIZE,
       ...(offset ? { offset } : {}),
     })
   );
   const editions = await Promise.all(
     page.items.map(async (item) => {
-      const { editions: sends } = await loaded(
+      const { editions: sends, schedule } = await loaded(
         invoker.run(useCases.listEditions, principal, { itemId: item.id })
       );
       const last = sends[0];
@@ -44,6 +48,7 @@ export const load: PageServerLoad = async ({ parent, locals, url }) => {
         title: pickAny(item.title, work, item.defaultLocale) ?? item.slug,
         status: publication?.status ?? 'draft',
         updatedAt: item.updatedAt,
+        schedule,
         sent: last
           ? { at: last.sentAt, recipients: last.recipients, delivering: !last.completedAt }
           : null,
@@ -62,6 +67,7 @@ export const load: PageServerLoad = async ({ parent, locals, url }) => {
   ).items[0];
   return {
     editions,
+    scheduleZone: (await adminTimeZone(locals)).site,
     previous: previous
       ? {
           id: previous.id,

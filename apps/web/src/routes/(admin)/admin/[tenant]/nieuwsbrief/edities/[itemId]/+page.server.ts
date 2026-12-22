@@ -3,7 +3,7 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { slugFromTitle, useCases, type ContentDocumentInput } from '@mycel/core';
 import { failureOf, fields, text } from '#lib/server/admin/admin-actions.js';
-import { requireTenantPrincipal } from '#lib/server/admin/admin.js';
+import { adminTimeZone, requireTenantPrincipal } from '#lib/server/admin/admin.js';
 import { refusalOf, refuse } from '#lib/server/http/refuse.js';
 import { emailFramePath } from '#lib/server/mail/email-preview.js';
 import { emailSite, refusalOutcome, NEWSLETTER_OUTCOMES } from '#lib/server/mail/newsletter.js';
@@ -20,6 +20,7 @@ export const load: PageServerLoad = async ({ parent, locals, params, url }) => {
   const overview = await overviewOf(locals.principal!, tenant, params.itemId, work, locale);
   return {
     ...overview,
+    scheduleZone: (await adminTimeZone(locals)).site,
     frame: emailFramePath(
       tenant.slug,
       params.itemId,
@@ -133,6 +134,12 @@ export const actions: Actions = {
       return { saved: panel, revisionId: saved.revision.id, slug: address.slug };
     } catch (thrown) {
       const error = refusalOf(thrown);
+      if (error.issues.some((i) => i.message === 'mailing.edition.scheduled-write'))
+        return fail(403, {
+          panel,
+          posted: fields(posted),
+          error: 'admin.newsletter.schedule.write' as const,
+        });
       const { status, body } = failureOf(error, panel, {
         conflict: 'admin.content.error.invalid',
         invalid: 'admin.content.error.invalid',
@@ -173,6 +180,15 @@ export const actions: Actions = {
       return { tested: true };
     } catch (error) {
       return fail(400, { copy: NEWSLETTER_OUTCOMES[refusalOutcome(refusalOf(error))] });
+    }
+  },
+  unschedule: async ({ locals, url, params }) => {
+    const { principal } = await requireTenantPrincipal(locals, url, params.tenant);
+    try {
+      await runtime().invoker.run(useCases.unscheduleEdition, principal, { itemId: params.itemId });
+      return { withdrawn: true };
+    } catch (error) {
+      return fail(409, { copy: NEWSLETTER_OUTCOMES[refusalOutcome(refusalOf(error))] });
     }
   },
   duplicate: async ({ locals, url, params }) => {

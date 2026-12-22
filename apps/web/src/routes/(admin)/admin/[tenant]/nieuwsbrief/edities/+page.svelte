@@ -17,7 +17,7 @@
       relative: data.dateFormat !== 'absolute',
     }).text;
   const views = $derived(
-    (['all', 'draft', 'sent'] as const).map((view) => ({
+    (['all', 'draft', 'scheduled', 'sent'] as const).map((view) => ({
       href: view === 'all' ? '?' : `?view=${view}`,
       label: t(`admin.newsletter.editions.view.${view}`),
       current: data.view === view,
@@ -33,9 +33,20 @@
           e.sent.recipients,
           { when: when(e.sent.at) }
         )
-      : e.status === 'published'
-        ? t('admin.newsletter.editions.publishedNotSent')
-        : fill(t('admin.newsletter.editions.draft'), { when: when(e.updatedAt) });
+      : e.schedule && !e.schedule.failure
+        ? fill(t('admin.newsletter.schedule.planned'), {
+            at: new Intl.DateTimeFormat(data.locale, {
+              dateStyle: 'medium',
+              timeStyle: 'short',
+              timeZone: data.scheduleZone,
+            }).format(new Date(e.schedule.at)),
+            zone: data.scheduleZone,
+          })
+        : e.schedule?.failure
+          ? t(`admin.newsletter.schedule.failure.${e.schedule.failure}`)
+          : e.status === 'published'
+            ? t('admin.newsletter.editions.publishedNotSent')
+            : fill(t('admin.newsletter.editions.draft'), { when: when(e.updatedAt) });
 </script>
 
 <svelte:head><title>{t('admin.newsletter.nav.editions')} · {data.tenant.name}</title></svelte:head>

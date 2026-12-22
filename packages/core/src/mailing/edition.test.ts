@@ -31,6 +31,8 @@ import {
   type EditionMailDeps,
 } from './edition-delivery.js';
 import { EDITION_SENT, EDITION_TEST_REQUESTED } from './edition.js';
+import { runScheduledEdition } from './edition-schedule.js';
+import { parseJobPayload } from '../jobs/types.js';
 import { inboxPreview, UNSUBSCRIBE_PLACEHOLDER } from './email.js';
 import { recipientIntentKey } from './send-attempts.js';
 import { ONE_CLICK_VALUE } from './unsubscribe.js';
@@ -117,6 +119,159 @@ describe('mailing.edition', () => {
     expect(inboxPreview('Override', 'Original')).toBe('Override');
     const lead = `${'a'.repeat(140)} additional words come after the limit`;
     expect(inboxPreview(undefined, lead)).toBe('a'.repeat(140));
+  });
+
+  describe('scheduled editions', () => {
+    const plannedDraft = async () => {
+      await signup('scheduled-reader@example.org');
+      const created = await invoker.run(useCases.createItem, admin, {
+        document: article({ profile: 'edition' }),
+      });
+      const member = await invoker.run(useCases.inviteMember, admin, {
+        email: 'planner@example.org',
+        capabilities: ['mailing:send', 'content:publish', 'content:write'],
+      });
+      const planner = principal({
+        actor: { kind: 'operator', operatorId: member.operatorId },
+        capabilities: member.capabilities,
+      });
+      const input = {
+        itemId: created.item.id,
+        locales: ['nl'],
+        site: SITE,
+        at: new Date(clock.now().getTime() + MINUTE).toISOString(),
+      };
+      return { created, planner, member, input };
+    };
+    const latestJob = () =>
+      parseJobPayload(
+        'mailing.edition.schedule',
+        uow.store.jobs.filter((j) => j.type === 'mailing.edition.schedule').at(-1)!.payload
+      );
+    const run = (job = latestJob()) => uow.run(admin, (ctx) => runScheduledEdition(ctx, job));
+    const detail = (id: string) => invoker.run(useCases.listEditions, admin, { itemId: id });
+
+    it('sends the latest revision at the minute, with the original planner and one delivery', async () => {
+      const { created, planner, input } = await plannedDraft();
+      await invoker.run(useCases.scheduleEdition, planner, input);
+      expect((await detail(input.itemId)).schedule).toEqual({ at: input.at, failure: null });
+      expect(
+        (
+          await invoker.run(useCases.listItems, admin, {
+            profile: 'edition',
+            editionScheduled: true,
+          })
+        ).items.map((i) => i.id)
+      ).toEqual([input.itemId]);
+      await expectCode(
+        invoker.run(useCases.updateItem, principal({ capabilities: ['content:write'] }), {
+          itemId: input.itemId,
+          baseRevisionId: created.revision.id,
+          document: article({ profile: 'edition', title: { nl: 'New copy', en: 'English' } }),
+        }),
+        'forbidden',
+        'mailing.edition.scheduled-write'
+      );
+      await expectCode(
+        invoker.run(useCases.scheduleItem, planner, {
+          itemId: input.itemId,
+          revisionId: created.revision.id,
+          locale: 'nl',
+          at: input.at,
+        }),
+        'conflict',
+        'mailing.edition.schedule-web'
+      );
+      const saved = await invoker.run(useCases.updateItem, planner, {
+        itemId: input.itemId,
+        baseRevisionId: created.revision.id,
+        document: article({
+          profile: 'edition',
+          delivery: { email: { listId: LIST, subject: { nl: 'Latest subject', en: 'Subject' } } },
+        }),
+      });
+      expect(await run()).toEqual({ next: new Date(input.at) });
+      clock.advance(MINUTE);
+      await run();
+      await run();
+      const result = await detail(input.itemId);
+      expect(result.schedule).toBeNull();
+      expect(result.editions).toHaveLength(1);
+      const sent = (await edition(result.editions[0]!.id))!;
+      expect(sent.locales[0]).toMatchObject({
+        revisionId: saved.revision.id,
+        subject: 'Latest subject',
+      });
+      const published = await invoker.run(useCases.getItem, admin, { itemId: input.itemId });
+      expect(published.item.publication[0]).toMatchObject({
+        status: 'published',
+        publishedRevisionId: saved.revision.id,
+      });
+      await deliver(sent.id);
+      expect(to()).toEqual(['scheduled-reader@example.org']);
+    });
+
+    it('withdraws or replaces a plan before it is due and ignores the earlier job', async () => {
+      const { planner, input } = await plannedDraft();
+      await invoker.run(useCases.scheduleEdition, planner, input);
+      const first = latestJob();
+      await invoker.run(useCases.unscheduleEdition, planner, { itemId: input.itemId });
+      await invoker.run(useCases.scheduleEdition, planner, {
+        ...input,
+        at: new Date(clock.now().getTime() + 2 * MINUTE).toISOString(),
+      });
+      clock.advance(MINUTE);
+      await run(first);
+      expect((await detail(input.itemId)).editions).toEqual([]);
+      await invoker.run(useCases.unscheduleEdition, planner, { itemId: input.itemId });
+      clock.advance(MINUTE);
+      await run();
+      expect(await detail(input.itemId)).toEqual({ editions: [], schedule: null });
+    });
+
+    it.each(['operator', 'api-key', 'agent', 'late'] as const)(
+      'records why a %s plan did not send or publish',
+      async (kind) => {
+        const { planner, input, member } = await plannedDraft();
+        const keyId = exampleId(0xbeef);
+        const actor =
+          kind === 'api-key'
+            ? ({ kind, keyId } as const)
+            : kind === 'agent'
+              ? ({ kind, keyId, sessionId: 'schedule-probe' } as const)
+              : planner.actor;
+        const sender = principal({ actor, capabilities: ['mailing:send', 'content:publish'] });
+        if (kind === 'api-key' || kind === 'agent')
+          await uow.run(admin, (ctx) =>
+            ctx.apiKeys.insert({
+              id: keyId,
+              name: 'planner',
+              keyHash: 'fixture',
+              prefix: 'probe',
+              capabilities: ['mailing:send', 'content:publish'],
+              createdBy: admin.actor,
+              createdAt: clock.now(),
+            })
+          );
+        await invoker.run(useCases.scheduleEdition, sender, input);
+        if (kind === 'operator')
+          await uow.run(admin, (ctx) => ctx.members.remove(member.operatorId));
+        if (kind === 'agent' || kind === 'api-key')
+          await uow.run(admin, (ctx) => ctx.apiKeys.revoke(keyId, clock.now()));
+        clock.advance(kind === 'late' ? 62 * MINUTE : MINUTE);
+        await run();
+        expect(await detail(input.itemId)).toMatchObject({
+          editions: [],
+          schedule: { failure: kind === 'late' ? 'late' : 'authorization' },
+        });
+        expect(
+          (
+            await invoker.run(useCases.getItem, admin, { itemId: input.itemId })
+          ).item.publication.every((state) => state.status === 'draft')
+        ).toBe(true);
+        expect(to()).toEqual([]);
+      }
+    );
   });
 
   it('sends an edition draft once with both capabilities, publishing only a web edition', async () => {

@@ -886,6 +886,12 @@ export const STORAGE = {
     ],
     retention: SUPPORTER_KEPT,
   },
+  mail_edition_schedules: {
+    category: 'mail',
+    owner: 'tenant',
+    copies: [ACTOR],
+    retention: SITE_KEPT,
+  },
   mail_editions: {
     category: 'mail',
     owner: 'tenant',

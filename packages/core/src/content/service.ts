@@ -9,6 +9,7 @@
 // because drafts must never reach a public visitor (the public projection is `public.ts`).
 
 import { z } from 'zod';
+import { assertEditionWritable } from '../mailing/edition-guard.js';
 import { publishFirstPublications } from './publication/first-published.js';
 import { requireActive } from '../entitlements/guards.js';
 import { type Issue, notFound, UseCaseError } from '../errors.js';
@@ -537,6 +538,7 @@ export const updateItem = defineUseCase({
   ],
   async handler(ctx, { itemId, baseRevisionId, document }) {
     const item = await lockItem(ctx, itemId);
+    await assertEditionWritable(ctx, item);
     if (item.type === 'page' && isStartSlug(item.type, item.slug)) await ctx.mailArchives.lock();
     const { next, previous, merge, provenance, unchanged } = await prepareItemSave(
       ctx,
@@ -577,6 +579,7 @@ export const updateSlug = defineUseCase({
   examples: [{ input: { itemId: exampleId(0x1), slug: 'over-ons' } }],
   async handler(ctx, { itemId, slug }) {
     const item = await lockItem(ctx, itemId);
+    await assertEditionWritable(ctx, item);
     if (item.slug === slug) return toContentItem(item);
     if (item.type === 'page' && isReservedPageSlug(slug))
       throw new UseCaseError('invalid_input', `"${slug}" is reserved`, [
@@ -861,7 +864,11 @@ export const scheduleItem = defineUseCase({
   output: ContentItem,
   examples: [{ input: { ...exampleTarget, at: '2030-01-01T09:00:00+01:00' } }],
   handler: (ctx, { itemId, revisionId, locale, at }) =>
-    changePublication(ctx, itemId, locale, async (state) => {
+    changePublication(ctx, itemId, locale, async (state, item) => {
+      if (item.profile === 'edition' && !(await ctx.mailEditions.forItem(itemId)).length)
+        throw new UseCaseError('conflict', 'schedule sending the edition instead', [
+          { path: '', message: 'mailing.edition.schedule-web' },
+        ]);
       const when = new Date(at);
       if (when.getTime() <= ctx.clock.now().getTime())
         throw new UseCaseError('invalid_input', 'the time is not in the future', [
@@ -912,6 +919,14 @@ export async function publishScheduled(
   const state = item.publication.find((s) => s.locale === job.locale);
   const run = scheduledRun(state, job, ctx.clock.now());
   if (run.kind === 'stale' || !state) return {};
+  // A legacy web-only schedule of an unsent edition must be withdrawn on upgrade.
+  if (item.profile === 'edition' && !(await ctx.mailEditions.forItem(item.id)).length) {
+    await ctx.content.save({
+      ...item,
+      publication: item.publication.map((s) => (s.locale === job.locale ? unschedule(s) : s)),
+    });
+    return {};
+  }
   if (run.kind === 'early') return { next: run.at };
   // A suspended site publishes nothing (ADR 015 rule 7); the job comes back tomorrow with its
   // pin, instead of using up attempts or losing the planned revision.

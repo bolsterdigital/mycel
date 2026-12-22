@@ -205,6 +205,14 @@ export const listEditions = defineUseCase({
   requires: 'content:read',
   input: z.object({ itemId: z.string().guid() }).strict(),
   output: z.object({
+    schedule: z
+      .object({
+        at: z.string().datetime(),
+        failure: z
+          .enum(['late', 'authorization', 'suspended', 'readiness', 'limit', 'failed'])
+          .nullable(),
+      })
+      .nullable(),
     editions: z.array(
       z.object({
         id: z.string().guid(),
@@ -219,7 +227,9 @@ export const listEditions = defineUseCase({
   examples: [{ input: { itemId: exampleId(0x1) } }],
   async handler(ctx, { itemId }) {
     const editions = await ctx.mailEditions.forItem(itemId);
+    const plan = await ctx.mailEditions.schedule(itemId);
     return {
+      schedule: plan ? { at: plan.at.toISOString(), failure: plan.failure } : null,
       editions: editions.map((e) => ({
         id: e.id,
         list: e.list,
@@ -272,6 +282,19 @@ export const testEdition = defineUseCase({
   },
 });
 
+export const SendEditionInput = z
+  .object({
+    itemId: z.string().guid(),
+    locales: z
+      .array(Locale)
+      .min(1)
+      .max(20)
+      .refine((l) => new Set(l).size === l.length, 'mailing.edition.locales.duplicate'),
+    site: EmailSite,
+    expectedRevisionId: z.string().guid().optional(),
+  })
+  .strict();
+
 export const sendEdition = defineUseCase({
   name: 'mailing.edition.send',
   kind: 'command',
@@ -280,18 +303,7 @@ export const sendEdition = defineUseCase({
   requires: 'mailing:send',
   effect: 'send',
   consumes: 'mail.monthly_max',
-  input: z
-    .object({
-      itemId: z.string().guid(),
-      locales: z
-        .array(Locale)
-        .min(1)
-        .max(20)
-        .refine((l) => new Set(l).size === l.length, 'mailing.edition.locales.duplicate'),
-      site: EmailSite,
-      expectedRevisionId: z.string().guid().optional(),
-    })
-    .strict(),
+  input: SendEditionInput,
   output: z.object({
     editionId: z.string().guid(),
     list: z.string(),
@@ -300,74 +312,85 @@ export const sendEdition = defineUseCase({
     sentAt: z.string().datetime(),
   }),
   examples: [{ input: { itemId: exampleId(0x1), locales: ['nl'], site: EXAMPLE_SITE } }],
-  async handler(ctx, { itemId, locales, site, expectedRevisionId }) {
-    const { principal } = ctx;
-    requireEntitled(principal, 'mailing.enabled');
-    const used = await ctx.usage.mailsThisMonth();
-    // A tenant at its limit sends nothing, whatever the list holds; the exact count follows.
-    withinLimit(ctx, 'mail.monthly_max', used);
-    // Locked: two sends of one article serialise, and a publication cannot move between
-    // reading the pointer and storing the edition.
-    const item = await ctx.content.lock(itemId);
-    if (!item) throw notFound('content item');
-    if (item.profile === 'edition') {
-      // Sending an edition can publish it. Enforce the separate publication capability
-      // inside the registry path, including API and MCP callers (ADR 018 rule 5).
-      if (!can(principal, 'content:publish'))
-        throw new UseCaseError('forbidden', 'missing capability content:publish');
-      if ((await ctx.mailEditions.forItem(itemId)).length)
-        throw refuse('mailing.edition.already-sent', 'duplicate the edition to send again');
-      if (expectedRevisionId !== item.latestRevisionId)
-        throw refuse('mailing.edition.changed', 'the edition changed after confirmation');
-    }
-    const revision =
-      item.profile === 'edition' ? await ctx.content.revision(itemId, item.latestRevisionId) : null;
-    if (revision?.document.type === 'article' && revision.document.delivery.email?.listId)
-      await ensureArchiveAddresses(ctx, revision.document.delivery.email.listId, locales);
-    const resolved = revision && (await resolveEditionOverviews(ctx, item, revision));
-    const made = [];
-    for (const locale of locales)
-      made.push(
-        await editionLocale(
-          ctx,
-          item,
-          locale,
-          site,
-          resolved?.revision.id,
-          resolved?.overviews.get(locale)
-        )
-      );
-    const list = made[0]!.list;
-    if (made.some((m) => m.list !== list))
-      throw refuse('mailing.edition.lists-differ', 'the published locales name different lists');
-    const recipients = await ctx.supporters.countMembers(list);
-    withinLimit(ctx, 'mail.monthly_max', used, recipients);
-
-    if (item.profile === 'edition') {
-      if (!recipients) throw refuse('mailing.edition.no-recipients', 'the list has no recipients');
-      if (!resolved || resolved.revision.document.type !== 'article') throw notFound('revision');
-      // The item lock spans publication and the stored mail. A refusal rolls both back.
-      if (resolved.revision.document.delivery.web) {
-        for (const locale of locales)
-          await publishItem.handler(ctx, { itemId, revisionId: resolved.revision.id, locale });
-      } else {
-        for (const state of item.publication)
-          if (state.publishedRevisionId || state.scheduleId)
-            await unpublishItem.handler(ctx, { itemId, locale: state.locale });
-      }
-    }
-
-    const id = ctx.ids.next();
-    const now = await storeEdition(ctx, {
-      id,
-      itemId,
-      list,
-      recipients,
-      made: made.map(({ list: _list, ...locale }) => locale),
-    });
-    return { editionId: id, list, recipients, locales, sentAt: now.toISOString() };
-  },
+  handler: (ctx, input) => sendEditionNow(ctx, input),
 });
+
+/** Shared atomic send for the confirmed request and the current scheduled plan. */
+export async function sendEditionNow(
+  ctx: TransactionContext,
+  { itemId, locales, site, expectedRevisionId }: z.infer<typeof SendEditionInput>,
+  scheduleId?: string
+) {
+  const { principal } = ctx;
+  requireEntitled(principal, 'mailing.enabled');
+  const used = await ctx.usage.mailsThisMonth();
+  // A tenant at its limit sends nothing, whatever the list holds; the exact count follows.
+  withinLimit(ctx, 'mail.monthly_max', used);
+  // Locked: two sends of one article serialise, and a publication cannot move between
+  // reading the pointer and storing the edition.
+  const item = await ctx.content.lock(itemId);
+  if (!item) throw notFound('content item');
+  if (item.profile === 'edition') {
+    const schedule = await ctx.mailEditions.schedule(itemId);
+    if (schedule && !schedule.failure && schedule.id !== scheduleId)
+      throw refuse('mailing.edition.scheduled', 'withdraw the scheduled send first');
+    // Sending an edition can publish it. Enforce the separate publication capability
+    // inside the registry path, including API and MCP callers (ADR 018 rule 5).
+    if (!can(principal, 'content:publish'))
+      throw new UseCaseError('forbidden', 'missing capability content:publish');
+    if ((await ctx.mailEditions.forItem(itemId)).length)
+      throw refuse('mailing.edition.already-sent', 'duplicate the edition to send again');
+    if (expectedRevisionId !== item.latestRevisionId)
+      throw refuse('mailing.edition.changed', 'the edition changed after confirmation');
+  }
+  const revision =
+    item.profile === 'edition' ? await ctx.content.revision(itemId, item.latestRevisionId) : null;
+  if (revision?.document.type === 'article' && revision.document.delivery.email?.listId)
+    await ensureArchiveAddresses(ctx, revision.document.delivery.email.listId, locales);
+  const resolved = revision && (await resolveEditionOverviews(ctx, item, revision));
+  const made = [];
+  for (const locale of locales)
+    made.push(
+      await editionLocale(
+        ctx,
+        item,
+        locale,
+        site,
+        resolved?.revision.id,
+        resolved?.overviews.get(locale)
+      )
+    );
+  const list = made[0]!.list;
+  if (made.some((m) => m.list !== list))
+    throw refuse('mailing.edition.lists-differ', 'the published locales name different lists');
+  const recipients = await ctx.supporters.countMembers(list);
+  withinLimit(ctx, 'mail.monthly_max', used, recipients);
+
+  if (item.profile === 'edition') {
+    if (!recipients) throw refuse('mailing.edition.no-recipients', 'the list has no recipients');
+    if (!resolved || resolved.revision.document.type !== 'article') throw notFound('revision');
+    // The item lock spans publication and the stored mail. A refusal rolls both back.
+    if (resolved.revision.document.delivery.web) {
+      for (const locale of locales)
+        await publishItem.handler(ctx, { itemId, revisionId: resolved.revision.id, locale });
+    } else {
+      for (const state of item.publication)
+        if (state.publishedRevisionId || state.scheduleId)
+          await unpublishItem.handler(ctx, { itemId, locale: state.locale });
+    }
+  }
+
+  const id = ctx.ids.next();
+  const now = await storeEdition(ctx, {
+    id,
+    itemId,
+    list,
+    recipients,
+    made: made.map(({ list: _list, ...locale }) => locale),
+  });
+  if (item.profile === 'edition') await ctx.mailEditions.clearSchedule(itemId);
+  return { editionId: id, list, recipients, locales, sentAt: now.toISOString() };
+}
 
 /**
  * Store an edition, publish `mailing.edition.sent` with its id and plan its delivery, in the

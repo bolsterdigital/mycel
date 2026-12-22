@@ -60,6 +60,9 @@ export const JobPayloads = {
    * (`deliverEdition`). Key `mailing.edition.deliver:<editionId>`. The id only: recipients are
    * read from the supporter projection at each run (ADR 019 rule 5).
    */
+  'mailing.edition.schedule': z
+    .object({ itemId: z.string().guid(), scheduleId: z.string().guid() })
+    .strict(),
   'mailing.edition.deliver': z.object({ editionId: z.string().guid() }).strict(),
   /**
    * Tenant job: one step of a welcome series for one person (MY-258, `runAutomationStep`). Key

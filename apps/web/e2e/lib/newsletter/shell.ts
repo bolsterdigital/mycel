@@ -181,7 +181,7 @@ export async function exerciseNewsletterShell(page: Page) {
   await exerciseEditionWorkspace(page, overviewUrl, subject);
   await page.getByRole('button', { name: 'Test naar mij sturen' }).click();
   await mailTo(ADMIN, new RegExp(`^\\[Test\\] ${subject}$`));
-  await page.locator('#send').getByRole('link', { name: 'Versturen…' }).click();
+  await page.locator('#send').getByRole('link', { name: 'Versturen of inplannen…' }).click();
   await expect(page.getByRole('heading', { name: 'Versturen', exact: true })).toBeVisible();
   await setTextSize(page, '200%');
   await layoutGate(page, 'edition send confirmation');
@@ -197,7 +197,7 @@ export async function exerciseNewsletterShell(page: Page) {
       await login(english, `${new URL(page.url()).pathname}?locale=nl`, ADMIN, {
         'accept-language': 'en',
       });
-      await expect(english.getByRole('button', { name: 'Send email only' })).toBeVisible();
+      await expect(english.getByRole('button', { name: 'Send now, email only' })).toBeVisible();
       await setTextSize(english, '200%');
       await layoutGate(english, 'edition confirmation English');
       await expectNoAxeViolations(english);
@@ -205,7 +205,43 @@ export async function exerciseNewsletterShell(page: Page) {
       await context.close();
     }
   }
-  await page.getByRole('button', { name: 'Verstuur alleen als mail' }).click();
+  await page.getByLabel('Verzenddatum', { exact: true }).fill('2099-01-02');
+  // Enter in a field is the form's default action: it plans, and can never mail the list.
+  await page.getByLabel('Verzendtijd', { exact: true }).fill('08:00');
+  await page.getByLabel('Verzendtijd', { exact: true }).press('Enter');
+  await expect(page.getByText('Ingepland voor', { exact: false })).toBeVisible();
+  await setTextSize(page, '200%');
+  await layoutGate(page, 'scheduled edition');
+  await expectNoAxeViolations(page);
+  if (isA11y())
+    await page.screenshot({
+      path: test.info().outputPath('edition-scheduled-320-200.png'),
+      fullPage: true,
+    });
+  await page.goto('/admin/probe/nieuwsbrief/edities?view=scheduled');
+  await expect(page.getByRole('link', { name: new RegExp(subject) })).toBeVisible();
+  await page.goto(overviewUrl);
+  await page.getByRole('button', { name: 'Inplanning intrekken' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('De inplanning is ingetrokken.')).toBeVisible();
+  await page.locator('#send').getByRole('link', { name: 'Versturen of inplannen…' }).click();
+  // Half a moment plans nothing, and a filled-in moment refuses the immediate send; both answers
+  // keep what was typed, so emptying the date is the sender's own step.
+  const date = page.getByLabel('Verzenddatum', { exact: true });
+  await date.fill('2099-01-02');
+  await date.press('Enter');
+  await expect(page.getByText('Kies een datum en tijd in de toekomst.')).toBeVisible();
+  await expect(date).toHaveValue('2099-01-02');
+  const sendNow = page.getByRole('button', { name: 'Nu versturen, alleen als mail' });
+  await sendNow.click();
+  await expect(page.getByText('Er is niets verstuurd', { exact: false })).toBeVisible();
+  await expect(date).toHaveValue('2099-01-02');
+  await setTextSize(page, '200%');
+  await layoutGate(page, 'refused immediate send');
+  await expectNoAxeViolations(page);
+  await date.fill('');
+  await sendNow.focus();
+  await page.keyboard.press('Enter');
   await expect(page.getByText('Verstuurd naar 1 abonnee.')).toBeVisible();
   await mailTo(subscriber, new RegExp(`^${subject}$`));
   if (isA11y()) {

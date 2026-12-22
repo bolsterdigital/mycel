@@ -2,6 +2,9 @@
 
 import { sql, type Kysely, type Selectable } from 'kysely';
 import {
+  Actor,
+  EmailSite,
+  storedActor,
   type MailArchive,
   type MailArchivesRepository,
   type MailAutomation,
@@ -223,6 +226,42 @@ export function mailSendsRepository(trx: Trx, tenantId: string): MailSendsReposi
  */
 export function mailEditionsRepository(trx: Trx, tenantId: string): MailEditionsRepository {
   return {
+    async schedule(itemId) {
+      const row = await trx
+        .selectFrom('mail_edition_schedules')
+        .selectAll()
+        .where('item_id', '=', itemId)
+        .executeTakeFirst();
+      return row
+        ? {
+            id: row.id,
+            itemId: row.item_id,
+            at: new Date(row.run_at),
+            locales: row.locales,
+            site: EmailSite.parse(row.site),
+            actor: Actor.parse(row.actor),
+            failure: row.failure,
+          }
+        : null;
+    },
+    async setSchedule(schedule) {
+      const values = {
+        id: schedule.id,
+        run_at: schedule.at,
+        locales: schedule.locales,
+        site: JSON.stringify(schedule.site),
+        actor: JSON.stringify(storedActor(schedule.actor)),
+        failure: schedule.failure,
+      };
+      await trx
+        .insertInto('mail_edition_schedules')
+        .values({ tenant_id: tenantId, item_id: schedule.itemId, ...values })
+        .onConflict((oc) => oc.columns(['tenant_id', 'item_id']).doUpdateSet(values))
+        .execute();
+    },
+    async clearSchedule(itemId) {
+      await trx.deleteFrom('mail_edition_schedules').where('item_id', '=', itemId).execute();
+    },
     async insert(edition) {
       await trx
         .insertInto('mail_editions')

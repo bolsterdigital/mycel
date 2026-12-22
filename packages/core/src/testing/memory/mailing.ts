@@ -134,6 +134,13 @@ export function memoryMailSends(s: TenantStore): MailSendsRepository {
 /** `mail_editions` in memory: insert once, then only the two delivery fields move. */
 export function memoryMailEditions(s: TenantStore): MailEditionsRepository {
   return {
+    schedule: async (itemId) => structuredClone(s.editionSchedules.get(itemId) ?? null),
+    async setSchedule(schedule) {
+      s.editionSchedules.set(schedule.itemId, structuredClone(schedule));
+    },
+    async clearSchedule(itemId) {
+      s.editionSchedules.delete(itemId);
+    },
     async insert(edition) {
       if (s.mailEditions.has(edition.id)) throw new Error('edition exists');
       s.mailEditions.set(

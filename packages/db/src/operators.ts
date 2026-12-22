@@ -82,6 +82,15 @@ export function membershipRepository(trx: Trx, tenantId: string): MembershipRepo
     async lock() {
       await advisoryLock(trx, 'members', tenantId);
     },
+    async lockCapabilities(operatorId) {
+      const row = await trx
+        .selectFrom('tenant_memberships')
+        .select('capabilities')
+        .where('operator_id', '=', operatorId)
+        .forUpdate()
+        .executeTakeFirst();
+      return (row?.capabilities as Capability[] | undefined) ?? null;
+    },
     async list() {
       return (await members().orderBy('o.email').orderBy('m.operator_id').execute()).map(toMember);
     },
@@ -181,6 +190,16 @@ export function apiKeyRepository(trx: Trx, tenantId: string): ApiKeyRepository {
     revokedAt: toIso(r.revoked_at),
   });
   return {
+    async lockActive(id) {
+      const row = await trx
+        .selectFrom('api_keys')
+        .select('capabilities')
+        .where('id', '=', id)
+        .where('revoked_at', 'is', null)
+        .forUpdate()
+        .executeTakeFirst();
+      return (row?.capabilities as Capability[] | undefined) ?? null;
+    },
     async list() {
       return (await trx.selectFrom('api_keys').select(columns).orderBy('id', 'desc').execute()).map(
         toSummary
