@@ -145,7 +145,7 @@ async function expectSides(page: Page, swap: Side, reveal: Side) {
       for (const timing of observed.timings) {
         if (timing.pseudo.endsWith('(doc-title)')) {
           expect(timing).toMatchObject({
-            duration: 360,
+            duration: 250,
             delay: 0,
             easing: 'cubic-bezier(0.22, 0.61, 0.36, 1)',
           });

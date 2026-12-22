@@ -358,7 +358,12 @@ function enhanceCoverArrow() {
     )
       return;
     root.setAttribute('data-cover-scroll', '');
-    requestAnimationFrame(() => root.removeAttribute('data-cover-scroll'));
+    // The first frame can still be resolving the native fragment scroll. Keep the
+    // marker through that render, then clear it even if the click was cancelled
+    // or the target was already in place (neither produces a scroll event).
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => root.removeAttribute('data-cover-scroll'))
+    );
   });
 }
 

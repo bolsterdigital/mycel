@@ -49,11 +49,11 @@
   animation-duration: 250ms;
 }
 @media (prefers-reduced-motion: no-preference) {
-  /* Keep the title in view a little longer without slowing the rest of the page. */
+  /* Use the same 250ms as the rest of the page. The transition layer takes
+     clicks until its last animation ends, even over the stationary header. */
   ::view-transition-group(doc-title),
   ::view-transition-old(doc-title),
   ::view-transition-new(doc-title) {
-    animation-duration: 360ms;
     animation-timing-function: cubic-bezier(0.22, 0.61, 0.36, 1);
   }
   /* On Back the photo used to cover the moving title. Fit each snapshot without

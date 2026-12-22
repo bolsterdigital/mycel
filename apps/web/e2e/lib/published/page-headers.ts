@@ -155,7 +155,19 @@ export async function exerciseCoverArrow(page: Page) {
     if (isA11y()) {
       await arrow.evaluate((link) => {
         link.removeAttribute('data-scroll-ended');
+        link.removeAttribute('data-first-frame');
         const start = scrollY;
+        // A fast browser may scroll smoothly even if the style disappears before
+        // the first paint. Check that frame as well as the actual movement below.
+        link.addEventListener(
+          'click',
+          () =>
+            requestAnimationFrame(() => {
+              const behaviour = getComputedStyle(document.documentElement).scrollBehavior;
+              link.setAttribute('data-first-frame', behaviour);
+            }),
+          { once: true }
+        );
         document.addEventListener(
           'scroll',
           () => {
@@ -175,6 +187,8 @@ export async function exerciseCoverArrow(page: Page) {
     if (isA11y()) await expect(arrow).toHaveAttribute('data-scroll-ended', '');
     await expect.poll(distance, { intervals: [50] }).toBeLessThanOrEqual(1);
     await expect(page.locator('html')).toHaveCSS('scroll-behavior', 'auto');
+    if (isA11y())
+      await expect(arrow).toHaveAttribute('data-first-frame', smooth ? 'smooth' : 'auto');
     expect(await arrow.evaluate((link) => link.hasAttribute('data-intermediate'))).toBe(smooth);
   };
   await activate(isA11y());
