@@ -32,6 +32,9 @@ export async function exerciseAuthorChoices(
       await authors.locator('[data-choice-search]').evaluate((input: HTMLInputElement, value) => {
         input.value = value;
       }, restored);
+      await authors.getByLabel(name).evaluate((input: HTMLInputElement, checked) => {
+        input.checked = checked;
+      }, !restored);
       expect(
         await list.evaluate((element) => {
           element.scrollTop = 300;
@@ -46,6 +49,8 @@ export async function exerciseAuthorChoices(
     await page.unroute('**/_admin/choices.js');
     await expect(search).toHaveValue(restored);
     await expect(authors.getByText('Gekozen: Ver Weg')).toBeVisible();
+    await expect(authors.getByLabel(name)).toBeChecked({ checked: !restored });
+    if (!restored) await expect(authors.locator('[data-choice-chosen]')).toContainText(name);
     expect(await list.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
     if (restored) {
       const matching = await authors.locator('.ui-choice').filter({ hasText: restored }).count();
