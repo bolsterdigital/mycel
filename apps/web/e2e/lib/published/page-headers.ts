@@ -137,6 +137,14 @@ export async function exerciseSplitHeader(page: Page, request: APIRequestContext
 export async function exerciseCoverArrow(page: Page) {
   const arrow = page.locator('.page-cover-arrow');
   const target = page.locator('#page-content');
+  if (isA11y()) {
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      await new Promise<void>((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => done()))
+      );
+    });
+  }
   const distance = () =>
     target.evaluate((el) => {
       const padding = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;

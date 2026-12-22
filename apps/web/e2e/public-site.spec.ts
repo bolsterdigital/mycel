@@ -1026,8 +1026,10 @@ test.describe('content-routes', () => {
       expect(fit.lines, `unbroken title wraps at ${size}`).toBeGreaterThan(1);
       expect(fit.past, `unbroken title stays inside the cover at ${size}`).toBe(0);
     }
-    await page.reload();
+    // Load at the final width. A resize after reload can scroll the focused arrow
+    // while the header is still being measured, before Enter starts the fragment.
     await page.setViewportSize(WIDE);
+    await page.goto(path);
     await exerciseCoverArrow(page);
 
     // The choice sits in the editor of an article, and the preview of the unsaved form shows the
