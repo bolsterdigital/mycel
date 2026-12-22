@@ -475,6 +475,8 @@ export const audience: Partial<Record<UiKey, string>> = {
     'Alleen iemand met verzendrecht kan een ingeplande editie opslaan.',
   'admin.newsletter.schedule.already': 'Trek eerst de inplanning in.',
   'admin.newsletter.schedule.due': 'Het geplande moment is aangebroken.',
+  'admin.newsletter.schedule.momentGiven':
+    'Er is niets verstuurd, want er is een verzenddatum of -tijd ingevuld. Plan de verzending in, of maak beide velden leeg om nu te versturen.',
   'admin.newsletter.schedule.timeInvalid': 'Kies een datum en tijd in de toekomst.',
   'admin.newsletter.schedule.failure.late':
     'De editie is niet verstuurd omdat het geplande moment meer dan een uur verstreken was.',
@@ -547,8 +549,8 @@ export const audience: Partial<Record<UiKey, string>> = {
     'Deze editie met onderwerp “{subject}” gaat naar {n} bevestigde abonnee van {list} als mail. Een verstuurde mail kun je niet terughalen.',
   'admin.newsletter.overview.confirmMail.other':
     'Deze editie met onderwerp “{subject}” gaat naar {n} bevestigde abonnees van {list} als mail. Een verstuurde mail kun je niet terughalen.',
-  'admin.newsletter.overview.sendWeb': 'Verstuur en zet op de site',
-  'admin.newsletter.overview.sendMail': 'Verstuur alleen als mail',
+  'admin.newsletter.overview.sendWeb': 'Nu versturen en op de site zetten',
+  'admin.newsletter.overview.sendMail': 'Nu versturen, alleen als mail',
   'admin.newsletter.overview.saved': 'Opgeslagen',
   'admin.newsletter.overview.source': 'Begin met',
   'admin.newsletter.overview.previous': 'Vorige editie: {title}',

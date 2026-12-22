@@ -466,6 +466,8 @@ export const audience = {
     'Only someone with permission to send can save a scheduled edition.',
   'admin.newsletter.schedule.already': 'Withdraw the scheduled send first.',
   'admin.newsletter.schedule.due': 'The scheduled moment has arrived.',
+  'admin.newsletter.schedule.momentGiven':
+    'Nothing was sent, because a send date or time is filled in. Schedule the send, or empty both fields to send now.',
   'admin.newsletter.schedule.timeInvalid': 'Choose a future date and time.',
   'admin.newsletter.schedule.failure.late':
     'The edition was not sent because the planned time passed by more than an hour.',
@@ -535,8 +537,8 @@ export const audience = {
     'This edition with subject “{subject}” goes to {n} confirmed subscriber of {list} by email. A sent email cannot be recalled.',
   'admin.newsletter.overview.confirmMail.other':
     'This edition with subject “{subject}” goes to {n} confirmed subscribers of {list} by email. A sent email cannot be recalled.',
-  'admin.newsletter.overview.sendWeb': 'Send and publish on the site',
-  'admin.newsletter.overview.sendMail': 'Send email only',
+  'admin.newsletter.overview.sendWeb': 'Send now and publish on the site',
+  'admin.newsletter.overview.sendMail': 'Send now, email only',
   'admin.newsletter.overview.saved': 'Saved',
   'admin.newsletter.overview.source': 'Start with',
   'admin.newsletter.overview.previous': 'Previous edition: {title}',

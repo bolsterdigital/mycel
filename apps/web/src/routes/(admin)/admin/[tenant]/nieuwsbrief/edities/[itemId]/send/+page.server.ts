@@ -36,24 +36,30 @@ export const load: PageServerLoad = async ({ parent, locals, params, url }) => {
   return { ...overview, choices, scheduleZone: (await adminTimeZone(locals)).site };
 };
 
+/** What the sender chose, for the form a refusal shows again. */
+const chosen = (data: FormData) => ({
+  date: text(data, 'date'),
+  time: text(data, 'time'),
+  locales: data.getAll('locales').map(String),
+});
+
 export const actions: Actions = {
   schedule: async ({ locals, url, params, request }) => {
     const { tenant, principal } = await requireTenantPrincipal(locals, url, params.tenant);
     await readEdition(principal, params.itemId);
     const data = await request.formData();
     const work = text(data, 'locale');
+    const { date, time, locales } = chosen(data);
     try {
       await runtime().invoker.run(useCases.scheduleEdition, principal, {
         itemId: params.itemId,
-        locales: data.getAll('locales').map(String),
-        at: instant(
-          `${text(data, 'date')}T${text(data, 'time')}`,
-          (await adminTimeZone(locals)).site
-        ),
+        locales,
+        at: instant(`${date}T${time}`, (await adminTimeZone(locals)).site),
         site: await emailSite(principal, tenant),
       });
     } catch (error) {
-      return fail(409, { copy: NEWSLETTER_OUTCOMES[refusalOutcome(refusalOf(error))] });
+      const copy = NEWSLETTER_OUTCOMES[refusalOutcome(refusalOf(error))];
+      return fail(409, { copy, date, time, locales });
     }
     redirect(
       303,
@@ -65,15 +71,25 @@ export const actions: Actions = {
     await readEdition(principal, params.itemId);
     const data = await request.formData();
     const work = text(data, 'locale');
+    const { date, time, locales } = chosen(data);
+    // A mail cannot be recalled: a moment in the form means the sender may have meant to plan.
+    if (date || time)
+      return fail(409, {
+        copy: 'admin.newsletter.schedule.momentGiven' as const,
+        date,
+        time,
+        locales,
+      });
     try {
       await runtime().invoker.run(useCases.sendEdition, principal, {
         itemId: params.itemId,
-        locales: data.getAll('locales').map(String),
+        locales,
         expectedRevisionId: text(data, 'revisionId'),
         site: await emailSite(principal, tenant),
       });
     } catch (error) {
-      return fail(409, { copy: NEWSLETTER_OUTCOMES[refusalOutcome(refusalOf(error))] });
+      const copy = NEWSLETTER_OUTCOMES[refusalOutcome(refusalOf(error))];
+      return fail(409, { copy, date, time, locales });
     }
     redirect(
       303,
