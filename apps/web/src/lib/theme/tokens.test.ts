@@ -423,13 +423,14 @@ describe('theme tokens', () => {
   });
 
   // On a slow phone the default font is most of what stands before the largest element: the whole
-  // Inter with every stylistic alternate (159 KB) held a full article at 0.98. A new
-  // Inter version built with `--layout-features='*'` turns this red; see docs/reference/fonts.md.
+  // Inter with every stylistic alternate (159 KB) held a full article at 0.98, and the weights
+  // below 400 that no theme can choose (17 KB) at 0.99. A new Inter version built without the
+  // recipe in docs/reference/fonts.md turns this red.
   it('keeps the default font light: every first visit downloads it', () => {
     const bytes = (style: string) =>
       statSync(new URL(`../../../static/fonts/inter/inter-latin-${style}.woff2`, import.meta.url))
         .size;
-    expect(bytes('roman')).toBeLessThan(75_000);
+    expect(bytes('roman')).toBeLessThan(57_000);
     expect(bytes('italic')).toBeLessThan(40_000);
   });
 

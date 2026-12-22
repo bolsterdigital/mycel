@@ -22,7 +22,7 @@ export interface CatalogueFont {
 }
 
 export const FONTS = {
-  inter: { family: 'Inter', category: 'sans', weights: { min: 100, max: 900 }, italic: true },
+  inter: { family: 'Inter', category: 'sans', weights: { min: 400, max: 900 }, italic: true },
   'mycel-serif': {
     family: 'Mycel Serif',
     category: 'serif',
