@@ -1849,11 +1849,6 @@ test.describe('article-writing', () => {
 test.describe('attention', () => {
   test.use({ locale: 'nl-NL' });
 
-  const line = (text: string) => ({
-    type: 'doc',
-    content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
-  });
-
   test('an offer and a failed task reach the bell, are read, and leave once solved', async ({
     page,
     request,
@@ -2149,11 +2144,6 @@ test.describe('after a save that merged', () => {
 
 test.describe('bulk section', () => {
   test.use({ locale: 'nl-NL' });
-
-  const line = (text: string) => ({
-    type: 'doc',
-    content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
-  });
   test('bulk section saves a draft and restores the previous section', async ({
     page,
     request,
@@ -2213,11 +2203,6 @@ test.describe('bulk section', () => {
 // The trash (ADR 030): the row asks first, a link from elsewhere refuses, and it comes back offline.
 test.describe('content-trash', () => {
   test.use({ locale: 'nl-NL' });
-
-  const line = (text: string) => ({
-    type: 'doc',
-    content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
-  });
 
   test('a row goes to the trash after a question, is refused while linked, and comes back', async ({
     page,
