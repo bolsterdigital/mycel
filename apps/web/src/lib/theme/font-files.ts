@@ -46,7 +46,7 @@ type Shape =
   | { kind: 'static'; weights: readonly number[]; italics: readonly number[] };
 
 const SHAPES: Record<FontKey, Shape> = {
-  inter: { kind: 'variable', dir: 'inter', roman: '100 900', italic: '400 700' },
+  inter: { kind: 'variable', dir: 'inter', roman: '400 900', italic: '400 700' },
   'mycel-serif': { kind: 'variable', dir: 'source-serif-4', roman: '200 900', italic: '200 900' },
   'open-sans': { kind: 'variable', dir: 'open-sans', roman: '300 800', italic: '300 800' },
   rubik: { kind: 'variable', dir: 'rubik', roman: '300 900', italic: '300 900' },
