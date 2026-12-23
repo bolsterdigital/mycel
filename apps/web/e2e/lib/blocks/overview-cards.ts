@@ -22,6 +22,7 @@ import { NARROW, layoutGate, setTextSize } from '../layout';
 import { login } from '../login';
 import { block as editBlock, editorReady, save as saveBlock } from '../editor';
 import { transitionSettled } from '../navigation/transition';
+import { shareCardOf } from '../published/share-cards';
 
 export const LONG = 'Zes nieuwe faunapassages in één jaar';
 
@@ -316,6 +317,8 @@ export async function exerciseEditorialRevalidation(page: Page) {
       },
     });
     await publish(home.item.id, home.revision.id);
+    // The head names the page's own share card once the worker drew it, which changes the ETag.
+    await shareCardOf(page.request, path);
     const current = await page.request.get(path);
     expect(await current.text()).toContain('Oude artikelkop');
     const etag = current.headers()['etag']!;
