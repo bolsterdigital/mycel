@@ -206,6 +206,11 @@ export async function exerciseImageEditor(page: Page) {
   await choosePhoto(page, 'vrij');
   await expect(page.locator('[data-photo-facts]')).toContainText('Maker vrij');
   await expect(page.locator('[data-photo-facts]')).toContainText('CC BY-SA 4.0');
+  // The picker names the photo, so the package does not; the alt text is named by its label alone.
+  const editor = page.locator('[data-image-editor]');
+  await expect(editor.getByText('vrij.jpg').filter({ visible: true })).toHaveCount(1);
+  const alt = editor.getByRole('textbox', { name: 'Alt-tekst', exact: true });
+  await expect(alt).toHaveAccessibleDescription(/\S/);
   for (const [format, height] of [
     ['Vierkant (1:1)', 1080],
     ['Staand (4:5)', 1350],
