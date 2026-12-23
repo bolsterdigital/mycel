@@ -15,17 +15,17 @@ describe('imageName', () => {
 
 describe('fontSource', () => {
   const fonts = { 'inter:700': { url: '/fonts/inter.woff2', weight: '400 700' } };
-  it('gives the file of a catalogue font in the weight asked for', () => {
+  it('gives the file of a catalogue font in the weight asked for', async () => {
     const font = { family: 'Inter', weight: 700, face: { kind: 'catalog', key: 'inter' } } as const;
-    expect(fontSource({ fonts } as never, font as never)).toMatchObject({
+    expect(await fontSource({ fonts }, font)).toMatchObject({
       url: '/fonts/inter.woff2',
     });
-    expect(() => fontSource({ fonts } as never, { ...font, weight: 500 } as never)).toThrow();
+    await expect(fontSource({ fonts }, { ...font, weight: 500 })).rejects.toThrow('unknown font');
   });
-  it('refuses an uploaded font', () => {
-    const face = { kind: 'asset', id: 'x', sha256: 'a'.repeat(64) };
-    expect(() =>
-      fontSource({ fonts } as never, { family: 'Eigen', weight: 700, face } as never)
-    ).toThrow('unknown font');
+  it('refuses an uploaded font the style does not name', async () => {
+    const face = { kind: 'asset', asset: { id: 'x', sha256: 'a'.repeat(64) } } as const;
+    await expect(fontSource({ fonts }, { family: 'Eigen', weight: 700, face })).rejects.toThrow(
+      'unknown font'
+    );
   });
 });

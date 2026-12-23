@@ -168,7 +168,7 @@
     showHeading={false}
     initialTitle=""
     initialCaption=""
-    resolveFont={async (font) => fontSource({ fonts }, font)}
+    resolveFont={(font) => fontSource({ fonts }, font)}
     resolveLogo={readLogo}
     saveAction={{
       label: t('admin.imageEditor.save'),

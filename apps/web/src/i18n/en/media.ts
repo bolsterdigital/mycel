@@ -91,12 +91,8 @@ export const media = {
     'This site has no house style of its own yet. Your image gets the default colours and fonts.',
   'admin.imageEditor.light': 'Light',
   'admin.imageEditor.dark': 'Dark',
-  'admin.imageEditor.ownFont.title': 'The site’s own font cannot go into an image',
-  'admin.imageEditor.ownFont.heading': 'Headings: {instead} instead of {family}.',
-  'admin.imageEditor.ownFont.body': 'Text: {instead} instead of {family}.',
-  'admin.imageEditor.ownFont.why':
-    'The licence of the own font is on record for the site only, not for images you share.',
-  'admin.imageEditor.ownFont.continue': 'Continue with the replacement font',
+  'admin.imageEditor.ownFont':
+    'This image uses your site’s own font. Your organisation makes sure that its licence covers this use.',
   'admin.imageEditor.fontsFailed': 'The fonts of this house style did not load. Reload the page.',
   'admin.imageEditor.logoFailed': 'The logo did not load. Reload the page.',
   'admin.imageEditor.photo': 'Photo from Media',

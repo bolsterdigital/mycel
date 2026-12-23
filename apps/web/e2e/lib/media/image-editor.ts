@@ -115,6 +115,31 @@ function reports(page: Page): string[] {
   return seen;
 }
 
+/** Stores one fixed design on a site and gives the pixels of the item Media then holds. */
+async function storedPixels(page: Page, on: Site): Promise<Buffer> {
+  const before = new Set((await stored(on, 'zelfde-ontwerp')).map((item) => item.id));
+  await open(page, on);
+  await title(page).fill('Zelfde ontwerp');
+  await expect(store(page)).toBeEnabled();
+  await store(page).click();
+  await says(page, 'Het beeld staat in Media.');
+  const made = (await stored(on, 'zelfde-ontwerp')).filter((item) => !before.has(item.id));
+  expect(made).toHaveLength(1);
+  const facts = await page.request.get(`/admin/${on.slug}/media/create/source?id=${made[0]!.id}`);
+  const { url } = (await facts.json()) as { url: string };
+  return sharp(await (await page.request.get(url)).body())
+    .raw()
+    .toBuffer();
+}
+
+/** The uploaded fonts the page loaded for the canvas. */
+const ownFaces = (page: Page) =>
+  page.evaluate(() =>
+    [...document.fonts]
+      .filter((face) => face.status === 'loaded' && face.family.startsWith('dk-font-'))
+      .map((face) => face.family)
+  );
+
 async function start(page: Page) {
   const email = `beeld-${randomUUID().slice(0, 8)}@probe.test`;
   const [a, b] = [await site('a', email, THEME_A), await site('b', email, THEME_B)];
@@ -303,9 +328,13 @@ export async function exerciseImageEditorFailures(page: Page) {
   expect(await stored(a, 'later')).toEqual([]);
   expect((await open(page, a))!.status()).toBe(403);
 
-  // A site with a font of its own: named, and replaced only after the editor's word.
+  // A site with a font of its own: the editor opens at once and the stored image is drawn in it,
+  // so the same design in the catalogue font is another picture.
+  const seen = reports(page);
+  const inCatalogue = await storedPixels(page, b);
+  expect(await ownFaces(page)).toEqual([]);
   const bytes = await readFile(
-    new URL('../../../static/fonts/inter/inter-latin-roman.woff2', import.meta.url)
+    new URL('../../../static/fonts/poppins/poppins-latin-700.woff2', import.meta.url)
   );
   await asOwner((owner) =>
     uploadSiteFontFace(
@@ -327,11 +356,13 @@ export async function exerciseImageEditorFailures(page: Page) {
       () => {}
     )
   );
-  await open(page, b);
-  await expect(page.getByText('in plaats van Eigen Letter')).toBeVisible();
-  await expect(page.locator('[data-image-editor]')).toHaveCount(0);
+  const inOwnFont = await storedPixels(page, b);
+  expect(await ownFaces(page)).toEqual([expect.stringMatching(/^dk-font-heading-700-normal-/)]);
+  expect(inOwnFont.equals(inCatalogue)).toBe(false);
+  await expect(page.getByText('de eigen letter van jullie site')).toBeVisible();
   await expectNoAxeViolations(page, { label: 'image editor, own font', dark: true });
-  await page.getByRole('link', { name: 'Verder met de vervangende letter' }).click();
-  await expect(page.locator('[data-image-editor]')).toBeVisible();
-  await expect(page.getByText('in plaats van Eigen Letter')).toBeVisible();
+  await page.setViewportSize(NARROW);
+  await setTextSize(page, '200%');
+  await layoutGate(page, 'image editor, own font');
+  expect(seen).toEqual([]);
 }

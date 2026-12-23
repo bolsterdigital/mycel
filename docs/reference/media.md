@@ -156,7 +156,7 @@ Tenant archives include video records, published tracks, poster assets and retai
 
 **House style** (`apps/web/src/lib/server/admin/media/house-style.ts`). Two profiles, light and dark: the primary and accent colours of that palette, the heading and body font with the heading weight, and the site's logo. The versions of the theme and the logo are read again at the end; when one changed in between, everything is read once more, and after three attempts the page asks to be reloaded. A design that is open keeps the style it started with.
 
-**Fonts.** Only the fonts Mycel ships go into an image. The licence recorded with a site's own font covers serving it from the site's domains, not an image that is shared elsewhere. Such a site first sees which font stands in, and the editor opens after the operator chose that (`?fonts=theme`).
+**Fonts.** An image is drawn in the fonts of the site: a role with an uploaded font ([fonts.md](fonts.md#a-sites-own-font-my-302)) uses that font, in the roman cut nearest to the theme's weight, and any other role its catalogue font. The browser reads the uploaded file from the preview's font route (`/admin/<tenant>/preview/_font/<file>`) and the editor holds it against the hash in the profile; a file that does not load or match gives a message and no image. The page has one line that the organisation sees to the licence of its own font. Nothing asks for a confirmation (ADR 013 rule 1, amendment of 2026-12-23).
 
 **Photos** come from the site's own library, as the widest WebP variant over the admin's own origin. `GET media/create/source?id=` decides per photo (`image-source.ts`):
 

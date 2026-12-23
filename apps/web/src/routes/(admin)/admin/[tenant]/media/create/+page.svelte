@@ -7,15 +7,13 @@
 <script lang="ts">
   import { onMount, type Component, type ComponentProps } from 'svelte';
   import type ImageEditor from '#lib/admin/media/ImageEditor.svelte';
-  import { Actions, Button, Notice, PageHeader } from '#lib/admin/ui/index.js';
-  import { fill, ui } from '../../../../../../i18n/index.js';
+  import { Notice, PageHeader } from '#lib/admin/ui/index.js';
+  import { ui } from '../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
   const t = $derived(ui(data.locale));
   const base = $derived(`/admin/${data.tenant.slug}`);
-  const own = $derived(data.style?.ownFonts ?? []);
-  const asksFirst = $derived(own.length > 0 && !data.replacedFonts);
 
   let Editor = $state.raw<Component<ComponentProps<typeof ImageEditor>>>();
   let failed = $state(false);
@@ -44,35 +42,21 @@
   {#if !data.style}
     <Notice tone="warning"><p>{t('admin.imageEditor.changed')}</p></Notice>
   {:else}
-    {#if own.length}
-      <Notice tone="warning" live={false} title={t('admin.imageEditor.ownFont.title')}>
-        <ul>
-          {#each own as font (font.role)}
-            <li>{fill(t(`admin.imageEditor.ownFont.${font.role}`), font)}</li>
-          {/each}
-        </ul>
-        <p>{t('admin.imageEditor.ownFont.why')}</p>
-        {#if asksFirst}
-          <Actions>
-            <Button href="?fonts=theme">{t('admin.imageEditor.ownFont.continue')}</Button>
-          </Actions>
-        {/if}
-      </Notice>
+    {#if data.style.ownFont}
+      <p class="ui-hint">{t('admin.imageEditor.ownFont')}</p>
     {/if}
     {#if !data.style.chosen}
       <Notice live={false}><p>{t('admin.imageEditor.default')}</p></Notice>
     {/if}
-    {#if !asksFirst}
-      {#if Editor}
-        <Editor style={data.style} choices={data.choices} {base} locale={data.locale} />
-      {:else if failed}
-        <Notice tone="error"><p>{t('admin.imageEditor.failed')}</p></Notice>
-      {:else}
-        <Notice live={false}>
-          <p>{t('admin.imageEditor.loading')}</p>
-          <p><a href="{base}/media">{t('admin.imageEditor.toMedia')}</a></p>
-        </Notice>
-      {/if}
+    {#if Editor}
+      <Editor style={data.style} choices={data.choices} {base} locale={data.locale} />
+    {:else if failed}
+      <Notice tone="error"><p>{t('admin.imageEditor.failed')}</p></Notice>
+    {:else}
+      <Notice live={false}>
+        <p>{t('admin.imageEditor.loading')}</p>
+        <p><a href="{base}/media">{t('admin.imageEditor.toMedia')}</a></p>
+      </Notice>
     {/if}
   {/if}
 </main>

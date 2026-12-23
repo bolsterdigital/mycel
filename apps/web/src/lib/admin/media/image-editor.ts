@@ -8,6 +8,7 @@ import type { DraftBrandProfile, Font, FontSource } from 'dreamkit-image-editor'
 export interface EditorStyle {
   key: string;
   profiles: [DraftBrandProfile, ...DraftBrandProfile[]];
+  /** By `key:weight` for a catalogue font, by the asset's id for the site's own. */
   fonts: Record<string, { url: string; weight: string }>;
   logo: string | null;
 }
@@ -126,12 +127,20 @@ export async function copyOrigin(
   }
 }
 
-/** The catalogue file a profile's font is drawn with. An uploaded font never gets this far. */
-export function fontSource(style: Pick<EditorStyle, 'fonts'>, font: Font): FontSource {
-  const source =
-    font.face.kind === 'catalog' ? style.fonts[`${font.face.key}:${font.weight}`] : undefined;
+/**
+ * The file a profile's font is drawn with. The site's own font goes as bytes, because the package
+ * holds them against the hash in the profile; a login page or a replaced file fails there.
+ */
+export async function fontSource(
+  style: Pick<EditorStyle, 'fonts'>,
+  { face, weight }: Font
+): Promise<FontSource> {
+  const source = style.fonts[face.kind === 'asset' ? face.asset.id : `${face.key}:${weight}`];
   if (!source) throw new Error('unknown font');
-  return source;
+  if (face.kind === 'catalog') return source;
+  const response = await fetch(source.url);
+  if (!response.ok) throw new Error('font unavailable');
+  return { bytes: await response.arrayBuffer(), weight: source.weight };
 }
 
 /** The public file name: the title in plain letters, or a fixed word when nothing is left of it. */

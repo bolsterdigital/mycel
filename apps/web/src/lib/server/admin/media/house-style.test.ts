@@ -1,6 +1,6 @@
 // The house style an image is made in, over injected reads: what a profile holds, that a theme
-// saved between two reads never mixes with the older one, and that a site's own font is named and
-// replaced instead of handed over. That the reads stay in the operator's site, and that the
+// saved between two reads never mixes with the older one, and that a role with a font of the site's
+// own names that file. That the reads stay in the operator's site, and that the
 // package draws these profiles, is shown in a browser (e2e/lib/media/image-editor.ts).
 import { createHash } from 'node:crypto';
 import { DEFAULT_THEME, THEME_PRESETS, FONT_KEYS, FONTS, type SiteFont } from '@mycel/core';
@@ -54,7 +54,7 @@ describe('houseStyle', () => {
     expect(Object.keys(style.fonts).sort()).toEqual(
       [...new Set([`${headingFont}:${headingWeight}`, `${bodyFont}:400`])].sort()
     );
-    expect(style).toMatchObject({ chosen: true, ownFonts: [] });
+    expect(style).toMatchObject({ chosen: true, ownFont: false });
   });
 
   it.each(FONT_KEYS)('names a file of its own for %s in both roles', async (key) => {
@@ -111,11 +111,34 @@ describe('houseStyle', () => {
     ).toBeNull();
   });
 
-  it('never hands over the own font: it names it and the font that stands in', async () => {
-    const style = (await houseStyle('site', NAMES, sources({ fonts: async () => [gottak] })))!;
-    const instead = FONTS[DEFAULT_THEME.headingFont].family;
-    expect(style.ownFonts).toEqual([{ role: 'heading', family: 'Gottak', instead }]);
-    expect(JSON.stringify([style.profiles, style.fonts])).not.toMatch(/Gottak|_font|"asset"/);
+  it('draws a role in the own font of the site, in the cut nearest to the theme weight', async () => {
+    const [light, bold] = ['b'.repeat(64), 'a'.repeat(64)];
+    const faces = [{ ...gottak.faces[0]!, weight: 300, sha256: light }, ...gottak.faces];
+    const own = async () => [{ ...gottak, faces }];
+    const style = (await houseStyle('site', NAMES, sources({ fonts: own })))!;
+    const { headingWeight, bodyFont } = DEFAULT_THEME;
+    const id = `heading-700-normal-${bold.slice(0, 16)}`;
+    for (const { typography } of style.profiles) {
+      expect(typography.heading).toEqual({
+        family: 'Gottak',
+        weight: headingWeight,
+        face: { kind: 'asset', asset: { id, sha256: bold } },
+      });
+      expect(typography.body.face).toEqual({ kind: 'catalog', key: bodyFont });
+    }
+    expect(style.fonts[id]).toEqual({
+      url: `/admin/site/preview/_font/${id}.woff2`,
+      weight: '700',
+    });
+    expect(style.ownFont).toBe(true);
     expect(style.key).not.toBe((await houseStyle('site', NAMES, sources()))!.key);
+  });
+
+  it('keeps the catalogue font for a family without a roman face', async () => {
+    const faces = [{ ...gottak.faces[0]!, style: 'italic' as const }];
+    const own = async () => [{ ...gottak, faces }];
+    const style = (await houseStyle('site', NAMES, sources({ fonts: own })))!;
+    expect(style.profiles[0].typography.heading.face.kind).toBe('catalog');
+    expect(style.ownFont).toBe(false);
   });
 });
