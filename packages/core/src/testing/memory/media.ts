@@ -142,7 +142,7 @@ export const memoryImageProcessor: ImageProcessor = {
       bytes: new Uint8Array([
         0x89,
         ...new TextEncoder().encode('PNG'),
-        ...new TextEncoder().encode(JSON.stringify({ ...rest, logo: logo?.length ?? null })),
+        ...new TextEncoder().encode(JSON.stringify({ ...rest, logo: logo?.background ?? null })),
       ]),
       ...CHART_IMAGE_SIZES[rest.format],
       alt: `${rest.spec.title}. ${rest.spec.source}`,

@@ -9,9 +9,11 @@ import { Invoker } from '../../invoke.js';
 import { parseJobPayload } from '../../jobs/types.js';
 import { EXAMPLE_PNG } from '../../media/service.js';
 import { anonymousPrincipal, systemPrincipal, type Principal } from '../../principal.js';
+import { chartImageColours } from '../../theme/chart-image.js';
 import { DEFAULT_THEME } from '../../theme/presets.js';
 import { FakeClock, MemoryUnitOfWork, TENANT, pageDocument } from '../../testing/index.js';
 import { buildRegistry, useCases } from '../../use-cases.js';
+import { chartExamples } from '../blocks/chart.js';
 import { renderShareCard, renderShareCards, shareCardKey, shareCardPrefix } from './share-card.js';
 
 const OTHER = '00000000-0000-4000-8000-00000000bbbb';
@@ -191,6 +193,133 @@ describe('generated share cards', () => {
     expect(after).not.toBe(before);
     expect(await drawing(after)).toMatchObject({ font: 'mycel-serif' });
     expect(await files()).toEqual([shareCardKey(TENANT, itemId, 'nl', after)]);
+  });
+
+  describe('an article that opens with a chart', () => {
+    const props = structuredClone(chartExamples.find((e) => e.name === 'chart-line')!.props);
+    const chart = (over: Record<string, unknown> = {}) => ({
+      id: 'chart',
+      type: 'chart',
+      version: 1,
+      props: { ...props, ...over },
+    });
+    const text = {
+      id: 'text',
+      type: 'heading',
+      version: 1,
+      props: { text: { nl: 'Tussenkop', en: 'Heading' } },
+    };
+    const article = (over: Record<string, unknown> = {}) => ({
+      type: 'article',
+      title: { nl: 'Aan tafel', en: 'At the table' },
+      blocks: [chart(), text],
+      ...over,
+    });
+    /** Create once, then save; publish both locales and draw. */
+    let latest: string | null;
+    async function publishArticle(over: Record<string, unknown> = {}) {
+      const document = pageDocument(article(over) as never);
+      const saved = latest
+        ? await invoker.run(useCases.updateItem, admin, {
+            itemId,
+            baseRevisionId: latest,
+            document,
+          })
+        : await invoker.run(useCases.createItem, admin, { slug: 'aan-tafel', document });
+      itemId = saved.item.id;
+      latest = saved.revision.id;
+      for (const locale of ['nl', 'en']) await publish(latest, locale);
+      await runJobs();
+    }
+    beforeEach(() => {
+      latest = null;
+    });
+
+    it('gets that chart per locale, with its annotation, in the light colours of the site', async () => {
+      await publishArticle();
+      for (const [locale, title, note] of [
+        ['nl', 'Aandeel optredens per jaar', 'Verkiezingen'],
+        ['en', 'Share of appearances per year', 'Elections'],
+      ] as const) {
+        const found = await card(locale);
+        expect(found).toMatchObject({ chart: true });
+        expect(await drawing(found!.fingerprint, locale)).toMatchObject({
+          format: 'og',
+          language: locale,
+          spec: { type: 'line', title, annotation: { text: note } },
+          colours: chartImageColours(DEFAULT_THEME),
+          headingFont: DEFAULT_THEME.headingFont,
+          logo: null,
+        });
+      }
+    });
+
+    it('keeps the ordinary card when the chart comes later, or on a page', async () => {
+      await publishArticle({ blocks: [text, chart()] });
+      const found = await card();
+      expect(found).toMatchObject({ chart: false });
+      expect(await drawing(found!.fingerprint)).toMatchObject({ title: 'Aan tafel' });
+      const page = await invoker.run(useCases.createItem, admin, {
+        slug: 'pagina',
+        document: pageDocument({ title: { nl: 'Pagina' }, blocks: [chart()] as never }),
+      });
+      itemId = page.item.id;
+      await publish(page.revision.id);
+      await runJobs();
+      expect(await card()).toMatchObject({ chart: false });
+    });
+
+    it('a change in one language replaces the card of that language only', async () => {
+      await publishArticle();
+      const before = { nl: (await card('nl'))!, en: (await card('en'))! };
+      const annotation = { ...props.annotation!, text: { nl: 'Kabinet valt', en: 'Elections' } };
+      await publishArticle({ blocks: [chart({ annotation }), text] });
+      const after = { nl: (await card('nl'))!, en: (await card('en'))! };
+      expect(after.nl.fingerprint).not.toBe(before.nl.fingerprint);
+      expect(after.en.fingerprint).toBe(before.en.fingerprint);
+      expect(await files('nl')).toEqual([shareCardKey(TENANT, itemId, 'nl', after.nl.fingerprint)]);
+    });
+
+    it('a theme change redraws it, also one that only moves the header colour under a logo', async () => {
+      const logo = await invoker.run(useCases.getBrandAsset, admin, { kind: 'logo' });
+      await invoker.run(useCases.putBrandAsset, admin, {
+        kind: 'logo',
+        baseVersion: logo.version,
+        contentType: 'image/png',
+        bytes: EXAMPLE_PNG,
+      });
+      await publishArticle();
+      const { light } = DEFAULT_THEME.palettes;
+      const before = (await card())!.fingerprint;
+      expect(await drawing(before)).toMatchObject({ logo: light.primary.background });
+      const theme = await invoker.run(useCases.getSiteTheme, admin, {});
+      await invoker.run(useCases.updateSiteTheme, admin, {
+        baseVersion: theme.version,
+        theme: { ...DEFAULT_THEME, chrome: { header: 'body', footer: 'primary' } },
+      });
+      await runJobs();
+      const after = (await card())!.fingerprint;
+      expect(after).not.toBe(before);
+      expect(await drawing(after)).toMatchObject({ logo: light.body.background });
+      expect(await files()).toEqual([shareCardKey(TENANT, itemId, 'nl', after)]);
+    });
+
+    it('an own share image wins, and a restricted article shows its title, never the chart', async () => {
+      const media = await invoker.run(useCases.uploadMedia, admin, {
+        filename: 'deel.png',
+        contentType: 'image/png',
+        bytes: EXAMPLE_PNG,
+      });
+      await publishArticle({ seo: { imageId: media.id } });
+      expect(await card()).toBeNull();
+      await publishArticle({
+        lead: { nl: 'Voor leden.', en: 'For members.' },
+        access: { level: 'members', teaser: { blocks: 1 } },
+      });
+      const found = await card();
+      expect(found).toMatchObject({ chart: false });
+      expect(JSON.stringify(await drawing(found!.fingerprint))).not.toContain('Aandeel');
+    });
   });
 
   it('another tenant cannot read the card of this item', async () => {

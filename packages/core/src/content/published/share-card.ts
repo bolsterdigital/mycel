@@ -23,20 +23,33 @@
 // A restricted item has a card too, since its address serves the teaser and has a head (ADR 016
 // rule 3): drawn from `cardDocument`, so its title and the public header or featured photo,
 // never a block and never an asset that is not `public` (ADR 018 rule 7).
+//
+// An article whose first block is a chart shows that chart instead: the drawing the page shows, as
+// a PNG in the light colours and fonts of the site. Only a chart that is complete in that locale,
+// so never one with words of another language, and not one this build cannot draw. The logo stands
+// on the header's colour, the background it was made for: on the page colour of a chart a white
+// logo would vanish. Rejected: a chart further down (the card would show something other than what
+// the article opens with), and the site's name where there is no logo (tenant data a use case
+// cannot read; the title card has none either).
 
 import { z } from 'zod';
+import { chartLanguage, checkChart } from '@mycel/chart/check';
 import { notFound } from '../../errors.js';
 import { Locale } from '../../i18n/locale.js';
 import type { JobOutcome } from '../../jobs/ports.js';
 import { jobKey, type JobPayload } from '../../jobs/types.js';
 import { variantFile, mediaKey, type MediaRecord } from '../../media/model.js';
-import type { ShareCardDrawing } from '../../media/ports.js';
+import type { ChartImageDrawing, ShareCardDrawing } from '../../media/ports.js';
 import type { TransactionContext } from '../../ports.js';
 import { defineUseCase } from '../../registry.js';
+import { chartImageColours } from '../../theme/chart-image.js';
 import { resolveTheme } from '../../theme/contrast.js';
+import type { ResolvedTheme } from '../../theme/model.js';
 import { sha256Hex } from '../../util/digest.js';
 import { exampleId } from '../../util/ids.js';
 import { cardDocument } from '../access/projection.js';
+import { blockLocalized } from '../blocks.js';
+import { chartSpec } from '../blocks/chart.js';
 import { effectiveImages } from '../header/effective.js';
 import { statusOf } from '../lifecycle.js';
 import type { ContentDocument } from '../model.js';
@@ -46,6 +59,8 @@ import '../../theme/ports.js';
 
 /** Bumped when the drawing changes, so every card is redrawn under a new key. */
 export const SHARE_CARD_VERSION = 1;
+/** The same for the cards that show a chart: raise it when the chart core, its frame or a font does. */
+export const CHART_CARD_VERSION = 1;
 /** The photo variant a card reads: the widest webp up to this width. */
 const PHOTO_WIDTH = 1280;
 /** Cards a walk renders per run before it plans itself again. */
@@ -60,15 +75,49 @@ export const shareCardKey = (
   fingerprint: string
 ): string => `${shareCardPrefix(tenantId, itemId, locale)}${fingerprint}.png`;
 
-interface Plan {
-  fingerprint: string;
-  key: string;
+/** What the card shows, without the bytes the job reads: a chart, or the title beside a photo. */
+type ChartCard = Omit<ChartImageDrawing, 'logo'> & { logoBackground: string | null };
+interface TitleCard {
   title: string;
   font: ShareCardDrawing['font'];
   background: string;
   foreground: string;
   photo: { key: string; focal: MediaRecord['focal'] } | null;
   logo: boolean;
+}
+interface Plan {
+  fingerprint: string;
+  key: string;
+  chart: ChartCard | null;
+  /** Null exactly when the card shows a chart. */
+  card: TitleCard | null;
+}
+
+/** The chart an article opens with in `locale`, as its card draws it; null for any other item. */
+function chartCard(
+  doc: ContentDocument,
+  locale: string,
+  theme: ResolvedTheme,
+  logo: boolean
+): ChartCard | null {
+  if (doc.type !== 'article') return null;
+  const first = doc.blocks[0];
+  if (first?.type !== 'chart') return null;
+  if (blockLocalized(first).some((f) => f.required && f.value[locale] === undefined)) return null;
+  const spec = chartSpec(first.props, locale, first.id);
+  // Checked again on read, as the page does: a newer build may have stored what this one refuses.
+  if (checkChart(spec).length) return null;
+  const { light } = theme.palettes;
+  return {
+    spec,
+    language: chartLanguage(locale),
+    format: 'og',
+    headingFont: theme.headingFont,
+    bodyFont: theme.bodyFont,
+    colours: chartImageColours(theme),
+    siteName: null,
+    logoBackground: logo ? light[theme.chrome.header].background : null,
+  };
 }
 
 /**
@@ -90,40 +139,72 @@ async function planCard(
   if (doc.seo.imageId) return null;
 
   const theme = resolveTheme((await ctx.siteSettings.theme()).value);
+  const logo = await ctx.brandAssets.get('logo');
+  const logoVersion = logo.asset ? logo.version : null;
+  const planned = async (inputs: unknown[], shows: Pick<Plan, 'chart' | 'card'>): Promise<Plan> => {
+    const fingerprint = (await sha256Hex(JSON.stringify(inputs))).slice(0, 24);
+    const key = shareCardKey(ctx.principal.tenantId, item.id, locale, fingerprint);
+    return { fingerprint, key, ...shows };
+  };
+  const chart = chartCard(doc, locale, theme, !!logo.asset);
+  if (chart)
+    return planned(['chart', CHART_CARD_VERSION, chart, logoVersion], { chart, card: null });
+
   const primary = theme.palettes.light.primary;
   const images = (await ctx.siteSettings.images()).value;
   const photo = await photoOf(ctx, effectiveImages(doc, images).featured.mediaId);
-  const logo = await ctx.brandAssets.get('logo');
   const title = doc.seo.title?.[locale] ?? doc.title[locale] ?? '';
-  const fingerprint = (
-    await sha256Hex(
-      JSON.stringify([
-        SHARE_CARD_VERSION,
+  return planned(
+    [
+      SHARE_CARD_VERSION,
+      title,
+      theme.headingFont,
+      primary.background,
+      primary.foreground,
+      photo?.key ?? null,
+      photo?.focal ?? null,
+      logoVersion,
+    ],
+    {
+      chart: null,
+      card: {
         title,
-        theme.headingFont,
-        primary.background,
-        primary.foreground,
-        photo?.key ?? null,
-        photo?.focal ?? null,
-        logo.asset ? logo.version : null,
-      ])
-    )
-  ).slice(0, 24);
-  const tenantId = ctx.principal.tenantId;
-  return {
-    fingerprint,
-    key: shareCardKey(tenantId, item.id, locale, fingerprint),
-    title,
-    font: theme.headingFont,
-    background: primary.background,
-    foreground: primary.foreground,
-    photo,
-    logo: !!logo.asset,
-  };
+        font: theme.headingFont,
+        background: primary.background,
+        foreground: primary.foreground,
+        photo,
+        logo: !!logo.asset,
+      },
+    }
+  );
+}
+
+/** The bytes of a planned card. */
+async function drawCard(ctx: TransactionContext, { chart, card }: Plan): Promise<Uint8Array> {
+  if (chart) {
+    const { logoBackground: background, ...drawing } = chart;
+    const logo = background ? (await ctx.brandAssets.get('logo')).asset : null;
+    const { bytes } = await ctx.images.chartImage({
+      ...drawing,
+      logo: logo && background ? { bytes: logo.bytes, background } : null,
+    });
+    return bytes;
+  }
+  const { photo: source, logo: marked, ...drawing } = card!;
+  const photo = source ? await ctx.blobs.get(source.key) : null;
+  const logo = marked ? (await ctx.brandAssets.get('logo')).asset : null;
+  return ctx.images.shareCard({
+    ...drawing,
+    photo: photo && source ? { bytes: photo, focal: source.focal } : null,
+    logo: logo?.bytes ?? null,
+  });
 }
 
 /** A public, ready image's widest webp variant up to `PHOTO_WIDTH`; anything else is no photo. */
-async function photoOf(ctx: TransactionContext, mediaId: string | null): Promise<Plan['photo']> {
+async function photoOf(
+  ctx: TransactionContext,
+  mediaId: string | null
+): Promise<TitleCard['photo']> {
   if (!mediaId) return null;
   const asset = await ctx.media.get(mediaId);
   if (!asset || asset.deletedAt || asset.access !== 'public') return null;
@@ -140,17 +221,17 @@ export const getShareCard = defineUseCase({
   name: 'content.share_card.get',
   kind: 'query',
   description:
-    'The generated share card of one published locale of an item (a restricted one drawn from its teaser): its fingerprint once the card exists, null while it is being made or when the item has a share image of its own.',
+    'The generated share card of one published locale of an item (a restricted one drawn from its teaser): its fingerprint once the card exists and whether it shows the chart the article opens with instead of the title; null while it is being made or when the item has a share image of its own.',
   requires: 'content:read',
   input: z.object({ itemId: z.string().guid(), locale: Locale }),
-  output: z.object({ card: z.object({ fingerprint: z.string() }).nullable() }),
+  output: z.object({ card: z.object({ fingerprint: z.string(), chart: z.boolean() }).nullable() }),
   examples: [{ input: { itemId: exampleId(0x1), locale: 'nl' } }],
   async handler(ctx, { itemId, locale }) {
     const item = await ctx.content.get(itemId);
     if (!item) throw notFound('content item');
     const plan = await planCard(ctx, itemId, locale);
     if (!plan || !(await ctx.blobs.head(plan.key))) return { card: null };
-    return { card: { fingerprint: plan.fingerprint } };
+    return { card: { fingerprint: plan.fingerprint, chart: !!plan.chart } };
   },
 });
 
@@ -199,17 +280,7 @@ async function ensureCard(ctx: TransactionContext, itemId: string, locale: strin
   for await (const { key } of ctx.blobs.list(prefix)) if (key !== plan?.key) stale.push(key);
   let rendered = false;
   if (plan && !(await ctx.blobs.head(plan.key))) {
-    const photo = plan.photo ? await ctx.blobs.get(plan.photo.key) : null;
-    const logo = plan.logo ? (await ctx.brandAssets.get('logo')).asset : null;
-    const bytes = await ctx.images.shareCard({
-      title: plan.title,
-      font: plan.font,
-      background: plan.background,
-      foreground: plan.foreground,
-      photo: photo && plan.photo ? { bytes: photo, focal: plan.photo.focal } : null,
-      logo: logo?.bytes ?? null,
-    });
-    await ctx.blobs.put(plan.key, bytes, { contentType: 'image/png' });
+    await ctx.blobs.put(plan.key, await drawCard(ctx, plan), { contentType: 'image/png' });
     rendered = true;
   }
   if (stale.length) await ctx.blobs.delete(stale);

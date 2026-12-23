@@ -117,8 +117,11 @@ export interface ChartImageDrawing {
   headingFont: FontKey;
   bodyFont: FontKey;
   colours: ChartImageColours;
-  /** The logo at the bottom right; without one the site's name stands there, or nothing. */
-  logo: Uint8Array | null;
+  /**
+   * The logo at the bottom right, on a plate of `background` where that differs from the page: a
+   * logo is made for the colour of the site's header. Without one the site's name, or nothing.
+   */
+  logo: { bytes: Uint8Array; background: string } | null;
   siteName: string | null;
 }
 

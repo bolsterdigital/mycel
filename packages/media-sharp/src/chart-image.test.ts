@@ -281,8 +281,18 @@ describe('alternative text and mark', () => {
     })
       .webp({ lossless: true })
       .toBuffer();
-    const marked = await draw('logo', drawing(line, { logo: new Uint8Array(logo) }));
+    const on = (background: string) =>
+      draw(
+        `logo-${background.slice(1)}`,
+        drawing(line, { logo: { bytes: new Uint8Array(logo), background } })
+      );
+    const marked = await on(colours.surface);
     expect(await has(marked.bytes, '#ff0000')).toBe(true);
+    // On a plate of the header's colour only where that is not the page's.
+    expect(await has(marked.bytes, '#123456')).toBe(false);
+    const plated = await on('#123456');
+    expect(await has(plated.bytes, '#ff0000')).toBe(true);
+    expect(await has(plated.bytes, '#123456')).toBe(true);
     const [named, bare] = await Promise.all([
       chartImageSvg(drawing(line)),
       chartImageSvg(drawing(line, { siteName: null })),

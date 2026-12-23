@@ -1,13 +1,15 @@
 // Share images over HTTP, as a link preview and a feed reader see them: a published
 // article gets a generated card from the worker, named in the head with its size, type and alt
 // and served as an immutable PNG; each locale has its own; a guessed or withdrawn card is a 404;
-// an own share image is used exactly, with its own alt; and every content page links the site's
+// an own share image is used exactly, with its own alt; an article that opens with a chart shows
+// that chart, with the chart in words as its alt; and every content page links the site's
 // feeds in its language. The core suite (`share-card.test.ts`) proves pruning, the theme walk and
 // tenant isolation; this proves the routes and the real renderer behind the worker.
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { systemPrincipal, useCases } from '@mycel/core';
+import { BLOCK_DEFINITIONS, systemPrincipal, useCases } from '@mycel/core';
 import { callApi } from '../api';
+import { expectNoAxeViolations } from '../axe';
 import { tenantId, withInvoker } from '../invoker';
 
 const article = (title: string, over: Record<string, unknown> = {}) => ({
@@ -48,6 +50,8 @@ export async function exerciseShareCards(page: Page) {
   const principal = systemPrincipal(await tenantId(), 'e2e');
   const carded = `deelkaart-${id}`;
   const own = `eigen-beeld-${id}`;
+  const charted = `grafiekkaart-${id}`;
+  const chart = BLOCK_DEFINITIONS.chart.examples.find((e) => e.name === 'chart-line')!;
   // Through the API: the e2e invoker has no image processor.
   const image = await callApi(page.request, 'media.upload', {
     ...useCases.uploadMedia.examples[0]!.input,
@@ -62,6 +66,10 @@ export async function exerciseShareCards(page: Page) {
         article(`Eigen ${id}`, {
           seo: { imageId: image.id, imageAlt: { nl: `Beschrijving ${id}`, en: `Described ${id}` } },
         }),
+      ],
+      [
+        charted,
+        article(`Grafiek ${id}`, { blocks: [{ type: 'chart', version: 1, props: chart.props }] }),
       ],
     ] as const) {
       const { item, revision } = await invoker.run(useCases.createItem, principal, {
@@ -137,7 +145,23 @@ export async function exerciseShareCards(page: Page) {
   expect(exact.alt).toBe(`Beschrijving ${id}`);
   expect((await head(`/probe/en/articles/${own}`)).alt).toBe(`Described ${id}`);
 
-  // (e) Every content page links the site's feeds in its own language.
+  // (e) An article that opens with a chart shows that chart, in its own language.
+  for (const [path, title, source] of [
+    [`/probe/articles/${charted}`, 'Aandeel optredens per jaar', 'Bron: '],
+    [`/probe/en/articles/${charted}`, 'Share of appearances per year', 'Source: '],
+  ] as const) {
+    await card(path);
+    const shown = await head(path);
+    expect(shown).toMatchObject({ width: '1200', height: '630', type: 'image/png' });
+    expect(shown.alt).toMatch(new RegExp(`^${title}\\. .+\\. ${source}`));
+    const png = await (await page.request.get(shown.image!)).body();
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
+    await page.goto(path);
+    await expect(page.locator('main .block.chart')).toBeVisible();
+    await expectNoAxeViolations(page, { label: `${charted} ${path}` });
+  }
+
+  // (f) Every content page links the site's feeds in its own language.
   const feeds = async (path: string) => {
     await page.goto(path);
     return page

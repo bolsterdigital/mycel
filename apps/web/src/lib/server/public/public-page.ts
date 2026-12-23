@@ -54,12 +54,15 @@ import {
   SHARE_CARD_WIDTH,
   UseCaseError,
   anonymousPrincipal,
+  chartSpec,
   contentPath,
   useCases,
   type Principal,
   type PublishedItem,
   type TenantInfo,
 } from '@mycel/core';
+import { altText } from '@mycel/chart';
+import { chartLanguage } from '@mycel/chart/check';
 import type { Cookies } from '@sveltejs/kit';
 import type { RenderCorrections, RenderIntro, RenderModel } from '../../blocks/model.js';
 import { hasForm } from './has-form.js';
@@ -528,7 +531,8 @@ async function loadZone(
 
 /**
  * The generated card of this locale once the job has drawn it, else null and the head
- * shows the inherited image meanwhile. The card shows the title, so the title is its alt.
+ * shows the inherited image meanwhile. A card that shows the title has the title as its alt; one
+ * that shows the chart the article opens with has the chart in words, as the mail gives it.
  */
 async function shareCard(
   item: PublishedItem,
@@ -540,12 +544,16 @@ async function shareCard(
     locale: item.locale,
   });
   if (!card) return null;
+  const chart = card.chart ? item.blocks[0] : undefined;
   return {
     src: url(shareCardPath(item.id, item.locale, card.fingerprint)),
     width: SHARE_CARD_WIDTH,
     height: SHARE_CARD_HEIGHT,
     type: 'image/png',
-    alt: item.seo.title ?? item.title,
+    alt:
+      chart?.type === 'chart'
+        ? altText(chartSpec(chart.props, item.locale, chart.id), chartLanguage(item.locale))
+        : (item.seo.title ?? item.title),
   };
 }
 

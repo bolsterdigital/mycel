@@ -14,12 +14,29 @@ import { cardLetters } from './card-fonts.js';
 /** Twice the height the frame gives a logo, so it stays sharp after scaling. */
 const LOGO_HEIGHT = 104;
 
-/** The logo as the PNG `data:` URL the frame embeds: librsvg reads no WebP, the stored form. */
-async function logoOf(bytes: Uint8Array) {
-  const { data, info } = await sharp(bytes, { limitInputPixels: 4_000_000 })
+/** The plate's edge around the logo, as a share of the logo's height. */
+const PLATE_EDGE = 0.25;
+
+/**
+ * The logo as the PNG `data:` URL the frame embeds: librsvg reads no WebP, the stored form. On a
+ * plate of its own background where that is not the page's, as the site's header shows it.
+ */
+async function logoOf(
+  { bytes, background }: { bytes: Uint8Array; background: string },
+  page: string
+) {
+  let { data, info } = await sharp(bytes, { limitInputPixels: 4_000_000 })
     .resize({ height: LOGO_HEIGHT, width: 640, fit: 'inside', withoutEnlargement: true })
     .png()
     .toBuffer({ resolveWithObject: true });
+  if (background.toLowerCase() !== page.toLowerCase()) {
+    const edge = Math.round(info.height * PLATE_EDGE);
+    ({ data, info } = await sharp(data)
+      .extend({ top: edge, bottom: edge, left: edge, right: edge, background })
+      .flatten({ background })
+      .png()
+      .toBuffer({ resolveWithObject: true }));
+  }
   return {
     href: `data:image/png;base64,${data.toString('base64')}`,
     width: info.width,
@@ -56,7 +73,7 @@ export async function chartImageSvg(d: ChartImageDrawing): Promise<string> {
     format: d.format,
     language: d.language,
     fonts: { heading: cardLetters(d.headingFont), text, strong: text },
-    logo: d.logo && (await logoOf(d.logo)),
+    logo: d.logo && (await logoOf(d.logo, d.colours.surface)),
     wordmark: d.siteName,
   });
 }
