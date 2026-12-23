@@ -158,7 +158,8 @@ describe('OpenAPI document', () => {
         structuredClone(served) as Parameters<typeof SwaggerParser.validate>[0]
       )
     ).resolves.toBeTruthy();
-  });
+    // One validation of the whole document, which grows with every use case: seconds on a CI runner.
+  }, 30_000);
 
   it('has one operation per use case per method, the read route, and nothing else', () => {
     const operations = Object.entries(doc.paths).flatMap(([path, methods]) =>
