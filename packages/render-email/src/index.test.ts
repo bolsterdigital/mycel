@@ -141,6 +141,14 @@ describe('render-email', () => {
         {
           type: 'chart',
           title: hostile,
+          image: {
+            src: `${fixture.header.nl.site.url}/_mail/a"b.png`,
+            alt: hostile,
+            width: 1200,
+            height: 1200,
+            caption: null,
+            credit: null,
+          },
           table: {
             columns: [hostile, 'Aantal'],
             rows: [[hostile, '1.284']],
@@ -153,12 +161,29 @@ describe('render-email', () => {
       ],
     });
     expect(html).not.toContain('<img src=x');
-    expect(html.match(/&lt;img src=x onerror=alert\(1\)&gt;&amp;&quot;&#39;/g)).toHaveLength(6);
+    expect(html.match(/&lt;img src=x onerror=alert\(1\)&gt;&amp;&quot;&#39;/g)).toHaveLength(7);
     expect(html).toContain('#block-a&quot;b"');
     expect(html).toContain('<th scope="col"');
     expect(html).toContain('<th scope="row"');
     expect(html).not.toMatch(/<table role="presentation"[^>]*border-collapse/);
     expect(text).toContain(`${hostile}   1.284`);
+  });
+
+  it('puts the image of a chart between its title and its table, and does without one', () => {
+    const { email } = fixture.examples.find((e) => e.type === 'chart' && e.locale === 'nl')!;
+    const [chart] = email.blocks;
+    if (chart?.type !== 'chart' || !chart.image) throw new Error('fixture');
+    const { html, text } = renderEmail(email);
+    const at = (s: string) => html.indexOf(s);
+    const img = `<img src="${chart.image.src}" alt="${chart.image.alt}" width="552"`;
+    expect(at(img)).toBeGreaterThan(at(`>${chart.title}</h2>`));
+    expect(at('<th scope="col"')).toBeGreaterThan(at(img));
+
+    // The text part has the table for its image, so it is the same without one.
+    const without = renderEmail({ ...email, blocks: [{ ...chart, image: null }] });
+    expect(without.html).not.toContain('<img');
+    expect(without.html).toContain('<th scope="col"');
+    expect(without.text).toBe(text);
   });
 
   it('gives a passage in another language its own lang and dir, and the text only its words', () => {

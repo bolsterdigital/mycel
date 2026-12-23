@@ -53,6 +53,7 @@ import { exerciseMembership } from './lib/forms/membership';
 import { exerciseMollieConnection } from './lib/forms/mollie';
 import { exerciseFundraiser } from './lib/forms/fundraiser';
 import { exerciseFollowByMail } from './lib/mail/follow';
+import { exerciseMailImages } from './lib/mail/images';
 import { exerciseWelcomeMails } from './lib/mail/welcome';
 import { exerciseLaunchChecklist } from './lib/launch/checklist';
 
@@ -919,6 +920,11 @@ test('an article goes out as a newsletter from its edit screen: settings, test, 
   await layoutGate(english, 'edit screen at 320px', 'section.email-panel');
   await other.close();
 });
+
+// ADR 042: a chart in a newsletter is drawn in the preview and is one stored image in the mail.
+test('a chart in a newsletter: the preview, the test mail and the address of its image', async ({
+  page,
+}, testInfo) => exerciseMailImages(page, testInfo.project.name));
 
 test.describe('in English', () => {
   // A Dutch browser on the English path: the path decides, not Accept-Language.

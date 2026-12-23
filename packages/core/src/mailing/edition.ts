@@ -40,6 +40,7 @@ import { can } from '../principal.js';
 import { assertPublishable, publishItem, unpublishItem } from '../content/service.js';
 import type { ItemRecord } from '../content/ports.js';
 import { emailDocument, EmailSite, UNSUBSCRIBE_PLACEHOLDER, withUnsubscribeUrl } from './email.js';
+import { storedCharts } from './images.js';
 import type { MailEditionLocale } from './ports.js';
 import type { Overview } from '../content/published/overview.js';
 import { resolveEditionOverviews } from './edition-overviews.js';
@@ -79,22 +80,27 @@ const refuse = (issue: string, message: string, params?: Record<string, string>)
 /**
  * One locale of an item as the mail an edition would hold, with its list. Refuses what may not be
  * mailed: anything but an article with `delivery.email`, a locale that is not published, and
- * restricted content.
+ * restricted content. With `store` the mail is made to go out: its charts get their stored image,
+ * which writes, so a query and a check beforehand leave it out.
  */
 export async function editionLocale(
   ctx: TransactionContext,
   item: ItemRecord,
   locale: string,
   site: EmailSite,
-  testRevisionId?: string,
-  overviews?: ReadonlyMap<string, Overview>
+  options: {
+    /** The revision of an edition; its latest one by default. */
+    revisionId?: string | undefined;
+    overviews?: ReadonlyMap<string, Overview> | undefined;
+    store?: boolean;
+  } = {}
 ): Promise<MailEditionLocale & { list: string }> {
   const state = item.publication.find((s) => s.locale === locale);
   let revisionId: string;
   if (item.profile === 'edition') {
     // An edition is composed and tested as a draft. Ordinary articles retain their
     // published-revision send contract.
-    revisionId = testRevisionId ?? item.latestRevisionId;
+    revisionId = options.revisionId ?? item.latestRevisionId;
   } else {
     if (!state || statusOf(state) !== 'published' || !state.publishedRevisionId)
       throw refuse('mailing.edition.not-published', `${locale} is not published`, { locale });
@@ -114,7 +120,10 @@ export async function editionLocale(
     locale,
     site,
     unsubscribe: UNSUBSCRIBE_PLACEHOLDER,
-    overviews,
+    overviews: options.overviews,
+    charts: options.store
+      ? storedCharts(ctx, { itemId: item.id, revisionId, locale, siteUrl: site.url })
+      : undefined,
   });
   if (!email.subject)
     throw refuse('mailing.edition.no-subject', `${locale} has no subject`, { locale });
@@ -151,7 +160,7 @@ export const getEdition = defineUseCase({
   name: 'mailing.edition.get',
   kind: 'query',
   description:
-    'Read the newsletter a send would make of one published locale of an article, or the latest edition draft, without sending: subject, HTML, text part, the list and how many confirmed subscribers it has now. Refuses a locale that is not published, an article without e-mail delivery and restricted content. With `editionId`, read that sent edition of the article instead, as it went out, with the number it went to.',
+    'Read the newsletter a send would make of one published locale of an article, or the latest edition draft, without sending: subject, HTML (a chart as its table, without the image the sent mail has), text part, the list and how many confirmed subscribers it has now. Refuses a locale that is not published, an article without e-mail delivery and restricted content. With `editionId`, read that sent edition of the article instead, as it went out, with the number it went to.',
   requires: 'content:read',
   input: OneLocale.extend({ editionId: z.string().guid().optional() }).strict(),
   output: z.object({
@@ -351,14 +360,11 @@ export async function sendEditionNow(
   const made = [];
   for (const locale of locales)
     made.push(
-      await editionLocale(
-        ctx,
-        item,
-        locale,
-        site,
-        resolved?.revision.id,
-        resolved?.overviews.get(locale)
-      )
+      await editionLocale(ctx, item, locale, site, {
+        revisionId: resolved?.revision.id,
+        overviews: resolved?.overviews.get(locale),
+        store: true,
+      })
     );
   const list = made[0]!.list;
   if (made.some((m) => m.list !== list))

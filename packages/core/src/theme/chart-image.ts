@@ -6,6 +6,8 @@
 // Rejected: reading the CSS in the adapter (an adapter would depend on a front), and a fixed
 // neutral palette (the image would not look like the site it came from).
 
+import { chartLanguage, type ChartSpec } from '@mycel/chart/check';
+import type { ChartImageDrawing, ChartImageFormat } from '../media/ports.js';
 import { chartColours, type ChartColour } from './chart-palette.js';
 import { captionForeground, mixColours } from './colour.js';
 import type { ResolvedTheme } from './model.js';
@@ -37,3 +39,22 @@ export function chartImageColours(theme: Pick<ResolvedTheme, 'palettes'>): Chart
     slots: chartColours(p),
   };
 }
+
+/**
+ * A checked chart in the site's fonts and light colours, without a logo or the site's name. The
+ * link preview and the mail fingerprint this value, so a new field here redraws both.
+ */
+export const chartDrawing = (
+  theme: ResolvedTheme,
+  spec: ChartSpec,
+  locale: string,
+  format: ChartImageFormat
+): Omit<ChartImageDrawing, 'logo'> => ({
+  spec,
+  language: chartLanguage(locale),
+  format,
+  headingFont: theme.headingFont,
+  bodyFont: theme.bodyFont,
+  colours: chartImageColours(theme),
+  siteName: null,
+});

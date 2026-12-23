@@ -7,6 +7,9 @@
 // takes its images along, whatever was mailed. Taking an item offline does not. An edition sent
 // only as mail is never online, and the photos of an offline item stay reachable too (media.md).
 //
+// `storedCharts` and `drawnCharts` are the two ways a mail gets its charts: stored at that address in
+// a mail that goes out, or inside the page for a preview, which is a query and stores nothing.
+//
 // Rejected: the share card (`/_share` serves only what is published now and prunes the rest), the
 // media library (it delivers no PNG, its access is the file's own and not the item's, and an
 // editor could delete the image of a sent mail there) and bytes inside the mail (Scaleway TEM has
@@ -15,15 +18,20 @@
 import { z } from 'zod';
 import { notFound, UseCaseError } from '../errors.js';
 import { statusOf } from '../content/lifecycle.js';
-import type { ChartImage } from '../media/ports.js';
+import type { ChartImage, ChartImageDrawing } from '../media/ports.js';
 import type { TransactionContext } from '../ports.js';
 import { defineUseCase } from '../registry.js';
-import { sha256HexOfBytes } from '../util/digest.js';
+import { bytesToBase64 } from '../util/bytes.js';
+import { sha256Hex, sha256HexOfBytes } from '../util/digest.js';
 import { exampleId } from '../util/ids.js';
+import type { EmailImage } from './email.js';
 import type { MailImage, MailImageKey } from './ports.js';
 import '../content/ports.js';
 import '../media/ports.js';
 import './ports.js';
+
+/** Raise it when the chart core, its frame or a font changes: new mails then get a new drawing. */
+export const MAIL_CHART_VERSION = 1;
 
 export const mailImageKey = (tenantId: string, id: string): string =>
   `tenants/${tenantId}/mail-images/${id}.png`;
@@ -71,6 +79,40 @@ export async function ensureMailImage(
   });
   return image;
 }
+
+/** The image of one chart block, from its drawing in the mail's locale. */
+export type EmailCharts = (
+  blockId: string,
+  drawing: Omit<ChartImageDrawing, 'logo'>
+) => Promise<EmailImage>;
+
+const chartImage = (
+  src: string,
+  { alt, width, height }: Pick<ChartImage, 'alt' | 'width' | 'height'>
+): EmailImage => ({ src, alt, width, height, caption: null, credit: null });
+
+/** For a mail that goes out: each chart stored once and shown from the site's own address. */
+export const storedCharts =
+  (
+    ctx: TransactionContext,
+    mail: Pick<MailImageKey, 'itemId' | 'revisionId' | 'locale'> & { siteUrl: string }
+  ): EmailCharts =>
+  async (blockId, drawing) => {
+    const { siteUrl, ...key } = mail;
+    const fingerprint = await sha256Hex(JSON.stringify([MAIL_CHART_VERSION, drawing]));
+    const image = await ensureMailImage(ctx, { ...key, blockId, fingerprint }, () =>
+      ctx.images.chartImage({ ...drawing, logo: null })
+    );
+    return chartImage(`${siteUrl}${mailImagePath(image.id)}`, image);
+  };
+
+/** For a preview page: each chart drawn now, inside the HTML. Never for a mail that is sent. */
+export const drawnCharts =
+  (ctx: TransactionContext): EmailCharts =>
+  async (_blockId, drawing) => {
+    const image = await ctx.images.chartImage({ ...drawing, logo: null });
+    return chartImage(`data:image/png;base64,${bytesToBase64(image.bytes)}`, image);
+  };
 
 /**
  * Whether anyone may still see the item: not in the trash, and public in every published revision,

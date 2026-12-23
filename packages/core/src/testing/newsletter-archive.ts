@@ -7,7 +7,9 @@ import type { UnitOfWork } from '../ports.js';
 import { ingest } from '../supporters/service.js';
 import { SupporterEvent } from '../supporters/events.js';
 import { useCases } from '../use-cases.js';
+import { chartExamples } from '../content/blocks/chart.js';
 import { contentPath } from '../content/public.js';
+import type { EmailDocument } from '../mailing/email.js';
 import { formConfirmation } from '../forms/confirmation/placement.js';
 import { EMAIL_SITE } from './email-examples.js';
 
@@ -109,7 +111,13 @@ export async function observeNewsletterArchive(
   const confirmation = await uow.run(visitor, (ctx) =>
     formConfirmation(ctx, form.id, 'nl', { type: 'article', slug: 'first', archive: 'nieuwsbrief' })
   );
+  // The chart of the sent mail, read back by a visitor from the address the mail names.
+  const [chart] = (JSON.parse(mail.html) as EmailDocument).blocks;
+  const image = chart?.type === 'chart' ? chart.image : null;
+  const imageId = /\/_mail\/([0-9a-f-]{36})\.png$/.exec(image?.src ?? '')?.[1] ?? '';
+  const shown = await invoker.run(useCases.getMailImage, visitor, { imageId });
   return {
+    chart: [image?.src === `${EMAIL_SITE.url}/_mail/${imageId}.png`, shown.alt === image?.alt],
     archive: archive.addresses,
     second: second.addresses,
     description: page.seo.description,
@@ -167,6 +175,8 @@ async function subscribeArchiveLists(uow: UnitOfWork, admin: Principal, lists: s
     );
 }
 
+const CHART = chartExamples[0]!.props;
+
 async function sendArchiveEdition(
   invoker: Invoker,
   admin: Principal,
@@ -182,7 +192,7 @@ async function sendArchiveEdition(
       defaultLocale: 'nl',
       locales: ['nl', 'en'],
       title: { nl: slug, en: slug },
-      blocks: [],
+      blocks: slug === 'first' ? [{ type: 'chart', version: 1, props: CHART }] : [],
       delivery: { web, email: { listId, subject: { nl: slug, en: slug } } },
     },
   });
@@ -216,6 +226,7 @@ async function changeArchiveDraftTitle(
 }
 
 export const expectedNewsletterArchive = {
+  chart: [true, true],
   archive: { nl: 'nieuwsbrief', en: 'newsletter' },
   second: { nl: 'nieuwsbrief-2', en: 'newsletter-2' },
   description: 'Read previous newsletter editions and receive new editions by email.',

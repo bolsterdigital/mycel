@@ -33,7 +33,7 @@
 // cannot read; the title card has none either).
 
 import { z } from 'zod';
-import { chartLanguage, checkChart } from '@mycel/chart/check';
+import { checkChart } from '@mycel/chart/check';
 import { notFound } from '../../errors.js';
 import { Locale } from '../../i18n/locale.js';
 import type { JobOutcome } from '../../jobs/ports.js';
@@ -42,7 +42,7 @@ import { variantFile, mediaKey, type MediaRecord } from '../../media/model.js';
 import type { ChartImageDrawing, ShareCardDrawing } from '../../media/ports.js';
 import type { TransactionContext } from '../../ports.js';
 import { defineUseCase } from '../../registry.js';
-import { chartImageColours } from '../../theme/chart-image.js';
+import { chartDrawing } from '../../theme/chart-image.js';
 import { resolveTheme } from '../../theme/contrast.js';
 import type { ResolvedTheme } from '../../theme/model.js';
 import { sha256Hex } from '../../util/digest.js';
@@ -109,13 +109,7 @@ function chartCard(
   if (checkChart(spec).length) return null;
   const { light } = theme.palettes;
   return {
-    spec,
-    language: chartLanguage(locale),
-    format: 'og',
-    headingFont: theme.headingFont,
-    bodyFont: theme.bodyFont,
-    colours: chartImageColours(theme),
-    siteName: null,
+    ...chartDrawing(theme, spec, locale, 'og'),
     logoBackground: logo ? light[theme.chrome.header].background : null,
   };
 }

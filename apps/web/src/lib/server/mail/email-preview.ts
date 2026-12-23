@@ -7,6 +7,10 @@
 // (they are the site's public variants), no script, no form, and framing by the admin only.
 // Rejected: `srcdoc` (it inherits the admin's CSP, so every style would be dropped) and loosening
 // the admin's own policy for one page.
+//
+// The charts of a preview are drawn for the frame and stand in its HTML (`drawCharts`): their stored
+// image is made when the mail is. Rejected: a session route per image, because the frame is
+// sandboxed without an origin and its requests carry no session cookie.
 
 import { useCases, type Principal } from '@mycel/core';
 import { runtime } from '../runtime.js';
@@ -39,7 +43,9 @@ export async function renderItemEmail(
   tenant: { slug: string; name: string; defaultLocale: string },
   itemId: string,
   locale: string,
-  edition: string | null = null
+  edition: string | null = null,
+  /** The frame shows the charts; the page around it needs only the subject and the text. */
+  drawCharts = false
 ): Promise<{ subject: string; html: string; text: string }> {
   const site = await emailSite(principal, tenant);
   return edition
@@ -49,7 +55,7 @@ export async function renderItemEmail(
         site,
         editionId: edition,
       })
-    : runtime().invoker.run(useCases.getEmail, principal, { itemId, locale, site });
+    : runtime().invoker.run(useCases.getEmail, principal, { itemId, locale, site, drawCharts });
 }
 
 /**

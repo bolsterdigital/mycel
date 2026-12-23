@@ -5,11 +5,13 @@
 // query are in packages/db/src/mailing.test.ts.
 
 import { beforeEach, describe, expect, it } from 'vitest';
+import { chartExamples } from '../content/blocks/chart.js';
 import { DEFAULT_ACCESS, type TenantAccess } from '../entitlements/model.js';
 import { Invoker } from '../invoke.js';
 import { systemPrincipal } from '../principal.js';
 import { ingest } from '../supporters/service.js';
 import { SupporterEvent } from '../supporters/events.js';
+import { DEFAULT_THEME } from '../theme/presets.js';
 import {
   expectCode,
   FakeClock,
@@ -33,7 +35,8 @@ import {
 import { EDITION_SENT, EDITION_TEST_REQUESTED } from './edition.js';
 import { runScheduledEdition } from './edition-schedule.js';
 import { parseJobPayload } from '../jobs/types.js';
-import { inboxPreview, UNSUBSCRIBE_PLACEHOLDER } from './email.js';
+import { inboxPreview, UNSUBSCRIBE_PLACEHOLDER, type EmailDocument } from './email.js';
+import { mailImageKey } from './images.js';
 import { recipientIntentKey } from './send-attempts.js';
 import { ONE_CLICK_VALUE } from './unsubscribe.js';
 
@@ -817,5 +820,94 @@ describe('mailing.edition', () => {
       ),
       'forbidden'
     );
+  });
+
+  describe('with charts', () => {
+    const example = (name: string) => chartExamples.find((e) => e.name === name)!.props;
+    const charted = (title: string) =>
+      article({
+        title: { nl: title, en: `${title} (en)` },
+        blocks: [
+          { id: 'eerste', type: 'chart', version: 1, props: example('chart-line') },
+          { id: 'tweede', type: 'chart', version: 1, props: example('chart-bars') },
+        ],
+      });
+    /** The image addresses of a mail, which the memory renderer keeps as JSON. */
+    const images = (html: string) =>
+      (JSON.parse(html) as EmailDocument).blocks.flatMap((b) =>
+        b.type === 'chart' ? [b.image?.src ?? null] : []
+      );
+    const idIn = (src: string | null) => /\/_mail\/([0-9a-f-]{36})\.png$/.exec(src ?? '')![1]!;
+    const stored = () => uow.store.for(TENANT).mailImages;
+    const save = async (title: string) => {
+      const { item } = await invoker.run(useCases.getItem, admin, { itemId });
+      const { revision } = await invoker.run(useCases.updateItem, admin, {
+        itemId,
+        baseRevisionId: item.latestRevisionId,
+        document: charted(title),
+      });
+      await publish(itemId, revision.id);
+    };
+    const mailsOf = async (editionId: string) =>
+      Object.fromEntries((await edition(editionId))!.locales.map((l) => [l.locale, l.html]));
+
+    beforeEach(async () => {
+      await signup('ada@example.org');
+      await save('Cijfers');
+    });
+
+    it('gives each chart and locale an image on the site, the same in the test and the send', async () => {
+      const member = await invoker.run(useCases.inviteMember, admin, {
+        email: 'editor@example.org',
+        capabilities: ['content:read', 'mailing:send'],
+      });
+      const editor = principal({
+        actor: { kind: 'operator', operatorId: member.operatorId },
+        capabilities: ['content:read', 'mailing:send'],
+      });
+      // Reading and asking for a test store nothing; the job that makes the test does.
+      const preview = await invoker.run(useCases.getEdition, editor, {
+        itemId,
+        locale: 'nl',
+        site: SITE,
+      });
+      expect(images(preview.html)).toEqual([null, null]);
+      await invoker.run(useCases.testEdition, editor, { itemId, locale: 'nl', site: SITE });
+      expect(stored().size).toBe(0);
+      const event = uow.store.outbox.find((e) => e.type === EDITION_TEST_REQUESTED)!;
+      await editionTestMailSubscriber(deps).handle(event);
+      const tested = images(mailer.sent[0]!.html);
+      expect(stored().size).toBe(2);
+
+      const mails = await mailsOf((await send()).editionId);
+      expect(images(mails['nl']!)).toEqual(tested);
+      const all = [...tested, ...images(mails['en']!)];
+      expect(new Set(all).size).toBe(4);
+      expect(stored().size).toBe(4);
+      for (const src of all) {
+        expect(src).toBe(`${SITE.url}/_mail/${idIn(src)}.png`);
+        expect(await uow.blobs.get(mailImageKey(TENANT, idIn(src)))).not.toBeNull();
+      }
+    });
+
+    it('keeps the images of a sent edition when the article or the theme changes', async () => {
+      const first = await mailsOf((await send(['nl'])).editionId);
+      const before = images(first['nl']!);
+      const bytes = await uow.blobs.get(mailImageKey(TENANT, idIn(before[0]!)));
+
+      await save('Gecorrigeerd');
+      const second = images((await mailsOf((await send(['nl'])).editionId))['nl']!);
+      expect(second.filter((src) => before.includes(src))).toEqual([]);
+
+      // Same revision, other colours: a new drawing beside the old one.
+      const { version } = await invoker.run(useCases.getSiteTheme, admin, {});
+      await invoker.run(useCases.updateSiteTheme, admin, {
+        baseVersion: version,
+        theme: { ...DEFAULT_THEME, bodyFont: 'mycel-serif' },
+      });
+      const third = images((await mailsOf((await send(['nl'])).editionId))['nl']!);
+      expect(third.filter((src) => [...before, ...second].includes(src))).toEqual([]);
+      expect(await uow.blobs.get(mailImageKey(TENANT, idIn(before[0]!)))).toEqual(bytes);
+    });
   });
 });

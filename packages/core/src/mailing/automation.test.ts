@@ -3,6 +3,7 @@
 // world: `MemoryMailer` records what it accepted. The tables' RLS is in packages/db.
 
 import { beforeEach, describe, expect, it } from 'vitest';
+import { chartExamples } from '../content/blocks/chart.js';
 import { DEFAULT_ACCESS, type TenantAccess } from '../entitlements/model.js';
 import { Invoker } from '../invoke.js';
 import type { Subscriber } from '../ports.js';
@@ -358,5 +359,21 @@ describe('mailing.automation', () => {
       'forbidden'
     );
     await invoker.run(useCases.listAutomations, editor, {});
+  });
+
+  it('shows a chart as one stored image to everyone who gets the step', async () => {
+    const { props } = chartExamples.find((e) => e.name === 'chart-line')!;
+    welcome = await page('cijfers', 'Cijfers', { blocks: [{ type: 'chart', version: 1, props }] });
+    await setSeries(true, [0]);
+    await join('ada@example.org');
+    await join('bob@example.org');
+    await tick();
+    const shown = mailer.sent.map(
+      (m) => /https?:[^"]*\/_mail\/[0-9a-f-]{36}\.png/.exec(m.html)?.[0]
+    );
+    expect(shown).toHaveLength(2);
+    expect(shown[0]).toBeDefined();
+    expect(shown[1]).toBe(shown[0]);
+    expect(uow.store.for(TENANT).mailImages.size).toBe(1);
   });
 });

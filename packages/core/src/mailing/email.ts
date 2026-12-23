@@ -5,9 +5,9 @@ import { archiveSlugs, itemArchiveSlugs } from './archive.js';
 // (ADR 004 rule 2), so a second renderer (or a test) sees the same choices.
 //
 // What mail cannot carry becomes one sentence with a link: a form, audio, a people grid and a file list link to the item's web version (the "read in browser"
-// copy and its archive); a video links to the video itself. A chart keeps its title and the table
-// it is drawn from, in the notation of the table under the chart, with a link to the drawing on
-// the page: mail shows no SVG (Gmail, Outlook). The pieces of a `stories` block are stories,
+// copy and its archive); a video links to the video itself. A chart is an image (`images.ts`; mail
+// shows no SVG) above the table it is drawn from, in the notation of the table under the chart,
+// with a link to the block on the page: with images blocked the title, table and source remain. The pieces of a `stories` block are stories,
 // each a linked title with its sentence and image, read as the site reads them
 // (`content/published/stories.ts`). A paywall adds nothing: restricted
 // items are not sent. References fail closed as on the site: a restricted,
@@ -38,9 +38,11 @@ import { linkedItemIds } from '../content/rich-text.js';
 import { t, type MessageKey } from '../i18n/index.js';
 import { creditKind, variantFile, type MediaCredit, type MediaRecord } from '../media/model.js';
 import type { TransactionContext } from '../ports.js';
+import { chartDrawing } from '../theme/chart-image.js';
 import { resolveTheme } from '../theme/contrast.js';
 import { FONTS } from '../theme/fonts.js';
 import { bunnyStreamVideoUrl } from '../integrations/model.js';
+import { drawnCharts, type EmailCharts } from './images.js';
 import '../content/ports.js';
 import '../media/ports.js';
 import '../theme/ports.js';
@@ -64,7 +66,7 @@ export const EmailSite = z
 export type EmailSite = z.infer<typeof EmailSite>;
 
 export interface EmailImage {
-  /** Absolute URL of a WebP variant. */
+  /** Absolute URL of a WebP variant or a mail image; a `data:` URL only in a preview. */
   src: string;
   /** `''` for a decorative image. */
   alt: string;
@@ -114,9 +116,11 @@ export type EmailBlock =
   | { type: 'qa'; question: string; answer: RichTextDoc }
   | { type: 'quote'; text: string; cite: string | null }
   | {
-      /** A chart without its drawing: the title, the table as its text, and where to see it. */
+      /** A chart: the title, the drawing, the table as its text, and where it is on the site. */
       type: 'chart';
       title: string;
+      /** Its alt words the chart; null where nothing may be stored or drawn (a read). */
+      image: EmailImage | null;
       table: EmailTable;
       note: string | null;
       source: string;
@@ -284,6 +288,8 @@ export async function emailDocument(
     unsubscribe?: string;
     /** The send has already read these cards to record their ids in the sent revision. */
     overviews?: ReadonlyMap<string, Overview> | undefined;
+    /** Where the images of the charts come from; without it a chart has its table only. */
+    charts?: EmailCharts | undefined;
   }
 ): Promise<EmailDocument> {
   const { item, doc, locale, site } = input;
@@ -338,10 +344,10 @@ export async function emailDocument(
   const web = (key: MessageKey, params?: Record<string, string>): EmailBlock[] =>
     mailOnly ? [] : [{ type: 'link', text: copy(key, params), href: webUrl }];
 
+  const theme = resolveTheme((await ctx.siteSettings.theme()).value);
   const out: EmailBlock[] = [];
   for (const b of doc.blocks) out.push(...(await emailBlocks(b)));
 
-  const theme = resolveTheme((await ctx.siteSettings.theme()).value);
   const p = theme.palettes.light;
   const heroImage = doc.heroImageId
     ? await image({
@@ -595,6 +601,8 @@ export async function emailDocument(
           {
             type: 'chart',
             title: spec.title,
+            image:
+              (await input.charts?.(b.id, chartDrawing(theme, spec, locale, 'square'))) ?? null,
             table: {
               columns,
               rows: rows.map((r) => r.map((c) => cellText(c, language))),
@@ -718,9 +726,16 @@ export const getEmail = defineUseCase({
   name: 'mailing.email.get',
   kind: 'query',
   description:
-    "Render one locale of an item's latest revision as the newsletter e-mail it would become: subject, HTML and text part. Sends nothing; `site` is the site's name, absolute root URL and default locale, which the links in the mail point at.",
+    "Render one locale of an item's latest revision as the newsletter e-mail it would become: subject, HTML and text part. Sends nothing; `site` is the site's name, absolute root URL and default locale, which the links in the mail point at. A chart has only its table here, unless `drawCharts` asks for its image inside the HTML (a large answer, for showing the mail on a page); a mail that is sent always has the image.",
   requires: 'content:read',
-  input: z.object({ itemId: z.string().guid(), locale: Locale, site: EmailSite }).strict(),
+  input: z
+    .object({
+      itemId: z.string().guid(),
+      locale: Locale,
+      site: EmailSite,
+      drawCharts: z.boolean().optional(),
+    })
+    .strict(),
   output: z.object({ subject: z.string(), html: z.string(), text: z.string() }),
   examples: [
     {
@@ -731,12 +746,18 @@ export const getEmail = defineUseCase({
       },
     },
   ],
-  async handler(ctx, { itemId, locale, site }) {
+  async handler(ctx, { itemId, locale, site, drawCharts }) {
     const item = await ctx.content.get(itemId);
     if (!item) throw notFound('content item');
     const revision = await ctx.content.revision(itemId, item.latestRevisionId);
     if (!revision) throw notFound('revision');
-    const email = await emailDocument(ctx, { item, doc: revision.document, locale, site });
+    const email = await emailDocument(ctx, {
+      item,
+      doc: revision.document,
+      locale,
+      site,
+      charts: drawCharts ? drawnCharts(ctx) : undefined,
+    });
     return { subject: email.subject, ...ctx.emailRenderer.render(email) };
   },
 });
