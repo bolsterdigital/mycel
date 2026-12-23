@@ -5,6 +5,7 @@
 - **Builds on**: ADR 010 rules 6 to 8 (mailing, sending port, deliverability), [ADR 012](012-content-types-and-publishing.md) rule 5 (a newsletter issue is an article with `delivery.email`), ADR 014 (hostnames), ADR 018 rules 4 and 5 (immutable sent editions, send capability), ADR 022 rule 3 (type profiles)
 - **Amends**: ADR 012 rule 5, by giving the newsletter issue a type profile and pieces; ADR 010 rule 6, by fixing what is measured about a campaign
 - **Rules 1 and 2 amended**: 2026-12-17 by [ADR 043](043-newsletter-site-content-web-version-and-scheduling.md). An edition can carry the site's automatic lists and campaign cards, rendered in the mail and resolved when it is sent, instead of a link to the web version (rule 2); its web version lives at the list's archive address, to which the read route redirects, while the site's ordinary feeds keep leaving editions out (rule 1). The original wording is retained below.
+- **Rule 2 amended**: 2026-12-23. What a mail cannot show itself, such as a chart, may be drawn by Mycel as an image: once per revision, locale, block and drawing, before the mail is sent, served from the tenant's own site at `/_mail/<id>.png`. The image is never replaced, so a sent mail keeps the drawing it was sent with (ADR 018 rule 4). It can be withdrawn: the address answers 404 while the item is in the trash or restricted. Taking the item offline does not withdraw it, because an edition sent only as mail is never online. The address names no recipient and no item, and nothing counts its requests (rule 5).
 
 ## Context
 

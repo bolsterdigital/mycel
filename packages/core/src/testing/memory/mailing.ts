@@ -6,6 +6,9 @@ import type {
   MailFollowsRepository,
   MailDayCount,
   MailEditionsRepository,
+  MailImage,
+  MailImageKey,
+  MailImagesRepository,
   MailSend,
   MailSendsRepository,
 } from '../../mailing/ports.js';
@@ -40,6 +43,25 @@ export function memoryMailArchives(
       for (const archive of rows()) if (archive.list === list) archive.pageId = pageId;
     },
     lock,
+  };
+}
+
+export function memoryMailImages(s: TenantStore): MailImagesRepository {
+  const same = (a: MailImage, b: MailImageKey) =>
+    a.itemId === b.itemId &&
+    a.revisionId === b.revisionId &&
+    a.locale === b.locale &&
+    a.blockId === b.blockId &&
+    a.fingerprint === b.fingerprint;
+  const find = (key: MailImageKey) => [...s.mailImages.values()].find((row) => same(row, key));
+  return {
+    get: async (id) => structuredClone(s.mailImages.get(id) ?? null),
+    find: async (key) => structuredClone(find(key) ?? null),
+    async insert(image) {
+      if (find(image)) return false;
+      s.mailImages.set(image.id, structuredClone(image));
+      return true;
+    },
   };
 }
 

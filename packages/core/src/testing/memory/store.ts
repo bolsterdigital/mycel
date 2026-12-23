@@ -35,6 +35,7 @@ import type {
   MailAutomationRun,
   MailArchive,
   MailEdition,
+  MailImage,
   EditionSchedule,
   MailFollow,
   MailFollowAnnouncement,
@@ -142,6 +143,7 @@ export interface TenantStore {
   mailEditions: Map<string, MailEdition>;
   editionSchedules: Map<string, EditionSchedule>;
   mailArchives: Map<string, MailArchive>;
+  mailImages: Map<string, MailImage>;
   /** `mail_automations` with their steps (0082), keyed by id. */
   mailAutomations: Map<string, MailAutomation>;
   /** `mail_automation_runs`, keyed by `<automationId>:<supporterId>`. */
@@ -260,6 +262,7 @@ const emptyTenant = (): TenantStore => ({
   mailEditions: new Map(),
   editionSchedules: new Map(),
   mailArchives: new Map(),
+  mailImages: new Map(),
   mailAutomations: new Map(),
   mailAutomationRuns: new Map(),
   mailFollows: new Map(),

@@ -34,6 +34,7 @@ import {
   EXPORT_FORMAT,
   UseCaseError,
   exportSource,
+  mailImageKey,
   mediaKeys,
   videoSourceKey,
   type BlobStore,
@@ -132,6 +133,7 @@ export const TABLES = {
   mail_archives: 'export',
   mail_edition_schedules: 'operational',
   mail_editions: 'export',
+  mail_images: 'export',
   // A welcome series and its steps are site configuration (0082) and travel with the site. Who
   // is in a series is this installation's sending state, like `mail_sends`: an import starts
   // without runs, so only people who join afterwards get the series there.
@@ -214,6 +216,7 @@ export const EXPORT_ORDER: readonly ExportTable[] = [
   'ledger_entries',
   'mail_archives',
   'mail_editions',
+  'mail_images',
   'mail_automations',
   'mail_automation_steps',
   'mail_follows',
@@ -381,7 +384,8 @@ export async function exportTenant(options: ExportOptions): Promise<ExportManife
         hash: createHash('sha256'),
         rows: 0,
       });
-    // The keys every live media row of the snapshot needs; a soft-deleted row's may be gone.
+    // The keys every live media row and mail image of the snapshot needs; a soft-deleted media
+    // row's may be gone.
     const required = new Map<string, string>();
     let t0: Date;
     try {
@@ -394,6 +398,11 @@ export async function exportTenant(options: ExportOptions): Promise<ExportManife
         if (table === 'managed_videos') {
           const video = JSON.parse(line) as { id: string; has_source: boolean };
           if (video.has_source) required.set(videoSourceKey(tenant.id, video.id), video.id);
+        }
+        // The image of a sent mail cannot be drawn again as it was; its rows are never deleted.
+        if (table === 'mail_images') {
+          const image = JSON.parse(line) as { id: string };
+          required.set(mailImageKey(tenant.id, image.id), image.id);
         }
         if (table !== 'media') return;
         const m = JSON.parse(line) as MediaLine;

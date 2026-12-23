@@ -1,7 +1,7 @@
 -- What a backup snapshot must hold (TODO #29A, ADR 019 rule 8), read by backup.sh before the dump:
--- the database's clock as `t0`, then one row per file of every live media asset, as `<media id>
--- <blob key>`. The keys follow `mediaKeys` in packages/core/src/media/model.ts: the private
--- original `original.<extension>` unless a variant is named `file`, and `<name>.<extension>` per
+-- the database's clock as `t0`, then one row per file of every live media asset and per mail
+-- image, as `<id> <blob key>`. The keys follow `mediaKeys` in packages/core/src/media/model.ts:
+-- the private original `original.<extension>` unless a variant is named `file`, and `<name>.<extension>` per
 -- variant, the extensions from FORMAT_OF and EXTENSION_OF. An unknown content type or format
 -- gives a name no file has, so the backup fails rather than skip it. The `media keys` test in
 -- packages/db/src/media.test.ts runs this file and holds it to `mediaKeys`.
@@ -36,4 +36,9 @@ cross join lateral (
     end
   from jsonb_array_elements(m.variants) v
 ) f
-where m.deleted_at is null;
+where m.deleted_at is null
+union all
+-- The images drawn for mails (0107, `mailImageKey`): a sent mail points at them for good, the
+-- rows are never deleted, and a lost one cannot be drawn again as it was.
+select i.id::text, 'tenants/' || i.tenant_id || '/mail-images/' || i.id || '.png'
+from mail_images i;

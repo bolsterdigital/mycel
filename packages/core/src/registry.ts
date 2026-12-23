@@ -111,6 +111,9 @@ export const ANONYMOUS_USE_CASES: ReadonlySet<string> = new Set([
   'content.feed.get',
   // Whether a generated share card exists: a fingerprint of a published, public locale, no text.
   'content.share_card.get',
+  // An image a mail shows (ADR 042): checksum, size and alternative text, and only while its item is
+  // public and not in the trash. The id is the one in the mail; it names no item and lists nothing.
+  'mailing.image.get',
   'content.public_person.get',
   'content.public_person.list',
   'content.public_section.get',
