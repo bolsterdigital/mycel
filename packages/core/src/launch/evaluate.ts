@@ -19,7 +19,8 @@ export interface LaunchFacts {
   forms: readonly { id: string; label: string | null; notifies: boolean }[];
   /** The Mollie connection, if the site has one, and the mode of its stored key (MY-262 PR 3). */
   mollie: { connected: boolean; mode: 'test' | 'live' | null } | null;
-  analytics: { domain: string | null; hostnameMismatch: boolean };
+  /** `counting` is false for a name that is not (or no longer) a hostname of this site. */
+  analytics: { domain: string | null; counting: boolean; hostnameMismatch: boolean };
   hostnames: readonly {
     hostname: string;
     kind: 'platform' | 'custom';
@@ -94,6 +95,8 @@ function mollieLive({ mollie }: LaunchFacts): CheckOutcome {
 
 function analytics({ analytics: a }: LaunchFacts): CheckOutcome {
   if (a.domain === null) return { result: 'warn', detail: { code: 'analytics.off' } };
+  if (!a.counting)
+    return { result: 'warn', detail: { code: 'analytics.not-own', params: { domain: a.domain } } };
   return a.hostnameMismatch
     ? { result: 'warn', detail: { code: 'analytics.mismatch', params: { domain: a.domain } } }
     : ok('analytics.ok');

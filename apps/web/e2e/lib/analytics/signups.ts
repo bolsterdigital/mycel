@@ -16,10 +16,8 @@ interface Received {
   headers: Record<string, string>;
 }
 
-export async function exerciseCountedSignup(page: Page, baseURL: string) {
-  const project = test.info().project.name;
-  const stamp = Date.now().toString(36);
-  const slug = `site-count-${project}`;
+/** A site of its own with a signup form on `/join`, and what a test does with it. */
+async function countingSite(page: Page, slug: string) {
   const tenant = await asOwner((owner) =>
     testTenant(owner, slug, {
       name: 'Counted signups',
@@ -29,6 +27,29 @@ export async function exerciseCountedSignup(page: Page, baseURL: string) {
     })
   );
   const system = systemPrincipal(tenant.id, 'e2e');
+  // Custom domains of this site, so it may name them; the caller removes them again.
+  const own = (hostnames: string[], verifiedAt: Date | null = new Date()) =>
+    withInvoker((_invoker, uow) =>
+      uow.run(system, async (ctx) => {
+        for (const hostname of hostnames) {
+          if (!(await ctx.hostnames.get(hostname)))
+            await ctx.hostnames.insert({
+              hostname,
+              kind: 'custom',
+              verificationToken: 'token',
+              verifiedAt,
+              createdAt: new Date(),
+            });
+          await ctx.hostnames.setVerified(hostname, verifiedAt);
+        }
+      })
+    );
+  const disown = (hostnames: string[]) =>
+    withInvoker((_invoker, uow) =>
+      uow.run(system, async (ctx) => {
+        for (const hostname of hostnames) await ctx.hostnames.remove(hostname);
+      })
+    );
   const set = (plausibleDomain: string | null) =>
     withInvoker(async (invoker) => {
       const { version } = await invoker.run(useCases.getAnalyticsSettings, system, {});
@@ -70,11 +91,20 @@ export async function exerciseCountedSignup(page: Page, baseURL: string) {
     await page.locator('main form button[type=submit]').click();
     await expect(page).toHaveURL(new RegExp(`/${slug}/_forms/[0-9a-f-]+/thanks\\?back=%2Fjoin$`));
   };
+  return { system, own, disown, set, received, signUp };
+}
+
+export async function exerciseCountedSignup(page: Page, baseURL: string) {
+  const project = test.info().project.name;
+  const stamp = Date.now().toString(36);
+  const slug = `site-count-${project}`;
+  const { own, disown, set, received, signUp } = await countingSite(page, slug);
 
   const counted = `count-${project}-${stamp}.example`;
   const down = `down-${project}-${stamp}.example`;
   const email = `counted-${stamp}@probe.test`;
   try {
+    await own([counted, down]);
     await set(counted);
     await signUp(email);
     await expect.poll(async () => (await received(counted)).length, { timeout: 15_000 }).toBe(1);
@@ -100,5 +130,55 @@ export async function exerciseCountedSignup(page: Page, baseURL: string) {
     expect(await received(counted)).toHaveLength(1);
   } finally {
     await set(null);
+    await disown([counted, down]);
+  }
+}
+
+/**
+ * One site never counts into another's statistics. Another tenant's verified domain is
+ * refused; stored all the same, as a release before this rule could have, it puts no script on
+ * the page and sends no event. The site's own domain counts, until its verification is withdrawn.
+ */
+export async function exerciseForeignSite(page: Page) {
+  const project = test.info().project.name;
+  const stamp = Date.now().toString(36);
+  const slug = `site-foreign-${project}`;
+  const { system, own, disown, set, received, signUp } = await countingSite(page, slug);
+  const victim = await countingSite(page, `site-victim-${project}`);
+  const theirs = `victim-${project}-${stamp}.example`;
+  const ours = `own-${project}-${stamp}.example`;
+  const tag = async () =>
+    (await (await page.request.get(`/${slug}/join`)).text()).match(
+      /<script[^>]*src="\/_site\/pageview\.js"[^>]*>/
+    )?.[0];
+  try {
+    await victim.own([theirs]);
+    await own([ours]);
+    await expect(set(theirs)).rejects.toMatchObject({
+      code: 'invalid_input',
+      issues: [{ message: 'analytics.domain.not-own' }],
+    });
+    await withInvoker((_invoker, uow) =>
+      uow.run(system, async (ctx) => {
+        const { version } = await ctx.analyticsSettings.get();
+        await ctx.analyticsSettings.update(version, { plausibleDomain: theirs });
+      })
+    );
+    expect(await tag()).toBeUndefined();
+    await signUp(`foreign-${stamp}@probe.test`);
+
+    // The next signup arrives under the own domain; the worker has passed the first one by then.
+    await set(ours);
+    expect(await tag()).toContain(`data-domain="${ours}"`);
+    await signUp(`own-${stamp}@probe.test`);
+    await expect.poll(async () => (await received(ours)).length, { timeout: 15_000 }).toBe(1);
+    expect(await received(theirs)).toEqual([]);
+
+    await own([ours], null);
+    expect(await tag()).toBeUndefined();
+  } finally {
+    await set(null);
+    await disown([ours]);
+    await victim.disown([theirs]);
   }
 }

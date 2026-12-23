@@ -7,7 +7,7 @@
 // launch gate on publishing or domains (rule 6: the list advises, it never blocks).
 
 import { z } from 'zod';
-import { sameSite } from '../analytics/service.js';
+import { isOwnSite, sameSite } from '../analytics/own-site.js';
 import '../analytics/ports.js';
 import '../connections/ports.js';
 import '../content/ports.js';
@@ -102,6 +102,7 @@ async function facts(ctx: TransactionContext): Promise<LaunchFacts> {
       : null,
     analytics: {
       domain,
+      counting: domain !== null && isOwnSite(domain, hostnames),
       hostnameMismatch: domain !== null && !!primary && !sameSite(domain, primary.hostname),
     },
     hostnames: hostnames.map((h) => ({

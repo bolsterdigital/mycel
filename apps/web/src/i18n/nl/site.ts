@@ -490,9 +490,13 @@ export const site: Partial<Record<UiKey, string>> = {
     'Deze site telt bezoeken en geaccepteerde aanmeldingen in de Plausible-site {domain}.',
   'admin.site.analytics.domain': 'Plausible-site',
   'admin.site.analytics.hint':
-    'De naam van de site zoals die in Plausible staat, bijvoorbeeld example.org. Laat leeg om te stoppen met tellen; wat Plausible al heeft blijft daar tot je het in Plausible verwijdert.',
+    'Het adres van deze site of een eigen geverifieerd domein, met of zonder www., zoals de site in Plausible heet. Laat leeg om te stoppen met tellen; wat Plausible al heeft blijft daar tot je het in Plausible verwijdert.',
   'admin.site.analytics.mismatch':
-    'De Plausible-site {domain} hoort niet bij het adres van deze site, {hostname}. Mycel past hem niet aan: verbeter hem hier als het adres is veranderd.',
+    'De Plausible-site {domain} is niet het hoofdadres van deze site, {hostname}. Mycel past hem niet aan: verbeter hem hier als het adres is veranderd.',
+  'admin.site.analytics.stopped':
+    'De Plausible-site {domain} is geen geverifieerd adres van deze site. Daarom telt Mycel niets. Verifieer het domein opnieuw of vul een ander adres van deze site in.',
+  'admin.site.analytics.notOwn':
+    'Deze Plausible-site hoort niet bij deze site. Vul het adres van deze site in, of een eigen domein dat geverifieerd is.',
   'admin.site.analytics.save': 'Statistiek opslaan',
   'admin.site.integrations.title': 'Integraties',
   'admin.site.integrations.off':

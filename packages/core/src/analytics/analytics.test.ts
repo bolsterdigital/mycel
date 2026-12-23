@@ -3,7 +3,7 @@
 // delivery shape and the pageview decision refuse everything the brief's privacy contract names.
 import { describe, expect, it } from 'vitest';
 import { Invoker } from '../invoke.js';
-import { anonymousPrincipal } from '../principal.js';
+import { anonymousPrincipal, systemPrincipal } from '../principal.js';
 import { MemoryUnitOfWork } from '../testing/memory.js';
 import { TENANT, principal, probeTenant, hostedPlatform } from '../testing/index.js';
 import { buildRegistry, useCases } from '../use-cases.js';
@@ -25,6 +25,24 @@ function setup() {
   return { uow, invoker: new Invoker(buildRegistry(), uow) };
 }
 
+/** A custom domain of `tenantId`; verified unless `verifiedAt` is null. */
+async function ownDomain(
+  uow: MemoryUnitOfWork,
+  tenantId: string,
+  hostname: string,
+  verifiedAt: Date | null = new Date()
+) {
+  await uow.run(systemPrincipal(tenantId, 'test'), (ctx) =>
+    ctx.hostnames.insert({
+      hostname,
+      kind: 'custom',
+      verificationToken: 'token',
+      verifiedAt,
+      createdAt: new Date(),
+    })
+  );
+}
+
 describe('analytics settings', () => {
   it('is off by default, set and cleared by an administrator, and versioned', async () => {
     const { invoker } = setup();
@@ -32,6 +50,7 @@ describe('analytics settings', () => {
     expect(await invoker.run(useCases.getAnalyticsSettings, admin, {})).toEqual({
       version: 0,
       value: { plausibleDomain: null },
+      counting: false,
       primaryHostname: 'probe.mycel.site',
       hostnameMismatch: false,
     });
@@ -44,7 +63,7 @@ describe('analytics settings', () => {
     await expect(
       invoker.run(useCases.updateAnalyticsSettings, admin, {
         baseVersion: 0,
-        settings: { plausibleDomain: 'other.example' },
+        settings: { plausibleDomain: 'www.probe.mycel.site' },
       })
     ).rejects.toMatchObject({ code: 'conflict' });
     expect(
@@ -67,15 +86,17 @@ describe('analytics settings', () => {
     ).toEqual({ plausibleDomain: null });
   });
 
-  it('shows a mismatch with the primary hostname and never rewrites the setting', async () => {
-    const { invoker } = setup();
+  it('counts under an own domain that is not the primary one, and shows the mismatch', async () => {
+    const { uow, invoker } = setup();
     const admin = principal();
+    await ownDomain(uow, TENANT, 'old-campaign.example');
     await invoker.run(useCases.updateAnalyticsSettings, admin, {
       baseVersion: 0,
       settings: { plausibleDomain: 'old-campaign.example' },
     });
     expect(await invoker.run(useCases.getAnalyticsSettings, admin, {})).toMatchObject({
       value: { plausibleDomain: 'old-campaign.example' },
+      counting: true,
       primaryHostname: 'probe.mycel.site',
       hostnameMismatch: true,
     });
@@ -84,8 +105,86 @@ describe('analytics settings', () => {
       settings: { plausibleDomain: 'www.probe.mycel.site' },
     });
     expect(await invoker.run(useCases.getAnalyticsSettings, admin, {})).toMatchObject({
+      counting: true,
       hostnameMismatch: false,
     });
+  });
+
+  it('refuses a name that is not a verified hostname of this site, and names no owner', async () => {
+    const { uow, invoker } = setup();
+    uow.store.addPlatformHostname({ ...probeTenant(OTHER), slug: 'other' }, hostedPlatform.domain);
+    await ownDomain(uow, OTHER, 'victim.example');
+    await ownDomain(uow, TENANT, 'pending.example', null);
+    const refusals = [];
+    for (const plausibleDomain of [
+      'victim.example', // Another tenant's verified domain.
+      'www.victim.example',
+      'other.mycel.site', // Another tenant's platform hostname.
+      'mycel.site', // The platform's own domain.
+      'sub.probe.mycel.site', // Below an own hostname is not that hostname.
+      'pending.example', // This tenant's own, not verified yet.
+      'nobody.example', // A name no site holds.
+    ]) {
+      const refusal = await invoker
+        .run(useCases.updateAnalyticsSettings, principal(), {
+          baseVersion: 0,
+          settings: { plausibleDomain },
+        })
+        .catch((e: unknown) => e);
+      expect(refusal, plausibleDomain).toMatchObject({
+        code: 'invalid_input',
+        issues: [{ path: 'settings.plausibleDomain', message: 'analytics.domain.not-own' }],
+      });
+      refusals.push(String(refusal));
+    }
+    // One answer for a taken and a free name: the refusal is no directory of other sites.
+    expect(new Set(refusals).size).toBe(1);
+    expect(await invoker.run(useCases.getAnalyticsSettings, principal(), {})).toMatchObject({
+      version: 0,
+      value: { plausibleDomain: null },
+    });
+  });
+
+  it('stops counting when the domain is removed or loses its verification, and keeps the setting', async () => {
+    const { uow, invoker } = setup();
+    const admin = principal();
+    const visitor = anonymousPrincipal(TENANT, ['content:read']);
+    const state = async () => ({
+      counted: (await invoker.run(useCases.getAnalyticsTracker, visitor, {})).plausibleDomain,
+      setting: await invoker.run(useCases.getAnalyticsSettings, admin, {}),
+    });
+    await ownDomain(uow, TENANT, 'campaign.example');
+    await invoker.run(useCases.updateAnalyticsSettings, admin, {
+      baseVersion: 0,
+      settings: { plausibleDomain: 'www.campaign.example' },
+    });
+    expect(await state()).toMatchObject({
+      counted: 'www.campaign.example',
+      setting: { counting: true },
+    });
+    const stopped = {
+      counted: null,
+      setting: {
+        version: 1,
+        value: { plausibleDomain: 'www.campaign.example' },
+        counting: false,
+        hostnameMismatch: true,
+      },
+    };
+    const system = systemPrincipal(TENANT, 'test');
+    await uow.run(system, (ctx) => ctx.hostnames.setVerified('campaign.example', null));
+    expect(await state()).toMatchObject(stopped);
+    await uow.run(system, (ctx) => ctx.hostnames.setVerified('campaign.example', new Date()));
+    expect(await state()).toMatchObject({ counted: 'www.campaign.example' });
+    await invoker.run(useCases.removeHostname, admin, { hostname: 'campaign.example' });
+    // Also when another tenant holds the domain from here on.
+    await ownDomain(uow, OTHER, 'campaign.example');
+    expect(await state()).toMatchObject(stopped);
+    await invoker.run(useCases.updateAnalyticsSettings, admin, {
+      baseVersion: 1,
+      settings: { plausibleDomain: null },
+    });
+    expect((await state()).setting).toMatchObject({ counting: false, hostnameMismatch: false });
   });
 
   it('refuses identifiers that could be read as a place to fetch from', async () => {
@@ -147,7 +246,7 @@ describe('analytics settings', () => {
     await expect(
       invoker.run(useCases.updateAnalyticsSettings, key, {
         baseVersion: 0,
-        settings: { plausibleDomain: 'example.org' },
+        settings: { plausibleDomain: 'probe.mycel.site' },
       })
     ).resolves.toMatchObject({ version: 1 });
   });
@@ -156,7 +255,7 @@ describe('analytics settings', () => {
     const { uow, invoker } = setup();
     await invoker.run(useCases.updateAnalyticsSettings, principal(), {
       baseVersion: 0,
-      settings: { plausibleDomain: 'probe.example' },
+      settings: { plausibleDomain: 'probe.mycel.site' },
     });
     expect(
       await invoker.run(
@@ -180,7 +279,7 @@ describe('analytics settings', () => {
     const { invoker } = setup();
     await invoker.run(useCases.updateAnalyticsSettings, principal(), {
       baseVersion: 0,
-      settings: { plausibleDomain: 'probe.example' },
+      settings: { plausibleDomain: 'probe.mycel.site' },
     });
     const suspended = principal({ tenantStatus: 'suspended' });
     await expect(
@@ -190,7 +289,7 @@ describe('analytics settings', () => {
       })
     ).rejects.toMatchObject({ code: 'suspended' });
     expect(await invoker.run(useCases.getAnalyticsSettings, suspended, {})).toMatchObject({
-      value: { plausibleDomain: 'probe.example' },
+      value: { plausibleDomain: 'probe.mycel.site' },
     });
   });
 });

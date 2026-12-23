@@ -326,13 +326,14 @@
       </SettingsSection>
     {/if}
     {#if data.analytics}
-      <!-- Only for `tenant:admin`, like the retention terms. An empty field is off; a configured
-           site that no longer matches the primary hostname is shown, never rewritten. -->
+      <!-- Only for `tenant:admin`, like the retention terms. An empty field is off; a name
+           that is no longer this site's counts nothing, and like one that is not the primary
+           hostname it is shown, never rewritten. -->
       {@const analytics = data.analytics}
       <SettingsSection
         id="site-analytics"
         title={t('admin.site.analytics.title')}
-        description={analytics.value.plausibleDomain
+        description={analytics.counting && analytics.value.plausibleDomain
           ? fill(t('admin.site.analytics.on'), { domain: analytics.value.plausibleDomain })
           : t('admin.site.analytics.off')}
         action={action('analytics')}
@@ -340,12 +341,13 @@
         saved={saved('analytics')}
         unsaved={t('admin.site.unsaved')}
       >
-        {#if analytics.hostnameMismatch && analytics.primaryHostname}
+        {#if analytics.value.plausibleDomain && (!analytics.counting || analytics.hostnameMismatch)}
+          {@const why = analytics.counting ? 'mismatch' : 'stopped'}
           <Notice tone="warning">
             <p>
-              {fill(t('admin.site.analytics.mismatch'), {
-                domain: analytics.value.plausibleDomain ?? '',
-                hostname: analytics.primaryHostname,
+              {fill(t(`admin.site.analytics.${why}`), {
+                domain: analytics.value.plausibleDomain,
+                hostname: analytics.primaryHostname ?? '',
               })}
             </p>
           </Notice>

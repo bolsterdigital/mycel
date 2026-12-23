@@ -1,6 +1,7 @@
 // The measurement setting in the admin (docs/reference/analytics.md § The setting): an
-// administrator names a Plausible site under General, sees the site's address beside it when they
-// differ, gets a refusal for a URL instead of a site name, and clears it with an empty field. An
+// administrator names a Plausible site under General, is refused another site's name and a URL,
+// sees that an own domain is not the primary address and that a lost one stops counting, and
+// clears it with an empty field. An
 // editor sees no section and a post by hand is refused. Core proves validation, versions and
 // tenant isolation; this proves the screen hands them over, without JavaScript in `no-js`.
 import { expect, test, type Page } from '@playwright/test';
@@ -35,6 +36,32 @@ export async function exerciseAnalyticsSettings(page: Page, baseURL: string) {
       })
     );
   };
+  // A custom domain of this site, and the platform hostname of another one.
+  const own = `analytics-${suffix}.example`;
+  const other = `${slug}-other.${process.env['PLATFORM_DOMAIN']!}`;
+  await asOwner((owner) =>
+    testTenant(owner, `${slug}-other`, {
+      name: 'Other',
+      locales: ['nl'],
+      platformDomain: process.env['PLATFORM_DOMAIN']!,
+      reuse: true,
+    })
+  );
+  const verify = (at: Date | null) =>
+    withInvoker((_invoker, uow) =>
+      uow.run(system, async (ctx) => {
+        if (!(await ctx.hostnames.get(own)))
+          await ctx.hostnames.insert({
+            hostname: own,
+            kind: 'custom',
+            verificationToken: 'token',
+            verifiedAt: null,
+            createdAt: new Date(),
+          });
+        await ctx.hostnames.setVerified(own, at);
+      })
+    );
+  await verify(new Date());
   await withInvoker(async (invoker) => {
     for (const [email, capabilities] of [
       [admin, ['tenant:admin']],
@@ -58,21 +85,43 @@ export async function exerciseAnalyticsSettings(page: Page, baseURL: string) {
     await expect(section).toContainText('Deze site telt niets.');
     await expectNoAxeViolations(page);
 
-    // A different site than the address: saved as typed (normalised), the mismatch is shown.
-    await field.fill(' Campagne.Example.ORG ');
+    // Another site's name is refused with the reason, and nothing is written.
+    await field.fill(other);
+    await save.click();
+    await expect(page.getByText('Deze Plausible-site hoort niet bij deze site.')).toBeVisible();
+    expect((await stored()).value).toEqual({ plausibleDomain: null });
+    await expectNoAxeViolations(page);
+
+    // An own domain that is not the primary address: saved as typed (normalised), and shown.
+    await page.goto(`/admin/${slug}/site`);
+    await field.fill(` ${own.toUpperCase()} `);
     await save.click();
     await expect(section).toContainText('Instellingen opgeslagen.');
-    await expect(section).toContainText('in de Plausible-site campagne.example.org');
-    await expect(section).toContainText('hoort niet bij het adres van deze site');
-    expect((await stored()).value).toEqual({ plausibleDomain: 'campagne.example.org' });
+    await expect(section).toContainText(`in de Plausible-site ${own}`);
+    await expect(section).toContainText('is niet het hoofdadres van deze site');
+    expect(await stored()).toMatchObject({ value: { plausibleDomain: own }, counting: true });
     await expectNoAxeViolations(page);
+
+    // Its verification withdrawn: the name stays, the screen and the dashboard say it stopped.
+    await verify(null);
+    await page.goto(`/admin/${slug}/site`);
+    await expect(section).toContainText('Deze site telt niets.');
+    await expect(section).toContainText(`${own} is geen geverifieerd adres van deze site`);
+    await expect(field).toHaveValue(own);
+    await expectNoAxeViolations(page);
+    await page.goto(`/admin/${slug}`);
+    await expect(page.getByRole('region', { name: 'Bezoek' })).toContainText(
+      `${own} is geen geverifieerd adres van deze site`
+    );
+    await expect(page.locator('a[href*="analytics.dreamkit.eu"]')).toHaveCount(0);
+    await verify(new Date());
 
     // A URL is not a site name: refused, nothing written.
     await page.goto(`/admin/${slug}/site`);
     await field.fill('https://plausible.example/js/script.js');
     await save.click();
     await expect(page.getByText('Er is een probleem')).toBeVisible();
-    expect((await stored()).value).toEqual({ plausibleDomain: 'campagne.example.org' });
+    expect((await stored()).value).toEqual({ plausibleDomain: own });
 
     // An empty field is off.
     await page.goto(`/admin/${slug}/site`);

@@ -20,6 +20,7 @@ import type { PlatformConfig, TenantDirectory } from '../tenants/ports.js';
 import { siteUrl } from '../tenants/url.js';
 import { ANALYTICS_INTENT } from './events.js';
 import { AnalyticsDelivery, AnalyticsEvent } from './model.js';
+import { measuredSite } from './own-site.js';
 import type { Analytics, AnalyticsOutcome } from './ports.js';
 
 export const ANALYTICS_SUBSCRIBER = 'analytics.delivery';
@@ -78,13 +79,13 @@ export async function deliverAnalyticsIntent(
   const tenant = await deps.tenants.findById(event.tenantId);
   if (!tenant) return 'no-tenant';
 
-  // The setting is read now, not at submit time: clearing it stops what is still queued. The
-  // claim commits with this transaction, before the send.
+  // The setting is read now, not at submit time: clearing it, or losing the hostname it names,
+  // stops what is still queued. The claim commits with this transaction, before the send.
   const plan = await deps.uow.run(
     systemPrincipal(event.tenantId, ANALYTICS_SUBSCRIBER),
     async (ctx) => {
-      const domain = (await ctx.analyticsSettings.get()).value.plausibleDomain;
-      if (!domain) return 'off' as const;
+      const domain = await measuredSite(ctx);
+      if (domain === null) return 'off' as const;
       const claimed = await ctx.rateLimits.cooldown(
         `${ANALYTICS_SUBSCRIBER}:${event.id}`,
         MAX_COOLDOWN_SECONDS

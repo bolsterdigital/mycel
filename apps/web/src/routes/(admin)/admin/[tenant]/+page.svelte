@@ -128,6 +128,7 @@
       <DashboardWidget id="dash-visits" title={t('admin.dashboard.visits')} locale={data.locale}>
         <VisitStatus
           domain={data.visits.value.plausibleDomain}
+          counting={data.visits.counting}
           hostname={data.visits.primaryHostname}
           mismatch={data.visits.hostnameMismatch}
           base="/admin/{data.tenant.slug}"
