@@ -14,7 +14,7 @@ import { MAX_UPLOAD_BYTES, can, useCases } from '@mycel/core';
 import { fail, redirect } from '@sveltejs/kit';
 import { loaded, text } from '#lib/server/admin/admin-actions.js';
 import { requireTenantPrincipal } from '#lib/server/admin/admin.js';
-import { mayMakeImages } from '#lib/server/admin/media/image-creator.js';
+import { mayMakeImages } from '#lib/server/admin/media/make-images.js';
 import { uploadFile } from '#lib/server/admin/media-choices.js';
 import {
   MEDIA_KINDS,

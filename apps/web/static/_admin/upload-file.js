@@ -2,7 +2,7 @@
 // picker, the library's window-wide drop and the edit screen's drop and paste. XHR, because
 // fetch has no upload progress. Resolves with `{ choice }` (the route's 201 JSON) or with
 // `{ error, reason }`: the refusal in the operator's words, or '' when there was no answer to
-// read, and which kind of no it was for a script that acts on it (image-creator.js). Never rejects.
+// read, and which kind of no it was for a script that acts on it (the image editor). Never rejects.
 // A photo over the stored edge is scaled down first (`shrink-image.js`); one the browser
 // cannot scale is refused here as `too-large`, without a request.
 // Rejected: a copy per script, which had already drifted (one had a timeout, one did not).

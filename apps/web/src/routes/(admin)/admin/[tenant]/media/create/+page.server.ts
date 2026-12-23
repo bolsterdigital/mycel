@@ -8,7 +8,7 @@
 // keeps it.
 import { runtime } from '#lib/server/runtime.js';
 import { houseStyle, houseStyleSources } from '#lib/server/admin/media/house-style.js';
-import { imageCreatorFor, mayMakeImages } from '#lib/server/admin/media/image-creator.js';
+import { mayMakeImages } from '#lib/server/admin/media/make-images.js';
 import { mediaChoices } from '#lib/server/content/content-blocks.js';
 import { refuse } from '#lib/server/http/refuse.js';
 import { langOf, ui } from '../../../../../../i18n/index.js';
@@ -34,6 +34,5 @@ export const load: PageServerLoad = async ({ parent, locals, url }) => {
     style,
     choices,
     replacedFonts: url.searchParams.get('fonts') === 'theme',
-    window: !!imageCreatorFor(rt.config, principal),
   };
 };

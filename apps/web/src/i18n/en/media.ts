@@ -97,7 +97,6 @@ export const media = {
   'admin.imageEditor.ownFont.why':
     'The licence of the own font is on record for the site only, not for images you share.',
   'admin.imageEditor.ownFont.continue': 'Continue with the replacement font',
-  'admin.imageEditor.window': 'Prefer the separate image editor? Open it in its own window',
   'admin.imageEditor.fontsFailed': 'The fonts of this house style did not load. Reload the page.',
   'admin.imageEditor.logoFailed': 'The logo did not load. Reload the page.',
   'admin.imageEditor.photo': 'Photo from Media',
@@ -139,31 +138,6 @@ export const media = {
   'admin.imageEditor.tooLarge': 'The image is too large to store.',
   'admin.imageEditor.rejected': 'The image was not stored.',
   'admin.imageEditor.unknown':
-    'It is not certain that the image was stored. Look in Media before you try again.',
-  'admin.imageCreator.title': 'Image editor in its own window',
-  'admin.imageCreator.lead':
-    'Make an image in the house style of this site. The image editor opens in its own window, and what you export there is stored in Media.',
-  'admin.imageCreator.open': 'Open the image editor',
-  'admin.imageCreator.keepOpen': 'Keep this page open while you work: it stores the image.',
-  'admin.imageCreator.script':
-    'This needs JavaScript. You can download an image from the image editor and upload it in Media.',
-  'admin.imageCreator.toMedia': 'Go to Media',
-  'admin.imageCreator.blocked':
-    'Your browser blocked the window. Allow pop-ups for this site and try again.',
-  'admin.imageCreator.saving': 'Storing the image…',
-  'admin.imageCreator.stored': 'The image is in Media.',
-  'admin.imageCreator.results': 'Stored images',
-  'admin.imageCreator.view': 'View “{title}” in Media',
-  'admin.imageCreator.alt': 'Alt text',
-  'admin.imageCreator.alt.hint':
-    'Paste the alt text with the image once you place it in a page or an article.',
-  'admin.imageCreator.signedOut':
-    'You are logged out. Log in again in a new tab, keep this page open and export once more.',
-  'admin.imageCreator.login': 'Log in (opens a new tab)',
-  'admin.imageCreator.forbidden': 'You may not store images on this site.',
-  'admin.imageCreator.tooLarge': 'The image is too large to store.',
-  'admin.imageCreator.rejected': 'The image was not stored.',
-  'admin.imageCreator.unknown':
     'It is not certain that the image was stored. Look in Media before you try again.',
   'admin.media.title': 'Media',
   'admin.media.back': 'Back to {name}',

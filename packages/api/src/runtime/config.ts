@@ -19,13 +19,6 @@ const list = (value: string | undefined) =>
     .map((h) => h.trim().toLowerCase())
     .filter(Boolean);
 
-/** An origin exactly as a browser reports it in `event.origin`, so it can be compared as text. */
-const exactOrigin = (value: string) =>
-  URL.canParse(value) && !value.includes('*') && new URL(value).origin === value;
-
-/** Site UUID to the key of its project in the image editor (docs/reference/media.md). */
-const ImageCreatorProjects = z.record(z.uuid(), z.string().regex(/^[a-z0-9][a-z0-9-]{0,99}$/));
-
 const Config = z
   .object({
     NODE_ENV: z.string().default('development'),
@@ -93,25 +86,6 @@ const Config = z
           .max(32)
       ),
     BUNNY_VIDEO_LIBRARIES: z.string().optional(),
-    /**
-     * The image editor an operator opens from Media (docs/reference/media.md § Images from the
-     * image editor): its origin for the installation, and a JSON object of site UUID to project
-     * key. A site without a key has no entrance. Settings of the server on purpose: a message or
-     * an address never says which editor or project to trust.
-     */
-    IMAGE_CREATOR_ORIGIN: z.string().refine(exactOrigin, 'expected an exact origin').optional(),
-    IMAGE_CREATOR_PROJECTS: z
-      .string()
-      .transform((value, ctx): unknown => {
-        try {
-          return JSON.parse(value);
-        } catch {
-          ctx.addIssue({ code: 'custom', message: 'expected JSON' });
-          return z.NEVER;
-        }
-      })
-      .pipe(ImageCreatorProjects)
-      .optional(),
     PAYMENT_PROVIDER: z.enum(['none', 'fake', 'mollie']).default('none'),
     /** Mollie's API origin; a recorded-answer server in tests only, refused in production. */
     MOLLIE_API_ORIGIN: z.string().url().optional(),
@@ -263,14 +237,6 @@ const Config = z
   .refine((c) => !(c.NODE_ENV === 'production' && c.MAILCHIMP_FIXTURE_ORIGIN), {
     message: 'MAILCHIMP_FIXTURE_ORIGIN is not allowed in production',
   })
-  .refine((c) => !c.IMAGE_CREATOR_ORIGIN === !c.IMAGE_CREATOR_PROJECTS, {
-    message: 'IMAGE_CREATOR_ORIGIN and IMAGE_CREATOR_PROJECTS need each other',
-  })
-  .refine(
-    (c) =>
-      !(c.NODE_ENV === 'production' && c.IMAGE_CREATOR_ORIGIN && !isHttps(c.IMAGE_CREATOR_ORIGIN)),
-    { message: 'IMAGE_CREATOR_ORIGIN must be https in production' }
-  )
   .refine((c) => !(c.NODE_ENV === 'production' && c.MAIL_SPOOL_DIR), {
     message: 'MAIL_SPOOL_DIR is not allowed in production',
   })
