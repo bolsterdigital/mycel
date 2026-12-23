@@ -5,7 +5,8 @@ import { checkChart } from '@mycel/chart/check';
 import { compareMedia, mediaMissingAlt, type MediaFilter } from '../../media/listing.js';
 import type { MediaRecord } from '../../media/model.js';
 import {
-  CHART_IMAGE_SIZES,
+  SHARE_CARD_HEIGHT,
+  SHARE_CARD_WIDTH,
   type BlobStore,
   type ImageProbe,
   type ImageProcessor,
@@ -144,7 +145,9 @@ export const memoryImageProcessor: ImageProcessor = {
         ...new TextEncoder().encode('PNG'),
         ...new TextEncoder().encode(JSON.stringify({ ...rest, logo: logo?.background ?? null })),
       ]),
-      ...CHART_IMAGE_SIZES[rest.format],
+      width: SHARE_CARD_WIDTH,
+      // A mail's chart is as high as it needs; any height but the card's will do.
+      height: rest.format === 'og' ? SHARE_CARD_HEIGHT : 800,
       alt: `${rest.spec.title}. ${rest.spec.source}`,
     };
   },

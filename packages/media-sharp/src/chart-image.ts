@@ -1,13 +1,14 @@
-// A chart as a PNG, for a link preview and a mail. The chart core places everything: the
-// frame with the title, the drawing, the note and source, each line of text already a path in the
-// site's font (`card-fonts.ts`). sharp rasterises that SVG in this process. The core hands over a
-// checked chart, the light colours and the logo's bytes, so nothing here reads a URL.
+// A chart as a PNG, for a link preview and a mail. The chart core places everything, each line of
+// text already a path in the site's font (`card-fonts.ts`): for a preview the frame with title,
+// note and source, for a mail the drawing alone, since the mail words those itself. sharp
+// rasterises that SVG in this process. The core hands over a checked chart, the light colours and
+// the logo's bytes, so nothing here reads a URL.
 //
 // Rejected: the chart's web SVG through librsvg (its text would come from the container's
 // fontconfig) and a screenshot of the block (a browser per image).
 
 import sharp from 'sharp';
-import { altText, frameSize, frameSvg, type ChartTokens } from '@mycel/chart';
+import { altText, frameSvg, mailSvg, type ChartTokens } from '@mycel/chart';
 import type { ChartImage, ChartImageDrawing } from '@mycel/core';
 import { cardLetters } from './card-fonts.js';
 
@@ -44,6 +45,15 @@ async function logoOf(
   };
 }
 
+/** Twice the width a mail shows an image at. */
+const MAIL_WIDTH = 1200;
+
+/**
+ * A chart may have hundreds of rows. Past this height the image gets fewer pixels, never fewer
+ * than one per unit of the drawing: the smallest letters are then still 12 px.
+ */
+const MAIL_MAX_HEIGHT = 6000;
+
 /** The SVG that `renderChartImage` rasterises; apart, so a test can read what it is made of. */
 export async function chartImageSvg(d: ChartImageDrawing): Promise<string> {
   const { slots, ...surfaces } = d.colours;
@@ -68,22 +78,33 @@ export async function chartImageSvg(d: ChartImageDrawing): Promise<string> {
     headingCharWidth: 0.64,
     textCharWidth: 0.58,
   };
-  return frameSvg(d.spec, {
+  const still = {
     tokens,
-    format: d.format,
     language: d.language,
     fonts: { heading: cardLetters(d.headingFont), text, strong: text },
+  };
+  if (d.format === 'mail') return mailSvg(d.spec, still);
+  return frameSvg(d.spec, {
+    ...still,
     logo: d.logo && (await logoOf(d.logo, d.colours.surface)),
     wordmark: d.siteName,
   });
 }
 
 export async function renderChartImage(d: ChartImageDrawing): Promise<ChartImage> {
-  const svg = await chartImageSvg(d);
-  const png = await sharp(Buffer.from(svg)).png({ compressionLevel: 9 }).toBuffer();
+  const svg = Buffer.from(await chartImageSvg(d));
+  let scale = 1;
+  if (d.format === 'mail') {
+    const { width, height } = await sharp(svg).metadata();
+    scale = Math.min(MAIL_WIDTH / width, Math.max(1, MAIL_MAX_HEIGHT / height));
+  }
+  const { data, info } = await sharp(svg, { density: 72 * scale })
+    .png({ compressionLevel: 9 })
+    .toBuffer({ resolveWithObject: true });
   return {
-    bytes: new Uint8Array(png.buffer, png.byteOffset, png.byteLength),
-    ...frameSize(d.format),
+    bytes: new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
+    width: info.width,
+    height: info.height,
     alt: altText(d.spec, d.language),
   };
 }

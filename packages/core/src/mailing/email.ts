@@ -601,8 +601,7 @@ export async function emailDocument(
           {
             type: 'chart',
             title: spec.title,
-            image:
-              (await input.charts?.(b.id, chartDrawing(theme, spec, locale, 'square'))) ?? null,
+            image: (await input.charts?.(b.id, chartDrawing(theme, spec, locale, 'mail'))) ?? null,
             table: {
               columns,
               rows: rows.map((r) => r.map((c) => cellText(c, language))),

@@ -20,8 +20,8 @@ import {
   chartSvg,
   colourCss,
   figureHtml,
-  frameSize,
   frameSvg,
+  mailSvg,
   safeId,
   summary,
   tableHtml,
@@ -339,18 +339,22 @@ describe('the still frame', () => {
   };
   const fonts = { heading: font, text: font, strong: font };
 
-  it.each(['og', 'square'] as const)(
-    'draws every type at its size, all text as paths (%s)',
-    (f) => {
-      const { width, height } = frameSize(f);
-      for (const spec of Object.values(EXAMPLES)) {
-        const svg = frameSvg(spec, { tokens, format: f, fonts, wordmark: 'Demo' });
-        expect(svg, spec.type).toContain(`viewBox="0 0 ${width} ${height}"`);
-        expect(svg, spec.type).not.toContain('<text');
-        expect(svg, spec.type).toContain(`fill="${tokens.surface}"`);
-      }
+  it('draws every type at its size, all text as paths', () => {
+    for (const spec of Object.values(EXAMPLES)) {
+      const svg = frameSvg(spec, { tokens, fonts, wordmark: 'Demo' });
+      expect(svg, spec.type).toContain('viewBox="0 0 1200 630"');
+      expect(svg, spec.type).not.toContain('<text');
+      expect(svg, spec.type).toContain(`fill="${tokens.surface}"`);
     }
-  );
+  });
+
+  it('draws every type for a mail, all text as paths, on the page’s colour', () => {
+    for (const spec of Object.values(EXAMPLES)) {
+      const svg = mailSvg(spec, { tokens, fonts });
+      expect(svg, spec.type).not.toContain('<text');
+      expect(svg, spec.type).toContain(`fill="${tokens.surface}"`);
+    }
+  });
 
   it('words the alternative text as the copy does, without a full stop after a question', () => {
     for (const language of ['nl', 'en'] as const) {

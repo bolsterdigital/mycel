@@ -94,14 +94,12 @@ export interface ShareCardDrawing {
 }
 
 /**
- * The two shapes a chart is drawn in as an image: `og` for a link preview, the size of
- * every share card, and `square` for a mail, where a wide image shrinks to unreadable on a phone.
+ * The two shapes a chart is drawn in as an image. `og` is a link preview: the size of every share
+ * card, with the title, note, source and logo in it. `mail` is the drawing alone, because the mail
+ * words the rest beside it: at most 1200 wide and as high as the chart needs, so its smallest
+ * letters stay 12 px in a mail of 552 px and 9 px on a phone that shows it at 342.
  */
-export const CHART_IMAGE_SIZES = {
-  og: { width: SHARE_CARD_WIDTH, height: SHARE_CARD_HEIGHT },
-  square: { width: 1200, height: 1200 },
-} as const;
-export type ChartImageFormat = keyof typeof CHART_IMAGE_SIZES;
+export type ChartImageFormat = 'og' | 'mail';
 
 /**
  * What a chart image shows, as values the core already checked: one chart in one locale
@@ -120,13 +118,14 @@ export interface ChartImageDrawing {
   /**
    * The logo at the bottom right, on a plate of `background` where that differs from the page: a
    * logo is made for the colour of the site's header. Without one the site's name, or nothing.
+   * Only in `og`.
    */
   logo: { bytes: Uint8Array; background: string } | null;
   siteName: string | null;
 }
 
 export interface ChartImage {
-  /** A PNG of `CHART_IMAGE_SIZES[format]`. */
+  /** A PNG of `width` by `height`. */
   bytes: Uint8Array;
   width: number;
   height: number;

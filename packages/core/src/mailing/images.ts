@@ -31,7 +31,7 @@ import '../media/ports.js';
 import './ports.js';
 
 /** Raise it when the chart core, its frame or a font changes: new mails then get a new drawing. */
-export const MAIL_CHART_VERSION = 1;
+export const MAIL_CHART_VERSION = 2;
 
 export const mailImageKey = (tenantId: string, id: string): string =>
   `tenants/${tenantId}/mail-images/${id}.png`;

@@ -6,22 +6,23 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import sharp from 'sharp';
 import { assert, describe, expect, it } from 'vitest';
+import { mailSvg, type FrameFont } from '@mycel/chart';
 import { checkChart, type ChartSpec } from '@mycel/chart/check';
 import {
-  CHART_IMAGE_SIZES,
   FONT_KEYS,
+  SHARE_CARD_HEIGHT,
+  SHARE_CARD_WIDTH,
   THEME_PRESETS,
   chartImageColours,
   resolveTheme,
   type ChartImageDrawing,
-  type ChartImageFormat,
 } from '@mycel/core';
 import { cardLetters } from './card-fonts.js';
 import { chartImageSvg } from './chart-image.js';
 import { createSharpProcessor } from './index.js';
 
 const processor = createSharpProcessor();
-const FORMATS = Object.keys(CHART_IMAGE_SIZES) as ChartImageFormat[];
+const FORMATS = ['og', 'mail'] as const;
 const colours = chartImageColours(resolveTheme({ version: 1 }));
 
 /** The annotation's ring sits on the last period, at the edge. */
@@ -172,9 +173,11 @@ describe('chart image', () => {
           name,
           drawing(spec, { format, language: name === 'bars' ? 'en' : 'nl' })
         );
+        const { width, height } = image;
         const meta = await sharp(image.bytes).metadata();
-        expect(meta, name).toMatchObject({ format: 'png', ...CHART_IMAGE_SIZES[format] });
-        expect({ width: image.width, height: image.height }).toEqual(CHART_IMAGE_SIZES[format]);
+        expect(meta, name).toMatchObject({ format: 'png', width, height });
+        expect(width, name).toBe(SHARE_CARD_WIDTH);
+        if (format === 'og') expect(height, name).toBe(SHARE_CARD_HEIGHT);
         expect(meta.exif).toBeUndefined();
       }
     }
@@ -195,21 +198,265 @@ describe('chart image', () => {
   });
 
   it('keeps the ring on the last period whole, inside the frame', async () => {
-    for (const format of FORMATS) {
-      const svg = await chartImageSvg(drawing(line, { format }));
-      const group = /<g transform="translate\((\S+) (\S+)\) scale\((\S+)\)">/.exec(svg);
+    const ringEdge = (svg: string) => {
       const ring =
         /<circle cx="([^"]+)" cy="[^"]+" r="([^"]+)" fill="none"[^>]* stroke-width="([^"]+)"/.exec(
           svg
         );
-      assert(group && ring, 'the drawing and its ring are there');
-      const [left, , scale] = group.slice(1).map(Number) as [number, number, number];
+      assert(ring, 'the ring is there');
       const [cx, r, stroke] = ring.slice(1).map(Number) as [number, number, number];
-      // The drawing spans the frame between two equal margins.
-      expect(left + (cx + r + stroke / 2) * scale, format).toBeLessThanOrEqual(
-        CHART_IMAGE_SIZES[format].width - left
-      );
-    }
+      return cx + r + stroke / 2;
+    };
+    const og = await chartImageSvg(drawing(line));
+    const group = /<g transform="translate\((\S+) (\S+)\) scale\((\S+)\)">/.exec(og);
+    assert(group, 'the drawing is there');
+    const [left, , scale] = group.slice(1).map(Number) as [number, number, number];
+    // The drawing spans the frame between two equal margins.
+    expect(left + ringEdge(og) * scale).toBeLessThanOrEqual(SHARE_CARD_WIDTH - left);
+    const mail = await chartImageSvg(drawing(line, { format: 'mail' }));
+    expect(ringEdge(mail)).toBeLessThanOrEqual(viewBox(mail).right);
+  });
+});
+
+/** The box an SVG shows, in its own units. */
+function viewBox(svg: string) {
+  const found = /viewBox="(\S+) (\S+) (\S+) (\S+)"/.exec(svg);
+  assert(found, 'the drawing has a viewBox');
+  const [left, top, width, height] = found.slice(1).map(Number) as [number, number, number, number];
+  return { left, top, width, right: left + width, bottom: top + height };
+}
+
+describe('in a mail', () => {
+  interface Line {
+    text: string;
+    size: number;
+    left: number;
+    right: number;
+    baseline: number;
+    /** Its first outline, which the drawing holds unless the core only measured the line. */
+    start: string;
+  }
+
+  /** The font, noting where each line of text is set and how large: a path no longer says. */
+  function noting(font: FrameFont, lines: Line[]): FrameFont {
+    return {
+      unitsPerEm: font.unitsPerEm,
+      glyphsForString: (text) => {
+        let line: Line | undefined;
+        return font.glyphsForString(text).map((glyph) => ({
+          ...glyph,
+          id: glyph.id,
+          advanceWidth: glyph.advanceWidth,
+          path: {
+            transform: (a, b, c, d, e, f) => {
+              const path = glyph.path.transform(a, b, c, d, e, f);
+              if (!line) {
+                const size = a * font.unitsPerEm;
+                line = { text, size, left: e, right: e, baseline: f, start: path.toSVG() };
+                lines.push(line);
+              }
+              line.right = e + glyph.advanceWidth * a;
+              return path;
+            },
+          },
+        }));
+      },
+    };
+  }
+
+  const VVD = 'Volkspartij voor Vrijheid en Democratie';
+  const GLP = 'GroenLinks-Partij van de Arbeid';
+  const BOTH = { [VVD]: 'series-1', [GLP]: 'series-2' } as const;
+  const base = { title: 'Lange namen', source: 'Bron: eigen telling' };
+
+  /** The names Dutch charts really carry, for every type. */
+  const LONG: ChartSpec[] = [
+    {
+      ...base,
+      type: 'key-figures',
+      id: 'k',
+      table: {
+        columns: ['Wat', 'Aantal'],
+        rows: [
+          ['Uitzendingen met minstens één politicus aan tafel', 1284567],
+          ['Vrijwilligersorganisaties in Zuidoost-Drenthe', 3912],
+          ['Uren spreektijd voor volksvertegenwoordigers', 2105.5],
+          ['Gemeenteraadsverkiezingen', 88000000],
+        ],
+      },
+      colours: {},
+    },
+    {
+      ...base,
+      type: 'bars',
+      id: 's',
+      table: {
+        columns: ['Partij', 'Spreektijd in uren', 'Zetels in de Kamer'],
+        rows: [
+          [`${GLP} en Partij voor de Dieren`, 100, 1],
+          [VVD, 441, 38],
+        ],
+      },
+      colours: { [`${GLP} en Partij voor de Dieren`]: 'series-2', [VVD]: 'series-1' },
+    },
+    {
+      ...base,
+      type: 'balance',
+      id: 'b',
+      table: {
+        columns: [
+          'Programma',
+          'Oppositiepartijen',
+          'Onafhankelijke deskundigen',
+          'Coalitiepartijen',
+          'Niet vastgesteld',
+        ],
+        rows: [
+          ['Zondagochtendgesprek met volksvertegenwoordigers', 210, 140, 330, 40],
+          ['Avondtafel', 1, 0, 900, 12],
+          ['Tweede Kamer der Staten-Generaal', 52, 38, 60, 0],
+        ],
+      },
+      colours: {
+        Oppositiepartijen: 'series-1',
+        'Onafhankelijke deskundigen': 'rest',
+        Coalitiepartijen: 'series-2',
+      },
+      reference: 'Tweede Kamer der Staten-Generaal',
+    },
+    {
+      ...base,
+      type: 'line',
+      id: 'l',
+      table: {
+        columns: ['Maand', VVD, GLP],
+        rows: Array.from({ length: 18 }, (_, i) => [
+          `${2024 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}`,
+          1200000 + i * 50000,
+          900000 + (i % 5) * 90000,
+        ]),
+      },
+      colours: BOTH,
+      annotation: {
+        series: GLP,
+        period: '2025-06',
+        text: 'Tweede Kamerverkiezingen na de val van het kabinet in het voorjaar',
+      },
+    },
+    {
+      ...base,
+      type: 'ranking',
+      id: 'r',
+      table: {
+        columns: ['Naam', 'Partij', 'Optredens'],
+        rows: Array.from({ length: 12 }, (_, i) => [
+          `${i % 2 ? 'Dilan Yeşilgöz-Zegerius' : 'Vereniging van Nederlandse Gemeenten'} ${i + 1}`,
+          i % 2 ? VVD : GLP,
+          1200 - i * 90,
+        ]),
+      },
+      colours: BOTH,
+      show: 10,
+    },
+    {
+      ...base,
+      type: 'waffle',
+      id: 'w',
+      table: {
+        columns: ['Partij', 'Gasten'],
+        rows: [
+          [VVD, 31],
+          [GLP, 48],
+        ],
+      },
+      colours: BOTH,
+    },
+  ];
+
+  it('stays readable: 12 px letters at 552 px, 9 px at 342, no name cut off or overlapped', async () => {
+    for (const font of FONT_KEYS)
+      for (const spec of [...Object.values(EXAMPLES), ...LONG]) {
+        const seen: Line[] = [];
+        const letters = noting(cardLetters(font), seen);
+        const svg = mailSvg(spec, {
+          // Only sizes and places count here; `chartImageSvg` sets the site's colours.
+          tokens: {
+            scheme: 'light',
+            surface: '#ffffff',
+            ink: '#111111',
+            muted: '#555555',
+            line: '#999999',
+            grid: '#dddddd',
+            slots: {
+              'series-1': '#3e6fef',
+              'series-2': '#e0532f',
+              'series-3': '#2a9d6f',
+              rest: '#8a8a8a',
+              accent: '#c02070',
+            },
+            headingFont: 'sans-serif',
+            textFont: 'sans-serif',
+            headingWeight: 400,
+            dataRadius: 2,
+            surfaceRadius: 6,
+            headingCharWidth: 0.64,
+            textCharWidth: 0.58,
+          },
+          language: 'nl',
+          fonts: { heading: letters, text: letters, strong: letters },
+        });
+        const { left, top, width, right, bottom } = viewBox(svg);
+        const lines = seen.filter((l) => svg.includes(`d="${l.start}`));
+        const what = `${font} ${spec.type} ${spec.title}`;
+        expect(lines.length, what).toBeGreaterThan(2);
+        const smallest = Math.min(...lines.map((l) => l.size));
+        expect((smallest * 552) / width, what).toBeGreaterThanOrEqual(12);
+        expect((smallest * 342) / width, what).toBeGreaterThanOrEqual(9);
+        for (const l of lines) {
+          expect(l.text, what).not.toContain('…');
+          expect(l.left, `${what}: ${l.text}`).toBeGreaterThanOrEqual(left);
+          expect(l.right, `${what}: ${l.text}`).toBeLessThanOrEqual(right);
+          expect(l.baseline - l.size * 0.75, `${what}: ${l.text}`).toBeGreaterThanOrEqual(top);
+          expect(l.baseline + l.size * 0.25, `${what}: ${l.text}`).toBeLessThanOrEqual(bottom);
+        }
+        if (spec.type === 'bars') {
+          // The names of the two measures stand left of the bars, which would cover them; a bar has
+          // a rounded end, the legend's sample does not.
+          const bars = [...svg.matchAll(/d="M(\S+) \S+H\S+A/g)].map((m) => Number(m[1]));
+          const names = lines.filter((l) => l.text === spec.table.columns[1]);
+          expect(names.length, what).toBeGreaterThan(0);
+          for (const l of names) expect(l.right, what).toBeLessThan(Math.min(...bars));
+        }
+        const overlaps = lines.flatMap((a, i) =>
+          lines
+            .slice(i + 1)
+            .filter(
+              (b) =>
+                a.left < b.right &&
+                b.left < a.right &&
+                a.baseline - a.size * 0.75 < b.baseline &&
+                b.baseline - b.size * 0.75 < a.baseline
+            )
+            .map((b) => `${a.text} × ${b.text}`)
+        );
+        expect(overlaps, what).toEqual([]);
+      }
+  });
+
+  it('draws a chart of hundreds of rows with fewer pixels, not with smaller letters', async () => {
+    const rows = Array.from({ length: 200 }, (_, i) => [`Rij ${i + 1}`, 1 + i, 2, 3]);
+    const spec: ChartSpec = {
+      ...base,
+      type: 'balance',
+      id: 'b',
+      table: { columns: ['Rij', 'Links', 'Midden', 'Rechts'], rows },
+      colours: { Links: 'series-1', Midden: 'rest', Rechts: 'series-2' },
+    };
+    const d = drawing(spec, { format: 'mail' });
+    const { width, height } = await processor.chartImage(d);
+    const unscaled = viewBox(await chartImageSvg(d));
+    expect(width).toBe(unscaled.width);
+    expect(height).toBeGreaterThan(6000);
   });
 });
 
