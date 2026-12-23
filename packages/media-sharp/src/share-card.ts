@@ -8,15 +8,10 @@
 // librsvg (fonts would come from the container's fontconfig, so the card would differ per host)
 // and @resvg/resvg-js (a second native rasteriser beside libvips for the same job).
 
-import { readFileSync } from 'node:fs';
 import satori from 'satori';
 import sharp from 'sharp';
-import {
-  SHARE_CARD_HEIGHT,
-  SHARE_CARD_WIDTH,
-  type FontKey,
-  type ShareCardDrawing,
-} from '@mycel/core';
+import { SHARE_CARD_HEIGHT, SHARE_CARD_WIDTH, type ShareCardDrawing } from '@mycel/core';
+import { cardFont } from './card-fonts.js';
 
 /**
  * The heading font per catalogue key, drawn at its regular weight: a static instance renamed
@@ -24,15 +19,6 @@ import {
  * and a modified face may not carry a Reserved Font Name (docs/reference/fonts.md).
  */
 const CARD_FAMILY = 'Mycel Card';
-const fonts = new Map<FontKey, Buffer>();
-const font = (key: FontKey): Buffer => {
-  let found = fonts.get(key);
-  if (!found) {
-    found = readFileSync(new URL(`../fonts/${key}/card.woff2`, import.meta.url));
-    fonts.set(key, found);
-  }
-  return found;
-};
 
 /** The photo's share of the width; the title keeps the rest, so it stays readable at 200 px. */
 const PHOTO_WIDTH = 480;
@@ -101,7 +87,7 @@ export async function renderShareCard(card: ShareCardDrawing): Promise<Uint8Arra
   const svg = await satori(tree as Parameters<typeof satori>[0], {
     width: textWidth,
     height: SHARE_CARD_HEIGHT,
-    fonts: [{ name: CARD_FAMILY, data: font(card.font), style: 'normal' }],
+    fonts: [{ name: CARD_FAMILY, data: cardFont(card.font), style: 'normal' }],
   });
   const text = await sharp(Buffer.from(svg)).png().toBuffer();
   const png = await sharp({

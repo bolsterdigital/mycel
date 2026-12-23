@@ -8,7 +8,7 @@ The media library of a site (PRs #15 and #16): one register of uploaded files pe
 
 ## The model in one paragraph
 
-Content refers to a **media id**, never to a URL. Mycel owns the record (id, checksum, sizes, editorial fields, usages, state) in the `media` table; the bytes live in a `BlobStore` under keys derived from the id. Three ports keep three concerns apart: `BlobStore` (storage), `ImageProcessor` (processing) and `MediaDelivery` (where a variant is served). Swapping a directory for a bucket, sharp for another library, or the site's own route for a CDN changes no content.
+Content refers to a **media id**, never to a URL. Mycel owns the record (id, checksum, sizes, editorial fields, usages, state) in the `media` table; the bytes live in a `BlobStore` under keys derived from the id. Three ports keep three concerns apart: `BlobStore` (storage), `ImageProcessor` (processing) and `MediaDelivery` (where a variant is served). `ImageProcessor` also draws: `shareCard` for a link preview and `chartImage`, a chart as a PNG (1200 × 630 or 1200 × 1200) in the light colours of the site (`chartImageColours`) with its alternative text. Swapping a directory for a bucket, sharp for another library, or the site's own route for a CDN changes no content.
 
 ## Image makers
 

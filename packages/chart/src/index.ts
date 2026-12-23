@@ -16,6 +16,8 @@
 import type { Tokens } from './datavis/huisstijlen.js';
 import { inKern, samenvatting, svg, type KernGrafiek } from './datavis/kern/grafiek.js';
 import { figuurHtml, tabelHtml } from './datavis/kern/html.js';
+import { FORMATEN, kader, type Formaat } from './datavis/kern/kader.js';
+import type { Letter } from './datavis/kern/tekst.js';
 import { kleurCss, type KleurRol } from './datavis/kern/kleur.js';
 import {
   CHART_SLOTS,
@@ -156,6 +158,62 @@ export function tableHtml(
 /** The chart in one sentence, as the drawing's `<desc>` says it. */
 export const summary = (spec: ChartSpec, language: ChartLanguage = 'nl') =>
   samenvatting(drawable(spec), language);
+
+/**
+ * The chart in words for whoever does not see the image: title, the chart in one sentence, source.
+ * The copy's `altTekst`, except that a part which ends a sentence itself ("Who gets a seat?")
+ * gets no second full stop.
+ */
+export const altText = (spec: ChartSpec, language: ChartLanguage = 'nl'): string =>
+  [spec.title, summary(spec, language)]
+    .map((part) => (/[.?!…]$/.test(part.trimEnd()) ? part.trimEnd() : `${part}.`))
+    .concat(spec.source)
+    .join(' ');
+
+/** The still image's shapes, by their English name; the sizes are the copy's. */
+const FRAMES = { og: 'og', square: 'vierkant' } as const satisfies Record<string, Formaat>;
+export type FrameFormat = keyof typeof FRAMES;
+
+/** The pixel size of a frame. */
+export const frameSize = (format: FrameFormat): { width: number; height: number } => {
+  const { breedte, hoogte } = FORMATEN[FRAMES[format]];
+  return { width: breedte, height: hoogte };
+};
+
+/**
+ * A font as the frame reads it: outlines and widths per character, one glyph per character of the
+ * string, in order. A glyph with id 0 is missing, and its whole line becomes `<text>`.
+ */
+export type FrameFont = Letter;
+
+export interface FrameOptions {
+  tokens: ChartTokens;
+  format: FrameFormat;
+  language?: ChartLanguage;
+  /** Titles and big numbers, running text, and names and values that stand out. */
+  fonts: { heading: FrameFont; text: FrameFont; strong: FrameFont };
+  /** A `data:` URL with its size, at the bottom right. */
+  logo?: { href: string; width: number; height: number } | null;
+  /** Stands where the logo would, when there is none. */
+  wordmark?: string | null;
+}
+
+/**
+ * The chart as a still image: an SVG of exactly `frameSize(format)` with the title above, the
+ * drawing between, note and source below. Every line of text is a path from `fonts`, so a
+ * rasteriser needs no font. Throws like `figureHtml` on a chart `checkChart` refuses.
+ */
+export function frameSvg(spec: ChartSpec, o: FrameOptions): string {
+  return kader(drawable(spec), {
+    huisstijl: kernTokens(o.tokens),
+    formaat: FRAMES[o.format],
+    taal: o.language,
+    doel: 'png',
+    letters: { kop: o.fonts.heading, tekst: o.fonts.text, vet: o.fonts.strong },
+    logo: o.logo && { href: o.logo.href, breedte: o.logo.width, hoogte: o.logo.height },
+    woordmerk: o.wordmark ?? undefined,
+  });
+}
 
 /** A colour role: the surfaces and lines of the tokens, and the slots. */
 export type ColourRole = 'surface' | 'ink' | 'muted' | 'line' | 'grid' | ChartSlot;
