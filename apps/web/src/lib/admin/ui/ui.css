@@ -370,7 +370,7 @@
     color: var(--status-error-fg);
     background: var(--status-error-bg);
   }
-  .ui-notice a {
+  .ui-notice a:not(.ui-button) {
     color: inherit;
   }
 

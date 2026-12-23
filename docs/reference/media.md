@@ -150,16 +150,38 @@ Pending uploads reserve declared bytes and seconds. The server reconciles durati
 
 Tenant archives include video records, published tracks, poster assets and retained source bytes. Bunny library bindings are installation data. Import requires a new verified binding or upload before a restored record can play. Mycel refuses trash while a retained revision or pattern refers to a video. Trashing a local record leaves provider removal for a separate operation.
 
-## Images from the image editor
+## Making an image
 
-An installation can offer an image editor that runs elsewhere: `/admin/<tenant>/media/create` opens it in a window of its own and stores what the operator exports there. Mycel needs no account at the editor and the editor gets no key: the image arrives in the operator's browser and goes through `POST /admin/<tenant>/media/upload`, with their session, their rights and every check of an ordinary upload.
+`/admin/<tenant>/media/create` makes an image in the house style of the site, in the operator's own browser, and stores it in Media. The editor is the MIT package `dreamkit-image-editor`, pinned to an exact version; `apps/web/src/lib/admin/media/ImageEditor.svelte` is its host. Every site has it, without a setting. It needs `content:read`, `media:read` and `media:write`; anyone else gets a `403`. It needs JavaScript, because it draws on a canvas; the page says so and points at the ordinary upload.
+
+**House style** (`apps/web/src/lib/server/admin/media/house-style.ts`). Two profiles, light and dark: the primary and accent colours of that palette, the heading and body font with the heading weight, and the site's logo. The versions of the theme and the logo are read again at the end; when one changed in between, everything is read once more, and after three attempts the page asks to be reloaded. A design that is open keeps the style it started with.
+
+**Fonts.** Only the fonts Mycel ships go into an image. The licence recorded with a site's own font covers serving it from the site's domains, not an image that is shared elsewhere. Such a site first sees which font stands in, and the editor opens after the operator chose that (`?fonts=theme`).
+
+**Photos** come from the site's own library, as the widest WebP variant over the admin's own origin. `GET media/create/source?id=` decides per photo (`image-source.ts`):
+
+| Photo                                                               | Outcome                                                        |
+| ------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Restricted, not an image, animated, or `cc-by-nd`                   | Refused, with the reason                                       |
+| No licence recorded, `all-rights-reserved`, `permission` or `other` | Usable once the operator confirms they may edit and publish it |
+| Any other licence                                                   | Usable                                                         |
+
+**Storing.** The PNG goes through `POST /admin/<tenant>/media/upload`, like any upload, so the session, the rights and every check are those of the moment it is stored. An image with a photo then gets that photo's credit, source and licence: `POST media/create/origin` takes the two ids and reads the origin on the server. When only that step fails, the image stays and the page offers to repeat the step. An upload whose outcome is unknown is not repeated by itself, because `media.upload` does not deduplicate; the page says to look in Media first. After any failure the design stays as it was.
+
+A media asset has no alt text (it belongs to each use, ADR 020 rule 3), so the page shows the image's alt text next to the link to the item, with a copy button.
+
+The admin's Content Security Policy is unchanged: the editor needs no `blob:` image, no inline style and no other origin.
+
+## Images from the separate image editor
+
+An installation can also offer an image editor that runs elsewhere: `/admin/<tenant>/media/create/window` opens it in a window of its own and stores what the operator exports there. Mycel needs no account at the editor and the editor gets no key: the image arrives in the operator's browser and goes through `POST /admin/<tenant>/media/upload`, with their session, their rights and every check of an ordinary upload.
 
 | Variable                 | Value                                                                                                                       |
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
 | `IMAGE_CREATOR_ORIGIN`   | The editor's exact origin, such as `https://images.example`; https in production                                            |
 | `IMAGE_CREATOR_PROJECTS` | JSON object of site UUID to the key of its project there, lower case letters, digits and hyphens: `{"<uuid>":"my-project"}` |
 
-Set both or neither. The entrance in the library and the page exist only for a site with a project and an operator with `content:read`, `media:read` and `media:write`; anyone else gets a `404`. The editor in turn has to know this admin's origin and the site's slug as a destination of that project.
+Set both or neither. The page, and the link to it on the page above, exist only for a site with a project and an operator with `content:read`, `media:read` and `media:write`; anyone else gets a `404`. The editor in turn has to know this admin's origin and the site's slug as a destination of that project.
 
 **The opener policy.** The two windows talk through `window.opener`, which the admin's `Cross-Origin-Opener-Policy: same-origin` cuts. This page alone answers `same-origin-allow-popups`: it keeps the link to a window it opened itself, and a page elsewhere that opens this one still gets none. The route sets it after its access check, and `image-creator.test.ts` fails when another source file does.
 
@@ -177,7 +199,7 @@ Set both or neither. The entrance in the library and the page exist only for a s
 
 A repeated export key on the same page gets the first upload's answer and makes no second item. The page keeps that in memory: after a reload the same key is a new upload, as `media.upload` does not deduplicate. When the session expires, the operator logs in again in another tab and exports once more; this page is not reloaded, which would drop the link to the editor.
 
-A media asset has no alt text (it belongs to each use, ADR 020 rule 3), so the page shows the exported alt text next to the link to the item, with a copy button.
+The page shows the exported alt text next to the link to the item, with a copy button, for the same reason as above.
 
 ## A later delivery adapter
 

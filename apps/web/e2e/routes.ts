@@ -67,6 +67,7 @@ export const ADMIN_ROUTES: GateRoute[] = [
   { path: '/admin/probe/media/trash', within: 'main' },
   { path: '/admin/probe/media/video', within: 'main' },
   { path: '/admin/probe/media/create', within: 'main' },
+  { path: '/admin/probe/media/create/window', within: 'main' },
   {
     path: `/admin/probe/media/video?recording=${EXAMPLE_IDS.video}&language=nl`,
     within: 'main',

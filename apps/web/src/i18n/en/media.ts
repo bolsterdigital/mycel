@@ -79,7 +79,68 @@ export const media = {
     'In Manual, use the position fields. Save to preview a replacement image.',
   'admin.placement.replaced': 'Save the replacement image to set its crop.',
   'admin.placement.invalid': 'Enter positions from 0 to 100 for a manual crop.',
-  'admin.imageCreator.title': 'Create an image',
+  'admin.imageEditor.title': 'Create an image',
+  'admin.imageEditor.lead': 'Make an image in the house style of this site and store it in Media.',
+  'admin.imageEditor.toMedia': 'Go to Media',
+  'admin.imageEditor.loading':
+    'Loading the image editor… If this stays, JavaScript is off or did not load. You can upload an image you made elsewhere in Media.',
+  'admin.imageEditor.failed': 'The image editor did not load. Reload the page and try again.',
+  'admin.imageEditor.changed':
+    'The house style of this site was just changed. Reload the page and try again.',
+  'admin.imageEditor.default':
+    'This site has no house style of its own yet. Your image gets the default colours and fonts.',
+  'admin.imageEditor.light': 'Light',
+  'admin.imageEditor.dark': 'Dark',
+  'admin.imageEditor.ownFont.title': 'The site’s own font cannot go into an image',
+  'admin.imageEditor.ownFont.heading': 'Headings: {instead} instead of {family}.',
+  'admin.imageEditor.ownFont.body': 'Text: {instead} instead of {family}.',
+  'admin.imageEditor.ownFont.why':
+    'The licence of the own font is on record for the site only, not for images you share.',
+  'admin.imageEditor.ownFont.continue': 'Continue with the replacement font',
+  'admin.imageEditor.window': 'Prefer the separate image editor? Open it in its own window',
+  'admin.imageEditor.fontsFailed': 'The fonts of this house style did not load. Reload the page.',
+  'admin.imageEditor.logoFailed': 'The logo did not load. Reload the page.',
+  'admin.imageEditor.photo': 'Photo from Media',
+  'admin.imageEditor.photo.loading': 'Getting the photo…',
+  'admin.imageEditor.photo.facts': 'Maker: {maker}. Source: {source}. Licence: {licence}.',
+  'admin.imageEditor.photo.unknown': 'not filled in',
+  'admin.imageEditor.photo.confirm': 'I may adapt and publish this photo',
+  'admin.imageEditor.photo.confirm.hint':
+    'The licence of this photo does not say so. Tick this if you have permission.',
+  'admin.imageEditor.photo.failed': 'The photo could not be fetched. Choose it again.',
+  'admin.imageEditor.source.kind': 'Choose a photo or another still image.',
+  'admin.imageEditor.source.restricted':
+    'This photo is restricted. An image you make here is public, so choose a public photo.',
+  'admin.imageEditor.source.noDerivatives':
+    'The licence of this photo (CC BY-ND) allows no adaptation. Choose another photo.',
+  'admin.imageEditor.source.animated': 'This image moves. Choose a still image.',
+  'admin.imageEditor.source.gone': 'This photo is no longer in Media. Choose another photo.',
+  'admin.imageEditor.source.unconfirmed':
+    'First confirm that you may adapt and publish this photo.',
+  'admin.imageEditor.save': 'Store in Media',
+  'admin.imageEditor.save.public': 'The image will be public.',
+  'admin.imageEditor.saving': 'Storing the image…',
+  'admin.imageEditor.stored': 'The image is in Media.',
+  'admin.imageEditor.again': 'Make another image',
+  'admin.imageEditor.results': 'Stored images',
+  'admin.imageEditor.view': 'View “{title}” in Media',
+  'admin.imageEditor.alt': 'Alt text',
+  'admin.imageEditor.alt.hint':
+    'Paste the alt text with the image once you place it in a page or an article.',
+  'admin.imageEditor.origin.failed':
+    'The maker, source and licence of the photo have not been copied yet.',
+  'admin.imageEditor.origin.done': 'The credit, source and licence of the photo were copied.',
+  'admin.imageEditor.origin.retry': 'Copy again',
+  'admin.imageEditor.signedOut':
+    'You are logged out. Log in in a new tab and try again here. Your design stays as it is.',
+  'admin.imageEditor.login': 'Log in (opens a new tab)',
+  'admin.imageEditor.forbidden':
+    'You no longer have access to Media on this site. You can still download the image.',
+  'admin.imageEditor.tooLarge': 'The image is too large to store.',
+  'admin.imageEditor.rejected': 'The image was not stored.',
+  'admin.imageEditor.unknown':
+    'It is not certain that the image was stored. Look in Media before you try again.',
+  'admin.imageCreator.title': 'Image editor in its own window',
   'admin.imageCreator.lead':
     'Make an image in the house style of this site. The image editor opens in its own window, and what you export there is stored in Media.',
   'admin.imageCreator.open': 'Open the image editor',

@@ -86,7 +86,70 @@ export const media: Partial<Record<UiKey, string>> = {
     'Gebruik bij Handmatig de positievelden. Sla een vervangend beeld op om het hier te zien.',
   'admin.placement.replaced': 'Sla het vervangende beeld op om de uitsnede in te stellen.',
   'admin.placement.invalid': 'Vul voor een handmatige uitsnede posities van 0 tot 100 in.',
-  'admin.imageCreator.title': 'Beeld maken',
+  'admin.imageEditor.title': 'Beeld maken',
+  'admin.imageEditor.lead': 'Maak een beeld in de huisstijl van deze site en zet het in Media.',
+  'admin.imageEditor.toMedia': 'Naar Media',
+  'admin.imageEditor.loading':
+    'De beeldmaker laadt… Blijft dit staan, dan staat JavaScript uit of laadt het niet. Je kunt een beeld dat je ergens anders maakte in Media uploaden.',
+  'admin.imageEditor.failed':
+    'De beeldmaker laadt niet. Vernieuw de pagina en probeer het opnieuw.',
+  'admin.imageEditor.changed':
+    'De huisstijl van deze site werd net gewijzigd. Vernieuw de pagina en probeer het opnieuw.',
+  'admin.imageEditor.default':
+    'Deze site heeft nog geen eigen huisstijl. Je beeld krijgt de standaardkleuren en -letters.',
+  'admin.imageEditor.light': 'Licht',
+  'admin.imageEditor.dark': 'Donker',
+  'admin.imageEditor.ownFont.title': 'De eigen letter kan niet in een beeld',
+  'admin.imageEditor.ownFont.heading': 'Koppen: {instead} in plaats van {family}.',
+  'admin.imageEditor.ownFont.body': 'Tekst: {instead} in plaats van {family}.',
+  'admin.imageEditor.ownFont.why':
+    'De licentie van de eigen letter is alleen vastgelegd voor de site, niet voor beelden die je deelt.',
+  'admin.imageEditor.ownFont.continue': 'Verder met de vervangende letter',
+  'admin.imageEditor.window': 'Liever de losse beeldmaker? Open die in een eigen venster',
+  'admin.imageEditor.fontsFailed': 'De letters van deze huisstijl laden niet. Vernieuw de pagina.',
+  'admin.imageEditor.logoFailed': 'Het logo laadt niet. Vernieuw de pagina.',
+  'admin.imageEditor.photo': 'Foto uit Media',
+  'admin.imageEditor.photo.loading': 'Foto ophalen…',
+  'admin.imageEditor.photo.facts': 'Maker: {maker}. Bron: {source}. Licentie: {licence}.',
+  'admin.imageEditor.photo.unknown': 'niet ingevuld',
+  'admin.imageEditor.photo.confirm': 'Ik mag deze foto bewerken en publiceren',
+  'admin.imageEditor.photo.confirm.hint':
+    'De licentie van deze foto zegt dat niet. Vink dit aan als je toestemming hebt.',
+  'admin.imageEditor.photo.failed': 'De foto kon niet worden opgehaald. Kies de foto opnieuw.',
+  'admin.imageEditor.source.kind': 'Kies een foto of een ander stilstaand beeld.',
+  'admin.imageEditor.source.restricted':
+    'Deze foto is afgeschermd. Een beeld dat je hier maakt is openbaar, dus kies een openbare foto.',
+  'admin.imageEditor.source.noDerivatives':
+    'De licentie van deze foto (CC BY-ND) staat geen bewerking toe. Kies een andere foto.',
+  'admin.imageEditor.source.animated': 'Dit beeld beweegt. Kies een stilstaand beeld.',
+  'admin.imageEditor.source.gone': 'Deze foto staat niet meer in Media. Kies een andere foto.',
+  'admin.imageEditor.source.unconfirmed':
+    'Bevestig eerst dat je deze foto mag bewerken en publiceren.',
+  'admin.imageEditor.save': 'Zet in Media',
+  'admin.imageEditor.save.public': 'Het beeld wordt openbaar.',
+  'admin.imageEditor.saving': 'Het beeld wordt opgeslagen…',
+  'admin.imageEditor.stored': 'Het beeld staat in Media.',
+  'admin.imageEditor.again': 'Nog een beeld maken',
+  'admin.imageEditor.results': 'Opgeslagen beelden',
+  'admin.imageEditor.view': 'Bekijk “{title}” in Media',
+  'admin.imageEditor.alt': 'Alt-tekst',
+  'admin.imageEditor.alt.hint':
+    'Plak de alt-tekst bij het beeld zodra je het in een pagina of artikel zet.',
+  'admin.imageEditor.origin.failed':
+    'De maker, bron en licentie van de foto zijn nog niet overgenomen.',
+  'admin.imageEditor.origin.done':
+    'De naamsvermelding, bron en licentie van de foto zijn overgenomen.',
+  'admin.imageEditor.origin.retry': 'Opnieuw overnemen',
+  'admin.imageEditor.signedOut':
+    'Je bent uitgelogd. Log in via een nieuw tabblad en probeer het hier opnieuw. Je ontwerp blijft staan.',
+  'admin.imageEditor.login': 'Inloggen (opent een nieuw tabblad)',
+  'admin.imageEditor.forbidden':
+    'Je hebt op deze site geen toegang meer tot Media. Je kunt het beeld nog downloaden.',
+  'admin.imageEditor.tooLarge': 'Het beeld is te groot om op te slaan.',
+  'admin.imageEditor.rejected': 'Het beeld is niet opgeslagen.',
+  'admin.imageEditor.unknown':
+    'Het is niet zeker dat het beeld is opgeslagen. Kijk eerst in Media voordat je het opnieuw probeert.',
+  'admin.imageCreator.title': 'Beeldmaker in een eigen venster',
   'admin.imageCreator.lead':
     'Maak een beeld in de huisstijl van deze site. De beeldmaker opent in een eigen venster, en wat je daar exporteert komt in Media te staan.',
   'admin.imageCreator.open': 'Beeldmaker openen',

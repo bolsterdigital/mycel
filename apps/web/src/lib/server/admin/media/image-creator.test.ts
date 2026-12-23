@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import type { Capability } from '@mycel/core';
 import { principal } from '@mycel/core/testing';
 import { describe, expect, it } from 'vitest';
-import { imageCreatorFor } from './image-creator.js';
+import { imageCreatorFor, mayMakeImages } from './image-creator.js';
 
 const SITE = '0190a0b0-0000-7000-8000-000000000001';
 const OTHER = '0190a0b0-0000-7000-8000-000000000002';
@@ -36,6 +36,11 @@ describe('imageCreatorFor', () => {
     expect(
       imageCreatorFor(config, member(author.filter((held) => held !== capability)))
     ).toBeNull();
+    expect(mayMakeImages(member(author.filter((held) => held !== capability)))).toBe(false);
+  });
+
+  it('leaves the built-in editor to the rights alone', () => {
+    expect(mayMakeImages(member(author, OTHER))).toBe(true);
   });
 });
 
@@ -49,6 +54,6 @@ describe('the looser opener policy', () => {
         !file.endsWith('.test.ts') &&
         readFileSync(src + file, 'utf8').includes('same-origin-allow-popups')
     );
-    expect(files).toEqual(['routes/(admin)/admin/[tenant]/media/create/+page.server.ts']);
+    expect(files).toEqual(['routes/(admin)/admin/[tenant]/media/create/window/+page.server.ts']);
   });
 });
