@@ -16,6 +16,9 @@ import {
   type MailFollowAnnouncement,
   type MailFollowSkip,
   type MailFollowsRepository,
+  type MailImage,
+  type MailImageKey,
+  type MailImagesRepository,
   type MailSend,
   type MailSendsRepository,
 } from '@mycel/core';
@@ -81,6 +84,65 @@ export function mailArchivesRepository(trx: Trx, tenantId: string): MailArchives
         .execute();
     },
     lock: () => advisoryLock(trx, 'mail-archives', tenantId),
+  };
+}
+
+/** Images drawn for a mail (0107): `mycel_app` may add and read a row, never change or remove one. */
+export function mailImagesRepository(trx: Trx, tenantId: string): MailImagesRepository {
+  const image = (r: Selectable<Database['mail_images']>): MailImage => ({
+    id: r.id,
+    itemId: r.item_id,
+    revisionId: r.revision_id,
+    locale: r.locale,
+    blockId: r.block_id,
+    fingerprint: r.fingerprint,
+    checksum: r.checksum,
+    width: r.width,
+    height: r.height,
+    alt: r.alt,
+    createdAt: new Date(r.created_at),
+  });
+  const found = (r: Selectable<Database['mail_images']> | undefined) => (r ? image(r) : null);
+  return {
+    async get(id) {
+      return found(
+        await trx.selectFrom('mail_images').selectAll().where('id', '=', id).executeTakeFirst()
+      );
+    },
+    async find(key: MailImageKey) {
+      return found(
+        await trx
+          .selectFrom('mail_images')
+          .selectAll()
+          .where('item_id', '=', key.itemId)
+          .where('revision_id', '=', key.revisionId)
+          .where('locale', '=', key.locale)
+          .where('block_id', '=', key.blockId)
+          .where('fingerprint', '=', key.fingerprint)
+          .executeTakeFirst()
+      );
+    },
+    async insert(row) {
+      const inserted = await trx
+        .insertInto('mail_images')
+        .values({
+          tenant_id: tenantId,
+          id: row.id,
+          item_id: row.itemId,
+          revision_id: row.revisionId,
+          locale: row.locale,
+          block_id: row.blockId,
+          fingerprint: row.fingerprint,
+          checksum: row.checksum,
+          width: row.width,
+          height: row.height,
+          alt: row.alt,
+          created_at: row.createdAt,
+        })
+        .onConflict((conflict) => conflict.doNothing())
+        .executeTakeFirst();
+      return inserted.numInsertedOrUpdatedRows === 1n;
+    },
   };
 }
 

@@ -53,6 +53,7 @@ import {
   memoryMailAutomations,
   memoryMailEditions,
   memoryMailFollows,
+  memoryMailImages,
   memoryMailSends,
 } from './mailing.js';
 import type { EmailRenderer } from '../../mailing/ports.js';
@@ -221,6 +222,7 @@ export class MemoryUnitOfWork implements UnitOfWork {
         mailSends: memoryMailSends(s),
         mailEditions: memoryMailEditions(s),
         mailArchives: memoryMailArchives(s, store.tenantInfo.get(tenantId), archiveLock.lock),
+        mailImages: memoryMailImages(s),
         mailAutomations: memoryMailAutomations(s),
         mailFollows: memoryMailFollows(s),
         signinLinks: memorySigninLinks(s),

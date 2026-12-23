@@ -153,6 +153,7 @@ import { confirmOptOut, previewOptOut } from './mailing/unsubscribe.js';
 import { getEdition, listEditions, sendEdition, testEdition } from './mailing/edition.js';
 import { scheduleEdition, unscheduleEdition } from './mailing/edition-schedule.js';
 import { getArchive } from './mailing/archive.js';
+import { getMailImage } from './mailing/images.js';
 import { previousEditionPieces } from './mailing/edition-overviews.js';
 import { getTranscript, saveTranscript, publishTranscript } from './media/transcript-service.js';
 import {
@@ -398,6 +399,7 @@ export const useCases = {
   getEmail,
   getEdition,
   getArchive,
+  getMailImage,
   listEditions,
   previousEditionPieces,
   testEdition,

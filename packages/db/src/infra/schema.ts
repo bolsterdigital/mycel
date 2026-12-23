@@ -675,6 +675,20 @@ export interface Database {
     slug: string;
     page_id: string | null;
   };
+  mail_images: {
+    tenant_id: string;
+    id: string;
+    item_id: string;
+    revision_id: string;
+    locale: string;
+    block_id: string;
+    fingerprint: string;
+    checksum: string;
+    width: number;
+    height: number;
+    alt: string;
+    created_at: Timestamp;
+  };
   mail_edition_schedules: {
     tenant_id: string;
     item_id: string;

@@ -892,6 +892,19 @@ export const STORAGE = {
     copies: [ACTOR],
     retention: SITE_KEPT,
   },
+  // A drawing of a chart; its words are the published chart's (0107).
+  mail_images: {
+    category: 'mail',
+    owner: 'tenant',
+    copies: [
+      KEPT(
+        'alt',
+        'anyone',
+        'the chart of a sent mail in words; the mail is immutable (ADR 018 rule 4)'
+      ),
+    ],
+    retention: SITE_KEPT,
+  },
   mail_editions: {
     category: 'mail',
     owner: 'tenant',

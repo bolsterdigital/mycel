@@ -281,6 +281,36 @@ export interface MailFollowsRepository {
   latest(sectionId: string): Promise<MailFollowAnnouncement | null>;
 }
 
+/** What a mail image is a drawing of; one key has one image, for good. */
+export interface MailImageKey {
+  itemId: string;
+  /** The revision the mail was made from. */
+  revisionId: string;
+  locale: string;
+  blockId: string;
+  /** SHA-256 hex of everything the drawing shows, the version of the drawing code included. */
+  fingerprint: string;
+}
+
+/** An image drawn for a mail (images.ts): a PNG in the blob store under `mailImageKey`. */
+export interface MailImage extends MailImageKey {
+  id: string;
+  /** SHA-256 hex of the bytes. */
+  checksum: string;
+  width: number;
+  height: number;
+  alt: string;
+  createdAt: Date;
+}
+
+/** Adds and reads; nothing changes or removes an image a mail may point at. */
+export interface MailImagesRepository {
+  get(id: string): Promise<MailImage | null>;
+  find(key: MailImageKey): Promise<MailImage | null>;
+  /** False when the key has an image already; the stored one stays. */
+  insert(image: MailImage): Promise<boolean>;
+}
+
 declare module '../ports.js' {
   interface TransactionContext {
     mailSends: MailSendsRepository;
@@ -288,6 +318,7 @@ declare module '../ports.js' {
     mailEditions: MailEditionsRepository;
     mailAutomations: MailAutomationsRepository;
     mailFollows: MailFollowsRepository;
+    mailImages: MailImagesRepository;
     emailRenderer: EmailRenderer;
   }
 }
