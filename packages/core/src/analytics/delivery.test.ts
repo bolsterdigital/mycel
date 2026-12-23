@@ -197,7 +197,7 @@ describe('analytics intent and delivery', () => {
   });
 
   it('sends the site root and the event of the measuring tenant only, and logs no person or site', async () => {
-    await measure(OTHER, 'other.example');
+    await measure(OTHER, 'other.mycel.site');
     await submit({ email: ADDRESS, consent: true });
     await submit({ email: ADDRESS, consent: true }, { tenantId: OTHER, ip: 'ip-2' });
     await measure(OTHER, null);
@@ -216,8 +216,37 @@ describe('analytics intent and delivery', () => {
       ['info', 'off'],
     ]);
     const logged = JSON.stringify(log.lines);
-    for (const absent of [ADDRESS, 'probe.mycel.site', 'other.example', FORM])
+    for (const absent of [ADDRESS, 'probe.mycel.site', 'other.mycel.site', FORM])
       expect(logged).not.toContain(absent);
+  });
+
+  it('counts nothing under a domain the site has lost, queued signups included', async () => {
+    const domain = 'campaign.example';
+    const system = systemPrincipal(TENANT, 'test');
+    await uow.run(system, (ctx) =>
+      ctx.hostnames.insert({
+        hostname: domain,
+        kind: 'custom',
+        verificationToken: 'token',
+        verifiedAt: clock.now(),
+        createdAt: clock.now(),
+      })
+    );
+    await measure(TENANT, domain);
+    await submit({ email: ADDRESS, consent: true });
+    await submit({ email: 'bo@example.org', consent: true }, { ip: 'ip-2' });
+    const [first, second] = intents();
+    const analytics = new RecordingAnalytics();
+    expect(await deliverAnalyticsIntent(deps(analytics), first!)).toBe('accepted');
+    expect(analytics.sent).toMatchObject([{ domain }]);
+    await uow.run(system, (ctx) => ctx.hostnames.setVerified(domain, null));
+    expect(await deliverAnalyticsIntent(deps(analytics), second!)).toBe('off');
+    expect(analytics.sent).toHaveLength(1);
+    // From here on a signup is accepted and leaves no intent at all.
+    expect(await submit({ email: 'cy@example.org', consent: true }, { ip: 'ip-3' })).toMatchObject({
+      status: 'accepted',
+    });
+    expect(intents()).toHaveLength(2);
   });
 
   it('sends a redelivered intent once', async () => {

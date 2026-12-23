@@ -12,45 +12,44 @@ import { UseCaseError } from '../errors.js';
 import '../tenants/ports.js';
 import './ports.js';
 import { AnalyticsSettings, DEFAULT_ANALYTICS, PlausibleDomain } from './model.js';
+import { isOwnSite, measuredSite, sameSite } from './own-site.js';
 
 const version = z.number().int().nonnegative();
 
 /**
- * The setting with what an operator needs to judge it: the site's primary hostname and whether
- * the configured Plausible site still matches it. A hostname change never rewrites the setting;
- * `hostnameMismatch` is how the admin shows that it may need correcting. `www.` on either side
- * counts as the same site, as Plausible's own site names usually drop it.
+ * The setting with what an operator needs to judge it: whether it counts at all, the site's
+ * primary hostname and whether the configured Plausible site still matches it. A hostname change
+ * never rewrites the setting. `counting` is false when measurement is off or the name is no longer
+ * a hostname of this site (own-site.ts); `hostnameMismatch` alone means an own hostname that is
+ * not the primary one, which counts and may need correcting.
  */
 const SettingsState = z.object({
   version,
   value: AnalyticsSettings,
+  counting: z.boolean(),
   primaryHostname: z.string().nullable(),
   hostnameMismatch: z.boolean(),
 });
-
-export function sameSite(domain: string, hostname: string): boolean {
-  const bare = (value: string) => value.toLowerCase().replace(/^www\./, '');
-  return bare(domain) === bare(hostname);
-}
 
 export const getAnalyticsSettings = defineUseCase({
   name: 'analytics.settings.get',
   kind: 'query',
   description:
-    "Read this site's measurement setting: the Plausible site its counts go to (null: none), and whether it still matches the primary hostname.",
+    "Read this site's measurement setting: the Plausible site its counts go to (null: none), whether anything is counted now, and whether the name still matches the primary hostname.",
   requires: 'tenant:admin',
   input: z.object({}).strict(),
   output: SettingsState,
   examples: [{ input: {} }],
   handler: async (ctx) => {
-    const [state, primary] = await Promise.all([
+    const [state, hostnames] = await Promise.all([
       ctx.analyticsSettings.get(),
-      ctx.hostnames.primary(),
+      ctx.hostnames.list(),
     ]);
     const domain = state.value.plausibleDomain;
-    const hostname = primary?.hostname ?? null;
+    const hostname = hostnames.find((h) => h.primary)?.hostname ?? null;
     return {
       ...state,
+      counting: domain !== null && isOwnSite(domain, hostnames),
       primaryHostname: hostname,
       hostnameMismatch: domain !== null && hostname !== null && !sameSite(domain, hostname),
     };
@@ -61,15 +60,23 @@ export const updateAnalyticsSettings = defineUseCase({
   name: 'analytics.settings.update',
   kind: 'command',
   description:
-    'Set or clear the Plausible site this site counts pageviews and accepted signups to, at a known version; null stops all measurement from the next request on and does not erase what Plausible already holds.',
+    'Set or clear the Plausible site this site counts pageviews and accepted signups to, at a known version. The name must be a hostname of this site, its platform address or a verified custom domain, with or without `www.`; null stops all measurement from the next request on and does not erase what Plausible already holds.',
   requires: 'tenant:admin',
   input: z.object({ baseVersion: version, settings: AnalyticsSettings }).strict(),
   output: z.object({ version, value: AnalyticsSettings }),
   examples: [
-    { input: { baseVersion: 0, settings: { plausibleDomain: 'example.org' } } },
-    { input: { baseVersion: 1, settings: DEFAULT_ANALYTICS } },
+    // Off first: it is valid on every site, while a name is refused on a site that does not own it.
+    { input: { baseVersion: 0, settings: DEFAULT_ANALYTICS } },
+    { input: { baseVersion: 1, settings: { plausibleDomain: 'example.org' } } },
   ],
   handler: async (ctx, { baseVersion, settings }) => {
+    const domain = settings.plausibleDomain;
+    if (domain !== null && !isOwnSite(domain, await ctx.hostnames.list()))
+      throw new UseCaseError(
+        'invalid_input',
+        'the Plausible site must be a hostname of this site: its platform address or a verified domain',
+        [{ path: 'settings.plausibleDomain', message: 'analytics.domain.not-own' }]
+      );
     const next = await ctx.analyticsSettings.update(baseVersion, settings);
     if (next === null) throw new UseCaseError('conflict', 'analytics.settings.conflict');
     return { version: next, value: settings };
@@ -77,7 +84,7 @@ export const updateAnalyticsSettings = defineUseCase({
 });
 
 /**
- * The public site's read: the identifier when measurement is on, null otherwise. The script gate
+ * The public site's read: the identifier when this site counts, null otherwise (`measuredSite`). The script gate
  * (PR 2) and nothing else needs it; it is readable with `content:read` because the identifier is
  * in every counted page anyway.
  */
@@ -90,7 +97,5 @@ export const getAnalyticsTracker = defineUseCase({
   input: z.object({}).strict(),
   output: z.object({ plausibleDomain: PlausibleDomain.nullable() }).strict(),
   examples: [{ input: {} }],
-  handler: async (ctx) => ({
-    plausibleDomain: (await ctx.analyticsSettings.get()).value.plausibleDomain,
-  }),
+  handler: async (ctx) => ({ plausibleDomain: await measuredSite(ctx) }),
 });

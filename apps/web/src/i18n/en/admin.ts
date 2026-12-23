@@ -83,6 +83,8 @@ export const admin = {
   'admin.visits.events':
     'Mycel also sends every accepted newsletter sign-up as an event, without who signed up.',
   'admin.visits.mismatch': 'This no longer matches the site address {hostname}.',
+  'admin.visits.stopped':
+    'This site does not measure visits: {domain} is not a verified address of this site.',
   'admin.visits.off': 'This site does not measure visits.',
   'admin.visits.setUp': 'Set up measurement',
   'admin.visits.settings': 'Measurement settings',
@@ -894,7 +896,9 @@ export const admin = {
   'admin.launch.check.mollie-live.ok': 'Mollie is on the live key.',
   'admin.launch.check.analytics.off': 'Statistics are off.',
   'admin.launch.check.analytics.mismatch':
-    'Statistics count for {domain}, not for the address of this site.',
+    'Statistics count for {domain}, not for the primary address of this site.',
+  'admin.launch.check.analytics.not-own':
+    'Statistics count nothing: {domain} is not a verified address of this site.',
   'admin.launch.check.analytics.ok': 'Statistics are on.',
   'admin.launch.check.custom-domain.missing': 'The site has no domain of its own yet.',
   'admin.launch.check.custom-domain.unverified': '{hostname} is not verified yet.',

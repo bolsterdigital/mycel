@@ -8,7 +8,7 @@ import { exerciseManagedVideo } from './lib/integrations/managed-video';
 import { exerciseVideoEmbeds } from './lib/integrations/video';
 import { exerciseConsent } from './lib/integrations/consent';
 import { exercisePageviews } from './lib/analytics/pageviews';
-import { exerciseCountedSignup } from './lib/analytics/signups';
+import { exerciseCountedSignup, exerciseForeignSite } from './lib/analytics/signups';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expectNoAxeViolations } from './lib/axe';
@@ -1917,6 +1917,11 @@ test('the tag manager loads only after consent, and never on a page with a form'
 // An accepted signup reaches Plausible from the worker as one closed event, never the visitor.
 test('the worker counts an accepted signup once, also through an outage', ({ page, baseURL }) =>
   exerciseCountedSignup(page, baseURL!));
+
+// A site counts under a hostname of its own only: no script and no event for another site's name.
+test('a site cannot count into the statistics of another site', ({ page }) =>
+  exerciseForeignSite(page));
+
 for (const corrections of [0, 1, 2])
   test(`Back and Forward after ${corrections} server corrections use only GETs`, async ({
     page,

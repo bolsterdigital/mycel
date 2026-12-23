@@ -10,13 +10,14 @@
 import type { TransactionContext } from '../ports.js';
 import './ports.js';
 import { AnalyticsEvent } from './model.js';
+import { measuredSite } from './own-site.js';
 
 /** The outbox type of an analytics intent; its props are one `AnalyticsEvent`, nothing else. */
 export const ANALYTICS_INTENT = 'analytics.intent';
 
 /**
- * Publish `event` for counting when the site measures; a site without a Plausible site stores
- * nothing. Only an anonymous visitor's action counts (a public signup, not an integration's import),
+ * Publish `event` for counting when the site measures; a site that counts nothing
+ * (`measuredSite`) stores nothing. Only an anonymous visitor's action counts (a public signup, not an integration's import),
  * and the stored actor keeps the channel without the IP hash: the intent identifies nobody.
  * Returns whether an intent was published.
  */
@@ -26,7 +27,7 @@ export async function countForAnalytics(
 ): Promise<boolean> {
   const { actor, tenantId } = ctx.principal;
   if (actor.kind !== 'anonymous') return false;
-  if (!(await ctx.analyticsSettings.get()).value.plausibleDomain) return false;
+  if ((await measuredSite(ctx)) === null) return false;
   await ctx.events.publish({
     id: ctx.ids.next(),
     type: ANALYTICS_INTENT,

@@ -88,7 +88,9 @@ export async function exercisePageviews(page: Page, baseURL: string) {
   const js = test.info().project.use.javaScriptEnabled !== false;
   const slug = `site-pageviews-${test.info().project.name}`;
   const { set } = await seed(slug);
-  const primary = `http://${slug}.${process.env['PLATFORM_DOMAIN']!}:${new URL(baseURL).port}`;
+  // The site counts under its own address, the only kind of name it may use.
+  const platform = `${slug}.${process.env['PLATFORM_DOMAIN']!}`;
+  const primary = `http://${platform}:${new URL(baseURL).port}`;
   const html = async (path: string) => {
     const res = await page.request.get(path);
     return { res, body: await res.text() };
@@ -101,7 +103,7 @@ export async function exercisePageviews(page: Page, baseURL: string) {
     expect(off.body.match(TAG)).toBeNull();
     const offTag = off.res.headers()['etag'];
 
-    await set('example.org');
+    await set(platform);
     const on = await html(`/${slug}/over-ons?ref=token-0123456789abcdef`);
     expect(on.body.match(TAG)).toHaveLength(1);
     expect(on.body).toContain(`data-url="${primary}/over-ons"`);
@@ -152,7 +154,7 @@ export async function exercisePageviews(page: Page, baseURL: string) {
       page,
       `/${slug}/en/over-ons?ref=token-0123456789abcdef#section`
     );
-    expect(body).toEqual({ n: 'pageview', u: `${primary}/en/over-ons`, d: 'example.org', r: null });
+    expect(body).toEqual({ n: 'pageview', u: `${primary}/en/over-ons`, d: platform, r: null });
     expect(headers['referer']).toBeUndefined();
     expect(headers['cookie']).toBeUndefined();
 

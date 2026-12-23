@@ -63,11 +63,12 @@ const refused = (e: unknown, action: string, values?: FormData) => {
     conflict: 'admin.site.conflict',
     invalid: 'admin.site.invalid',
     notFound: 'admin.site.invalid',
-    // Theme refusals that are not about a field's own value: name them, not "check the fields".
+    // Refusals that are not about a field's own value: name them, not "check the fields".
     issues: {
       'theme.font.weight-unavailable': 'admin.site.font.weightUnavailable',
       'theme.chart.indistinct': 'admin.site.chart.refused',
       'theme.chart.contrast-too-low': 'admin.site.chart.refused',
+      'analytics.domain.not-own': 'admin.site.analytics.notOwn',
     },
   });
   return fail(status, { ...body, ...(values ? { values: Object.fromEntries(values) } : {}) });

@@ -57,11 +57,16 @@ describe.skipIf(skip)('site settings conformance', () => {
   const invoker = new Invoker(buildRegistry(), uow);
   let a = '';
   let b = '';
+  // Their platform hostnames: what each may name as its Plausible site.
+  let hostA = '';
+  let hostB = '';
   beforeAll(async () => {
     await migrateSchema(operatorUrl);
     const run = runSuffix();
     a = (await testTenant(owner, `site-a-${run}`, { name: 'A', locales: ['nl', 'en'] })).id;
     b = (await testTenant(owner, `site-b-${run}`, { name: 'B', locales: ['nl', 'en'] })).id;
+    hostA = `site-a-${run}.${memoryPlatform.domain}`;
+    hostB = `site-b-${run}.${memoryPlatform.domain}`;
   });
   afterAll(async () => {
     await app.destroy();
@@ -204,7 +209,7 @@ describe.skipIf(skip)('site settings conformance', () => {
       value: off,
     });
     const writes = await Promise.allSettled(
-      ['a.example', 'b.example'].map((plausibleDomain) =>
+      [hostA, `www.${hostA}`].map((plausibleDomain) =>
         invoker.run(useCases.updateAnalyticsSettings, principal, {
           baseVersion: 0,
           settings: { plausibleDomain },
@@ -213,7 +218,33 @@ describe.skipIf(skip)('site settings conformance', () => {
     );
     expect(writes.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
     const tracker = await invoker.run(useCases.getAnalyticsTracker, principal, {});
-    expect(['a.example', 'b.example']).toContain(tracker.plausibleDomain);
+    expect([hostA, `www.${hostA}`]).toContain(tracker.plausibleDomain);
+    // Another tenant's hostname is not visible under RLS, so it is refused like an unknown one.
+    await expect(
+      invoker.run(useCases.updateAnalyticsSettings, principal, {
+        baseVersion: 1,
+        settings: { plausibleDomain: hostB },
+      })
+    ).rejects.toMatchObject({
+      code: 'invalid_input',
+      issues: [{ message: 'analytics.domain.not-own' }],
+    });
+    // Stored past the use case (an older release, a direct write), it still counts nothing.
+    const store = (plausibleDomain: string) =>
+      owner.transaction().execute(async (trx) => {
+        await enterTenant(trx, a);
+        await trx
+          .updateTable('site_settings')
+          .set({ analytics: JSON.stringify({ plausibleDomain }) })
+          .where('tenant_id', '=', a)
+          .execute();
+      });
+    await store(hostB);
+    expect(await invoker.run(useCases.getAnalyticsTracker, principal, {})).toEqual(off);
+    expect(await invoker.run(useCases.getAnalyticsSettings, principal, {})).toMatchObject({
+      value: { plausibleDomain: hostB },
+      counting: false,
+    });
     expect(await invoker.run(useCases.getAnalyticsTracker, systemPrincipal(b, 'test'), {})).toEqual(
       { plausibleDomain: null }
     );
@@ -227,14 +258,7 @@ describe.skipIf(skip)('site settings conformance', () => {
         .execute();
     });
     expect(leaked).toEqual([]);
-    await owner.transaction().execute(async (trx) => {
-      await enterTenant(trx, a);
-      await trx
-        .updateTable('site_settings')
-        .set({ analytics: JSON.stringify({ plausibleDomain: 'https://evil.example/x.js' }) })
-        .where('tenant_id', '=', a)
-        .execute();
-    });
+    await store('https://evil.example/x.js');
     expect(await invoker.run(useCases.getAnalyticsTracker, principal, {})).toEqual(off);
     // Clearing it at the current version stops the tracker read at once.
     const { version } = await invoker.run(useCases.getAnalyticsSettings, principal, {});
@@ -328,7 +352,7 @@ describe.skipIf(skip)('site settings conformance', () => {
     const { version } = await invoker.run(useCases.getAnalyticsSettings, principal, {});
     await invoker.run(useCases.updateAnalyticsSettings, principal, {
       baseVersion: version,
-      settings: { plausibleDomain: 'b.example' },
+      settings: { plausibleDomain: hostB },
     });
     const event = intent(b);
     // The claim commits in its own transaction before the send, so a second worker or a
@@ -336,7 +360,7 @@ describe.skipIf(skip)('site settings conformance', () => {
     expect(await deliverAnalyticsIntent(deps, event)).toBe('accepted');
     expect(await deliverAnalyticsIntent(deps, event)).toBe('duplicate');
     expect(sent).toHaveLength(1);
-    expect(sent[0]).toMatchObject({ domain: 'b.example', event: event.props });
+    expect(sent[0]).toMatchObject({ domain: hostB, event: event.props });
     expect(new URL(sent[0]!.url).search).toBe('');
     // Tenant a measures nothing now (cleared above): its intent reads its own row and stops.
     expect(await deliverAnalyticsIntent(deps, intent(a))).toBe('off');

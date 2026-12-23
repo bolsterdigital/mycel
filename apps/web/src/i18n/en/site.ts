@@ -478,9 +478,13 @@ export const site = {
     'This site counts pageviews and accepted signups in the Plausible site {domain}.',
   'admin.site.analytics.domain': 'Plausible site',
   'admin.site.analytics.hint':
-    'The site name as it is in Plausible, such as example.org. Leave empty to stop counting; what Plausible already holds stays there until you delete it in Plausible.',
+    'The address of this site or a verified domain of its own, with or without www., as the site is named in Plausible. Leave empty to stop counting; what Plausible already holds stays there until you delete it in Plausible.',
   'admin.site.analytics.mismatch':
-    'The Plausible site {domain} does not match this site’s address {hostname}. Mycel does not change it: correct it here if the address changed.',
+    'The Plausible site {domain} is not this site’s primary address, {hostname}. Mycel does not change it: correct it here if the address changed.',
+  'admin.site.analytics.stopped':
+    'The Plausible site {domain} is not a verified address of this site, so Mycel counts nothing. Verify the domain again or enter another address of this site.',
+  'admin.site.analytics.notOwn':
+    'This Plausible site does not belong to this site. Enter the address of this site, or a domain of its own that is verified.',
   'admin.site.analytics.save': 'Save statistics',
   'admin.site.integrations.title': 'Integrations',
   'admin.site.integrations.off':

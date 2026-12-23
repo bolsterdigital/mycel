@@ -87,6 +87,8 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.visits.events':
     'Mycel stuurt daarnaast elke geaccepteerde nieuwsbriefaanmelding door als event, zonder wie zich aanmeldde.',
   'admin.visits.mismatch': 'Dit past niet meer bij het siteadres {hostname}.',
+  'admin.visits.stopped':
+    'Deze site meet geen bezoek: {domain} is geen geverifieerd adres van deze site.',
   'admin.visits.off': 'Deze site meet geen bezoek.',
   'admin.visits.setUp': 'Meten instellen',
   'admin.visits.settings': 'Instellingen voor meten',
@@ -903,7 +905,9 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.launch.check.mollie-live.ok': 'Mollie staat op de livesleutel.',
   'admin.launch.check.analytics.off': 'Statistiek staat uit.',
   'admin.launch.check.analytics.mismatch':
-    'Statistiek telt voor {domain}, niet voor het adres van deze site.',
+    'Statistiek telt voor {domain}, niet voor het hoofdadres van deze site.',
+  'admin.launch.check.analytics.not-own':
+    'Statistiek telt niets: {domain} is geen geverifieerd adres van deze site.',
   'admin.launch.check.analytics.ok': 'Statistiek staat aan.',
   'admin.launch.check.custom-domain.missing': 'De site heeft nog geen eigen domein.',
   'admin.launch.check.custom-domain.unverified': '{hostname} is nog niet geverifieerd.',

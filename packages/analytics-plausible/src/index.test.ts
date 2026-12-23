@@ -168,7 +168,7 @@ describe('the analytics subscriber over the Plausible transport', () => {
     uow.store.addPlatformHostname({ ...probeTenant(TENANT), slug: 'probe' }, hostedPlatform.domain);
     await uow.run(systemPrincipal(TENANT, 'test'), async (ctx) => {
       const { version } = await ctx.analyticsSettings.get();
-      await ctx.analyticsSettings.update(version, { plausibleDomain: 'example.org' });
+      await ctx.analyticsSettings.update(version, { plausibleDomain: 'probe.mycel.site' });
     });
     const deps = {
       uow,
@@ -196,7 +196,7 @@ describe('the analytics subscriber over the Plausible transport', () => {
     expect(await deliverAnalyticsIntent(deps, event)).toBe('duplicate');
     expect(seen).toHaveLength(1);
     expect(JSON.parse(seen[0]!.body)).toMatchObject({
-      domain: 'example.org',
+      domain: 'probe.mycel.site',
       url: expect.any(String),
     });
     expect(new URL(JSON.parse(seen[0]!.body).url).search).toBe('');
