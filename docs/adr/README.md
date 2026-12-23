@@ -48,6 +48,7 @@ The contract the code is built against. How a decision gets here, and when one i
 | 041 | [A wide article header preserves the whole opening image](041-wide-article-header.md)                                                                           | accepted |
 | 042 | [A newsletter edition gathers pieces, has an entrance of its own and is measured per edition](042-newsletter-editions-entrance-and-measurement.md)              | accepted |
 | 043 | [An edition shows the site's own content, lives under the newsletter's address and can be scheduled](043-newsletter-site-content-web-version-and-scheduling.md) | accepted |
+| 044 | [Results come from Mycel's own data; an outside counter measures anonymous visits only](044-results-from-own-data-and-arrival.md)                               | proposed |
 
 ## Summary of the frozen decisions
 
