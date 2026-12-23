@@ -485,9 +485,9 @@ export const site: Partial<Record<UiKey, string>> = {
   'admin.site.retention.save': 'Termijnen opslaan',
   'admin.site.analytics.title': 'Statistiek',
   'admin.site.analytics.off':
-    'Deze site telt niets. Vul een Plausible-site in om bezoeken aan gepubliceerde openbare pagina’s en geaccepteerde aanmeldingen te tellen.',
+    'Deze site telt niets. Vul een Plausible-site in om bezoeken aan gepubliceerde openbare pagina’s te tellen.',
   'admin.site.analytics.on':
-    'Deze site telt bezoeken en geaccepteerde aanmeldingen in de Plausible-site {domain}.',
+    'Deze site telt bezoeken aan gepubliceerde openbare pagina’s in de Plausible-site {domain}.',
   'admin.site.analytics.domain': 'Plausible-site',
   'admin.site.analytics.hint':
     'Het adres van deze site of een eigen geverifieerd domein, met of zonder www., zoals de site in Plausible heet. Laat leeg om te stoppen met tellen; wat Plausible al heeft blijft daar tot je het in Plausible verwijdert.',

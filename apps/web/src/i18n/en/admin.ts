@@ -80,8 +80,6 @@ export const admin = {
   'admin.gifts.none': 'No gifts this month or last month yet.',
   'admin.visits.on': 'Measured with Plausible as {domain}.',
   'admin.visits.open': 'Open the statistics',
-  'admin.visits.events':
-    'Mycel also sends every accepted newsletter sign-up as an event, without who signed up.',
   'admin.visits.mismatch': 'This no longer matches the site address {hostname}.',
   'admin.visits.stopped':
     'This site does not measure visits: {domain} is not a verified address of this site.',

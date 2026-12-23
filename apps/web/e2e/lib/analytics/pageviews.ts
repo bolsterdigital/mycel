@@ -8,7 +8,14 @@
 // other origin; in `no-js` the same pages are whole without it. The pure decision is core's
 // `analytics.test.ts`; the script's refusal to read the page is `analytics.test.ts` in the web.
 import { expect, test, type Page, type Request } from '@playwright/test';
-import { PLAUSIBLE_EVENT_ENDPOINT, PLAUSIBLE_ORIGIN, systemPrincipal, useCases } from '@mycel/core';
+import {
+  PLAUSIBLE_EVENT_ENDPOINT,
+  PLAUSIBLE_ORIGIN,
+  systemPrincipal,
+  useCases,
+  type Principal,
+  type TransactionContext,
+} from '@mycel/core';
 import { testTenant } from '@mycel/db/testing';
 import { asOwner, withInvoker } from '../invoker';
 
@@ -67,7 +74,7 @@ async function seed(slug: string) {
       })
     );
   };
-  return { set };
+  return { system, set };
 }
 
 /** The pageview the browser posts on `path`, read from the network; Plausible is not contacted. */
@@ -168,5 +175,55 @@ export async function exercisePageviews(page: Page, baseURL: string) {
     expect(refused).toBe('refused');
   } finally {
     await set(null);
+  }
+}
+
+/**
+ * One site never counts into another's statistics. Another tenant's verified domain is refused;
+ * stored all the same, as a release before this rule could have, it puts no script on the page.
+ * The site's own domain counts, until its verification is withdrawn.
+ */
+export async function exerciseForeignSite(page: Page) {
+  const project = test.info().project.name;
+  const stamp = Date.now().toString(36);
+  const slug = `site-foreign-${project}`;
+  const { system, set } = await seed(slug);
+  const victim = await seed(`site-victim-${project}`);
+  const theirs = `victim-${project}-${stamp}.example`;
+  const ours = `own-${project}-${stamp}.example`;
+  const asSite = (principal: Principal, run: (ctx: TransactionContext) => Promise<unknown>) =>
+    withInvoker((_invoker, uow) => uow.run(principal, run));
+  const own = (principal: Principal, hostname: string) =>
+    asSite(principal, (ctx) =>
+      ctx.hostnames.insert({
+        hostname,
+        kind: 'custom',
+        verificationToken: 'token',
+        verifiedAt: new Date(),
+        createdAt: new Date(),
+      })
+    );
+  const tag = async () =>
+    (await (await page.request.get(`/${slug}/over-ons`)).text()).match(TAG)?.[0];
+  try {
+    await own(victim.system, theirs);
+    await own(system, ours);
+    await expect(set(theirs)).rejects.toMatchObject({
+      code: 'invalid_input',
+      issues: [{ message: 'analytics.domain.not-own' }],
+    });
+    await asSite(system, async (ctx) => {
+      const { version } = await ctx.analyticsSettings.get();
+      await ctx.analyticsSettings.update(version, { plausibleDomain: theirs });
+    });
+    expect(await tag()).toBeUndefined();
+    await set(ours);
+    expect(await tag()).toContain(`data-domain="${ours}"`);
+    await asSite(system, (ctx) => ctx.hostnames.setVerified(ours, null));
+    expect(await tag()).toBeUndefined();
+  } finally {
+    await set(null);
+    await asSite(system, (ctx) => ctx.hostnames.remove(ours));
+    await asSite(victim.system, (ctx) => ctx.hostnames.remove(theirs));
   }
 }

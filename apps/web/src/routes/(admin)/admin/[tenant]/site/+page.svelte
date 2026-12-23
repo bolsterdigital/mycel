@@ -12,7 +12,7 @@
      default image items inherit (#81-rest), and the theme whether articles open with a drop cap.
      API access (#101) is the site's API keys, moved from Members (lib/admin/ApiAccess.svelte).
      General also holds, for `tenant:admin` only, how long form submissions are kept and which
-     Plausible site counts its pageviews and signups, and which managed integrations it places
+     Plausible site counts its pageviews, and which managed integrations it places
      (lib/admin/integrations/). -->
 <script lang="ts">
   import FacetSettings from '#lib/admin/vacancy-fields/FacetSettings.svelte';

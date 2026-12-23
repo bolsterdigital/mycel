@@ -31,8 +31,6 @@ export * from './integrations/model.js';
 export * from './integrations/decision.js';
 export * from './integrations/ports.js';
 export * from './integrations/service.js';
-export * from './analytics/events.js';
-export * from './analytics/delivery.js';
 export * from './money/membership.js';
 export * from './money/member-signin.js';
 export * from './assist/ports.js';

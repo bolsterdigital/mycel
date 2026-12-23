@@ -1,6 +1,6 @@
 // Whether a response may count as a pageview, and under which address (docs/reference/analytics.md
-// § Pageviews). Pure and framework-free: the public web gate (PR 2) describes the response it
-// is about to send and gets back either a refusal or the one queryless, site-relative path the
+// § Pageviews). Pure and framework-free: the public web gate describes the response it is
+// about to send and gets back either a refusal or the one queryless, site-relative path the
 // script may report. The decision is made before any script exists on the page, so stripping a
 // query or a token later, in a report, is never what keeps it out.
 //

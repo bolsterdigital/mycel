@@ -2,7 +2,7 @@
 // administrator's decision (`tenant:admin`): it decides what a third party learns about the
 // site's visitors, which no editor capability covers. The public site gets one narrow read that
 // returns the identifier and nothing else, so a later field on the setting cannot leak through it.
-// Rejected: a `site.analytics.*` pair (the module owns its catalogue, port and subscriber, like
+// Rejected: a `site.analytics.*` pair (the module owns its setting and its pageview decision, like
 // `assist.settings`), and folding the identifier into `site.general` (written with
 // `content:write`, so an editor could switch a tracker on).
 
@@ -60,7 +60,7 @@ export const updateAnalyticsSettings = defineUseCase({
   name: 'analytics.settings.update',
   kind: 'command',
   description:
-    'Set or clear the Plausible site this site counts pageviews and accepted signups to, at a known version. The name must be a hostname of this site, its platform address or a verified custom domain, with or without `www.`; null stops all measurement from the next request on and does not erase what Plausible already holds.',
+    'Set or clear the Plausible site this site counts pageviews of its published public pages to, at a known version. The name must be a hostname of this site, its platform address or a verified custom domain, with or without `www.`; null stops all measurement from the next request on and does not erase what Plausible already holds.',
   requires: 'tenant:admin',
   input: z.object({ baseVersion: version, settings: AnalyticsSettings }).strict(),
   output: z.object({ version, value: AnalyticsSettings }),
@@ -85,7 +85,7 @@ export const updateAnalyticsSettings = defineUseCase({
 
 /**
  * The public site's read: the identifier when this site counts, null otherwise (`measuredSite`). The script gate
- * (PR 2) and nothing else needs it; it is readable with `content:read` because the identifier is
+ * and nothing else needs it; it is readable with `content:read` because the identifier is
  * in every counted page anyway.
  */
 export const getAnalyticsTracker = defineUseCase({
