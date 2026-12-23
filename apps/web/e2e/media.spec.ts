@@ -43,6 +43,7 @@ import { exerciseMediaProfile } from './lib/published/media-profile';
 import { exerciseWatchPage } from './lib/integrations/watch-page';
 import { exerciseImageCreator } from './lib/integrations/image-creator';
 import { exerciseBrowserScale } from './lib/media/browser-scale';
+import { exerciseKeyboardLightbox, exerciseLoadingLightbox } from './lib/media/lightbox';
 
 const SITE = 'http://probe.localhost:4173';
 
@@ -1995,76 +1996,20 @@ test.describe('an image that opens larger on the site', () => {
   for (const mode of ['animated', 'unsupported'] as const) {
     test(`a gallery opens and closes from the keyboard (${mode})`, async ({ page }) => {
       onlyA11y('the dialog is the script');
-      await page.emulateMedia({ reducedMotion: 'no-preference' });
       const errors = watchErrors(page);
-      const captures: string[][] = [];
-      if (mode === 'unsupported') {
-        await page.addInitScript(() => {
-          Object.defineProperty(document, 'startViewTransition', { value: undefined });
-        });
-      } else {
-        await page.exposeFunction('recordLightboxCapture', (names: string[]) =>
-          captures.push(names)
-        );
-        await page.addInitScript(() => {
-          const start = document.startViewTransition.bind(document);
-          document.startViewTransition = (update) => {
-            const transition = start(update);
-            void transition.ready.then(() => {
-              const group = document.getAnimations().find((animation) => {
-                return (
-                  (animation.effect as KeyframeEffect).pseudoElement ===
-                  '::view-transition-group(lightbox-image)'
-                );
-              });
-              const root = document.documentElement;
-              const effect = group?.effect;
-              const widths =
-                effect instanceof KeyframeEffect
-                  ? effect.getKeyframes().map((frame) => String(frame['width']))
-                  : [];
-              return Reflect.get(
-                window,
-                'recordLightboxCapture'
-              )([
-                ...widths,
-                getComputedStyle(root, '::view-transition-old(lightbox-image)').display,
-                getComputedStyle(root, '::view-transition-new(lightbox-image)').display,
-              ]);
-            });
-            return transition;
-          };
-        });
-      }
-      await page.goto(GALLERY);
-      const link = page.locator('section.gallery a.enlarge').first();
-      const dialog = page.getByRole('dialog', { name: 'Beeld groter bekijken' });
-      const named = page.locator('.lightbox-shared-image');
-      const capturedWidth = expect.stringMatching(/^\d+(\.\d+)?px$/);
-      await link.focus();
-      await page.keyboard.press('Enter');
-      await expect(dialog).toBeVisible();
-      await expect(dialog.getByRole('button', { name: 'Sluiten' })).toBeFocused();
-      if (mode === 'animated') {
-        await expect
-          .poll(() => captures[0])
-          .toEqual([capturedWidth, capturedWidth, 'none', 'block']);
-        expect(parseFloat(captures[0]![0]!)).toBeLessThan(parseFloat(captures[0]![1]!));
-      }
-      await expect(named).toHaveCount(0);
-      await page.keyboard.press('Escape');
-      await expect(dialog).toBeHidden();
-      await expect(link).toBeFocused();
-      if (mode === 'animated') {
-        await expect
-          .poll(() => captures[1])
-          .toEqual([capturedWidth, capturedWidth, 'block', 'none']);
-        expect(parseFloat(captures[1]![0]!)).toBeGreaterThan(parseFloat(captures[1]![1]!));
-      }
-      await expect(named).toHaveCount(0);
+      await exerciseKeyboardLightbox(page, GALLERY, mode);
       expect(errors).toEqual([]);
     });
   }
+
+  test('an image still loading opens and closes at once, without shrinking to nothing', async ({
+    page,
+  }) => {
+    onlyA11y('the dialog is the script');
+    const errors = watchErrors(page);
+    await exerciseLoadingLightbox(page, GALLERY);
+    expect(errors).toEqual([]);
+  });
 
   test('a gallery walks its images with the arrows and the buttons', async ({ page }) => {
     onlyA11y('the dialog is the script');
