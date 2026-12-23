@@ -108,7 +108,7 @@ describe('an item as mail', () => {
           src: expect.stringMatching(new RegExp(`^${EMAIL_SITE.url}/_mail/[0-9a-f-]{36}\\.png$`)),
           alt: 'Vijf jaar talkshows in cijfers. Bron: voorbeeldtelling van talkshows, 2021-2025',
           width: 1200,
-          height: 1200,
+          height: 800,
           caption: null,
           credit: null,
         },

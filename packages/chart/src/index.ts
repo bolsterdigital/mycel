@@ -16,7 +16,7 @@
 import type { Tokens } from './datavis/huisstijlen.js';
 import { inKern, samenvatting, svg, type KernGrafiek } from './datavis/kern/grafiek.js';
 import { figuurHtml, tabelHtml } from './datavis/kern/html.js';
-import { FORMATEN, kader, type Formaat } from './datavis/kern/kader.js';
+import { kader } from './datavis/kern/kader.js';
 import type { Letter } from './datavis/kern/tekst.js';
 import { kleurCss, type KleurRol } from './datavis/kern/kleur.js';
 import {
@@ -170,48 +170,78 @@ export const altText = (spec: ChartSpec, language: ChartLanguage = 'nl'): string
     .concat(spec.source)
     .join(' ');
 
-/** The still image's shapes, by their English name; the sizes are the copy's. */
-const FRAMES = { og: 'og', square: 'vierkant' } as const satisfies Record<string, Formaat>;
-export type FrameFormat = keyof typeof FRAMES;
-
-/** The pixel size of a frame. */
-export const frameSize = (format: FrameFormat): { width: number; height: number } => {
-  const { breedte, hoogte } = FORMATEN[FRAMES[format]];
-  return { width: breedte, height: hoogte };
-};
-
 /**
- * A font as the frame reads it: outlines and widths per character, one glyph per character of the
- * string, in order. A glyph with id 0 is missing, and its whole line becomes `<text>`.
+ * A font as a still image reads it: outlines and widths per character, one glyph per character of
+ * the string, in order. A glyph with id 0 is missing, and its whole line becomes `<text>`.
  */
 export type FrameFont = Letter;
 
-export interface FrameOptions {
+export interface StillOptions {
   tokens: ChartTokens;
-  format: FrameFormat;
   language?: ChartLanguage;
   /** Titles and big numbers, running text, and names and values that stand out. */
   fonts: { heading: FrameFont; text: FrameFont; strong: FrameFont };
+}
+
+export interface FrameOptions extends StillOptions {
   /** A `data:` URL with its size, at the bottom right. */
   logo?: { href: string; width: number; height: number } | null;
   /** Stands where the logo would, when there is none. */
   wordmark?: string | null;
 }
 
+const lettersOf = (fonts: StillOptions['fonts']) => ({
+  kop: fonts.heading,
+  tekst: fonts.text,
+  vet: fonts.strong,
+});
+
 /**
- * The chart as a still image: an SVG of exactly `frameSize(format)` with the title above, the
+ * The chart as a still image for a link preview: an SVG of 1200 by 630 with the title above, the
  * drawing between, note and source below. Every line of text is a path from `fonts`, so a
  * rasteriser needs no font. Throws like `figureHtml` on a chart `checkChart` refuses.
  */
 export function frameSvg(spec: ChartSpec, o: FrameOptions): string {
   return kader(drawable(spec), {
     huisstijl: kernTokens(o.tokens),
-    formaat: FRAMES[o.format],
+    formaat: 'og',
     taal: o.language,
     doel: 'png',
-    letters: { kop: o.fonts.heading, tekst: o.fonts.text, vet: o.fonts.strong },
+    letters: lettersOf(o.fonts),
     logo: o.logo && { href: o.logo.href, breedte: o.logo.width, hoogte: o.logo.height },
     woordmerk: o.wordmark ?? undefined,
+  });
+}
+
+/**
+ * How wide the drawing for a mail is, in the units its letters are sized in: the smallest is 12. A
+ * mail shows it 552 px wide, or 342 on a phone, so with the margin it stays under 456 to keep those
+ * letters at 9 px there. A ranking and a waffle go under the width where the copy puts names beside
+ * the drawing, which cuts a long name off; above it a line keeps its labels between the ends.
+ */
+const MAIL_WIDTH: Record<ChartSpec['type'], number> = {
+  'key-figures': 440,
+  bars: 440,
+  balance: 440,
+  line: 440,
+  ranking: 400,
+  waffle: 400,
+};
+const MAIL_MARGIN = 4;
+
+/**
+ * The drawing alone as a still image for a mail, as high as the chart needs. The mail words the
+ * title, note and source itself. All text is paths, as in `frameSvg`; it scales up without loss.
+ * Rejected: a frame of a fixed shape, which shrinks a long chart until nobody can read it.
+ */
+export function mailSvg(spec: ChartSpec, o: StillOptions): string {
+  return svg(drawable(spec), {
+    huisstijl: kernTokens(o.tokens),
+    taal: o.language,
+    doel: 'png',
+    breedte: MAIL_WIDTH[spec.type],
+    marge: MAIL_MARGIN,
+    letters: lettersOf(o.fonts),
   });
 }
 
