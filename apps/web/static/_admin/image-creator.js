@@ -1,7 +1,7 @@
 // The admin's side of an image made in the image editor (MY-346). The editor is a window this page
 // opened on another origin; the two talk with `postMessage`, by the contract of
-// docs/reference/media.md § Images from the image editor. This page stores the image with the
-// operator's own session, through the same route as every upload.
+// docs/reference/media.md § Images from the separate image editor. This page stores the image with
+// the operator's own session, through the same route as every upload.
 //
 // A message counts only from the window opened here, on the configured origin, about this site's
 // project. Anything else is ignored without an answer: it did not come from our editor, and an

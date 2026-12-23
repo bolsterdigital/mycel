@@ -170,9 +170,8 @@
     {#if data.videoEnabled}
       <Button href="{base}/media/video" variant="secondary">{t('admin.video.title')}</Button>
     {/if}
-    {#if data.imageCreator}
-      <Button href="{base}/media/create" variant="secondary">{t('admin.imageCreator.title')}</Button
-      >
+    {#if data.makeImage}
+      <Button href="{base}/media/create" variant="secondary">{t('admin.imageEditor.title')}</Button>
     {/if}
     <Dialog
       id="media-upload"

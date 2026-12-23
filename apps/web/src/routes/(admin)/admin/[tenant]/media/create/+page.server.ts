@@ -1,22 +1,39 @@
-// The page that stores what the image editor makes (MY-346, docs/reference/media.md § Images from
-// the image editor). It holds settings only: the image arrives in the browser and goes through the
-// ordinary upload route with this operator's session and rights.
+// Make an image in the house style of this site and store it in Media
+// (docs/reference/media.md § Making an image). This page reads the style and the first photos of
+// the picker; the image itself is made in the browser and goes through the ordinary upload route,
+// so a revoked membership or a lost right stops it there.
 //
-// The editor lives on another origin and answers through `window.opener`. The admin's
-// `Cross-Origin-Opener-Policy: same-origin` cuts that link, so this one document asks for the
-// variant that keeps it for windows it opens itself. A page that opens this one still gets no
-// handle. Set here, after the access check, and not by path in hooks.server.ts: a refusal or a
-// redirect on this address keeps the strict value.
-import { langOf } from '../../../../../../i18n/index.js';
-import { imageCreatorFor } from '#lib/server/admin/media/image-creator.js';
-import { refuse } from '#lib/server/http/refuse.js';
+// `?fonts=theme` is the editor's go-ahead for the catalogue font instead of the site's own
+// (house-style.ts). An address and not a client state, so it works before hydration and a reload
+// keeps it.
 import { runtime } from '#lib/server/runtime.js';
+import { houseStyle, houseStyleSources } from '#lib/server/admin/media/house-style.js';
+import { imageCreatorFor, mayMakeImages } from '#lib/server/admin/media/image-creator.js';
+import { mediaChoices } from '#lib/server/content/content-blocks.js';
+import { refuse } from '#lib/server/http/refuse.js';
+import { langOf, ui } from '../../../../../../i18n/index.js';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ parent, locals, setHeaders }) => {
+export const load: PageServerLoad = async ({ parent, locals, url }) => {
   const { tenant } = await parent();
-  const creator = imageCreatorFor(runtime().config, locals.principal!);
-  if (!creator) refuse(404);
-  setHeaders({ 'cross-origin-opener-policy': 'same-origin-allow-popups' });
-  return { tenant, locale: langOf(locals), creator };
+  const principal = locals.principal!;
+  if (!mayMakeImages(principal)) refuse(403);
+  const rt = runtime();
+  const t = ui(langOf(locals));
+  const [style, choices] = await Promise.all([
+    houseStyle(
+      tenant.slug,
+      { light: t('admin.imageEditor.light'), dark: t('admin.imageEditor.dark') },
+      houseStyleSources(rt, principal)
+    ),
+    mediaChoices(principal, []),
+  ]);
+  return {
+    tenant,
+    locale: langOf(locals),
+    style,
+    choices,
+    replacedFonts: url.searchParams.get('fonts') === 'theme',
+    window: !!imageCreatorFor(rt.config, principal),
+  };
 };

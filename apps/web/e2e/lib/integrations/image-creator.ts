@@ -16,7 +16,7 @@ import { layoutGate, NARROW, setTextSize } from '../layout';
 import { login } from '../login';
 import { isA11y } from '../project';
 
-const PAGE = '/admin/probe/media/create';
+const PAGE = '/admin/probe/media/create/window';
 const EDITOR = 'https://image-creator.test';
 const SCHEMA = 'dreamkit.image-export/draft-1';
 
@@ -61,7 +61,10 @@ const stored = async (filename: string) => {
 export async function exerciseImageCreator(page: Page) {
   await login(page, '/admin/probe/media');
   await page.getByRole('link', { name: 'Beeld maken' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Beeld maken' })).toBeVisible();
+  await page.getByRole('link', { name: 'Liever de losse beeldmaker?' }).click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Beeldmaker in een eigen venster' })
+  ).toBeVisible();
   const open = page.getByRole('button', { name: 'Beeldmaker openen' });
   const fallback = page.getByText('Hiervoor is JavaScript nodig.');
   if (!isA11y()) {
@@ -77,7 +80,16 @@ export async function exerciseImageCreator(page: Page) {
   const opener = async (path: string) =>
     (await page.request.get(path)).headers()['cross-origin-opener-policy'];
   expect(await opener(PAGE)).toBe('same-origin-allow-popups');
-  for (const path of ['', '/media', '/media/video', '/media/trash', '/content', '/site', '/leden'])
+  for (const path of [
+    '',
+    '/media',
+    '/media/create',
+    '/media/video',
+    '/media/trash',
+    '/content',
+    '/site',
+    '/leden',
+  ])
     expect(await opener(`/admin/probe${path}`), path).toBe('same-origin');
 
   const context = page.context();

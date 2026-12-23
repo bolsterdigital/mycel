@@ -46,7 +46,7 @@
         "apps/web/src/routes/(admin)/admin/[tenant]/media/video/**",
         "apps/web/src/routes/(admin)/admin/video-tus.js/**",
         "apps/web/src/routes/(admin)/admin/[tenant]/media/create/**",
-        "apps/web/src/lib/server/admin/media/image-creator*",
+        "apps/web/src/lib/server/admin/media/**",
         "apps/web/static/_admin/image-creator.js",
         "packages/api/src/auth*",
         "packages/api/src/bearer*",
