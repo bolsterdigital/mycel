@@ -7,7 +7,7 @@
 import { isUuid, useCases } from '@mycel/core';
 import { json } from '@sveltejs/kit';
 import { requireTenantPrincipal } from '#lib/server/admin/admin.js';
-import { mayMakeImages } from '#lib/server/admin/media/image-creator.js';
+import { mayMakeImages } from '#lib/server/admin/media/make-images.js';
 import { imageSource, originOf } from '#lib/server/admin/media/image-source.js';
 import { refusalOf, refuse } from '#lib/server/http/refuse.js';
 import { runtime } from '#lib/server/runtime.js';

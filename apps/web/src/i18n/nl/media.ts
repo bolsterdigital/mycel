@@ -105,7 +105,6 @@ export const media: Partial<Record<UiKey, string>> = {
   'admin.imageEditor.ownFont.why':
     'De licentie van de eigen letter is alleen vastgelegd voor de site, niet voor beelden die je deelt.',
   'admin.imageEditor.ownFont.continue': 'Verder met de vervangende letter',
-  'admin.imageEditor.window': 'Liever de losse beeldmaker? Open die in een eigen venster',
   'admin.imageEditor.fontsFailed': 'De letters van deze huisstijl laden niet. Vernieuw de pagina.',
   'admin.imageEditor.logoFailed': 'Het logo laadt niet. Vernieuw de pagina.',
   'admin.imageEditor.photo': 'Foto uit Media',
@@ -148,31 +147,6 @@ export const media: Partial<Record<UiKey, string>> = {
   'admin.imageEditor.tooLarge': 'Het beeld is te groot om op te slaan.',
   'admin.imageEditor.rejected': 'Het beeld is niet opgeslagen.',
   'admin.imageEditor.unknown':
-    'Het is niet zeker dat het beeld is opgeslagen. Kijk eerst in Media voordat je het opnieuw probeert.',
-  'admin.imageCreator.title': 'Beeldmaker in een eigen venster',
-  'admin.imageCreator.lead':
-    'Maak een beeld in de huisstijl van deze site. De beeldmaker opent in een eigen venster, en wat je daar exporteert komt in Media te staan.',
-  'admin.imageCreator.open': 'Beeldmaker openen',
-  'admin.imageCreator.keepOpen': 'Laat deze pagina open zolang je werkt: zij slaat het beeld op.',
-  'admin.imageCreator.script':
-    'Hiervoor is JavaScript nodig. Je kunt een beeld uit de beeldmaker downloaden en het in Media uploaden.',
-  'admin.imageCreator.toMedia': 'Naar Media',
-  'admin.imageCreator.blocked':
-    'Je browser hield het venster tegen. Sta pop-ups toe voor deze site en probeer het opnieuw.',
-  'admin.imageCreator.saving': 'Het beeld wordt opgeslagen…',
-  'admin.imageCreator.stored': 'Het beeld staat in Media.',
-  'admin.imageCreator.results': 'Opgeslagen beelden',
-  'admin.imageCreator.view': 'Bekijk “{title}” in Media',
-  'admin.imageCreator.alt': 'Alt-tekst',
-  'admin.imageCreator.alt.hint':
-    'Plak de alt-tekst bij het beeld zodra je het in een pagina of artikel zet.',
-  'admin.imageCreator.signedOut':
-    'Je bent uitgelogd. Log opnieuw in via een nieuw tabblad, laat deze pagina open en exporteer nog een keer.',
-  'admin.imageCreator.login': 'Inloggen (opent een nieuw tabblad)',
-  'admin.imageCreator.forbidden': 'Je mag op deze site geen beelden opslaan.',
-  'admin.imageCreator.tooLarge': 'Het beeld is te groot om op te slaan.',
-  'admin.imageCreator.rejected': 'Het beeld is niet opgeslagen.',
-  'admin.imageCreator.unknown':
     'Het is niet zeker dat het beeld is opgeslagen. Kijk eerst in Media voordat je het opnieuw probeert.',
   'admin.media.title': 'Media',
   'admin.media.back': 'Terug naar {name}',

@@ -75,7 +75,4 @@
       {/if}
     {/if}
   {/if}
-  {#if data.window}
-    <p><a href="{base}/media/create/window">{t('admin.imageEditor.window')}</a></p>
-  {/if}
 </main>
