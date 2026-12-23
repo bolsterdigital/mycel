@@ -99,12 +99,8 @@ export const media: Partial<Record<UiKey, string>> = {
     'Deze site heeft nog geen eigen huisstijl. Je beeld krijgt de standaardkleuren en -letters.',
   'admin.imageEditor.light': 'Licht',
   'admin.imageEditor.dark': 'Donker',
-  'admin.imageEditor.ownFont.title': 'De eigen letter kan niet in een beeld',
-  'admin.imageEditor.ownFont.heading': 'Koppen: {instead} in plaats van {family}.',
-  'admin.imageEditor.ownFont.body': 'Tekst: {instead} in plaats van {family}.',
-  'admin.imageEditor.ownFont.why':
-    'De licentie van de eigen letter is alleen vastgelegd voor de site, niet voor beelden die je deelt.',
-  'admin.imageEditor.ownFont.continue': 'Verder met de vervangende letter',
+  'admin.imageEditor.ownFont':
+    'Dit beeld gebruikt de eigen letter van jullie site. Jullie regelen zelf dat de licentie van die letter dit gebruik dekt.',
   'admin.imageEditor.fontsFailed': 'De letters van deze huisstijl laden niet. Vernieuw de pagina.',
   'admin.imageEditor.logoFailed': 'Het logo laadt niet. Vernieuw de pagina.',
   'admin.imageEditor.photo': 'Foto uit Media',

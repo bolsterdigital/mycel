@@ -7,15 +7,16 @@
 // with the new logo. The marks (theme version, logo version, the fonts' hashes) are read again
 // after the assets and a difference starts over, a few times at most.
 //
-// A site's own uploaded font never goes into an image: its licence row confirms self-hosting on
-// named domains and nothing about pictures that leave the site. The profile names the theme's
-// catalogue font instead, as the share card does (core `site-fonts.ts`), and `ownFonts` says so,
-// so that the page asks the editor first. Rejected: replacing the font without a word, and
-// refusing every site with its own font, which can make a share card today.
+// A role with an uploaded font is drawn in that font, as on the site: an image made here is a web
+// image of that site (ADR 013 rule 1, amendment of 2026-12-23). The organisation sees to its own
+// licences; `ownFont` lets the page say so. Rejected: a confirmation per image or a licence field
+// for images, which would ask for proof that uploading the web font does not ask for either.
 import { createHash } from 'node:crypto';
 import type { Runtime } from '@mycel/api/compose';
 import {
   FONTS,
+  preloadFace,
+  siteFontFile,
   useCases,
   type FontKey,
   type Principal,
@@ -48,12 +49,12 @@ export interface HouseStyle {
   chosen: boolean;
   /** Light and dark, in that order. */
   profiles: [DraftBrandProfile, ...DraftBrandProfile[]];
-  /** The file and CSS weight of each `key:weight` the profiles name. */
+  /** The file and CSS weight of each font the profiles name: `key:weight`, or an asset's id. */
   fonts: Record<string, { url: string; weight: string }>;
   /** Null without a logo. */
   logo: string | null;
-  /** The site's own fonts that may not go into an image, and the family that stands in. */
-  ownFonts: { role: SiteFontRole; family: string; instead: string }[];
+  /** Whether a role is drawn in a font the site uploaded. */
+  ownFont: boolean;
 }
 
 const sha256 = (bytes: Uint8Array | string) => createHash('sha256').update(bytes).digest('hex');
@@ -108,9 +109,23 @@ function styleOf(
       face: { kind: 'catalog' as const, key: font },
     };
   };
+  /** The uploaded cut nearest to the theme's weight, or the catalogue font without a roman one. */
+  const role = (name: SiteFontRole, font: FontKey, weight: number) => {
+    const own = uploaded.find((f) => f.role === name);
+    const cut = own && preloadFace(own.faces, weight);
+    if (!cut) return face(font, weight);
+    const file = siteFontFile(name, cut);
+    const id = file.replace(/\.woff2$/, '');
+    fonts[id] = { url: `/admin/${slug}/preview/_font/${file}`, weight: String(cut.weight) };
+    return {
+      family: own.family,
+      weight,
+      face: { kind: 'asset' as const, asset: { id, sha256: cut.sha256 } },
+    };
+  };
   const typography = {
-    heading: face(value.headingFont, value.headingWeight),
-    body: face(value.bodyFont, BODY_WEIGHT),
+    heading: role('heading', value.headingFont, value.headingWeight),
+    body: role('body', value.bodyFont, BODY_WEIGHT),
   };
   const pair = ({ background, foreground }: { background: string; foreground: string }) => ({
     background,
@@ -135,11 +150,7 @@ function styleOf(
     profiles: [profile('light'), profile('dark')],
     fonts,
     logo: logo.bytes ? `/admin/${slug}/preview/_brand/logo/${logo.version}.webp` : null,
-    ownFonts: uploaded.map(({ role, family }) => ({
-      role,
-      family,
-      instead: FONTS[role === 'heading' ? value.headingFont : value.bodyFont].family,
-    })),
+    ownFont: Object.values(typography).some((font) => font.face.kind === 'asset'),
   };
 }
 

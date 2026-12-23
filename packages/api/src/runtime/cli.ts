@@ -589,6 +589,9 @@ async function main(argv: string[]): Promise<number> {
         console.log(
           `${t.slug}\t${font.role} ${font.family}: ${font.faces.map((f) => `${f.weight} ${f.style}`).join(', ')}`
         );
+        console.log(
+          "note: the organisation sees to a licence that covers its site and the site's images"
+        );
         break;
       }
       case 'fonts.remove': {

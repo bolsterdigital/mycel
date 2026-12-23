@@ -132,6 +132,8 @@ Caddy serves `/fonts/*` for a year as immutable (`docker/caddy/Caddyfile`), beca
 
 A commercial font cannot be in this catalogue (the repository is public), so a site may also have its own heading and body font: a family per role, uploaded as WOFF2 faces with the licence the uploader confirmed (ADR 013 rule 1, amendment of 2026-11-26; `packages/core/src/theme/site-fonts.ts`, migration 0092). An uploaded family replaces the theme's catalogue font for that role on the site; the catalogue choice stays the face of mail and the share card, which cannot carry a licensed web font.
 
+An image an editor makes in Media does carry the uploaded font ([media.md § Making an image](media.md#making-an-image)): it is a web image of that site. The organisation is responsible for a licence that covers its site and those images; `fonts add` and the page that makes the image say so, and Mycel does not enforce it.
+
 Uploading is a platform operation, not a use case: for now only the platform uploads, and a capability cannot say that because `tenant:admin` holds every capability. Reading is the query `site.font.list` (`content:read`), which the admin, the renderer and an agent share.
 
 ```sh
