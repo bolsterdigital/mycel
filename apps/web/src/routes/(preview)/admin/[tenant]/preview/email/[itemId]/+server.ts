@@ -19,7 +19,9 @@ export const GET: RequestHandler = async ({ params, locals, url }) => {
   const edition = url.searchParams.get('edition');
   if (!isUuid(params.itemId) || !tenant.locales.includes(locale)) return refused(404);
   if (edition !== null && !isUuid(edition)) return refused(404);
-  const { html } = await loaded(renderItemEmail(principal, tenant, params.itemId, locale, edition));
+  const { html } = await loaded(
+    renderItemEmail(principal, tenant, params.itemId, locale, edition, true)
+  );
   return new Response(framed(html), {
     headers: {
       ...PREVIEW_HEADERS,

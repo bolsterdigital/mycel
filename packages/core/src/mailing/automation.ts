@@ -46,6 +46,7 @@ import type { ConfirmationMailDeps } from './confirmation.js';
 import { signupLocale, type EditionMailDeps } from './edition-delivery.js';
 import { testSubject } from './edition.js';
 import { emailDocument, UNSUBSCRIBE_PLACEHOLDER, withUnsubscribeUrl } from './email.js';
+import { storedCharts } from './images.js';
 import type { MailAutomation, MailMessage } from './ports.js';
 import { sendOnce, type MailSource } from './send-attempts.js';
 import { UNSUBSCRIBE_PATH, unsubscribeLink } from './unsubscribe.js';
@@ -410,6 +411,12 @@ async function renderStep(
     locale,
     site,
     unsubscribe: UNSUBSCRIBE_PLACEHOLDER,
+    charts: storedCharts(ctx, {
+      itemId: item.id,
+      revisionId: revision.id,
+      locale,
+      siteUrl: site.url,
+    }),
   });
   return {
     primaryHostname,

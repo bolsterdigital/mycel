@@ -99,11 +99,19 @@ describe('an item as mail', () => {
     expect(urls).toContain(`${EMAIL_SITE.url}/en/articles/rapport`);
   });
 
-  it('gives a chart its title, its table as the site words it and a link to its drawing', () => {
+  it('gives a chart its image, its table as the site words it and a link to the block', () => {
     expect(of('chart').email.blocks).toEqual([
       {
         type: 'chart',
         title: 'Vijf jaar talkshows in cijfers',
+        image: {
+          src: expect.stringMatching(new RegExp(`^${EMAIL_SITE.url}/_mail/[0-9a-f-]{36}\\.png$`)),
+          alt: 'Vijf jaar talkshows in cijfers. Bron: voorbeeldtelling van talkshows, 2021-2025',
+          width: 1200,
+          height: 1200,
+          caption: null,
+          credit: null,
+        },
         table: {
           columns: ['Wat', 'Aantal'],
           rows: [
@@ -156,6 +164,8 @@ describe('an item as mail', () => {
         })
       );
     expect((await mail({}, 'nl')).blocks[0]).toMatchObject({
+      // Nobody said where an image may come from.
+      image: null,
       table: {
         columns: ['Kant', 'Spreektijd in uren', 'Zetels'],
         rows: [
@@ -215,5 +225,33 @@ describe('mailing.email.get', () => {
     );
     expect(out).toEqual({ subject: 'Draft', html: '<p>html</p>', text: 'text' });
     expect(seen[0]).toMatchObject({ title: 'Draft', webUrl: `${EMAIL_SITE.url}/en/concept` });
+  });
+
+  it('draws a chart into the HTML only when asked, and stores nothing', async () => {
+    const uow = new MemoryUnitOfWork();
+    const invoker = new Invoker(buildRegistry(), uow);
+    const { props } = chartExamples.find((e) => e.name === 'chart-line')!;
+    const { item } = await invoker.run(useCases.createItem, systemPrincipal(TENANT, 'test'), {
+      slug: 'cijfers',
+      document: pageDocument({ blocks: [{ type: 'chart', version: 1, props }] }),
+    });
+    const image = async (drawCharts?: boolean) => {
+      const { html } = await invoker.run(
+        useCases.getEmail,
+        principal({ capabilities: ['content:read'] }),
+        { itemId: item.id, locale: 'nl', site: EMAIL_SITE, drawCharts }
+      );
+      return (JSON.parse(html) as EmailDocument).blocks.flatMap((b) =>
+        b.type === 'chart' ? [b.image] : []
+      );
+    };
+    expect(await image()).toEqual([null]);
+    expect(await image(true)).toEqual([
+      expect.objectContaining({
+        src: expect.stringMatching(/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/),
+        alt: expect.stringContaining(props.title.nl!),
+      }),
+    ]);
+    expect(uow.store.for(TENANT).mailImages.size).toBe(0);
   });
 });

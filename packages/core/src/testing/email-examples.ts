@@ -9,6 +9,7 @@ import { BLOCK_DEFINITIONS, BLOCK_TYPES, EXAMPLE_IDS, type BlockType } from '../
 import { ContentDocument } from '../content/model.js';
 import { Invoker } from '../invoke.js';
 import { emailDocument, type EmailDocument, type EmailSite } from '../mailing/email.js';
+import { mailImagePath, type EmailCharts } from '../mailing/images.js';
 import { EXAMPLE_PNG } from '../media/service.js';
 import { systemPrincipal } from '../principal.js';
 import { buildRegistry, useCases } from '../use-cases.js';
@@ -106,7 +107,15 @@ export async function emailExamples(): Promise<{
     ) as unknown;
   const item = { id: exampleItemId, type: 'article' as const, slug: 'buurtbatterij' };
   const mail = (doc: ContentDocument, locale: 'nl' | 'en') =>
-    uow.run(admin, (ctx) => emailDocument(ctx, { item, doc, locale, site: EMAIL_SITE }));
+    uow.run(admin, (ctx) => {
+      // The examples have no stored revision, so the address is made up; the drawing is real.
+      const charts: EmailCharts = async (_blockId, drawing) => {
+        const { alt, width, height } = await ctx.images.chartImage({ ...drawing, logo: null });
+        const src = `${EMAIL_SITE.url}${mailImagePath(EXAMPLE_CHART_IMAGE)}`;
+        return { src, alt, width, height, caption: null, credit: null };
+      };
+      return emailDocument(ctx, { item, doc, locale, site: EMAIL_SITE, charts });
+    });
 
   const examples: EmailExample[] = [];
   for (const type of BLOCK_TYPES) {
@@ -164,6 +173,7 @@ export async function emailExamples(): Promise<{
 }
 
 const exampleItemId = '00000000-0000-4000-8000-0000000e0a11';
+const EXAMPLE_CHART_IMAGE = '00000000-0000-4000-8000-0000000c4a27';
 
 function articleBase(nl: string, en: string) {
   return {

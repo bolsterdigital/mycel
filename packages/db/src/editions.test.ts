@@ -16,8 +16,10 @@ import {
   FakeDns,
   FakeInputHasher,
   FakeSigner,
+  MemoryBlobStore,
   MemoryLogger,
   adminOf,
+  memoryImageProcessor,
   memoryPlatform,
   runSuffix,
 } from '@mycel/core/testing';
@@ -43,6 +45,7 @@ describe.skipIf(skip)('newsletter editions in Postgres (ADR 042)', () => {
         dns: new FakeDns(),
         platform: memoryPlatform,
         emailRenderer: memoryEmailRenderer,
+        media: { blobs: new MemoryBlobStore(), images: memoryImageProcessor },
       });
       const invoker = new Invoker(buildRegistry(), uow);
       expect(await observeNewsletterArchive(invoker, uow, adminOf(tenant.id))).toEqual(

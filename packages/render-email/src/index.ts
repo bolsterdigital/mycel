@@ -252,6 +252,7 @@ function renderHtml(email: EmailDocument): string {
       case 'chart':
         return [
           heading('h2', esc(b.title), 20, '0 0 12px'),
+          b.image ? `<div style="margin:0 0 16px;">${image(b.image)}</div>` : '',
           table(b.table),
           b.note
             ? `<p style="margin:10px 0 0;font-size:14px;line-height:1.4;">${esc(b.note)}</p>`
