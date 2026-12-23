@@ -1,14 +1,16 @@
 // The media ports in memory: a shared blob bucket, a codec-free image processor and the
 // tenant's media rows with their usages.
 
+import { checkChart } from '@mycel/chart/check';
 import { compareMedia, mediaMissingAlt, type MediaFilter } from '../../media/listing.js';
 import type { MediaRecord } from '../../media/model.js';
-import type {
-  BlobStore,
-  ImageProbe,
-  ImageProcessor,
-  MediaRepository,
-  OpenedImage,
+import {
+  CHART_IMAGE_SIZES,
+  type BlobStore,
+  type ImageProbe,
+  type ImageProcessor,
+  type MediaRepository,
+  type OpenedImage,
 } from '../../media/ports.js';
 import type { BrandProcessor } from '../../theme/ports.js';
 import type { Clock } from '../../ports.js';
@@ -128,6 +130,23 @@ export const memoryImageProcessor: ImageProcessor = {
       ...new TextEncoder().encode('PNG'),
       ...new TextEncoder().encode(JSON.stringify(drawn)),
     ]);
+  },
+  /**
+   * The same, for a chart. It refuses what the real adapter refuses; `alt` is the title and the
+   * source, without the sentence about the chart, which only the drawing core can word.
+   */
+  async chartImage({ logo, ...rest }) {
+    const [issue] = checkChart(rest.spec);
+    if (issue) throw new Error(issue.sentence);
+    return {
+      bytes: new Uint8Array([
+        0x89,
+        ...new TextEncoder().encode('PNG'),
+        ...new TextEncoder().encode(JSON.stringify({ ...rest, logo: logo?.length ?? null })),
+      ]),
+      ...CHART_IMAGE_SIZES[rest.format],
+      alt: `${rest.spec.title}. ${rest.spec.source}`,
+    };
   },
 };
 

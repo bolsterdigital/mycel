@@ -15,6 +15,7 @@
 
 import {
   campaignColours,
+  captionForeground,
   chartColours,
   contrastRatio,
   focusHalo,
@@ -29,6 +30,7 @@ import {
   type ResolvedTheme,
   type SiteFontFace,
   type SiteFontRole,
+  mixColours,
 } from '@mycel/core';
 import {
   faceRule,
@@ -152,54 +154,31 @@ const num = (n: number): string => {
   return String(Math.round(n * 10_000) / 10_000);
 };
 
-/** The colour a fraction of the way from `a` to `b` in sRGB, rounded. */
-const mix = (a: string, b: string, fraction: number) =>
-  '#' +
-  [1, 3, 5]
-    .map((i) =>
-      Math.round(
-        parseInt(a.slice(i, i + 2), 16) * (1 - fraction) +
-          parseInt(b.slice(i, i + 2), 16) * fraction
-      )
-        .toString(16)
-        .padStart(2, '0')
-    )
-    .join('');
-
 // Keep a role's character, rather than fading through an unreadable foreground/background
 // inversion. Try a mild softening first, then strengthen the pair when it has no spare contrast.
 // Check the sRGB path including rounding; browser fixtures also measure actual interpolated colours.
 function interactionPair(pair: Palette['primary']): Palette['primary'] {
   const { foreground: fg, background: bg } = pair;
   const lightText = luminance(fg) > luminance(bg);
-  const strongFg = mix(fg, lightText ? '#ffffff' : '#000000', 0.12);
-  const strongBg = mix(bg, lightText ? '#000000' : '#ffffff', 0.12);
+  const strongFg = mixColours(fg, lightText ? '#ffffff' : '#000000', 0.12);
+  const strongBg = mixColours(bg, lightText ? '#000000' : '#ffffff', 0.12);
   const candidates = [
-    { foreground: mix(fg, bg, 0.04), background: mix(bg, fg, 0.08) },
-    { foreground: mix(fg, bg, 0.02), background: strongBg },
-    { foreground: strongFg, background: mix(bg, fg, 0.02) },
+    { foreground: mixColours(fg, bg, 0.04), background: mixColours(bg, fg, 0.08) },
+    { foreground: mixColours(fg, bg, 0.02), background: strongBg },
+    { foreground: strongFg, background: mixColours(bg, fg, 0.02) },
     { foreground: strongFg, background: strongBg },
   ];
   return (
     candidates.find((target) =>
       Array.from({ length: 101 }, (_, i) => i / 100).every(
-        (t) => contrastRatio(mix(fg, target.foreground, t), mix(bg, target.background, t)) >= 4.5
+        (t) =>
+          contrastRatio(
+            mixColours(fg, target.foreground, t),
+            mixColours(bg, target.background, t)
+          ) >= 4.5
       )
     ) ?? pair
   );
-}
-
-/**
- * Captions are quieter than the surrounding text (P185-79): move the foreground towards the
- * actual background by up to a quarter of the way. A pair with no contrast to spare keeps its
- * original foreground. Here and not with `color-mix` in the stylesheet, which
- * cannot know the result's contrast.
- */
-function captionForeground(foreground: string, background: string): string {
-  const step = Array.from({ length: 26 }, (_, i) => (25 - i) / 100).find(
-    (t) => contrastRatio(mix(foreground, background, t), background) >= 4.6
-  );
-  return step ? mix(foreground, background, step) : foreground;
 }
 
 /**

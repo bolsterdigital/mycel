@@ -14,14 +14,19 @@ import {
 } from './check.js';
 import { svg } from './datavis/kern/grafiek.js';
 import { celTekst } from './datavis/kern/html.js';
+import { altTekst } from './datavis/kern/kader.js';
 import {
+  altText,
   chartSvg,
   colourCss,
   figureHtml,
+  frameSize,
+  frameSvg,
   safeId,
   summary,
   tableHtml,
   type ChartTokens,
+  type FrameFont,
 } from './index.js';
 
 const SRC = dirname(fileURLToPath(import.meta.url));
@@ -318,6 +323,44 @@ describe('line annotation in a standalone SVG', () => {
     expect(cx - outerRadius).toBeGreaterThanOrEqual(left);
     expect(cy + outerRadius).toBeLessThanOrEqual(top + viewHeight);
     expect(cy - outerRadius).toBeGreaterThanOrEqual(top);
+  });
+});
+
+describe('the still frame', () => {
+  /** Every character a square of one em: enough to see that text becomes paths. */
+  const font: FrameFont = {
+    unitsPerEm: 1000,
+    glyphsForString: (text) =>
+      [...text].map(() => ({
+        id: 1,
+        advanceWidth: 500,
+        path: { transform: () => ({ toSVG: () => 'M0 0H9V9Z' }) },
+      })),
+  };
+  const fonts = { heading: font, text: font, strong: font };
+
+  it.each(['og', 'square'] as const)(
+    'draws every type at its size, all text as paths (%s)',
+    (f) => {
+      const { width, height } = frameSize(f);
+      for (const spec of Object.values(EXAMPLES)) {
+        const svg = frameSvg(spec, { tokens, format: f, fonts, wordmark: 'Demo' });
+        expect(svg, spec.type).toContain(`viewBox="0 0 ${width} ${height}"`);
+        expect(svg, spec.type).not.toContain('<text');
+        expect(svg, spec.type).toContain(`fill="${tokens.surface}"`);
+      }
+    }
+  );
+
+  it('words the alternative text as the copy does, without a full stop after a question', () => {
+    for (const language of ['nl', 'en'] as const) {
+      const kern = toKern(EXAMPLES.line);
+      assert(kern.type === 'lijn');
+      expect(altText(EXAMPLES.line, language)).toBe(altTekst(kern, language));
+      expect(altText(bars, language)).toBe(
+        `${bars.title} ${summary(bars, language)}. ${bars.source}`
+      );
+    }
   });
 });
 

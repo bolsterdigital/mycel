@@ -11,6 +11,8 @@ import type { Signer } from '../ports.js';
 import type { MediaFilter, MediaOrder } from './listing.js';
 import type { ImageFormat, MediaFocal, MediaPatch, MediaRecord, NewMedia } from './model.js';
 import type { FontKey } from '../theme/fonts.js';
+import type { ChartImageColours } from '../theme/chart-image.js';
+import type { ChartLanguage, ChartSpec } from '@mycel/chart/check';
 
 /**
  * Bytes under keys. Keys are paths (`tenants/<id>/media/<id>/w960.avif`); `put` is idempotent on
@@ -92,6 +94,44 @@ export interface ShareCardDrawing {
 }
 
 /**
+ * The two shapes a chart is drawn in as an image: `og` for a link preview, the size of
+ * every share card, and `square` for a mail, where a wide image shrinks to unreadable on a phone.
+ */
+export const CHART_IMAGE_SIZES = {
+  og: { width: SHARE_CARD_WIDTH, height: SHARE_CARD_HEIGHT },
+  square: { width: 1200, height: 1200 },
+} as const;
+export type ChartImageFormat = keyof typeof CHART_IMAGE_SIZES;
+
+/**
+ * What a chart image shows, as values the core already checked: one chart in one locale
+ * (`chartSpec`, for which `checkChart` found nothing), the site's fonts and light colours
+ * (`chartImageColours`), and the logo's bytes. No URL: the adapter reads nothing itself.
+ */
+export interface ChartImageDrawing {
+  spec: ChartSpec;
+  /** Numbers, months and the fixed phrases (`chartLanguage` of the locale). */
+  language: ChartLanguage;
+  format: ChartImageFormat;
+  /** Both drawn at their regular weight, like the share card's title. */
+  headingFont: FontKey;
+  bodyFont: FontKey;
+  colours: ChartImageColours;
+  /** The logo at the bottom right; without one the site's name stands there, or nothing. */
+  logo: Uint8Array | null;
+  siteName: string | null;
+}
+
+export interface ChartImage {
+  /** A PNG of `CHART_IMAGE_SIZES[format]`. */
+  bytes: Uint8Array;
+  width: number;
+  height: number;
+  /** The title, the chart in one sentence and the source, in the drawing's language. */
+  alt: string;
+}
+
+/**
  * Image processing. `probe` reads the header only (magic bytes and dimensions), so a decompression
  * bomb is caught before anything is decoded; `open` decodes once, applies the EXIF orientation and
  * scales down to `maxEdge`, and its renders write no metadata at all. A GIF keeps all its frames.
@@ -101,6 +141,8 @@ export interface ImageProcessor {
   open(bytes: Uint8Array, options: OpenOptions): Promise<OpenedImage>;
   /** A PNG of `SHARE_CARD_WIDTH` by `SHARE_CARD_HEIGHT`. */
   shareCard(card: ShareCardDrawing): Promise<Uint8Array>;
+  /** A chart as a PNG with its alternative text; throws on a chart `checkChart` refuses. */
+  chartImage(drawing: ChartImageDrawing): Promise<ChartImage>;
 }
 
 /**

@@ -118,6 +118,15 @@ Every family has a regular (400) and a bold (700), so each can set body text; `h
 | `work-sans.woff2`          | `59a32efd40bed9429bcd33abceb39c2c0d7f1c97630cafeba82b8411c3efec36` |
 | `zilla-slab.woff2`         | `5c9c5b6a63dc8f883de2045c8606ce7247bab0e3cab61880307d0b5834686a17` |
 
+**The chart image** (`chart-image.ts`) draws its title in the heading font's card file and everything else in the body font's, each character as an outline read with fontkitten (`card-fonts.ts`). The card files are Latin subsets, and a chart is full of names: ş, ł, č, → and the like come from `packages/media-sharp/fonts/fallback/card.woff2`, Inter at weight 400 with extended Latin, Greek, Cyrillic and common signs, scaled to the font it stands in. A character that file lacks too is drawn as its empty box, so no text ever depends on a font of the host. Made from the `InterVariable.ttf` above, with fontTools 4.44 (36 KB, SHA-256 `8ea52529fc4650e581dd8fcfa6ff09be71c0adfc81754a85d7e2bfe2e43c611c`; it never reaches a browser):
+
+```sh
+export SOURCE_DATE_EPOCH=1793463045
+fonttools varLib.instancer InterVariable.ttf wght=400 opsz=14 -o Inter400.ttf
+pyftsubset Inter400.ttf --flavor=woff2 --layout-features='' --notdef-outline --output-file=card.woff2 \
+  --unicodes='U+0000-024F,U+0259,U+02BB-02BC,U+02C6-02C7,U+02D8-02DD,U+0300-0304,U+0306-030C,U+0327-0328,U+0370-03FF,U+0400-045F,U+1E00-1EFF,U+2000-206F,U+2070-209F,U+20A0-20BF,U+2100-214F,U+2150-218F,U+2190-2199,U+2200-22FF,U+25A0-25FF,U+2713,U+2717,U+FFFD'
+```
+
 ## Loading
 
 `themeCss` (`apps/web/src/lib/theme/tokens.ts`) declares `@font-face` with `font-display: swap` and the same Latin `unicode-range`, only for the two families the theme chooses (`apps/web/src/lib/theme/font-files.ts`); the unmodified Reserved Font Name families have no `unicode-range`. The public layout preloads the body's regular file first, then the heading's file at its weight (one file when they are the same). A rendered page whose body has an element that is italic by default (`em`, `i`, `cite`, `dfn`, `var`, `address`) also preloads the body font's italic, at low priority (`withItalicPreload`, applied in the server hook): discovered during layout it would be fetched at the highest priority, which Lighthouse counts as render-blocking although `font-display: swap` paints text before it arrives. Pages without italic text never fetch it. A body font without an italic adds nothing. A new family is a product change (ADR 013 rule 5): files, licence, these tables, a `FONTS` entry in core and a shape in `font-files.ts` together.

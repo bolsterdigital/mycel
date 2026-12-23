@@ -15,6 +15,7 @@
 
 import sharp, { type Metadata, type Sharp } from 'sharp';
 import { MAX_PIXELS, type ImageFormat, type ImageProcessor, type OpenedImage } from '@mycel/core';
+import { renderChartImage } from './chart-image.js';
 import { renderShareCard } from './share-card.js';
 
 export interface SharpProcessorOptions {
@@ -78,6 +79,7 @@ export function createSharpProcessor({
     },
 
     shareCard: renderShareCard,
+    chartImage: renderChartImage,
   };
 }
 

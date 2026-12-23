@@ -113,7 +113,8 @@ const ALLOWED = {
   'packages/db': ['packages/core'],
   'packages/mail-tem': ['packages/core'],
   'packages/blob': ['packages/core'],
-  'packages/media-sharp': ['packages/core'],
+  // The chart image draws with the pure chart core, as apps/web does.
+  'packages/media-sharp': ['packages/core', 'packages/chart'],
   'packages/assist-openai': ['packages/core'],
   'packages/render-email': ['packages/core'],
   'packages/pay-mollie': ['packages/core'],
