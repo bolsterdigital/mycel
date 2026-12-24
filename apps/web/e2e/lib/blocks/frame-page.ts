@@ -140,7 +140,8 @@ const frameProblems = (page: Page, line: { left: number; right: number }) =>
     return problems;
   }, line);
 
-/** The width an image's `sizes` promises against the width it has. */
+/** The width an image's `sizes` promises against the width it has. Under 400 px the gutter is less
+ *  than the 1rem of `sizes`, so a promise may stay 3% short there. */
 const sizesProblems = (page: Page) =>
   page.evaluate(() =>
     [...document.querySelectorAll<HTMLImageElement>('main img[sizes]')].flatMap((img) => {
@@ -154,7 +155,7 @@ const sizesProblems = (page: Page) =>
       const promised = probe.getBoundingClientRect().width;
       probe.remove();
       const has = img.parentElement!.parentElement!.getBoundingClientRect().width;
-      return promised < has - 2 || promised > has * 1.15 + 2
+      return promised < has * 0.97 - 2 || promised > has * 1.15 + 2
         ? [`${img.closest('[id]')?.id}: ${rule[2]} is ${promised}, shown at ${has}`]
         : [];
     })
@@ -163,6 +164,11 @@ const sizesProblems = (page: Page) =>
 export async function expectFramePage(page: Page, width: number, size: TextSize) {
   for (const prefix of ['', 'en/']) {
     expect((await page.goto(`/probe/${prefix}${SLUG}`))?.status()).toBe(200);
+    // A title without a place to break stays in its card (red without `minmax(0, 1fr)` there).
+    await page
+      .locator('.recent-story .overview-card-title a')
+      .first()
+      .evaluate((title) => (title.textContent = '0a1b2c3d4e5f'.repeat(5)));
     await setTextSize(page, size);
     const rails = await chromeRails(page);
     expectChromeOnFrame(rails);
