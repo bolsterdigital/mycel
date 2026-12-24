@@ -28,6 +28,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ROOT, loadDotEnv } from '../lib/repo.mjs';
 import { mockOidcTls } from './mock-oidc-tls.mjs';
+import { overBudget, readPlan, specsOf } from './shards.mjs';
 import { blockExamples, everyBlockType, missingBlockTypes } from './e2e-block-examples.mjs';
 import {
   landingPage,
@@ -46,6 +47,7 @@ const qualityCorpus = JSON.parse(
   readFileSync(new URL('../../apps/web/e2e/quality-corpus.json', import.meta.url), 'utf8')
 );
 const quality = process.argv.includes('--quality');
+const { plan, rest: testArgs } = readPlan(process.argv.slice(2));
 const fail = (why) => {
   console.error(`e2e: ${why}`);
   process.exit(1);
@@ -73,6 +75,19 @@ if (!existsSync(chromium.executablePath()))
 if (!existsSync(`${root}apps/web/build/index.js`)) fail('apps/web is not built (npm run build)');
 if (!existsSync(`${root}packages/api/dist/runtime/server.js`))
   fail('packages/api is not built (npm run build)');
+
+if (plan && !specsOf(plan)) fail(`--plan=${plan}: no such shard in scripts/e2e/shards.mjs`);
+// The run budget, before anything starts. Once per project in CI (its first shard) and in a full
+// local run; listing takes four seconds, and a filtered run proves nothing about the whole.
+if (!quality && (plan === '1' || (!plan && testArgs.length === 0))) {
+  const listing = spawnSync('npx', ['playwright', 'test', '--list'], {
+    cwd: `${root}apps/web`,
+    encoding: 'utf8',
+  });
+  if (listing.status !== 0) fail(`playwright --list failed\n${listing.stdout}${listing.stderr}`);
+  const over = overBudget(listing.stdout);
+  if (over.length) fail(over.join('\n'));
+}
 
 const run = (cmd, args, cwd = root, env = process.env) => {
   const r = spawnSync(cmd, args, { cwd, stdio: 'inherit', env });
@@ -949,7 +964,7 @@ const gate = quality
       ['scripts/quality/run.mjs', ...process.argv.slice(2).filter((arg) => arg !== '--quality')],
       { cwd: root, stdio: 'inherit', env }
     )
-  : spawnSync('npx', ['playwright', 'test', ...process.argv.slice(2)], {
+  : spawnSync('npx', ['playwright', 'test', ...(plan ? specsOf(plan) : []), ...testArgs], {
       cwd: `${root}apps/web`,
       stdio: 'inherit',
       env,

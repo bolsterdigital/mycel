@@ -11,6 +11,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { SHARDS } from '../e2e/shards.mjs';
 import { readAll, readJson, walk } from '../lib/repo.mjs';
 
 /** `[{ path, text }]` for every workflow, `path` as `<name>.yml`. */
@@ -104,9 +105,12 @@ test('local verify and CI cover every original command and both existing browser
     [...config.matchAll(/name: '([^']+)'/g)].map((m) => m[1]).sort()
   );
   assert.deepEqual(projects, ['a11y', 'no-js']);
-  // Every shard of a project runs; a shard dimension without its flag would run all tests twice.
+  // Every shard of the plan runs; a shard dimension without its flag would run all tests twice.
   const shards = /shard: \[([^\]]+)\]/.exec(jobs.browsers)[1].split(', ');
-  assert.deepEqual(shards, ['1', '2', '3', '4', '5', '6']);
+  assert.deepEqual(
+    shards,
+    SHARDS.map((_, i) => String(i + 1))
+  );
   assert.match(jobs.browsers, /fail-fast: false/);
   const browser = runBlock(stepsOf(jobs.browsers).find((s) => /Build and run browser/.test(s)));
   assert.deepEqual(
@@ -116,7 +120,7 @@ test('local verify and CI cover every original command and both existing browser
       'npx playwright install --with-deps chromium',
       'npm run migrate -w @mycel/db',
       'npm run build',
-      'npm run test:e2e -- --project=${{ matrix.project }} --shard=${{ matrix.shard }}/6 --reporter=list',
+      'npm run test:e2e -- --project=${{ matrix.project }} --plan=${{ matrix.shard }} --reporter=list',
     ]
   );
 });

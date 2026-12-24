@@ -13,6 +13,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { MAX_RUNS, SHARDS, overBudget, readPlan, specsOf } from '../e2e/shards.mjs';
 import { readAll, staleEntries, walk } from '../lib/repo.mjs';
 
 const dir = 'apps/web/e2e';
@@ -143,6 +144,31 @@ test('the spec count stays within its budget', () => {
 
 test('every spec and every test stays within its size', () => {
   assert.deepEqual(sizeProblems(specs()), []);
+});
+
+test('every spec runs in exactly one shard', () => {
+  assert.deepEqual(
+    SHARDS.flat()
+      .map((name) => `${name}.spec.ts`)
+      .sort(),
+    Object.keys(specs()).sort()
+  );
+  assert.deepEqual(specsOf('1'), ['e2e/ui-gate.spec.ts']);
+  assert.equal(specsOf('0'), null);
+  assert.equal(specsOf(String(SHARDS.length + 1)), null);
+  assert.deepEqual(readPlan(['--project=a11y', '--plan=2']), {
+    plan: '2',
+    rest: ['--project=a11y'],
+  });
+});
+
+test('a project over its run budget is named, and an empty listing is no pass', () => {
+  const listing = (n) =>
+    ['no-js', 'a11y'].map((p, i) => `  [${p}] › x.spec.ts:1:1 › t\n`.repeat(n + i)).join('');
+  assert.deepEqual(overBudget(listing(3), 4), []);
+  assert.match(overBudget(listing(3), 3).join(), /^4 runs in a11y, budget 3/);
+  assert.equal(overBudget('Total: 0 tests').length, 1);
+  assert.ok(MAX_RUNS > 0);
 });
 
 test('a nested spec counts, and a spec or test over its limit is caught', () => {
