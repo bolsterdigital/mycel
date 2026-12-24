@@ -793,14 +793,17 @@
     min-width: 0;
   }
   /* The blocks of an item: their heading, then each block, at the rhythm's step (#87). */
-  /* A new block's form stands inside the list of blocks: its own inset and rhythm, no extra frame
-     around the fields (P185-79: the heading sat against the line, and the groups on each other). */
-  .admin .ui-panel.pending {
+  /* A panel that is always open has no summary and no .ui-panel-body, so it carries the inset and
+     the rhythm itself (P185-79: the heading of a new block's form sat against the line, and the
+     groups on each other). The inline inset is capped as on .ui-card-body, for 200% text. */
+  .admin section.ui-panel {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-2);
-    padding: var(--space-2);
+    padding: var(--space-2) min(var(--space-2), 4vw);
   }
-  .admin .ui-panel.pending > h3 {
+  .admin section.ui-panel > :is(h2, h3, p),
+  .admin .card > h2 {
     margin: 0;
   }
   /* Each entry of a list in a block form: its fields clear of the outline on all sides. */
