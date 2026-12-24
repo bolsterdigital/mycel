@@ -86,6 +86,7 @@ const FIELDS: Record<string, UiKey> = {
   access: 'admin.content.field.level',
   'presentation.profile': 'article.profile.label',
   'presentation.header': 'admin.content.field.headerLayout',
+  'presentation.layout': 'admin.content.field.pageLayout',
   'presentation.action.label': 'admin.content.headerAction.label',
   presentation: 'admin.content.headerAction.legend',
 };

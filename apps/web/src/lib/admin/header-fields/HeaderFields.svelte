@@ -1,7 +1,8 @@
 <!-- How the document header opens (ADR 025 rule 3, amended 2026-11-23): an article chooses
      standard or cover, a page also split, whose panel can carry one button. Beside the item's own
      fields, not with the image, because the choice sets how title, lead and image open the item
-     together. The button's target is the same picker as a hero's or a menu item's. -->
+     together. The button's target is the same picker as a hero's or a menu item's. A page also
+     chooses its layout there (amended 2026-12-24): how its parts stand under that header. -->
 <script lang="ts">
   import { Field, Fieldset, Notice, Select } from '#lib/admin/ui/index.js';
   import ArticleProfileFields from './ArticleProfileFields.svelte';
@@ -86,6 +87,20 @@
     maxlength={160}
     invalid={bad('series')}
     value={v(`series.${work}`)}
+  />
+{/if}
+{#if !article}
+  <Select
+    id="pageLayout"
+    name="pageLayout"
+    label={t('admin.content.field.pageLayout')}
+    hint={t('admin.content.field.pageLayoutHint')}
+    {locale}
+    value={v('pageLayout') || 'reading'}
+    options={[
+      { value: 'reading', label: t('admin.content.pageLayout.reading') },
+      { value: 'frame', label: t('admin.content.pageLayout.frame') },
+    ]}
   />
 {/if}
 {#if !article && layout === 'split'}

@@ -130,9 +130,9 @@ function eventFrom(
 type PagePresentation = NonNullable<Extract<ContentDocument, { type: 'page' }>['presentation']>;
 
 /**
- * A page's header from the form (ADR 025, amended 2026-11-23): read where the form showed the
- * choice, kept otherwise; `standard` is stored as absent, as on an older revision. The button
- * only beside `split`; a text without a target or a target without a text is sent on, so the
+ * A page's header and layout from the form (ADR 025, amended 2026-11-23 and 2026-12-24): each read
+ * where the form showed the choice, kept otherwise; `standard` and `reading` are stored as absent,
+ * as on an older revision. The button only beside `split`; a text without a target or a target without a text is sent on, so the
  * save refuses it by name instead of dropping what the editor typed.
  */
 function pagePresentationFrom(
@@ -144,11 +144,25 @@ function pagePresentationFrom(
   ) => Record<string, string>
 ): PagePresentation | undefined {
   if (doc.type !== 'page') return undefined;
-  if (!('headerLayout' in v)) return doc.presentation;
+  const { layout: stored, ...kept } = doc.presentation ?? {};
+  const layout = 'pageLayout' in v ? one(v, 'pageLayout') : stored;
+  const presentation: PagePresentation = {
+    ...('headerLayout' in v ? headerFrom(kept, v, pick) : kept),
+    ...(layout === 'frame' ? { layout } : {}),
+  };
+  return Object.keys(presentation).length ? presentation : undefined;
+}
+
+/** The header the form chose, with a split header's button. */
+function headerFrom(
+  stored: Pick<PagePresentation, 'action'>,
+  v: FormValues,
+  pick: Parameters<typeof pagePresentationFrom>[2]
+): PagePresentation {
   const header = one(v, 'headerLayout');
-  if (header !== 'cover' && header !== 'split') return undefined;
+  if (header !== 'cover' && header !== 'split') return {};
   if (header === 'cover') return { header };
-  const label = optional(pick('headerActionLabel', doc.presentation?.action?.label));
+  const label = optional(pick('headerActionLabel', stored.action?.label));
   const chosen = one(v, 'headerActionTarget');
   const url = one(v, 'headerActionUrl').trim();
   const target =
@@ -199,6 +213,7 @@ export function valuesOf(doc: ContentDocument): FormValues {
   if (doc.type === 'page') {
     const presentation = doc.presentation;
     v.headerLayout = presentation?.header ?? 'standard';
+    v.pageLayout = presentation?.layout ?? 'reading';
     put('headerActionLabel', presentation?.action?.label);
     const target = presentation?.action?.target;
     v.headerActionTarget = target ? (target.kind === 'item' ? target.itemId : 'url') : '';

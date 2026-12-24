@@ -38,7 +38,7 @@ import { defineUseCase } from '../registry.js';
 import { MediaView } from '../media/model.js';
 import { AccessGate, accessProjection, readerMedia } from './access/projection.js';
 import { Block, blockLocalized, projectBlock } from './blocks.js';
-import { ContentType, Slug, type ContentDocument, type Section } from './model.js';
+import { ContentType, Slug, type ContentDocument, type PageLayout, type Section } from './model.js';
 import { PublishedVacancy, publishedVacancy } from './published/vacancy.js';
 import { PublishedEvent, projectEvent } from './published/event.js';
 import { PublishedDossier, dossierBoxes } from './published/dossier.js';
@@ -136,6 +136,7 @@ export const PublishedItem = z.object({
    * The chosen header (ADR 025 rule 3, amended 2026-11-23 for pages); a renderer without a hero
    * image shows `standard`. `action` is a split page header's button in this locale, its target as
    * stored: the renderer resolves an item to its path and drops one that is no longer published.
+   * `layout` is there only on a page that chose the frame (`PAGE_LAYOUTS`).
    */
   presentation: z
     .object({
@@ -149,6 +150,7 @@ export const PublishedItem = z.object({
           ]),
         })
         .optional(),
+      layout: z.literal('frame').optional(),
     })
     .optional(),
   /**
@@ -188,6 +190,9 @@ export type PublishedItem = z.infer<typeof PublishedItem>;
 /** A split page header's button in one locale, its target as stored. */
 export type HeaderAction = NonNullable<NonNullable<PublishedItem['presentation']>['action']>;
 
+/** The slug of the page at the site's root. */
+const FRONT_PAGE = 'index';
+
 /**
  * The site-root path of an item in a locale (brief #8c § 8): `/<slug>` for a page, `/` for the
  * page `index`, `/articles/<slug>` for an article, with `/<locale>` in front for every locale but
@@ -206,9 +211,16 @@ export function contentPath(
   const prefix = locale === defaultLocale ? '' : `/${locale}`;
   const archive = item.archiveSlugs?.[locale] ?? item.archive;
   if (archive) return `${prefix}/${archive}${item.type === 'article' ? `/${item.slug}` : ''}`;
-  if (item.type === 'page' && item.slug === 'index') return prefix || '/';
+  if (item.type === 'page' && item.slug === FRONT_PAGE) return prefix || '/';
   return `${prefix}${item.type === 'article' ? '/articles' : ''}/${item.slug}`;
 }
+
+/**
+ * Whether a page hides its title visually under a standard header (ADR 025, amended 2026-12-24):
+ * the front page in the frame layout, where the logo above it says the same.
+ */
+export const hidesTitle = (layout: PageLayout | undefined, slug: string): boolean =>
+  layout === 'frame' && slug === FRONT_PAGE;
 
 /** The prefix of a block's element id on the public page; why a prefix: `apps/web` `anchor.ts`. */
 export const BLOCK_ANCHOR_PREFIX = 'block-';
@@ -481,13 +493,15 @@ export function sectionName(
 }
 
 function pagePresentation(doc: Extract<ContentDocument, { type: 'page' }>, locale: string) {
-  const header = doc.presentation?.header;
-  if (!header || header === 'standard') return null;
+  const header = doc.presentation?.header ?? 'standard';
+  const frame = doc.presentation?.layout === 'frame';
+  if (header === 'standard' && !frame) return null;
   const action = doc.presentation?.action;
   const label = action?.label[locale];
   return {
     header,
     ...(header === 'split' && action && label ? { action: { label, target: action.target } } : {}),
+    ...(frame ? { layout: 'frame' as const } : {}),
   };
 }
 

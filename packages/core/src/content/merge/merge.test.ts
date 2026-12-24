@@ -41,6 +41,18 @@ it('merges the first two distinct overrides of a profile and reports competing c
   ).toEqual({ document: media({ header: 'cover', readingTime: 'hide' }), conflicts: [] });
 });
 
+it("merges a page's first layout with the other's first header, and keeps two headers one choice", () => {
+  const page = (presentation: object) => ({ presentation });
+  const split = { header: 'split', action: { label: { nl: 'Doe mee' } } };
+  expect(mergeDocuments<object>({}, page({ layout: 'frame' }), page(split))).toEqual({
+    document: page({ layout: 'frame', ...split }),
+    conflicts: [],
+  });
+  expect(
+    mergeDocuments<object>({}, page({ header: 'cover', layout: 'frame' }), page(split)).conflicts
+  ).toMatchObject([{ path: 'presentation' }]);
+});
+
 it('merges screen sizes independently but treats a single crop as one choice', () => {
   const manual = (x: number, y: number) => ({ mode: 'manual', point: { x, y } });
   const base = { heroPlacement: { framing: manual(0.5, 0.5) } };

@@ -332,6 +332,11 @@ export const content = {
   'admin.content.field.pageHeaderLayout': 'Page header',
   'admin.content.field.pageHeaderLayoutHint':
     'Sets how the page opens. Standard: title, lead and then the image. Cover: the image full-screen with the title over it. Split: title, lead and one button on a panel in the accent colour, the image beside it; on a phone the image below.',
+  'admin.content.field.pageLayout': 'Page layout',
+  'admin.content.field.pageLayoutHint':
+    'Reading page: text and blocks are centred in a reading column. Overview page: everything starts at the left, under the logo, and wide blocks take the full width of the site; for a front page or an archive. On the front page the title is then not shown, but screen readers and search engines still get it.',
+  'admin.content.pageLayout.reading': 'Reading page',
+  'admin.content.pageLayout.frame': 'Overview page',
   'admin.content.headerLayout.split': 'Split (text panel beside the image)',
   'admin.content.headerLayout.noImagePage':
     'Without a hero image this page shows the standard header.',
