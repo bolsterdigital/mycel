@@ -26,6 +26,9 @@ export const profile = {
   'admin.preferences.mails.milestone.hint': 'Within the hour, for every step of a campaign’s goal.',
   'admin.preferences.mails.closing': 'Final result of a campaign',
   'admin.preferences.mails.closing.hint': 'The morning after a campaign has closed.',
+  'admin.preferences.mails.month': 'Month report',
+  'admin.preferences.mails.month.hint':
+    'On the first of the month: what came in and went on the campaigns, lists and gifts you may see. No e-mail when nothing happened.',
   'admin.preferences.save': 'Save preferences',
   'admin.preferences.saved': 'Preferences saved.',
   'admin.preferences.invalid': 'Choose one of the options in the list.',

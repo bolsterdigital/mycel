@@ -1,7 +1,7 @@
 // The result mails (0108) against Postgres: what the memory store cannot prove. Of two
 // workers that report the same closing one gets through, a site sees and forgets its own rows
 // only; two workers that find the same step reached make one report, from counts and dates that
-// Postgres gives; and a member's choice sits on their own row, survives a value this version does not know
+// Postgres gives; a month is reported once, from midnight to midnight; and a member's choice sits on their own row, survives a value this version does not know
 // and stays out of the tenant export, while what was reported travels with it.
 //
 // Skips without DATABASE_URL and APP_DATABASE_URL; in CI that is a failure.
@@ -15,6 +15,8 @@ import {
   buildRegistry,
   ingest,
   reportMilestones,
+  reportMonth,
+  MONTH_REPORTED,
   systemPrincipal,
   useCases,
   type Principal,
@@ -37,8 +39,9 @@ const { skip, operator: operatorUrl, app: appUrl } = requireDatabase('app');
 describe.skipIf(skip)('result mails conformance', () => {
   const operatorDb = createDb(operatorUrl);
   const appDb = createDb(appUrl);
+  let now = () => new Date();
   const uow = createUnitOfWork(appDb, {
-    clock: { now: () => new Date() },
+    clock: { now: () => now() },
     ids: uuidv7Ids,
     signer: new FakeSigner(),
     inputHasher: new FakeInputHasher(),
@@ -156,17 +159,75 @@ describe.skipIf(skip)('result mails conformance', () => {
     });
   });
 
+  it('reports a month once when two workers find it, from midnight to midnight there', async () => {
+    const join = (name: string, at: string, type = 'newsletter.subscribed') =>
+      as(other, (ctx) =>
+        ingest(
+          ctx,
+          SupporterEvent.parse({
+            schema: 'wings.supporter-event.v1',
+            id: `results-${uuidv7()}`,
+            type,
+            email: `${name}-${run}@example.org`,
+            occurred_at: at,
+            source: 'test',
+            source_site: 'urn:mycel:test',
+            source_ref: `month-${uuidv7()}`,
+            props: { list: 'nieuws' },
+          })
+        )
+      );
+    // December 2026 in Amsterdam, to the second.
+    await join('voor', '2026-11-30T22:59:59Z');
+    await join('eerste', '2026-11-30T23:00:00Z');
+    await join('laatste', '2026-12-31T22:59:59Z');
+    await join('na', '2026-12-31T23:00:00Z');
+    await join('voor', '2026-12-15T10:00:00Z', 'newsletter.unsubscribed');
+    const report = () =>
+      as(other, async (ctx) => {
+        const made = await reportMonth(ctx);
+        // Hold the row while the other worker asks for it.
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        return made;
+      });
+    now = () => new Date('2027-01-01T07:30:00Z');
+    try {
+      expect((await Promise.all([report(), report()])).sort()).toEqual([0, 1]);
+      expect(await report()).toBe(0);
+    } finally {
+      now = () => new Date();
+    }
+    const events = await operatorDb
+      .selectFrom('outbox')
+      .select('props')
+      .where('tenant_id', '=', other)
+      .where('type', '=', MONTH_REPORTED)
+      .execute();
+    expect(events.map((e) => e.props)).toMatchObject([
+      {
+        month: '2026-12',
+        campaigns: [],
+        lists: [{ list: 'nieuws', joined: 2, left: 1, members: 3 }],
+        money: { received: [] },
+      },
+    ]);
+  });
+
   it('keeps a choice on the member’s own row, and out of the export', async () => {
     const read = () => invoker.run(useCases.getResultMails, member, {});
-    expect(await read()).toEqual({ closing: true, milestone: true });
-    await invoker.run(useCases.updateResultMails, member, { closing: false, milestone: true });
-    expect(await read()).toEqual({ closing: false, milestone: true });
+    expect(await read()).toEqual({ closing: true, milestone: true, month: true });
+    await invoker.run(useCases.updateResultMails, member, {
+      closing: false,
+      milestone: true,
+      month: true,
+    });
+    expect(await read()).toEqual({ closing: false, milestone: true, month: true });
     // The same person on a site they do not work on.
     await expect(
       invoker.run(
         useCases.updateResultMails,
         { ...member, tenantId: other },
-        { closing: false, milestone: true }
+        { closing: false, milestone: true, month: true }
       )
     ).rejects.toMatchObject({ code: 'not_found' });
 
@@ -180,6 +241,6 @@ describe.skipIf(skip)('result mails conformance', () => {
 
     await sql`update tenant_memberships set result_mails_off = '{later}'
       where tenant_id = ${site}`.execute(operatorDb);
-    expect(await read()).toEqual({ closing: true, milestone: true });
+    expect(await read()).toEqual({ closing: true, milestone: true, month: true });
   });
 });

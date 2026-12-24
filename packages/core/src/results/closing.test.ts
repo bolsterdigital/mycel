@@ -216,7 +216,11 @@ describe('the closing report', () => {
       email: 'pending@example.org',
       capabilities: ['content:read'],
     });
-    await invoker.run(useCases.updateResultMails, quiet, { closing: false, milestone: true });
+    await invoker.run(useCases.updateResultMails, quiet, {
+      closing: false,
+      milestone: true,
+      month: true,
+    });
     await identity.setPreferences(full.actor.kind === 'operator' ? full.actor.operatorId : '', {
       uiLocale: 'en',
       timeZone: null,
@@ -255,10 +259,14 @@ describe('the closing report', () => {
     const one = await member('one@example.org', ['content:read']);
     const two = await member('two@example.org', ['content:read']);
     const read = (by: Principal) => invoker.run(useCases.getResultMails, by, {});
-    expect(await read(one)).toEqual({ closing: true, milestone: true });
-    await invoker.run(useCases.updateResultMails, one, { closing: false, milestone: true });
-    expect(await read(one)).toEqual({ closing: false, milestone: true });
-    expect(await read(two)).toEqual({ closing: true, milestone: true });
+    expect(await read(one)).toEqual({ closing: true, milestone: true, month: true });
+    await invoker.run(useCases.updateResultMails, one, {
+      closing: false,
+      milestone: true,
+      month: true,
+    });
+    expect(await read(one)).toEqual({ closing: false, milestone: true, month: true });
+    expect(await read(two)).toEqual({ closing: true, milestone: true, month: true });
     await expectCode(read(admin), 'forbidden');
   });
 });

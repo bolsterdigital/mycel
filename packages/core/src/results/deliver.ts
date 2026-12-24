@@ -45,12 +45,13 @@ export interface ResultMailKind<Report> {
   /** The outbox event, whose props are the report. */
   event: string;
   report: z.ZodType<Report>;
-  render(report: Report, recipient: ResultMailRecipient): MailMessage;
+  /** Null when nothing in the report is for this member. */
+  render(report: Report, recipient: ResultMailRecipient): MailMessage | null;
 }
 
 /**
  * One member's mail for a report, or null when they get none: no verified address, no right to
- * read content, no longer a member, or switched off.
+ * read content, no longer a member, switched off, or nothing in it that they may read.
  */
 export function resultMailSource<Report>(
   { mail, subscriber, report, render }: ResultMailKind<Report>,

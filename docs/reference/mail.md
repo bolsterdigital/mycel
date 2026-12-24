@@ -170,7 +170,7 @@ An erasure deletes the erased supporter's runs and the intents of their due even
 
 ## Mails about results
 
-A team member hears what a campaign reached and how it ended without opening the admin ([ADR 044](../adr/044-results-from-own-data-and-arrival.md) rule 1; `packages/core/src/results/`). `results.mails` runs hourly and visits each site (`reportResults`).
+A team member hears what a campaign reached, how it ended and what a month brought without opening the admin ([ADR 044](../adr/044-results-from-own-data-and-arrival.md) rule 1; `packages/core/src/results/`). `results.mails` runs hourly and visits each site (`reportResults`).
 
 **The final result.** From eight in the morning in the site's time zone `reportClosings` reports every campaign that closed on an earlier day: by hand, by the end of its window or by being archived. It marks the campaign in `result_mails` (`closing` and the campaign's id, 0108) and publishes `campaign.closing.reported` in the same transaction, with the landing page's title, the day and the answer of `campaign.result.get` (`campaignResultOf`). The mails are made from that snapshot, so every recipient and every retry states the same figures, and the mail names their day. A campaign that takes part again loses its row and is reported after its next closing; one that reopens on the day it closed is never reported. What closed more than seven days ago, or counted nobody, is marked without a mail.
 
@@ -180,11 +180,17 @@ A team member hears what a campaign reached and how it ended without opening the
 - **No old steps.** A step is reported when the count of seven days ago was still under it, by the dates of the acts; otherwise it is marked without a mail. That covers steps from before this mail existed, imported acts and a long suspension. A starting count has no date and counts as old.
 - **A moved goal is no milestone.** `campaign.update` marks the steps that a new goal or starting count puts under the count. A campaign that never opened is not looked at; one that closed still is, for what its last hour or a late payment brought.
 
-For both mails:
+**The month.** From eight in the morning of the first day, in the site's time zone, `reportMonth` reports the calendar month before, marks `month` and `YYYY-MM` and publishes `tenant.month.reported`. When the first morning was missed it still does so within seven days of the month's end.
+
+- **What is in it.** Every campaign that counted something or gave money back, also an archived one, with `campaign.result.get` for the days of that month; every list somebody joined or left, by the rule of `supporter.activity.get` (`peoplePerList`: one person once per list); and the month of `donation.summary.get` (`donationSummaryOf`): money received and returned, recurring gifts and memberships started and stopped. Totals beside them are of the day of the report.
+- **What came in and went.** Someone who withdrew from a campaign is no longer in its count, so a campaign shows no withdrawals; a list shows who left. A gift to a campaign is under the campaign and in the money received, and the mail says so.
+- **Nothing happened.** The month is marked and no mail is made. An act that arrives later with a date in that month does not change that.
+
+For all three mails:
 
 - **Once.** The primary key of `result_mails` lets one of two workers through; `mail_sends` holds one intent per member and report.
 - **No backlog.** A suspended site reports nothing, and what it missed for longer than a week stays unreported.
-- **Who.** Every member with a verified address and `content:read` who did not switch the mail off; read again when each mail is made. The period and the best step are in it only with the right to the source of the course: `supporters:read`, or `donations:read` for a fundraiser.
+- **Who.** Every member with a verified address and `content:read` who did not switch the mail off; read again when each mail is made. The period and the best step of a final result, and every figure of the month, are in it only with the right to their source: `supporters:read` for people and lists, `donations:read` for a fundraiser and for money. A member who may read nothing in a month's report gets no mail.
 - **Switching off** is per member and per site: `tenant.result_mail.get` and `tenant.result_mail.update` (operators only), on `/admin/<tenant>/profiel`. `tenant_memberships.result_mails_off` keeps what is off, so a new kind of mail is on for everybody; it is not exported.
 - **Language**: the member's own for the admin, else the site's default. Transactional stream, and no `mailing.enabled`: it goes to the team, not to a list.
 

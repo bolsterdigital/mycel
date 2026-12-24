@@ -147,6 +147,13 @@
         hint={t('admin.preferences.mails.closing.hint')}
         checked={data.resultMails.closing}
       />
+      <Checkbox
+        id="mail-month"
+        name="mail-month"
+        label={t('admin.preferences.mails.month')}
+        hint={t('admin.preferences.mails.month.hint')}
+        checked={data.resultMails.month}
+      />
     </Fieldset>
   {/if}
 </FormPage>

@@ -17,11 +17,13 @@
 // calendar month, by the treasurer as well as the bank).
 
 import { z } from 'zod';
+import type { TransactionContext } from '../../ports.js';
 import { defineUseCase } from '../../registry.js';
 import {
   DEFAULT_TIME_ZONE,
   IanaTimeZone,
   localDate,
+  monthStart,
   startOfLocalDay,
 } from '../../util/time-zone.js';
 import { Currency, type LedgerEntry } from '../model.js';
@@ -56,13 +58,6 @@ export function addMovement(
     totals.net -= amount;
     totals.returned += amount;
   }
-}
-
-/** The first day (`YYYY-MM-01`) of the month `months` away from the month of `date`. */
-function monthStart(date: string, months: number): string {
-  const [year, month] = date.split('-').map(Number) as [number, number];
-  const at = new Date(Date.UTC(year, month - 1 + months, 1));
-  return at.toISOString().slice(0, 10);
 }
 
 /** This month up to `until` and the whole month before, in `zone`. */
@@ -123,6 +118,61 @@ export const DonationSummary = z.object({
 });
 export type DonationSummary = z.infer<typeof DonationSummary>;
 
+/** The answer of `donation.summary.get`, for core code that mails the same figures. */
+export async function donationSummaryOf(
+  ctx: TransactionContext,
+  until: Date,
+  timeZone: string
+): Promise<DonationSummary> {
+  const { from, previousFrom } = summaryMonths(until, timeZone);
+  const empty = () => ({ net: 0, returned: 0, gifts: 0 });
+  const rows = new Map<
+    string,
+    { month: z.infer<typeof MonthTotals>; previousMonth: z.infer<typeof MonthTotals> }
+  >();
+  for (const m of await ctx.payments.movements(previousFrom, until)) {
+    const row = rows.get(m.currency) ?? { month: empty(), previousMonth: empty() };
+    rows.set(m.currency, row);
+    addMovement(Date.parse(m.at) >= from.getTime() ? row.month : row.previousMonth, {
+      ...m,
+      count: 1,
+    });
+  }
+  const activity = { month: monthActivity(), previousMonth: monthActivity() };
+  for (const change of await ctx.subscriptions.changes(previousFrom, until)) {
+    const month = Date.parse(change.at) >= from.getTime() ? activity.month : activity.previousMonth;
+    const totals = month[change.kind];
+    if (change.step === 'activated') totals.started += 1;
+    else totals.stopped[stopReason(change)] += 1;
+  }
+
+  const running = { donations: 0, memberships: 0 };
+  const twelfths = new Map<string, number>();
+  for (const row of await ctx.subscriptions.activeTotals()) {
+    if (row.kind === 'donation') running.donations += row.count;
+    else running.memberships += row.count;
+    if (row.amount)
+      twelfths.set(
+        row.currency,
+        (twelfths.get(row.currency) ?? 0) + row.amount * (row.interval === 'month' ? 12 : 1)
+      );
+  }
+  return {
+    from: from.toISOString(),
+    until: until.toISOString(),
+    previousFrom: previousFrom.toISOString(),
+    timeZone,
+    currencies: [...rows]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([currency, row]) => ({ currency, ...row })),
+    running,
+    activity,
+    expectedMonthly: [...twelfths]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([currency, amount]) => ({ currency, amount: Math.round(amount / 12) })),
+  };
+}
+
 export const getDonationSummary = defineUseCase({
   name: 'donation.summary.get',
   kind: 'query',
@@ -137,55 +187,6 @@ export const getDonationSummary = defineUseCase({
     .strict(),
   output: DonationSummary,
   examples: [{ input: {} }, { input: { timeZone: 'Europe/Berlin' } }],
-  async handler(ctx, { timeZone, until: end }) {
-    const until = end ? new Date(end) : ctx.clock.now();
-    const { from, previousFrom } = summaryMonths(until, timeZone);
-    const empty = () => ({ net: 0, returned: 0, gifts: 0 });
-    const rows = new Map<
-      string,
-      { month: z.infer<typeof MonthTotals>; previousMonth: z.infer<typeof MonthTotals> }
-    >();
-    for (const m of await ctx.payments.movements(previousFrom, until)) {
-      const row = rows.get(m.currency) ?? { month: empty(), previousMonth: empty() };
-      rows.set(m.currency, row);
-      addMovement(Date.parse(m.at) >= from.getTime() ? row.month : row.previousMonth, {
-        ...m,
-        count: 1,
-      });
-    }
-    const activity = { month: monthActivity(), previousMonth: monthActivity() };
-    for (const change of await ctx.subscriptions.changes(previousFrom, until)) {
-      const month =
-        Date.parse(change.at) >= from.getTime() ? activity.month : activity.previousMonth;
-      const totals = month[change.kind];
-      if (change.step === 'activated') totals.started += 1;
-      else totals.stopped[stopReason(change)] += 1;
-    }
-
-    const running = { donations: 0, memberships: 0 };
-    const twelfths = new Map<string, number>();
-    for (const row of await ctx.subscriptions.activeTotals()) {
-      if (row.kind === 'donation') running.donations += row.count;
-      else running.memberships += row.count;
-      if (row.amount)
-        twelfths.set(
-          row.currency,
-          (twelfths.get(row.currency) ?? 0) + row.amount * (row.interval === 'month' ? 12 : 1)
-        );
-    }
-    return {
-      from: from.toISOString(),
-      until: until.toISOString(),
-      previousFrom: previousFrom.toISOString(),
-      timeZone,
-      currencies: [...rows]
-        .sort(([a], [b]) => a.localeCompare(b))
-        .map(([currency, row]) => ({ currency, ...row })),
-      running,
-      activity,
-      expectedMonthly: [...twelfths]
-        .sort(([a], [b]) => a.localeCompare(b))
-        .map(([currency, amount]) => ({ currency, amount: Math.round(amount / 12) })),
-    };
-  },
+  handler: (ctx, { timeZone, until }) =>
+    donationSummaryOf(ctx, until ? new Date(until) : ctx.clock.now(), timeZone),
 });
