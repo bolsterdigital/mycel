@@ -34,7 +34,10 @@ describe('the split page header button (MY-287)', () => {
     admin = systemPrincipal(TENANT, 'test');
   });
 
-  const publish = async (slug: string, document: ReturnType<typeof page>) => {
+  const publish = async (
+    slug: string,
+    document: ReturnType<typeof page> & { presentation?: object }
+  ) => {
     const { item, revision } = await invoker.run(useCases.createItem, admin, { slug, document });
     await invoker.run(useCases.publishItem, admin, {
       itemId: item.id,
@@ -71,5 +74,23 @@ describe('the split page header button (MY-287)', () => {
     expect(
       await invoker.run(useCases.getPublished, visitor(), { type: 'page', slug: 'doe-mee' })
     ).not.toHaveProperty('presentation');
+  });
+
+  it('projects the frame layout beside any header, and an article refuses it (MY-392)', async () => {
+    const join = await publish('doe-mee', { ...page(), presentation: { layout: 'reading' } });
+    await publish('archief', { ...page(), presentation: { layout: 'frame' } });
+    const home = split(join);
+    await publish('thuis', { ...home, presentation: { ...home.presentation, layout: 'frame' } });
+    const presentation = async (slug: string) =>
+      (await invoker.run(useCases.getPublished, visitor(), { type: 'page', slug })).presentation;
+    expect(await presentation('archief')).toEqual({ header: 'standard', layout: 'frame' });
+    expect(await presentation('thuis')).toMatchObject({ header: 'split', layout: 'frame' });
+    expect(await presentation('doe-mee')).toBeUndefined();
+    await expect(
+      invoker.run(useCases.createItem, admin, {
+        slug: 'stuk',
+        document: { ...page(), type: 'article', presentation: { layout: 'frame' } } as never,
+      })
+    ).rejects.toMatchObject({ code: 'invalid_input' });
   });
 });

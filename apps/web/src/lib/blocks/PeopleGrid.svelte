@@ -6,6 +6,7 @@
   import { headingTag } from './headings.js';
   import { withBase } from './rich-text.js';
   import Picture from './Picture.svelte';
+  import { sizesOf } from './sizes.js';
   let {
     block,
     model,
@@ -22,8 +23,7 @@
     depth: number;
   } = $props();
   const firstImageId = $derived(block.people.find((p) => p.image)?.id);
-  // Match the capped people.css tracks and the narrower available rail on small screens.
-  const sizes = '(min-width: 20rem) 18rem, calc(100vw - 2rem)';
+  const sizes = $derived(sizesOf(model.layout).people[block.columns]);
 </script>
 
 {#if block.people.length}

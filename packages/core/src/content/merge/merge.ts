@@ -89,7 +89,10 @@ function merge(base: unknown, mine: unknown, theirs: unknown, path: string, out:
       !base &&
       isObject(mine) &&
       isObject(theirs) &&
-      ('profile' in mine || 'profile' in theirs))
+      ('profile' in mine ||
+        'profile' in theirs ||
+        // A page's layout beside the other's header; two headers stay one choice with their button.
+        (('layout' in mine || 'layout' in theirs) && !('header' in mine && 'header' in theirs))))
   ) {
     const result: Obj = {};
     const [b, m, t] = [base, mine, theirs].map((v) => (isObject(v) ? v : {}));

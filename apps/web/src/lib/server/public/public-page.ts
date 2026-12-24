@@ -47,7 +47,7 @@
 // Its model is in the digest, and a form in it makes the page an item with a form, as above: a
 // newsletter zone makes every page it stands on `no-store`, which is the price of a timing token.
 
-import type { VacancyFilterSelection } from '@mycel/core';
+import { hidesTitle, type VacancyFilterSelection } from '@mycel/core';
 import { createHash } from 'node:crypto';
 import {
   SHARE_CARD_HEIGHT,
@@ -219,6 +219,7 @@ export async function loadPublicItem(
     placeholder,
     fallbackLocale: tenant.defaultLocale,
     page: archivePage,
+    layout: item.type === 'page' ? item.presentation?.layout : undefined,
     ...(vacancyFilters ? { vacancyFilters } : {}),
     path: contentPath(item, locale, tenant.defaultLocale),
     timeZone,
@@ -264,7 +265,11 @@ export async function loadPublicItem(
       heroAlt: item.heroAlt,
       heroPlacement: item.heroPlacement,
       ...(item.type === 'page' && item.presentation
-        ? { header: item.presentation.header, action: item.presentation.action ?? null }
+        ? {
+            header: item.presentation.header,
+            action: item.presentation.action ?? null,
+            hideTitle: hidesTitle(item.presentation.layout, item.slug),
+          }
         : {}),
       ...(item.type === 'article'
         ? {
@@ -524,7 +529,7 @@ async function loadZone(
   const model = await resolveDocument(
     source,
     { locale, title: zone.title, blocks: zone.blocks },
-    options
+    { ...options, layout: zone.layout }
   );
   return model.blocks.length ? { title: zone.title, model } : null;
 }

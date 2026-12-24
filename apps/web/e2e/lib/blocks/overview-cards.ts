@@ -183,8 +183,9 @@ export async function exerciseOverviewCards(page: Page) {
       betweenColumns: parseFloat(getComputedStyle(grid).columnGap),
     };
   });
-  expect(gaps.betweenRows, 'room between rows of overview cards').toBeGreaterThan(
-    gaps.betweenColumns
+  // One gap both ways (layout/card-grid.css), and never less between rows than between columns.
+  expect(gaps.betweenRows, 'room between rows of overview cards').toBeGreaterThanOrEqual(
+    gaps.betweenColumns - 0.5
   );
   for (const { title, fits } of await titlesFit(page))
     expect(fits, `${title} at 320 px and 200% text`).toBe(true);

@@ -16,6 +16,8 @@
 @import './forms.css' layer(base);
 @import './people.css' layer(base);
 @import './search.css' layer(base);
+@import './layout/frame.css' layer(components);
+@import './layout/card-grid.css' layer(components);
 @import './action-row.css' layer(components);
 @import './hero.css' layer(components);
 @import './header/article.css' layer(components);
@@ -203,7 +205,7 @@
   }
   :is(.page, .page > :where(.preview-selectable)) > * {
     width: min(var(--content-width), 100% - 2 * var(--gutter));
-    margin-inline: auto;
+    margin-inline: var(--rail-start, auto) auto;
   }
   :is(.page, .page > :where(.preview-selectable)) > .width-wide {
     width: min(var(--wide-width), 100% - 2 * var(--gutter));
@@ -217,6 +219,7 @@
   }
   :is(.page, .page > :where(.preview-selectable)) > .width-full {
     width: 100%;
+    margin-inline: 0;
     clear: both;
   }
   .block {
@@ -246,7 +249,7 @@
      which would leave the saved and live previews showing a different title than the page. */
   .page:not(.admin) > h1 {
     width: min(var(--title-width), 100% - 2 * var(--gutter));
-    text-align: center;
+    text-align: var(--head-align, center);
   }
 
   /* Images. A caption is as wide as its image up to the measure (media-blocks.css) and starts at
@@ -268,7 +271,7 @@
      keeps a video's frame and caption together on the same reading rail. */
   .page :is(.cta, .quote, .form, .video) > * {
     max-width: min(var(--content-width), 100cqi - 2 * var(--gutter, 0px));
-    margin-inline: auto;
+    margin-inline: var(--inner-start, auto) auto;
   }
   .page > .page-hero {
     margin-block-end: var(--space-3);
@@ -332,10 +335,10 @@
   /* An event's when and where: under the lead in the reading column, each term above its value
      so a long date or address wraps at 320 px without a column to squeeze it. */
   .page > .page-event {
-    margin: 0 auto var(--space-3);
+    margin-block: 0 var(--space-3);
     display: grid;
     gap: var(--space-2);
-    text-align: center;
+    text-align: var(--head-align, center);
   }
   .page-event dt {
     font-size: var(--step--1);
@@ -348,7 +351,7 @@
   /* An article's line under its header (rule 3). */
   .page > .page-meta {
     margin-block: 0 var(--space-3);
-    text-align: center;
+    text-align: var(--head-align, center);
     font-size: var(--step--1);
     color: var(--color-muted-fg);
   }
@@ -384,6 +387,7 @@
   }
   .page > .page-cover {
     width: 100%;
+    margin-inline: 0;
     margin-block-end: 4px;
   }
   .page-cover {
@@ -449,6 +453,7 @@
   }
   .page > .page-cover-caption {
     width: 100%;
+    margin-inline: 0;
     margin-block: 4px var(--space-3);
     padding-inline: var(--gutter);
     font-size: var(--step--1);
@@ -871,7 +876,7 @@
      readable measure within the actual container, including a narrow preview. */
   .faq > :is(h2, h3, details, .answer) {
     max-width: min(var(--content-width), 100% - 2 * var(--inset));
-    margin-inline: auto;
+    margin-inline: var(--inner-start, auto) auto;
   }
   .faq :is(summary, .answer) {
     overflow-wrap: anywhere;

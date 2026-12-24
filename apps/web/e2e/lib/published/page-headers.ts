@@ -73,6 +73,7 @@ export async function exerciseSplitHeader(page: Page, request: APIRequestContext
   });
   for (const size of [
     { width: 1440, height: 900 },
+    { width: 1280, height: 900 },
     { width: 800, height: 900 },
     { width: 375, height: 700 },
   ]) {
@@ -109,7 +110,7 @@ export async function exerciseSplitHeader(page: Page, request: APIRequestContext
     // Edge to edge like the cover, not in the text column.
     expect(boxes.header.width).toBeGreaterThanOrEqual(size.width - 20);
     // Side by side on a wide screen, the image under the panel on a phone.
-    if (size.width === 1440) {
+    if (size.width >= 1280) {
       expect(boxes.media.left).toBeGreaterThanOrEqual(boxes.panel.right - 1);
       expect(boxes.headingSize).toBeGreaterThan(2 * boxes.leadSize);
       expect(boxes.align).toBe('start');

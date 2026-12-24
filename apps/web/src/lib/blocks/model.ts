@@ -163,6 +163,8 @@ export interface RenderIntro {
    * page's (ADR 025, amended 2026-11-23).
    */
   header: DocumentHeader;
+  /** The front page in the frame layout under a standard header: the `h1` is read, not seen. */
+  titleHidden?: boolean;
   article?: {
     series?: string;
     portraits: boolean;
@@ -531,6 +533,8 @@ export interface RenderModel {
   title: string;
   /** Set when this item is a campaign's landing page: it renders in the campaign layout. */
   campaign?: RenderLanding | null;
+  /** Set on a page whose parts start on the site's frame (ADR 025, amended 2026-12-24). */
+  layout?: 'frame';
   /** The address-form prefix HTML puts in front of a site-root path. */
   base: string;
   blocks: RenderBlock[];

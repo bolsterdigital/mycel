@@ -4,52 +4,76 @@
 // theme at 65ch: a 734 px column gives a 367 px float at 1440 px (23rem) and 293 px at 768 px
 // (18.5rem). Below the breakpoints every layout but `full` sits between two of the page's gutters,
 // which `NARROW` says in the steps of that formula (base.css `--gutter`), at most a pixel under.
-// The rails come from theme/layout/rails.ts.
+// The rails come from theme/layout/rails.ts; `wide` is another rail on a page in the frame layout
+// (ADR 025, amended 2026-12-24), so a caller asks for the sizes of its page: `sizesOf(layout)`.
 //
 // Rejected: plain `100vw` below the breakpoints. It overshot a 359 px image on a 3x phone by one
 // variant step (w1280, 77 KB, where w1080 is enough). And `clamp()` in the attribute, which a
 // browser that reads only `calc()` there would skip.
-import { COLUMN_REM, GUTTER_REM, WIDE_REM } from '#lib/theme/layout/rails.js';
+import { COLUMN_REM, FRAME_REM, GUTTER_REM, WIDE_REM } from '#lib/theme/layout/rails.js';
+import type { RenderModel } from './model.js';
 
 const NARROW = '(min-width: 32rem) 93.75vw, calc(100vw - 2rem)';
 export const FLOAT_REM = 23;
 const FLOAT = `(min-width: 64rem) ${FLOAT_REM}rem, (min-width: 40rem) 18.5rem, ${NARROW}`;
-/** The wide rail between its gutters: at its full width, at the widest gutter, or narrow. */
-const WIDE_FROM = `(min-width: ${WIDE_REM + 2 * GUTTER_REM.max}rem)`;
 const BELOW_WIDE = `(min-width: 64rem) calc(100vw - ${2 * GUTTER_REM.max}rem), ${NARROW}`;
 
-export const IMAGE_SIZES = {
-  content: `(min-width: 48rem) ${COLUMN_REM}rem, ${NARROW}`,
-  wide: `${WIDE_FROM} ${WIDE_REM}rem, ${BELOW_WIDE}`,
-  full: '100vw',
-  'float-left': FLOAT,
-  'float-right': FLOAT,
-} as const;
+// The card grid (theme/layout/card-grid.css): three cards beside each other from a grid of 54rem,
+// two from 35.5rem. On the page's rails that is a page of 57.6rem and 37.9rem, and a card is then
+// at most 31% and 46% of it.
+const CARDS_BELOW = `(min-width: 57.6rem) 31vw, (min-width: 37.9rem) 46vw, ${NARROW}`;
 
-export type ImageLayout = keyof typeof IMAGE_SIZES;
+const PEOPLE_BELOW = `(min-width: 33.6rem) 47vw, ${NARROW}`;
 
-// A gallery has at least two images, so in the grid one is at most half its column above the
-// narrow step, whatever the number of images; a row shows most of one at a time.
-export const GALLERY_SIZES = {
-  grid: {
-    content: `(min-width: 48rem) ${COLUMN_REM / 2}rem, ${NARROW}`,
-    wide: `${WIDE_FROM} ${WIDE_REM / 2}rem, ${BELOW_WIDE}`,
-    full: `(min-width: 32rem) 50vw, 100vw`,
-  },
-  row: 'min(85vw, 28rem)',
-} as const;
+function sizesOn(wideRem: number) {
+  /** The rail between its gutters: at its full width, at the widest gutter, or narrow. */
+  const from = `(min-width: ${wideRem + 2 * GUTTER_REM.max}rem)`;
+  const image = {
+    content: `(min-width: 48rem) ${COLUMN_REM}rem, ${NARROW}`,
+    wide: `${from} ${wideRem}rem, ${BELOW_WIDE}`,
+    full: '100vw',
+    'float-left': FLOAT,
+    'float-right': FLOAT,
+  } as const;
+  return {
+    image,
+    // A gallery has at least two images, so in the grid one is at most half its column above the
+    // narrow step, whatever the number of images; a row shows most of one at a time.
+    gallery: {
+      grid: {
+        content: `(min-width: 48rem) ${COLUMN_REM / 2}rem, ${NARROW}`,
+        wide: `${from} ${wideRem / 2}rem, ${BELOW_WIDE}`,
+        full: `(min-width: 32rem) 50vw, 100vw`,
+      },
+      row: 'min(85vw, 28rem)',
+    },
+    // One of three on the rail; the reading column holds two.
+    card: {
+      content: `(min-width: 48rem) 21.5rem, (min-width: 37.9rem) 46vw, ${NARROW}`,
+      wide: `${from} ${((wideRem - 3) / 3).toFixed(1)}rem, ${CARDS_BELOW}`,
+      full: '(min-width: 54rem) 33vw, (min-width: 35.5rem) 50vw, 100vw',
+    },
+    // A people grid's cards are narrower at their smallest, 15rem, so four stand on the wide rail.
+    people: {
+      '2': `${from} ${((wideRem - 1.5) / 2).toFixed(1)}rem, ${PEOPLE_BELOW}`,
+      '3': `${from} ${((wideRem - 3) / 3).toFixed(1)}rem, (min-width: 51.2rem) 31vw, ${PEOPLE_BELOW}`,
+      '4': `${from} ${((wideRem - 4.5) / 4).toFixed(1)}rem, (min-width: 68.5rem) 24vw, (min-width: 51.2rem) 31vw, ${PEOPLE_BELOW}`,
+    },
+    // The lead story of an opening: two thirds of the rail beside the headlines, once the block
+    // has room for two columns (overview.css), else the whole rail.
+    leadStory: {
+      content: image.content,
+      wide: `${from} ${Math.ceil((wideRem * 2) / 3)}rem, (min-width: 51.2rem) 62vw, ${NARROW}`,
+      full: '(min-width: 48rem) 66vw, 100vw',
+    },
+  } as const;
+}
 
-// A card in a grid of them: at its widest just before the grid makes room for one more.
-export const CARD_SIZES = {
-  content: '(min-width: 48rem) 20rem, 100vw',
-  wide: '(min-width: 48rem) 24rem, 100vw',
-  full: '(min-width: 48rem) 24rem, 100vw',
-} as const;
+const READING = sizesOn(WIDE_REM);
+const FRAME = sizesOn(FRAME_REM);
 
-// The lead story of an opening: two thirds of the rail beside the headlines, once the block has
-// room for two columns (overview.css), else the whole rail.
-export const LEAD_STORY_SIZES = {
-  content: IMAGE_SIZES.content,
-  wide: `${WIDE_FROM} ${Math.ceil((WIDE_REM * 2) / 3)}rem, (min-width: 51.2rem) 62vw, ${NARROW}`,
-  full: '(min-width: 48rem) 66vw, 100vw',
-} as const;
+export type ImageLayout = keyof typeof READING.image;
+
+/** The sizes on a page of this layout; without one it is a reading page. */
+export const sizesOf = (layout: RenderModel['layout']): typeof READING | typeof FRAME =>
+  layout === 'frame' ? FRAME : READING;

@@ -14,6 +14,6 @@
   }: { zone: { title: string; model: RenderModel }; formState?: FormState | null } = $props();
 </script>
 
-<aside class="page prefooter" aria-label={zone.title}>
+<aside class="page prefooter" data-layout={zone.model.layout} aria-label={zone.title}>
   <Blocks model={zone.model} {formState} eagerFirstImage={false} />
 </aside>

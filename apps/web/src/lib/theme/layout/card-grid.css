@@ -1,0 +1,36 @@
+/* The one grid of cards: an overview, "Read more", a section's archive and a people grid. As many
+   columns as fit, at most `--card-cols` and none narrower than `--card-min`; the grid measures its
+   own room, so a narrow preview on a wide screen gets the narrow grid. A row that is not full keeps
+   its cards at the start, on the line of the heading above it. The gallery and the action row have
+   smaller tiles and their own steps. `sizesOf` (blocks/sizes.ts) says the same to the browser.
+   Rejected: `auto-fill` on the minimum alone, which put four cards of 260 px on the wide rail and
+   left empty tracks, and viewport media queries. */
+.overview-cards .overview-items,
+.archive-articles,
+.people-grid {
+  --card-cols: 3;
+  --card-min: 17rem;
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(
+      max(
+        min(100%, var(--card-min)),
+        (100% - (var(--card-cols) - 1) * var(--space-3)) / var(--card-cols)
+      ),
+      1fr
+    )
+  );
+  gap: var(--space-3);
+}
+/* The editor chooses how many people stand beside each other; a smaller least width keeps four of
+   them on the wide rail of a reading page. */
+.people-grid {
+  --card-min: 15rem;
+}
+.people-grid-2 {
+  --card-cols: 2;
+}
+.people-grid-4 {
+  --card-cols: 4;
+}

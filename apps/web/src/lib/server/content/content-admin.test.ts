@@ -358,6 +358,26 @@ describe('documentFrom(valuesOf(doc))', () => {
     expect(documentFrom(stored, without, '2026-11-23').presentation).toEqual(stored.presentation);
   });
 
+  it('reads a page layout beside its header, each kept without its choice (MY-392)', () => {
+    const v = valuesOf(page);
+    expect(v.pageLayout).toBe('reading');
+    expect(documentFrom(page, v, '2026-12-24')).not.toHaveProperty('presentation');
+    const framed = ContentDocument.parse(
+      documentFrom(page, { ...v, pageLayout: 'frame', headerLayout: 'cover' }, '2026-12-24')
+    );
+    expect(framed).toMatchObject({ presentation: { header: 'cover', layout: 'frame' } });
+    expect(valuesOf(framed).pageLayout).toBe('frame');
+    const { pageLayout: _layout, ...without } = valuesOf(framed);
+    expect(
+      documentFrom(framed, { ...without, headerLayout: 'standard' }, '2026-12-24')
+    ).toMatchObject({ presentation: { layout: 'frame' } });
+    const { headerLayout: _header, ...noHeader } = valuesOf(framed);
+    expect(
+      documentFrom(framed, { ...noHeader, pageLayout: 'reading' }, '2026-12-24')
+    ).toMatchObject({ presentation: { header: 'cover' } });
+    expect(valuesOf(article)).not.toHaveProperty('pageLayout');
+  });
+
   it('takes both images from their pickers: an id, none, or kept when the form has no picker', () => {
     const photo = '01900000-0000-7000-8000-0000000000e3';
     const chosen = documentFrom(

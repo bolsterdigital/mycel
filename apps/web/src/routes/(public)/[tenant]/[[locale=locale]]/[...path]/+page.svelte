@@ -149,6 +149,7 @@
   {#if data.consent}<ConsentBanner consent={data.consent} />{/if}
   <main
     class="page"
+    data-layout={data.model.layout}
     data-reading-support={data.readingSupport ? '' : undefined}
     data-drop-cap={data.dropCap && !data.intro.article ? '' : undefined}
     data-measure-initial={data.dropCap && data.intro.article?.initial ? '' : undefined}

@@ -24,6 +24,7 @@ import {
   type TenantInfo,
   type Principal,
   useCases,
+  hidesTitle,
 } from '@mycel/core';
 import { sectionPath } from '../../public/section-path.js';
 import { vacancyFacts } from '../../public/vacancy.js';
@@ -62,7 +63,8 @@ export async function introOf(
   doc: ContentDocument,
   locale: string,
   publishedAt: string | null,
-  site: Site
+  site: Site,
+  slug: string
 ) {
   const header = {
     lead: doc.lead?.[locale] ?? null,
@@ -91,6 +93,7 @@ export async function introOf(
       ...header,
       header: doc.presentation?.header ?? ('standard' as const),
       action: action && label ? { label, target: action.target } : null,
+      hideTitle: hidesTitle(doc.presentation?.layout, slug),
       ...(vacancy ? { vacancy: vacancyFacts(vacancy, site.tenant.name, locale) } : {}),
       ...(event ? { event: renderEvent(event, locale) } : {}),
     };

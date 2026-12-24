@@ -11,7 +11,7 @@
   import type { RenderBlock, RenderModel } from './model.js';
   import Picture from './Picture.svelte';
   import { withBase } from './rich-text.js';
-  import { IMAGE_SIZES } from './sizes.js';
+  import { sizesOf } from './sizes.js';
 
   let {
     block,
@@ -49,7 +49,7 @@
             <Picture
               image={block.poster}
               base={model.base}
-              sizes={header ? IMAGE_SIZES.wide : IMAGE_SIZES.content}
+              sizes={sizesOf(model.layout).image[header ? 'wide' : 'content']}
               {eager}
             />
             {#if duration}<span class="video-duration">{duration}</span>{/if}

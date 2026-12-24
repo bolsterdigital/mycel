@@ -2,8 +2,8 @@
 // `static/_image/lightbox.js` reads from the page, since it knows no language of its own.
 // Rejected: a word list per locale in the script, which puts copy outside the catalogs (ADR 007).
 
-import type { BlockCopy } from './model.js';
-import { COLUMN_REM, WIDE_REM, railPx } from '#lib/theme/layout/rails.js';
+import type { BlockCopy, RenderModel } from './model.js';
+import { COLUMN_REM, FRAME_REM, WIDE_REM, railPx } from '#lib/theme/layout/rails.js';
 import { FLOAT_REM, type ImageLayout } from './sizes.js';
 
 // Which images open larger: Dreamkit's rule (wings-media-blocks image/render.php), an image whose
@@ -13,22 +13,21 @@ import { FLOAT_REM, type ImageLayout } from './sizes.js';
 // opens: a link needs a name, and a decorative image has nothing to show larger. In a gallery every
 // image opens, as in Dreamkit, and the arrows walk that one gallery.
 // Rejected: opening every image, which for one already at its full size is a click for nothing.
-const RAIL_PX: Record<ImageLayout, number | null> = {
-  content: railPx(COLUMN_REM),
-  wide: railPx(WIDE_REM),
-  full: null,
-  'float-left': railPx(FLOAT_REM),
-  'float-right': railPx(FLOAT_REM),
+const railOf = (layout: ImageLayout, page: RenderModel['layout']): number | null => {
+  if (layout === 'full') return null;
+  if (layout === 'wide') return railPx(page === 'frame' ? FRAME_REM : WIDE_REM);
+  return railPx(layout === 'content' ? COLUMN_REM : FLOAT_REM);
 };
 
 /** The larger file an image block opens in its layout, or null when it stays as it is. */
 export function largerImage(
   image: { alt: string; large: { src: string; width: number; height: number } | null },
-  layout: ImageLayout | 'gallery'
+  layout: ImageLayout | 'gallery',
+  page?: RenderModel['layout']
 ): { src: string; width: number; height: number } | null {
   if (!image.alt || !image.large) return null;
   if (layout === 'gallery') return image.large;
-  const rail = RAIL_PX[layout];
+  const rail = railOf(layout, page);
   return rail !== null && image.large.width >= rail * 1.1 ? image.large : null;
 }
 

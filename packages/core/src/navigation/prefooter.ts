@@ -28,6 +28,8 @@ export const PublishedZone = z.object({
   /** The zone's title in the locale: the accessible name of its `aside`, not a heading. */
   title: z.string(),
   blocks: z.array(Block),
+  /** How the zone stands on its page, where it chose the frame (ADR 025, amended 2026-12-24). */
+  layout: z.literal('frame').optional(),
 });
 export type PublishedZone = z.infer<typeof PublishedZone>;
 
@@ -46,7 +48,15 @@ export const getPrefooter = defineUseCase({
       ? await ctx.content.revision(prefooter.itemId, prefooter.revisionId)
       : null;
     if (!prefooter || !revision) return { zone: null };
-    return { zone: { ...prefooter, ...projectDocument(revision.document, locale) } };
+    const { document } = revision;
+    const frame = document.type === 'page' && document.presentation?.layout === 'frame';
+    return {
+      zone: {
+        ...prefooter,
+        ...projectDocument(document, locale),
+        ...(frame ? { layout: 'frame' as const } : {}),
+      },
+    };
   },
 });
 

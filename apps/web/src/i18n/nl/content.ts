@@ -336,6 +336,11 @@ export const content: Partial<Record<UiKey, string>> = {
   'admin.content.field.pageHeaderLayout': 'Paginakop',
   'admin.content.field.pageHeaderLayoutHint':
     'Bepaalt hoe de pagina opent. Standaard: titel, intro en daaronder het beeld. Cover: het beeld schermvullend met de titel eroverheen. Gesplitst: titel, intro en één knop in een vlak in de accentkleur, het beeld ernaast; op een telefoon het beeld eronder.',
+  'admin.content.field.pageLayout': 'Paginavorm',
+  'admin.content.field.pageLayoutHint':
+    'Leespagina: tekst en blokken staan gecentreerd in een leeskolom. Overzichtspagina: alles begint links op de lijn van het logo en brede blokken gebruiken de hele breedte van de site; voor een voorpagina of archief. Op de voorpagina is de titel dan niet zichtbaar, wel voor schermlezers en zoekmachines.',
+  'admin.content.pageLayout.reading': 'Leespagina',
+  'admin.content.pageLayout.frame': 'Overzichtspagina',
   'admin.content.headerLayout.split': 'Gesplitst (tekstvlak naast het beeld)',
   'admin.content.headerLayout.noImagePage':
     'Zonder hero-afbeelding toont deze pagina de standaardkop.',

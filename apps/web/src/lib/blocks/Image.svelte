@@ -3,7 +3,7 @@
   import Credit from './Credit.svelte';
   import Picture from './Picture.svelte';
   import { LIGHTBOX_SCRIPT, largerImage, lightboxAttributes } from './lightbox.js';
-  import { IMAGE_SIZES, type ImageLayout } from './sizes.js';
+  import { sizesOf, type ImageLayout } from './sizes.js';
 
   let {
     image,
@@ -20,7 +20,7 @@
     anchor?: string;
   } = $props();
 
-  const large = $derived(largerImage(image, layout));
+  const large = $derived(largerImage(image, layout, model.layout));
 </script>
 
 <svelte:head>
@@ -35,7 +35,7 @@
   <Picture
     {image}
     base={model.base}
-    sizes={IMAGE_SIZES[layout]}
+    sizes={sizesOf(model.layout).image[layout]}
     {eager}
     {large}
     enlarge={model.copy.lightbox.enlarge}

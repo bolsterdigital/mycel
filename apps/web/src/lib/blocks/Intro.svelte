@@ -8,17 +8,20 @@
      it, stacked under the panel in a narrow container. Rejected: a CSS background image, which
      loses alt, srcset and the LCP hint. A media article's recording (ADR 025, amended 2026-11-27)
      takes the image's place: title, lead, the player with its transcript, then the meta line with
-     the duration; the video's poster is the header's image. -->
+     the duration; the video's poster is the header's image. A front page in the frame layout
+     (amended 2026-12-24) keeps its h1 for screen readers and search and does not show it: the logo
+     above it says the same. -->
 <script lang="ts">
   import { withBase } from './rich-text.js';
   import Actions from './Actions.svelte';
   import Credit from './Credit.svelte';
   import MediaStage from './MediaStage.svelte';
   import Picture from './Picture.svelte';
-  import { IMAGE_SIZES } from './sizes.js';
+  import { sizesOf } from './sizes.js';
   import type { RenderIntro, RenderModel } from './model.js';
 
   let { intro, model }: { intro: RenderIntro; model: RenderModel } = $props();
+  const { wide } = $derived(sizesOf(model.layout).image);
 </script>
 
 {#snippet caption()}
@@ -137,7 +140,7 @@
       <Picture
         image={intro.hero}
         base={model.base}
-        sizes={portrait ? 'min(40dvh, 100vw)' : IMAGE_SIZES.wide}
+        sizes={portrait ? 'min(40dvh, 100vw)' : wide}
         eager
       />
       {#if intro.hero.caption || intro.hero.credit}
@@ -194,7 +197,7 @@
   {/if}
   {@render meta()}
 {:else}
-  <h1>{model.title}</h1>
+  <h1 class:title-hidden={intro.titleHidden}>{model.title}</h1>
   {@render lead()}
   {@render event()}
   {#if intro.hero}
@@ -202,7 +205,7 @@
       <Picture
         image={intro.hero}
         base={model.base}
-        sizes={intro.article ? '(max-width: 40rem) 100vw, min(67.5dvh, 45rem)' : IMAGE_SIZES.wide}
+        sizes={intro.article ? '(max-width: 40rem) 100vw, min(67.5dvh, 45rem)' : wide}
         framed={!!intro.article}
         eager
       />
@@ -212,7 +215,7 @@
     </figure>
   {/if}
   {@render meta()}
-  {#if !intro.hero}<hr class="page-rule" />{/if}
+  {#if !intro.hero && !intro.titleHidden}<hr class="page-rule" />{/if}
 {/if}
 
 <style>

@@ -42,6 +42,7 @@
        a refused draft (an error page) never replaces the last good image (#66 PR 6d). -->
   <main
     class="page"
+    data-layout={form.model.layout}
     data-drop-cap={form.dropCap && !form.intro.article ? '' : undefined}
     data-measure-initial={form.dropCap && form.intro.article?.initial ? '' : undefined}
     data-live-preview-rendered

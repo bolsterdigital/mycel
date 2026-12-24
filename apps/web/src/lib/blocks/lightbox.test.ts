@@ -15,6 +15,9 @@ describe('largerImage (Dreamkit: at least 10% wider than on the page)', () => {
     expect(largerImage(image(774), 'content')).toBeNull();
     expect(largerImage(image(1197), 'wide')).not.toBeNull();
     expect(largerImage(image(1196), 'wide')).toBeNull();
+    // On a page in the frame layout `wide` is the frame, 1320 px.
+    expect(largerImage(image(1453), 'wide', 'frame')).not.toBeNull();
+    expect(largerImage(image(1451), 'wide', 'frame')).toBeNull();
   });
 
   it('never opens a full-width image, one without an alt or without a variant', () => {

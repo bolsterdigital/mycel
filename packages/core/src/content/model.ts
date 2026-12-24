@@ -276,6 +276,15 @@ export const PAGE_HEADERS = ['standard', 'cover', 'split'] as const;
 export const DOCUMENT_HEADERS = [...PAGE_HEADERS, 'wide'] as const;
 export type DocumentHeader = (typeof DOCUMENT_HEADERS)[number];
 
+/**
+ * The closed choice of page layouts (ADR 025, amended 2026-12-24): `reading` centres every part on
+ * its own rail, `frame` starts them all on the edge of the site's frame, for a front page or an
+ * archive. Rejected: the choice on an article, whose text is what `reading` is for, and deriving
+ * it from the blocks, which would turn the page over when an editor adds a paragraph.
+ */
+export const PAGE_LAYOUTS = ['reading', 'frame'] as const;
+export type PageLayout = (typeof PAGE_LAYOUTS)[number];
+
 function documentSchemas<B extends typeof Block | typeof BlockInput>(block: B) {
   const base = {
     title: localized(z.string().min(1).max(200)),
@@ -329,9 +338,14 @@ function documentSchemas<B extends typeof Block | typeof BlockInput>(block: B) {
        * `standard`. The `action` is the split header's one button, the same shape as a hero
        * block's; a target that is no longer available renders nothing, as in the navigation
        * (ADR 036). Rejected: a `content_block_refs` row for it, which belongs to a block id.
+       * `layout` is how the page's parts stand (`PAGE_LAYOUTS`); absent reads as `reading`.
        */
       presentation: z
-        .object({ header: z.enum(PAGE_HEADERS).optional(), action: BlockAction.optional() })
+        .object({
+          header: z.enum(PAGE_HEADERS).optional(),
+          action: BlockAction.optional(),
+          layout: z.enum(PAGE_LAYOUTS).optional(),
+        })
         .strict()
         .optional(),
     })

@@ -10,6 +10,9 @@ import { galleryImage, headerImage, image } from './media.js';
 const NL = ['nl'];
 const NL_EN = ['nl', 'en'];
 
+/** The front page and the archives stand on the site's frame (ADR 025, amended 2026-12-24). */
+const FRAME = { presentation: { layout: 'frame' as const } };
+
 const page = (title: Record<string, string>, locales = NL) => ({
   type: 'page' as const,
   title,
@@ -64,6 +67,7 @@ export const OTTERDAM_PAGES: ItemDef[] = [
     slug: 'index',
     document: (r) => ({
       ...page({ nl: 'Otterdam', en: 'Otterdam' }, NL_EN),
+      ...FRAME,
       ...headerImage(r, 'kijken', NL_EN),
       lead: {
         nl: 'De otter is terug in de Maasdelta. Wij zorgen dat hij in en om Rotterdam kan blijven: met onderzoek, veilige oversteekplaatsen en schoon water.',
@@ -216,6 +220,7 @@ export const OTTERDAM_PAGES: ItemDef[] = [
     slug: 'team',
     document: (r) => ({
       ...page({ nl: 'Ons team' }),
+      ...FRAME,
       lead: { nl: 'Zes mensen, één doel: een stad waar de otter kan blijven.' },
       blocks: [
         say({
@@ -678,6 +683,7 @@ export const OTTERDAM_PAGES: ItemDef[] = [
     slug: 'nieuws',
     document: () => ({
       ...page({ nl: 'Nieuws' }),
+      ...FRAME,
       lead: { nl: 'Alles wat we schreven, het nieuwste eerst.' },
       blocks: [
         say({ nl: 'Kies hieronder een bericht, of blader verder in het archief.' }),

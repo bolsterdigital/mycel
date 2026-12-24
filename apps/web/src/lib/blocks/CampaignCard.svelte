@@ -18,7 +18,7 @@
   import CampaignLayout from './CampaignLayout.svelte';
   import Picture from './Picture.svelte';
   import CardPlaceholder from './CardPlaceholder.svelte';
-  import { IMAGE_SIZES } from './sizes.js';
+  import { sizesOf } from './sizes.js';
 
   let {
     block,
@@ -89,7 +89,7 @@
             level: depth + 1,
             href: c.href,
             image: c.image,
-            sizes: IMAGE_SIZES[block.width],
+            sizes: sizesOf(model.layout).image[block.width],
             clamp: !!block.body && !block.body.open,
           }}
           {model}

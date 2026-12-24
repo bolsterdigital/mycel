@@ -27,7 +27,7 @@
   segments: SearchSegment[]
 )}{#each segments as segment, i (i)}{#if segment.match}<mark>{segment.text}</mark
       >{:else}{segment.text}{/if}{/each}{/snippet}
-<main class="page search-page">
+<main class="page search-page" data-layout="frame">
   <h1>{title}</h1>
   <search>
     <form id="search-form" class="search-form" method="get" action={data.action}>
@@ -47,7 +47,7 @@
     </form>
   </search>
   {#if data.q}
-    <div class="search-layout">
+    <div class="search-layout width-wide">
       <details class="search-filters" open={data.filtered}>
         <summary>{t('public.search.filters')}</summary>
         <div class="search-filters-body">

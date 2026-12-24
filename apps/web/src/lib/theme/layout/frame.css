@@ -1,0 +1,61 @@
+/* The frame layout of a page (ADR 025, amended 2026-12-24): a front page, an archive, a section or
+   the search. In the reading layout every part is centred on its own rail, so on a page of headings
+   and card rows the headings start on one line and the cards on another. Here every part starts on
+   the frame's line, under the logo: title, text and ordinary blocks keep the reading column at most
+   and begin there, a wide block is the frame, a full one stays the page's width.
+   base.css reads the properties below; without them they fall back to the reading layout.
+   Rejected: `.page` as a CSS grid with named lines, in which a floated image cannot stand beside
+   text and the margins that meet the header and footer no longer collapse. */
+.page[data-layout='frame'] {
+  --wide-width: var(--frame-width);
+  --frame-inset: max(var(--gutter), (100% - var(--frame-width)) / 2);
+  --rail-start: var(--frame-inset);
+  --inner-start: 0px;
+  --head-align: start;
+}
+.page[data-layout='frame'] > .page-rule {
+  width: min(var(--frame-width), 100% - 2 * var(--gutter));
+}
+.page[data-layout='frame'] > .vacancy-apply .actions {
+  justify-content: flex-start;
+}
+/* The front page's h1 stays in the document for screen readers and search; the logo above it says
+   the same. What follows it opens the page, so it gives up its outer margin as a title would. */
+.page[data-layout='frame'] > .title-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.page[data-layout='frame'] > .title-hidden + :not(.preview-selectable),
+.page[data-layout='frame'] > .title-hidden + .preview-selectable > :first-child {
+  margin-block-start: 0;
+}
+/* A band runs to the screen's edges and its text starts on the line. What an editor centred or set
+   to the end, and a pull quote, whose lines are centred, stays in the middle of its band. */
+:is(.page[data-layout='frame'], .page[data-layout='frame'] > .preview-selectable)
+  > .width-full:is(.cta, .quote, .form, .video, .faq) {
+  padding-inline: var(--frame-inset);
+}
+.page[data-layout='frame'] :is(.align-center, .align-end, .quote-pullquote) {
+  --inner-start: auto;
+}
+.page[data-layout='frame'] .image.width-full {
+  --caption-inset: var(--frame-inset);
+}
+.page[data-layout='frame'] > .page-cover-caption {
+  padding-inline: var(--frame-inset);
+}
+/* An image beside the text stays within the reading column: at the start there is no room beside
+   it to stand out in, and at the end it would leave the text. */
+:is(.page[data-layout='frame'], .page[data-layout='frame'] > .preview-selectable)
+  > .layout-float-left {
+  --float-outer: var(--frame-inset);
+}
+:is(.page[data-layout='frame'], .page[data-layout='frame'] > .preview-selectable)
+  > .layout-float-right {
+  --float-outer: calc(100% - var(--frame-inset) - var(--float-column));
+}
