@@ -79,9 +79,10 @@
   .page-split-panel {
     justify-items: start;
     padding: max(var(--space-4), 4cqi);
-    /* The text starts on the frame, under the logo. In cqi: a percentage here would be of the
-       panel's own column. */
-    padding-inline-start: max(var(--space-4), 4cqi, (100cqi - var(--frame-width)) / 2);
+    /* The text starts on the frame, under the logo, at every width: this is the page's
+       `--frame-inset` in cqi, because a percentage here would be of the panel's own column. Not
+       also the panel's own padding: 4cqi is more than the frame's inset up to 1435 px. */
+    padding-inline-start: max(var(--gutter), (100cqi - var(--frame-width)) / 2);
     text-align: start;
   }
   .page-split-panel h1 {
