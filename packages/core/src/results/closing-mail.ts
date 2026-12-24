@@ -104,13 +104,13 @@ export function renderClosingMail(input: ClosingMailInput): MailMessage {
   const html = `<!doctype html>
 <html lang="${escapeHtml(locale)}">
   <head><meta charset="utf-8"><title>${escapeHtml(params.title)}</title></head>
-  <body style="font-family:system-ui,sans-serif;line-height:1.5;color:#18181b;max-width:36rem;padding:1.5rem">
+  <body style="font-family:system-ui,sans-serif;line-height:1.5;color:#18181b;max-width:36rem;padding:1.5rem;overflow-wrap:break-word">
     <h1 style="font-size:1.25rem;line-height:1.25">${escapeHtml(params.title)}</h1>
     <p>${escapeHtml(intro)}</p>
     <p style="font-size:1.5rem;line-height:1.25;font-weight:600">${escapeHtml(total)}</p>
 ${rest.length ? `    <ul style="padding-left:1.25rem">${rest.map((fact) => `<li>${escapeHtml(fact)}</li>`).join('')}</ul>\n` : ''}    <p><a href="${url}" style="display:inline-block;background:#18181b;color:#fff;padding:.75rem 1.25rem;border-radius:.5rem;text-decoration:none">${escapeHtml(m('mail.closing.button'))}</a></p>
-    <p style="font-size:.875rem;color:#52525b">${escapeHtml(m('mail.confirm.fallback'))}<br><a href="${url}" style="color:#52525b">${url}</a></p>
-    <p style="font-size:.875rem;color:#52525b">${escapeHtml(m('mail.closing.why'))}<br><a href="${settings}" style="color:#52525b">${settings}</a></p>
+    <p style="font-size:.875rem;color:#52525b;overflow-wrap:anywhere">${escapeHtml(m('mail.confirm.fallback'))}<br><a href="${url}" style="color:#52525b">${url}</a></p>
+    <p style="font-size:.875rem;color:#52525b;overflow-wrap:anywhere">${escapeHtml(m('mail.closing.why'))}<br><a href="${settings}" style="color:#52525b">${settings}</a></p>
   </body>
 </html>`;
   return {
