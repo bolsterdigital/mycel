@@ -1363,45 +1363,42 @@ test.describe('content-admin', () => {
         return response.json();
       };
       await login(page, '/admin/probe');
-      for (const [label, at] of [
-        ['autumn', '2030-10-27T01:30:00.000Z'],
-        ['seconds', '2030-01-04T08:00:45.123Z'],
-      ] as const) {
-        const edit = await newPage(page, slugFor(`repin-${label}`), `Planned ${label}`);
-        const itemId = edit.split('/').at(-1)!;
-        const oldRevisionId = await page.locator('input[name="baseRevisionId"]').inputValue();
-        const before = await call('content.item.schedule', {
-          itemId,
-          revisionId: oldRevisionId,
-          locale: 'nl',
-          at,
-        });
-        expect(
-          before.publication.find((state: { locale: string }) => state.locale === 'nl')
-        ).toMatchObject({
-          scheduledRevisionId: oldRevisionId,
-          scheduledFor: at,
-        });
+      // Both in one instant: the hour a form cannot name, and seconds it does not show.
+      const at = '2030-10-27T01:30:45.123Z';
+      const edit = await newPage(page, slugFor('repin'), 'Planned');
+      const itemId = edit.split('/').at(-1)!;
+      const oldRevisionId = await page.locator('input[name="baseRevisionId"]').inputValue();
+      const before = await call('content.item.schedule', {
+        itemId,
+        revisionId: oldRevisionId,
+        locale: 'nl',
+        at,
+      });
+      expect(
+        before.publication.find((state: { locale: string }) => state.locale === 'nl')
+      ).toMatchObject({
+        scheduledRevisionId: oldRevisionId,
+        scheduledFor: at,
+      });
 
-        await page.goto(edit);
-        await closePublication(page);
-        await page.locator('#title\\.nl').fill(`Updated ${label}`);
-        await save(page);
-        const newRevisionId = await page.locator('input[name="baseRevisionId"]').inputValue();
-        expect(newRevisionId).not.toBe(oldRevisionId);
-        await openPublication(page);
-        await card(page, 'nl')
-          .getByRole('button', { name: 'Deze versie op dat moment publiceren', exact: true })
-          .click();
-        await expect(page).toHaveURL(`${edit}?done=repin&locale=nl`);
-        const after = await call('content.item.get', { itemId });
-        expect(
-          after.item.publication.find((state: { locale: string }) => state.locale === 'nl')
-        ).toMatchObject({
-          scheduledRevisionId: newRevisionId,
-          scheduledFor: at,
-        });
-      }
+      await page.goto(edit);
+      await closePublication(page);
+      await page.locator('#title\\.nl').fill('Updated');
+      await save(page);
+      const newRevisionId = await page.locator('input[name="baseRevisionId"]').inputValue();
+      expect(newRevisionId).not.toBe(oldRevisionId);
+      await openPublication(page);
+      await card(page, 'nl')
+        .getByRole('button', { name: 'Deze versie op dat moment publiceren', exact: true })
+        .click();
+      await expect(page).toHaveURL(`${edit}?done=repin&locale=nl`);
+      const after = await call('content.item.get', { itemId });
+      expect(
+        after.item.publication.find((state: { locale: string }) => state.locale === 'nl')
+      ).toMatchObject({
+        scheduledRevisionId: newRevisionId,
+        scheduledFor: at,
+      });
     });
   });
 

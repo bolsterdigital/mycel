@@ -38,7 +38,16 @@ Hand-written, from provider payloads kept as files under `packages/<adapter>/fix
 
 **Where:** `apps/web/e2e/*.spec.ts`. **Needs:** Postgres, Chromium.
 
-Hand-written, budgeted: the flows where money, consent or access changes hands (signup with double opt-in, donate, member sign-in, publish). Ten specs, not a hundred, each with a flow it names (`money`, `consent`, `access`, `publish`) on its first line, so one flow may take several specs while the total holds; `ui-gate.spec.ts` is the one generic gate, over the routes in `apps/web/e2e/routes.ts`, and a flow spec gates only the state it makes itself. The sign-in, the axe check, the layout gate (320 CSS px, 200% text), use-case fixtures, the project check (`onlyA11y`, `isA11y`), the HTTP API (`requireApi`, `callApi`) and the wait for a form's minimum fill time (`pastMinimumFillTime`) live once in `apps/web/e2e/lib/`; `scripts/gates/e2e-budget.test.mjs` keeps them there and holds the count and the tags. Two of them are the reference flows every phase is judged against: **campaign** (campaign page, petition, confirmation, segment, follow-up mail, unsubscribe) and **journalism** (article, review, scheduled publish, homepage, newsletter, reader sign-in, visible correction); each grows as the phases deliver its steps.
+Hand-written, budgeted: the flows where money, consent or access changes hands (signup with double opt-in, donate, member sign-in, publish). Ten specs, not a hundred, each with a flow it names (`money`, `consent`, `access`, `publish`) on its first line, so one flow may take several specs while the total holds; `ui-gate.spec.ts` is the one generic gate, over the routes in `apps/web/e2e/routes.ts`, and a flow spec gates only the state it makes itself. The sign-in, the axe check, the layout gate (320 CSS px, 200% text), use-case fixtures, the project checks (`onlyA11y`, `onlyNoJs`, `isA11y`), the language of a flow (`flowLocale`), the HTTP API (`requireApi`, `callApi`) and the wait for a form's minimum fill time (`pastMinimumFillTime`) live once in `apps/web/e2e/lib/`; `scripts/gates/e2e-budget.test.mjs` keeps them there and holds the count and the tags. Two of them are the reference flows every phase is judged against: **campaign** (campaign page, petition, confirmation, segment, follow-up mail, unsubscribe) and **journalism** (article, review, scheduled publish, homepage, newsletter, reader sign-in, visible correction); each grows as the phases deliver its steps.
+
+An assertion lives in one layer, and a test runs once per axis that can change its answer. The browser is for what only a browser can see. Four rules follow, from the count that found a sixth of the suite proving nothing new:
+
+1. **Sample a grid.** Every value of every axis (width, text size, language, colour mode) occurs, and the heaviest combination always: 320 CSS px, 200% text, the longest labels. Not every combination.
+2. **A flow runs in one language per project.** `flowLocale` gives Dutch with JavaScript and axe, English without, so both catalogs meet every step and every layout check once. Loop over languages only for output that is itself translated.
+3. **A test without a page runs in one project** (`onlyNoJs`): it only sends requests, and the project changes nothing about them.
+4. **A rule a unit test proves is not proven again here.** The browser keeps at most the main path through the real chain, and names the unit test that holds the rest.
+
+A test on a security boundary (CSRF, CSP, host routing, sessions, tenant isolation) changes only by rule 3.
 
 ### Repository gates
 

@@ -1880,7 +1880,8 @@ test.describe('after a save that merged', () => {
 
   // A publication action after a save that merged would put live what the publisher
   // never saw. It is not taken: the screen comes back on the merged revision, says with whose
-  // save, and the action is chosen again. With and without JavaScript.
+  // save, and the action is chosen again. With and without JavaScript. That a save which adds
+  // nothing is held too is save-publication.test.ts's.
   test('publishing from an outdated form that merged publishes nothing unseen', async ({
     page,
     request,
@@ -1916,47 +1917,6 @@ test.describe('after a save that merged', () => {
     const live = await item();
     expect(live.item.publication.find((p: { locale: string }) => p.locale === 'nl')).toMatchObject({
       publishedRevisionId: after.revision.id,
-    });
-  });
-
-  // A form whose changes are all in the newest revision merges into exactly that revision, and
-  // core writes nothing. The newest holds more than the form showed, so nothing is published.
-  test('publishing changes another save already made publishes nothing unseen', async ({
-    page,
-    request,
-  }) => {
-    await login(page, '/admin/probe');
-    const edit = await newPage(page, slugFor('subset'), 'Eerste versie');
-    const itemId = edit.split('/').at(-1)!;
-    const item = async () => callApi(request, 'content.item.get', { itemId });
-    const { revision } = await item();
-    const theirs = await callApi(request, 'content.item.update', {
-      itemId,
-      baseRevisionId: revision.id,
-      document: {
-        ...revision.document,
-        title: { nl: 'Dezelfde correctie' },
-        lead: { nl: 'Concept van een ander' },
-      },
-    });
-    await page.locator('#title\\.nl').fill('Dezelfde correctie');
-    await openPublication(page);
-    const publish = () =>
-      page.locator('#publication-nl').getByRole('button', { name: 'Publiceren', exact: true });
-    await reloadsEditor(page, () => publish().click());
-    await expect(page).toHaveURL(new RegExp(`\\?held&merged=${theirs.revision.id}$`));
-    await expect(page.getByRole('status')).toContainText('niets gepubliceerd');
-    const after = await item();
-    expect(after.revision.id).toBe(theirs.revision.id);
-    expect(after.item.publication.find((p: { locale: string }) => p.locale === 'nl')).toMatchObject(
-      { publishedRevisionId: null }
-    );
-    await openPublication(page);
-    await reloadsEditor(page, () => publish().click());
-    await expect(page).toHaveURL(/\?done=publish/);
-    const live = await item();
-    expect(live.item.publication.find((p: { locale: string }) => p.locale === 'nl')).toMatchObject({
-      publishedRevisionId: theirs.revision.id,
     });
   });
 

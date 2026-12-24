@@ -106,6 +106,38 @@ describe('save before a publication action', () => {
       expect(revisions).toHaveLength(2);
     }
   );
+
+  // The form's change is already in the newest revision, so core writes nothing. The newest holds
+  // more than the form showed, so nothing is published; on the revision shown now it is.
+  it('holds a publish whose changes another save already made, then publishes what is shown', async () => {
+    const { item, revision } = await invoker.run(useCases.createItem, state.principal, {
+      slug: 'subset',
+      document,
+    });
+    const theirs = await invoker.run(useCases.updateItem, state.principal, {
+      itemId: item.id,
+      baseRevisionId: revision.id,
+      document: { ...document, title: { nl: 'Mijn titel' }, lead: { nl: 'Concept van een ander' } },
+    });
+    const publish = (on: typeof revision) =>
+      actions.publish!(event(item.id, on.id, on.document, 'publish'));
+    const published = async () => {
+      const now = await invoker.run(useCases.getItem, state.principal, { itemId: item.id });
+      expect(now.revision.id).toBe(theirs.revision.id);
+      return now.item.publication.find((p) => p.locale === 'nl')?.publishedRevisionId ?? null;
+    };
+    await expect(publish(revision)).rejects.toMatchObject({
+      status: 303,
+      location: `/admin/probe/content/${item.id}?held&merged=${theirs.revision.id}`,
+    });
+    expect(await published()).toBeNull();
+    await expect(publish(theirs.revision)).rejects.toMatchObject({
+      status: 303,
+      location: `/admin/probe/content/${item.id}?done=publish&locale=nl`,
+    });
+    expect(await published()).toBe(theirs.revision.id);
+  });
+
   it('publishes on a current base even when that revision has historical merge provenance', async () => {
     const { item, revision } = await invoker.run(useCases.createItem, state.principal, {
       slug: 'current',

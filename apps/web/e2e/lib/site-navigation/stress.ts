@@ -53,6 +53,44 @@ export const NAVIGATION_STATES: {
   },
 ];
 
+/** One page state of a boundary walk; width 0 leaves the size to the real browser zoom. */
+export interface Cell {
+  locale: 'nl' | 'en';
+  width: number;
+  text: '' | '200%';
+  colors: 'none' | 'active';
+}
+
+/**
+ * A sample of the grid, not the grid: every width, language, text size and colour mode occurs, and
+ * the heaviest combination (320 px, 200% text) comes first, where the evidence is captured. Every
+ * width has a cell at ordinary text, the only one whose layout shift is the page's own.
+ * Rejected: every combination, 24 page states per fixture and project. The four boundary walks
+ * took 5:27 of every run that way, to ask one question: does the chrome stay whole at its limits.
+ */
+export const PUBLIC_CELLS: readonly Cell[] = [
+  { locale: 'nl', width: 320, text: '200%', colors: 'none' },
+  { locale: 'en', width: 320, text: '', colors: 'active' },
+  { locale: 'nl', width: 768, text: '', colors: 'active' },
+  { locale: 'en', width: 1440, text: '', colors: 'none' },
+];
+/**
+ * Real 400% browser zoom, for the fixtures whose own size presses on a narrow bar. It leaves a
+ * viewport of 360 CSS px, where every fixture already stands at 320 in PUBLIC_CELLS; what it adds
+ * is that the browser's zoom gives the page that width.
+ */
+export const zoomStates = () =>
+  NAVIGATION_STATES.filter(({ name }) => !['empty', 'one-action', 'only-actions'].includes(name));
+export const ZOOM_CELLS: readonly Cell[] = [
+  { locale: 'nl', width: 0, text: '200%', colors: 'active' },
+  { locale: 'en', width: 0, text: '', colors: 'none' },
+];
+/** The admin's previews, which have no forced-colours walk. */
+export const PREVIEW_CELLS: readonly Omit<Cell, 'colors'>[] = [
+  { locale: 'nl', width: 320, text: '200%' },
+  { locale: 'en', width: 1440, text: '' },
+];
+
 export async function seedNavigationStress(state: (typeof NAVIGATION_STATES)[number]) {
   const slug = `nav-stress-${state.name}-${Math.random().toString(36).slice(2, 9)}`;
   const { tenantId, homeItemId } = await seedSiteSettings(slug, `${slug}-single`, state.links);
@@ -95,9 +133,7 @@ export async function exerciseNavigationStress(
   page: Page,
   state: (typeof NAVIGATION_STATES)[number],
   slug: string,
-  locale: string,
-  widths: number[] = [320, 768, 1440],
-  colorModes: readonly ('none' | 'active')[] = ['none', 'active']
+  cells: readonly Cell[] = PUBLIC_CELLS
 ) {
   let failedFonts = 0;
   if (state.fontFailure)
@@ -107,129 +143,127 @@ export async function exerciseNavigationStress(
     });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const cls: ({ cell: string } & Awaited<ReturnType<typeof loadLayoutShift>>)[] = [];
-  for (const colors of colorModes) {
+  for (const { locale, width, text, colors } of cells) {
+    // The heaviest state of the walk carries the screenshots and axe.
+    const heaviest = text === '200%' && width === cells[0]!.width;
     await page.emulateMedia({ forcedColors: colors });
     expect(await page.evaluate(() => matchMedia('(forced-colors: active)').matches)).toBe(
       colors === 'active'
     );
-    for (const width of widths) {
-      if (width) await page.setViewportSize({ width, height: 900 });
-      for (const text of ['', '200%']) {
-        await page.goto(`http://127.0.0.1:4173/${slug}/${locale === 'en' ? 'en/' : ''}home`);
-        const description = `${state.name}/${locale}/${width || 'browser-zoom'}/${text || '100%'}/${colors}`;
-        const header = page.locator('.site-header');
-        if (width && !text) {
-          // The load's own shifts, before the test resizes text, focuses or clicks.
-          if (isA11y()) await expect(header).toHaveAttribute('data-enhanced', '');
-          const shift = await loadLayoutShift(page, isA11y());
-          cls.push({ cell: description, ...shift });
-          expect
-            .soft(shift.value, `${description}: CLS ${JSON.stringify(shift)}`)
-            .toBeLessThanOrEqual(CLS_LIMIT);
-        }
-        await setTextSize(page, text);
-        if (isA11y()) await expect(header).toHaveAttribute('data-enhanced', '');
-        else {
-          await expect(header).not.toHaveAttribute('data-enhanced', '');
-          await expect(page.locator('.site-dialog')).toHaveCount(0);
-        }
-        await layoutGate(page, description, '.site-header');
-        await layoutGate(page, description, '.site-footer');
-        if (colors === 'active')
-          expect(await forcedColorsProblems(page, '.site-header'), description).toEqual([]);
-        if (width === widths[0] && text === '200%') {
-          // The focus audit may scroll past the logo; capture the complete header again.
-          await header.scrollIntoViewIfNeeded();
-          await screenshot(page, `${state.name}-${locale}-${colors}-header`, width);
-        }
-        const toggle = header.locator('.site-menu-toggle');
-        await toggle.focus();
-        await page.keyboard.press('Enter');
-        const panel = page.locator('.site-panel');
-        await expect(panel).toBeVisible();
-        if (isA11y())
-          await page.locator('.site-dialog').evaluate(async (d) => {
-            await Promise.all(d.getAnimations().map((a) => a.finished));
-          });
-        if (state.logo)
-          expect(
-            await header
-              .locator('img')
-              .evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)
-          ).toBe(true);
-        const links = panel.locator('.site-tree a, .site-panel-actions a');
-        await expect(links).toHaveCount(state.count);
-        await attachJson(
-          `geometry-${state.name}-${locale}-${width}-${text || 'normal'}-${colors}.json`,
-          await page.locator('.site-identity, .site-tree a').evaluateAll((els) =>
-            els
-              .filter((e) => e.checkVisibility())
-              .slice(0, 3)
-              .map((e) => ({
-                text: e.textContent,
-                width: e.clientWidth,
-                scroll: e.scrollWidth,
-                font: getComputedStyle(e).fontSize,
-                html: e.outerHTML,
-              }))
-          )
-        );
-        await layoutGate(page, description, isA11y() ? '.site-dialog' : '.site-header');
-        if (colors === 'active') {
-          // The colour audit walks focus; resume the original opener-to-destination path.
-          const focused = await page.locator(':focus').elementHandle();
-          expect(focused).not.toBeNull();
-          expect(
-            await forcedColorsProblems(page, isA11y() ? '.site-dialog' : '.site-panel'),
-            description
-          ).toEqual([]);
-          await focused!.focus();
-        }
-        if (width === widths[0] && text === '200%') {
-          await expectNoAxeViolations(page, { label: description });
-          await screenshot(page, `${state.name}-${locale}-${colors}-panel`, width);
-          if (state.count) {
-            await links.first().scrollIntoViewIfNeeded();
-            await screenshot(page, `${state.name}-${locale}-${colors}-links`, width);
-          }
-        }
-        expect(
-          await panel.evaluate((el) =>
-            [el, ...el.querySelectorAll('*')].every((node) => {
-              const style = getComputedStyle(node);
-              return (
-                style.transitionDuration.split(',').every((value) => parseFloat(value) === 0) &&
-                style.animationName === 'none'
-              );
-            })
-          )
-        ).toBe(true);
-        if (state.count) {
-          // The final destination must remain keyboard reachable even below a long scroll area.
-          for (let step = 0; step < state.count + 12; step++) {
-            if (await links.last().evaluate((el) => el === document.activeElement)) break;
-            await page.keyboard.press('Tab');
-          }
-          await expect(links.last()).toBeFocused();
-          if (colors === 'active')
-            expect(
-              await links.last().evaluate((el) => {
-                const style = getComputedStyle(el);
-                return style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0;
-              }),
-              `${description}: final destination focus outline`
-            ).toBe(true);
-          await page.keyboard.press('Enter');
-          await expect(page).toHaveURL(/\/home\?destination=\d+$/);
-        } else if (isA11y()) {
-          await page.keyboard.press('Escape');
-          await expect(toggle).toBeFocused();
-        } else {
-          await toggle.focus();
-          await page.keyboard.press('Enter');
-          await expect(panel).toBeHidden();
-        }
+    if (width) await page.setViewportSize({ width, height: 900 });
+    await page.goto(`http://127.0.0.1:4173/${slug}/${locale === 'en' ? 'en/' : ''}home`);
+    const description = `${state.name}/${locale}/${width || 'browser-zoom'}/${text || '100%'}/${colors}`;
+    const header = page.locator('.site-header');
+    if (width && !text) {
+      // The load's own shifts, before the test resizes text, focuses or clicks.
+      if (isA11y()) await expect(header).toHaveAttribute('data-enhanced', '');
+      const shift = await loadLayoutShift(page, isA11y());
+      cls.push({ cell: description, ...shift });
+      expect
+        .soft(shift.value, `${description}: CLS ${JSON.stringify(shift)}`)
+        .toBeLessThanOrEqual(CLS_LIMIT);
+    }
+    await setTextSize(page, text);
+    if (isA11y()) await expect(header).toHaveAttribute('data-enhanced', '');
+    else {
+      await expect(header).not.toHaveAttribute('data-enhanced', '');
+      await expect(page.locator('.site-dialog')).toHaveCount(0);
+    }
+    await layoutGate(page, description, '.site-header');
+    await layoutGate(page, description, '.site-footer');
+    if (colors === 'active')
+      expect(await forcedColorsProblems(page, '.site-header'), description).toEqual([]);
+    if (heaviest) {
+      // The focus audit may scroll past the logo; capture the complete header again.
+      await header.scrollIntoViewIfNeeded();
+      await screenshot(page, `${state.name}-${locale}-${colors}-header`, width);
+    }
+    const toggle = header.locator('.site-menu-toggle');
+    await toggle.focus();
+    await page.keyboard.press('Enter');
+    const panel = page.locator('.site-panel');
+    await expect(panel).toBeVisible();
+    if (isA11y())
+      await page.locator('.site-dialog').evaluate(async (d) => {
+        await Promise.all(d.getAnimations().map((a) => a.finished));
+      });
+    if (state.logo)
+      expect(
+        await header
+          .locator('img')
+          .evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)
+      ).toBe(true);
+    const links = panel.locator('.site-tree a, .site-panel-actions a');
+    await expect(links).toHaveCount(state.count);
+    await attachJson(
+      `geometry-${state.name}-${locale}-${width}-${text || 'normal'}-${colors}.json`,
+      await page.locator('.site-identity, .site-tree a').evaluateAll((els) =>
+        els
+          .filter((e) => e.checkVisibility())
+          .slice(0, 3)
+          .map((e) => ({
+            text: e.textContent,
+            width: e.clientWidth,
+            scroll: e.scrollWidth,
+            font: getComputedStyle(e).fontSize,
+            html: e.outerHTML,
+          }))
+      )
+    );
+    await layoutGate(page, description, isA11y() ? '.site-dialog' : '.site-header');
+    if (colors === 'active') {
+      // The colour audit walks focus; resume the original opener-to-destination path.
+      const focused = await page.locator(':focus').elementHandle();
+      expect(focused).not.toBeNull();
+      expect(
+        await forcedColorsProblems(page, isA11y() ? '.site-dialog' : '.site-panel'),
+        description
+      ).toEqual([]);
+      await focused!.focus();
+    }
+    if (heaviest) {
+      await expectNoAxeViolations(page, { label: description });
+      await screenshot(page, `${state.name}-${locale}-${colors}-panel`, width);
+      if (state.count) {
+        await links.first().scrollIntoViewIfNeeded();
+        await screenshot(page, `${state.name}-${locale}-${colors}-links`, width);
       }
+    }
+    expect(
+      await panel.evaluate((el) =>
+        [el, ...el.querySelectorAll('*')].every((node) => {
+          const style = getComputedStyle(node);
+          return (
+            style.transitionDuration.split(',').every((value) => parseFloat(value) === 0) &&
+            style.animationName === 'none'
+          );
+        })
+      )
+    ).toBe(true);
+    if (state.count) {
+      // The final destination must remain keyboard reachable even below a long scroll area.
+      for (let step = 0; step < state.count + 12; step++) {
+        if (await links.last().evaluate((el) => el === document.activeElement)) break;
+        await page.keyboard.press('Tab');
+      }
+      await expect(links.last()).toBeFocused();
+      if (colors === 'active')
+        expect(
+          await links.last().evaluate((el) => {
+            const style = getComputedStyle(el);
+            return style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0;
+          }),
+          `${description}: final destination focus outline`
+        ).toBe(true);
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL(/\/home\?destination=\d+$/);
+    } else if (isA11y()) {
+      await page.keyboard.press('Escape');
+      await expect(toggle).toBeFocused();
+    } else {
+      await toggle.focus();
+      await page.keyboard.press('Enter');
+      await expect(panel).toBeHidden();
     }
   }
   await page.emulateMedia({ forcedColors: 'none' });
@@ -241,16 +275,14 @@ export async function exerciseNavigationStress(
   const unmeasured = '200% text and real browser zoom resize after load: CLS not measured';
   if (cls.length)
     await attachJson('navigation-cls.json', { limit: CLS_LIMIT, unmeasured, cells: cls });
-  await attachJson(`navigation-${state.name}-${locale}.json`, {
+  await attachJson(`navigation-${state.name}.json`, {
     state,
-    locale,
-    widths,
+    cells,
     browser: page.context().browser()?.version(),
     project: test.info().project.name,
     fixtureHash: createHash('sha256').update(JSON.stringify(state)).digest('hex'),
-    route: `/${slug}/${locale === 'en' ? 'en/' : ''}home`,
+    route: `/${slug}/[en/]home`,
     reducedMotion: 'reduce',
-    forcedColors: colorModes,
     cls: cls.length ? 'navigation-cls.json' : unmeasured,
   });
 }
@@ -282,8 +314,8 @@ const previewCards = ({ links }: (typeof NAVIGATION_STATES)[number]) =>
 
 /**
  * The same boundary fixture in the editor's navigation preview (brief site-navigation
- * § 10): its site editor opens `/admin/<site>/navigation/preview/<locale>` in nl and en at 320
- * and 1440 px with ordinary and 200% text. Per cell the layout gate measures the preview's
+ * § 10): its site editor opens `/admin/<site>/navigation/preview/<locale>` in each of
+ * PREVIEW_CELLS. Per cell the layout gate measures the preview's
  * placements, every card keeps its text inside, a link there stays in the admin or is whole, and
  * in a11y the whole page passes axe. The preview renders no logo; a font fixture still fails its
  * fonts, so the admin's own fallback is what is measured.
@@ -299,48 +331,43 @@ export async function exerciseNavigationPreviewStress(
   if (state.fontFailure) await page.route('**/*.woff2', (route) => route.abort('failed'));
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const cells: { cell: string; cards: number }[] = [];
-  for (const locale of ['nl', 'en']) {
+  for (const { locale, width, text } of PREVIEW_CELLS) {
     const path = `/admin/${slug}/navigation/preview/${locale}`;
-    for (const width of [320, 1440]) {
-      await page.setViewportSize({ width, height: 900 });
-      for (const text of ['', '200%']) {
-        if (cells.length) await page.goto(path);
-        else await login(page, path, `site-editor-${slug}@probe.test`);
-        const cell = `preview/${state.name}/${locale}/${width}/${text || '100%'}`;
-        await setTextSize(page, text);
-        await expect(page.locator('#preview-main')).toBeVisible();
-        const cards = page.locator(`:is(${scope}) .ui-menu-item`);
-        await expect(cards, cell).toHaveCount(previewCards(state));
-        await layoutGate(page, cell, scope);
-        const problems = await page.evaluate(
-          ({ scope, admin }) => {
-            const whole = (el: Element) =>
-              el.checkVisibility() && el.scrollWidth <= el.clientWidth + 1;
-            const out = [
-              ...document.querySelectorAll(
-                `:is(${scope}) :is(.ui-menu-item, .ui-menu-item-label, .ui-menu-item-facts, h3)`
-              ),
-            ]
-              .filter((el) => !whole(el))
-              .map((el) => `card text past its box: ${el.textContent?.trim().slice(0, 60)}`);
-            for (const a of document.querySelectorAll<HTMLAnchorElement>(`:is(${scope}) a`))
-              if (!new URL(a.href).pathname.startsWith(admin) && !whole(a))
-                out.push(`link leaves the preview and is not whole: ${a.href}`);
-            return out;
-          },
-          { scope, admin: `/admin/${slug}/` }
-        );
-        expect(problems, cell).toEqual([]);
-        if (width === 320 && text === '200%') {
-          await page.locator('#preview-main').scrollIntoViewIfNeeded();
-          await page.screenshot({
-            path: test.info().outputPath(`${cell.replaceAll('/', '-')}.png`),
-          });
-        }
-        await expectNoAxeViolations(page, { label: cell });
-        cells.push({ cell, cards: await cards.count() });
-      }
+    await page.setViewportSize({ width, height: 900 });
+    if (cells.length) await page.goto(path);
+    else await login(page, path, `site-editor-${slug}@probe.test`);
+    const cell = `preview/${state.name}/${locale}/${width}/${text || '100%'}`;
+    await setTextSize(page, text);
+    await expect(page.locator('#preview-main')).toBeVisible();
+    const cards = page.locator(`:is(${scope}) .ui-menu-item`);
+    await expect(cards, cell).toHaveCount(previewCards(state));
+    await layoutGate(page, cell, scope);
+    const problems = await page.evaluate(
+      ({ scope, admin }) => {
+        const whole = (el: Element) => el.checkVisibility() && el.scrollWidth <= el.clientWidth + 1;
+        const out = [
+          ...document.querySelectorAll(
+            `:is(${scope}) :is(.ui-menu-item, .ui-menu-item-label, .ui-menu-item-facts, h3)`
+          ),
+        ]
+          .filter((el) => !whole(el))
+          .map((el) => `card text past its box: ${el.textContent?.trim().slice(0, 60)}`);
+        for (const a of document.querySelectorAll<HTMLAnchorElement>(`:is(${scope}) a`))
+          if (!new URL(a.href).pathname.startsWith(admin) && !whole(a))
+            out.push(`link leaves the preview and is not whole: ${a.href}`);
+        return out;
+      },
+      { scope, admin: `/admin/${slug}/` }
+    );
+    expect(problems, cell).toEqual([]);
+    if (text === '200%') {
+      await page.locator('#preview-main').scrollIntoViewIfNeeded();
+      await page.screenshot({
+        path: test.info().outputPath(`${cell.replaceAll('/', '-')}.png`),
+      });
     }
+    await expectNoAxeViolations(page, { label: cell });
+    cells.push({ cell, cards: await cards.count() });
   }
   if (state.fontFailure) await page.unroute('**/*.woff2');
   await attachJson(`navigation-preview-${state.name}.json`, {
