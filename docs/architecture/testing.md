@@ -38,7 +38,18 @@ Hand-written, from provider payloads kept as files under `packages/<adapter>/fix
 
 **Where:** `apps/web/e2e/*.spec.ts`. **Needs:** Postgres, Chromium.
 
-Hand-written, budgeted: the flows where money, consent or access changes hands (signup with double opt-in, donate, member sign-in, publish). Ten specs, not a hundred, each with a flow it names (`money`, `consent`, `access`, `publish`) on its first line, so one flow may take several specs while the total holds; `ui-gate.spec.ts` is the one generic gate, over the routes in `apps/web/e2e/routes.ts`, and a flow spec gates only the state it makes itself. The sign-in, the axe check, the layout gate (320 CSS px, 200% text), use-case fixtures, the project check (`onlyA11y`, `isA11y`), the HTTP API (`requireApi`, `callApi`) and the wait for a form's minimum fill time (`pastMinimumFillTime`) live once in `apps/web/e2e/lib/`; `scripts/gates/e2e-budget.test.mjs` keeps them there and holds the count and the tags. Two of them are the reference flows every phase is judged against: **campaign** (campaign page, petition, confirmation, segment, follow-up mail, unsubscribe) and **journalism** (article, review, scheduled publish, homepage, newsletter, reader sign-in, visible correction); each grows as the phases deliver its steps.
+Hand-written, budgeted: the flows where money, consent or access changes hands (signup with double opt-in, donate, member sign-in, publish). Ten specs, not a hundred, each with a flow it names (`money`, `consent`, `access`, `publish`) on its first line, so one flow may take several specs while the total holds; `ui-gate.spec.ts` is the one generic gate, over the routes in `apps/web/e2e/routes.ts`, and a flow spec gates only the state it makes itself. The sign-in, the axe check, the layout gate (320 CSS px, 200% text), use-case fixtures, the project checks (`onlyA11y`, `onlyNoJs`, `isA11y`), the language of a flow (`flowLocale`), the HTTP API (`requireApi`, `callApi`) and the wait for a form's minimum fill time (`pastMinimumFillTime`) live once in `apps/web/e2e/lib/`; `scripts/gates/e2e-budget.test.mjs` keeps them there and holds the count and the tags. Two of them are the reference flows every phase is judged against: **campaign** (campaign page, petition, confirmation, segment, follow-up mail, unsubscribe) and **journalism** (article, review, scheduled publish, homepage, newsletter, reader sign-in, visible correction); each grows as the phases deliver its steps.
+
+An assertion lives in one layer, and a test runs once per axis that can change its answer. The browser is for what only a browser can see. Four rules follow, from the count that found a sixth of the suite proving nothing new:
+
+1. **Sample a grid.** Every value of every axis (width, text size, language, colour mode) occurs, and the heaviest combination always: 320 CSS px, 200% text, the longest labels. Not every combination.
+2. **A flow runs in one language per project.** `flowLocale` gives Dutch with JavaScript and axe, English without, so both catalogs meet every step and every layout check once. Loop over languages only for output that is itself translated.
+3. **A test without a page runs in one project** (`onlyNoJs`): it only sends requests, and the project changes nothing about them.
+4. **A rule a unit test proves is not proven again here.** The browser keeps at most the main path through the real chain, and names the unit test that holds the rest.
+
+A test on a security boundary (CSRF, CSP, host routing, sessions, tenant isolation) changes only by rule 3.
+
+**In CI** the suite runs in twelve jobs, `a11y` and `no-js` in six shards each, on every pull request and on `main`; the required check `verify` needs all twelve. `scripts/e2e/shards.mjs` says which spec runs where, after measured time per spec, and `npm run test:e2e -- --plan=<n>` runs one shard locally. The target is eight minutes per job, two of them setup: over that the run carries a warning, and at twelve the step ends. `MAX_RUNS` in the same file caps the runs per project, counted before the first shard starts; a change that needs more raises it where its review sees it.
 
 ### Repository gates
 
@@ -91,7 +102,7 @@ Every check `npm run lint:infra` and `npm run lint:deps` run, with the rule it k
 | `scripts/gates/web-rules.test.mjs`                                                          | Copies in the web front of a rule core or a web helper owns (a hand-caught `UseCaseError` or written error message in a route, a link-scheme or UUID regex, a hand-picked locale value, a fallback to English) only go down per file.                                 |
 | `scripts/gates/dir-size.test.mjs`                                                           | At most 15 loose non-test files per directory; the directories over it only shrink to their ceiling in `scripts/gates/dir-size.baseline.json`, numbered or one-per-kind directories exempt with a reason.                                                             |
 | `scripts/gates/file-size.test.mjs`                                                          | At most 1,000 lines per tracked code file; the files over it only shrink to their ceiling in `scripts/gates/file-size.baseline.json`, catalogues and other data exempt with a reason. End-to-end specs have their own limit in `e2e-budget`.                          |
-| `scripts/gates/e2e-budget.test.mjs`                                                         | Ten specs, nested ones counted, each naming its flow; spec and test size; no silent project return; shared checks once in `apps/web/e2e/lib/`.                                                                                                                        |
+| `scripts/gates/e2e-budget.test.mjs`                                                         | Ten specs, nested ones counted, each naming its flow and in one CI shard; spec and test size; no silent project return; shared checks once in `apps/web/e2e/lib/`.                                                                                                    |
 | `scripts/gates/repo-size.test.mjs`                                                          | No tracked file over 200 KB outside fixtures and static assets; no review evidence in `docs/reports/`.                                                                                                                                                                |
 | `scripts/gates/check-owner-strings.test.mjs`                                                | No personal path, private planning word, owner tooling or provenance comment ("review of PR", "moved here from") in the public repository.                                                                                                                            |
 | `scripts/release.test.mjs`                                                                  | The changelog parser of `scripts/release.mjs`.                                                                                                                                                                                                                        |
@@ -126,16 +137,17 @@ How each rule above is held:
 
 The numeric limits of the ratchets above:
 
-| Constant         | Value      | Where                                  | Why                                                                                      |
-| ---------------- | ---------- | -------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `FUNCTION_LIMIT` | 150 lines  | `scripts/gates/testing-shape.test.mjs` | no function under `packages/core/src/testing` grows back into one every module edits     |
-| `BARREL_LIMIT`   | 300 lines  | `scripts/gates/testing-shape.test.mjs` | `testing/memory.ts` stays a list of exports                                              |
-| `MAX_SPECS`      | 10         | `scripts/gates/e2e-budget.test.mjs`    | a new flow replaces a spec or makes the case to raise this in review                     |
-| `SPEC_LIMIT`     | 100 KiB    | `scripts/gates/e2e-budget.test.mjs`    | a spec past this is two flows, or holds copy checks that belong in unit tests            |
-| `TEST_LINES`     | 150 lines  | `scripts/gates/e2e-budget.test.mjs`    | a longer test hides several claims; `LONG_TESTS` lists the one left, and can only shrink |
-| `LIMIT`          | 200 KiB    | `scripts/gates/repo-size.test.mjs`     | review evidence and generated files stay out of the public repository                    |
-| `DIR_LIMIT`      | 15 files   | `scripts/gates/dir-size.test.mjs`      | a reader finds a module in a directory instead of scanning it                            |
-| `FILE_LIMIT`     | 1000 lines | `scripts/gates/file-size.test.mjs`     | a file past this holds several subjects; a new one goes beside it, not in it             |
+| Constant         | Value      | Where                                          | Why                                                                                      |
+| ---------------- | ---------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `FUNCTION_LIMIT` | 150 lines  | `scripts/gates/testing-shape.test.mjs`         | no function under `packages/core/src/testing` grows back into one every module edits     |
+| `BARREL_LIMIT`   | 300 lines  | `scripts/gates/testing-shape.test.mjs`         | `testing/memory.ts` stays a list of exports                                              |
+| `MAX_SPECS`      | 10         | `scripts/gates/e2e-budget.test.mjs`            | a new flow replaces a spec or makes the case to raise this in review                     |
+| `MAX_RUNS`       | 800 runs   | `scripts/e2e/shards.mjs`, checked by `e2e.mjs` | per project; bytes and specs did not stop the suite from doubling in seven weeks         |
+| `SPEC_LIMIT`     | 100 KiB    | `scripts/gates/e2e-budget.test.mjs`            | a spec past this is two flows, or holds copy checks that belong in unit tests            |
+| `TEST_LINES`     | 150 lines  | `scripts/gates/e2e-budget.test.mjs`            | a longer test hides several claims; `LONG_TESTS` lists the one left, and can only shrink |
+| `LIMIT`          | 200 KiB    | `scripts/gates/repo-size.test.mjs`             | review evidence and generated files stay out of the public repository                    |
+| `DIR_LIMIT`      | 15 files   | `scripts/gates/dir-size.test.mjs`              | a reader finds a module in a directory instead of scanning it                            |
+| `FILE_LIMIT`     | 1000 lines | `scripts/gates/file-size.test.mjs`             | a file past this holds several subjects; a new one goes beside it, not in it             |
 
 The two `packages/db` ratchets have their limits in [database.md](../reference/database.md#constants).
 

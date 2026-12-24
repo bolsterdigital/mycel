@@ -93,12 +93,12 @@ test.describe('ui-gate', () => {
 
   for (const locale of ADMIN_LOCALES)
     test.describe(`admin routes, ${locale}`, () => {
+      test.describe.configure({ mode: 'parallel' });
       test.use({ locale });
       for (const text of TEXT_SIZES)
         test(`every admin route at ${text} text`, async ({ page }) => {
           onlyA11y('measures the layout with a script');
-          // Every admin route in turn, axe on each at 100 %: 15 s in CI, up to 29 s on a busy
-          // machine, past the default 30 s once. The budget has to scale with the walk.
+          // 15 to 29 s in CI, past the default 30 s once: the budget scales with the walk.
           // Rejected: splitting per route, which multiplies the logins and the login limit.
           test.slow();
           await login(page, ADMIN_ROUTES[0]!.path, undefined, { 'accept-language': locale });
@@ -824,6 +824,8 @@ test.describe('overview-cards', () => {
 // element ids, and one failing block would hide the rest), and a hand-picked fixture list (the
 // drift this replaces).
 test.describe('blocks-registry', () => {
+  // Pages that share nothing: both workers take them.
+  test.describe.configure({ mode: 'parallel' });
   /** Examples that render nothing for an anonymous visitor, with the reason. */
   const INVISIBLE: Record<string, string> = {
     paywall: 'the teaser boundary of ADR 016 renders no markup of its own (#19)',

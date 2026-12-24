@@ -205,16 +205,11 @@ jobs:
     timeout-minutes: 15
     strategy:
       fail-fast: false
-      # Each project runs in six shards (Playwright splits by file, in order, on test count). The
-      # a11y project reached the 12-minute step limit four times with every test green: on three
-      # shards the first one carried the six editor specs, a step of 620 to 634 s. Four shards
-      # put content-blocks, media and public-site on one runner, where two saturated workers slow
-      # each other: 495 s on one run, 697 s on the next. On six, public-site.spec.ts runs alone
-      # and the heaviest step measured 520 s. That file is the floor: a spec is one serial unit
-      # and this one takes 350 to 420 s plus setup, so the next lever is the file, not the
-      # count. Rejected: a higher step limit (the next spec crosses it again), more workers per
-      # runner (the slowdown above) and a shard count per project (a second matrix shape to
-      # save three short jobs). The split follows the file order, so some shards are small.
+      # Each project runs in six shards of the plan in scripts/e2e/shards.mjs, which follows
+      # measured time. A shard over eight minutes gets a warning below: the same shard differs by
+      # minutes between runners, and the step ends at twelve. Rejected: a higher step limit (the
+      # next spec crosses it again), more workers per runner (two saturated workers already slow
+      # each other) and more shards (the setup of two minutes is a third of each).
       matrix:
         project: [no-js, a11y]
         shard: [1, 2, 3, 4, 5, 6]
@@ -247,6 +242,9 @@ jobs:
       # In CI a missing database or browser fails the e2e gate instead of skipping it.
       E2E_REQUIRED: '1'
     steps:
+      - name: Note the start
+        run: date +%s > "$RUNNER_TEMP/started"
+
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -285,7 +283,16 @@ jobs:
           npm run migrate -w @mycel/db
           npm run build
           # List emits each completed test and duration immediately, even if a later test hangs.
-          npm run test:e2e -- --project=${{ matrix.project }} --shard=${{ matrix.shard }}/6 --reporter=list
+          npm run test:e2e -- --project=${{ matrix.project }} --plan=${{ matrix.shard }} --reporter=list
+
+      # A warning, not a failure: the time a shared runner takes is no property of the change.
+      - name: Name a shard close to its limit
+        if: always()
+        run: |
+          took=$(( $(date +%s) - $(cat "$RUNNER_TEMP/started") ))
+          if [ "$took" -gt 480 ]; then
+            echo "::warning title=Browser shard over 8 minutes::${{ matrix.project }} ${{ matrix.shard }} took $((took / 60))m$((took % 60))s; the step ends at 12. Prune or move a spec (scripts/e2e/shards.mjs)."
+          fi
 
       - name: Keep downloaded packages for the cache
         if: steps.browser-debs.outputs.cache-hit != 'true'

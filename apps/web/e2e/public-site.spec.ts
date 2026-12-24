@@ -59,7 +59,7 @@ import {
   type Rails,
 } from './lib/chrome';
 import { forwarded, login } from './lib/login';
-import { OTHER_SCRIPTS, isA11y, onlyA11y } from './lib/project';
+import { OTHER_SCRIPTS, isA11y, onlyA11y, onlyNoJs } from './lib/project';
 import { callApi, requireApi } from './lib/api';
 import {
   chooseAnchor,
@@ -74,9 +74,12 @@ import { exerciseZoomedNavigation } from './lib/site-navigation/zoom';
 import { withBrowserZoom } from './lib/site-navigation/zoom-context';
 import {
   NAVIGATION_STATES,
+  ZOOM_CELLS,
   seedNavigationStress,
   exerciseNavigationStress,
   exerciseNavigationPreviewStress,
+  previewStates,
+  zoomStates,
 } from './lib/site-navigation/stress';
 import { exerciseImagePlacement } from './lib/published/image-placement';
 import { exerciseItemPreviewStress } from './lib/site-navigation/item-preview';
@@ -498,6 +501,7 @@ test.describe('content-routes', () => {
   test('the default locale has no prefix; an unknown or default prefix is a no-store 404', async ({
     request,
   }) => {
+    onlyNoJs();
     for (const path of ['/probe/nl/campagne', '/probe/de/campagne', '/probe/en/nothing-here']) {
       const res = await request.get(path);
       expect(res.status(), path).toBe(404);
@@ -525,6 +529,7 @@ test.describe('content-routes', () => {
   test('published HTML is publicly cacheable, revalidates to a 304 and sets no cookie', async ({
     request,
   }) => {
+    onlyNoJs();
     // An item without a form: the campaign page renders one and is `no-store` (#30A, signup.spec).
     const path = `/probe/articles/${ARTICLE}`;
     const first = await request.get(path);
@@ -1070,6 +1075,7 @@ test.describe('content-routes', () => {
   });
 
   test('the JSON read route serves the same article without a key', async ({ request }) => {
+    onlyNoJs();
     const api = requireApi();
     const url = `${api}/v1/sites/probe/content/article/${ARTICLE}`;
     const res = await request.get(`${url}?locale=en`);
@@ -1485,50 +1491,49 @@ test.describe('grid-compositions', () => {
       });
 });
 
-for (const state of NAVIGATION_STATES)
-  for (const locale of ['nl', 'en'])
-    test(`navigation boundaries ${state.name} ${locale}`, async ({ page }) => {
+// Each on a site of its own, so both workers of a shard take them.
+test.describe('navigation', () => {
+  test.describe.configure({ mode: 'parallel' });
+  for (const state of NAVIGATION_STATES)
+    test(`navigation boundaries ${state.name}`, async ({ page }) => {
       const { slug, hash } = await seedNavigationStress(state);
       test.info().annotations.push({ type: 'fixture-sha256', description: hash });
-      await exerciseNavigationStress(page, state, slug, locale);
+      await exerciseNavigationStress(page, state, slug);
     });
 
-for (const state of NAVIGATION_STATES)
-  test(`navigation preview boundaries ${state.name}`, async ({ page }) => {
-    const { slug, hash } = await seedNavigationStress(state);
-    test.info().annotations.push({ type: 'fixture-sha256', description: hash });
-    await exerciseNavigationPreviewStress(page, state, slug);
-  });
-
-for (const state of NAVIGATION_STATES)
-  for (const kind of ['saved', 'live'] as const)
-    test(`item preview boundaries ${state.name} ${kind}`, async ({ page }) => {
-      if (kind === 'live') onlyA11y('the live preview is an enhancement');
-      const { slug, homeItemId, hash } = await seedNavigationStress(state);
+  for (const state of previewStates('menu'))
+    test(`navigation preview boundaries ${state.name}`, async ({ page }) => {
+      const { slug, hash } = await seedNavigationStress(state);
       test.info().annotations.push({ type: 'fixture-sha256', description: hash });
-      await exerciseItemPreviewStress(page, state, slug, homeItemId, kind);
+      await exerciseNavigationPreviewStress(page, state, slug);
     });
 
-// Keep each boundary fixture within the ordinary test budget, independent of the editor flow.
-for (const state of NAVIGATION_STATES)
-  for (const colors of ['none', 'active'] as const)
-    test(`navigation boundaries ${state.name} ${colors} at real Chromium 400% browser zoom`, async () => {
+  for (const kind of ['saved', 'live'] as const)
+    for (const state of previewStates(kind))
+      test(`item preview boundaries ${state.name} ${kind}`, async ({ page }) => {
+        if (kind === 'live') onlyA11y('the live preview is an enhancement');
+        const { slug, homeItemId, hash } = await seedNavigationStress(state);
+        test.info().annotations.push({ type: 'fixture-sha256', description: hash });
+        await exerciseItemPreviewStress(page, state, slug, homeItemId, kind);
+      });
+
+  // Keep each boundary fixture within the ordinary test budget, independent of the editor flow.
+  for (const state of zoomStates())
+    test(`navigation boundaries ${state.name} at real Chromium 400% browser zoom`, async () => {
       await withBrowserZoom(
         4,
         async ({ page, before }) => {
           const { slug, hash } = await test.step('publish boundary fixture', () =>
             seedNavigationStress(state));
           test.info().annotations.push({ type: 'fixture-sha256', description: hash });
-          for (const locale of ['nl', 'en'])
-            await test.step(`${locale}: normal and 200% text at real 400% zoom`, async () => {
-              await exerciseNavigationStress(page, state, slug, locale, [0], [colors]);
-              expect(await page.evaluate(() => innerWidth)).toBeCloseTo(before.width / 4, 0);
-              expect(await page.evaluate(() => devicePixelRatio)).toBe(before.ratio * 4);
-            });
+          await exerciseNavigationStress(page, state, slug, ZOOM_CELLS);
+          expect(await page.evaluate(() => innerWidth)).toBeCloseTo(before.width / 4, 0);
+          expect(await page.evaluate(() => devicePixelRatio)).toBe(before.ratio * 4);
         },
         { javaScriptEnabled: isA11y() }
       );
     });
+});
 
 // A complete bilingual site: tenant chrome and theme through real use cases and the public
 // renderer, including the no-JavaScript/320 px/200% task gate (#11 E, ADR 009/013).
@@ -1668,7 +1673,10 @@ test.describe('site-settings', () => {
   // filled card is its pair inverted (theme.md § Contrast).
   test('a menu link follows its republished target, and the ETag with it (ADR 036 rule 11)', ({
     request,
-  }, info) => exerciseNavigationEtag(request, info));
+  }, info) => {
+    onlyNoJs();
+    return exerciseNavigationEtag(request, info);
+  });
 
   test('an action row walks the theme accents, with the button inverted', async ({ page }) => {
     for (const mode of ['light', 'dark'] as const) {

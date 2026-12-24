@@ -1,0 +1,63 @@
+// Which spec runs in which CI shard, and how many runs a project may hold. CI starts six
+// shards per project; `npm run test:e2e -- --plan=<n>` runs the specs of shard n.
+//
+// Playwright's own `--shard` cuts the file list in even numbers of tests, and a test here takes
+// anything from 0.1 to 30 seconds: one shard ran 9:52 of its 12 minutes while another held two
+// tests. This plan follows measured time instead. A shard has two workers and a spec is one serial
+// unit, so a shard takes as long as its heaviest spec or half of its sum, whichever is more. A loop
+// over pages that share nothing runs in parallel mode and spreads over both workers: that is why
+// `ui-gate` fills a shard alone. Measured in a11y; the no-js project takes less everywhere.
+// Rejected: `--shard` with weights per shard (an undocumented variable, and it still cuts in file
+// order), and a plan computed from the last run (a second store of timings to keep, and a shard
+// that differs per run is one nobody can repeat).
+
+/**
+ * The specs of each shard, heaviest first. Every spec is in exactly one (e2e-budget.test.mjs).
+ * `media` and `admin` stay apart: two tests of the first keep live media rows without files in site
+ * probe while they run, and the export the second asks of that site refuses such a row.
+ */
+export const SHARDS = [
+  ['ui-gate'],
+  ['public-site', 'quality-corpus'],
+  ['content-blocks', 'assist'],
+  ['signup'],
+  ['article-writing', 'media'],
+  ['content-admin', 'admin'],
+];
+
+/**
+ * The runs `playwright test --list` counts in each project, skipped ones included. A ceiling: a
+ * change that needs more raises it here, in sight of its review, after the four rules of
+ * docs/architecture/testing.md § End-to-end flows. Bytes per spec and specs per suite are bounded
+ * too, and the suite doubled in seven weeks within both.
+ */
+export const MAX_RUNS = 800;
+
+/** The Playwright arguments for shard `plan`, counted from one; null when there is no such shard. */
+export const specsOf = (plan) =>
+  SHARDS[Number(plan) - 1]?.map((name) => `e2e/${name}.spec.ts`) ?? null;
+
+/** Splits `--plan=<n>` from the arguments Playwright gets: `{ plan, rest }`. */
+export function readPlan(args) {
+  const flag = args.find((arg) => arg.startsWith('--plan='));
+  return {
+    plan: flag ? flag.slice('--plan='.length) : null,
+    rest: args.filter((arg) => arg !== flag),
+  };
+}
+
+/** Each project over `max` in the output of `playwright test --list`, in words. */
+export function overBudget(listing, max = MAX_RUNS) {
+  const runs = {};
+  for (const [, project] of listing.matchAll(/^\s+\[([\w-]+)\] › /gm))
+    runs[project] = (runs[project] ?? 0) + 1;
+  if (!Object.keys(runs).length) return ['playwright --list named no test'];
+  return Object.entries(runs)
+    .filter(([, count]) => count > max)
+    .map(
+      ([project, count]) =>
+        `${count} runs in ${project}, budget ${max}: prune by the four rules in ` +
+        'docs/architecture/testing.md § End-to-end flows, or raise MAX_RUNS in ' +
+        'scripts/e2e/shards.mjs and say why in the PR'
+    );
+}

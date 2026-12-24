@@ -13,6 +13,23 @@ export const isA11y = (): boolean => test.info().project.name === 'a11y';
 export const onlyA11y = (reason = 'runs with JavaScript, in the a11y project'): void =>
   test.skip(!isA11y(), reason);
 
+/** Skips the current test outside the `no-js` project. For a test that only sends requests: no
+ *  page means no script to switch off, so the second project would send the same bytes again. */
+export const onlyNoJs = (reason = 'only sends requests, so one project is enough'): void =>
+  test.skip(isA11y(), reason);
+
+/**
+ * The interface language of a flow that both projects walk, for `test.use({ locale: flowLocale })`:
+ * Dutch, the longest labels, with JavaScript and axe; English without. Both catalogs meet every
+ * step and every layout check once.
+ * Rejected: each flow in both languages in both projects, which walks the same steps four times
+ * for copy that comes from one catalog.
+ */
+export const flowLanguage = (): 'nl' | 'en' => (isA11y() ? 'nl' : 'en');
+/** `flowLanguage` as a browser setting. The empty pattern is Playwright's: a fixture's needs. */
+export const flowLocale = ({}: object, use: (locale: string) => Promise<void>) =>
+  use(flowLanguage() === 'nl' ? 'nl-NL' : 'en-GB');
+
 // The scripts a public page may carry (ADR 009 rule 4: no client framework on a content page):
 // a form's proof-of-work module (brief form-intake § D2.3), the labels inside the fields of a
 // campaign's form (MY-341), the lightbox of an image that opens

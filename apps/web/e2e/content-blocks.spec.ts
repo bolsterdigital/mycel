@@ -1702,6 +1702,7 @@ test.describe('content-blocks', () => {
   });
 
   test.describe('UI gate: the block forms at 320 CSS px and 200% text', () => {
+    test.describe.configure({ mode: 'parallel' });
     test.use({ viewport: NARROW });
 
     for (const text of TEXT_SIZES)
@@ -1712,7 +1713,7 @@ test.describe('content-blocks', () => {
         onlyA11y('measures the layout with a script');
         const edit = await seededPage(request);
         // A committed URL can precede the HTML body. Throttled delivery keeps that window
-        // observable without sleeps; restore normal networking once the document is parsed.
+        // observable without sleeps.
         const network = await page.context().newCDPSession(page);
         await network.send('Network.enable');
         await network.send('Network.emulateNetworkConditions', {
@@ -1727,8 +1728,8 @@ test.describe('content-blocks', () => {
         await expect(form.locator('input[name="baseRevisionId"]')).toHaveValue(/.+/);
         await page.waitForLoadState('domcontentloaded');
         await network.detach();
-        // Mounting the prose editor and the tab enhancement is observable readiness, unlike
-        // the URL or body alone. Open folds afterwards so hydration cannot replace the state.
+        // The mounted prose editor and tabs are observable readiness, unlike the URL or body.
+        // Open folds afterwards so hydration cannot replace the state.
         await expect(form.locator('details.block').nth(2).locator('.ProseMirror')).toHaveCount(1);
         await expect(form.locator('.ui-tabs')).toHaveAttribute('data-tabs', '');
         await page.evaluate(() =>
@@ -1761,6 +1762,7 @@ test.describe('content-blocks', () => {
 // Block cards in the edit screen (#66 PR 3, MY-110 A, #159): a head that names the block, a menu of
 // whole actions, rest and edit, and collapsing as an enhancement.
 test.describe('block cards', () => {
+  test.describe.configure({ mode: 'parallel' });
   test.use({ locale: 'nl-NL' });
 
   /** Stores a new heading at the end of the page through the one form. */

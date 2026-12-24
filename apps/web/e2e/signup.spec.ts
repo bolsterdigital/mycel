@@ -11,7 +11,7 @@ import { exerciseForeignSite, exercisePageviews } from './lib/analytics/pageview
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expectNoAxeViolations } from './lib/axe';
-import { isA11y, onlyA11y, NAVIGATION_SCRIPT, TRANSITIONS_SCRIPT } from './lib/project';
+import { isA11y, onlyA11y, onlyNoJs, NAVIGATION_SCRIPT, TRANSITIONS_SCRIPT } from './lib/project';
 import { callApi, postUseCase } from './lib/api';
 import { pastMinimumFillTime } from './lib/form';
 import { ADMIN, forwarded, login } from './lib/login';
@@ -1204,6 +1204,7 @@ test('a form post from another origin is refused, from its own origin it is not'
   request,
   baseURL,
 }) => {
+  onlyNoJs();
   const post = (origin: string) =>
     request.post('/probe/signup', {
       headers: { origin, 'content-type': 'application/x-www-form-urlencoded' },
@@ -1253,41 +1254,40 @@ function mailsTo(to: string): number {
   ).length;
 }
 
-test('five signups of one address within a day give five thank-you pages and one mail', async ({
+test('a second signup of one address gets the same thank-you page and no second mail', async ({
   request,
   baseURL,
 }) => {
-  // (e) The bomb: one GET, the minimum fill time, five posts with the same address.
+  onlyNoJs();
+  // (e) The bomb, through the real chain; how many and for how long is core's
+  // (forms/service.test.ts, "sends one confirmation per address per form a day").
   const email = `e2e-bomb-${Date.now()}@example.org`;
   const { formId, started } = formFields(await (await request.get('/probe/signup')).text());
   await new Promise((r) => setTimeout(r, 3200));
-  // Without a proof, like a browser without JavaScript; each post from its own address, so the
-  // stricter `unproven` bucket (three an hour) is not what stops posts two to five.
-  for (let i = 0; i < 5; i++) {
+  // A person right after, through the same worker: once their mail is there, a second would be.
+  const person = `e2e-bomb-after-${Date.now()}@example.org`;
+  for (const to of [email, email, person]) {
     const res = await postForm(
       request,
       baseURL!,
-      { formId, _started: started, website: '', email, consent: 'on' },
+      { formId, _started: started, website: '', email: to, consent: 'on' },
       freshIp()
     );
-    expect(res.status(), `post ${i + 1}`).toBe(303);
+    expect(res.status()).toBe(303);
     expect(res.headers()['location']).toMatch(
       /^\/probe\/_forms\/[\da-f-]+\/thanks\?back=%2Fsignup$/
     );
   }
-  await waitForMail(email);
-  // The worker drains the outbox every few seconds: give a second mail the time to show up.
-  await expect
-    .poll(() => supporter(request, email), { timeout: 15_000 })
-    .toMatchObject({ pendingLists: ['newsletter'] });
-  await new Promise((r) => setTimeout(r, 3000));
+  await waitForMail(person);
   expect(mailsTo(email)).toBe(1);
+  expect(await supporter(request, email)).toMatchObject({ pendingLists: ['newsletter'] });
 });
 
 test('a form page is no-store without an ETag, and revalidation gives a fresh token', async ({
   request,
   baseURL,
 }) => {
+  onlyNoJs();
   // (f) #30A: no shared copy keeps an old timing token alive.
   const first = await request.get('/probe/signup');
   expect(first.headers()['cache-control']).toBe('no-store');
@@ -1400,6 +1400,7 @@ test('a replayed proof with a fresh token gets the thank-you page and no mail', 
   request,
   baseURL,
 }) => {
+  onlyNoJs();
   // (d) One solution, two posts: the second is spam, silently.
   const first = await (await request.get('/probe/signup')).text();
   const proof = solveFrom(first);
@@ -1767,12 +1768,12 @@ test('a restricted article: teaser and gate for a visitor, the whole for a reade
   await exerciseRestrictedArticle(page, request, email, (address) => signInReader(page, address));
 });
 
-test('five sign-in requests for one address give one answer and one mail, a bot the same answer and none', async ({
+test('a sign-in request gives a person and a bot the same answer, and only the person a mail', async ({
   page,
   request,
 }, testInfo) => {
   const run = `${testInfo.project.name}-${Date.now()}`;
-  const email = `e2e-reader-bomb-${run}@example.org`;
+  const email = `e2e-reader-person-${run}@example.org`;
   const bot = `e2e-reader-bot-${run}@example.org`;
   const html = await (await request.get(READER)).text();
   const started = /name="_started"[^>]*value="([^"]*)"/.exec(html)![1]!;
@@ -1789,12 +1790,13 @@ test('five sign-in requests for one address give one answer and one mail, a bot 
       data: new URLSearchParams(fields).toString(),
       maxRedirects: 0,
     });
+  // One mail for repeated requests is core's (readers/readers.test.ts).
   const answers = [];
-  for (let i = 0; i < 5; i++) answers.push(await ask({ _started: started, website: '', email }));
   // No honeypot field, a filled honeypot and no timing token: not our form.
   answers.push(await ask({ _started: started, email: bot }));
   answers.push(await ask({ _started: started, website: 'x', email: bot }));
   answers.push(await ask({ website: '', email: bot }));
+  answers.push(await ask({ _started: started, website: '', email }));
   for (const res of answers) {
     expect(res.status()).toBe(303);
     expect(res.headers()['location']).toBe('/reader/signin/sent');
@@ -1803,10 +1805,8 @@ test('five sign-in requests for one address give one answer and one mail, a bot 
   const malformed = await ask({ _started: started, website: '', email: 'not-an-address' });
   expect(malformed.status()).toBe(400);
 
+  // The person asked last, through the same worker: once their mail is there, the bot's would be.
   await waitForMail(email);
-  // The worker drains the outbox every few seconds: give a second mail the time to show up.
-  await new Promise((r) => setTimeout(r, 4000));
-  expect(mailsTo(email)).toBe(1);
   expect(mailsTo(bot)).toBe(0);
 
   // A link that is no link lands on the one failure page, with a way back to the form.

@@ -19,7 +19,7 @@ import { asOwner, finishJobs, stuckJob, tenantId, withInvoker } from './lib/invo
 import { NARROW, TEXT_SIZES, layoutGate, setTextSize } from './lib/layout';
 import { ADMIN, erased, login } from './lib/login';
 import { operatorProfile } from './lib/operators/profile';
-import { OTHER_SCRIPTS, isA11y, onlyA11y } from './lib/project';
+import { OTHER_SCRIPTS, flowLanguage, flowLocale, isA11y, onlyA11y, onlyNoJs } from './lib/project';
 import { editorReady } from './lib/editor';
 import * as menus from './lib/site-navigation/admin';
 import { settingsEvidence } from './lib/evidence/settings';
@@ -629,6 +629,7 @@ test.describe('admin', () => {
   test('the report collector takes a batch on any hostname and little else', async ({
     request,
   }) => {
+    onlyNoJs();
     const post = (data: string, type = 'application/reports+json', host?: string) =>
       request.post('/_reports', {
         data,
@@ -649,6 +650,7 @@ test.describe('admin', () => {
   });
 
   test('the admin is not served on another origin', async ({ request }) => {
+    onlyNoJs();
     const res = await request.get('/admin', { headers: { host: 'probe.example.org' } });
     expect(res.status()).toBe(404);
   });
@@ -680,6 +682,7 @@ test.describe('admin', () => {
   });
 
   test('an admin action posted from another origin is refused', async ({ request, baseURL }) => {
+    onlyNoJs();
     const post = (origin: string) =>
       request.post('/admin/probe/site?section=api&/createKey', {
         headers: { origin, 'content-type': 'application/x-www-form-urlencoded' },
@@ -1173,6 +1176,7 @@ test.describe('hostnames', () => {
   test('unknown hosts, the admin on a tenant hostname, and the allowed question', async ({
     request,
   }) => {
+    onlyNoJs();
     expect((await request.get(`${SITE}/admin`)).status()).toBe(404);
     expect((await request.get('/signup', { headers: { host: 'nope.example' } })).status()).toBe(
       404
@@ -1246,6 +1250,7 @@ test.describe('hostnames', () => {
   });
 
   test('X-Forwarded-Host does not choose the site or open the admin', async ({ request }) => {
+    onlyNoJs();
     const viaPlatform = await request.get('/signup', {
       headers: { 'x-forwarded-host': 'probe.localhost:4173' },
     });
@@ -1260,10 +1265,10 @@ test.describe('hostnames', () => {
   });
 
   // The main e2e server deliberately trusts X-Forwarded-Proto to model HTTP behind Caddy.
-  // A second adapter-node process proves the untrusted boundary instead of relying on that fixture.
+  // A second adapter-node process proves the untrusted boundary.
   test('without proxy configuration, forwarded protocol and host cannot change the admin origin', async () => {
-    const port = isA11y() ? 4174 : 4175;
-    const origin = `http://127.0.0.1:${port}`;
+    onlyNoJs();
+    const origin = 'http://127.0.0.1:4175';
     const env = { ...process.env };
     for (const key of [
       'DATABASE_URL',
@@ -1277,7 +1282,7 @@ test.describe('hostnames', () => {
       env: {
         ...env,
         HOST: '127.0.0.1',
-        PORT: String(port),
+        PORT: '4175',
         MYCEL_TRUST_PROXY: '0',
         // adapter-node defaults to https without PROTOCOL_HEADER, even on a plain HTTP socket.
         PUBLIC_BASE_URL: origin.replace('http:', 'https:'),
@@ -1426,6 +1431,7 @@ test.describe('hostnames', () => {
     test(`a verified main domain with ${address} as the address redirects the other name`, async ({
       request,
     }) => {
+      onlyNoJs();
       const slug = `pair-${address}-${test.info().project.name}-${Date.now()}`;
       const tenant = await asOwner((owner) =>
         testTenant(owner, slug, { platformDomain: process.env['PLATFORM_DOMAIN']! })
@@ -2176,18 +2182,16 @@ test.describe('content-list-bulk', () => {
 
 formAuthoring();
 
-for (const locale of ['nl', 'en']) {
-  test.describe(`Mailchimp self-service ${locale}`, () => {
-    test.use({ locale });
-    test('configures an audience and transfers a real public form with one confirmation owner', async ({
-      page,
-      request,
-    }) => {
-      const { mailchimpFlow } = await import('./lib/connections/mailchimp');
-      await mailchimpFlow(page, request, locale);
-    });
+test.describe('Mailchimp self-service', () => {
+  test.use({ locale: flowLocale });
+  test('configures an audience and transfers a real form with one confirmation owner', async ({
+    page,
+    request,
+  }) => {
+    const { mailchimpFlow } = await import('./lib/connections/mailchimp');
+    await mailchimpFlow(page, request, flowLanguage());
   });
-}
+});
 
 test('the menu editor builds, orders and nests a menu', ({ page, request }) =>
   menus.editor(page, request));
