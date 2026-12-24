@@ -6,6 +6,7 @@
 - **Rule 3 amended**: 2026-11-23, pages get `cover` and `split` (MY-287), see [Amendment](#amendment-2026-11-23-page-headers).
 - **Amended**: 2026-11-27, a third article profile Video/audio whose recording opens the header (MY-305), see [Amendment](#amendment-2026-11-27-the-media-profile).
 - **Rule 3 partly superseded**: 2026-12-12 by [ADR 041](041-wide-article-header.md), which adds the Wide image choice to article profiles.
+- **Rule 3 amended**: 2026-12-24, a page also chooses its layout, `reading` or `frame` (MY-392), see [Amendment](#amendment-2026-12-24-the-page-layout).
 - **Refines**: ADR 004 rules 1 and 5 (document metadata, versioned block schemas), ADR 012 rule 1 (page and article fields), ADR 020 rules 1 and 6 (stable ids, revisioned operations)
 - **Builds on**: ADR 007 (localisation), ADR 009 (one registry, HTML first), ADR 018 (revisions, baseRevisionId, separate publish capability)
 
@@ -59,3 +60,14 @@ An episode of a programme is an article like any other, but its subject is a rec
 4. **The transcript reads along.** Beside or under the player the published transcript of the served locale is a list with a visible start time per line and the speaker of a voice span, readable without a script and not behind a disclosure. A script adds seeking per line, following the playback, search, a link to a moment (`?t=`) and the caption mode; it carries no copy and sets no style attribute. Other profiles keep the transcript in its disclosure.
 
 Rejected: a header field of its own for the recording (a schema change and a second placement to grant; it may follow later without changing stored content), moving the block out of the body on save (a silent change of content the editor did not touch, rule 6), and a second player component for the header (its markup would drift from the block's). Starting the player at `?t=` without a script needs the playback route to carry the moment; that is a separate change of that route.
+
+## Amendment 2026-12-24: the page layout
+
+A front page or an archive is a page of headings and card rows, and centring each part on its own width gave it two starting lines: headings on the reading column, cards on the wide rail. Header, footer and "Read more" stand on a frame of 82.5rem since the same work. The owner chose a second page layout for overviews on 2026-12-24. Rule 3 gains:
+
+- **A page may carry `presentation.layout`, a closed choice beside `presentation.header`: `reading` or `frame`.** Absent reads as `reading`, so no stored revision changes. `reading` centres every part on its own rail, as before. `frame` starts every part on the start edge of the frame: title, lead, headings, text and ordinary blocks keep the reading column at most and begin on that line, a `wide` block is the frame, a `full` block stays the width of the page.
+- **An article refuses the field.** Its text is what the reading layout is for. The archive of a section and the site search are overviews by their route and stand on the frame without a choice. A campaign landing page keeps the layout its binding chooses (ADR 038), whatever the page stores.
+- **On the site's front page the `frame` layout hides the title visually.** Under a standard header the `h1` and the rule below it are not shown, because the logo above them says the same; the `h1` stays in the HTML for screen readers and search. A cover or split header shows its title.
+- The layout is read by the page's stylesheet and by the `sizes` of its images. Blocks, their order and every text representation are the same in both.
+
+Rejected: deriving the layout from the blocks (it would flip when an editor adds a paragraph), a fourth block width for the frame (every block would have to say what the page already says), and a choice to show the title on the front page (one more setting for a title the logo repeats).
