@@ -260,8 +260,14 @@ export async function exerciseNavigationStress(
     ).toBe(true);
     if (state.count) {
       // The final destination must remain keyboard reachable even below a long scroll area.
+      // Every link before it is a stop of its own, so it cannot have focus earlier than this.
+      const earliest = state.count - 1;
       for (let step = 0; step < state.count + 12; step++) {
-        if (await links.last().evaluate((el) => el === document.activeElement)) break;
+        if (
+          step >= earliest &&
+          (await links.last().evaluate((el) => el === document.activeElement))
+        )
+          break;
         await page.keyboard.press('Tab');
       }
       await expect(links.last()).toBeFocused();

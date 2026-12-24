@@ -93,8 +93,14 @@ export async function exerciseItemPreviewStress(
     expect(outside, `${cell}: site links outside the preview`).toEqual([]);
     if (text === '200%' && state.count) {
       // The last destination stays keyboard reachable below a long scroll area.
+      // Every link before it is a stop of its own, so it cannot have focus earlier than this.
+      const earliest = state.count - 1;
       for (let step = 0; step < state.count + 12; step++) {
-        if (await links.last().evaluate((el) => el === document.activeElement)) break;
+        if (
+          step >= earliest &&
+          (await links.last().evaluate((el) => el === document.activeElement))
+        )
+          break;
         await page.keyboard.press('Tab');
       }
       await expect(links.last()).toBeFocused();
