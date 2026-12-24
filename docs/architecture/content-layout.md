@@ -38,7 +38,7 @@ The saved and the live item preview render the same header and footer as the sit
 
 ## Vertical rhythm
 
-The existing density-scaled spacing tokens remain the source of rhythm: block separation is `space-3`, paragraph spacing is `space-2`, and heading spacing is `space-4`/`space-2`. Inner content is centred without resetting these block margins. Full backgrounds and narrow text are separate concerns. No per-composition spacing patches are used.
+The existing density-scaled spacing tokens remain the source of rhythm: block separation is `space-3`, paragraph spacing is `space-2`, and heading spacing is `space-4`/`space-2`. A heading takes that spacing from the flow it stands in (the page, prose, a section that opens with a title; one selector in `apps/web/src/lib/theme/type/headings.css`), never as an element: in a card or panel it has no margin unless the component sets one. Inner content is centred without resetting these block margins. Full backgrounds and narrow text are separate concerns. No per-composition spacing patches are used.
 
 The two transitions to the chrome are one distance each: a public page's block padding is `space-4`, and its first and last element (inside a preview's `display: contents` wrapper too) give up their outer margin. A page that opens with its title or with a cover, or ends on a paragraph, a wide card row or a FAQ, sits the same distance from the header and the footer. The cover header removes the top padding and meets the header directly. The operator's `.page.admin` keeps its own padding.
 

@@ -18,6 +18,23 @@
    `.admin h3 { margin: 0 }`). */
 @layer tokens, base, components;
 
+/* The admin's headings keep one rhythm as elements: its components were measured against it, and
+   those that set their own distance already do. The site's headings take theirs from the place
+   they stand in (type/headings.css). */
+@layer base {
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    margin-block: var(--space-4) var(--space-2);
+  }
+  h1 {
+    margin-block-start: var(--space-3);
+  }
+}
+
 @layer tokens {
   :root {
     --color-body-fg: #1c1917;
