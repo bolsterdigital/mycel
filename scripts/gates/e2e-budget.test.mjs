@@ -153,6 +153,8 @@ test('every spec runs in exactly one shard', () => {
       .sort(),
     Object.keys(specs()).sort()
   );
+  // The reason is beside SHARDS: an export of site probe fails while a file of it is deleted.
+  assert.ok(!SHARDS.some((names) => names.includes('media') && names.includes('admin')));
   assert.deepEqual(specsOf('1'), ['e2e/ui-gate.spec.ts']);
   assert.equal(specsOf('0'), null);
   assert.equal(specsOf(String(SHARDS.length + 1)), null);

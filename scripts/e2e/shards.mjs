@@ -4,21 +4,25 @@
 // Playwright's own `--shard` cuts the file list in even numbers of tests, and a test here takes
 // anything from 0.1 to 30 seconds: one shard ran 9:52 of its 12 minutes while another held two
 // tests. This plan follows measured time instead. A shard has two workers and a spec is one serial
-// unit, so a shard takes as long as its heaviest spec or half of its sum, whichever is more; only
-// `ui-gate.spec.ts`, whose loops run in parallel mode, fills both workers alone. Measured per spec
-// in a11y on the run this plan was made from; the no-js project takes less everywhere.
+// unit, so a shard takes as long as its heaviest spec or half of its sum, whichever is more. A loop
+// over pages that share nothing runs in parallel mode and spreads over both workers: that is why
+// `ui-gate` fills a shard alone. Measured in a11y; the no-js project takes less everywhere.
 // Rejected: `--shard` with weights per shard (an undocumented variable, and it still cuts in file
 // order), and a plan computed from the last run (a second store of timings to keep, and a shard
 // that differs per run is one nobody can repeat).
 
-/** The specs of each shard, heaviest first. Every spec is in exactly one (e2e-budget.test.mjs). */
+/**
+ * The specs of each shard, heaviest first. Every spec is in exactly one (e2e-budget.test.mjs).
+ * `media` and `admin` stay apart: one deletes files of site probe while the other exports that
+ * site, and an export whose file is gone writes nothing.
+ */
 export const SHARDS = [
   ['ui-gate'],
   ['public-site', 'quality-corpus'],
-  ['content-blocks', 'assist'],
+  ['content-blocks', 'article-writing'],
   ['signup'],
-  ['media', 'admin'],
-  ['content-admin', 'article-writing'],
+  ['media', 'assist'],
+  ['content-admin', 'admin'],
 ];
 
 /**
@@ -27,7 +31,7 @@ export const SHARDS = [
  * docs/architecture/testing.md § End-to-end flows. Bytes per spec and specs per suite are bounded
  * too, and the suite doubled in seven weeks within both.
  */
-export const MAX_RUNS = 808;
+export const MAX_RUNS = 807;
 
 /** The Playwright arguments for shard `plan`, counted from one; null when there is no such shard. */
 export const specsOf = (plan) =>

@@ -85,11 +85,14 @@ export const ZOOM_CELLS: readonly Cell[] = [
   { locale: 'nl', width: 0, text: '200%', colors: 'active' },
   { locale: 'en', width: 0, text: '', colors: 'none' },
 ];
-/** The admin's previews, which have no forced-colours walk. */
+/** The admin's previews, which have no forced-colours walk. The heaviest first. */
 export const PREVIEW_CELLS: readonly Omit<Cell, 'colors'>[] = [
   { locale: 'nl', width: 320, text: '200%' },
   { locale: 'en', width: 1440, text: '' },
 ];
+
+/** The menu editor's preview shows no logo, so `wide-logo` is part of `one-action` there. */
+export const previewStates = () => NAVIGATION_STATES.filter(({ name }) => name !== 'wide-logo');
 
 export async function seedNavigationStress(state: (typeof NAVIGATION_STATES)[number]) {
   const slug = `nav-stress-${state.name}-${Math.random().toString(36).slice(2, 9)}`;

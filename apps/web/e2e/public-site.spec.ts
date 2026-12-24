@@ -78,6 +78,7 @@ import {
   seedNavigationStress,
   exerciseNavigationStress,
   exerciseNavigationPreviewStress,
+  previewStates,
   zoomStates,
 } from './lib/site-navigation/stress';
 import { exerciseImagePlacement } from './lib/published/image-placement';
@@ -1490,45 +1491,49 @@ test.describe('grid-compositions', () => {
       });
 });
 
-for (const state of NAVIGATION_STATES)
-  test(`navigation boundaries ${state.name}`, async ({ page }) => {
-    const { slug, hash } = await seedNavigationStress(state);
-    test.info().annotations.push({ type: 'fixture-sha256', description: hash });
-    await exerciseNavigationStress(page, state, slug);
-  });
-
-for (const state of NAVIGATION_STATES)
-  test(`navigation preview boundaries ${state.name}`, async ({ page }) => {
-    const { slug, hash } = await seedNavigationStress(state);
-    test.info().annotations.push({ type: 'fixture-sha256', description: hash });
-    await exerciseNavigationPreviewStress(page, state, slug);
-  });
-
-for (const state of NAVIGATION_STATES)
-  for (const kind of ['saved', 'live'] as const)
-    test(`item preview boundaries ${state.name} ${kind}`, async ({ page }) => {
-      if (kind === 'live') onlyA11y('the live preview is an enhancement');
-      const { slug, homeItemId, hash } = await seedNavigationStress(state);
+// Each on a site of its own, so both workers of a shard take them.
+test.describe('navigation', () => {
+  test.describe.configure({ mode: 'parallel' });
+  for (const state of NAVIGATION_STATES)
+    test(`navigation boundaries ${state.name}`, async ({ page }) => {
+      const { slug, hash } = await seedNavigationStress(state);
       test.info().annotations.push({ type: 'fixture-sha256', description: hash });
-      await exerciseItemPreviewStress(page, state, slug, homeItemId, kind);
+      await exerciseNavigationStress(page, state, slug);
     });
 
-// Keep each boundary fixture within the ordinary test budget, independent of the editor flow.
-for (const state of zoomStates())
-  test(`navigation boundaries ${state.name} at real Chromium 400% browser zoom`, async () => {
-    await withBrowserZoom(
-      4,
-      async ({ page, before }) => {
-        const { slug, hash } = await test.step('publish boundary fixture', () =>
-          seedNavigationStress(state));
+  for (const state of previewStates())
+    test(`navigation preview boundaries ${state.name}`, async ({ page }) => {
+      const { slug, hash } = await seedNavigationStress(state);
+      test.info().annotations.push({ type: 'fixture-sha256', description: hash });
+      await exerciseNavigationPreviewStress(page, state, slug);
+    });
+
+  for (const state of NAVIGATION_STATES)
+    for (const kind of ['saved', 'live'] as const)
+      test(`item preview boundaries ${state.name} ${kind}`, async ({ page }) => {
+        if (kind === 'live') onlyA11y('the live preview is an enhancement');
+        const { slug, homeItemId, hash } = await seedNavigationStress(state);
         test.info().annotations.push({ type: 'fixture-sha256', description: hash });
-        await exerciseNavigationStress(page, state, slug, ZOOM_CELLS);
-        expect(await page.evaluate(() => innerWidth)).toBeCloseTo(before.width / 4, 0);
-        expect(await page.evaluate(() => devicePixelRatio)).toBe(before.ratio * 4);
-      },
-      { javaScriptEnabled: isA11y() }
-    );
-  });
+        await exerciseItemPreviewStress(page, state, slug, homeItemId, kind);
+      });
+
+  // Keep each boundary fixture within the ordinary test budget, independent of the editor flow.
+  for (const state of zoomStates())
+    test(`navigation boundaries ${state.name} at real Chromium 400% browser zoom`, async () => {
+      await withBrowserZoom(
+        4,
+        async ({ page, before }) => {
+          const { slug, hash } = await test.step('publish boundary fixture', () =>
+            seedNavigationStress(state));
+          test.info().annotations.push({ type: 'fixture-sha256', description: hash });
+          await exerciseNavigationStress(page, state, slug, ZOOM_CELLS);
+          expect(await page.evaluate(() => innerWidth)).toBeCloseTo(before.width / 4, 0);
+          expect(await page.evaluate(() => devicePixelRatio)).toBe(before.ratio * 4);
+        },
+        { javaScriptEnabled: isA11y() }
+      );
+    });
+});
 
 // A complete bilingual site: tenant chrome and theme through real use cases and the public
 // renderer, including the no-JavaScript/320 px/200% task gate (#11 E, ADR 009/013).

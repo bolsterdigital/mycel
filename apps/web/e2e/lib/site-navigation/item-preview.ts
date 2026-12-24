@@ -16,7 +16,7 @@ type State = (typeof NAVIGATION_STATES)[number];
 
 /**
  * The fixture's site editor opens the home item's `saved` preview (no-js and a11y) or posts the
- * editor's form to its `live` preview (a11y; the live preview is an enhancement), in each of
+ * editor's form to its `live` preview (a11y; the live preview is an enhancement), in
  * PREVIEW_CELLS. Per cell: the banner says it is a preview, the
  * layout gate holds for header, open menu and footer, the menu lists the fixture's destinations,
  * every site link stays under the preview prefix, the logo has loaded, and in a11y the page passes
@@ -40,7 +40,8 @@ export async function exerciseItemPreviewStress(
     });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const cells: { cell: string; links: number }[] = [];
-  for (const { locale, width, text } of PREVIEW_CELLS) {
+  // Live and saved render through one chrome model, so the live one walks the heaviest cell only.
+  for (const { locale, width, text } of PREVIEW_CELLS.slice(0, kind === 'live' ? 1 : undefined)) {
     await page.setViewportSize({ width, height: 900 });
     const cell = `${kind}-item-preview/${state.name}/${locale}/${width}/${text || '100%'}`;
     if (!cells.length) {
