@@ -65,6 +65,13 @@ export function startOfLocalDay(date: string, zone: string): Date {
   return new Date(at);
 }
 
+/** The first day (`YYYY-MM-01`) of the month `months` away from the month of `date`. */
+export function monthStart(date: string, months: number): string {
+  const [year, month] = date.split('-').map(Number) as [number, number];
+  const at = new Date(Date.UTC(year, month - 1 + months, 1));
+  return at.toISOString().slice(0, 10);
+}
+
 /** Every canonical zone, Europe first, then the rest alphabetically: the order a picker shows. */
 export function timeZones(): string[] {
   const all = [...known].sort();

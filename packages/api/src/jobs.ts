@@ -310,10 +310,10 @@ export function chargeAllSubscriptions(
 }
 
 /**
- * `results.mails`: per tenant, one transaction that marks the campaigns that closed and the steps
- * that were reached, and publishes their reports; the outbox subscribers mail them. Hourly, because
- * each site has its own morning and a step is news within the hour. The tenant's status goes along,
- * so a suspended site reports nothing.
+ * `results.mails`: per tenant, one transaction that marks the campaigns that closed, the steps that
+ * were reached and the month that ended, and publishes their reports; the outbox subscribers mail
+ * them. Hourly, because each site has its own morning and a step is news within the hour. The
+ * tenant's status goes along, so a suspended site reports nothing.
  */
 export function reportAllResults(
   uow: UnitOfWork,

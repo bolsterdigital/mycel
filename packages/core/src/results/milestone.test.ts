@@ -331,8 +331,16 @@ describe('the milestone report', () => {
       await member('media@example.org', ['media:read']);
       const quiet = await member('quiet@example.org', ['content:read']);
       const other = await member('other@example.org', ['content:read']);
-      await invoker.run(useCases.updateResultMails, quiet, { closing: true, milestone: false });
-      await invoker.run(useCases.updateResultMails, other, { closing: false, milestone: true });
+      await invoker.run(useCases.updateResultMails, quiet, {
+        closing: true,
+        milestone: false,
+        month: true,
+      });
+      await invoker.run(useCases.updateResultMails, other, {
+        closing: false,
+        milestone: true,
+        month: true,
+      });
       await sign(2);
       await run();
       const [event] = uow.store.outbox.filter((e) => e.type === CAMPAIGN_MILESTONE_REACHED);

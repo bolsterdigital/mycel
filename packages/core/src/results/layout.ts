@@ -1,9 +1,11 @@
 // What the result mails share in words and shape: a title, one sentence that says what happened, the
 // total in large type, the other figures as a list, a button to the page behind them and where to
-// switch the mail off. A mail brings its sentence and its figures.
+// switch the mail off. A mail brings its sentence and its figures; one about more than one campaign
+// brings them under headings.
 //
 // Rejected: `render-email`, which lays out blocks an editor wrote and is no dependency of core.
 
+import type { CampaignKind } from '../campaigns/model.js';
 import type { CampaignResult } from '../campaigns/result.js';
 import { t } from '../i18n/index.js';
 import type { MailAddress, MailMessage } from '../mailing/ports.js';
@@ -15,10 +17,17 @@ const escapeHtml = (s: string): string =>
 /** The day of a report in words. Days are calendar days already in the site's zone. */
 export const dayFormat = (locale: string) => {
   const format = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' });
+  const month = new Intl.DateTimeFormat(locale, {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
   // Noon UTC keeps a day that day.
   const at = (day: string) => new Date(`${day}T12:00:00Z`);
   return {
     day: (day: string) => format.format(at(day)),
+    /** `YYYY-MM` as `December 2026`. */
+    month: (yearMonth: string) => month.format(at(`${yearMonth}-01`)),
     range: (from: string, until: string) => format.formatRange(at(from), at(until)),
   };
 };
@@ -29,15 +38,22 @@ export const valueFormat = (locale: string, { raised }: Pick<CampaignResult, 'ra
   return (n: number) => (raised ? formatAmount(locale, n, raised.currency) : number.format(n));
 };
 
+/** People, or money with its gifts, in the words of the campaign's kind. */
+export const countFact = (
+  locale: string,
+  kind: CampaignKind,
+  participants: number,
+  money: { amount: number; currency: string } | null
+): string =>
+  t(locale, `mail.result.total.${kind}.${participants === 1 ? 'one' : 'other'}`, {
+    n: new Intl.NumberFormat(locale).format(participants),
+    amount: formatAmount(locale, money?.amount ?? 0, money?.currency ?? 'EUR'),
+  });
+
 /** The total, and its share of the goal when there is one: the first figures of a campaign. */
 export function standing(locale: string, result: CampaignResult): string[] {
   const { kind, participants, raised, goal, goalPercent } = result;
-  const facts = [
-    t(locale, `mail.result.total.${kind}.${participants === 1 ? 'one' : 'other'}`, {
-      n: new Intl.NumberFormat(locale).format(participants),
-      amount: formatAmount(locale, raised?.amount ?? 0, raised?.currency ?? 'EUR'),
-    }),
-  ];
+  const facts = [countFact(locale, kind, participants, raised)];
   if (goal && goalPercent !== null)
     facts.push(
       t(locale, 'mail.result.goal', {
@@ -48,14 +64,23 @@ export function standing(locale: string, result: CampaignResult): string[] {
   return facts;
 }
 
+/** Figures under a heading of their own. */
+export interface ResultMailSection {
+  title: string;
+  facts: string[];
+}
+
 export interface ResultMailContent {
   locale: string;
   tenantName: string;
   subject: string;
   title: string;
   intro: string;
-  /** One line each, the total first. */
+  /** One line each, the total first; empty when the figures are in sections. */
   facts: string[];
+  sections?: ResultMailSection[];
+  /** The words on the button; `View the result` unless the page behind it is another. */
+  button?: string;
   resultUrl: string;
   settingsUrl: string;
   from: MailAddress;
@@ -63,8 +88,8 @@ export interface ResultMailContent {
 }
 
 export function resultMessage(content: ResultMailContent): MailMessage {
-  const { locale, title, intro, facts, resultUrl, settingsUrl } = content;
-  const button = t(locale, 'mail.result.button');
+  const { locale, title, intro, facts, sections = [], resultUrl, settingsUrl } = content;
+  const button = content.button ?? t(locale, 'mail.result.button');
   const why = t(locale, 'mail.result.why', { tenant: content.tenantName });
   const text = [
     title,
@@ -72,12 +97,25 @@ export function resultMessage(content: ResultMailContent): MailMessage {
     intro,
     '',
     ...facts.map((fact) => `- ${fact}`),
-    '',
+    ...(facts.length ? [''] : []),
+    ...sections.flatMap((s) => [s.title, ...s.facts.map((fact) => `- ${fact}`), '']),
     `${button}: ${resultUrl}`,
     '',
     `${why} ${settingsUrl}`,
   ].join('\n');
-  const [total = '', ...rest] = facts;
+  const [total, ...rest] = facts;
+  const list = (items: string[]) =>
+    `<ul style="padding-left:1.25rem">${items.map((fact) => `<li>${escapeHtml(fact)}</li>`).join('')}</ul>`;
+  const figures = [
+    ...(total === undefined
+      ? []
+      : [`<p style="font-size:1.5rem;line-height:1.25;font-weight:600">${escapeHtml(total)}</p>`]),
+    ...(rest.length ? [list(rest)] : []),
+    ...sections.map(
+      (s) =>
+        `<h2 style="font-size:1rem;line-height:1.25">${escapeHtml(s.title)}</h2>${list(s.facts)}`
+    ),
+  ];
   const url = escapeHtml(resultUrl);
   const settings = escapeHtml(settingsUrl);
   const html = `<!doctype html>
@@ -86,8 +124,7 @@ export function resultMessage(content: ResultMailContent): MailMessage {
   <body style="font-family:system-ui,sans-serif;line-height:1.5;color:#18181b;max-width:36rem;padding:1.5rem;overflow-wrap:break-word">
     <h1 style="font-size:1.25rem;line-height:1.25">${escapeHtml(title)}</h1>
     <p>${escapeHtml(intro)}</p>
-    <p style="font-size:1.5rem;line-height:1.25;font-weight:600">${escapeHtml(total)}</p>
-${rest.length ? `    <ul style="padding-left:1.25rem">${rest.map((fact) => `<li>${escapeHtml(fact)}</li>`).join('')}</ul>\n` : ''}    <p><a href="${url}" style="display:inline-block;background:#18181b;color:#fff;padding:.75rem 1.25rem;border-radius:.5rem;text-decoration:none">${escapeHtml(button)}</a></p>
+${figures.map((figure) => `    ${figure}\n`).join('')}    <p><a href="${url}" style="display:inline-block;background:#18181b;color:#fff;padding:.75rem 1.25rem;border-radius:.5rem;text-decoration:none">${escapeHtml(button)}</a></p>
     <p style="font-size:.875rem;color:#52525b;overflow-wrap:anywhere">${escapeHtml(t(locale, 'mail.confirm.fallback'))}<br><a href="${url}" style="color:#52525b">${url}</a></p>
     <p style="font-size:.875rem;color:#52525b;overflow-wrap:anywhere">${escapeHtml(why)}<br><a href="${settings}" style="color:#52525b">${settings}</a></p>
   </body>

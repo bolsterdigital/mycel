@@ -29,6 +29,9 @@ export const profile: Partial<Record<UiKey, string>> = {
     'Binnen een uur, bij elke stap in het doel van een campagne.',
   'admin.preferences.mails.closing': 'Eindstand van een campagne',
   'admin.preferences.mails.closing.hint': 'De ochtend nadat een campagne is gesloten.',
+  'admin.preferences.mails.month': 'Maandoverzicht',
+  'admin.preferences.mails.month.hint':
+    'Op de eerste van de maand: wat erbij kwam en wegging bij de campagnes, lijsten en giften die jij mag zien. Gebeurde er niets, dan komt er geen mail.',
   'admin.preferences.save': 'Voorkeuren opslaan',
   'admin.preferences.saved': 'Voorkeuren opgeslagen.',
   'admin.preferences.invalid': 'Kies een van de mogelijkheden uit de lijst.',

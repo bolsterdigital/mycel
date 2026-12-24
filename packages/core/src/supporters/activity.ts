@@ -61,6 +61,22 @@ export function listChangeOf(event: SupporterEvent): ListChange | null {
   return null;
 }
 
+/**
+ * Who joined and who left each list in these changes, oldest first: one person once per list
+ * (ADR 044 rule 1), a join at the moment of their first. The one rule for the 30 days here and for
+ * the month the result mail reports.
+ */
+export function peoplePerList(changes: readonly ListChange[]) {
+  const lists = new Map<string, { joined: Map<string, string>; left: Set<string> }>();
+  for (const { list, kind, supporterId, at } of changes) {
+    const row = lists.get(list) ?? { joined: new Map<string, string>(), left: new Set<string>() };
+    lists.set(list, row);
+    if (kind === 'left') row.left.add(supporterId);
+    else if (!row.joined.has(supporterId)) row.joined.set(supporterId, at);
+  }
+  return lists;
+}
+
 /** `date` (YYYY-MM-DD) moved by `days` on the calendar, without a clock or a zone. */
 const shiftDate = (date: string, days: number) =>
   new Date(Date.parse(`${date}T12:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
@@ -141,24 +157,14 @@ export const getSupporterActivity = defineUseCase({
     const inWindow = (at: string) => Date.parse(at) >= from.getTime();
     const day = new Map(dates.map((d) => [d, { date: d, joined: 0, participations: 0 }]));
 
-    // One person once per list and window, on the day of the first join; changes come oldest first.
-    const lists = new Map<
-      string,
-      { joined: Set<string>; before: Set<string>; left: Set<string> }
-    >();
-    for (const c of await ctx.supporters.listChanges(previousFrom, until)) {
-      const row = lists.get(c.list) ?? { joined: new Set(), before: new Set(), left: new Set() };
-      lists.set(c.list, row);
-      const current = inWindow(c.at);
-      if (c.kind === 'left') {
-        if (current) row.left.add(c.supporterId);
-      } else if (!current) row.before.add(c.supporterId);
-      else if (!row.joined.has(c.supporterId)) {
-        row.joined.add(c.supporterId);
-        const bucket = day.get(localDate(new Date(c.at), timeZone));
+    const changes = await ctx.supporters.listChanges(previousFrom, until);
+    const lists = peoplePerList(changes.filter((c) => inWindow(c.at)));
+    const listsBefore = peoplePerList(changes.filter((c) => !inWindow(c.at)));
+    for (const { joined } of lists.values())
+      for (const at of joined.values()) {
+        const bucket = day.get(localDate(new Date(at), timeZone));
         if (bucket) bucket.joined += 1;
       }
-    }
 
     const campaigns = new Map<string, { now: number; before: number }>();
     for (const p of await ctx.campaigns.participationsSince(previousFrom, until)) {
@@ -173,12 +179,12 @@ export const getSupporterActivity = defineUseCase({
     }
 
     const listRows = [];
-    for (const [list, row] of lists)
+    for (const list of new Set([...lists.keys(), ...listsBefore.keys()]))
       listRows.push({
         list,
-        joined: row.joined.size,
-        joinedBefore: row.before.size,
-        left: row.left.size,
+        joined: lists.get(list)?.joined.size ?? 0,
+        joinedBefore: listsBefore.get(list)?.joined.size ?? 0,
+        left: lists.get(list)?.left.size ?? 0,
         members: await ctx.supporters.countMembers(list),
       });
     listRows.sort((a, b) => b.joined - a.joined || a.list.localeCompare(b.list));

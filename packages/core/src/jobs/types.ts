@@ -35,7 +35,7 @@ export const JobPayloads = {
    * monthly or yearly gift whose period ended (MY-254, `dueSubscriptions`); hourly.
    */
   'subscriptions.charge': z.object({}).strict(),
-  /** Platform job, hourly: per tenant, report closed campaigns and steps reached (`results/`). */
+  /** Platform job, hourly: per tenant, report closed campaigns, steps reached and the month (`results/`). */
   'results.mails': z.object({}).strict(),
   /** Platform job: delete expired rate-limit windows as mycel_janitor (ADR 011 rule 2). */
   'rate_limits.sweep': z.object({}).strict(),

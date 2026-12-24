@@ -24,7 +24,7 @@ import { active } from '../entitlements/guards.js';
 import type { TransactionContext } from '../ports.js';
 import { grants } from '../principal.js';
 import '../theme/ports.js';
-import { IanaTimeZone, localDate, wallClock } from '../util/time-zone.js';
+import { IanaTimeZone, localDate } from '../util/time-zone.js';
 import { renderClosingMail } from './closing-mail.js';
 import {
   resultMailSource,
@@ -32,14 +32,12 @@ import {
   type ResultMailDeps,
   type ResultMailKind,
 } from './deliver.js';
-import { NEWS_FOR_MS } from './model.js';
+import { NEWS_FOR_MS, isMorning } from './model.js';
 import './ports.js';
 
 export const CAMPAIGN_CLOSING_REPORTED = 'campaign.closing.reported';
 export const CLOSING_MAIL_SUBSCRIBER = 'campaign.closing.mail';
 
-/** The hour of the site's day from which a report goes out. */
-const FROM_HOUR = 8;
 const PAGE = 100;
 
 export const ClosingReport = z.object({
@@ -70,7 +68,7 @@ export async function reportClosings(ctx: TransactionContext): Promise<number> {
   const { timeZone } = (await ctx.siteSettings.general()).value;
   const now = ctx.clock.now();
   const today = localDate(now, timeZone);
-  const morning = Number(wallClock(now, timeZone).slice(11, 13)) >= FROM_HOUR;
+  const morning = isMorning(now, timeZone);
   const recorded = await ctx.resultMails.recorded('closing');
   let reported = 0;
   for (const archived of [false, true])

@@ -214,6 +214,7 @@ export * from './results/ports.js';
 export * from './results/service.js';
 export * from './results/closing.js';
 export * from './results/milestone.js';
+export * from './results/month.js';
 export * from './results/report.js';
 export * from './launch/steps.js';
 export * from './launch/model.js';

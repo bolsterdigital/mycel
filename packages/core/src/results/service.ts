@@ -17,7 +17,7 @@ export const getResultMails = defineUseCase({
   name: 'tenant.result_mail.get',
   kind: 'query',
   description:
-    'Read which mails about results you get from this site: `closing` is the final result of a campaign, the morning after it closed; `milestone` tells within the hour that a campaign reached a milestone or its goal.',
+    'Read which mails about results you get from this site: `closing` is the final result of a campaign, the morning after it closed; `milestone` tells within the hour that a campaign reached a milestone or its goal; `month` tells on the first morning of a month what came in and went in the month before, per campaign, list and stream of money you may read.',
   requires: 'content:read',
   actors: ['operator'],
   input: z.object({}).strict(),
@@ -39,7 +39,7 @@ export const updateResultMails = defineUseCase({
   actors: ['operator'],
   input: ResultMailSettings,
   output: ResultMailSettings,
-  examples: [{ input: { closing: false, milestone: true } }],
+  examples: [{ input: { closing: false, milestone: true, month: true } }],
   async handler(ctx, settings) {
     const off = ResultMail.options.filter((mail) => !settings[mail]);
     if (!(await ctx.resultMails.setOff(member(ctx), off)))

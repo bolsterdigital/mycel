@@ -158,15 +158,17 @@ async function resultMails(page: Page) {
     await expect(page.getByText('Preferences saved.')).toBeVisible();
   };
   const milestone = page.getByRole('checkbox', { name: 'A milestone or the goal is reached' });
-  await expect(closing).toBeChecked();
-  await expect(milestone).toBeChecked();
+  const month = page.getByRole('checkbox', { name: 'Month report' });
+  for (const mail of [closing, milestone, month]) await expect(mail).toBeChecked();
   await milestone.uncheck();
   await save();
   await expect(milestone).not.toBeChecked();
   await expect(closing).toBeChecked();
   await closing.uncheck();
+  await month.uncheck();
   await save();
   await expect(closing).not.toBeChecked();
+  await expect(month).not.toBeChecked();
   for (const size of TEXT_SIZES) {
     await setTextSize(page, size);
     await layoutGate(page, `profile at 320 px and ${size} text`, 'main');
@@ -174,7 +176,7 @@ async function resultMails(page: Page) {
   await expectNoAxeViolations(page);
   await closing.check();
   await milestone.check();
+  await month.check();
   await save();
-  await expect(closing).toBeChecked();
-  await expect(milestone).toBeChecked();
+  for (const mail of [closing, milestone, month]) await expect(mail).toBeChecked();
 }
