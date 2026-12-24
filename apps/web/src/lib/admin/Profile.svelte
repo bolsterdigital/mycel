@@ -134,6 +134,13 @@
       hint={t('admin.preferences.mails.hint')}
     >
       <Checkbox
+        id="mail-milestone"
+        name="mail-milestone"
+        label={t('admin.preferences.mails.milestone')}
+        hint={t('admin.preferences.mails.milestone.hint')}
+        checked={data.resultMails.milestone}
+      />
+      <Checkbox
         id="mail-closing"
         name="mail-closing"
         label={t('admin.preferences.mails.closing')}

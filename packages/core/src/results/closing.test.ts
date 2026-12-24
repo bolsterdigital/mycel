@@ -216,7 +216,7 @@ describe('the closing report', () => {
       email: 'pending@example.org',
       capabilities: ['content:read'],
     });
-    await invoker.run(useCases.updateResultMails, quiet, { closing: false });
+    await invoker.run(useCases.updateResultMails, quiet, { closing: false, milestone: true });
     await identity.setPreferences(full.actor.kind === 'operator' ? full.actor.operatorId : '', {
       uiLocale: 'en',
       timeZone: null,
@@ -255,10 +255,10 @@ describe('the closing report', () => {
     const one = await member('one@example.org', ['content:read']);
     const two = await member('two@example.org', ['content:read']);
     const read = (by: Principal) => invoker.run(useCases.getResultMails, by, {});
-    expect(await read(one)).toEqual({ closing: true });
-    await invoker.run(useCases.updateResultMails, one, { closing: false });
-    expect(await read(one)).toEqual({ closing: false });
-    expect(await read(two)).toEqual({ closing: true });
+    expect(await read(one)).toEqual({ closing: true, milestone: true });
+    await invoker.run(useCases.updateResultMails, one, { closing: false, milestone: true });
+    expect(await read(one)).toEqual({ closing: false, milestone: true });
+    expect(await read(two)).toEqual({ closing: true, milestone: true });
     await expectCode(read(admin), 'forbidden');
   });
 });
@@ -278,7 +278,11 @@ describe('the closing mail of a fundraiser', () => {
       money: { net: -500, returned: 1_500, currency: 'EUR' },
     },
   ];
-  const mail = (locale: string, title: Record<string, string> = { nl: 'Dak <erop>' }) =>
+  const mail = (
+    locale: string,
+    title: Record<string, string> = { nl: 'Dak <erop>' },
+    period = { from: '2026-11-02', until: '2026-11-15' }
+  ) =>
     renderClosingMail({
       report: ClosingReport.parse({
         title,
@@ -295,8 +299,7 @@ describe('the closing mail of a fundraiser', () => {
           goalPercent: 24,
           shownTarget: 50_000,
           course: {
-            from: '2026-11-02',
-            until: '2026-11-15',
+            ...period,
             timeZone: 'Europe/Amsterdam',
             step: 'week',
             participants: 4,
@@ -324,6 +327,12 @@ describe('the closing mail of a fundraiser', () => {
     expect(plain).toContain('24% van het doel van € 500');
     expect(plain).toContain('€ 15 is terugbetaald');
     expect(plain).toMatch(/Beste week: € 125,50 in 2.*8 november 2026/);
+  });
+
+  it('names one day when everything came in on it', () => {
+    const { text } = mail('nl', { nl: 'Dak' }, { from: '2026-11-02', until: '2026-11-02' });
+    expect(text).toContain('- Binnengekomen op 2 november 2026');
+    expect(text).not.toContain('tot en met');
   });
 
   it('falls back to another language of the title, and to words without one', () => {

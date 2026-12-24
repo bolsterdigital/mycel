@@ -42,7 +42,7 @@ import {
   dispatchRefund,
   dueSubscriptions,
   reconcileChargeAttempt,
-  reportClosings,
+  reportResults,
   staleChargeAttempts,
   type Clock,
   type DomainEvent,
@@ -310,11 +310,12 @@ export function chargeAllSubscriptions(
 }
 
 /**
- * `results.mails`: per tenant, one transaction that marks the campaigns that closed and
- * publishes their reports; the outbox subscriber mails them. Hourly, because each site has its own
- * morning. The tenant's status goes along, so a suspended site reports nothing.
+ * `results.mails`: per tenant, one transaction that marks the campaigns that closed and the steps
+ * that were reached, and publishes their reports; the outbox subscribers mail them. Hourly, because
+ * each site has its own morning and a step is news within the hour. The tenant's status goes along,
+ * so a suspended site reports nothing.
  */
-export function reportAllClosings(
+export function reportAllResults(
   uow: UnitOfWork,
   identity: Pick<IdentityStore, 'tenantAccess'>,
   tenantIds: () => Promise<string[]>,
@@ -326,7 +327,7 @@ export function reportAllClosings(
     async (id) =>
       uow.run(
         systemPrincipal(id, 'jobs:results.mails', await identity.tenantAccess(id)),
-        reportClosings
+        reportResults
       ),
     errors
   );
@@ -564,7 +565,7 @@ export function jobHandlers({
       chargeAllSubscriptions(uow, tenantIds, errors)
     ),
     'results.mails': platformJob('results.mails', () =>
-      reportAllClosings(uow, identity, tenantIds, errors)
+      reportAllResults(uow, identity, tenantIds, errors)
     ),
     'rate_limits.sweep': platformJob('rate_limits.sweep', () => sweepRateLimits(operatorDb)),
     // Deleting files is not publishing: a suspended tenant's purge still runs.

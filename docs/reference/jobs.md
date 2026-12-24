@@ -62,20 +62,20 @@ A tenant handler throws when the job has no tenant, a platform handler when it h
 
 `RECURRING_JOBS` (`packages/api/src/jobs.ts`). On every tick `ensureRecurring` inserts the next period of each, key `<type>:<label>` due at the period's start (UTC), as `mycel_worker`; a period already planned is one index conflict, so any number of workers plan it at most once, and a finished period is never planned again.
 
-| Type                   | Cadence | Key label       | Runs as                                                                                    |
-| ---------------------- | ------- | --------------- | ------------------------------------------------------------------------------------------ |
-| `events.partitions`    | monthly | `YYYY-MM`       | schema owner: monthly `events` partitions up to three months ahead (ADR 003)               |
-| `rate_limits.sweep`    | hourly  | `YYYY-MM-DDTHH` | `mycel_janitor`: expired rate-limit and login-attempt windows                              |
-| `media.orphans`        | daily   | `YYYY-MM-DD`    | `mycel_app` per tenant: expired trash; rowless files older than a day                      |
-| `jobs.retention`       | daily   | `YYYY-MM-DD`    | `mycel_worker`: finished jobs older than `JOBS_RETENTION_DAYS`                             |
-| `audit.retention`      | daily   | `YYYY-MM-DD`    | `mycel_audit_janitor` ([audit.md](audit.md))                                               |
-| `assist.retention`     | daily   | `YYYY-MM-DD`    | `mycel_app` per tenant: expired assistance proposals                                       |
-| `tenant.export.expire` | daily   | `YYYY-MM-DD`    | `mycel_app` per tenant ([export.md](export.md))                                            |
-| `erasures.apply`       | daily   | `YYYY-MM-DD`    | `mycel_erasure` per tenant: the register again, as `mycel erasures apply`                  |
-| `retention.apply`      | daily   | `YYYY-MM-DD`    | `mycel_retention` per tenant: what passed its term (§ Retention)                           |
-| `donations.reconcile`  | hourly  | `YYYY-MM-DDTHH` | `mycel_app` per tenant: payments left open ([donations.md](donations.md))                  |
-| `subscriptions.charge` | hourly  | `YYYY-MM-DDTHH` | `mycel_app` per tenant: due gifts charged ([donations.md](donations.md))                   |
-| `results.mails`        | hourly  | `YYYY-MM-DDTHH` | `mycel_app` per tenant: closed campaigns reported ([mail.md](mail.md#mails-about-results)) |
+| Type                   | Cadence | Key label       | Runs as                                                                                                   |
+| ---------------------- | ------- | --------------- | --------------------------------------------------------------------------------------------------------- |
+| `events.partitions`    | monthly | `YYYY-MM`       | schema owner: monthly `events` partitions up to three months ahead (ADR 003)                              |
+| `rate_limits.sweep`    | hourly  | `YYYY-MM-DDTHH` | `mycel_janitor`: expired rate-limit and login-attempt windows                                             |
+| `media.orphans`        | daily   | `YYYY-MM-DD`    | `mycel_app` per tenant: expired trash; rowless files older than a day                                     |
+| `jobs.retention`       | daily   | `YYYY-MM-DD`    | `mycel_worker`: finished jobs older than `JOBS_RETENTION_DAYS`                                            |
+| `audit.retention`      | daily   | `YYYY-MM-DD`    | `mycel_audit_janitor` ([audit.md](audit.md))                                                              |
+| `assist.retention`     | daily   | `YYYY-MM-DD`    | `mycel_app` per tenant: expired assistance proposals                                                      |
+| `tenant.export.expire` | daily   | `YYYY-MM-DD`    | `mycel_app` per tenant ([export.md](export.md))                                                           |
+| `erasures.apply`       | daily   | `YYYY-MM-DD`    | `mycel_erasure` per tenant: the register again, as `mycel erasures apply`                                 |
+| `retention.apply`      | daily   | `YYYY-MM-DD`    | `mycel_retention` per tenant: what passed its term (§ Retention)                                          |
+| `donations.reconcile`  | hourly  | `YYYY-MM-DDTHH` | `mycel_app` per tenant: payments left open ([donations.md](donations.md))                                 |
+| `subscriptions.charge` | hourly  | `YYYY-MM-DDTHH` | `mycel_app` per tenant: due gifts charged ([donations.md](donations.md))                                  |
+| `results.mails`        | hourly  | `YYYY-MM-DDTHH` | `mycel_app` per tenant: closed campaigns and milestones reported ([mail.md](mail.md#mails-about-results)) |
 
 ## Public social conversation counts
 

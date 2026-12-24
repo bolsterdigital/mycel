@@ -16,6 +16,7 @@ import { defineUseCase } from '../registry.js';
 import { exampleId } from '../util/ids.js';
 import { MAX_PAGE_SIZE } from '../util/page-size.js';
 import { lockItem } from '../content/service.js';
+import { settleMovedSteps } from '../results/milestone.js';
 import type { ItemRecord } from '../content/ports.js';
 import {
   acceptsNow,
@@ -213,20 +214,20 @@ export const updateCampaign = defineUseCase({
         throw refuse('conflict', 'formId', 'campaign.form.required-while-open');
       else requireCapability(ctx, 'forms:write', 'formId');
     }
-    return save(
-      ctx,
-      {
-        ...current,
-        ...(formId !== undefined ? { formId } : {}),
-        ...(goal !== undefined ? { goal } : {}),
-        ...(counterVisible !== undefined ? { counterVisible } : {}),
-        ...(startingCount !== undefined
-          ? { startingCount: startsFrom(current.kind, startingCount) }
-          : {}),
-        ...(window ? { participation: { ...current.participation, ...window } } : {}),
-      },
-      baseUpdatedAt
-    );
+    const next: Campaign = {
+      ...current,
+      ...(formId !== undefined ? { formId } : {}),
+      ...(goal !== undefined ? { goal } : {}),
+      ...(counterVisible !== undefined ? { counterVisible } : {}),
+      ...(startingCount !== undefined
+        ? { startingCount: startsFrom(current.kind, startingCount) }
+        : {}),
+      ...(window ? { participation: { ...current.participation, ...window } } : {}),
+    };
+    const saved = await save(ctx, next, baseUpdatedAt);
+    if (goal !== undefined || startingCount !== undefined)
+      await settleMovedSteps(ctx, current, next);
+    return saved;
   },
 });
 

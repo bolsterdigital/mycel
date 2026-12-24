@@ -7,14 +7,16 @@ import { blocks } from './nl/blocks.js';
 import { content } from './nl/content.js';
 import { giving } from './nl/giving.js';
 import { media } from './nl/media.js';
+import { profile } from './nl/profile.js';
 import { publicSite } from './nl/public.js';
 import { site } from './nl/site.js';
 
 /** The areas in merge order; a key in two of them would be silently overwritten by the spread. */
-export const nlAreas = [admin, content, blocks, site, media, audience, giving, publicSite];
+export const nlAreas = [admin, profile, content, blocks, site, media, audience, giving, publicSite];
 
 export const nl: Partial<Record<UiKey, string>> = {
   ...admin,
+  ...profile,
   ...content,
   ...blocks,
   ...site,

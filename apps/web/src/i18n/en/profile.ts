@@ -1,0 +1,33 @@
+// A team member's own page: account, preferences and which mails they get.
+
+export const profile = {
+  'admin.profile.preferences': 'Preferences',
+  'admin.profile.sites': 'Your sites',
+  'admin.profile.account': 'Your account',
+  'admin.profile.name': 'Name',
+  'admin.profile.email': 'E-mail address',
+  'admin.profile.dreamkit': 'Edit Dreamkit profile',
+  'admin.profile.idp': 'Change these at your identity provider.',
+  'admin.profile.noName': 'not set',
+  'admin.preferences.title': 'Profile and preferences',
+  'admin.preferences.description':
+    'How the admin speaks to you and shows times. They apply on every site you work on.',
+  'admin.preferences.language': 'Language of the admin',
+  'admin.preferences.language.browser': 'Follow my browser',
+  'admin.preferences.timeZone': 'Time zone',
+  'admin.preferences.timeZone.site': 'The time zone of the site',
+  'admin.preferences.timeZone.hint': 'Times are shown and planned in this zone.',
+  'admin.preferences.dateFormat': 'Dates',
+  'admin.preferences.dateFormat.relative': 'Relative where possible (yesterday, 3 hours ago)',
+  'admin.preferences.dateFormat.absolute': 'Always the full date',
+  'admin.preferences.mails': 'E-mail from {site}',
+  'admin.preferences.mails.hint': 'Only for you and only for this site.',
+  'admin.preferences.mails.milestone': 'A milestone or the goal is reached',
+  'admin.preferences.mails.milestone.hint': 'Within the hour, for every step of a campaign’s goal.',
+  'admin.preferences.mails.closing': 'Final result of a campaign',
+  'admin.preferences.mails.closing.hint': 'The morning after a campaign has closed.',
+  'admin.preferences.save': 'Save preferences',
+  'admin.preferences.saved': 'Preferences saved.',
+  'admin.preferences.invalid': 'Choose one of the options in the list.',
+  'admin.preferences.back': 'Back',
+} as const;

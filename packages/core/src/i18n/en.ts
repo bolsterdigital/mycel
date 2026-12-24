@@ -122,28 +122,37 @@ export const en = {
   'operators.invite.resendLimited':
     'An invitation went to this address today already. Try again tomorrow.',
   'mail.closing.subject': 'Final result: {title}',
-  'mail.closing.untitled': 'your campaign',
+  'mail.result.untitled': 'your campaign',
   'mail.closing.intro.petition':
     'This petition on {tenant} has closed. This is where it stood on {day}:',
   'mail.closing.intro.signup':
     'This sign-up campaign on {tenant} has closed. This is where it stood on {day}:',
   'mail.closing.intro.fundraiser':
     'This fundraiser on {tenant} has closed. This is where it stood on {day}:',
-  'mail.closing.total.petition.one': '{n} signature',
-  'mail.closing.total.petition.other': '{n} signatures',
-  'mail.closing.total.signup.one': '{n} sign-up',
-  'mail.closing.total.signup.other': '{n} sign-ups',
-  'mail.closing.total.fundraiser.one': '{amount} raised with {n} gift',
-  'mail.closing.total.fundraiser.other': '{amount} raised with {n} gifts',
-  'mail.closing.goal': '{percent} of the goal of {target}',
+  'mail.result.total.petition.one': '{n} signature',
+  'mail.result.total.petition.other': '{n} signatures',
+  'mail.result.total.signup.one': '{n} sign-up',
+  'mail.result.total.signup.other': '{n} sign-ups',
+  'mail.result.total.fundraiser.one': '{amount} raised with {n} gift',
+  'mail.result.total.fundraiser.other': '{amount} raised with {n} gifts',
+  'mail.result.goal': '{percent} of the goal of {target}',
   'mail.closing.returned': '{amount} was refunded; that is already taken off',
   'mail.closing.period': 'From {from} to {until}',
+  'mail.closing.period.day': 'Came in on {day}',
   'mail.closing.best.day': 'Best day: {n} on {when}',
   'mail.closing.best.week': 'Best week: {n} in {when}',
   'mail.closing.best.month': 'Best month: {n} in {when}',
-  'mail.closing.button': 'View the result',
-  'mail.closing.why':
+  'mail.result.button': 'View the result',
+  'mail.result.why':
     'You get this e-mail because you work on {tenant}. You can switch it off in your profile:',
+  'mail.milestone.subject.step': 'Milestone of {step} reached: {title}',
+  'mail.milestone.subject.goal': 'Goal of {step} reached: {title}',
+  'mail.milestone.intro.step':
+    'This campaign on {tenant} has reached its milestone of {step}. This is where it stood on {day}:',
+  'mail.milestone.intro.goal':
+    'This campaign on {tenant} has reached its goal of {step}. This is where it stood on {day}:',
+  'mail.milestone.next.step': 'Next milestone: {step}',
+  'mail.milestone.next.goal': 'Next step: the goal itself',
   'mail.giving.per.month': 'per month',
   'mail.giving.per.year': 'per year',
   'mail.giving.button': 'Manage your gift',

@@ -21,15 +21,18 @@ import { campaignResultOf, CampaignResult } from '../campaigns/result.js';
 import '../campaigns/ports.js';
 import '../content/ports.js';
 import { active } from '../entitlements/guards.js';
-import type { ConfirmationMailDeps } from '../mailing/confirmation.js';
-import { recipientIntentKey, sendOnce, type MailSource } from '../mailing/send-attempts.js';
-import '../operators/ports.js';
-import type { OperatorPreferences } from '../operators/preferences.js';
-import type { Subscriber, TransactionContext } from '../ports.js';
-import { grants, systemPrincipal } from '../principal.js';
+import type { TransactionContext } from '../ports.js';
+import { grants } from '../principal.js';
 import '../theme/ports.js';
 import { IanaTimeZone, localDate, wallClock } from '../util/time-zone.js';
 import { renderClosingMail } from './closing-mail.js';
+import {
+  resultMailSource,
+  resultMailSubscriber,
+  type ResultMailDeps,
+  type ResultMailKind,
+} from './deliver.js';
+import { NEWS_FOR_MS } from './model.js';
 import './ports.js';
 
 export const CAMPAIGN_CLOSING_REPORTED = 'campaign.closing.reported';
@@ -37,8 +40,6 @@ export const CLOSING_MAIL_SUBSCRIBER = 'campaign.closing.mail';
 
 /** The hour of the site's day from which a report goes out. */
 const FROM_HOUR = 8;
-/** What closed longer ago than this is marked without a mail. */
-const NEWS_FOR_MS = 7 * 24 * 60 * 60 * 1000;
 const PAGE = 100;
 
 export const ClosingReport = z.object({
@@ -111,67 +112,28 @@ async function publishReport(
   return true;
 }
 
-export type ClosingMailDeps = ConfirmationMailDeps & {
-  /** The recipient's language; `operators` is no tenant data, so no use case can read it. */
-  preferencesOf(operatorId: string): Promise<OperatorPreferences>;
+/**
+ * The mail of a report. The course is left out without the right to its source (rule 2), as on the
+ * screen.
+ */
+const CLOSING_MAIL: ResultMailKind<ClosingReport> = {
+  mail: 'closing',
+  subscriber: CLOSING_MAIL_SUBSCRIBER,
+  event: CAMPAIGN_CLOSING_REPORTED,
+  report: ClosingReport,
+  render(report, recipient) {
+    const { result } = report;
+    const source = result.kind === 'fundraiser' ? 'donations:read' : 'supporters:read';
+    return renderClosingMail({
+      ...recipient,
+      report: grants(recipient.capabilities, source)
+        ? report
+        : { ...report, result: { ...result, course: null } },
+      resultUrl: recipient.admin(`/campaigns/${result.campaignId}/result`),
+    });
+  },
 };
 
-/**
- * One member's mail for a report, or null when they get none: no verified address, no right to
- * read the campaign, no longer a member, or switched off. Read when the mail is made, so a change
- * between the report and the mail counts. The course is left out without the right to its source
- * (rule 2), as on the screen.
- */
-export function closingMailSource(deps: ClosingMailDeps): MailSource {
-  return async (event, key) => {
-    const prefix = `${CLOSING_MAIL_SUBSCRIBER}:`;
-    const suffix = `:${event.id}`;
-    if (!key?.startsWith(prefix) || !key.endsWith(suffix)) return null;
-    const operatorId = key.slice(prefix.length, key.length - suffix.length);
-    const parsed = ClosingReport.safeParse(event.props);
-    if (!parsed.success) return null;
-    if (deps.access && (await deps.access(event.tenantId)).status === 'suspended') return null;
-    const system = systemPrincipal(event.tenantId, CLOSING_MAIL_SUBSCRIBER);
-    const inbox = await deps.uow.run(system, async (ctx) => {
-      const off = await ctx.resultMails.off(operatorId);
-      return off && !off.includes('closing') ? ctx.members.verifiedInbox(operatorId) : null;
-    });
-    if (!inbox || !grants(inbox.capabilities, 'content:read')) return null;
-    const tenant = await deps.tenants.findById(event.tenantId);
-    if (!tenant) throw new Error(`tenant ${event.tenantId} not found`);
-    const { result } = parsed.data;
-    const source = result.kind === 'fundraiser' ? 'donations:read' : 'supporters:read';
-    const admin = (path: string) =>
-      new URL(`/admin/${tenant.slug}${path}`, deps.platform.platformOrigin).href;
-    return renderClosingMail({
-      report: grants(inbox.capabilities, source)
-        ? parsed.data
-        : { ...parsed.data, result: { ...result, course: null } },
-      locale: (await deps.preferencesOf(operatorId)).uiLocale ?? tenant.defaultLocale,
-      defaultLocale: tenant.defaultLocale,
-      tenantName: tenant.name,
-      resultUrl: admin(`/campaigns/${result.campaignId}/result`),
-      settingsUrl: admin('/profiel'),
-      from: deps.from,
-      to: inbox.email,
-    });
-  };
-}
-
-/** Mails a report to every member who gets it, each with an intent of their own (`sendOnce`). */
-export function closingMailSubscriber(deps: ClosingMailDeps): Subscriber {
-  const source = closingMailSource(deps);
-  return {
-    name: CLOSING_MAIL_SUBSCRIBER,
-    types: [CAMPAIGN_CLOSING_REPORTED],
-    async handle(event) {
-      const system = systemPrincipal(event.tenantId, CLOSING_MAIL_SUBSCRIBER);
-      const members = await deps.uow.run(system, (ctx) => ctx.members.list());
-      for (const { operatorId } of members) {
-        const key = recipientIntentKey(CLOSING_MAIL_SUBSCRIBER, operatorId, event.id);
-        const message = await source(event, key);
-        if (message) await sendOnce(deps, event, CLOSING_MAIL_SUBSCRIBER, message, key);
-      }
-    },
-  };
-}
+export const closingMailSource = (deps: ResultMailDeps) => resultMailSource(CLOSING_MAIL, deps);
+export const closingMailSubscriber = (deps: ResultMailDeps) =>
+  resultMailSubscriber(CLOSING_MAIL, deps);
