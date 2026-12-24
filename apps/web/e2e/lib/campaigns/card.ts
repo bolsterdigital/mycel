@@ -19,6 +19,23 @@ export async function exerciseCardText(page: Page, card: Locator) {
   const text = card.locator('.campaign-text');
   await expect(text.getByRole('heading', { level: 3, name: 'Wij constateren' })).toBeVisible();
   await expect(card.getByRole('heading', { level: 2 })).toHaveCount(1);
+  // A callout's title stands one level deeper in a card than on the page. It is still that
+  // title: apart from its text, and in the size of a callout's title, not of its level.
+  const title = text.locator('.callout').getByRole('heading', { level: 3, name: 'Let op' });
+  const set = await title.evaluate((h) => {
+    const probe = h.parentElement!.cloneNode(false) as HTMLElement;
+    const h2 = probe.appendChild(document.createElement('h2'));
+    h.parentElement!.after(probe);
+    const own = (el: Element) => {
+      const { fontSize, marginBlockEnd } = getComputedStyle(el);
+      return { fontSize, marginBlockEnd };
+    };
+    const [title, onPage] = [own(h), own(h2)];
+    probe.remove();
+    return { title, onPage };
+  });
+  expect(set.title, 'the title of a callout in a card, as on the page').toEqual(set.onPage);
+  expect(parseFloat(set.title.marginBlockEnd)).toBeGreaterThan(0);
   const more = card.getByRole('button', { name: 'Lees verder' });
   if (!isA11y()) {
     await expect(card.locator('button.campaign-more')).toHaveCount(0);

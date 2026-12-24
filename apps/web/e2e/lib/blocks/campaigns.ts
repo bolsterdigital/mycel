@@ -80,6 +80,14 @@ export async function campaignCardFixture(stamp: string, id?: string) {
         'De gemeente wil op deze plek een parkeergarage bouwen. Een garage kan ook onder de grond, aan de rand van de wijk, waar al een gebouw leeg staat.',
         'Wij vragen de gemeenteraad daarom het park te laten staan, het bestemmingsplan aan te passen en de garage elders te zoeken, samen met de bewoners.'
       ),
+      {
+        type: 'callout',
+        version: DEFS.callout.version,
+        props: {
+          title: { nl: 'Let op', en: 'Note' },
+          body: text('De raad beslist in juni.').props.content,
+        },
+      },
     ]);
     const draft = await start(`kaart-concept-${stamp}`, false);
     const old = await start(`kaart-oud-${stamp}`, true);
