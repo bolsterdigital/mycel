@@ -12,10 +12,28 @@ import { SupporterEvent } from '../supporters/events.js';
 import { ingest } from '../supporters/service.js';
 import { FakeClock, MemoryUnitOfWork, TENANT, expectCode } from '../testing/index.js';
 import { buildRegistry, useCases } from '../use-cases.js';
+import { percentOf } from './model.js';
 import { courseDays, type CampaignResult } from './result.js';
 
 const admin = systemPrincipal(TENANT, 'test');
 const as = (...capabilities: Principal['capabilities']): Principal => ({ ...admin, capabilities });
+
+describe('percentOf', () => {
+  it('rounds down, and never below the whole percent that was reached', () => {
+    for (const [count, target, percent] of [
+      [29, 100, 29],
+      [57, 100, 57],
+      [58, 100, 58],
+      [145, 500, 29],
+      [999, 1000, 99],
+      [1000, 1000, 100],
+      [1500, 1000, 150],
+    ] as const)
+      expect(percentOf(count, target), `${count} of ${target}`).toBe(percent);
+    for (let percent = 0; percent <= 100; percent++)
+      expect(percentOf(percent * 5, 500)).toBe(percent);
+  });
+});
 
 describe('campaign.result.get', () => {
   let clock: FakeClock;
@@ -82,6 +100,7 @@ describe('campaign.result.get', () => {
       participants: 11,
       raised: null,
       goal: { target: 100, milestones: [20] },
+      goalPercent: 11,
       shownTarget: 20,
       course: null,
     });
