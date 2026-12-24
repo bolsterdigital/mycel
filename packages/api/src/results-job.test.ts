@@ -14,7 +14,7 @@ import {
   type TenantAccess,
 } from '@mycel/core';
 import { FakeClock, MemoryUnitOfWork, TENANT } from '@mycel/core/testing';
-import { RECURRING_JOBS, reportAllClosings } from './jobs.js';
+import { RECURRING_JOBS, reportAllResults } from './jobs.js';
 
 const SUSPENDED = '01900000-0000-7000-8000-00000000bbbb';
 const BROKEN = '01900000-0000-7000-8000-00000000cccc';
@@ -63,7 +63,7 @@ describe('results.mails', () => {
         return { ...DEFAULT_ACCESS, status: id === SUSPENDED ? 'suspended' : 'active' };
       },
     };
-    const run = () => reportAllClosings(uow, identity, async () => [BROKEN, SUSPENDED, TENANT]);
+    const run = () => reportAllResults(uow, identity, async () => [BROKEN, SUSPENDED, TENANT]);
     await expect(run()).rejects.toThrow('results.mails failed for 1 tenant(s)');
     await expect(run()).rejects.toThrow('results.mails failed for 1 tenant(s)');
     expect(

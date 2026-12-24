@@ -21,6 +21,9 @@ import {
   CLOSING_MAIL_SUBSCRIBER,
   closingMailSource,
   closingMailSubscriber,
+  MILESTONE_MAIL_SUBSCRIBER,
+  milestoneMailSource,
+  milestoneMailSubscriber,
   inviteMailSource,
   inviteMailSubscriber,
   signinMailSource,
@@ -387,7 +390,7 @@ export function createRuntime(
     access: (id: string) => identity.tenantAccess(id),
     reconcileLagMs: config.MAIL_RECONCILE_LAG_MINUTES * 60 * 1000,
   };
-  const closingMail = {
+  const resultMail = {
     ...confirmation,
     preferencesOf: (id: string) => identity.preferencesOf(id),
   };
@@ -411,7 +414,8 @@ export function createRuntime(
     signinMailSubscriber(confirmation),
     inviteMailSubscriber(confirmation),
     givingMailSubscriber(confirmation),
-    closingMailSubscriber(closingMail),
+    closingMailSubscriber(resultMail),
+    milestoneMailSubscriber(resultMail),
     editionTestMailSubscriber(confirmation),
     automationSubscriber(confirmation),
     automationMailSubscriber(confirmation),
@@ -426,7 +430,8 @@ export function createRuntime(
     [SIGNIN_MAIL_SUBSCRIBER]: signinMailSource(confirmation),
     [INVITE_MAIL_SUBSCRIBER]: inviteMailSource(confirmation),
     [GIVING_MAIL_SUBSCRIBER]: givingMailSource(confirmation),
-    [CLOSING_MAIL_SUBSCRIBER]: closingMailSource(closingMail),
+    [CLOSING_MAIL_SUBSCRIBER]: closingMailSource(resultMail),
+    [MILESTONE_MAIL_SUBSCRIBER]: milestoneMailSource(resultMail),
     [EDITION_SUBSCRIBER]: editionMailSource(confirmation),
     [EDITION_TEST_SUBSCRIBER]: editionTestMailSource(confirmation),
     [AUTOMATION_MAIL_SUBSCRIBER]: automationMailSource(confirmation),

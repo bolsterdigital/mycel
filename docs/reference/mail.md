@@ -170,10 +170,20 @@ An erasure deletes the erased supporter's runs and the intents of their due even
 
 ## Mails about results
 
-A team member hears how a campaign ended without opening the admin ([ADR 044](../adr/044-results-from-own-data-and-arrival.md) rule 1; `packages/core/src/results/`). `results.mails` runs hourly and visits each site; from eight in the morning in the site's time zone `reportClosings` reports every campaign that closed on an earlier day: by hand, by the end of its window or by being archived. It marks the campaign in `result_mails` (`closing` and the campaign's id, 0108) and publishes `campaign.closing.reported` in the same transaction, with the landing page's title, the day and the answer of `campaign.result.get` (`campaignResultOf`). The mails are made from that snapshot, so every recipient and every retry states the same figures, and the mail names their day.
+A team member hears what a campaign reached and how it ended without opening the admin ([ADR 044](../adr/044-results-from-own-data-and-arrival.md) rule 1; `packages/core/src/results/`). `results.mails` runs hourly and visits each site (`reportResults`).
 
-- **Once per closing.** The primary key of `result_mails` lets one of two workers through; `mail_sends` holds one intent per member. A campaign that takes part again loses its row and is reported after its next closing; one that reopens on the day it closed is never reported.
-- **No backlog.** What closed more than seven days ago, or counted nobody, is marked without a mail. A suspended site reports nothing, and what it missed for longer than a week stays unreported.
+**The final result.** From eight in the morning in the site's time zone `reportClosings` reports every campaign that closed on an earlier day: by hand, by the end of its window or by being archived. It marks the campaign in `result_mails` (`closing` and the campaign's id, 0108) and publishes `campaign.closing.reported` in the same transaction, with the landing page's title, the day and the answer of `campaign.result.get` (`campaignResultOf`). The mails are made from that snapshot, so every recipient and every retry states the same figures, and the mail names their day. A campaign that takes part again loses its row and is reported after its next closing; one that reopens on the day it closed is never reported. What closed more than seven days ago, or counted nobody, is marked without a mail.
+
+**A milestone.** `reportMilestones` compares what each campaign counts (the public count: people, or a fundraiser's paid money) with the milestones and the target of its goal, and publishes `campaign.milestone.reached` with the step, the next one and the same answer without its course. It marks `milestone` and `<campaign>:<step>`. A visit figure is never read for it (ADR 044 rule 10).
+
+- **Once per step.** The row stays, so a count that drops and climbs again is no second mail. When one run finds several steps reached, the mail is about the highest and the others are marked.
+- **No old steps.** A step is reported when the count of seven days ago was still under it, by the dates of the acts; otherwise it is marked without a mail. That covers steps from before this mail existed, imported acts and a long suspension. A starting count has no date and counts as old.
+- **A moved goal is no milestone.** `campaign.update` marks the steps that a new goal or starting count puts under the count. A campaign that never opened is not looked at; one that closed still is, for what its last hour or a late payment brought.
+
+For both mails:
+
+- **Once.** The primary key of `result_mails` lets one of two workers through; `mail_sends` holds one intent per member and report.
+- **No backlog.** A suspended site reports nothing, and what it missed for longer than a week stays unreported.
 - **Who.** Every member with a verified address and `content:read` who did not switch the mail off; read again when each mail is made. The period and the best step are in it only with the right to the source of the course: `supporters:read`, or `donations:read` for a fundraiser.
 - **Switching off** is per member and per site: `tenant.result_mail.get` and `tenant.result_mail.update` (operators only), on `/admin/<tenant>/profiel`. `tenant_memberships.result_mails_off` keeps what is off, so a new kind of mail is on for everybody; it is not exported.
 - **Language**: the member's own for the admin, else the site's default. Transactional stream, and no `mailing.enabled`: it goes to the team, not to a list.

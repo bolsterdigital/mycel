@@ -149,7 +149,7 @@ export async function operatorProfile(page: Page, info: TestInfo) {
   await resultMails(page);
 }
 
-/** On a site's profile: its result mails are on until this operator switches one off. */
+/** On a site's profile: its result mails are on until this operator switches one off, each by itself. */
 async function resultMails(page: Page) {
   await expect(page.getByRole('group', { name: 'E-mail from Probe' })).toBeVisible();
   const closing = page.getByRole('checkbox', { name: 'Final result of a campaign' });
@@ -157,6 +157,12 @@ async function resultMails(page: Page) {
     await page.getByRole('button', { name: 'Save preferences' }).click();
     await expect(page.getByText('Preferences saved.')).toBeVisible();
   };
+  const milestone = page.getByRole('checkbox', { name: 'A milestone or the goal is reached' });
+  await expect(closing).toBeChecked();
+  await expect(milestone).toBeChecked();
+  await milestone.uncheck();
+  await save();
+  await expect(milestone).not.toBeChecked();
   await expect(closing).toBeChecked();
   await closing.uncheck();
   await save();
@@ -167,6 +173,8 @@ async function resultMails(page: Page) {
   }
   await expectNoAxeViolations(page);
   await closing.check();
+  await milestone.check();
   await save();
   await expect(closing).toBeChecked();
+  await expect(milestone).toBeChecked();
 }
