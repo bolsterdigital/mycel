@@ -5,8 +5,8 @@
    Every variant keeps its text in the page's grid (content-layout.md § Horizontal layout): a
    minimal hero, and a split hero once stacked, put their text on the content rail like a CTA; a
    split hero's text keeps a gap from its image and a gutter from the screen edge; a cover's panel
-   starts or ends where a wide block does. The two columns follow the container, not the
-   viewport, so a narrow preview frame stacks them as a phone does.
+   starts or ends on the frame, the line of the site's logo. The two columns follow the container,
+   not the viewport, so a narrow preview frame stacks them as a phone does.
    Rejected: a padding per width and variant, which drifts from the rails the other blocks use. */
 .hero {
   clear: both;
@@ -46,13 +46,13 @@
   min-height: 20rem;
   object-fit: cover;
 }
-/* A grid item's percentage margin resolves against the hero, so `--wide-inset` is the wide rail
-   in a full hero and the gutter in a wide one. */
+/* A grid item's percentage margin resolves against the hero, so `--frame-inset` is the frame in
+   a full hero and the gutter in a wide one. */
 .hero-cover .hero-text {
   align-self: end;
   justify-self: start;
   max-width: min(40rem, 100% - 2 * var(--gutter));
-  margin: var(--space-4) var(--wide-inset) var(--gutter);
+  margin: var(--space-4) var(--frame-inset) var(--gutter);
   padding: var(--inset);
   color: var(--color-surface-fg);
   background: var(--color-surface-bg);
@@ -68,7 +68,7 @@
   .hero-split {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: var(--inset);
+    column-gap: max(var(--inset), var(--gutter));
     align-items: center;
   }
   .page .hero-split > .hero-text {

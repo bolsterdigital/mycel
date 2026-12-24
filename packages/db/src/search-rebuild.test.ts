@@ -107,7 +107,7 @@ describe.skipIf(skip)('site search rebuild', () => {
           version: BLOCK_DEFINITIONS.cta.version,
           props: {
             variant: 'highlight',
-            width: 'intermediate',
+            width: 'wide',
             title: { nl: 'Kies een actie', en: 'Choose an action' },
             actions: [
               { label: { nl: 'Contact', en: 'Contact' }, target: { kind: 'url', url: '/contact' } },

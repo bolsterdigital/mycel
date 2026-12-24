@@ -79,6 +79,9 @@
   .page-split-panel {
     justify-items: start;
     padding: max(var(--space-4), 4cqi);
+    /* The text starts on the frame, under the logo. In cqi: a percentage here would be of the
+       panel's own column. */
+    padding-inline-start: max(var(--space-4), 4cqi, (100cqi - var(--frame-width)) / 2);
     text-align: start;
   }
   .page-split-panel h1 {

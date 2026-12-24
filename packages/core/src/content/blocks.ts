@@ -14,7 +14,7 @@
 import { z } from 'zod';
 import { Locale } from '../i18n/locale.js';
 import { BLOCK_DEFINITIONS, type BlockDefinition, type LocalField } from './block-types.js';
-import { CtaV1Props, CtaV2Props } from './blocks/cta-schema.js';
+import { CtaV1Props, CtaV2Props, CtaV3Props } from './blocks/cta-schema.js';
 import type { RichTextDoc } from './rich-text.js';
 
 export * from './block-types.js';
@@ -143,6 +143,8 @@ const CtaV1 = z
   .strict();
 
 const CtaV2 = CtaV1.extend({ version: z.literal(2), props: CtaV2Props });
+const CtaV3 = CtaV1.extend({ version: z.literal(3), props: CtaV3Props });
+const CtaHistory = z.discriminatedUnion('version', [CtaV1, CtaV2, CtaV3]);
 
 /** Upgrade historical blocks for revision and pattern reads without rewriting stored content. */
 export function upgradeBlockVersions(document: unknown): unknown {
@@ -154,9 +156,10 @@ export function upgradeBlockVersions(document: unknown): unknown {
     blocks: input.blocks.map((block: unknown) => {
       if (!block || typeof block !== 'object') return block;
       const value = block as { type?: unknown; version?: unknown };
-      if (value.type === 'cta') {
-        if (value.version === 1) return { ...CtaV1.parse(block), version: 3 };
-        if (value.version === 2) return { ...CtaV2.parse(block), version: 3 };
+      if (value.type === 'cta' && [1, 2, 3].includes(value.version as number)) {
+        const old = CtaHistory.parse(block);
+        const width = old.props.width === 'intermediate' ? 'wide' : old.props.width;
+        return { ...old, version: 4, props: { ...old.props, width } };
       }
       if (value.type === 'faq' && value.version === 1) {
         const old = FaqV1.parse(block);

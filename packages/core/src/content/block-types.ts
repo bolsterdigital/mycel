@@ -12,7 +12,7 @@
 import { Uuid } from '../util/ids.js';
 import { chartDefinition } from './blocks/chart.js';
 import { ctaExamples } from './blocks/cta-examples.js';
-import { CTA_VARIANTS, CTA_WIDTHS, CtaV3Props } from './blocks/cta-schema.js';
+import { CTA_VARIANTS, CTA_WIDTHS, CtaProps } from './blocks/cta-schema.js';
 import { videoEmbedDefinition } from './blocks/video-embed.js';
 import { z } from 'zod';
 import { peopleGridDefinition } from './people/grid-block.js';
@@ -434,8 +434,8 @@ export const BLOCK_DEFINITIONS = {
   }),
 
   cta: define({
-    version: 3,
-    props: CtaV3Props,
+    version: 4,
+    props: CtaProps,
     fields: [
       choice('variant', CTA_VARIANTS),
       textField('title', { localized: true }),

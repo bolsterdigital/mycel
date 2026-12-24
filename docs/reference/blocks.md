@@ -95,7 +95,7 @@ Examples: `hero-minimal`, `hero-cover`, `hero-split-long-label`, `hero-minimal-c
 
 ## `cta` (Call to action)
 
-Version 3.
+Version 4.
 
 | Prop              | Label                                             | Kind                                                | Presence |
 | ----------------- | ------------------------------------------------- | --------------------------------------------------- | -------- |
@@ -104,10 +104,10 @@ Version 3.
 | `body`            | Body text                                         | localised multi-line text                           | optional |
 | `actions`         | Buttons                                           | 1–2 buttons: a localised label and an item or a URL | required |
 | `continueReading` | Offer “Continue reading” (enter one other button) | yes or no                                           | optional |
-| `width`           | Width                                             | one of `content`, `intermediate`, `wide`, `full`    | required |
+| `width`           | Width                                             | one of `content`, `wide`, `full`                    | required |
 | `align`           | Alignment                                         | one of `start`, `center`, `end`                     | required |
 
-Examples: `cta-band`, `cta-card-two-actions`, `cta-highlight-intermediate`, `cta-continue-reading`, `cta-full-end`.
+Examples: `cta-band`, `cta-card-two-actions`, `cta-highlight-wide`, `cta-continue-reading`, `cta-full-end`.
 
 ## `people-grid` (People grid)
 

@@ -20,6 +20,7 @@
   import ArticleCard from './ArticleCard.svelte';
   import OverviewFilters from './OverviewFilters.svelte';
   import CampaignCount from './CampaignCount.svelte';
+  import { CARD_SIZES, LEAD_STORY_SIZES } from './sizes.js';
 
   let {
     block,
@@ -38,11 +39,6 @@
 
   const copy = $derived(model.copy.overview);
   const campaignCopy = $derived(model.copy.campaign);
-  const sizes = $derived(
-    block.width === 'content'
-      ? '(min-width: 48rem) 20rem, 100vw'
-      : '(min-width: 48rem) 24rem, 100vw'
-  );
 </script>
 
 {#if block.entries.length || block.filters}
@@ -77,7 +73,7 @@
                 href={withBase(model.base, entry.href)}
                 base={model.base}
                 image={entry.image}
-                sizes={entry.leadStory ? '(min-width: 62rem) 60vw, calc(100vw - 2rem)' : sizes}
+                sizes={(entry.leadStory ? LEAD_STORY_SIZES : CARD_SIZES)[block.width]}
                 placeholder={entry.leadStory ? undefined : model.placeholder}
                 leadStory={entry.leadStory && {
                   ...entry.leadStory,

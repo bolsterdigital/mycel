@@ -78,7 +78,7 @@ function localeKeysOf(value: unknown, out: string[][] = []): string[][] {
 
 describe('block registry', () => {
   it('lists every type once and gives each its current version and examples', () => {
-    const versioned: Partial<Record<BlockType, number>> = { faq: 2, cta: 3 };
+    const versioned: Partial<Record<BlockType, number>> = { faq: 2, cta: 4 };
     expect(new Set(BLOCK_TYPES).size).toBe(BLOCK_TYPES.length);
     for (const type of BLOCK_TYPES) {
       expect(BLOCK_DEFINITIONS[type].version).toBe(versioned[type] ?? 1);
@@ -172,22 +172,34 @@ describe('CTA read conversion', () => {
     props: { ...v1.props, variant: 'highlight', width: 'intermediate' },
   };
 
-  it.each([v1, v2])(
-    'keeps v$version width, variant, actions and name in a pattern and an immutable revision',
-    (old) => {
+  const v3 = { ...v2, version: 3 };
+
+  it.each([
+    [1, v1],
+    [2, v2],
+    [3, v3],
+  ])(
+    'keeps v%i variant, actions and name in a pattern and an immutable revision, and reads the lost width as wide',
+    (_, old) => {
       const doc = { ...docOf([]), blocks: [{ ...old, id: 'cta-legacy' }] };
       const before = JSON.stringify(doc);
       const upgraded = upgradeBlockVersions(doc);
-      const block = { ...old, id: 'cta-legacy', version: 3 };
+      const current = { ...old, version: 4, props: { ...old.props, width: 'wide' } };
+      const block = { ...current, id: 'cta-legacy' };
       expect(ContentDocument.parse(upgraded).blocks).toEqual([block]);
       expect(block.props.actions).toHaveLength(2);
       expect(upgradeBlockVersions(upgraded)).toEqual(upgraded);
       expect(JSON.stringify(doc)).toBe(before);
       expect(upgradeBlockVersions({ blocks: [old] })).toEqual({
-        blocks: [{ ...old, version: 3 }],
+        blocks: [current],
       });
     }
   );
+
+  it('refuses the lost width in the current version', () => {
+    const current = { ...v3, id: 'cta', version: 4 };
+    expect(ContentDocument.safeParse({ ...docOf([]), blocks: [current] }).success).toBe(false);
+  });
 
   it('refuses a version 1 payload with a version 2 width or variant', () => {
     for (const patch of [{ width: 'intermediate' }, { variant: 'highlight' }]) {
@@ -197,7 +209,7 @@ describe('CTA read conversion', () => {
     }
   });
 
-  it('refuses a reading option in either legacy version and accepts only v3 for new writes', () => {
+  it('refuses a reading option before v3 and accepts only the current version for new writes', () => {
     const revision = docOf([]);
     const props = BLOCK_DEFINITIONS.cta.examples.find(
       (e) => e.name === 'cta-continue-reading'
@@ -210,7 +222,7 @@ describe('CTA read conversion', () => {
       expect(() => upgradeBlockVersions({ blocks: [legacy] })).toThrow();
       expect(ContentDocumentInput.safeParse({ ...revision, blocks: [old] }).success).toBe(false);
     }
-    const current = { type: 'cta', version: 3, props };
+    const current = { type: 'cta', version: 4, props };
     expect(ContentDocumentInput.parse({ ...revision, blocks: [current] }).blocks).toMatchObject([
       current,
     ]);

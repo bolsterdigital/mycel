@@ -150,7 +150,7 @@
   max-width: none;
 }
 .campaign-card .campaign-layout {
-  --campaign-edge: max(var(--wide-inset), min(var(--space-4), 4cqi));
+  --campaign-edge: max(var(--gutter), min(var(--space-4), 4cqi), (100% - var(--wide-width)) / 2);
   margin-block-end: 0;
 }
 .campaign-card .campaign-intro :is(h2, h3, h4, h5, h6) {

@@ -43,7 +43,7 @@
 
 <main class="page section-page">
   {#if data.cover}
-    <figure class="block image layout-wide page-hero">
+    <figure class="block image width-wide page-hero">
       <Picture image={data.cover} base={data.base} sizes={IMAGE_SIZES.wide} framed eager />
       {#if data.cover.caption || data.cover.credit}
         <figcaption>
@@ -91,7 +91,7 @@
     </section>
   {/if}
   {#if data.articles.length}
-    <section class="layout-wide" aria-labelledby="latest-episodes">
+    <section class="width-wide" aria-labelledby="latest-episodes">
       <h2 id="latest-episodes">{t('public.sections.latest')}</h2>
       <div class="archive-articles">
         {#each data.articles as article (article.id)}

@@ -53,7 +53,7 @@ import {
   chromeRails,
   compositionMetrics,
   expectTitleRail,
-  expectChromeOnWideRail,
+  expectChromeOnFrame,
   expectChromeTransitions,
   expectPreviewChrome,
   type Rails,
@@ -81,6 +81,7 @@ import {
 import { exerciseImagePlacement } from './lib/published/image-placement';
 import { exerciseItemPreviewStress } from './lib/site-navigation/item-preview';
 import { WALK, seedSiteSettings } from './lib/site-navigation/settings-fixture';
+import { GUTTER_REM, WIDE_REM, railPx } from '../src/lib/theme/layout/rails';
 import { CAPTION_MONO, themeCss } from '../src/lib/theme/tokens';
 
 const WIDE = { width: 1280, height: 900 };
@@ -1192,14 +1193,14 @@ test.describe('grid-compositions', () => {
         });
         expect(measured.overflow).toBe(false);
         if (measured.full) expect(measured.full.width).toBe(width);
-        if (width === 1440 && measured.wide) expect(measured.wide.width).toBe(1088);
+        if (width === 1440 && measured.wide) expect(measured.wide.width).toBe(railPx(WIDE_REM));
         expectTitleRail(measured.title!, measured.prose!, measured.viewport);
         if (width === 1440) {
           expect(measured.prose!.width).toBeGreaterThanOrEqual(680);
           expect(measured.prose!.width).toBeLessThanOrEqual(740);
         }
         const chrome = await chromeRails(page);
-        expectChromeOnWideRail(chrome, width > 320 || undefined);
+        expectChromeOnFrame(chrome, width > 320 || undefined);
         expectChromeTransitions(chrome);
       });
 
@@ -1302,8 +1303,8 @@ test.describe('grid-compositions', () => {
         };
         return {
           prose: { left: prose.left, right: prose.right },
-          wide: figure('layout-wide'),
-          full: figure('layout-full'),
+          wide: figure('width-wide'),
+          full: figure('width-full'),
           float: figure('layout-float-right'),
           overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
         };
@@ -1325,16 +1326,16 @@ test.describe('grid-compositions', () => {
     }
     expect(wide.wide.inset).toBe(0);
     expect(wide.float.inset).toBe(0);
-    // The full image touches the screen edge: its caption text starts one gutter (1rem) in.
+    // The full image touches the screen edge: its caption text starts one gutter in.
     expect(wide.full.img.left).toBe(0);
-    expect(wide.full.inset).toBe(16);
-    // The lead sits centred under the title in its own 44rem rail (brief 46C-1 rule 8).
+    expect(wide.full.inset).toBe(railPx(GUTTER_REM.max));
+    // The lead sits centred under the title in the reading column (brief 46C-1 rule 8).
     const lead = await page.locator('main > .lead').evaluate((el) => {
       const r = el.getBoundingClientRect();
       return { x: r.x, width: r.width, align: getComputedStyle(el).textAlign };
     });
     expect(lead.align).toBe('center');
-    expect(lead.width).toBeLessThanOrEqual(44 * 16 + 1);
+    expect(lead.width).toBeCloseTo(wide.prose.right - wide.prose.left, 0);
     expect(Math.abs(lead.x + lead.width / 2 - 720)).toBeLessThanOrEqual(1);
     // Half the reading column, standing 8rem out of it.
     expect(wide.float.figure).toBeGreaterThan(wide.prose.right + 100);
@@ -1632,7 +1633,7 @@ test.describe('site-settings', () => {
     await exerciseEnhancedBar(page, tenantId);
   });
 
-  // Header, body and footer share the wide rail; a page that is only a title and one that ends
+  // Header and footer share the frame, a wide row its rail; a page that is only a title and one that ends
   // on a wide row sit the same distance from the chrome (content-layout.md).
   for (const width of [320, 768, 1440])
     test(`header, body and footer share their rails at ${width}px`, async ({ page }) => {
@@ -1651,14 +1652,14 @@ test.describe('site-settings', () => {
         await page.goto(`/${slug}/${path}`);
         const m = await chromeRails(page);
         await test.info().attach(`chrome-${path}.json`, { body: JSON.stringify(m) });
-        expectChromeOnWideRail(m, width > 320 || undefined);
+        expectChromeOnFrame(m, width > 320 || undefined);
         expectChromeTransitions(m);
         expectPreviewChrome(preview.shift()!, m, base);
         if (path === 'acties') expect(m.last!.left).toBeCloseTo(m.wide.left, 0);
       }
       if (width > 320) return;
       await setTextSize(page, '200%');
-      expectChromeOnWideRail(await chromeRails(page));
+      expectChromeOnFrame(await chromeRails(page));
       for (const part of ['.site-header', '.site-footer'])
         await layoutGate(page, `${part} at 320 px and 200% text`, part);
     });

@@ -1,5 +1,4 @@
-// Keep the CTA's editor and renderer fixtures together, including the two-action labels
-// and the width between the reading column and the grid.
+// Keep the CTA's editor and renderer fixtures together, including the two-action labels.
 import type { z } from 'zod';
 import type { BlockAction } from './action.js';
 
@@ -25,12 +24,12 @@ export const ctaExamples = (signUp: Action, longLabel: Action, readMore: Action)
     },
   },
   {
-    name: 'cta-highlight-intermediate',
+    name: 'cta-highlight-wide',
     props: {
       variant: 'highlight' as const,
       title: { nl: 'Sluit je aan', en: 'Become a member' },
       actions: [signUp, longLabel],
-      width: 'intermediate' as const,
+      width: 'wide' as const,
       align: 'center' as const,
     },
   },

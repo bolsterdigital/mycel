@@ -195,7 +195,7 @@ describe('a campaign landing page (ADR 038)', () => {
         // The header image opens the layout, which opens main (MY-276: it shares rows with the
         // columns, so it sits inside the layout), eager, with its alt in this locale.
         expect(html).toMatch(
-          /<main[^>]*>\s*<div\s+class="campaign-layout campaign-landing layout-full campaign-with-hero"\s*>\s*<figure class="campaign-hero"/
+          /<main[^>]*>\s*<div\s+class="campaign-layout campaign-landing width-full campaign-with-hero"\s*>\s*<figure class="campaign-hero"/
         );
         expect(html).toMatch(/<img[^>]*alt="(Een zandbank in de rivier|A sandbank in the river)"/);
         expect(html).not.toContain('loading="lazy"');

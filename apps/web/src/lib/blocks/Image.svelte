@@ -29,7 +29,7 @@
 
 <figure
   id={anchor}
-  class="block image layout-{layout}"
+  class="block image {layout.startsWith('float') ? 'layout' : 'width'}-{layout}"
   {...large ? lightboxAttributes(model.copy.lightbox) : {}}
 >
   <Picture

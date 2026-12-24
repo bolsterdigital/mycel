@@ -133,7 +133,7 @@
   </header>
   {#if intro.hero}
     {@const portrait = intro.hero.height > intro.hero.width}
-    <figure class="block image layout-wide wide-article-image" class:portrait>
+    <figure class="block image width-wide wide-article-image" class:portrait>
       <Picture
         image={intro.hero}
         base={model.base}
@@ -198,7 +198,7 @@
   {@render lead()}
   {@render event()}
   {#if intro.hero}
-    <figure class="block image layout-wide page-hero" class:article-compact={!!intro.article}>
+    <figure class="block image width-wide page-hero" class:article-compact={!!intro.article}>
       <Picture
         image={intro.hero}
         base={model.base}
