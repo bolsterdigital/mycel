@@ -41,6 +41,7 @@ import {
   type PublishedItem,
   type DocumentHeader,
   type HeaderAction,
+  type PageLayout,
   type CampaignCard,
   type LandingCampaign,
   landingCampaignOf,
@@ -203,6 +204,7 @@ export async function resolveIntro(
     authors?: PublishedItem['authors'];
     header?: DocumentHeader;
     action?: HeaderAction | null;
+    hideTitle?: boolean;
     meta?: RenderMeta | null;
     vacancy?: RenderIntro['vacancy'];
     event?: RenderEvent | null;
@@ -236,6 +238,7 @@ export async function resolveIntro(
     lead: intro.lead,
     hero,
     header,
+    ...(intro.hideTitle && header === 'standard' ? { titleHidden: true } : {}),
     ...(href && intro.action ? { action: { label: intro.action.label, href } } : {}),
     ...(intro.view
       ? {
@@ -413,6 +416,8 @@ export async function resolveDocument(
      * with the campaign's form (ADR 038 rules 2 and 6). Absent for a zone or a fixture.
      */
     itemId?: string;
+    /** The page's own layout; a campaign's landing page keeps the campaign layout. */
+    layout?: PageLayout | undefined;
     /** The stand-in for a card without an image (MY-277); without it such a card has none. */
     placeholder?: CardPlaceholder;
   }
@@ -954,7 +959,9 @@ export async function resolveDocument(
     base: options.base,
     ...(landing
       ? { campaign: renderLanding(landing, forms, locale, timeZone, options.diagnose) }
-      : {}),
+      : options.layout === 'frame'
+        ? { layout: options.layout }
+        : {}),
     blocks: headingsAboveFloats(out),
     links,
     copy: blockCopy(locale),

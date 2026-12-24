@@ -1,5 +1,6 @@
 <!-- Profiles and article cards are ordinary links and server-rendered content, usable without JS. -->
 <script lang="ts">
+  import { sizesOf } from '#lib/blocks/sizes.js';
   import ArticleCard from '#lib/blocks/ArticleCard.svelte';
   import Picture from '#lib/blocks/Picture.svelte';
   import StructuredData from '#lib/components/public/StructuredData.svelte';
@@ -66,7 +67,7 @@
               href={article.href}
               base={data.base}
               image={article.image}
-              sizes="(min-width: 800px) 320px, 100vw"
+              sizes={sizesOf(undefined).card.content}
               placeholder={data.placeholder}
               heading="h3"
               date={article.date}

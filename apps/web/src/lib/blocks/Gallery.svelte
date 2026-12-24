@@ -6,7 +6,7 @@
   import type { RenderBlock, RenderModel } from './model.js';
   import Credit from './Credit.svelte';
   import Picture from './Picture.svelte';
-  import { GALLERY_SIZES } from './sizes.js';
+  import { sizesOf } from './sizes.js';
   import { LIGHTBOX_SCRIPT, largerImage, lightboxAttributes } from './lightbox.js';
 
   let {
@@ -16,9 +16,8 @@
   }: { block: Extract<RenderBlock, { type: 'gallery' }>; model: RenderModel; anchor?: string } =
     $props();
 
-  const sizes = $derived(
-    block.variant === 'row' ? GALLERY_SIZES.row : GALLERY_SIZES.grid[block.width]
-  );
+  const { gallery } = $derived(sizesOf(model.layout));
+  const sizes = $derived(block.variant === 'row' ? gallery.row : gallery.grid[block.width]);
   const opens = $derived(block.images.some((image) => largerImage(image, 'gallery')));
 </script>
 

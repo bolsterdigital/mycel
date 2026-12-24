@@ -9,6 +9,7 @@
   import type { RenderBlock, RenderModel } from './model.js';
   import { withBase } from './rich-text.js';
   import ArticleCard from './ArticleCard.svelte';
+  import { sizesOf } from './sizes.js';
 
   let {
     block,
@@ -25,11 +26,7 @@
     eager?: boolean;
   } = $props();
 
-  const sizes = $derived(
-    block.width === 'content'
-      ? '(min-width: 48rem) 20rem, 100vw'
-      : '(min-width: 48rem) 24rem, 100vw'
-  );
+  const sizes = $derived(sizesOf(model.layout).card[block.width]);
 </script>
 
 {#if block.entries.length}

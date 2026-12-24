@@ -13,6 +13,7 @@
 }
 .page > .page-split {
   width: 100%;
+  margin-inline: 0;
   /* The block after it starts on its own: without the cover's full screen above it, a heading at
      4 px read as a caption of the photo. */
   margin-block-end: var(--space-4);

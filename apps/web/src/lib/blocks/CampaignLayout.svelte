@@ -24,7 +24,6 @@
   import Picture from './Picture.svelte';
   import { headingTag } from './headings.js';
   import { withBase } from './rich-text.js';
-  import { IMAGE_SIZES } from './sizes.js';
   import { CAMPAIGN_BODY_SCRIPT } from './card-body.js';
   import type { FormState, RenderImage, RenderIntro, RenderLanding, RenderModel } from './model.js';
 
@@ -89,7 +88,7 @@
     {/if}
   {:else if intro?.hero}
     <figure class="campaign-hero">
-      <Picture image={intro.hero} base={model.base} sizes={IMAGE_SIZES.full} eager />
+      <Picture image={intro.hero} base={model.base} sizes="100vw" eager />
       {#if intro.hero.caption || intro.hero.credit}
         <figcaption>
           {#if intro.hero.caption}<span class="caption-text">{intro.hero.caption}</span>{/if}

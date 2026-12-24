@@ -82,6 +82,7 @@ import {
   zoomStates,
 } from './lib/site-navigation/stress';
 import { exerciseImagePlacement } from './lib/published/image-placement';
+import { expectFramePage, seedFramePage } from './lib/blocks/frame-page';
 import { exerciseItemPreviewStress } from './lib/site-navigation/item-preview';
 import { WALK, seedSiteSettings } from './lib/site-navigation/settings-fixture';
 import { GUTTER_REM, WIDE_REM, railPx } from '../src/lib/theme/layout/rails';
@@ -1130,6 +1131,7 @@ test.describe('grid-compositions', () => {
 
     const source = await item(request, { slug: 'campagne', type: 'page', title: '' });
     const doc: ContentDocument = structuredClone(source.revision.document);
+    await seedFramePage(request, doc.blocks);
     doc.title = { nl: compositions[0]!.title, en: 'Caring for the neighbourhood together' };
     doc.blocks = doc.blocks.filter((block) => !['hero', 'form'].includes(block.type));
     for (const key of ['heroImageId', 'heroAlt', 'lead'] as const) delete doc[key];
@@ -1172,7 +1174,7 @@ test.describe('grid-compositions', () => {
 
   for (const width of [320, 768, 1440])
     for (const size of TEXT_SIZES)
-      test(`text, quote and callout keep their rails at ${width}px and ${size} text`, async ({
+      test(`text blocks and a frame page keep their rails at ${width}px and ${size} text`, async ({
         page,
       }) => {
         onlyA11y('DOM measurements');
@@ -1182,6 +1184,7 @@ test.describe('grid-compositions', () => {
         await page.evaluate(() => document.fonts.ready);
         expect(await textBlockProblems(page)).toEqual([]);
         await layoutGate(page, `${width}px ${size}`, 'main');
+        await expectFramePage(page, width, size);
       });
 
   for (const entry of compositions)

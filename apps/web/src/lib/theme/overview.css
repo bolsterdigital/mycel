@@ -1,7 +1,6 @@
 /* The overview block. Each card wears the campaign card's surface, image and text rules
-   (`campaign-card-inner`, `-image`, `-text`), so the site keeps two card styles; the grid places
-   cards side by side once a column has room for a readable card, measured on the block (a
-   container) like the campaign card. The list is titles with their dates, one per row. Rejected:
+   (`campaign-card-inner`, `-image`, `-text`), so the site keeps two card styles; layout/card-grid.css
+   places the cards side by side. The list is titles with their dates, one per row. Rejected:
    a third card style, and columns as a prop (a narrow column would squeeze them).
    A card (MY-266 PR E, brief public-chrome-polish § 5) is one link: the title's, stretched over
    the card by its `::after`, so a click on the image or the summary opens the item while the
@@ -21,10 +20,6 @@
   margin: 0;
   padding: 0;
   list-style: none;
-}
-.overview-cards .overview-items {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
-  row-gap: var(--space-3);
 }
 .overview-cards .overview-item {
   /* Each card measures itself, so the campaign card's side-by-side rule needs a wide card. */
@@ -283,7 +278,7 @@
   flex-wrap: wrap;
   gap: 0 var(--space-1);
 }
-@media (min-width: 40rem) {
+@container (min-width: 40rem) {
   .episode-nav-items {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

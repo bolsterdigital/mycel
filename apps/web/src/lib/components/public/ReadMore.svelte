@@ -8,7 +8,7 @@
   import ArticleCard from '#lib/blocks/ArticleCard.svelte';
   import type { CardPlaceholder } from '#lib/blocks/model.js';
   import { withBase } from '#lib/blocks/rich-text.js';
-  import { CARD_SIZES } from '#lib/blocks/sizes.js';
+  import { sizesOf } from '#lib/blocks/sizes.js';
   import type { RenderReadMore } from '#lib/server/public/related/read-more.js';
 
   let {
@@ -31,7 +31,7 @@
           href={withBase(base, card.href)}
           {base}
           image={card.image}
-          sizes={CARD_SIZES.wide}
+          sizes={sizesOf('frame').card.wide}
           {placeholder}
           heading="h3"
           date={card.date}

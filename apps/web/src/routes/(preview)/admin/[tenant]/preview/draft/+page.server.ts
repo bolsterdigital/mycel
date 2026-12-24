@@ -101,10 +101,11 @@ export const actions: Actions = {
           fallbackLocale: tenant.defaultLocale,
           diagnose: true,
           itemId,
+          layout: doc.type === 'page' ? doc.presentation?.layout : undefined,
           placeholder: await cardPlaceholder(site, base),
         }
       ),
-      introOf(principal, doc, locale, live, site).then(
+      introOf(principal, doc, locale, live, site, item.slug).then(
         async (intro) =>
           [
             await resolveIntro(source, intro, locale),

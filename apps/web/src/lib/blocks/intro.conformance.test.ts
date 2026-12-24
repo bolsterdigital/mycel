@@ -155,6 +155,8 @@ async function page(
     action?: Parameters<typeof resolveIntro>[1]['action'];
     view?: Parameters<typeof resolveIntro>[1]['view'];
     hero?: boolean;
+    /** A front page in the frame layout. */
+    front?: boolean;
     meta?: boolean;
     event?: boolean;
     corrections?: { date: string; text: string }[];
@@ -177,6 +179,7 @@ async function page(
     {
       base: '',
       fallbackLocale: 'nl',
+      ...(head.front ? { layout: 'frame' as const } : {}),
       ...(head.recording ? { videoRoute: `/_video/${locale}/article/drie-jaar` } : {}),
     }
   );
@@ -187,6 +190,7 @@ async function page(
       heroImageId: head.hero === false ? null : effectiveImages(article).hero.mediaId,
       heroAlt: heroAlt?.[locale] ?? null,
       ...(head.header ? { header: head.header } : {}),
+      ...(head.front ? { hideTitle: true } : {}),
       ...(head.view ? { view: head.view } : {}),
       ...(head.action ? { action: head.action } : {}),
       ...(head.meta
@@ -316,6 +320,20 @@ describe('the split page header (ADR 025, amended 2026-11-23)', () => {
     expect(html).not.toContain('page-split');
     expect(html).not.toContain('Word actief');
     expect(html).toContain('page-rule');
+  });
+});
+
+describe('a front page in the frame layout (ADR 025, amended 2026-12-24)', () => {
+  it('keeps its h1 for screen readers under a standard header, without the line', async () => {
+    const html = await page('nl', 'default', undefined, { front: true, hero: false });
+    expect(html).toMatch(/<h1 class="[^"]*\btitle-hidden\b[^"]*">Drie jaar lobby<\/h1>/);
+    expect(html).not.toContain('page-rule');
+  });
+
+  it('shows its title in a cover', async () => {
+    const html = await page('nl', 'default', undefined, { front: true, header: 'cover' });
+    expect(html).toContain('page-cover');
+    expect(html).not.toContain('title-hidden');
   });
 });
 

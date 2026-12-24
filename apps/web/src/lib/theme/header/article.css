@@ -1,6 +1,6 @@
 /* The item's lead: heading font, one step up, centred under the title in the reading column. */
 :is(.page, .wide-article-heading) > .lead {
-  text-align: center;
+  text-align: var(--head-align, center);
   margin-block: 0 var(--space-3);
   font-family: var(--font-heading);
   font-size: var(--step-1);

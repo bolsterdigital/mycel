@@ -55,6 +55,7 @@
 
 <main
   class="page"
+  data-layout={data.model.layout}
   data-drop-cap={data.dropCap && !data.intro.article ? '' : undefined}
   data-measure-initial={data.dropCap && data.intro.article?.initial ? '' : undefined}
 >

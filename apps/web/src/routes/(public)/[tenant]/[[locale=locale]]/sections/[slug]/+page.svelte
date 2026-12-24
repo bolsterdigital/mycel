@@ -7,7 +7,7 @@
   import Blocks from '#lib/blocks/Blocks.svelte';
   import Picture from '#lib/blocks/Picture.svelte';
   import Credit from '#lib/blocks/Credit.svelte';
-  import { IMAGE_SIZES } from '#lib/blocks/sizes.js';
+  import { sizesOf } from '#lib/blocks/sizes.js';
   import { blockCopy } from '#lib/blocks/copy.js';
   import { ui } from '../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
@@ -15,6 +15,7 @@
   let { data, form: failure }: PageProps = $props();
   const form = $derived(failure ?? ('recovery' in data ? data.recovery : null));
   const t = $derived(ui(data.locale));
+  const sizes = sizesOf('frame');
   const description = $derived(data.section.description ?? data.section.title);
   const followForm = $derived(
     data.follow?.blocks[0]?.type === 'form' ? data.follow.blocks[0].form : null
@@ -41,10 +42,10 @@
   <meta property="og:url" content={data.head.canonical} />
 </svelte:head>
 
-<main class="page section-page">
+<main class="page section-page" data-layout="frame">
   {#if data.cover}
     <figure class="block image width-wide page-hero">
-      <Picture image={data.cover} base={data.base} sizes={IMAGE_SIZES.wide} framed eager />
+      <Picture image={data.cover} base={data.base} sizes={sizes.image.wide} framed eager />
       {#if data.cover.caption || data.cover.credit}
         <figcaption>
           {#if data.cover.caption}<span class="caption-text">{data.cover.caption}</span>{/if}
@@ -101,7 +102,7 @@
               href={article.href}
               base={data.base}
               image={article.image}
-              sizes="(min-width: 64rem) 22rem, (min-width: 38rem) 50vw, calc(100vw - 2rem)"
+              sizes={sizes.card.wide}
               placeholder={data.placeholder}
               heading="h3"
               date={article.date}
