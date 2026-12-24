@@ -165,7 +165,8 @@ describe('webhook destination and transport', () => {
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
-  }, 10000);
+    // It waits out the real five-second deadline, so half of its limit leaves room for that.
+  }, 20_000);
 
   it('offers no reconciliation, as the core provider table says', () => {
     const transport = webhookTransport({ dns: answering(() => ['8.8.8.8']) });

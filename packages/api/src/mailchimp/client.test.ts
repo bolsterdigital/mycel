@@ -59,7 +59,8 @@ describe('Mailchimp HTTP boundary', () => {
       server.closeAllConnections();
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
-  }, 10_000);
+    // It waits out the real five-second deadline, so half of its limit leaves room for that.
+  }, 20_000);
   it('rejects a nonloopback fixture and refuses every fixture in production', () => {
     expect(() => createMailchimpRequester('https://example.org')).toThrow();
     expect(() =>

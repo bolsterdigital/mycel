@@ -787,7 +787,8 @@ describe('block operations, random sequences', () => {
       fc.asyncProperty(fc.gen(), (g) => runSequence(g, 40)),
       { numRuns: 25 }
     );
-  });
+    // A thousand steps, each checking every invariant of the tree.
+  }, 15_000);
 });
 
 describe('content.item.find and live references', () => {

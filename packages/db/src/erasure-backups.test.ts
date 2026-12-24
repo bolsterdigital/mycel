@@ -233,7 +233,8 @@ describe.skipIf(skip)('erasure backups conformance', () => {
     } finally {
       await db.destroy();
     }
-  });
+    // Creates and migrates a database: seconds of disk on a busy runner (testing.md rule 12).
+  }, 30_000);
   it('overlays a newer five-column register on restored copies without the old projection', async (ctx) => {
     if (!second.url) ctx.skip();
     const restoredDb = createDb(second.url);

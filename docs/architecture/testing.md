@@ -65,6 +65,8 @@ Accepted but unimplemented contracts in [ADRs 022 to 024](extensibility.md) grow
 
 11. **A test hook never asserts inside code that catches.** A hook that runs inside a job or use case whose errors become a state (`runExportJob` marks the export failed) keeps its own failure and the test throws it after the run; otherwise the report names a later symptom (`expected undefined`) instead of the cause. Wait for a condition with a deadline (`expect.poll`), not for a fixed time beside a timer the code runs.
 
+12. **A test stays under half of its own time limit.** A runner under load takes two to three times as long, so a test closer than that fails `main` with nothing wrong in the change. `npm run test` names each one that is over (`scripts/slow-tests.mjs`), on GitHub as a warning on the run. Make it lighter, or give that test a limit of its own with the reason beside it; never raise the default, which is what stops a test that hangs. A test that creates and migrates a database is mostly disk and takes `30_000`.
+
 ## Gates
 
 Every check `npm run lint:infra` and `npm run lint:deps` run, with the rule it keeps. The gates share `scripts/lib/repo.mjs` (root, file walk, tracked files, JSON, comment stripping, stale allowances); `scripts/lib/repo.test.mjs` fails when a gate walks, resolves the root or lists files on its own, or when this table misses a gate.
@@ -100,6 +102,7 @@ Every check `npm run lint:infra` and `npm run lint:deps` run, with the rule it k
 | `scripts/drill/drill-verify.test.mjs`                                                       | The restore drill's compare finds every kind of difference.                                                                                                                                                                                                           |
 | `scripts/review-signals.test.mjs`                                                           | The review profile names only paths, gates and ADRs that exist, and every tracked file maps.                                                                                                                                                                          |
 | `scripts/queue-reuse.test.mjs`                                                              | A merge queue run reuses a PR run only on the exact tree of the PR head with a passed newest run of the same workflow; every other state runs in full.                                                                                                                |
+| `scripts/slow-tests.test.mjs`                                                               | The reporter names a test over half of its own limit in a real Vitest run, and leaves the run green.                                                                                                                                                                  |
 | `scripts/lib/repo.test.mjs`                                                                 | Every gate on the shared module; this table complete.                                                                                                                                                                                                                 |
 | `scripts/gates/pins.test.mjs`                                                               | Node, Postgres, Caddy, RustFS, gitleaks and the CI runner pinned to one version each.                                                                                                                                                                                 |
 | `scripts/quality/*.test.mjs`                                                                | The frontend quality measurement contract ([frontend-quality.md](frontend-quality.md)).                                                                                                                                                                               |
@@ -119,6 +122,7 @@ How each rule above is held:
 | 9    | `public-site.spec.ts` (no client script beyond the enhancement bundle) and the frontend quality gate.                            |
 | 10   | Manual, at review: `migrateSchema` (`@mycel/db/testing`) is the call that passes no passwords.                                   |
 | 11   | Manual, at review.                                                                                                               |
+| 12   | `scripts/slow-tests.mjs`, a warning and not a failure: the time a shared runner takes is not a property of the change.           |
 
 The numeric limits of the ratchets above:
 

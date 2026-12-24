@@ -1,4 +1,4 @@
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 import { loadDotEnv } from './scripts/lib/repo.mjs';
 
 // One Vitest config at the root: core tests run against in-memory ports (ADR 001), adapter
@@ -11,9 +11,13 @@ import { loadDotEnv } from './scripts/lib/repo.mjs';
 // its database suites without exporting anything (TODO #175).
 loadDotEnv();
 
+// The reporters are Vitest's own choice plus the one that names a test over half of its time limit
+// (testing.md rule 12); it needs the line of each test.
 export default defineConfig({
   test: {
     globalSetup: ['scripts/test-db-preflight.mjs'],
+    reporters: [...configDefaults.reporters, './scripts/slow-tests.mjs'],
+    includeTaskLocation: true,
     projects: [
       { extends: true, test: { name: 'packages', include: ['packages/*/src/**/*.test.ts'] } },
       'apps/web/vitest.config.ts',
