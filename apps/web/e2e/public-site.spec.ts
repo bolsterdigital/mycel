@@ -1501,15 +1501,15 @@ test.describe('navigation', () => {
       await exerciseNavigationStress(page, state, slug);
     });
 
-  for (const state of previewStates())
+  for (const state of previewStates('menu'))
     test(`navigation preview boundaries ${state.name}`, async ({ page }) => {
       const { slug, hash } = await seedNavigationStress(state);
       test.info().annotations.push({ type: 'fixture-sha256', description: hash });
       await exerciseNavigationPreviewStress(page, state, slug);
     });
 
-  for (const state of NAVIGATION_STATES)
-    for (const kind of ['saved', 'live'] as const)
+  for (const kind of ['saved', 'live'] as const)
+    for (const state of previewStates(kind))
       test(`item preview boundaries ${state.name} ${kind}`, async ({ page }) => {
         if (kind === 'live') onlyA11y('the live preview is an enhancement');
         const { slug, homeItemId, hash } = await seedNavigationStress(state);

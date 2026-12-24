@@ -1692,6 +1692,7 @@ test.describe('content-admin', () => {
   });
 
   test.describe('UI gate: the content admin at 320 CSS px and 200% text', () => {
+    test.describe.configure({ mode: 'parallel' });
     test.use({ viewport: NARROW });
 
     for (const locale of ['nl-NL', 'en-GB'])
@@ -2063,6 +2064,7 @@ test.describe('an editor with unsaved rich text survives a look at the list', ()
 
 for (const locale of ['nl-NL', 'en-GB']) {
   test.describe(`block movement ${locale}`, () => {
+    test.describe.configure({ mode: 'parallel' });
     test.use({ locale });
     for (const type of ['page', 'article'] as const) {
       test(`block movement saves typed input on a ${type}`, async ({ page, request }) => {

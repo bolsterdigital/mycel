@@ -19,9 +19,9 @@
 export const SHARDS = [
   ['ui-gate'],
   ['public-site', 'quality-corpus'],
-  ['content-blocks', 'article-writing'],
+  ['content-blocks', 'assist'],
   ['signup'],
-  ['media', 'assist'],
+  ['article-writing', 'media'],
   ['content-admin', 'admin'],
 ];
 
@@ -31,7 +31,7 @@ export const SHARDS = [
  * docs/architecture/testing.md § End-to-end flows. Bytes per spec and specs per suite are bounded
  * too, and the suite doubled in seven weeks within both.
  */
-export const MAX_RUNS = 806;
+export const MAX_RUNS = 800;
 
 /** The Playwright arguments for shard `plan`, counted from one; null when there is no such shard. */
 export const specsOf = (plan) =>

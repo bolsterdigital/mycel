@@ -53,6 +53,8 @@ export const NAVIGATION_STATES: {
   },
 ];
 
+const only = (...names: string[]) => NAVIGATION_STATES.filter(({ name }) => names.includes(name));
+
 /** One page state of a boundary walk; width 0 leaves the size to the real browser zoom. */
 export interface Cell {
   locale: 'nl' | 'en';
@@ -79,8 +81,7 @@ export const PUBLIC_CELLS: readonly Cell[] = [
  * fixture already stands at 320 px in PUBLIC_CELLS, narrower than the 360 this leaves, so a wide
  * logo is not asked again; what zoom adds is that the browser gives the page a small screen.
  */
-export const zoomStates = () =>
-  NAVIGATION_STATES.filter(({ name }) => ['tall-logo-font-failure', 'large-menu'].includes(name));
+export const zoomStates = () => only('tall-logo-font-failure', 'large-menu');
 export const ZOOM_CELLS: readonly Cell[] = [
   { locale: 'nl', width: 0, text: '200%', colors: 'active' },
   { locale: 'en', width: 0, text: '', colors: 'none' },
@@ -91,8 +92,22 @@ export const PREVIEW_CELLS: readonly Omit<Cell, 'colors'>[] = [
   { locale: 'en', width: 1440, text: '' },
 ];
 
-/** The menu editor's preview shows no logo, so `wide-logo` is part of `one-action` there. */
-export const previewStates = () => NAVIGATION_STATES.filter(({ name }) => name !== 'wide-logo');
+/**
+ * The previews render the public page's chrome model, so they leave out what a heavier fixture
+ * already holds: `one-action` has the menu of `tall-logo-font-failure`, and the menu editor's
+ * preview shows no logo. The live preview differs from the saved one in how the page gets its
+ * content, not in its chrome, so it takes the two that press on height.
+ */
+export const previewStates = (kind: 'menu' | 'saved' | 'live') =>
+  kind === 'live'
+    ? zoomStates()
+    : only(
+        'empty',
+        'tall-logo-font-failure',
+        'only-actions',
+        'large-menu',
+        kind === 'saved' ? 'wide-logo' : ''
+      );
 
 export async function seedNavigationStress(state: (typeof NAVIGATION_STATES)[number]) {
   const slug = `nav-stress-${state.name}-${Math.random().toString(36).slice(2, 9)}`;
