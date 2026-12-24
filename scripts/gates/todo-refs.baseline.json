@@ -224,7 +224,7 @@
   "apps/web/src/lib/server/site.test.ts": 1,
   "apps/web/src/lib/server/site.ts": 2,
   "apps/web/src/lib/theme/admin.css": 15,
-  "apps/web/src/lib/theme/base.css": 6,
+  "apps/web/src/lib/theme/base.css": 5,
   "apps/web/src/lib/theme/blocks/chart.css": 2,
   "apps/web/src/lib/theme/blocks/media-stage.css": 1,
   "apps/web/src/lib/theme/blocks/timeline.css": 1,

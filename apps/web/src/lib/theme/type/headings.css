@@ -1,0 +1,71 @@
+/* Headings: their type, and the one rhythm of headings in running text. Imported into the `base`
+   layer, so any component rule sets a heading of its own.
+
+   A heading has no margin as an element: it takes one from the place it stands in. The element
+   rule used to carry the rhythm of an article, and every card had to take it back; the headlines
+   beside a front page's lead story did not, and stood 40 px below their card's edge.
+   Rejected: a reset per card, which the next card forgets. */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--font-heading);
+  font-weight: var(--heading-weight);
+  /* A theme in capitals transforms the case, never the text or its accessible name. */
+  text-transform: var(--heading-case, none);
+  letter-spacing: var(--heading-tracking, normal);
+  line-height: 1.2;
+  margin-block: 0;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+/* The two large steps set tighter (Dreamkit's entry title, 1.1): at 1.2 a two-line h2 reads
+   as two headings. Balanced lines are an enhancement; a browser without it wraps greedily. */
+h1,
+h2 {
+  line-height: 1.1;
+  text-wrap: balance;
+}
+h1 {
+  font-size: clamp(var(--step-2), 1rem + 4vw, var(--step-4));
+}
+h2 {
+  font-size: clamp(var(--step-1), 0.75rem + 3vw, var(--step-3));
+}
+h3 {
+  font-size: var(--step-2);
+}
+h4 {
+  font-size: var(--step-1);
+}
+h5,
+h6 {
+  font-size: var(--step-0);
+}
+/* The flow: the page itself, prose, and the sections that open with a title on the page. `:where`
+   keeps the weight of an element, so a component's own margin still wins. A new section that
+   opens with a title joins this list; a card or panel never does, and sets its own distance. */
+:where(
+    .page:not(.admin),
+    .preview-selectable,
+    .person-header > div,
+    .person-page > section,
+    .section-page > section,
+    .faq,
+    .timeline,
+    .social-conversation,
+    .dossier-box,
+    .read-more,
+    .page-corrections,
+    .vacancy-employer,
+    .campaign-share
+  )
+  > :is(h1, h2, h3, h4, h5, h6),
+:where(.rich-text, .reading-preview, .answer, .callout-body) :is(h1, h2, h3, h4, h5, h6) {
+  margin-block: var(--space-4) var(--space-2);
+}
+:where(.page:not(.admin), .person-header > div) > h1 {
+  margin-block-start: var(--space-3);
+}

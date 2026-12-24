@@ -15,6 +15,9 @@
     color: var(--color-surface-fg);
     overflow-wrap: anywhere;
   }
+  .preview-banner > h2 {
+    margin-block-end: var(--space-1);
+  }
   .preview-banner > * {
     max-width: var(--content-width);
     margin-inline: auto;

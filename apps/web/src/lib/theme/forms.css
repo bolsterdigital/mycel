@@ -295,7 +295,7 @@ fieldset.amount legend {
   color: inherit;
 }
 .error-summary h2 {
-  margin-top: 0;
+  margin-block-end: var(--space-2);
 }
 button {
   justify-self: start;

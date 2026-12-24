@@ -1,7 +1,8 @@
 // The layout gate of skill ui-action-layout, measured in the browser: at 320 CSS px and at 200%
 // text no page scrolls sideways, every action and field is whole, inside the viewport and a 44 px
 // target, no word in an action breaks over two lines, an action group keeps DOM order and shows
-// no ellipsis, and no label, legend, summary or term runs past the card or group that clips it.
+// no ellipsis, no label, legend, summary or term runs past the card or group that clips it, and no
+// heading in a card carries the margin of a heading in running text.
 // One set of checks for every route, admin and public; a spec only chooses the route, the width,
 // the text size and, where a page holds more than its subject, the part it measures.
 // Rejected: a copy per spec. Fifteen specs had one, in five variants, and a check added to one
@@ -237,6 +238,22 @@ export function layoutProblems(page: Page, within = 'body'): Promise<string[]> {
       range.selectNodeContents(l);
       if (range.getBoundingClientRect().right > box.right + 1)
         out.push(`past its card: ${l.textContent?.trim()}`);
+    }
+    // A heading in a card or panel sets its own distance; the margin of a heading in the flow
+    // (headings.css) there is one nobody chose: 40 px of air above a title. The flow's
+    // margin is read from a probe, so the check follows the theme's density and the text size.
+    // Prose inside a card is flow again.
+    const flow = document.createElement('div');
+    flow.className = 'rich-text';
+    const probe = flow.appendChild(document.createElement('h2'));
+    (document.querySelector('main') ?? document.body).append(flow);
+    const flowMargin = parseFloat(getComputedStyle(probe).marginBlockStart);
+    flow.remove();
+    const cards = `${card}, .campaign-card-inner, .overview-card, .person-card, .cards-item, .cta, .callout, .audio, .campaign-action, .error-summary, .preview-banner`;
+    for (const h of document.querySelectorAll(`:is(${cards}) :is(h1, h2, h3, h4, h5, h6)`)) {
+      if (h.closest('.rich-text, .reading-preview, .answer, .callout-body, .ProseMirror')) continue;
+      if (parseFloat(getComputedStyle(h).marginBlockStart) >= flowMargin)
+        out.push(`heading with a flow margin in its card: ${h.textContent?.trim()}`);
     }
     return out;
   }, within);
