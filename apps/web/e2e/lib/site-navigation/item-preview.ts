@@ -53,7 +53,6 @@ export async function exerciseItemPreviewStress(
     }
     if (kind === 'saved') await page.goto(`${base}/item/${itemId}?locale=${locale}`);
     else {
-      if (cells.length) await page.goto(edit);
       await postDraftPreview(page, itemId, slug, locale);
       await expect(page.locator('main[data-live-preview-rendered]')).toBeAttached();
     }

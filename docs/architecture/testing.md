@@ -142,7 +142,7 @@ The numeric limits of the ratchets above:
 | `FUNCTION_LIMIT` | 150 lines  | `scripts/gates/testing-shape.test.mjs`         | no function under `packages/core/src/testing` grows back into one every module edits     |
 | `BARREL_LIMIT`   | 300 lines  | `scripts/gates/testing-shape.test.mjs`         | `testing/memory.ts` stays a list of exports                                              |
 | `MAX_SPECS`      | 10         | `scripts/gates/e2e-budget.test.mjs`            | a new flow replaces a spec or makes the case to raise this in review                     |
-| `MAX_RUNS`       | 807 runs   | `scripts/e2e/shards.mjs`, checked by `e2e.mjs` | per project; bytes and specs did not stop the suite from doubling in seven weeks         |
+| `MAX_RUNS`       | 806 runs   | `scripts/e2e/shards.mjs`, checked by `e2e.mjs` | per project; bytes and specs did not stop the suite from doubling in seven weeks         |
 | `SPEC_LIMIT`     | 100 KiB    | `scripts/gates/e2e-budget.test.mjs`            | a spec past this is two flows, or holds copy checks that belong in unit tests            |
 | `TEST_LINES`     | 150 lines  | `scripts/gates/e2e-budget.test.mjs`            | a longer test hides several claims; `LONG_TESTS` lists the one left, and can only shrink |
 | `LIMIT`          | 200 KiB    | `scripts/gates/repo-size.test.mjs`             | review evidence and generated files stay out of the public repository                    |

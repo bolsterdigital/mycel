@@ -75,12 +75,12 @@ export const PUBLIC_CELLS: readonly Cell[] = [
   { locale: 'en', width: 1440, text: '', colors: 'none' },
 ];
 /**
- * Real 400% browser zoom, for the fixtures whose own size presses on a narrow bar. It leaves a
- * viewport of 360 CSS px, where every fixture already stands at 320 in PUBLIC_CELLS; what it adds
- * is that the browser's zoom gives the page that width.
+ * Real 400% browser zoom, for the fixtures that press on the height of the bar or its panel. Every
+ * fixture already stands at 320 px in PUBLIC_CELLS, narrower than the 360 this leaves, so a wide
+ * logo is not asked again; what zoom adds is that the browser gives the page a small screen.
  */
 export const zoomStates = () =>
-  NAVIGATION_STATES.filter(({ name }) => !['empty', 'one-action', 'only-actions'].includes(name));
+  NAVIGATION_STATES.filter(({ name }) => ['tall-logo-font-failure', 'large-menu'].includes(name));
 export const ZOOM_CELLS: readonly Cell[] = [
   { locale: 'nl', width: 0, text: '200%', colors: 'active' },
   { locale: 'en', width: 0, text: '', colors: 'none' },

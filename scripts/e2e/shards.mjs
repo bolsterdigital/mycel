@@ -13,8 +13,8 @@
 
 /**
  * The specs of each shard, heaviest first. Every spec is in exactly one (e2e-budget.test.mjs).
- * `media` and `admin` stay apart: one deletes files of site probe while the other exports that
- * site, and an export whose file is gone writes nothing.
+ * `media` and `admin` stay apart: two tests of the first keep live media rows without files in site
+ * probe while they run, and the export the second asks of that site refuses such a row.
  */
 export const SHARDS = [
   ['ui-gate'],
@@ -31,7 +31,7 @@ export const SHARDS = [
  * docs/architecture/testing.md § End-to-end flows. Bytes per spec and specs per suite are bounded
  * too, and the suite doubled in seven weeks within both.
  */
-export const MAX_RUNS = 807;
+export const MAX_RUNS = 806;
 
 /** The Playwright arguments for shard `plan`, counted from one; null when there is no such shard. */
 export const specsOf = (plan) =>
