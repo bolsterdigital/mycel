@@ -191,6 +191,7 @@ import {
 import { closeJob, getOpsStatus, retryJob } from './ops/service.js';
 import { getAttentionSummary, listAttention, updateAttentionSeenAt } from './attention/service.js';
 import { getLaunchChecklist, updateLaunchStep } from './launch/service.js';
+import { getResultMails, updateResultMails } from './results/service.js';
 import { UseCaseRegistry, type UseCase } from './registry.js';
 import { changeSupporterEmail, getSupporter } from './supporters/service.js';
 import { listSupporters } from './supporters/listing.js';
@@ -512,6 +513,8 @@ export const useCases = {
   updateAttentionSeenAt,
   getLaunchChecklist,
   updateLaunchStep,
+  getResultMails,
+  updateResultMails,
 } as const;
 
 export function buildRegistry(): UseCaseRegistry {

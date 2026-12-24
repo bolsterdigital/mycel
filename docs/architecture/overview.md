@@ -12,10 +12,10 @@ Short map; the reasoning is in [`../adr/`](../adr/).
                  ┌────────────────────────────────────────────────────────────┐
    domain        │ packages/core                                              │
                  │ tenants · operators · entitlements · content · theme · i18n│
-                 │ campaigns · media · forms · supporters · mailing · launch  │
+                 │ campaigns · results · media · forms · supporters · mailing │
                  │ connections · navigation · readers · money · analytics     │
-                 │ integrations · assist · attention · audit · jobs · ops     │
-                 │ use-case registry                                          │
+                 │ integrations · assist · attention · audit · launch · jobs  │
+                 │ ops · use-case registry                                    │
                  │ ports: UnitOfWork, Clock, Ids, Signer, EventBus, Scheduler,│
                  │        Mailer, EmailRenderer, BlobStore, ImageProcessor,   │
                  │        MediaDelivery, PaymentProvider, TextModel,          │

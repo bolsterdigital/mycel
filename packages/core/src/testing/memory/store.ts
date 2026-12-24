@@ -154,11 +154,21 @@ export interface TenantStore {
   mailFollowAnnouncements: Map<string, MailFollowAnnouncement>;
   /** `launch_steps` (0085), keyed by step id. */
   launchSteps: Map<string, import('../../launch/ports.js').LaunchStepRecord>;
+  /** `<mail>:<subject>` of every result mail made (0108). */
+  resultMails: Set<string>;
   /** `reader_signin_links` and `reader_sessions` (0069), keyed by id. */
   signinLinks: Map<string, import('../../readers/model.js').SigninLink>;
   readerSessions: Map<string, import('../../readers/model.js').ReaderSession>;
   /** Keyed by operator id. */
-  members: Map<string, { capabilities: Capability[]; createdAt: Date; attentionSeenAt?: Date }>;
+  members: Map<
+    string,
+    {
+      capabilities: Capability[];
+      createdAt: Date;
+      attentionSeenAt?: Date;
+      resultMailsOff?: import('../../results/model.js').ResultMail[];
+    }
+  >;
   apiKeys: Map<string, StoredApiKey>;
   /** Keyed by hostname; global uniqueness is checked across tenants by `MemoryStore.hostnameOwner`. */
   hostnames: Map<string, HostnameRecord>;
@@ -268,6 +278,7 @@ const emptyTenant = (): TenantStore => ({
   mailFollows: new Map(),
   mailFollowAnnouncements: new Map(),
   launchSteps: new Map(),
+  resultMails: new Set(),
   signinLinks: new Map(),
   readerSessions: new Map(),
   members: new Map(),

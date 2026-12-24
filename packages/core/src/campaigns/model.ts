@@ -78,6 +78,15 @@ export function visibleTarget(goal: CampaignGoal | null, count: number): number 
   return goal.target;
 }
 
+/**
+ * How much of a goal is reached, in whole percents, the one place that says so: the
+ * result in the admin, its use case and the mails about it. Rounded down, so nothing reads as
+ * reached before it is, and multiplied before it is divided: `29 / 100 * 100` is just under 29 in
+ * floating point and would read as 28. Exact for every goal the schema allows.
+ */
+export const percentOf = (count: number, target: number): number =>
+  Math.floor((count * 100) / target);
+
 /** An earlier count in people, set as a whole number, never incremented (MY-288). */
 export const StartingCount = z.number().int().nonnegative().max(100_000_000);
 

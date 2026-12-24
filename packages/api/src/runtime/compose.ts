@@ -18,6 +18,9 @@ import {
   CONFIRMATION_SUBSCRIBER,
   SIGNIN_MAIL_SUBSCRIBER,
   INVITE_MAIL_SUBSCRIBER,
+  CLOSING_MAIL_SUBSCRIBER,
+  closingMailSource,
+  closingMailSubscriber,
   inviteMailSource,
   inviteMailSubscriber,
   signinMailSource,
@@ -384,6 +387,10 @@ export function createRuntime(
     access: (id: string) => identity.tenantAccess(id),
     reconcileLagMs: config.MAIL_RECONCILE_LAG_MINUTES * 60 * 1000,
   };
+  const closingMail = {
+    ...confirmation,
+    preferencesOf: (id: string) => identity.preferencesOf(id),
+  };
   const formMail = { ...confirmation, access: (id: string) => identity.tenantAccess(id) };
   const socialConversation = conversationService({
     db: appDb,
@@ -404,6 +411,7 @@ export function createRuntime(
     signinMailSubscriber(confirmation),
     inviteMailSubscriber(confirmation),
     givingMailSubscriber(confirmation),
+    closingMailSubscriber(closingMail),
     editionTestMailSubscriber(confirmation),
     automationSubscriber(confirmation),
     automationMailSubscriber(confirmation),
@@ -418,6 +426,7 @@ export function createRuntime(
     [SIGNIN_MAIL_SUBSCRIBER]: signinMailSource(confirmation),
     [INVITE_MAIL_SUBSCRIBER]: inviteMailSource(confirmation),
     [GIVING_MAIL_SUBSCRIBER]: givingMailSource(confirmation),
+    [CLOSING_MAIL_SUBSCRIBER]: closingMailSource(closingMail),
     [EDITION_SUBSCRIBER]: editionMailSource(confirmation),
     [EDITION_TEST_SUBSCRIBER]: editionTestMailSource(confirmation),
     [AUTOMATION_MAIL_SUBSCRIBER]: automationMailSource(confirmation),

@@ -19,13 +19,10 @@
   const campaign = $derived(data.landing ?? t(`admin.campaign.kind.${result.kind}`));
   const target = $derived(result.goal?.target ?? null);
   const figures = $derived(countFigures(result, target, data.locale));
-  /** Rounded down, so nothing reads as reached before it is. */
   const share = $derived(
-    target === null
+    result.goalPercent === null
       ? null
-      : new Intl.NumberFormat(data.locale, { style: 'percent' }).format(
-          Math.floor((figures.value / target) * 100) / 100
-        )
+      : new Intl.NumberFormat(data.locale, { style: 'percent' }).format(result.goalPercent / 100)
   );
   const shown = $derived(
     result.goal?.milestones.length

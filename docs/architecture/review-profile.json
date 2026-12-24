@@ -32,6 +32,8 @@
         "packages/core/src/attention/**",
         "packages/core/src/launch/**",
         "packages/db/src/launch/**",
+        "packages/core/src/results/**",
+        "packages/db/src/results/**",
         "packages/core/src/principal.ts",
         "packages/core/src/invoke.ts",
         "packages/core/src/forms/spam.ts",

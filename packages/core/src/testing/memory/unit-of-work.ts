@@ -63,6 +63,7 @@ import { MemoryBlobStore, memoryImageProcessor, memoryMedia } from './media.js';
 import {
   memoryApiKeys,
   memoryAttentionReads,
+  memoryResultMails,
   memoryMembers,
   memoryOperators,
 } from './operators.js';
@@ -230,6 +231,7 @@ export class MemoryUnitOfWork implements UnitOfWork {
         operators: memoryOperators(store.operators),
         members: memoryMembers(s, store.operators, memberLock.lock),
         attentionReads: memoryAttentionReads(s),
+        resultMails: memoryResultMails(s),
         launchSteps: memoryLaunchSteps(s),
         apiKeys: memoryApiKeys(s),
         hostnames: memoryHostnames(store, s),

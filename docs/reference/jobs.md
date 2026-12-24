@@ -4,7 +4,7 @@ Background work runs in one worker process over two Postgres queues, both claime
 
 ## In short
 
-**Background work** runs in one worker process (`Runtime.startWorker`, `packages/api/src/runtime/worker.ts`) over two Postgres queues, both claimed across tenants as `mycel_worker` with `FOR UPDATE SKIP LOCKED` so several workers can run (ADR 011). The **outbox** carries committed domain events to subscribers. The **jobs** table (migration 0009, `packages/db/src/operations/jobs.ts`) carries work planned for a time: a use case plans one with `ctx.jobs.enqueue` inside its own transaction (the core's `Scheduler` port; `mycel_app` may insert under its own tenant and nothing more), with a deterministic key (`hostnames.reverify:<tenant>:<hostname>`, `content.publish:<item>:<locale>:<schedule>`, `rate_limits.sweep:<hour>`) of which only one can be open. A claim is a five-minute lease: one short transaction stamps `claimed_at` and counts the attempt, the handler runs without a lock on the queue, and a second short transaction marks the job done (and plans its next run when the handler asks) or retries it with the outbox's backoff; a worker that dies leaves the lease to expire, and a job that exhausts its attempts stays in the table with `last_error`. Handlers are registered by type in `packages/api/src/jobs.ts`: a tenant job runs in a unit of work under a `system` principal as `mycel_app` (ADR 011 rule 3), a platform job (`tenant_id` null) on the operator connection under its own role, such as `mycel_janitor` for the hourly rate-limit sweep. Recurring platform jobs (`events.partitions` monthly, `rate_limits.sweep` hourly, `media.orphans`, `jobs.retention`, `audit.retention`, `assist.retention`, `tenant.export.expire` and `erasures.apply` daily, `donations.reconcile` and `subscriptions.charge` hourly; `RECURRING_JOBS` in `packages/api/src/jobs.ts`) are planned by the worker itself, one row per period. Job types and their payload schemas live in `core/jobs/types.ts`.
+**Background work** runs in one worker process (`Runtime.startWorker`, `packages/api/src/runtime/worker.ts`) over two Postgres queues, both claimed across tenants as `mycel_worker` with `FOR UPDATE SKIP LOCKED` so several workers can run (ADR 011). The **outbox** carries committed domain events to subscribers. The **jobs** table (migration 0009, `packages/db/src/operations/jobs.ts`) carries work planned for a time: a use case plans one with `ctx.jobs.enqueue` inside its own transaction (the core's `Scheduler` port; `mycel_app` may insert under its own tenant and nothing more), with a deterministic key (`hostnames.reverify:<tenant>:<hostname>`, `content.publish:<item>:<locale>:<schedule>`, `rate_limits.sweep:<hour>`) of which only one can be open. A claim is a five-minute lease: one short transaction stamps `claimed_at` and counts the attempt, the handler runs without a lock on the queue, and a second short transaction marks the job done (and plans its next run when the handler asks) or retries it with the outbox's backoff; a worker that dies leaves the lease to expire, and a job that exhausts its attempts stays in the table with `last_error`. Handlers are registered by type in `packages/api/src/jobs.ts`: a tenant job runs in a unit of work under a `system` principal as `mycel_app` (ADR 011 rule 3), a platform job (`tenant_id` null) on the operator connection under its own role, such as `mycel_janitor` for the hourly rate-limit sweep. Recurring platform jobs (`events.partitions` monthly, `rate_limits.sweep` hourly, `media.orphans`, `jobs.retention`, `audit.retention`, `assist.retention`, `tenant.export.expire` and `erasures.apply` daily, `donations.reconcile`, `subscriptions.charge` and `results.mails` hourly; `RECURRING_JOBS` in `packages/api/src/jobs.ts`) are planned by the worker itself, one row per period. Job types and their payload schemas live in `core/jobs/types.ts`.
 
 ## External effects get an intent row first
 
@@ -62,19 +62,20 @@ A tenant handler throws when the job has no tenant, a platform handler when it h
 
 `RECURRING_JOBS` (`packages/api/src/jobs.ts`). On every tick `ensureRecurring` inserts the next period of each, key `<type>:<label>` due at the period's start (UTC), as `mycel_worker`; a period already planned is one index conflict, so any number of workers plan it at most once, and a finished period is never planned again.
 
-| Type                   | Cadence | Key label       | Runs as                                                                      |
-| ---------------------- | ------- | --------------- | ---------------------------------------------------------------------------- |
-| `events.partitions`    | monthly | `YYYY-MM`       | schema owner: monthly `events` partitions up to three months ahead (ADR 003) |
-| `rate_limits.sweep`    | hourly  | `YYYY-MM-DDTHH` | `mycel_janitor`: expired rate-limit and login-attempt windows                |
-| `media.orphans`        | daily   | `YYYY-MM-DD`    | `mycel_app` per tenant: expired trash; rowless files older than a day        |
-| `jobs.retention`       | daily   | `YYYY-MM-DD`    | `mycel_worker`: finished jobs older than `JOBS_RETENTION_DAYS`               |
-| `audit.retention`      | daily   | `YYYY-MM-DD`    | `mycel_audit_janitor` ([audit.md](audit.md))                                 |
-| `assist.retention`     | daily   | `YYYY-MM-DD`    | `mycel_app` per tenant: expired assistance proposals                         |
-| `tenant.export.expire` | daily   | `YYYY-MM-DD`    | `mycel_app` per tenant ([export.md](export.md))                              |
-| `erasures.apply`       | daily   | `YYYY-MM-DD`    | `mycel_erasure` per tenant: the register again, as `mycel erasures apply`    |
-| `retention.apply`      | daily   | `YYYY-MM-DD`    | `mycel_retention` per tenant: what passed its term (§ Retention)             |
-| `donations.reconcile`  | hourly  | `YYYY-MM-DDTHH` | `mycel_app` per tenant: payments left open ([donations.md](donations.md))    |
-| `subscriptions.charge` | hourly  | `YYYY-MM-DDTHH` | `mycel_app` per tenant: due gifts charged ([donations.md](donations.md))     |
+| Type                   | Cadence | Key label       | Runs as                                                                                    |
+| ---------------------- | ------- | --------------- | ------------------------------------------------------------------------------------------ |
+| `events.partitions`    | monthly | `YYYY-MM`       | schema owner: monthly `events` partitions up to three months ahead (ADR 003)               |
+| `rate_limits.sweep`    | hourly  | `YYYY-MM-DDTHH` | `mycel_janitor`: expired rate-limit and login-attempt windows                              |
+| `media.orphans`        | daily   | `YYYY-MM-DD`    | `mycel_app` per tenant: expired trash; rowless files older than a day                      |
+| `jobs.retention`       | daily   | `YYYY-MM-DD`    | `mycel_worker`: finished jobs older than `JOBS_RETENTION_DAYS`                             |
+| `audit.retention`      | daily   | `YYYY-MM-DD`    | `mycel_audit_janitor` ([audit.md](audit.md))                                               |
+| `assist.retention`     | daily   | `YYYY-MM-DD`    | `mycel_app` per tenant: expired assistance proposals                                       |
+| `tenant.export.expire` | daily   | `YYYY-MM-DD`    | `mycel_app` per tenant ([export.md](export.md))                                            |
+| `erasures.apply`       | daily   | `YYYY-MM-DD`    | `mycel_erasure` per tenant: the register again, as `mycel erasures apply`                  |
+| `retention.apply`      | daily   | `YYYY-MM-DD`    | `mycel_retention` per tenant: what passed its term (§ Retention)                           |
+| `donations.reconcile`  | hourly  | `YYYY-MM-DDTHH` | `mycel_app` per tenant: payments left open ([donations.md](donations.md))                  |
+| `subscriptions.charge` | hourly  | `YYYY-MM-DDTHH` | `mycel_app` per tenant: due gifts charged ([donations.md](donations.md))                   |
+| `results.mails`        | hourly  | `YYYY-MM-DDTHH` | `mycel_app` per tenant: closed campaigns reported ([mail.md](mail.md#mails-about-results)) |
 
 ## Public social conversation counts
 

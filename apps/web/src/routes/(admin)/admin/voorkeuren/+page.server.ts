@@ -31,7 +31,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 export const actions: Actions = {
   default: async ({ locals, request, url }) => {
     const session = requireSession(locals, url);
-    const failed = await saveProfile(session, request);
+    const failed = await saveProfile(session, await request.formData());
     if (failed) return failed;
     const next = new URLSearchParams({ saved: '1' });
     if (back(url) !== '/admin') next.set('return', back(url));

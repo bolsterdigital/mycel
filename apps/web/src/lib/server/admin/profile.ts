@@ -37,8 +37,7 @@ export async function profileData(locals: App.Locals, session: OperatorSession) 
 }
 
 /** Save the posted preferences; a `fail` with the values when they do not parse, else null. */
-export async function saveProfile(session: OperatorSession, request: Request) {
-  const data = await request.formData();
+export async function saveProfile(session: OperatorSession, data: FormData) {
   const text = (key: string) => String(data.get(key) ?? '');
   const values = {
     uiLocale: text('uiLocale') || null,

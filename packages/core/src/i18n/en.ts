@@ -121,6 +121,29 @@ export const en = {
   'operators.invite.used': 'This person has logged in already; the invitation has been used.',
   'operators.invite.resendLimited':
     'An invitation went to this address today already. Try again tomorrow.',
+  'mail.closing.subject': 'Final result: {title}',
+  'mail.closing.untitled': 'your campaign',
+  'mail.closing.intro.petition':
+    'This petition on {tenant} has closed. This is where it stood on {day}:',
+  'mail.closing.intro.signup':
+    'This sign-up campaign on {tenant} has closed. This is where it stood on {day}:',
+  'mail.closing.intro.fundraiser':
+    'This fundraiser on {tenant} has closed. This is where it stood on {day}:',
+  'mail.closing.total.petition.one': '{n} signature',
+  'mail.closing.total.petition.other': '{n} signatures',
+  'mail.closing.total.signup.one': '{n} sign-up',
+  'mail.closing.total.signup.other': '{n} sign-ups',
+  'mail.closing.total.fundraiser.one': '{amount} raised with {n} gift',
+  'mail.closing.total.fundraiser.other': '{amount} raised with {n} gifts',
+  'mail.closing.goal': '{percent} of the goal of {target}',
+  'mail.closing.returned': '{amount} was refunded; that is already taken off',
+  'mail.closing.period': 'From {from} to {until}',
+  'mail.closing.best.day': 'Best day: {n} on {when}',
+  'mail.closing.best.week': 'Best week: {n} in {when}',
+  'mail.closing.best.month': 'Best month: {n} in {when}',
+  'mail.closing.button': 'View the result',
+  'mail.closing.why':
+    'You get this e-mail because you work on {tenant}. You can switch it off in your profile:',
   'mail.giving.per.month': 'per month',
   'mail.giving.per.year': 'per year',
   'mail.giving.button': 'Manage your gift',

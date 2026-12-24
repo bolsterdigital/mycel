@@ -26,7 +26,14 @@ import type { TransactionContext } from '../ports.js';
 import { DEFAULT_TIME_ZONE, IanaTimeZone, localDate, startOfLocalDay } from '../util/time-zone.js';
 import { exampleId } from '../util/ids.js';
 import { CampaignPhase, phaseOf } from './card.js';
-import { CampaignGoal, CampaignKind, Raised, visibleTarget, type Campaign } from './model.js';
+import {
+  CampaignGoal,
+  CampaignKind,
+  percentOf,
+  Raised,
+  visibleTarget,
+  type Campaign,
+} from './model.js';
 import { courseSpan, courseSteps, tallyOf, undatedOf } from './tally.js';
 import './ports.js';
 
@@ -80,6 +87,8 @@ export const CampaignResult = z.object({
   /** A fundraiser only: what its paid gifts add up to. */
   raised: Raised.nullable(),
   goal: CampaignGoal.nullable(),
+  /** The share of the target reached, in whole percents rounded down; null without a goal. */
+  goalPercent: Count.nullable(),
   /** The goal the site shows now: the current milestone, or the target. */
   shownTarget: z.number().int().positive().nullable(),
   /** Null without the right to its source: `supporters:read`, or `donations:read` for money. */
@@ -170,6 +179,29 @@ async function courseOf(
   };
 }
 
+/** The answer of `campaign.result.get`, for core code that mails the same figures. */
+export async function campaignResultOf(
+  ctx: TransactionContext,
+  campaign: Campaign,
+  period: { from?: string | undefined; until?: string | undefined },
+  timeZone: string
+): Promise<CampaignResult> {
+  const tally = await tallyOf(ctx, campaign);
+  const count = tally.raised?.amount ?? tally.participants;
+  const source = campaign.kind === 'fundraiser' ? 'donations:read' : 'supporters:read';
+  return {
+    campaignId: campaign.id,
+    kind: campaign.kind,
+    landingItemId: campaign.landingItemId,
+    phase: phaseOf(campaign, ctx.clock.now()),
+    ...tally,
+    goal: campaign.goal,
+    goalPercent: campaign.goal ? percentOf(count, campaign.goal.target) : null,
+    shownTarget: visibleTarget(campaign.goal, count),
+    course: can(ctx.principal, source) ? await courseOf(ctx, campaign, period, timeZone) : null,
+  };
+}
+
 export const getCampaignResult = defineUseCase({
   name: 'campaign.result.get',
   kind: 'query',
@@ -192,17 +224,6 @@ export const getCampaignResult = defineUseCase({
   async handler(ctx, { campaignId, timeZone, ...period }) {
     const campaign = await ctx.campaigns.get(campaignId);
     if (!campaign) throw notFound('campaign');
-    const tally = await tallyOf(ctx, campaign);
-    const source = campaign.kind === 'fundraiser' ? 'donations:read' : 'supporters:read';
-    return {
-      campaignId: campaign.id,
-      kind: campaign.kind,
-      landingItemId: campaign.landingItemId,
-      phase: phaseOf(campaign, ctx.clock.now()),
-      ...tally,
-      goal: campaign.goal,
-      shownTarget: visibleTarget(campaign.goal, tally.raised?.amount ?? tally.participants),
-      course: can(ctx.principal, source) ? await courseOf(ctx, campaign, period, timeZone) : null,
-    };
+    return campaignResultOf(ctx, campaign, period, timeZone);
   },
 });
