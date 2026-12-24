@@ -18,6 +18,7 @@ import { expectNoAxeViolations } from '../axe';
 import { tenantId, withInvoker } from '../invoker';
 import { NARROW, TEXT_SIZES, layoutGate, setTextSize } from '../layout';
 import { readerSearch, visitorSearch } from './reader-search';
+import { shareCardOf } from './share-cards';
 
 const SITE = 'http://probe.localhost:4173';
 const PUBLIC_CACHE = 'public, max-age=60, stale-while-revalidate=600';
@@ -145,6 +146,8 @@ export async function exerciseRestrictedArticle(
   const url = `${SITE}${path}`;
   const gate = page.locator('.reader-gate');
 
+  // The teaser's head names its share card once the worker drew it, which changes the ETag.
+  await shareCardOf(request, url);
   // A visitor: the teaser, publicly cacheable under its own key, varying on the cookie.
   const anonymous = await request.get(url);
   const teaser = await anonymous.text();
