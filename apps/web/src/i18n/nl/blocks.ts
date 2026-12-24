@@ -395,7 +395,6 @@ export const blocks: Partial<Record<UiKey, string>> = {
   'admin.block.option.bunny-stream': 'Bunny Stream',
   'admin.block.option.default': 'Standaard',
   'admin.block.option.content': 'Tekstbreedte',
-  'admin.block.option.intermediate': 'Tussenbreedte',
   'admin.block.option.wide': 'Breed',
   'admin.block.option.full': 'Volle breedte',
   'admin.block.option.float-left': 'Naast de tekst, links',

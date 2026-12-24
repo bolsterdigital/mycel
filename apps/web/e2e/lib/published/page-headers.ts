@@ -97,6 +97,7 @@ export async function exerciseSplitHeader(page: Page, request: APIRequestContext
         panel: box('.page-split-panel'),
         heading: box('.page-split-panel h1'),
         media: box('.page-split-media'),
+        identity: box('.site-identity'),
         header: box('main > header.page-split'),
         headingSize: Number.parseFloat(style('.page-split-panel h1').fontSize),
         leadSize: Number.parseFloat(style('.page-split-panel .lead').fontSize),
@@ -112,9 +113,8 @@ export async function exerciseSplitHeader(page: Page, request: APIRequestContext
       expect(boxes.media.left).toBeGreaterThanOrEqual(boxes.panel.right - 1);
       expect(boxes.headingSize).toBeGreaterThan(2 * boxes.leadSize);
       expect(boxes.align).toBe('start');
-      const topInset = boxes.heading.top - boxes.panel.top;
-      const startInset = boxes.heading.left - boxes.panel.left;
-      expect(Math.abs(topInset - startInset)).toBeLessThan(1);
+      // The title starts where the site's logo does, on the frame.
+      expect(Math.abs(boxes.heading.left - boxes.identity.left)).toBeLessThan(1);
     } else {
       expect(boxes.media.top).toBeGreaterThanOrEqual(boxes.panel.bottom - 1);
       expect(boxes.align).toBe('center');

@@ -12,8 +12,9 @@
    cards, the action area further than the intro. The overlap comes from rows the image shares with
    the columns, so nothing reaches outside the layout or over content above it, and without a
    header image there is none. The columns stand at `--campaign-edge` from the image's edges: the
-   wide rail on the landing page (`--wide-inset` resolves against the layout, which is the page's
-   full width) and in a card on `width-full`, an inset in a narrower card. Rows carry no gap, since
+   wide rail on the landing page (the percentage resolves against the layout, which is the page's
+   full width) and in a card on `width-full`, an inset in a narrower card. Not the frame of the
+   header above it: there the form would be 504 px wide and the intro past its measure. Rows carry no gap, since
    a gap inside the image's rows would change its height; the areas keep their distance with
    margins. Rejected: negative margins (the predecessor's overlap bled into content above) and the
    image as a CSS background (no alt, no loading hint).
@@ -29,7 +30,7 @@
   --campaign-hero-block-size: clamp(15rem, 45svh, 30rem);
   --campaign-lift: 2.5rem;
   --campaign-pad: var(--inset);
-  --campaign-edge: var(--wide-inset);
+  --campaign-edge: max(var(--gutter), (100% - var(--wide-width)) / 2);
   display: grid;
   grid-template-columns:
     [full-start] var(--campaign-edge) [main-start] minmax(0, 1fr) [main-end] var(--campaign-edge)

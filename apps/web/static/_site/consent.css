@@ -8,7 +8,7 @@
    in base.css (every page would download them). */
 .consent-banner:not([hidden]) {
   display: block;
-  padding: var(--space-3) var(--wide-inset);
+  padding: var(--space-3) var(--frame-inset);
   color: var(--color-surface-fg);
   background: var(--color-surface-bg);
   border-block-end: 2px solid currentColor;

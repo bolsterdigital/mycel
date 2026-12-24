@@ -3,21 +3,22 @@
 // Rejected: a word list per locale in the script, which puts copy outside the catalogs (ADR 007).
 
 import type { BlockCopy } from './model.js';
-import type { ImageLayout } from './sizes.js';
+import { COLUMN_REM, WIDE_REM, railPx } from '#lib/theme/layout/rails.js';
+import { FLOAT_REM, type ImageLayout } from './sizes.js';
 
 // Which images open larger: Dreamkit's rule (wings-media-blocks image/render.php), an image whose
 // largest file is at least 10% wider than the image on the page. The page width is the layout's
-// rail from sizes.ts in CSS px, against the widest public variant (w1920 at most; the original
+// rail (theme/layout/rails.ts) in CSS px, against the widest public variant (w1920 at most; the original
 // stays private). `full` never opens: it already is the screen. An image without an alt never
 // opens: a link needs a name, and a decorative image has nothing to show larger. In a gallery every
 // image opens, as in Dreamkit, and the arrows walk that one gallery.
 // Rejected: opening every image, which for one already at its full size is a click for nothing.
 const RAIL_PX: Record<ImageLayout, number | null> = {
-  content: 704,
-  wide: 1088,
+  content: railPx(COLUMN_REM),
+  wide: railPx(WIDE_REM),
   full: null,
-  'float-left': 368,
-  'float-right': 368,
+  'float-left': railPx(FLOAT_REM),
+  'float-right': railPx(FLOAT_REM),
 };
 
 /** The larger file an image block opens in its layout, or null when it stays as it is. */

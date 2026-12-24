@@ -3,6 +3,7 @@
 // ceiling; the subject is the chrome, not a block.
 
 import { expect, type Frame, type Page } from '@playwright/test';
+import { TITLE_REM, railPx } from '../../src/lib/theme/layout/rails';
 
 // The public page's named rails, measured against the page's own CSS
 // (docs/architecture/content-layout.md § Site chrome). A probe element of each rail is added to
@@ -40,7 +41,8 @@ export async function chromeRails(page: Page | Frame) {
     };
     const style = getComputedStyle(main);
     return {
-      wide: rail('layout-wide'),
+      frame: rail('width-frame'),
+      wide: rail('width-wide'),
       header: box(document.querySelector('.site-header')),
       identity: box(document.querySelector('.site-header .site-identity')),
       tools: box(document.querySelector('.site-header .site-tools')),
@@ -79,21 +81,21 @@ export async function chromeRails(page: Page | Frame) {
 
 export type Rails = Awaited<ReturnType<typeof chromeRails>>;
 
-/** Header and footer content start and end on the wide rail. The tools (call to action and Menu)
- *  end on the rail, in the logo's row or under it; `oneRow` demands the first, without it the row
+/** Header and footer content start and end on the frame. The tools (call to action and Menu)
+ *  end on it, in the logo's row or under it; `oneRow` demands the first, without it the row
  *  the browser chose is checked. */
-export function expectChromeOnWideRail(m: Rails, oneRow?: boolean) {
-  const { wide, identity, tools } = m;
-  expect(Math.abs(identity!.left - wide.left)).toBeLessThanOrEqual(1);
+export function expectChromeOnFrame(m: Rails, oneRow?: boolean) {
+  const { frame, identity, tools } = m;
+  expect(Math.abs(identity!.left - frame.left)).toBeLessThanOrEqual(1);
   if (tools) {
     oneRow ??= tools.top < identity!.bottom;
-    expect(Math.abs(tools.right - wide.right)).toBeLessThanOrEqual(1);
+    expect(Math.abs(tools.right - frame.right)).toBeLessThanOrEqual(1);
     if (oneRow) expect(tools.top).toBeLessThan(identity!.bottom);
     else expect(tools.top).toBeGreaterThanOrEqual(identity!.bottom);
   }
   for (const part of m.footerParts) {
-    expect(Math.abs(part!.left - wide.left)).toBeLessThanOrEqual(1);
-    expect(part!.right).toBeLessThanOrEqual(wide.right + 1);
+    expect(Math.abs(part!.left - frame.left)).toBeLessThanOrEqual(1);
+    expect(part!.right).toBeLessThanOrEqual(frame.right + 1);
   }
 }
 
@@ -123,7 +125,7 @@ export function expectPreviewChrome(preview: Rails, site: Rails, base: string) {
   const height = (m: Rails) => m.header!.bottom - m.header!.top;
   expect(parts(preview)).toEqual(parts(site));
   expect(height(preview)).toBeCloseTo(height(site), 0);
-  expectChromeOnWideRail(preview, site.tools ? site.tools.top < site.identity!.bottom : undefined);
+  expectChromeOnFrame(preview, site.tools ? site.tools.top < site.identity!.bottom : undefined);
   expectChromeTransitions(preview);
   for (const href of preview.links)
     if (href?.startsWith('/')) expect(href).toMatch(new RegExp(`^${base}(/|$)`));
@@ -148,8 +150,8 @@ export async function compositionMetrics(page: Page) {
         '--content-width'
       ),
       prose: box('.page .rich-text'),
-      wide: box('.page .layout-wide'),
-      full: box('.page .layout-full'),
+      wide: box('.page .image.width-wide'),
+      full: box('.page .image.width-full'),
       title: box('.page h1'),
       floats: [...document.querySelectorAll('.page [class*="layout-float-"]')].map(
         (el) => getComputedStyle(el).float
@@ -158,7 +160,7 @@ export async function compositionMetrics(page: Page) {
   });
 }
 
-/** The item title sits centred in its own 52rem rail (brief 46C-1 rule 8): never narrower
+/** The item title sits centred in its own rail (brief 46C-1 rule 8): never narrower
  *  than the reading column, never wider than the rail, its centre on the viewport's. */
 export function expectTitleRail(
   title: { x: number; width: number },
@@ -166,6 +168,6 @@ export function expectTitleRail(
   viewport: number
 ) {
   expect(title.width).toBeGreaterThanOrEqual(prose.width - 1);
-  expect(title.width).toBeLessThanOrEqual(52 * 16 + 1);
+  expect(title.width).toBeLessThanOrEqual(railPx(TITLE_REM) + 1);
   expect(Math.abs(title.x + title.width / 2 - viewport / 2)).toBeLessThanOrEqual(1);
 }

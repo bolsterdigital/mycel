@@ -2,13 +2,13 @@
    ADR 036 rule 12). Apart from base.css, which stands at its size ceiling,
    against the same theme properties; imported into the `components` layer.
 
-   This is the baseline without JavaScript. The header is the logo and, at the end of the wide rail,
+   This is the baseline without JavaScript. The header is the logo and, at the end of the frame,
    the tools: the first call to action and Menu. They stay one row while they fit beside the logo,
    else the tools move under it as a whole and keep to the end, where Menu was; a tool that does not
    fit beside the other wraps the same way. Rejected: a breakpoint, which a long label or 200% text
    overruns.
 
-   Menu is a native `details`. Open, its panel lies under the header on the wide rail's end, and
+   Menu is a native `details`. Open, its panel lies under the header on the frame's end, and
    everything after the header leaves the page: the panel never covers content that can take focus
    (WCAG 2.4.11), Menu stays where it was, and the page scrolls through a long menu. Without `:has()`
    the panel lies over the content, and every link still works. The enhancement (step D2) turns the
@@ -22,7 +22,7 @@
    Rejected: a surface-coloured edge, a grey line across a primary bar. */
 .site-header,
 .site-footer {
-  padding: var(--space-2) var(--wide-inset);
+  padding: var(--space-2) var(--frame-inset);
   border-block: 1px solid color-mix(in srgb, currentColor 15%, transparent);
 }
 /* About 74 px with a logo, as Dreamkit's 72 (MY-266 PR F, Jaap 2026-11-22: "tegen de 100px hoog,
@@ -356,7 +356,7 @@
   position: absolute;
   z-index: 5;
   inset-block-start: 100%;
-  inset-inline-end: var(--wide-inset);
+  inset-inline-end: var(--frame-inset);
   /* 24rem keeps Otterdam's longest top-level label on one line at --step-1 and shows more of the
      page than Dreamkit's 420 px drawer; rem grows with the text, 100% bounds it. */
   width: min(24rem, 100% - 2 * var(--gutter));
@@ -815,7 +815,7 @@
 /* Search and Language are the bar's last candidates to leave for the panel (navigation.js
    `priority`), where both always are; without JS they stay in the bar and whole controls wrap on
    small rails, so the native disclosure keeps every locale link reachable. Language in the bar is a globe plus the visible word and the chevron of the other disclosures.
-   Its open list lies where the panel does, under the header on the wide rail's end: one row of
+   Its open list lies where the panel does, under the header on the frame's end: one row of
    pills on the body pair while it fits, else they wrap, never past the gutter. Rejected: hanging
    it from Language's own end, which Menu beside it pushes past the start edge on a phone.
    Its inline padding gives way on a narrow screen (1vw), so globe, "Language" and chevron stay
@@ -846,7 +846,7 @@
   position: absolute;
   z-index: 5;
   inset-block-start: 100%;
-  inset-inline-end: var(--wide-inset);
+  inset-inline-end: var(--frame-inset);
   inline-size: max-content;
   max-inline-size: min(24rem, 100% - 2 * var(--gutter));
   padding: var(--space-1);

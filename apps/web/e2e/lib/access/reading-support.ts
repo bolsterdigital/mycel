@@ -105,7 +105,7 @@ export async function exerciseReadingSupport(page: Page, locale: 'nl' | 'en') {
       });
       expect(revision.document.blocks[1]).toMatchObject({
         type: 'cta',
-        version: 3,
+        version: 4,
         props: { continueReading: true },
       });
     }

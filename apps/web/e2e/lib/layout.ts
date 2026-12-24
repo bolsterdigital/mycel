@@ -151,7 +151,9 @@ export function layoutProblems(page: Page, within = 'body'): Promise<string[]> {
         // A table scrolls sideways in its own frame; its header links may sit past the edge.
         if (!b.closest('.ui-table-scroll') && (r.right > width + 1 || r.left < -1))
           out.push(`outside the viewport: ${label}`);
-        if (r.height < 44 || r.width < 44) out.push(`tap target under 44px: ${label}`);
+        // The footer's menu links are 24 px targets with space between them (WCAG 2.5.8), by design.
+        const least = b.matches('.site-footer .site-tree a') ? 24 : 44;
+        if (r.height < least || r.width < 44) out.push(`tap target under ${least}px: ${label}`);
         // A button keeps its words whole; a link or checkbox row may wrap like running text. A
         // word is what lies between spaces and hyphens: a line may end after a hyphen
         // ("Site-|instellingen"), never inside a word. Empty boxes at a line end do not count.
@@ -211,6 +213,7 @@ export function layoutProblems(page: Page, within = 'body'): Promise<string[]> {
       )) {
         const r = f.getBoundingClientRect();
         if (r.width === 0 && r.height === 0) continue;
+        if (!f.checkVisibility()) continue; // in a closed menu, as for the actions above
         if (f.closest('[aria-hidden="true"]')) continue; // a honeypot, out of reach on purpose
         const name = f.getAttribute('name') ?? f.id;
         if (r.right > width + 1 || r.left < -1) out.push(`field outside the viewport: ${name}`);
@@ -516,8 +519,8 @@ export function textBlockProblems(page: Page): Promise<string[]> {
     };
     const rails: Record<string, DOMRect> = {
       content: rail(''),
-      wide: rail('layout-wide'),
-      full: rail('layout-full'),
+      wide: rail('width-wide'),
+      full: rail('width-full'),
     };
     const off = (a: DOMRect, b: DOMRect) =>
       Math.abs(a.left - b.left) > 1 || Math.abs(a.right - b.right) > 1;
@@ -646,8 +649,8 @@ export function mediaBlockProblems(page: Page, sizes: boolean): Promise<string[]
     };
     const rails: Record<string, DOMRect> = {
       content: rail(''),
-      wide: rail('layout-wide'),
-      full: rail('layout-full'),
+      wide: rail('width-wide'),
+      full: rail('width-full'),
     };
     const probe = document.createElement('div');
     probe.style.width = 'var(--gutter)';
@@ -685,9 +688,7 @@ export function mediaBlockProblems(page: Page, sizes: boolean): Promise<string[]
         const [line, next] = text ? lines(text) : [];
         if (text && line && next && line.width < 15 * parseFloat(getComputedStyle(text).fontSize))
           out.push(`${label}: the text beside it is under 15em`);
-      } else if (
-        block.matches('.image, .video, .width-wide, .width-full, .layout-wide, .layout-full')
-      )
+      } else if (block.matches('.image, .video, .width-wide, .width-full'))
         for (const f of floats)
           if (box.top < f.bottom - 1 && box.left < f.right && box.right > f.left)
             out.push(`${label}: beside a float`);
@@ -872,7 +873,7 @@ export function actionBlocks(
  *  within the gutters and, where nothing frames them (a minimal hero, a CTA, a form), on the
  *  content rail; every action shows its whole label in a target of at least 44 px, and the
  *  actions read in DOM order; a split hero's text keeps a gutter from its image, a cover's panel
- *  starts or ends on the wide rail; nothing reaches past its block, and a hero image fills its
+ *  starts or ends on the frame; nothing reaches past its block, and a hero image fills its
  *  column without being stretched. */
 export function actionBlockProblems(page: Page): Promise<string[]> {
   return page.evaluate(async () => {
@@ -888,8 +889,9 @@ export function actionBlockProblems(page: Page): Promise<string[]> {
     };
     const rails: Record<string, DOMRect> = {
       content: rail(''),
-      wide: rail('layout-wide'),
-      full: rail('layout-full'),
+      wide: rail('width-wide'),
+      full: rail('width-full'),
+      frame: rail('width-frame'),
     };
     const probe = document.createElement('div');
     probe.style.width = 'var(--gutter)';
@@ -934,15 +936,15 @@ export function actionBlockProblems(page: Page): Promise<string[]> {
             out.push(`${label}: text against the image`);
         }
       if (text && block.matches('.hero-cover')) {
-        const start = Math.max(box.left + gutter, rails.wide!.left);
-        const end = Math.min(box.right - gutter, rails.wide!.right);
+        const start = Math.max(box.left + gutter, rails.frame!.left);
+        const end = Math.min(box.right - gutter, rails.frame!.right);
         const align = /align-(start|center|end)/.exec(block.className)?.[1];
         if (
           (align === 'start' && Math.abs(text.left - start) > 1) ||
           (align === 'end' && Math.abs(text.right - end) > 1) ||
           (align === 'center' && Math.abs(text.left + text.right - box.left - box.right) > 2)
         )
-          out.push(`${label}: panel not on the wide rail`);
+          out.push(`${label}: panel not on the frame`);
       }
       const buttons = [...block.querySelectorAll<HTMLElement>('.actions .button')];
       for (const [i, b] of buttons.entries()) {

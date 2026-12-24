@@ -31,7 +31,7 @@
 </script>
 
 <div
-  class="media-stage layout-wide"
+  class="media-stage width-wide"
   class:with-transcript={recording.transcript.length > 0}
   data-media-stage
 >

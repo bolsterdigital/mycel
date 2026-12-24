@@ -78,7 +78,7 @@
 <div
   class="campaign-layout"
   class:campaign-landing={!card}
-  class:layout-full={!card}
+  class:width-full={!card}
   class:campaign-with-hero={hero}
 >
   {#if card}

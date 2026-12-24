@@ -55,20 +55,21 @@
     --space-4: calc(2.5rem * var(--density));
     /* Outer and inner insets in rem grow with the text, but never past a share of the screen:
        at 200% text on 320 px a nested card keeps room for its content (WCAG 1.4.4, 1.4.10). */
-    --gutter: min(1rem, 4vw);
+    /* The gutter grows with the page, from 16 px on a phone to 32 px from 1024 px, without a
+       breakpoint; under 400 px it is the 4% it was. */
+    --gutter: clamp(min(1rem, 4vw), 3.125vw, 2rem);
     --inset: min(var(--space-3), 5vw);
+    /* The rails (docs/architecture/content-layout.md). The numbers are layout/rails.ts's, which `sizes`
+       and the browser tests read; rails.test.ts keeps them equal. */
+    --frame-width: 82.5rem;
     --wide-width: 68rem;
-    /* Dreamkit's 960 px CTA rail sits between the reading column and the wide grid. */
-    --intermediate-width: 60rem;
     /* The item title's own rail (brief 46C-1 rule 8, Dreamkit's centred entry title): wider than
        the reading column so a long title breaks less, narrower than the wide rail. */
     --title-width: 52rem;
-    /* The lead's rail under the title: narrower than the title, whose larger font may run wider. */
-    --lead-width: 44rem;
-    /* The wide rail as an inset of a full-width band, for the site header and footer: their
-       background runs to the edges, their content starts and ends where a wide block does.
-       A percentage in padding resolves against the band's own containing block, the page. */
-    --wide-inset: max(var(--gutter), (100% - var(--wide-width)) / 2);
+    /* The frame as an inset of a full-width band, for the site header and footer: their
+       background runs to the edges, their content starts and ends on the frame. A percentage in
+       padding resolves against the band's own containing block, the page. */
+    --frame-inset: max(var(--gutter), (100% - var(--frame-width)) / 2);
     --tap: 2.75rem;
     /* A thin dividing line: the text colour thinned into the page, so it shows whichever way the
        surface goes. Rejected: the surface colour, which a theme may set lighter than the page
@@ -156,7 +157,7 @@
     /* A length initial value must be computationally independent: rem invalidates the
        registration and lets headings resolve the inherited ch in their own larger font. */
     --content-width: var(--measure);
-    --gutter: min(1rem, 4cqi);
+    --gutter: clamp(min(1rem, 4cqi), 3.125cqi, 2rem);
     --inset: min(var(--space-3), 5cqi);
     container-type: inline-size;
     display: flow-root;
@@ -204,17 +205,17 @@
     width: min(var(--content-width), 100% - 2 * var(--gutter));
     margin-inline: auto;
   }
-  :is(.page, .page > :where(.preview-selectable)) > .width-intermediate {
-    width: min(var(--intermediate-width), 100% - 2 * var(--gutter));
-    clear: both;
-  }
-  :is(.page, .page > :where(.preview-selectable)) > .width-wide,
-  :is(.page, .page > :where(.preview-selectable)) > .layout-wide {
+  :is(.page, .page > :where(.preview-selectable)) > .width-wide {
     width: min(var(--wide-width), 100% - 2 * var(--gutter));
     clear: both;
   }
-  :is(.page, .page > :where(.preview-selectable)) > .width-full,
-  :is(.page, .page > :where(.preview-selectable)) > .layout-full {
+  /* What follows an item and belongs to the site ("Read more"), on the lines of the header and
+     footer. Set by the component, never a choice in the editor. */
+  :is(.page, .page > :where(.preview-selectable)) > .width-frame {
+    width: min(var(--frame-width), 100% - 2 * var(--gutter));
+    clear: both;
+  }
+  :is(.page, .page > :where(.preview-selectable)) > .width-full {
     width: 100%;
     clear: both;
   }
@@ -240,7 +241,7 @@
   }
 
   /* The item title is centred in its own rail (brief 46C-1 rule 8); the centred lead follows
-     in its own narrower rail and the hero runs wide under it. Scoped away from the admin, whose page
+     in the reading column and the hero runs wide under it. Scoped away from the admin, whose page
      heading is a working title, not an item's. Rejected: a class on the public route only,
      which would leave the saved and live previews showing a different title than the page. */
   .page:not(.admin) > h1 {
@@ -256,7 +257,7 @@
   .image {
     --caption-inset: 0px;
   }
-  .image.layout-full {
+  .image.width-full {
     --caption-inset: var(--gutter);
   }
   /* Every image fills its figure: image and caption share a left edge, however small the file. */
@@ -328,10 +329,9 @@
     vertical-align: middle;
     margin-inline-end: 0.5em;
   }
-  /* An event's when and where: under the lead in the lead's rail, each term above its value
+  /* An event's when and where: under the lead in the reading column, each term above its value
      so a long date or address wraps at 320 px without a column to squeeze it. */
   .page > .page-event {
-    width: min(var(--lead-width), 100% - 2 * var(--gutter));
     margin: 0 auto var(--space-3);
     display: grid;
     gap: var(--space-2);
@@ -521,7 +521,7 @@
       .people-grid,
       .overview,
       .video,
-      .layout-content
+      .image.width-content
     ) {
     clear: both;
   }

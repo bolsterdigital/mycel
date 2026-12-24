@@ -267,6 +267,11 @@ async function searchAndLanguages(page: Page, locale: 'nl' | 'en') {
   // Widths are CSS widths; 320 px also proves reflow at a 1280 px window’s 400% browser zoom.
   for (const width of [1440, 768, 320]) {
     await page.setViewportSize({ width, height: 900 });
+    // The bar refits in the frame after a resize, before it paints; measure what is painted.
+    if (isA11y())
+      await page.evaluate(
+        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+      );
     await layoutGate(page, `search/language tools at ${width}px`, '.site-header');
   }
   await setTextSize(page, '200%');

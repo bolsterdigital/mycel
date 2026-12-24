@@ -8,6 +8,7 @@
   import ArticleCard from '#lib/blocks/ArticleCard.svelte';
   import type { CardPlaceholder } from '#lib/blocks/model.js';
   import { withBase } from '#lib/blocks/rich-text.js';
+  import { CARD_SIZES } from '#lib/blocks/sizes.js';
   import type { RenderReadMore } from '#lib/server/public/related/read-more.js';
 
   let {
@@ -18,7 +19,7 @@
 </script>
 
 <section
-  class="block read-more overview overview-cards width-wide"
+  class="block read-more overview overview-cards width-frame"
   aria-labelledby="read-more-title"
 >
   <h2 id="read-more-title">{more.title}</h2>
@@ -30,7 +31,7 @@
           href={withBase(base, card.href)}
           {base}
           image={card.image}
-          sizes="(min-width: 48rem) 24rem, 100vw"
+          sizes={CARD_SIZES.wide}
           {placeholder}
           heading="h3"
           date={card.date}

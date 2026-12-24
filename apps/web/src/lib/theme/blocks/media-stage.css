@@ -10,7 +10,7 @@
    in the body pair turned over. Rejected: a fixed panel height in pixels (200% text would leave it
    one line tall), scrolling the page to the line (the reader loses their place in the text) and
    chapter tiles with borders (ten chapters took more height than the player). */
-.page > .media-stage.layout-wide {
+.page > .media-stage.width-wide {
   --dock-width: min(22rem, 60vw);
   display: grid;
   /* A column never wider than the page: a search field's own width must not push it out. */

@@ -51,6 +51,7 @@ import {
 import { ADMIN_LOCALES, ADMIN_ROUTES, type GateRoute, PUBLIC_ROUTES } from './routes';
 import { OTHER_SCRIPTS, isA11y, onlyA11y } from './lib/project';
 import { testTenant } from '@mycel/db/testing';
+import { WIDE_REM, railPx } from '../src/lib/theme/layout/rails';
 import { callApi, longArticle, requireApi } from './lib/api';
 import { ask, armRenderer, rendererStack } from './lib/evidence/renderer';
 import { block, editorReady, reloadsEditor } from './lib/editor';
@@ -863,16 +864,13 @@ test.describe('blocks-registry', () => {
     exerciseChartColours(page, `${test.info().project.name}-${Date.now().toString(36)}`));
 
   for (const locale of ['nl', 'en'] as const)
-    test(`intermediate CTA keeps both actions reachable at 320 px and 200% (${locale})`, async ({
+    test(`wide CTA keeps both actions reachable at 320 px and 200% (${locale})`, async ({
       page,
     }) => {
       onlyA11y();
-      await page.setViewportSize({ width: 1440, height: 900 });
-      const path = `/probe/${locale === 'en' ? 'en/' : ''}blok-cta-highlight-intermediate`;
+      const path = `/probe/${locale === 'en' ? 'en/' : ''}blok-cta-highlight-wide`;
       expect((await page.goto(path))?.status()).toBe(200);
-      const band = page.locator('main > .cta-highlight.width-intermediate');
-      await expect(band).toHaveCSS('width', '960px');
-
+      const band = page.locator('main > .cta-highlight.width-wide');
       await page.setViewportSize(NARROW);
       await setTextSize(page, '200%');
       await layoutGate(page, 'CTA at 320 px and 200% text', 'main');
@@ -1164,7 +1162,8 @@ test.describe('blocks-registry', () => {
             });
             expect(dimensions.scroll).toBeLessThanOrEqual(dimensions.viewport + 1);
             expect(dimensions.answer).toBeLessThanOrEqual(dimensions.section);
-            if (viewport === 1440 && width === 'wide') expect(dimensions.section).toBe(1088);
+            if (viewport === 1440 && width === 'wide')
+              expect(dimensions.section).toBe(railPx(WIDE_REM));
             if (viewport === 1440 && width === 'full') expect(dimensions.section).toBe(1440);
             if (variant === 'accordion') {
               expect(dimensions.summary).toBeGreaterThanOrEqual(44);
