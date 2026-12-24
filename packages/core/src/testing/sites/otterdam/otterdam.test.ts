@@ -63,7 +63,7 @@ describe('Otterdam is complete', () => {
     }
   });
 
-  it('uses the paywall, both article headers, the event and dossier profiles and both register kinds, never a hero', () => {
+  it('uses the paywall, both article headers, the frame layout, the event and dossier profiles and both register kinds, never a hero', () => {
     const all = documents.flatMap((d) => d.doc.blocks.map((b) => b.type));
     expect(all).toContain('paywall');
     expect(all).not.toContain('hero');
@@ -72,6 +72,10 @@ describe('Otterdam is complete', () => {
       articles.map((d) => (d.type === 'article' && d.presentation?.header) || 'standard')
     );
     expect([...headers].sort()).toEqual(['cover', 'standard']);
+    const framed = documents.filter(
+      (d) => d.doc.type === 'page' && d.doc.presentation?.layout === 'frame'
+    );
+    expect(framed.length).toBeGreaterThan(0);
     const profiles = new Set(documents.map((d) => d.doc.type === 'page' && d.doc.profile));
     expect(profiles.has('event') && profiles.has('dossier')).toBe(true);
     const kinds = new Set(OTTERDAM.people.map((p) => p.person.kind ?? 'person'));
