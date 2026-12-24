@@ -4,14 +4,13 @@
 // button read as one. The mail names the day of its figures: a refund or an erasure afterwards
 // changes the page and not a mail that was sent.
 //
-// Rejected: the course as a picture for now (mail shows no SVG, and a picture address that needs
-// no login would show what `supporters:read` guards), and a table of all steps
-// (the page has it).
+// Rejected: a table of all steps (the page has it; the mail shows them as bars, course-bars.ts).
 
 import { t } from '../i18n/index.js';
 import { pickAny } from '../i18n/locale.js';
 import type { MailAddress, MailMessage } from '../mailing/ports.js';
 import type { ClosingReport } from './closing.js';
+import { bestStep, counted, courseBars } from './course-bars.js';
 import { dayFormat, resultMessage, standing, valueFormat } from './layout.js';
 
 export interface ClosingMailInput {
@@ -43,11 +42,7 @@ function factsOf({ report: { result }, locale }: ClosingMailInput): string[] {
           until: dates.day(course.until),
         })
   );
-  const counted = (step: (typeof course.steps)[number]) => step.money?.net ?? step.participants;
-  const best = course.steps.reduce<(typeof course.steps)[number] | null>(
-    (top, step) => (counted(step) > (top ? counted(top) : 0) ? step : top),
-    null
-  );
+  const best = bestStep(course);
   if (best && course.steps.length > 1)
     facts.push(
       t(locale, `mail.closing.best.${course.step}`, {
@@ -71,5 +66,6 @@ export function renderClosingMail(input: ClosingMailInput): MailMessage {
       day: dayFormat(locale).day(report.day),
     }),
     facts: factsOf(input),
+    bars: courseBars(locale, report.result),
   });
 }

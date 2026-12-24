@@ -1,5 +1,5 @@
 // What the result mails share in words and shape: a title, one sentence that says what happened, the
-// total in large type, the other figures as a list, a button to the page behind them and where to
+// total in large type, the other figures as a list, the course as bars, a button to the page behind them and where to
 // switch the mail off. A mail brings its sentence and its figures; one about more than one campaign
 // brings them under headings.
 //
@@ -11,7 +11,7 @@ import { t } from '../i18n/index.js';
 import type { MailAddress, MailMessage } from '../mailing/ports.js';
 import { formatAmount } from '../money/giving-mail.js';
 
-const escapeHtml = (s: string): string =>
+export const escapeHtml = (s: string): string =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /** The day of a report in words. Days are calendar days already in the site's zone. */
@@ -68,6 +68,8 @@ export function standing(locale: string, result: CampaignResult): string[] {
 export interface ResultMailSection {
   title: string;
   facts: string[];
+  /** The courses behind the figures (`courseBars`), under them; HTML part only. */
+  bars?: string;
 }
 
 export interface ResultMailContent {
@@ -78,6 +80,8 @@ export interface ResultMailContent {
   intro: string;
   /** One line each, the total first; empty when the figures are in sections. */
   facts: string[];
+  /** The course behind the figures (`courseBars`), under them; HTML part only. */
+  bars?: string;
   sections?: ResultMailSection[];
   /** The words on the button; `View the result` unless the page behind it is another. */
   button?: string;
@@ -111,9 +115,10 @@ export function resultMessage(content: ResultMailContent): MailMessage {
       ? []
       : [`<p style="font-size:1.5rem;line-height:1.25;font-weight:600">${escapeHtml(total)}</p>`]),
     ...(rest.length ? [list(rest)] : []),
+    ...(content.bars ? [content.bars] : []),
     ...sections.map(
       (s) =>
-        `<h2 style="font-size:1rem;line-height:1.25">${escapeHtml(s.title)}</h2>${list(s.facts)}`
+        `<h2 style="font-size:1rem;line-height:1.25">${escapeHtml(s.title)}</h2>${list(s.facts)}${s.bars ?? ''}`
     ),
   ];
   const url = escapeHtml(resultUrl);
