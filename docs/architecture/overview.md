@@ -18,9 +18,9 @@ Short map; the reasoning is in [`../adr/`](../adr/).
                  │ use-case registry                                          │
                  │ ports: UnitOfWork, Clock, Ids, Signer, EventBus, Scheduler,│
                  │        Mailer, EmailRenderer, BlobStore, ImageProcessor,   │
-                 │        MediaDelivery, PaymentProvider, Analytics,          │
-                 │        TextModel, IdentityStore, SiteDirectory, Logger,    │
-                 │        ErrorReporter (repositories in each ports.ts)       │
+                 │        MediaDelivery, PaymentProvider, TextModel,          │
+                 │        IdentityStore, SiteDirectory, Logger, ErrorReporter │
+                 │        (repositories in each ports.ts)                     │
                  └───────────────┬───────────────────────┬────────────────────┘
                                  ▼                       ▼
    adapters      ┌──────────────────────┐   ┌──────────────────────────────┐
@@ -30,7 +30,6 @@ Short map; the reasoning is in [`../adr/`](../adr/).
                  │                      │   │ packages/assist-openai       │
                  │                      │   │ packages/render-email        │
                  │                      │   │ packages/pay-mollie          │
-                 │                      │   │ packages/analytics-plausible │
                  │                      │   │ packages/import-wordpress    │
                  └──────────────────────┘   └──────────────────────────────┘
 

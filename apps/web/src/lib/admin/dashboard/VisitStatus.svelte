@@ -1,11 +1,11 @@
 <!-- The dashboard's "Visits" widget (MY-259 PR 2): whether the site measures, and where to look.
-     With a Plausible site set, a link to its dashboard and what Mycel itself sends there; when that
+     With a Plausible site set, a link to its dashboard; when that
      site no longer matches the primary hostname, a line that says so beside the link to the
      setting. A name that is no longer this site's counts nothing: the widget says so and links to
      the setting only, not to statistics that may be another site's. Without one, the link to switch it on. Mycel reads no visitor numbers back: that would
-     need a Plausible API key per site, a secret the setting does not hold, and Mycel keeps no
-     history of what it sent (docs/reference/analytics.md), so the widget counts nothing itself.
-     Rejected: the number of events sent (there is no record of them to count, by design). -->
+     need a Plausible API key per site, a secret the setting does not hold (docs/reference/analytics.md).
+     Rejected: signups beside the visits (they are a result, counted from Mycel's own records, not
+     something the visit counter knows: ADR 044). -->
 <script lang="ts">
   import { PLAUSIBLE_ORIGIN } from '@mycel/core';
   import { fill, ui } from '../../../i18n/index.js';
@@ -40,7 +40,6 @@
   {#if mismatch && hostname}
     <p class="muted">{fill(t('admin.visits.mismatch'), { hostname })}</p>
   {/if}
-  <p class="muted">{t('admin.visits.events')}</p>
   <ul class="ui-widget-list">
     <li>
       <a href="{PLAUSIBLE_ORIGIN}/{encodeURIComponent(domain)}" rel="noopener noreferrer"

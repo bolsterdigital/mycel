@@ -84,8 +84,6 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.gifts.none': 'Nog geen giften deze maand of vorige maand.',
   'admin.visits.on': 'Gemeten met Plausible als {domain}.',
   'admin.visits.open': 'Open de statistieken',
-  'admin.visits.events':
-    'Mycel stuurt daarnaast elke geaccepteerde nieuwsbriefaanmelding door als event, zonder wie zich aanmeldde.',
   'admin.visits.mismatch': 'Dit past niet meer bij het siteadres {hostname}.',
   'admin.visits.stopped':
     'Deze site meet geen bezoek: {domain} is geen geverifieerd adres van deze site.',

@@ -473,9 +473,9 @@ export const site = {
   'admin.site.retention.save': 'Save terms',
   'admin.site.analytics.title': 'Statistics',
   'admin.site.analytics.off':
-    'This site counts nothing. Enter a Plausible site to count pageviews of published public pages and accepted signups.',
+    'This site counts nothing. Enter a Plausible site to count pageviews of published public pages.',
   'admin.site.analytics.on':
-    'This site counts pageviews and accepted signups in the Plausible site {domain}.',
+    'This site counts pageviews of published public pages in the Plausible site {domain}.',
   'admin.site.analytics.domain': 'Plausible site',
   'admin.site.analytics.hint':
     'The address of this site or a verified domain of its own, with or without www., as the site is named in Plausible. Leave empty to stop counting; what Plausible already holds stays there until you delete it in Plausible.',

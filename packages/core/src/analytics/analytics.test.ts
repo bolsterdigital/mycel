@@ -1,21 +1,25 @@
-// Measurement, first part: the tenant opt-in and the closed contract. The setting is an administrator's,
-// per tenant and versioned; the public read returns the identifier alone; the catalogue, the
-// delivery shape and the pageview decision refuse everything the brief's privacy contract names.
-import { describe, expect, it } from 'vitest';
+// Measurement: the tenant opt-in, the pageview decision and what is never sent. The setting is an
+// administrator's, per tenant and versioned; the public read returns the identifier alone; the
+// pageview decision refuses everything the privacy contract names; an accepted signup on a
+// measuring site leaves nothing for the counter (ADR 044 rule 3).
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Invoker } from '../invoke.js';
 import { anonymousPrincipal, systemPrincipal } from '../principal.js';
 import { MemoryUnitOfWork } from '../testing/memory.js';
-import { TENANT, principal, probeTenant, hostedPlatform } from '../testing/index.js';
-import { buildRegistry, useCases } from '../use-cases.js';
 import {
-  AnalyticsDelivery,
-  AnalyticsEvent,
-  ANALYTICS_EVENTS,
-  PlausibleDomain,
-  RESERVED_ANALYTICS_EVENTS,
-} from './model.js';
+  FakeClock,
+  TENANT,
+  hostedPlatform,
+  principal,
+  probeForm,
+  probeTenant,
+  solveProof,
+} from '../testing/index.js';
+import { buildRegistry, useCases } from '../use-cases.js';
+import { issueProofChallenge } from '../forms/proof.js';
+import { signConfirmToken } from '../mailing/confirmation.js';
+import { PlausibleDomain } from './model.js';
 import { isSafeSlug, pageviewDecision, type PageviewRequest } from './eligibility.js';
-import { NoopAnalytics } from './ports.js';
 
 const OTHER = '01900000-0000-7000-8000-00000000bb12';
 
@@ -294,49 +298,57 @@ describe('analytics settings', () => {
   });
 });
 
-describe('analytics catalogue and delivery', () => {
-  const delivery = {
-    domain: 'example.org',
-    url: 'https://example.org/',
-    event: { name: 'form.submitted', props: { kind: 'signup' } },
-  };
+describe('a signup on a site that measures', () => {
+  const FORM = '01900000-0000-7000-8000-00000000f000';
+  afterEach(() => vi.unstubAllGlobals());
 
-  it('delivers only catalogue events with their fixed props', () => {
-    expect(Object.keys(ANALYTICS_EVENTS)).toEqual(['form.submitted']);
-    expect(AnalyticsEvent.safeParse(delivery.event).success).toBe(true);
-    for (const event of [
-      { name: 'form.confirmed', props: {} },
-      { name: 'donation.paid', props: {} },
-      { name: 'form.submitted', props: { kind: 'signup', formId: 'f-1' } },
-      { name: 'form.submitted', props: { kind: 'petition' } },
-      { name: 'form.submitted', props: { kind: 'signup' }, email: 'a@example.org' },
-      { name: 'pageview', props: {} },
-    ])
-      expect(AnalyticsEvent.safeParse(event).success, JSON.stringify(event)).toBe(false);
-    for (const name of RESERVED_ANALYTICS_EVENTS) expect(ANALYTICS_EVENTS).not.toHaveProperty(name);
-  });
+  // The outbox is the only way out of a use case, so its exact list of types is the proof: the
+  // subscribers of these events are the supporter log and the mails, never a counter.
+  it('publishes no intent and makes no request, when accepted nor when confirmed', async () => {
+    const request = vi.fn();
+    vi.stubGlobal('fetch', request);
+    const clock = new FakeClock();
+    const uow = new MemoryUnitOfWork({ clock, platform: hostedPlatform });
+    uow.store.addPlatformHostname(probeTenant(TENANT), hostedPlatform.domain);
+    const invoker = new Invoker(buildRegistry(), uow);
+    const system = systemPrincipal(TENANT, 'test');
+    await uow.run(system, (ctx) => ctx.forms.insert(probeForm(FORM)));
+    await invoker.run(useCases.updateAnalyticsSettings, principal(), {
+      baseVersion: 0,
+      settings: { plausibleDomain: 'probe.mycel.site' },
+    });
+    const reader = anonymousPrincipal(TENANT, ['content:read', 'forms:read']);
+    const visitor = anonymousPrincipal(TENANT, ['forms:write'], 'ip-1');
+    // The site does count: the pageview script would be on the page of this form.
+    expect(await invoker.run(useCases.getAnalyticsTracker, reader, {})).toEqual({
+      plausibleDomain: 'probe.mycel.site',
+    });
+    const { form, startedToken } = await invoker.run(useCases.getForm, reader, { id: FORM });
+    expect(form.kind).toBe('signup');
+    const challenge = await uow.run(system, (ctx) =>
+      issueProofChallenge(ctx.signer, FORM, clock.now(), 20)
+    );
+    clock.advance(4000);
+    uow.store.outbox.length = 0;
+    const result = await invoker.run(useCases.submitForm, visitor, {
+      formId: FORM,
+      values: { email: 'ada@example.org', consent: true },
+      locale: 'nl',
+      pageUrl: 'https://probe.mycel.site/aanmelden',
+      spam: { startedToken, honeypot: '', proof: await solveProof(challenge) },
+    });
+    if (result.status !== 'accepted') throw new Error(result.status);
+    expect(uow.store.outbox.map((event) => event.type)).toEqual(['newsletter.subscribed']);
 
-  it('takes a queryless site root and nothing that names a visitor', () => {
-    expect(AnalyticsDelivery.safeParse(delivery).success).toBe(true);
-    expect(
-      AnalyticsDelivery.safeParse({ ...delivery, url: 'http://localhost:5173/probe' }).success
-    ).toBe(true);
-    for (const url of [
-      'https://example.org/?token=abc',
-      'https://example.org/#x',
-      'https://example.org/?',
-      'https://example.org/confirm/abc',
-      'https://user:pw@example.org/',
-      'ftp://example.org/',
-      'https://example.org/a/b',
-    ])
-      expect(AnalyticsDelivery.safeParse({ ...delivery, url }).success, url).toBe(false);
-    for (const extra of [{ ip: '127.0.0.1' }, { userAgent: 'x' }, { referrer: 'https://a/' }])
-      expect(AnalyticsDelivery.safeParse({ ...delivery, ...extra }).success).toBe(false);
-  });
-
-  it('defaults to a transport that sends nothing', async () => {
-    expect(await new NoopAnalytics().send(AnalyticsDelivery.parse(delivery))).toBe('disabled');
+    uow.store.outbox.length = 0;
+    const token = await signConfirmToken(
+      uow.signer,
+      { tenantId: TENANT, submissionId: result.submissionId, list: 'newsletter' },
+      clock.now()
+    );
+    await invoker.run(useCases.confirmSubscription, visitor, { token });
+    expect(uow.store.outbox.map((event) => event.type)).toEqual(['consent.given']);
+    expect(request).not.toHaveBeenCalled();
   });
 });
 

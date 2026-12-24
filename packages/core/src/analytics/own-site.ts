@@ -1,6 +1,6 @@
 // Which Plausible site a tenant may count to: only one named after a hostname of its own. Every
 // site of an installation counts to the same Plausible (`PLAUSIBLE_ORIGIN`), so a freely typed name
-// would let one tenant's administrator add visits and signups to another tenant's statistics.
+// would let one tenant's administrator add visits to another tenant's statistics.
 // `isOwnSite` is the only copy of the rule. `analytics.settings.update` refuses a name that fails
 // it, and `measuredSite` applies it again wherever something is about to be counted, because the
 // answer changes after the save: a domain is removed, loses its verification, or arrives

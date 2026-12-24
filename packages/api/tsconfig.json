@@ -35,9 +35,6 @@
       "path": "../pay-mollie"
     },
     {
-      "path": "../analytics-plausible"
-    },
-    {
       "path": "../import-wordpress"
     }
   ]

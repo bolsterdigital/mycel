@@ -7,8 +7,7 @@ import { exerciseIntegrationSettings } from './lib/integrations/settings';
 import { exerciseManagedVideo } from './lib/integrations/managed-video';
 import { exerciseVideoEmbeds } from './lib/integrations/video';
 import { exerciseConsent } from './lib/integrations/consent';
-import { exercisePageviews } from './lib/analytics/pageviews';
-import { exerciseCountedSignup, exerciseForeignSite } from './lib/analytics/signups';
+import { exerciseForeignSite, exercisePageviews } from './lib/analytics/pageviews';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expectNoAxeViolations } from './lib/axe';
@@ -1914,11 +1913,7 @@ test('managed video plays MP4 after permission to load, with or without JavaScri
 test('the tag manager loads only after consent, and never on a page with a form', ({ page }) =>
   exerciseConsent(page));
 
-// An accepted signup reaches Plausible from the worker as one closed event, never the visitor.
-test('the worker counts an accepted signup once, also through an outage', ({ page, baseURL }) =>
-  exerciseCountedSignup(page, baseURL!));
-
-// A site counts under a hostname of its own only: no script and no event for another site's name.
+// A site counts under a hostname of its own only: no script for another site's name.
 test('a site cannot count into the statistics of another site', ({ page }) =>
   exerciseForeignSite(page));
 
