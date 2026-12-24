@@ -141,6 +141,8 @@ export const TABLES = {
   mail_automation_steps: 'export',
   // The launch checklist's state is site configuration (0085) and travels with the site.
   launch_steps: 'export',
+  // Which results were mailed (0108): it keeps an import from reporting a campaign again.
+  result_mails: 'export',
   mail_automation_runs: 'operational',
   // Who hears of new articles in a section, and which articles were announced (0097): site
   // configuration and the history that keeps an import from announcing an article a second time.
@@ -222,6 +224,7 @@ export const EXPORT_ORDER: readonly ExportTable[] = [
   'mail_follows',
   'mail_follow_announcements',
   'launch_steps',
+  'result_mails',
   'tenant_memberships',
   'audit_log',
   'erasures',
@@ -251,14 +254,15 @@ export async function columnsOf(db: Kysely<Database>, table: string): Promise<st
 /**
  * The rows of one table as export lines; memberships name the operator by address and by their
  * id here (format 2, ADR 035 rule 5: the import maps history to whoever the address becomes) and
- * leave out `attention_seen_at`, a member's reading habit rather than site data (0034).
+ * leave out `attention_seen_at` (0034) and `result_mails_off` (0108), a member's reading habit and
+ * inbox choice rather than site data.
  */
 function rowQuery(table: ExportTable, columns?: readonly string[]) {
   if (columns)
     return sql`select jsonb_build_object(${sql.join(columns.flatMap((c) => [sql`${c}::text`, sql.ref(c)]))})::text as line from ${sql.table(table)} order by 1`;
   if (table === 'tenant_memberships')
     return sql`
-      select ((to_jsonb(m) - 'attention_seen_at')
+      select ((to_jsonb(m) - 'attention_seen_at' - 'result_mails_off')
               || jsonb_build_object('operator_email', o.email))::text
         as line
       from tenant_memberships m join operators o on o.id = m.operator_id order by 1`;

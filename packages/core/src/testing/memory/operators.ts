@@ -2,6 +2,7 @@
 // authentication-time `IdentityStore` that reads across tenants.
 
 import type { AttentionReads } from '../../attention/ports.js';
+import type { ResultMailsRepository } from '../../results/ports.js';
 import type { TenantAccess } from '../../entitlements/model.js';
 import type { ApiKeySummary, Member, Operator } from '../../operators/model.js';
 import {
@@ -112,6 +113,37 @@ export function memoryAttentionReads(s: TenantStore): AttentionReads {
       if (!m) return null;
       if (!m.attentionSeenAt || at > m.attentionSeenAt) m.attentionSeenAt = new Date(at);
       return new Date(m.attentionSeenAt);
+    },
+  };
+}
+
+/** `ctx.resultMails`: the primary key of `result_mails` and the choice on the membership (0108). */
+export function memoryResultMails(s: TenantStore): ResultMailsRepository {
+  return {
+    async record(mail, subject) {
+      const key = `${mail}:${subject}`;
+      if (s.resultMails.has(key)) return false;
+      s.resultMails.add(key);
+      return true;
+    },
+    async forget(mail, subject) {
+      s.resultMails.delete(`${mail}:${subject}`);
+    },
+    recorded: async (mail) =>
+      new Set(
+        [...s.resultMails]
+          .filter((key) => key.startsWith(`${mail}:`))
+          .map((key) => key.slice(mail.length + 1))
+      ),
+    async off(operatorId) {
+      const m = s.members.get(operatorId);
+      return m ? [...(m.resultMailsOff ?? [])] : null;
+    },
+    async setOff(operatorId, mails) {
+      const m = s.members.get(operatorId);
+      if (!m) return false;
+      m.resultMailsOff = [...mails];
+      return true;
     },
   };
 }

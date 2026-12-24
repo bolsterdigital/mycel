@@ -3,11 +3,21 @@
      account (name and address from the IdP, read only) and the operator's role on each site, then
      three native selects and one save. The language list names each language in itself, so
      someone who cannot read the current one still finds their own.
+     Inside a site the form also holds the mails about that site's results, in a group
+     that names the site, because the rest of the form holds everywhere.
      Rejected: a copy of this form per route (the two would drift). -->
 <script lang="ts">
-  import type { OperatorPreferences, Role } from '@mycel/core';
-  import { Button, FormPage, MetaList, Notice, Select } from '#lib/admin/ui/index.js';
-  import { ui } from '../../i18n/index.js';
+  import type { OperatorPreferences, ResultMailSettings, Role } from '@mycel/core';
+  import {
+    Button,
+    Checkbox,
+    Fieldset,
+    FormPage,
+    MetaList,
+    Notice,
+    Select,
+  } from '#lib/admin/ui/index.js';
+  import { fill, ui } from '../../i18n/index.js';
 
   type Props = {
     locale: string;
@@ -20,10 +30,13 @@
       zones: readonly { value: string; label: string }[];
       back: string;
       saved: boolean;
+      /** Inside a site: the mails about its results this operator gets. */
+      resultMails?: ResultMailSettings | null;
     };
+    siteName?: string;
     form: { values: Record<string, unknown>; invalid: string[] } | null | undefined;
   };
-  let { locale, data, form }: Props = $props();
+  let { locale, data, form, siteName = '' }: Props = $props();
   const t = $derived(ui(locale));
   const chosen = (key: 'uiLocale' | 'timeZone' | 'dateFormat'): string =>
     String((form?.values ?? data.preferences)[key] ?? '');
@@ -115,4 +128,18 @@
       { value: 'absolute', label: t('admin.preferences.dateFormat.absolute') },
     ]}
   />
+  {#if data.resultMails}
+    <Fieldset
+      legend={fill(t('admin.preferences.mails'), { site: siteName })}
+      hint={t('admin.preferences.mails.hint')}
+    >
+      <Checkbox
+        id="mail-closing"
+        name="mail-closing"
+        label={t('admin.preferences.mails.closing')}
+        hint={t('admin.preferences.mails.closing.hint')}
+        checked={data.resultMails.closing}
+      />
+    </Fieldset>
+  {/if}
 </FormPage>

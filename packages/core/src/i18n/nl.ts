@@ -125,6 +125,28 @@ export const nl: Partial<Messages> = {
   'operators.invite.used': 'Deze persoon is al ingelogd; de uitnodiging is gebruikt.',
   'operators.invite.resendLimited':
     'Er ging vandaag al een uitnodiging naar dit adres. Probeer het morgen opnieuw.',
+  'mail.closing.subject': 'Eindstand: {title}',
+  'mail.closing.untitled': 'je campagne',
+  'mail.closing.intro.petition': 'Deze petitie op {tenant} is gesloten. Dit was de stand op {day}:',
+  'mail.closing.intro.signup':
+    'Deze inschrijfactie op {tenant} is gesloten. Dit was de stand op {day}:',
+  'mail.closing.intro.fundraiser':
+    'Deze fondsenwerving op {tenant} is gesloten. Dit was de stand op {day}:',
+  'mail.closing.total.petition.one': '{n} handtekening',
+  'mail.closing.total.petition.other': '{n} handtekeningen',
+  'mail.closing.total.signup.one': '{n} aanmelding',
+  'mail.closing.total.signup.other': '{n} aanmeldingen',
+  'mail.closing.total.fundraiser.one': '{amount} opgehaald met {n} gift',
+  'mail.closing.total.fundraiser.other': '{amount} opgehaald met {n} giften',
+  'mail.closing.goal': '{percent} van het doel van {target}',
+  'mail.closing.returned': '{amount} is terugbetaald; dat is er al af',
+  'mail.closing.period': 'Van {from} tot en met {until}',
+  'mail.closing.best.day': 'Beste dag: {n} op {when}',
+  'mail.closing.best.week': 'Beste week: {n} in {when}',
+  'mail.closing.best.month': 'Beste maand: {n} in {when}',
+  'mail.closing.button': 'Bekijk het resultaat',
+  'mail.closing.why':
+    'Je krijgt deze mail omdat je aan {tenant} werkt. Uitzetten kan in je profiel:',
   'mail.giving.per.month': 'per maand',
   'mail.giving.per.year': 'per jaar',
   'mail.giving.button': 'Beheer je gift',

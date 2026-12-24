@@ -786,6 +786,13 @@ export interface Database {
     capabilities: string[];
     created_at: Timestamp;
     attention_seen_at: Timestamp | null;
+    result_mails_off: Generated<string[]>;
+  };
+  result_mails: {
+    tenant_id: string;
+    mail: string;
+    subject: string;
+    made_at: Timestamp;
   };
   api_keys: {
     id: string;

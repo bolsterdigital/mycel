@@ -168,6 +168,16 @@ The first automation of ADR 010 rule 10 (MY-258, `packages/core/src/mailing/auto
 
 An erasure deletes the erased supporter's runs and the intents of their due events (`applyErasures`). The series and its steps travel in a tenant export; runs do not.
 
+## Mails about results
+
+A team member hears how a campaign ended without opening the admin ([ADR 044](../adr/044-results-from-own-data-and-arrival.md) rule 1; `packages/core/src/results/`). `results.mails` runs hourly and visits each site; from eight in the morning in the site's time zone `reportClosings` reports every campaign that closed on an earlier day: by hand, by the end of its window or by being archived. It marks the campaign in `result_mails` (`closing` and the campaign's id, 0108) and publishes `campaign.closing.reported` in the same transaction, with the landing page's title, the day and the answer of `campaign.result.get` (`campaignResultOf`). The mails are made from that snapshot, so every recipient and every retry states the same figures, and the mail names their day.
+
+- **Once per closing.** The primary key of `result_mails` lets one of two workers through; `mail_sends` holds one intent per member. A campaign that takes part again loses its row and is reported after its next closing; one that reopens on the day it closed is never reported.
+- **No backlog.** What closed more than seven days ago, or counted nobody, is marked without a mail. A suspended site reports nothing, and what it missed for longer than a week stays unreported.
+- **Who.** Every member with a verified address and `content:read` who did not switch the mail off; read again when each mail is made. The period and the best step are in it only with the right to the source of the course: `supporters:read`, or `donations:read` for a fundraiser.
+- **Switching off** is per member and per site: `tenant.result_mail.get` and `tenant.result_mail.update` (operators only), on `/admin/<tenant>/profiel`. `tenant_memberships.result_mails_off` keeps what is off, so a new kind of mail is on for everybody; it is not exported.
+- **Language**: the member's own for the admin, else the site's default. Transactional stream, and no `mailing.enabled`: it goes to the team, not to a list.
+
 ## Follow a section
 
 The second automation of ADR 010 rule 10 (MY-318, `packages/core/src/mailing/follow.ts`, migration 0097): a section names a signup form, and the confirmed members of that form's list hear of each new article in the section.

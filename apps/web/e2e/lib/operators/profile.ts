@@ -146,4 +146,27 @@ export async function operatorProfile(page: Page, info: TestInfo) {
   await summary.click();
   await account.getByRole('link', { name: 'Profile' }).click();
   await expect(page.getByText('Change these at your identity provider.')).toBeVisible();
+  await resultMails(page);
+}
+
+/** On a site's profile: its result mails are on until this operator switches one off. */
+async function resultMails(page: Page) {
+  await expect(page.getByRole('group', { name: 'E-mail from Probe' })).toBeVisible();
+  const closing = page.getByRole('checkbox', { name: 'Final result of a campaign' });
+  const save = async () => {
+    await page.getByRole('button', { name: 'Save preferences' }).click();
+    await expect(page.getByText('Preferences saved.')).toBeVisible();
+  };
+  await expect(closing).toBeChecked();
+  await closing.uncheck();
+  await save();
+  await expect(closing).not.toBeChecked();
+  for (const size of TEXT_SIZES) {
+    await setTextSize(page, size);
+    await layoutGate(page, `profile at 320 px and ${size} text`, 'main');
+  }
+  await expectNoAxeViolations(page);
+  await closing.check();
+  await save();
+  await expect(closing).toBeChecked();
 }

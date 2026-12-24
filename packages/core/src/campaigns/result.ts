@@ -179,6 +179,29 @@ async function courseOf(
   };
 }
 
+/** The answer of `campaign.result.get`, for core code that mails the same figures. */
+export async function campaignResultOf(
+  ctx: TransactionContext,
+  campaign: Campaign,
+  period: { from?: string | undefined; until?: string | undefined },
+  timeZone: string
+): Promise<CampaignResult> {
+  const tally = await tallyOf(ctx, campaign);
+  const count = tally.raised?.amount ?? tally.participants;
+  const source = campaign.kind === 'fundraiser' ? 'donations:read' : 'supporters:read';
+  return {
+    campaignId: campaign.id,
+    kind: campaign.kind,
+    landingItemId: campaign.landingItemId,
+    phase: phaseOf(campaign, ctx.clock.now()),
+    ...tally,
+    goal: campaign.goal,
+    goalPercent: campaign.goal ? percentOf(count, campaign.goal.target) : null,
+    shownTarget: visibleTarget(campaign.goal, count),
+    course: can(ctx.principal, source) ? await courseOf(ctx, campaign, period, timeZone) : null,
+  };
+}
+
 export const getCampaignResult = defineUseCase({
   name: 'campaign.result.get',
   kind: 'query',
@@ -201,19 +224,6 @@ export const getCampaignResult = defineUseCase({
   async handler(ctx, { campaignId, timeZone, ...period }) {
     const campaign = await ctx.campaigns.get(campaignId);
     if (!campaign) throw notFound('campaign');
-    const tally = await tallyOf(ctx, campaign);
-    const count = tally.raised?.amount ?? tally.participants;
-    const source = campaign.kind === 'fundraiser' ? 'donations:read' : 'supporters:read';
-    return {
-      campaignId: campaign.id,
-      kind: campaign.kind,
-      landingItemId: campaign.landingItemId,
-      phase: phaseOf(campaign, ctx.clock.now()),
-      ...tally,
-      goal: campaign.goal,
-      goalPercent: campaign.goal ? percentOf(count, campaign.goal.target) : null,
-      shownTarget: visibleTarget(campaign.goal, count),
-      course: can(ctx.principal, source) ? await courseOf(ctx, campaign, period, timeZone) : null,
-    };
+    return campaignResultOf(ctx, campaign, period, timeZone);
   },
 });

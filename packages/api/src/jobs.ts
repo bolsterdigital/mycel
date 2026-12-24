@@ -42,6 +42,7 @@ import {
   dispatchRefund,
   dueSubscriptions,
   reconcileChargeAttempt,
+  reportClosings,
   staleChargeAttempts,
   type Clock,
   type DomainEvent,
@@ -104,6 +105,7 @@ export const RECURRING_JOBS: readonly RecurringJob[] = [
   { type: 'retention.apply', cadence: 'daily' },
   { type: 'donations.reconcile', cadence: 'hourly' },
   { type: 'subscriptions.charge', cadence: 'hourly' },
+  { type: 'results.mails', cadence: 'hourly' },
 ];
 
 /**
@@ -303,6 +305,29 @@ export function chargeAllSubscriptions(
         }
       return handled;
     },
+    errors
+  );
+}
+
+/**
+ * `results.mails`: per tenant, one transaction that marks the campaigns that closed and
+ * publishes their reports; the outbox subscriber mails them. Hourly, because each site has its own
+ * morning. The tenant's status goes along, so a suspended site reports nothing.
+ */
+export function reportAllClosings(
+  uow: UnitOfWork,
+  identity: Pick<IdentityStore, 'tenantAccess'>,
+  tenantIds: () => Promise<string[]>,
+  errors?: ErrorReporter
+): Promise<number> {
+  return forEachTenant(
+    'results.mails',
+    tenantIds,
+    async (id) =>
+      uow.run(
+        systemPrincipal(id, 'jobs:results.mails', await identity.tenantAccess(id)),
+        reportClosings
+      ),
     errors
   );
 }
@@ -537,6 +562,9 @@ export function jobHandlers({
     ),
     'subscriptions.charge': platformJob('subscriptions.charge', () =>
       chargeAllSubscriptions(uow, tenantIds, errors)
+    ),
+    'results.mails': platformJob('results.mails', () =>
+      reportAllClosings(uow, identity, tenantIds, errors)
     ),
     'rate_limits.sweep': platformJob('rate_limits.sweep', () => sweepRateLimits(operatorDb)),
     // Deleting files is not publishing: a suspended tenant's purge still runs.

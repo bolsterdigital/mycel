@@ -14,4 +14,4 @@
   >
 </svelte:head>
 
-<Profile locale={data.locale} {data} {form} />
+<Profile locale={data.locale} {data} {form} siteName={data.tenant.name} />

@@ -874,6 +874,13 @@ export const STORAGE = {
     copies: [FREE_TEXT('note', ['launch.step.update'])],
     retention: SITE_KEPT,
   },
+  // Which result mails were made, by campaign (0108); who received one is in `mail_sends`.
+  result_mails: {
+    category: 'mail',
+    owner: 'tenant',
+    copies: [],
+    retention: SITE_KEPT,
+  },
   mail_automation_runs: {
     category: 'mail',
     owner: 'tenant',
