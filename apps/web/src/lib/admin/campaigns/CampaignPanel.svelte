@@ -5,8 +5,8 @@
      Opening and closing are their own buttons and need publishing permission (rule 10); a member
      without it sees the window as text. The buttons stand in one column (`Actions stack`): the
      side column is narrow, and long nl/en labels never share a line (skill ui-action-layout).
-     Who took part is a link to a list of its own, for a reader of supporters: a column this
-     narrow holds no addresses. -->
+     The result and, for a reader of supporters, who took part are links to screens of their own:
+     a column this narrow holds no chart and no addresses. -->
 <script lang="ts">
   import { Actions, Badge, Button, Field, MetaList, Notice } from '#lib/admin/ui/index.js';
   import { fill, ui } from '../../../i18n/index.js';
@@ -66,6 +66,7 @@
     <Badge tone={tone[panel.state]}>{t(`admin.campaign.state.${panel.state}`)}</Badge>
     {t(panel.archived ? 'admin.campaign.archivedHint' : `admin.campaign.stateHint.${panel.state}`)}
   </p>
+  <p><a href="{action}/result">{t('admin.campaign.result.link')}</a></p>
   {#if panel.showParticipants}
     <p><a href="{action}/participants">{t('admin.campaign.participants.link')}</a></p>
   {/if}

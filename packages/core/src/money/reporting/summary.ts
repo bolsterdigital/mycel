@@ -31,8 +31,32 @@ import '../ports.js';
 /** A ledger entry that moved money, as the summary needs it. */
 export type MoneyMovement = Pick<LedgerEntry, 'to' | 'amount' | 'currency' | 'at'>;
 
-/** The statuses whose entry takes money back off a month. */
+/** The statuses whose entry takes money back off a period. */
 const RETURNED = new Set(['refunded', 'charged_back']);
+
+/** What moved in a period: `net` is what was paid minus what went back, each by its own moment. */
+export interface PeriodTotals {
+  net: number;
+  returned: number;
+  gifts: number;
+}
+
+/**
+ * Money in a period (ADR 044 rule 1), the one rule for a month here and for a campaign's course:
+ * `amount` is the sum of `count` entries that reached `to` in the period.
+ */
+export function addMovement(
+  totals: PeriodTotals,
+  { to, amount, count }: { to: string; amount: number; count: number }
+): void {
+  if (to === 'paid') {
+    totals.net += amount;
+    totals.gifts += count;
+  } else if (RETURNED.has(to)) {
+    totals.net -= amount;
+    totals.returned += amount;
+  }
+}
 
 /** The first day (`YYYY-MM-01`) of the month `months` away from the month of `date`. */
 function monthStart(date: string, months: number): string {
@@ -124,14 +148,10 @@ export const getDonationSummary = defineUseCase({
     for (const m of await ctx.payments.movements(previousFrom, until)) {
       const row = rows.get(m.currency) ?? { month: empty(), previousMonth: empty() };
       rows.set(m.currency, row);
-      const totals = Date.parse(m.at) >= from.getTime() ? row.month : row.previousMonth;
-      if (m.to === 'paid') {
-        totals.net += m.amount;
-        totals.gifts += 1;
-      } else if (RETURNED.has(m.to)) {
-        totals.net -= m.amount;
-        totals.returned += m.amount;
-      }
+      addMovement(Date.parse(m.at) >= from.getTime() ? row.month : row.previousMonth, {
+        ...m,
+        count: 1,
+      });
     }
     const activity = { month: monthActivity(), previousMonth: monthActivity() };
     for (const change of await ctx.subscriptions.changes(previousFrom, until)) {

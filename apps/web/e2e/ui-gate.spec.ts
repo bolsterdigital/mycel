@@ -25,6 +25,7 @@ import { exerciseAdminIcons } from './lib/navigation/admin-icons';
 import { exerciseSupporterGrants } from './lib/access/grants';
 import { exerciseSupporterExport } from './lib/supporters/export';
 import { exerciseCampaignParticipants } from './lib/campaigns/participants';
+import { exerciseCampaignResult } from './lib/campaigns/result';
 import { exerciseInvitation } from './lib/team/invitation';
 import {
   type ChromePaintFixture,
@@ -2113,6 +2114,9 @@ test.describe('supporters', () => {
 
   test('a campaign lists who took part and an administrator exports them', ({ page }) =>
     exerciseCampaignParticipants(page, editor('en'), author));
+
+  test('a campaign shows its result against the goal and over a period', ({ page }) =>
+    exerciseCampaignResult(page, editor('nl'), author));
 
   test('an author has no Supporters entry and the list refuses them', async ({ page }) => {
     await login(page, '/admin/probe/beheer', author);

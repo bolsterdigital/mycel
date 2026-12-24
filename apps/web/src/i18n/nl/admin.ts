@@ -64,6 +64,8 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.activity.joined': 'Nieuw op een lijst',
   'admin.activity.participations': 'Deelnames aan campagnes',
   'admin.activity.before': '{n} in de 30 dagen ervoor',
+  'admin.activity.total': '{n} in totaal',
+  'admin.activity.totalOf': '{n} van {target} in totaal',
   'admin.activity.left': '{n} afgemeld',
   'admin.activity.members.one': '{n} lid',
   'admin.activity.members.other': '{n} leden',

@@ -17,7 +17,7 @@ import {
   type PaymentRepository,
 } from '@mycel/core';
 import type { Database } from '../infra/schema.js';
-import { toIso } from '../infra/dates.js';
+import { stepIn, toIso } from '../infra/dates.js';
 
 import { filteredSubscriptions } from './subscriptions.js';
 
@@ -81,6 +81,16 @@ export function paymentRepository(trx: Kysely<Database>, tenantId: string): Paym
     const row = await q.executeTakeFirst();
     return row ? read(row) : null;
   };
+  /** The entries that moved money on payments naming the campaign; RLS keeps both to the tenant. */
+  const campaignEntries = (campaignId: string, currency: string) =>
+    trx
+      .selectFrom('ledger_entries as e')
+      .innerJoin('payments as p', (j) =>
+        j.onRef('p.id', '=', 'e.payment_id').onRef('p.tenant_id', '=', 'e.tenant_id')
+      )
+      .where('p.campaign_id', '=', campaignId)
+      .where('e.currency', '=', currency)
+      .where('e.to_status', 'in', ['paid', 'refunded', 'charged_back']);
   return {
     async insert(p) {
       await trx
@@ -269,6 +279,32 @@ export function paymentRepository(trx: Kysely<Database>, tenantId: string): Paym
         amount: row.amount,
         currency: row.currency,
         at: toIso(row.at),
+      }));
+    },
+    async campaignSpan(campaignId, currency) {
+      const row = await campaignEntries(campaignId, currency)
+        .select([sql<Date | null>`min(e.at)`.as('first'), sql<Date | null>`max(e.at)`.as('last')])
+        .executeTakeFirst();
+      return row?.first && row.last ? { first: row.first, last: row.last } : null;
+    },
+    async campaignMovements(campaignId, currency, bounds) {
+      if (bounds.length < 2) return [];
+      const found = await campaignEntries(campaignId, currency)
+        .select([
+          stepIn('e.at', bounds).as('step'),
+          'e.to_status',
+          sql<string>`sum(e.amount)`.as('amount'),
+          sql<number>`count(*)::int`.as('count'),
+        ])
+        .where('e.at', '>=', bounds[0]!)
+        .where('e.at', '<', bounds.at(-1)!)
+        .groupBy([sql`1`, 'e.to_status'])
+        .execute();
+      return found.map((row) => ({
+        step: row.step,
+        to: PaymentStatus.parse(row.to_status),
+        amount: Number(row.amount),
+        count: row.count,
       }));
     },
   };

@@ -6,7 +6,7 @@
 import { sql, type Kysely, type Selectable } from 'kysely';
 import { Campaign, type CampaignParticipation, type CampaignRepository } from '@mycel/core';
 import type { Database } from '../infra/schema.js';
-import { toIso } from '../infra/dates.js';
+import { stepIn, toIso } from '../infra/dates.js';
 
 type Row = Selectable<Database['campaigns']>;
 
@@ -161,6 +161,33 @@ export function campaignRepository(trx: Kysely<Database>, tenantId: string): Cam
         supporterId: r.supporter_id,
         at: toIso(r.confirmed_at)!,
       }));
+    },
+    async participationSpan(campaignId) {
+      const row = await trx
+        .selectFrom('campaign_participations')
+        .select([
+          sql<Date | null>`min(confirmed_at)`.as('first'),
+          sql<Date | null>`max(confirmed_at)`.as('last'),
+        ])
+        .where('campaign_id', '=', campaignId)
+        .where('withdrawn_at', 'is', null)
+        .executeTakeFirst();
+      return row?.first && row.last ? { first: row.first, last: row.last } : null;
+    },
+    async participationSteps(campaignId, bounds) {
+      const steps = Array.from({ length: Math.max(0, bounds.length - 1) }, () => 0);
+      if (!steps.length) return steps;
+      const found = await trx
+        .selectFrom('campaign_participations')
+        .select([stepIn('confirmed_at', bounds).as('step'), sql<number>`count(*)::int`.as('n')])
+        .where('campaign_id', '=', campaignId)
+        .where('withdrawn_at', 'is', null)
+        .where('confirmed_at', '>=', bounds[0]!)
+        .where('confirmed_at', '<', bounds.at(-1)!)
+        .groupBy(sql`1`)
+        .execute();
+      for (const row of found) steps[row.step] = row.n;
+      return steps;
     },
     // The join is on the supporter's row, which RLS keeps to this tenant like the participation
     // itself; an erasure deletes the participation (erasures.ts), so no tombstone address shows.

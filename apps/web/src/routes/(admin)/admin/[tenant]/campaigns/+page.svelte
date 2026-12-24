@@ -1,6 +1,6 @@
 <!-- The campaigns of a site on the overview pattern: per campaign its landing page's
      title (to the page's editor, where the campaign panel is), kind, participation, where the page
-     is published and the count. One primary action: a new campaign, whose kind is chosen on the
+     is published and the count, which links to the campaign's result. One primary action: a new campaign, whose kind is chosen on the
      next screen. Native links and a plain table; nothing needs JavaScript. -->
 <script lang="ts">
   import { pickAny } from '@mycel/core';
@@ -86,12 +86,14 @@
               : t('admin.campaign.page.draft')}
           </td>
           <td class="numeric" data-label={t('admin.campaign.column.count')}>
-            {figures.target === null
-              ? figures.count
-              : fill(t('admin.campaign.count.ofTarget'), {
-                  count: figures.count,
-                  target: figures.target,
-                })}
+            <a href="{base}/campaigns/{c.id}/result"
+              >{figures.target === null
+                ? figures.count
+                : fill(t('admin.campaign.count.ofTarget'), {
+                    count: figures.count,
+                    target: figures.target,
+                  })}</a
+            >
           </td>
         </tr>
       {/each}

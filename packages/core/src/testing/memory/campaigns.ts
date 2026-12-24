@@ -9,12 +9,26 @@ import {
 } from '../../campaigns/participants.js';
 import type { TenantStore } from './store.js';
 
+/** The step `at` falls in: the last bound at or before it; -1 before the first or past the last. */
+export function stepOf(at: string, bounds: readonly Date[]): number {
+  const step = bounds.filter((b) => b.getTime() <= Date.parse(at)).length - 1;
+  return step === bounds.length - 1 ? -1 : step;
+}
+
+/** The first and last of a list of moments, or null for none. */
+export function spanOf(moments: readonly string[]) {
+  const at = moments.map((m) => Date.parse(m)).sort((a, b) => a - b);
+  return at.length ? { first: new Date(at[0]!), last: new Date(at.at(-1)!) } : null;
+}
+
 export function memoryCampaigns(s: TenantStore): CampaignRepository {
   const rows = s.campaigns;
   const parts = s.participations;
   const key = (campaignId: string, supporterId: string) => `${campaignId} ${supporterId}`;
   const find = (keep: (c: Campaign) => boolean) =>
     structuredClone([...rows.values()].find(keep) ?? null);
+  const active = (campaignId: string) =>
+    [...parts.values()].filter((p) => p.campaignId === campaignId && !p.withdrawnAt);
   return {
     get: async (id) => structuredClone(rows.get(id) ?? null),
     lock: async (id) => structuredClone(rows.get(id) ?? null),
@@ -74,6 +88,15 @@ export function memoryCampaigns(s: TenantStore): CampaignRepository {
         })
         .sort((a, b) => Date.parse(a.confirmedAt) - Date.parse(b.confirmedAt))
         .map((p) => ({ campaignId: p.campaignId, supporterId: p.supporterId, at: p.confirmedAt })),
+    participationSpan: async (campaignId) => spanOf(active(campaignId).map((p) => p.confirmedAt)),
+    async participationSteps(campaignId, bounds) {
+      const steps = Array.from({ length: Math.max(0, bounds.length - 1) }, () => 0);
+      for (const p of active(campaignId)) {
+        const step = stepOf(p.confirmedAt, bounds);
+        if (step >= 0) steps[step]! += 1;
+      }
+      return steps;
+    },
     async participants(campaignId, { after, limit }) {
       const emails = new Map([...s.projections.values()].map((p) => [p.id, p.email]));
       const all = [...parts.values()]

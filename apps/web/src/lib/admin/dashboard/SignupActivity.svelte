@@ -49,6 +49,16 @@
     ]
       .filter(Boolean)
       .join(' · ');
+  /** "24 (10 in the 30 days before) · 104 of 500 in total": the period, then the whole count. */
+  const campaignFacts = (row: SupporterActivity['campaigns'][number]) => {
+    const period = `${number.format(row.participations)} (${before(row.participationsBefore)})`;
+    if (row.total === null) return period;
+    const total = fill(t(row.target ? 'admin.activity.totalOf' : 'admin.activity.total'), {
+      n: number.format(row.total),
+      target: number.format(row.target ?? 0),
+    });
+    return `${period} · ${total}`;
+  };
   const campaignTitle = (title: Record<string, string> | null) =>
     (title && pickAny(title, contentLocale)) || t('admin.content.untitled');
 </script>
@@ -110,10 +120,8 @@
     <ul class="ui-widget-list">
       {#each activity.campaigns.slice(0, 5) as row (row.id)}
         <li>
-          <a href="{base}/campaigns/{row.id}">{campaignTitle(row.title)}</a>
-          <span class="muted"
-            >{number.format(row.participations)} ({before(row.participationsBefore)})</span
-          >
+          <a href="{base}/campaigns/{row.id}/result">{campaignTitle(row.title)}</a>
+          <span class="muted">{campaignFacts(row)}</span>
         </li>
       {/each}
     </ul>

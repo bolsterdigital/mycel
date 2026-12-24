@@ -13,6 +13,12 @@ export interface CampaignFilter {
   archived: boolean;
 }
 
+/** The first and last moment something was counted. */
+export interface CourseSpan {
+  first: Date;
+  last: Date;
+}
+
 export interface CampaignRepository {
   get(id: string): Promise<Campaign | null>;
   /** The campaign, locked for the rest of the transaction. */
@@ -55,6 +61,14 @@ export interface CampaignRepository {
    * (`supporters/activity.ts`).
    */
   participationsSince(from: Date, until: Date): Promise<ParticipationChange[]>;
+  /** The first and last confirmation among the active participations of a campaign, or null. */
+  participationSpan(campaignId: string): Promise<CourseSpan | null>;
+  /**
+   * Active participations of a campaign per step: step `i` runs from `bounds[i]` up to, not
+   * including, `bounds[i + 1]`; one number per step. The caller sets the bounds, so what a day is
+   * in a time zone is decided in core and not a second time by the database.
+   */
+  participationSteps(campaignId: string, bounds: readonly Date[]): Promise<number[]>;
   /**
    * The participations of one campaign with each supporter's address, withdrawn ones included,
    * newest confirmation first and the higher supporter id first within one moment
