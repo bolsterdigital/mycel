@@ -56,9 +56,11 @@
   padding: var(--overview-card-inset, min(var(--space-2), 6cqi));
 }
 /* Side by side (campaign-card.css, from 34rem) the text keeps off the image also on a card
-   without a frame (`plain`, whose inset has no sides): the other styles already have this much. */
+   without a frame (`plain`, whose inset has no sides): the other styles already have this much.
+   A lead story keeps its image on top, so its text keeps the image's edge. */
 @container (min-width: 34rem) {
-  .overview-card.campaign-card-inner:has(> .campaign-card-image) > .campaign-card-text {
+  .overview-card.campaign-card-inner:not(.lead-story):has(> .campaign-card-image)
+    > .campaign-card-text {
     padding-inline-start: var(--space-2);
   }
 }
@@ -298,7 +300,11 @@
 }
 
 /* An editorial opening keeps the lead's image above its text at every width. The other
-   headlines occupy a single column and follow the lead in both visual and reading order. */
+   headlines occupy a single column and follow the lead in both visual and reading order.
+   The lead is the one large card on the page, so its text stands as an article's opening does: more
+   room around it, a title set tight for its size, and the summary at reading size on a readable
+   line. A style without a frame keeps its own inset. Rejected: the grid cards' inset and small
+   summary, under which a title twice their size looked loose and the summary an afterthought. */
 .overview-opening .overview-items {
   gap: var(--space-2);
 }
@@ -309,7 +315,12 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .overview-opening .lead-story .campaign-card-text {
-  padding: var(--overview-card-inset, min(var(--space-2), 6cqi));
+  --lead-inset: min(var(--space-3), 6cqi);
+  gap: var(--space-1);
+  padding: var(
+    --overview-card-inset,
+    var(--lead-inset) var(--lead-inset) calc(var(--lead-inset) + var(--space-1))
+  );
 }
 .overview-opening .lead-story .campaign-card-image {
   display: block;
@@ -331,12 +342,21 @@
 }
 .overview-opening .lead-story .overview-card-title {
   font-size: clamp(var(--step-1), 4.5cqi, var(--step-3));
+  line-height: 1.08;
+}
+.overview-opening .lead-story .overview-excerpt {
+  max-inline-size: 44rem;
+  margin-block-start: var(--space-1);
+  font-size: var(--step-0);
+  line-height: 1.5;
 }
 .overview-opening .recent-story {
+  display: grid;
+  gap: var(--space-1);
   align-content: start;
   box-sizing: border-box;
   min-block-size: 44px;
-  padding: var(--space-1);
+  padding: var(--overview-card-inset, var(--space-2) min(var(--space-3), 6cqi));
 }
 .overview-opening .recent-story .overview-card-title {
   font-size: var(--step-1);
