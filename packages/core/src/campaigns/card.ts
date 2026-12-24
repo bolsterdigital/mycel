@@ -111,7 +111,7 @@ export const CampaignCard = z.discriminatedUnion('available', [
 ]);
 export type CampaignCard = z.infer<typeof CampaignCard>;
 
-function phaseOf(campaign: Campaign, now: Date): CampaignPhase {
+export function phaseOf(campaign: Campaign, now: Date): CampaignPhase {
   if (acceptsNow(campaign, now)) return 'open';
   const { state, opensAt, closesAt } = campaign.participation;
   if (state === 'closed' || campaign.archivedAt) return 'closed';

@@ -15,7 +15,7 @@ import { login } from '../login';
 import { isA11y } from '../project';
 
 export async function exerciseCampaignParticipants(page: Page, editor: string, author: string) {
-  const stamp = Date.now().toString(36);
+  const stamp = crypto.randomUUID().slice(0, 8);
   const emails = [`eerst-${stamp}@deelname.example`, `later-${stamp}@deelname.example`] as const;
   const { campaignId, landingId } = await withInvoker(async (invoker, uow) => {
     const principal = systemPrincipal(await tenantId(), 'e2e');

@@ -125,6 +125,8 @@ describe('supporter.activity.get', () => {
         title: { nl: 'Teken de petitie' },
         participations: 2,
         participationsBefore: 0,
+        total: 2,
+        target: null,
       },
     ]);
     expect(s.days).toHaveLength(30);

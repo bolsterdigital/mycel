@@ -74,6 +74,19 @@ async function observe(
     return { participants: view.participants, raised: view.raised };
   };
 
+  // The course by day (ADR 044 rule 1): each movement by its own moment.
+  const course = async () => {
+    const { course: c } = await invoker.run(useCases.getCampaignResult, admin, {
+      campaignId: campaign.id,
+      timeZone: 'UTC',
+    });
+    return {
+      gifts: c!.participants,
+      money: c!.money,
+      steps: c!.steps.filter((s) => s.participants || s.money!.returned).map((s) => s.money!.net),
+    };
+  };
+
   const kept = await give('blijft@example.org', '50');
   const refunded = await give('terug@example.org', '25');
   const erased = await give('weg@example.org', '10');
@@ -81,6 +94,7 @@ async function observe(
   const outside = await give('elders@example.org', '50', loose.id);
   for (const p of [kept, refunded, erased, outside]) await settle(p, 'paid');
   const paid = await counter();
+  clock.advance(86_400_000);
   await settle(refunded, 'refunded');
   const afterRefund = await counter();
 
@@ -98,6 +112,7 @@ async function observe(
       named: gone.donation.campaignId === campaign.id,
     },
     afterErasure: await counter(),
+    course: await course(),
   };
 }
 
@@ -107,6 +122,12 @@ const expected = {
   afterRefund: { participants: 2, raised: { amount: 6000, currency: 'EUR' } },
   erasedPayment: { supporterId: null, named: true },
   afterErasure: { participants: 2, raised: { amount: 6000, currency: 'EUR' } },
+  // Three gifts came in and one went back a day later: the net is the total raised.
+  course: {
+    gifts: 3,
+    money: { net: 6000, returned: 2500, currency: 'EUR' },
+    steps: [8500, -2500],
+  },
 };
 
 describe('fundraiser counter, memory', () => {

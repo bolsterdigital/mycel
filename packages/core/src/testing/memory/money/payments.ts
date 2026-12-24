@@ -21,6 +21,7 @@ import type {
   ProviderPayment,
 } from '../../../money/ports.js';
 import type { TenantStore } from '../store.js';
+import { spanOf, stepOf } from '../campaigns.js';
 import { matchesSubscription } from './subscriptions.js';
 
 function paymentSelection(s: TenantStore, filter: PaymentFilter) {
@@ -59,6 +60,12 @@ export function memoryPayments(
   lock: (id: string) => Promise<void>
 ): PaymentRepository {
   const rows = s.payments;
+  /** The entries that moved money on payments in `currency` naming the campaign. */
+  const campaignEntries = (campaignId: string, currency: string) =>
+    s.ledgerEntries.filter((e) => {
+      const payment = rows.get(e.paymentId);
+      return MOVED.has(e.to) && payment?.campaignId === campaignId && e.currency === currency;
+    });
   return {
     async insert(payment) {
       rows.set(payment.id, structuredClone(payment));
@@ -116,6 +123,23 @@ export function memoryPayments(
         })
         .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
         .map(({ to, amount, currency, at }) => ({ to, amount, currency, at })),
+    campaignSpan: async (campaignId, currency) =>
+      spanOf(campaignEntries(campaignId, currency).map((e) => e.at)),
+    async campaignMovements(campaignId, currency, bounds) {
+      const sums = new Map<
+        string,
+        { step: number; to: LedgerEntry['to']; amount: number; count: number }
+      >();
+      for (const e of campaignEntries(campaignId, currency)) {
+        const step = stepOf(e.at, bounds);
+        if (step < 0) continue;
+        const sum = sums.get(`${step} ${e.to}`) ?? { step, to: e.to, amount: 0, count: 0 };
+        sum.amount += e.amount;
+        sum.count += 1;
+        sums.set(`${step} ${e.to}`, sum);
+      }
+      return [...sums.values()];
+    },
   };
 }
 

@@ -9,6 +9,7 @@ export * from './campaigns/model.js';
 export * from './campaigns/ports.js';
 export * from './campaigns/service.js';
 export * from './campaigns/participants.js';
+export * from './campaigns/result.js';
 export * from './campaigns/compose.js';
 export * from './campaigns/card.js';
 export * from './money/model.js';

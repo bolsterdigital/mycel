@@ -60,6 +60,8 @@ export const admin = {
   'admin.activity.joined': 'New on a list',
   'admin.activity.participations': 'Took part in a campaign',
   'admin.activity.before': '{n} in the 30 days before',
+  'admin.activity.total': '{n} in total',
+  'admin.activity.totalOf': '{n} of {target} in total',
   'admin.activity.left': '{n} left',
   'admin.activity.members.one': '{n} member',
   'admin.activity.members.other': '{n} members',

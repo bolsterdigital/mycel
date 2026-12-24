@@ -24,6 +24,7 @@
 import type { LedgerEntry, Payment, PaymentGivingKind, PaymentStatus } from './model.js';
 import type { RefundAttempt, RefundRefusal } from './refund-model.js';
 import type { MoneyMovement } from './reporting/summary.js';
+import type { CourseSpan } from '../campaigns/ports.js';
 import type {
   ChargeAttempt,
   EndReason,
@@ -203,6 +204,17 @@ export interface PaymentRepository {
    * move no money and are not among them.
    */
   movements(from: Date, until: Date): Promise<MoneyMovement[]>;
+  /** The first and last such entry of the payments in `currency` that name the campaign, or null. */
+  campaignSpan(campaignId: string, currency: string): Promise<CourseSpan | null>;
+  /**
+   * The same entries added up per step and status: step `i` runs from `bounds[i]` up to, not
+   * including, `bounds[i + 1]`. A step without entries is absent.
+   */
+  campaignMovements(
+    campaignId: string,
+    currency: string,
+    bounds: readonly Date[]
+  ): Promise<{ step: number; to: PaymentStatus; amount: number; count: number }[]>;
 }
 
 export interface SubscriptionFilter {

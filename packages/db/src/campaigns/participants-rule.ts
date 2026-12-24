@@ -110,7 +110,31 @@ export async function observeParticipants(
     timeZone: 'UTC',
     until: '2026-11-19T00:00:00Z',
   });
+  // `campaign.result.get` over the same rows, by day and by week, also in a zone fourteen
+  // hours ahead, whose days begin inside the day before of UTC.
+  const result = async (from: string, until: string, timeZone = 'UTC') => {
+    const { participants, course } = await invoker.run(useCases.getCampaignResult, admin, {
+      campaignId: campaign.id,
+      from,
+      until,
+      timeZone,
+    });
+    const steps = course!.steps.filter((s) => s.participants);
+    return `${participants} total, ${course!.undated} undated, ${course!.step}: ${steps
+      .map((s) => `${s.from} ${s.participants}`)
+      .join(', ')}`;
+  };
+  const whole = (await invoker.run(useCases.getCampaignResult, admin, { campaignId: campaign.id }))
+    .course!;
   return {
+    result: {
+      days: await result('2026-11-17', '2026-11-19'),
+      farEast: await result('2026-11-17', '2026-11-19', 'Pacific/Kiritimati'),
+      weeks: await result('2026-08-01', '2026-11-30'),
+      before: await result('2026-11-01', '2026-11-17'),
+      wholeFrom: whole.from,
+      wholeCount: whole.participants,
+    },
     activity: activity.campaigns.map((c) => `${c.title?.['nl']}: ${c.participations}`),
     beforeErasure,
     // The two of one moment lead; which of them is first is `tieByIdDescending`.
@@ -149,6 +173,14 @@ export async function observeParticipants(
 }
 
 export const expectedParticipants = {
+  result: {
+    days: '4 total, 1 undated, day: 2026-11-18 3',
+    farEast: '4 total, 1 undated, day: 2026-11-18 3',
+    weeks: '4 total, 1 undated, week: 2026-11-16 3',
+    before: '4 total, 1 undated, day: ',
+    wholeFrom: '2026-11-18',
+    wholeCount: 3,
+  },
   activity: ['teken-hier: 3', 'teken-daar: 1'],
   beforeErasure: 5,
   tied: 'cato@example.org dirk@example.org',

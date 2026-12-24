@@ -21,6 +21,7 @@
 import { z } from 'zod';
 import '../campaigns/ports.js';
 import { CampaignKind } from '../campaigns/model.js';
+import { tallyOf } from '../campaigns/tally.js';
 import '../content/ports.js';
 import { can } from '../principal.js';
 import { defineUseCase } from '../registry.js';
@@ -112,6 +113,9 @@ export const SupporterActivity = z.object({
       title: z.record(z.string(), z.string()).nullable(),
       participations: Count,
       participationsBefore: Count,
+      /** The campaign's whole public count and its goal (`campaigns/tally.ts`); null as `title`. */
+      total: Count.nullable(),
+      target: Count.nullable(),
     })
   ),
 });
@@ -186,12 +190,15 @@ export const getSupporterActivity = defineUseCase({
       const campaign = await ctx.campaigns.get(id);
       if (!campaign) continue;
       const landing = readsContent ? await ctx.content.get(campaign.landingItemId) : null;
+      const total = readsContent ? (await tallyOf(ctx, campaign)).participants : null;
       campaignRows.push({
         id,
         kind: campaign.kind,
         title: landing?.title ?? null,
         participations: row.now,
         participationsBefore: row.before,
+        total,
+        target: readsContent ? (campaign.goal?.target ?? null) : null,
       });
     }
     campaignRows.sort((a, b) => b.participations - a.participations || a.id.localeCompare(b.id));
