@@ -8,6 +8,7 @@ import { asOwner, withInvoker } from '../invoker';
 import { expectNoAxeViolations } from '../axe';
 import { NARROW, layoutGate, setTextSize } from '../layout';
 import { isA11y } from '../project';
+import { shareCardOf } from './share-cards';
 
 const origin = 'https://social.example.org';
 const profile = `${origin}/@otterdam`;
@@ -93,6 +94,8 @@ export async function exerciseConversationCounts(page: Page) {
       }
     }
     expect(foreign).toEqual([]);
+    // The head names the page's share card once the worker drew it, which changes the ETag.
+    await shareCardOf(page.request, path('nl'));
     const current = await page.request.get(path('nl'));
     const tag = current.headers()['etag']!;
     expect(tag).toBeTruthy();

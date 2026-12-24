@@ -10,6 +10,7 @@ import { NARROW, layoutGate, setTextSize } from '../layout';
 import { login } from '../login';
 import { isA11y } from '../project';
 import { expectNoAxeViolations } from '../axe';
+import { shareCardOf } from '../published/share-cards';
 
 async function seedVacancies(invoker: Invoker, principal: Principal) {
   const general = await invoker.run(useCases.getSiteGeneral, principal, {});
@@ -165,6 +166,8 @@ async function checkVisitorFilters(page: Page, path: string, englishPath: string
   await expect(page).toHaveURL((url) => url.pathname === path && url.search === '');
   await expect(open.getByText('3 vacatures', { exact: true })).toBeVisible();
 
+  // The head names the page's share card once the worker drew it, which changes the ETag.
+  await shareCardOf(page.request, path);
   const fixedTerm = await page.request.get(path + '?contract=fixed-term');
   const etag = fixedTerm.headers()['etag'];
   expect(etag).toBeTruthy();
