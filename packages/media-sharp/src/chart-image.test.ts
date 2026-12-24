@@ -457,7 +457,8 @@ describe('in a mail', () => {
     const unscaled = viewBox(await chartImageSvg(d));
     expect(width).toBe(unscaled.width);
     expect(height).toBeGreaterThan(6000);
-  });
+    // The largest image the suite renders, over 6000 pixels high.
+  }, 15_000);
 });
 
 describe('letters', () => {

@@ -27,14 +27,19 @@ const reader = principal({ capabilities: ['content:read'] });
 
 type Call = (name: string, input: unknown) => Promise<{ ok: boolean; body: any }>;
 
-/** One HTTP app per principal over a registry shared by the test. */
+/** One HTTP app per test: building it is most of a test's time, so a bearer names the principal. */
 function front(invoker: Invoker) {
+  const principals: Principal[] = [];
+  const app = createApp({
+    invoker,
+    authenticate: async (header) => principals[Number(header?.replace('Bearer ', ''))] ?? null,
+  });
   return (p: Principal): Call => {
-    const app = createApp({ invoker, authenticate: async () => p });
+    const bearer = `Bearer ${principals.push(p) - 1}`;
     return async (name, input) => {
       const res = await app.request(`/v1/${name}`, {
         method: 'POST',
-        headers: { authorization: 'Bearer x', 'content-type': 'application/json' },
+        headers: { authorization: bearer, 'content-type': 'application/json' },
         body: JSON.stringify(input),
       });
       return { ok: res.ok, body: await res.json() };

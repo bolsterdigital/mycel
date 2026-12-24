@@ -266,7 +266,8 @@ describe('form use cases', () => {
       expect(await challenge()).not.toEqual(c);
       expect((await submit(email(1), { proof: await solveProof(c) })).status).toBe('accepted');
       expect(rejections()).toEqual([]);
-    });
+      // It solves a challenge of the real size, by luck in one hash or in a hundred thousand.
+    }, 15_000);
 
     it('refuses a wrong number, a forged signature, an expired, foreign or reused solution as spam', async () => {
       const OTHER_FORM = '01900000-0000-7000-8000-00000000f001';

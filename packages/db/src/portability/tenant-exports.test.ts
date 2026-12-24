@@ -278,7 +278,8 @@ describe.skipIf(skip)('self-service export', () => {
       await target.destroy();
       await dropDatabase(operatorDb, name);
     }
-  });
+    // Creates and migrates a database: seconds of disk on a busy runner (testing.md rule 12).
+  }, 30_000);
 
   it('builds one export at a time: a second request returns the queued one, after ready a new one', async () => {
     const [first, second] = await Promise.all([request(tenant.b), request(tenant.b)]);

@@ -327,7 +327,7 @@ describe.skipIf(skip)('tenant export and import', () => {
       await migrateSchema(target.url);
       target.db = createDb(target.url);
     }
-  });
+  }, 30_000);
 
   afterAll(async () => {
     await closeTenantWork(operatorDb, [tenant.a.id, tenant.b.id]);
@@ -852,7 +852,8 @@ describe.skipIf(skip)('tenant export and import', () => {
           await db.destroy();
           await dropDatabase(operatorDb, name);
         }
-      }
+      },
+      30_000 // a database of its own (testing.md rule 12).
     );
   });
 

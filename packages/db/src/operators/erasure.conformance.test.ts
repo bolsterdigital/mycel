@@ -394,5 +394,6 @@ describe.skipIf(skip)('operator erasure and admin restore (ADR 035)', () => {
       }
       await sql`drop database if exists ${sql.id(name)} with (force)`.execute(operatorDb);
     }
-  });
+    // Creates and migrates a database: seconds of disk on a busy runner (testing.md rule 12).
+  }, 30_000);
 });
