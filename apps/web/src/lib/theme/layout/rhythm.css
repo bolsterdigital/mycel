@@ -1,0 +1,105 @@
+/* The two distances of a page in the frame layout (docs/architecture/content-layout.md § Page
+   layouts). `--row-space` stands between groups of parts, the clearly smaller `--row-inner` inside
+   one. What makes a group is read from the order of the blocks, so an editor never sets it:
+
+   1. a heading belongs to what follows it;
+   2. a text belongs to the list, form or text it leads into, unless a heading comes next;
+   3. a text that closes a subject (a heading or the end of the page follows) belongs to the list or
+      form above it, as "All articles" does under its cards.
+
+   A row, a call to action, a pull quote, an image or a video of its own and whatever fills the
+   screen stand alone. An image beside text is part of that text. Every distance is the margin after
+   a part, because a float starts where the margin before it ends.
+   The previews wrap each block (`.preview-selectable`, `display: contents`), so each rule is there
+   twice. Rejected: a class from the renderer, which every block component would have to pass on, and
+   one distance for all, which parts a link from its own cards. */
+.page[data-layout='frame'] > .block:not(.layout-float-left, .layout-float-right),
+.page[data-layout='frame']
+  > .preview-selectable
+  > .block:not(.layout-float-left, .layout-float-right),
+.page[data-layout='frame'] > .page-split:not(:has(+ .page-cover-caption)),
+.page[data-layout='frame'] > .page-cover-caption,
+.section-page[data-layout='frame'] > section {
+  margin-block: 0 var(--row-space);
+}
+.page[data-layout='frame'] > .page-cover-caption {
+  margin-block-start: 4px;
+}
+.page[data-layout='frame'] > .page-hero:has(+ .page-opening) {
+  margin-block-end: 0;
+}
+:is(.page[data-layout='frame'], .page[data-layout='frame'] > .preview-selectable)
+  > :is(.rich-text, .faq, .timeline, .social-conversation)
+  > :first-child {
+  margin-block-start: 0;
+}
+:is(.page[data-layout='frame'], .page[data-layout='frame'] > .preview-selectable)
+  > :is(.rich-text, .faq, .timeline, .social-conversation)
+  > h2 {
+  margin-block-end: var(--row-inner);
+}
+:is(.page[data-layout='frame'], .page[data-layout='frame'] > .preview-selectable)
+  > .rich-text
+  > h2:not(:first-child) {
+  margin-block-start: var(--row-space);
+}
+.section-page[data-layout='frame'] > section > h2 {
+  margin-block: 0 var(--row-inner);
+}
+
+/* 1 */
+.page[data-layout='frame'] > .block.heading,
+.page[data-layout='frame'] > .preview-selectable > .block.heading,
+/* 2 */
+.page[data-layout='frame']
+  > .block:is(.rich-text, .quote-blockquote, .callout):has(
+    + .block:not(
+        .heading,
+        .row,
+        .cta,
+        .quote-pullquote,
+        .image:not(.layout-float-left, .layout-float-right),
+        .gallery,
+        .video,
+        .width-full
+      )
+  ),
+.page[data-layout='frame']
+  > .preview-selectable:has(
+    + .preview-selectable
+      > .block:not(
+        .heading,
+        .row,
+        .cta,
+        .quote-pullquote,
+        .image:not(.layout-float-left, .layout-float-right),
+        .gallery,
+        .video,
+        .width-full
+      )
+  )
+  > .block:is(.rich-text, .quote-blockquote, .callout),
+/* 3 */
+.page[data-layout='frame']
+  > .block:not(.row, .cta, .quote-pullquote, .image, .gallery, .video, .width-full):is(
+    :has(+ .rich-text + .heading),
+    :has(+ .rich-text:last-child)
+  ),
+.page[data-layout='frame']
+  > .preview-selectable:is(
+    :has(+ .preview-selectable > .rich-text):has(+ * + .preview-selectable > .heading),
+    :has(+ .preview-selectable:last-child > .rich-text)
+  )
+  > .block:not(.row, .cta, .quote-pullquote, .image, .gallery, .video, .width-full) {
+  margin-block-end: var(--row-inner);
+}
+/* A text that opens with a heading of its own starts a new group. */
+.page[data-layout='frame']
+  > .block:not(.heading, .layout-float-left, .layout-float-right):has(
+    + .rich-text > h2:first-child
+  ),
+.page[data-layout='frame']
+  > .preview-selectable:has(+ .preview-selectable > .rich-text > h2:first-child)
+  > .block:not(.heading, .layout-float-left, .layout-float-right) {
+  margin-block-end: var(--row-space);
+}

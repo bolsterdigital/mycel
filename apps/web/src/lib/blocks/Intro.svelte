@@ -10,18 +10,21 @@
      takes the image's place: title, lead, the player with its transcript, then the meta line with
      the duration; the video's poster is the header's image. A front page in the frame layout
      (amended 2026-12-24) keeps its h1 for screen readers and search and does not show it: the logo
-     above it says the same. -->
+     above it says the same. Every other page in that layout opens with its lead beside the title
+     (`Opening`, amended 2026-12-25). -->
 <script lang="ts">
   import { withBase } from './rich-text.js';
   import Actions from './Actions.svelte';
   import Credit from './Credit.svelte';
   import MediaStage from './MediaStage.svelte';
+  import Opening from './Opening.svelte';
   import Picture from './Picture.svelte';
   import { sizesOf } from './sizes.js';
   import type { RenderIntro, RenderModel } from './model.js';
 
   let { intro, model }: { intro: RenderIntro; model: RenderModel } = $props();
   const { wide } = $derived(sizesOf(model.layout).image);
+  const introduced = $derived(!!(intro.lead || intro.event || intro.vacancy));
 </script>
 
 {#snippet caption()}
@@ -71,6 +74,11 @@
       {/if}
     </dl>
   {/if}
+{/snippet}
+
+{#snippet introduction()}
+  {@render lead()}
+  {@render event()}
 {/snippet}
 
 {#snippet sectionName(name: string, href: string | undefined)}
@@ -197,9 +205,12 @@
   {/if}
   {@render meta()}
 {:else}
-  <h1 class:title-hidden={intro.titleHidden}>{model.title}</h1>
-  {@render lead()}
-  {@render event()}
+  {#if model.layout === 'frame' && !intro.titleHidden}
+    <Opening title={model.title} children={introduced ? introduction : undefined} />
+  {:else}
+    <h1 class:title-hidden={intro.titleHidden}>{model.title}</h1>
+    {@render introduction()}
+  {/if}
   {#if intro.hero}
     <figure class="block image width-wide page-hero" class:article-compact={!!intro.article}>
       <Picture

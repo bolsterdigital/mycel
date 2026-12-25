@@ -1,7 +1,8 @@
-/* The measures of a page in the frame layout, in one place: what stands on such a page
-   reads them, so rows, and later the title and the call to action, keep one rhythm. Two lines
-   start everything: the frame, and the start of its right half. Sizes follow the page (`cqi`), as
-   the gutter does. rails.ts has the gap as a number for `sizes`; rails.test.ts holds them together.
+/* A page in the frame layout: its measures in one place, and what they do to the title, the lead,
+   headings, text and quotes (docs/architecture/content-layout.md § Page layouts). blocks/row.css and
+   blocks/cta-wide.css read the same measures, rhythm.css has the distances. Two lines start
+   everything: the frame, and the start of its right half. Sizes follow the page (`cqi`), as the
+   gutter does. rails.ts has the gap as a number for `sizes`; rails.test.ts holds them together.
    A heading measures itself against the frame rather than against the reading text, so it stays
    large beside a short text; a theme in capitals sets it smaller (`--heading-scale`, tokens.ts).
    Rejected: the reading layout's steps with a class per size, which a theme's scale then moves
@@ -9,9 +10,155 @@
 .page[data-layout='frame'] {
   --half-gap: clamp(2rem, 4.5cqi, 4rem);
   --half: calc((min(var(--frame-width), 100cqi - 2 * var(--gutter)) - var(--half-gap)) / 2);
+  /* The page's title. On a phone with large text a share of the page, or a word of nine letters
+     would be wider than the screen. */
+  --opening-title: calc(
+    var(--heading-scale, 1) * clamp(min(2.25rem, 17cqi), 1.25rem + 4.2cqi, 4.75rem)
+  );
   --row-title: calc(var(--heading-scale, 1) * clamp(1.75rem, 1.2rem + 2.2cqi, 3rem));
   --row-text: clamp(1.125rem, calc(var(--step-0) * 1.1), 1.25rem);
+  --text-width: 35rem;
   /* Between two rows, and the clearly smaller distance from a title to its text. */
   --row-space: clamp(3.5rem, 7.5cqi, 7rem);
   --row-inner: clamp(1.375rem, 2.6cqi, 2.25rem);
+  /* Above the title, and from the opening to the image or the line under it. */
+  --opening-space: clamp(1.75rem, 4cqi, 3.5rem);
+  --band-inset: clamp(3rem, 6cqi, 5.5rem);
+}
+/* The footer is the next group. The zone above it is a strip with one distance on both sides. */
+.page[data-layout='frame']:not(.prefooter) {
+  padding-block-end: var(--row-space);
+}
+
+/* The opening (Opening.svelte): the title on the frame, what introduces the page on the second
+   line. A title with nothing beside it has the whole frame. The room above it is padding, so the
+   distance from the site header to a page's first part stays one number. */
+.page[data-layout='frame'] > .page-opening {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--row-inner) var(--half-gap);
+  width: min(var(--frame-width), 100% - 2 * var(--gutter));
+  padding-block-start: var(--opening-space);
+  margin-block-end: var(--opening-space);
+}
+.page-opening > h1 {
+  font-size: var(--opening-title);
+  line-height: 1;
+  hyphens: manual;
+  text-box: trim-both cap alphabetic;
+}
+.page-opening-text > * {
+  margin-block: 0;
+}
+.page-opening-text > * + * {
+  margin-block-start: var(--row-inner);
+}
+.page-opening-text > .page-event {
+  display: grid;
+  gap: var(--space-2);
+}
+.page[data-layout='frame'] > .lead,
+.page-opening-text > .lead {
+  max-width: var(--text-width);
+  font-family: var(--font-heading);
+  font-size: clamp(1.1875rem, 0.95rem + 0.85cqi, 1.5rem);
+  line-height: 1.36;
+  text-wrap: pretty;
+  hyphens: manual;
+  text-box: trim-both cap alphabetic;
+}
+.page[data-layout='frame'] > :is(.lead, .page-event, .page-meta, .page-rule) {
+  margin-block-end: var(--opening-space);
+}
+@container (min-width: 60rem) {
+  .page[data-layout='frame'] > .page-opening:has(> .page-opening-text) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  /* Half the frame holds some fourteen letters of this size: a longer word breaks with a hyphen,
+     never without one. */
+  @supports (hyphenate-limit-chars: 14 5 5) {
+    .page-opening:has(> .page-opening-text) > h1 {
+      hyphens: auto;
+      hyphenate-limit-chars: 14 5 5;
+    }
+  }
+}
+
+/* What titles a part of the page: a heading block, a heading in its running text, the title a
+   list of questions or a timeline carries, and a section page's own. */
+:is(.page[data-layout='frame'], .page[data-layout='frame'] > .preview-selectable) > .heading,
+:is(.page[data-layout='frame'], .page[data-layout='frame'] > .preview-selectable)
+  > :is(.rich-text, .faq, .timeline, .social-conversation)
+  > h2,
+.section-page[data-layout='frame'] > section > h2 {
+  max-width: var(--title-width);
+  font-size: var(--row-title);
+  line-height: 1.04;
+  hyphens: manual;
+  text-box: trim-both cap alphabetic;
+}
+:is(.page[data-layout='frame'], .page[data-layout='frame'] > .preview-selectable) > .heading {
+  width: min(var(--title-width), 100% - 2 * var(--gutter));
+}
+
+/* Text runs a little larger than in an article, on a shorter line: it is read in passing. */
+:is(.page[data-layout='frame'], .page[data-layout='frame'] > .preview-selectable) > .rich-text {
+  max-width: var(--text-width);
+  font-size: var(--row-text);
+  hyphens: manual;
+}
+:is(.page[data-layout='frame'], .page[data-layout='frame'] > .preview-selectable)
+  > .rich-text
+  > :first-child {
+  text-box: trim-start cap alphabetic;
+}
+
+/* A pull quote is as large as a title and starts on the frame like one. Rejected: the middle of its
+   band, a third line on a page that has two. */
+.page[data-layout='frame'] .quote-pullquote > * {
+  max-width: var(--title-width);
+  text-align: start;
+}
+.page[data-layout='frame'] .quote-pullquote blockquote {
+  text-align: start;
+}
+.page[data-layout='frame'] .quote-pullquote blockquote p {
+  margin-block-end: var(--space-2);
+  font-size: var(--row-title);
+  line-height: 1.12;
+  text-wrap: balance;
+  hyphens: manual;
+}
+.page[data-layout='frame'] .quote-pullquote figcaption {
+  padding: 0;
+}
+
+/* A long word breaks with a hyphen in a narrow column, and only there (as in blocks/row.css). With
+   large text on a phone shorter words are wider than the screen too. */
+@container (max-width: 30rem) {
+  .page-opening > h1,
+  .page[data-layout='frame'] .lead,
+  .page[data-layout='frame'] .quote-pullquote blockquote p,
+  :is(.page[data-layout='frame'], .page[data-layout='frame'] > .preview-selectable)
+    > :is(.heading, .rich-text),
+  :is(.page[data-layout='frame'], .page[data-layout='frame'] > .preview-selectable)
+    > :is(.rich-text, .faq, .timeline, .social-conversation)
+    > h2,
+  .section-page[data-layout='frame'] > section > h2 {
+    hyphens: auto;
+    hyphenate-limit-chars: 12 5 5;
+  }
+}
+@container (max-width: 15rem) {
+  .page-opening > h1,
+  .page[data-layout='frame'] .lead,
+  .page[data-layout='frame'] .quote-pullquote blockquote p,
+  :is(.page[data-layout='frame'], .page[data-layout='frame'] > .preview-selectable)
+    > :is(.heading, .rich-text),
+  :is(.page[data-layout='frame'], .page[data-layout='frame'] > .preview-selectable)
+    > :is(.rich-text, .faq, .timeline, .social-conversation)
+    > h2,
+  .section-page[data-layout='frame'] > section > h2 {
+    hyphenate-limit-chars: 8 3 3;
+  }
 }

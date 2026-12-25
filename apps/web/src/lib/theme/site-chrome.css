@@ -99,7 +99,7 @@
   .overview-card-title[data-transition='doc-title'] {
     background-color: inherit;
   }
-  .page > h1[data-transition='doc-title'] {
+  :is(.page, .page-opening) > h1[data-transition='doc-title'] {
     background-color: var(--color-body-bg);
   }
   :root[data-cover-scroll] {

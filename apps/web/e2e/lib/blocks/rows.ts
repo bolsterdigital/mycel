@@ -2,7 +2,8 @@
 // and a heading with a word longer than a phone is wide, straight after each other. What is held is
 // what makes such a page calm (docs/architecture/content-layout.md § Rows): two starting lines,
 // tops at one height measured at the capitals, one distance between rows, and enough of each photo
-// left in its box. The theme is swapped on its way to the browser, as in quality-corpus.spec.ts.
+// left in its box. After the rows come the other parts of such a page, held to the same lines and
+// distances by wide-page.ts. The theme is swapped on its way to the browser, as in quality-corpus.spec.ts.
 // Rejected: a site per theme, which needs its own images, and screenshots to compare, which break
 // on every font update and do not say what moved.
 import {
@@ -20,8 +21,9 @@ import { expectNoAxeViolations } from '../axe';
 import { tenantId, withInvoker } from '../invoker';
 import { NARROW, layoutGate, setTextSize } from '../layout';
 import { sizesProblems } from './frame-page';
+import { PARTS, WIDE_LEAD, expectWidePage } from './wide-page';
 
-const SLUG = 'grid-rows-v1';
+const SLUG = 'grid-rows-v2';
 const EXAMPLES = ['landscape', 'portrait-short', 'landscape-long', 'without-image'];
 const LONG_WORD = 'Vrijwilligersvergoeding en verzekeringsvoorwaarden';
 
@@ -55,8 +57,9 @@ async function seedRows(request: APIRequestContext) {
         defaultLocale: 'nl',
         locales: ['nl', 'en'],
         title: { nl: 'Rijen onder elkaar', en: 'Rows after each other' },
+        lead: WIDE_LEAD,
         presentation: { layout: 'frame' },
-        blocks,
+        blocks: [...blocks, ...PARTS],
       } as never,
     });
     await invoker.run(useCases.publishItem, principal, {
@@ -180,6 +183,7 @@ export async function exerciseRows(page: Page) {
       const rows = await measure(page);
       expect(rows.map((row) => row.name)).toEqual([...EXAMPLES, 'long-word']);
       expectRows(rows, width, label);
+      await expectWidePage(page, width, label);
       expect(await sizesProblems(page), label).toEqual([]);
       await layoutGate(page, label, 'main');
     }

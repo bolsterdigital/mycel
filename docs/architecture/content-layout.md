@@ -26,13 +26,22 @@ The operator shell's `.page.admin` does not become a public query container or f
 
 ## Page layouts
 
-A page stands in one of two layouts (ADR 025, amended 2026-12-24); `data-layout="frame"` on `.page` is the signal and `apps/web/src/lib/theme/layout/frame.css` the whole difference.
+A page stands in one of two layouts (ADR 025, amended 2026-12-24 and 2026-12-25); `data-layout="frame"` on `.page` is the signal.
 
 - **Reading** (the default, and every article): each part is centred on its own rail.
-- **Frame**, for a front page or an archive: every part starts on the frame's line, under the logo. Title, lead, prose and ordinary blocks keep the content rail at most, `wide` is the frame, `full` stays the page container with its text on the line. An image beside the text stays within the content rail. A pull quote and a call to action the editor centred stay in the middle of their band. A section's archive and the site search are always in this layout; a campaign's landing page never is.
-- The front page (slug `index`) in the frame layout keeps its `h1` in the HTML and does not show it under a standard header; a cover or a split header shows it.
+- **Frame**, for a front page, an archive or a page of separate subjects: every part starts on one of two lines, the frame (A, under the logo) or the start of its right half (B). A section's archive and the site search are always in this layout; a campaign's landing page never is. Blocks keep the content rail at most, `wide` is the frame, `full` stays the page container with its text on the line. An image beside the text stays within the content rail.
 
-`base.css` reads three properties for this, `--rail-start`, `--inner-start` and `--head-align`, each with the reading layout as its fallback. An image's `sizes` and the lightbox take the page's layout as an argument (`sizesOf`, `largerImage`), because `wide` has another width there.
+What the frame layout decides, so an editor does not have to:
+
+- **The opening** (`Opening.svelte`): the title on A at `--opening-title`, the lead on B, level at their capitals. An event's when and where, or a section's links, follow the lead. A title with nothing to stand beside it has the whole frame. A lead without a visible title (a front page, a cover) starts on A.
+- **Titles are sized to the frame**: a heading block, a heading in its text and the title of a list of questions, a timeline or a section's list share `--row-title` with the rows. Text is `--row-text` on at most 35rem.
+- **Two distances.** `--row-space` between groups of parts and before the footer, `--row-inner` inside a group. A heading belongs to what follows it. A text belongs to the list or form it leads into; when a heading or the end of the page follows, it closes the list above it. A row, a call to action, a pull quote, an image or video of its own and a block that fills the screen stand alone.
+- **A call to action is a band over the screen**, title on A, text and buttons on B, in the colours of its variant. Its width and alignment have no effect here. As the last part it meets the footer.
+- **A pull quote** has the size of a title and starts on A.
+- Under 60rem of page width everything starts on A, under each other.
+- The front page (slug `index`) keeps its `h1` in the HTML and does not show it under a standard header; a cover or a split header shows it.
+
+The files, all under `apps/web/src/lib/theme/`: `layout/frame.css` for the first line, `layout/wide-page.css` for the measures, the opening, headings, text and quotes, `layout/rhythm.css` for the distances and `blocks/cta-wide.css` for the band. `base.css` reads three properties, `--rail-start`, `--inner-start` and `--head-align`, each with the reading layout as its fallback. An image's `sizes` and the lightbox take the page's layout as an argument (`sizesOf`, `largerImage`), because `wide` has another width there. `apps/web/e2e/lib/blocks/wide-page.ts` holds the lines, the levels and the distances on three themes at 390, 768, 1024 and 1440px.
 
 ## Rows
 
@@ -76,7 +85,7 @@ The saved and the live item preview render the same header and footer as the sit
 
 The existing density-scaled spacing tokens remain the source of rhythm: block separation is `space-3`, paragraph spacing is `space-2`, and heading spacing is `space-4`/`space-2`. A heading takes that spacing from the flow it stands in (the page, prose, a section that opens with a title; one selector in `apps/web/src/lib/theme/type/headings.css`), never as an element: in a card or panel it has no margin unless the component sets one. Inner content is centred without resetting these block margins. Full backgrounds and narrow text are separate concerns. No per-composition spacing patches are used.
 
-The two transitions to the chrome are one distance each: a public page's block padding is `space-4`, and its first and last element (inside a preview's `display: contents` wrapper too) give up their outer margin. A page that opens with its title or with a cover, or ends on a paragraph, a wide card row or a FAQ, sits the same distance from the header and the footer. The cover header removes the top padding and meets the header directly. The operator's `.page.admin` keeps its own padding.
+The two transitions to the chrome are one distance each: a public page's block padding is `space-4`, and its first and last element (inside a preview's `display: contents` wrapper too) give up their outer margin. In the frame layout the distance to the footer is `--row-space`, and none after a closing call to action. A page that opens with its title or with a cover, or ends on a paragraph, a wide card row or a FAQ, sits the same distance from the header and the footer. The cover header removes the top padding and meets the header directly. The operator's `.page.admin` keeps its own padding.
 
 ## Evidence and scope
 

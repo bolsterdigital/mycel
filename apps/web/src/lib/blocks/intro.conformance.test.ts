@@ -155,7 +155,8 @@ async function page(
     action?: Parameters<typeof resolveIntro>[1]['action'];
     view?: Parameters<typeof resolveIntro>[1]['view'];
     hero?: boolean;
-    /** A front page in the frame layout. */
+    /** A page in the frame layout; `front` is the site's front page, which hides its title. */
+    frame?: boolean;
     front?: boolean;
     meta?: boolean;
     event?: boolean;
@@ -179,7 +180,7 @@ async function page(
     {
       base: '',
       fallbackLocale: 'nl',
-      ...(head.front ? { layout: 'frame' as const } : {}),
+      ...(head.frame || head.front ? { layout: 'frame' as const } : {}),
       ...(head.recording ? { videoRoute: `/_video/${locale}/article/drie-jaar` } : {}),
     }
   );
@@ -334,6 +335,24 @@ describe('a front page in the frame layout (ADR 025, amended 2026-12-24)', () =>
     const html = await page('nl', 'default', undefined, { front: true, header: 'cover' });
     expect(html).toContain('page-cover');
     expect(html).not.toContain('title-hidden');
+  });
+});
+
+describe('the opening of a page in the frame layout (ADR 025, amended 2026-12-25)', () => {
+  it('holds the title and what introduces the page, in the order of every page', async () => {
+    const html = await page('nl', 'default', undefined, { frame: true, event: true });
+    const at = (part: string) => html.indexOf(part);
+    expect(html).toMatch(/<header class="page-opening">.*<\/header>/s);
+    expect(at('page-opening')).toBeLessThan(at('<h1'));
+    expect(at('<h1')).toBeLessThan(at('class="lead"'));
+    expect(at('class="lead"')).toBeLessThan(at('page-event'));
+    expect(at('page-event')).toBeLessThan(at('</header>'));
+    expect(at('</header>')).toBeLessThan(at('page-hero'));
+  });
+
+  it('is not there in the reading layout, nor under a hidden title or a cover', async () => {
+    for (const head of [{}, { front: true }, { frame: true, header: 'cover' as const }])
+      expect(await page('nl', 'default', undefined, head)).not.toContain('page-opening');
   });
 });
 
