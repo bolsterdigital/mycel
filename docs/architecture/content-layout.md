@@ -38,7 +38,7 @@ What the frame layout decides, so an editor does not have to:
 - **Two distances.** `--row-space` between groups of parts and before the footer, `--row-inner` inside a group. A heading belongs to what follows it. A text belongs to the list or form it leads into; when a heading or the end of the page follows, it closes the list above it. A row, a call to action, a pull quote, an image or video of its own and a block that fills the screen stand alone.
 - **A call to action is a band over the screen**, title on A, text and buttons on B, in the colours of its variant. Its width and alignment have no effect here, so the admin does not offer them on such a page (`readingOnly` in `block-presentation.ts`); what is stored stays for the reading layout. As the last part it meets the footer.
 - **A pull quote** has the size of a title and starts on A.
-- **A question** in a list of questions is at most three quarters of the size of the title above it, so on a phone the two do not look alike.
+- **A question** in a list of questions is at most three quarters of the size of the title above it, so on a phone the two do not look alike. The bars of an accordion have a size of their own.
 - Under 60rem of page width everything starts on A, under each other.
 - The front page (slug `index`) keeps its `h1` in the HTML and does not show it under a standard header; a cover or a split header shows it.
 
