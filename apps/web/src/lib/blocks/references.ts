@@ -46,6 +46,12 @@ export function referencesOf(b: Block): { type: 'media' | 'form' | 'item'; refId
       return docs(b.props.content);
     case 'callout':
       return docs(b.props.body);
+    case 'row':
+      return [
+        ...(b.props.image ? [{ type: 'media' as const, refId: b.props.image.mediaId }] : []),
+        ...docs(b.props.body),
+        ...targets(b.props.actions),
+      ];
     case 'faq':
       return b.props.entries.flatMap((e) => docs(e.answer));
     default:

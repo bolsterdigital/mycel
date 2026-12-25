@@ -29,9 +29,10 @@ export const SHARDS = [
  * The runs `playwright test --list` counts in each project, skipped ones included. A ceiling: a
  * change that needs more raises it here, in sight of its review, after the four rules of
  * docs/architecture/testing.md § End-to-end flows. Bytes per spec and specs per suite are bounded
- * too, and the suite doubled in seven weeks within both.
+ * too, and the suite doubled in seven weeks within both. From 800 to 810 for the row block: four
+ * examples in two languages, and one run for its measures.
  */
-export const MAX_RUNS = 800;
+export const MAX_RUNS = 810;
 
 /** The Playwright arguments for shard `plan`, counted from one; null when there is no such shard. */
 export const specsOf = (plan) =>

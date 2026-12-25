@@ -184,6 +184,7 @@ export const blocks = {
   'admin.block.type.file-download': 'File download',
   'admin.block.type.callout': 'Callout',
   'admin.block.type.faq': 'Questions and answers',
+  'admin.block.type.row': 'Text beside image',
   'admin.block.type.quote': 'Quote',
   'admin.block.type.video': 'Video from library',
   'admin.block.type.social-conversation': 'Social conversation',

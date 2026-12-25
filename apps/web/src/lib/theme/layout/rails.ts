@@ -21,6 +21,8 @@ export const TITLE_REM = 52;
 export const COLUMN_REM = 44;
 /** The page's gutter: 1rem on a phone, 3.125% of the page from 32rem, 2rem from 64rem. */
 export const GUTTER_REM = { min: 1, max: 2 } as const;
+/** Between the two halves of the frame on a page in the frame layout (wide-page.css). */
+export const HALF_GAP_REM = { min: 2, max: 4 } as const;
 
 /** A rail in CSS px at the default root size. */
 export const railPx = (rem: number) => rem * 16;

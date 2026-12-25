@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { localized } from '../../i18n/locale.js';
 import { BUNNY_STREAM_VIDEO_ID, EMBED_IDS } from '../../integrations/model.js';
 import { EXAMPLE_IDS } from './example-ids.js';
-import { imageRefs } from './image-references.js';
+import { imageRefs } from './image-use.js';
 import type { BlockDefinition, BlockField, WIDTHS } from '../block-types.js';
 
 const youtubeId = /^[A-Za-z0-9_-]{11}$/;

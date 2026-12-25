@@ -18,6 +18,7 @@ export const BLOCK_ICONS: Readonly<Record<BlockType, IconName>> = {
   quote: 'quote',
   callout: 'info',
   faq: 'circle-help',
+  row: 'image',
   cta: 'megaphone',
   cards: 'clipboard-list',
   'file-download': 'download',
@@ -112,6 +113,8 @@ export const BLOCK_PRESENTATION: { readonly [T in BlockType]: BlockPresentation 
   stories: { rest: 'text', display: ['width'], source: [], stage: 'C3' },
   paywall: { rest: 'text', display: [], source: [], stage: 'C4' },
   hero: { rest: 'text', display: ['variant', 'width', 'align'], source: [], stage: 'C4' },
+  // Its summary, the title with a thumbnail, until the rest view shows the row itself.
+  row: { rest: 'text', display: [], source: [], stage: 'C2' },
   // MY-324: the title at rest; the source and note fold away like a video's credits.
   chart: { rest: 'text', display: [], source: ['source', 'note'], stage: 'C3' },
 };

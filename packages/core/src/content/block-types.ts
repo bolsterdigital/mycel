@@ -11,6 +11,7 @@
 
 import { Uuid } from '../util/ids.js';
 import { chartDefinition } from './blocks/chart.js';
+import { rowDefinition } from './blocks/row.js';
 import { ctaExamples } from './blocks/cta-examples.js';
 import { CTA_VARIANTS, CTA_WIDTHS, CtaProps } from './blocks/cta-schema.js';
 import { videoEmbedDefinition } from './blocks/video-embed.js';
@@ -18,9 +19,7 @@ import { z } from 'zod';
 import { peopleGridDefinition } from './people/grid-block.js';
 import { REFERENCE_BLOCKS } from './blocks/reference-blocks.js';
 import { localized } from '../i18n/locale.js';
-import { IMAGE_USE, altRule } from './blocks/image-use.js';
-import { imageRefs } from './blocks/image-references.js';
-import { CREDIT_KINDS } from '../media/model.js';
+import { IMAGE_USE, altRule, imageFields, imageRefs, imageUseFields } from './blocks/image-use.js';
 import { RichTextDoc, linkedItemIds } from './rich-text.js';
 import { BlockAction as Action, SafeUrl } from './blocks/action.js';
 export { BlockAction } from './blocks/action.js';
@@ -108,10 +107,6 @@ function imageProps<L extends readonly [string, ...string[]]>(layouts: L) {
 }
 const ImageProps = imageProps(IMAGE_LAYOUTS);
 const HeroImage = imageProps(['content'] as const);
-type ImageUse = {
-  alt: Record<string, string> | null;
-  caption?: Record<string, string> | undefined;
-};
 
 // --- field descriptions shared by several types ---------------------------------------------
 
@@ -125,29 +120,6 @@ const choice = (key: string, options: readonly string[], initial?: string): Bloc
   options,
   ...(initial && { initial }),
 });
-const creditField: BlockField = {
-  key: 'credit',
-  kind: 'group',
-  optional: 'omit',
-  fields: [
-    {
-      key: 'work',
-      kind: 'group',
-      optional: 'null',
-      fields: [textField('title', { localized: false }), textField('maker', { localized: false })],
-    },
-    textField('photographer', { localized: false, optional: 'null' }),
-    { key: 'photographerPersonId', kind: 'reference', to: 'person', optional: 'omit' },
-    { key: 'kind', kind: 'choice', options: CREDIT_KINDS, optional: 'omit' },
-  ],
-};
-const imageUseFields: BlockField[] = [
-  { key: 'mediaId', kind: 'media' },
-  { key: 'decorative', kind: 'boolean' },
-  textField('alt', { localized: true, optional: 'null' }),
-  { key: 'caption', kind: 'caption' },
-  creditField,
-];
 const imageFieldsOf = (layouts: readonly string[]): BlockField[] => [
   ...imageUseFields,
   choice('layout', layouts),
@@ -158,13 +130,6 @@ const imageFieldsOf = (layouts: readonly string[]): BlockField[] => [
 /** A field that is there: required at publish, whether the schema makes it optional or not. */
 function present(path: (string | number)[], value: object | null | undefined): LocalField[] {
   return value ? [{ path, value: value as Record<string, unknown>, required: true }] : [];
-}
-
-function imageFields(prefix: (string | number)[], image: ImageUse): LocalField[] {
-  return [
-    ...present([...prefix, 'alt'], image.alt),
-    ...present([...prefix, 'caption'], image.caption),
-  ];
 }
 
 function actionFields(actions: readonly Action[]): LocalField[] {
@@ -1057,5 +1022,6 @@ export const BLOCK_DEFINITIONS = {
     ],
   }),
   chart: chartDefinition,
+  row: rowDefinition,
   ...REFERENCE_BLOCKS,
 };

@@ -81,11 +81,14 @@ const posterEra = <T>(document: T): T => {
 /**
  * Jaap, P185-79: a custom block never follows another; at least one paragraph of plain text stands
  * before and after it, in demo content too. An image is not custom here: it belongs to the text.
+ * Neither is a row: it is a title with its text, so it counts as that paragraph, and two
+ * rows may follow each other.
  */
-const PLAIN = new Set(['rich-text', 'heading', 'image', 'paywall']);
+const PLAIN = new Set(['rich-text', 'heading', 'image', 'paywall', 'row']);
 const hasParagraph = (block: { type: string; props: unknown } | undefined) =>
-  block?.type === 'rich-text' &&
-  JSON.stringify((block.props as { content: unknown }).content).includes('"paragraph"');
+  block?.type === 'row' ||
+  (block?.type === 'rich-text' &&
+    JSON.stringify((block.props as { content: unknown }).content).includes('"paragraph"'));
 
 describe('demo content rhythm', () => {
   it.each(documents.map((d) => [d.type, d] as const))(

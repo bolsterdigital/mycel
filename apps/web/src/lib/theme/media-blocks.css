@@ -17,6 +17,7 @@
 
 .image figcaption,
 .gallery figcaption,
+.row figcaption,
 .campaign-hero figcaption,
 .page > .page-cover-caption {
   display: flex;
@@ -27,7 +28,8 @@
   line-height: 1.35;
 }
 .image figcaption,
-.gallery figcaption {
+.gallery figcaption,
+.row figcaption {
   margin-block-start: 4px;
   padding-inline: var(--caption-inset);
   text-align: start;

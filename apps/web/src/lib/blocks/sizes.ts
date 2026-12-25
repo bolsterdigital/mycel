@@ -10,7 +10,13 @@
 // Rejected: plain `100vw` below the breakpoints. It overshot a 359 px image on a 3x phone by one
 // variant step (w1280, 77 KB, where w1080 is enough). And `clamp()` in the attribute, which a
 // browser that reads only `calc()` there would skip.
-import { COLUMN_REM, FRAME_REM, GUTTER_REM, WIDE_REM } from '#lib/theme/layout/rails.js';
+import {
+  COLUMN_REM,
+  FRAME_REM,
+  GUTTER_REM,
+  HALF_GAP_REM,
+  WIDE_REM,
+} from '#lib/theme/layout/rails.js';
 import type { RenderModel } from './model.js';
 
 const NARROW = '(min-width: 32rem) 93.75vw, calc(100vw - 2rem)';
@@ -25,7 +31,33 @@ const CARDS_BELOW = `(min-width: 57.6rem) 31vw, (min-width: 37.9rem) 46vw, ${NAR
 
 const PEOPLE_BELOW = `(min-width: 33.6rem) 47vw, ${NARROW}`;
 
+/** The shape of an image in a row, which decides how wide its box is (theme/blocks/row.css). */
+export type RowShape = 'landscape' | 'square' | 'portrait';
+/** Nearly square counts as square, on both sides: a box of another shape would cut a third off. */
+export const rowShape = ({ width, height }: { width: number; height: number }): RowShape =>
+  width / height > 1.15 ? 'landscape' : width / height < 0.87 ? 'portrait' : 'square';
+
+// The widest box of a row's image under its text, and its share of the half beside the text.
+const ROW_BOX = {
+  landscape: { rem: 35, share: 1 },
+  square: { rem: 28, share: 0.75 },
+  portrait: { rem: 24, share: 0.6 },
+} as const;
+/** Under the text, as on a phone: the page inside its gutter until the box has its own width. */
+const rowUnder = ({ rem }: { rem: number }) =>
+  `(min-width: ${rem + 2.4}rem) ${rem}rem, ${rem > 30 ? NARROW : 'calc(100vw - 2rem)'}`;
+/** Beside the text, on the frame: half of it without the gap, which grows until 88.9rem. */
+const rowBeside = (box: { rem: number; share: number }) => {
+  const rem = (n: number) => Number((n * box.share).toFixed(2));
+  return [
+    `(min-width: 88.9rem) ${rem((FRAME_REM - HALF_GAP_REM.max) / 2)}rem`,
+    `(min-width: 60rem) calc(${rem(47.75)}vw - ${rem(GUTTER_REM.max)}rem)`,
+    rowUnder(box),
+  ].join(', ');
+};
+
 function sizesOn(wideRem: number) {
+  const row = wideRem === FRAME_REM ? rowBeside : rowUnder;
   /** The rail between its gutters: at its full width, at the widest gutter, or narrow. */
   const from = `(min-width: ${wideRem + 2 * GUTTER_REM.max}rem)`;
   const image = {
@@ -46,6 +78,12 @@ function sizesOn(wideRem: number) {
         full: `(min-width: 32rem) 50vw, 100vw`,
       },
       row: 'min(85vw, 28rem)',
+    },
+    // The image of a row: beside the text on a page in the frame layout, under it elsewhere.
+    row: {
+      landscape: row(ROW_BOX.landscape),
+      square: row(ROW_BOX.square),
+      portrait: row(ROW_BOX.portrait),
     },
     // One of three on the rail; the reading column holds two.
     card: {

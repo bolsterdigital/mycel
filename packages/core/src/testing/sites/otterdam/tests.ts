@@ -128,6 +128,17 @@ const BASES: Record<string, (r: SiteRefs) => Record<string, unknown>> = {
       },
     ],
   }),
+  row: (r) => {
+    const { layout: _, ...use } = image(r, 'portret').props as Record<string, unknown>;
+    return {
+      title: nl('Wonen langs het water'),
+      body: rich({ nl: [p('Een otter wisselt elke paar dagen van slaapplek.')] }),
+      actions: [
+        { label: nl('Lees meer'), target: { kind: 'item', itemId: r.item('spraints-tellen') } },
+      ],
+      image: use,
+    };
+  },
   quote: () => ({
     text: nl('Waar de otter zwemt, leeft het water.'),
     attribution: { name: 'Joris van der Meer', role: nl('ecoloog') },

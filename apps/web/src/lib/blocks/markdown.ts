@@ -261,6 +261,16 @@ export function renderMarkdown(model: RenderModel, options: MarkdownOptions): st
         lines.push(richText(b.body, b.title ? BLOCK_DEPTH : 1));
         return lines.join('\n\n');
       }
+      // The order of the HTML: the text before the image.
+      case 'row':
+        return [
+          heading(BLOCK_DEPTH, b.title),
+          richText(b.body, BLOCK_DEPTH),
+          ...b.actions.map((a) => link(a.label, a.href)),
+          ...(b.image ? [image(b.image) ?? ''] : []),
+        ]
+          .filter(Boolean)
+          .join('\n\n');
       case 'faq': {
         const lines = b.title ? [heading(BLOCK_DEPTH, b.title)] : [];
         const depth = b.title ? BLOCK_DEPTH + 1 : BLOCK_DEPTH;

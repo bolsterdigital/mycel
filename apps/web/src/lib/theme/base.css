@@ -17,6 +17,7 @@
 @import './people.css' layer(base);
 @import './search.css' layer(base);
 @import './layout/frame.css' layer(components);
+@import './layout/wide-page.css' layer(components);
 @import './layout/card-grid.css' layer(components);
 @import './action-row.css' layer(components);
 @import './hero.css' layer(components);
@@ -27,6 +28,7 @@
 @import './campaign-card.css' layer(components);
 @import './overview.css' layer(components);
 @import './blocks/cta.css' layer(components);
+@import './blocks/row.css' layer(components);
 @import './blocks/timeline.css' layer(components);
 @import './blocks/media-stage.css' layer(components);
 @import './blocks/chart.css' layer(components);
