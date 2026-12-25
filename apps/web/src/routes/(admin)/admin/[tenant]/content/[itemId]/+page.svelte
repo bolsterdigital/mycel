@@ -344,9 +344,7 @@
 {#snippet pendingCard(p: NonNullable<typeof pending>)}
   <PendingBlock
     pending={p}
-    values={Object.fromEntries(
-      Object.entries(early).filter((e): e is [string, string] => typeof e[1] === 'string')
-    )}
+    values={early}
     locales={shown}
     media={data.media}
     {base}
@@ -354,6 +352,7 @@
     references={data}
     invalid={issues.map((x) => x.name)}
     locale={data.locale}
+    wide={saved('pageLayout') === 'frame'}
     {action}
   />
 {/snippet}
@@ -477,6 +476,7 @@
       invalid={issues.map((x) => x.name)}
       locale={data.locale}
       groups={{ display: shape.display, source: shape.source, labels: groupLabels }}
+      wide={saved('pageLayout') === 'frame'}
       row={shape.row}
     />
     {#if data.assistEnabled && b.type === 'image' && b.values[`${prefix}p.decorative`] !== 'on'}

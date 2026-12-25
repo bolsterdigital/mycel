@@ -16,7 +16,7 @@ import { blockMovePlace } from '#lib/admin/block-move/place.js';
 import { toArticleEditor } from '#lib/editor/article-document.js';
 import { isDeepStrictEqual } from 'node:util';
 import { error, fail, redirect } from '@sveltejs/kit';
-import { chosenBlocks, patternChoices } from '#lib/server/patterns/choice.js';
+import { patternChoices, startWith } from '#lib/server/patterns/choice.js';
 import { PATTERN_CHOICE, insertPatternStep, savePatternStep } from '#lib/server/patterns/editor.js';
 import { blockTry } from '#lib/server/content/conflict/block-try.js';
 import {
@@ -206,7 +206,7 @@ export const load: PageServerLoad = async ({ parent, locals, params, url, cookie
     ...vacancyChoices,
     presence: await presenceOnLoad(principal, params.tenant, item.id, revision.id, names),
     listPath: recalledListPath(cookies, params.tenant, item.type, item.id, item.profile),
-    patterns: await patternChoices(principal, item.type, [work, tenant.defaultLocale], true),
+    patterns: await patternChoices(principal, item.type, [work, tenant.defaultLocale], item),
     articleEditor: shown.length ? toArticleEditor(doc, work) : null,
     ...(await editAssist(invoker, principal, item.type, doc, work, sections.length)),
     machineTranslation: doc.machineTranslation ?? {},
@@ -479,12 +479,7 @@ async function commit(
     if (opts.pattern) {
       if (base.blocks.length || read.blocks.length)
         throw new UseCaseError('conflict', 'Pattern requires an empty document');
-      document.blocks = await chosenBlocks(
-        principal,
-        text(data, 'patternId'),
-        item.type,
-        base.locales
-      );
+      await startWith(principal, document, text(data, 'patternId'), base.locales);
     }
     if (!opts.pattern) merging = { base, mine: document };
     // A conflict moves no address: checked before the slug's own transaction.

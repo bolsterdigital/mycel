@@ -24,6 +24,7 @@
     personGroups = [],
     invalid,
     locale,
+    wide,
     action,
   }: {
     pending: {
@@ -33,7 +34,7 @@
       dropped: boolean;
     };
     /** What a restored session typed, on top of the pending block's own values. */
-    values: Record<string, string>;
+    values: Record<string, unknown>;
     locales: readonly string[];
     media: readonly MediaChoice[];
     base: string;
@@ -49,11 +50,18 @@
     personGroups?: readonly { id: string; label: string }[];
     invalid: readonly string[];
     locale: string;
+    /** The page is a wide one (`BlockFields`). */
+    wide: boolean;
     /** The form action of a named button, in the locale the screen shows. */
     action: (name: string) => string;
   } = $props();
   const t = $derived(ui(locale));
   const type = $derived(pending.type as BlockType);
+  const typed = $derived(
+    Object.fromEntries(
+      Object.entries(values).filter((e): e is [string, string] => typeof e[1] === 'string')
+    )
+  );
 </script>
 
 <section
@@ -71,7 +79,7 @@
   <BlockFields
     block={{ type, image: null }}
     imageDescription={type === 'image' ? { image: '', alt: null, locales } : undefined}
-    values={{ ...pending.values, ...values }}
+    values={{ ...pending.values, ...typed }}
     {locales}
     idPrefix="b-new"
     prefix="new."
@@ -84,6 +92,7 @@
     {personGroups}
     {invalid}
     {locale}
+    {wide}
     row={BLOCK_PRESENTATION[type].row}
   />
   <Actions>

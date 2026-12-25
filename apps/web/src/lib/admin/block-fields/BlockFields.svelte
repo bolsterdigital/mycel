@@ -32,6 +32,7 @@
     type ChartType,
   } from '@mycel/core';
   import { readTable, writeNumber } from '#lib/editor/chart-table.js';
+  import { BLOCK_PRESENTATION } from '../block-presentation.js';
   import RowCard from './RowCard.svelte';
   import TargetPicker from './TargetPicker.svelte';
   import { Button, Checkbox, Choices, Field, Fieldset, Icon, MediaPicker } from '../ui/index.js';
@@ -96,6 +97,8 @@
           labels: { display: string; source: string };
         }
       | undefined;
+    /** The page is a wide one, which decides some fields itself (`readingOnly`). */
+    wide?: boolean;
     /** One list shown as a row, and its style key (BLOCK_PRESENTATION). */
     row?: { list: string; style: string } | undefined;
     imageDescription?: {
@@ -122,6 +125,7 @@
     invalid,
     locale,
     groups,
+    wide = false,
     row,
     imageDescription: suppliedDescription,
   }: Props = $props();
@@ -224,6 +228,7 @@
   /** A field with a `when` shows while the block's choice holds one of its values (a chart's type). */
   const shown = (f: BlockField) =>
     f.kind !== 'computed' &&
+    !(wide && block && BLOCK_PRESENTATION[block.type].readingOnly?.includes(f.key)) &&
     (!opening || ['layout', 'pinned', 'width'].includes(f.key)) &&
     (!f.when || f.when.is.includes(v(`${prefix}p.${f.when.key}`)));
   /** The chart type the form shows, for the table's hint and the choices made from the table. */

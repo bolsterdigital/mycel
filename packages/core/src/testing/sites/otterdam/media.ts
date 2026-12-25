@@ -276,6 +276,14 @@ export function image(r: SiteRefs, key: OtterPhotoKey, options: ImageOptions = {
   });
 }
 
+/** The image of a row: its alt, and no caption beside a text that already tells the story. */
+export const rowImage = (r: SiteRefs, key: OtterPhotoKey, locales: readonly string[] = ['nl']) => ({
+  mediaId: r.media(key),
+  decorative: false,
+  alt: only(photo(key).alt, locales),
+  caption: only({ nl: '', en: '' }, locales),
+});
+
 /** A gallery item of an Otterdam photo. */
 export const galleryImage = (
   r: SiteRefs,

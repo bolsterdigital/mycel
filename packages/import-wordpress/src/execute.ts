@@ -204,12 +204,22 @@ export async function execute(
     const at = (lines: Omit<ReportLine, 'postId' | 'title'>) =>
       quiet || report.push({ ...lines, postId: item.sources[0]!.id, title: titleOf(item) });
     const known = (ref: string) => ref in ids;
-    const blocks = (doc.blocks as { type: string }[]).filter((block, i) => {
-      const missing = placeholders(block).filter((r) => !known(r));
-      if (missing.length)
-        at({ code: 'block.reference-missing', block: block.type, position: i + 1 });
-      return !missing.length;
-    });
+    const blocks = (doc.blocks as { type: string; props: { image?: unknown } }[]).filter(
+      (block, i) => {
+        // A row whose image did not come over is still a title with its text.
+        if (
+          block.type === 'row' &&
+          placeholders(block.props.image ?? null).some((r) => !known(r))
+        ) {
+          at({ code: 'item.image-missing', detail: `row ${i + 1}` });
+          delete block.props.image;
+        }
+        const missing = placeholders(block).filter((r) => !known(r));
+        if (missing.length)
+          at({ code: 'block.reference-missing', block: block.type, position: i + 1 });
+        return !missing.length;
+      }
+    );
     doc.blocks = blocks;
     for (const field of ['featuredImageId', 'heroImageId'] as const)
       if (typeof doc[field] === 'string' && !known(doc[field])) {

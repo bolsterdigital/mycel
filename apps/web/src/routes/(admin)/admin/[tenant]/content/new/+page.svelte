@@ -2,7 +2,7 @@
      the title (editor trial 2026-10-28): a title per language, then an optional slug that core derives from the
      title when left empty, the languages and a pattern. An article also offers the standard long
      read, first and even when the site has no patterns of its own. The type comes from the menu
-     item the editor came from. One native form; a failed post comes back with what was typed.
+     item the editor came from. A page offers the standard page about the organisation. One native form; a failed post comes back with what was typed.
      A photo story chosen without photos comes back with photo slots: per slot one of the site's
      images, its description in each chosen language or "decorative". -->
 <script lang="ts">

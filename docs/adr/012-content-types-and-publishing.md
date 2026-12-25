@@ -16,6 +16,7 @@
 - **Rule 5 amended**: 2026-12-17 by [ADR 042](042-newsletter-editions-entrance-and-measurement.md). A newsletter issue is an article with the type profile `edition`, which gathers pieces from the site and from elsewhere in a `stories` block and is measured per edition. It is still an article with `delivery.email`; the rejected alternative "Separate `newsletters` content type" stands. The original wording is retained below.
 
 - **Rule 3 amended**: 2026-12-08. A section archive has an optional cover and description, a list of up to eight subscription links, and the newest articles published in the requested locale. The cover references a media asset in the same site, with an optional image placement and the asset’s own alt text. Link kinds are validated data; known kinds get their label from the site locale and the custom kind carries an explicit localised label. This lets a programme use the same section and archive as any other series.
+- **Rule 8 amended**: 2026-12-25. A third default pattern, `about`, ships for a page: rows about why the organisation exists, what it does and who does it. Starting a page with it also gives the page the frame layout ([ADR 025](025-one-document-header.md)), because a pattern holds blocks only and rows stand side by side in that layout alone (decision of the maintainer). The original wording is retained below.
 
 ## Context
 

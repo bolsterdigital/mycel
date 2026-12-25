@@ -5,7 +5,7 @@
 
 import { block, h, heading, href, p, rich, say, text, to, ul } from '../rich.js';
 import type { ItemDef, SiteRefs } from '../runner.js';
-import { galleryImage, headerImage, image } from './media.js';
+import { galleryImage, headerImage, image, rowImage } from './media.js';
 
 const NL = ['nl'];
 const NL_EN = ['nl', 'en'];
@@ -131,51 +131,89 @@ export const OTTERDAM_PAGES: ItemDef[] = [
   {
     key: 'over-ons',
     slug: 'over-ons',
+    // A wide page of separate subjects: rows, with an image beside three of them.
     document: (r) => ({
       ...page({ nl: 'Over ons', en: 'About us' }, NL_EN),
+      ...FRAME,
       ...headerImage(r, 'familie', NL_EN),
       lead: {
         nl: 'Otterdam is een kleine stichting met een grote achterban: zes mensen in dienst en ruim tweehonderd vrijwilligers.',
         en: 'Otterdam is a small foundation with a large following: six staff and more than two hundred volunteers.',
       },
       blocks: [
-        text({
-          nl: [
-            h(2, 'Waarom de otter'),
-            p(
-              'De otter verdween in 1988 uit Nederland. Na de herintroductie in 2002 breidt hij zich langzaam uit, en sinds 2017 zien we sporen in de Biesbosch, langs de Oude Maas en zelfs in de Rotterdamse singels.'
-            ),
-            p(
-              'Een otter heeft schoon water, genoeg vis en rustige oevers nodig. Waar het met de otter goed gaat, gaat het ook goed met de rest van het water.'
-            ),
-          ],
-          en: [
-            h(2, 'Why the otter'),
-            p(
-              'The otter disappeared from the Netherlands in 1988. Since it was reintroduced in 2002 it has slowly spread, and since 2017 we have seen tracks in the Biesbosch, along the Oude Maas and even in the canals of Rotterdam.'
-            ),
-            p(
-              'An otter needs clean water, enough fish and quiet banks. Where the otter does well, so does the rest of the water.'
-            ),
-          ],
+        block('row', {
+          title: { nl: 'Waarom de otter', en: 'Why the otter' },
+          body: rich({
+            nl: [
+              p(
+                'De otter verdween in 1988 uit Nederland. Na de herintroductie in 2002 breidt hij zich langzaam uit, en sinds 2017 zien we sporen in de Biesbosch, langs de Oude Maas en zelfs in de Rotterdamse singels.'
+              ),
+              p(
+                'Een otter heeft schoon water, genoeg vis en rustige oevers nodig. Waar het met de otter goed gaat, gaat het ook goed met de rest van het water.'
+              ),
+            ],
+            en: [
+              p(
+                'The otter disappeared from the Netherlands in 1988. Since it was reintroduced in 2002 it has slowly spread, and since 2017 we have seen tracks in the Biesbosch, along the Oude Maas and even in the canals of Rotterdam.'
+              ),
+              p(
+                'An otter needs clean water, enough fish and quiet banks. Where the otter does well, so does the rest of the water.'
+              ),
+            ],
+          }),
+          image: rowImage(r, 'zandbank', NL_EN),
         }),
-        image(r, 'panorama', { layout: 'wide', locales: NL_EN, credit: true }),
-        text({
-          nl: [
-            h(2, 'Wat we doen'),
-            ul(
-              'Tellen: vrijwilligers zoeken elk voorjaar en najaar naar sporen en spraints.',
-              'Oplossen: we wijzen de gevaarlijke plekken aan en denken mee over een oplossing.',
-              'Vertellen: op scholen, in de podcast en op deze site.'
-            ),
-          ],
-          en: [
-            h(2, 'What we do'),
-            ul(
-              'Counting: every spring and autumn volunteers look for tracks and spraints.',
-              'Solving: we point out the dangerous places and help think of a fix.',
-              'Telling: at schools, in the podcast and on this site.'
-            ),
+        block('row', {
+          title: { nl: 'Tellen', en: 'Counting' },
+          body: rich({
+            nl: [
+              p(
+                'Elk voorjaar en najaar lopen vrijwilligers vaste routes langs het water, op zoek naar pootafdrukken en spraints. Zo weten we waar de otter leeft, ook als niemand hem zelf te zien krijgt.'
+              ),
+            ],
+            en: [
+              p(
+                'Every spring and autumn volunteers walk fixed routes along the water, looking for paw prints and spraints. That tells us where the otter lives, even when nobody gets to see one.'
+              ),
+            ],
+          }),
+          image: rowImage(r, 'sporen', NL_EN),
+        }),
+        block('row', {
+          title: { nl: 'Oplossen', en: 'Solving' },
+          body: rich({
+            nl: [
+              p(
+                'De meeste dode otters vinden we langs wegen waar een beek onder door gaat. We wijzen die plekken aan bij gemeenten en waterschappen, en denken mee tot er een veilige oversteek ligt.'
+              ),
+            ],
+            en: [
+              p(
+                'Most dead otters are found along roads where a stream passes underneath. We point those places out to councils and water authorities, and help think until there is a safe crossing.'
+              ),
+            ],
+          }),
+          image: rowImage(r, 'oever', NL_EN),
+        }),
+        block('row', {
+          title: { nl: 'Vertellen', en: 'Telling' },
+          body: rich({
+            nl: [
+              p(
+                'Op scholen, in de podcast en op deze site vertellen we wat we zien en wat er beter kan. Alles wat we per jaar deden en uitgaven, staat in het jaarverslag.'
+              ),
+            ],
+            en: [
+              p(
+                'At schools, in the podcast and on this site we tell what we see and what could be better. Everything we did and spent in a year is in the annual report.'
+              ),
+            ],
+          }),
+          actions: [
+            {
+              label: { nl: 'Lees het jaarverslag', en: 'Read the annual report' },
+              target: { kind: 'item', itemId: r.item('jaarverslag') },
+            },
           ],
         }),
         block('quote', {
@@ -187,6 +225,7 @@ export const OTTERDAM_PAGES: ItemDef[] = [
           variant: 'pullquote',
           width: 'wide',
         }),
+        heading({ nl: 'Het bestuur', en: 'The board' }),
         text({
           nl: [
             p(
@@ -206,11 +245,9 @@ export const OTTERDAM_PAGES: ItemDef[] = [
         }),
         text({
           nl: [
-            p('Meer over ons werk staat in ', to('het jaarverslag', r.item('jaarverslag')), '.'),
+            p('Wie er elke dag aan het werk is, lees je bij ', to('ons team', r.item('team')), '.'),
           ],
-          en: [
-            p('More about our work is in ', to('the annual report', r.item('jaarverslag')), '.'),
-          ],
+          en: [p('The six people who work here every day report to them four times a year.')],
         }),
       ],
     }),

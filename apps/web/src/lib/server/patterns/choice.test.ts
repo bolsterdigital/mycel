@@ -2,8 +2,22 @@
 // which blocks the standard long read gives, without a database. Rejected: covering this only
 // through e2e, where a page that wrongly offers the long read shows up as one missing option.
 import { describe, expect, it } from 'vitest';
-import { UseCaseError, longReadPattern, photoStoryPattern, systemPrincipal } from '@mycel/core';
-import { LONG_READ, PHOTO_STORY, choicesOf, chosenBlocks, standardBlocks } from './choice.js';
+import {
+  UseCaseError,
+  longReadPattern,
+  photoStoryPattern,
+  systemPrincipal,
+  type ContentDocumentInput,
+} from '@mycel/core';
+import {
+  ABOUT,
+  LONG_READ,
+  PHOTO_STORY,
+  choicesOf,
+  chosenBlocks,
+  standardBlocks,
+  startWith,
+} from './choice.js';
 import { PHOTO_SLOTS, storyPhotos } from './photo-story.js';
 
 const PHOTO = '01900000-0000-7000-8000-0000000000a1';
@@ -29,12 +43,19 @@ describe('choicesOf', () => {
 
   it('offers the photo story for an article in content/new only', () => {
     expect(choicesOf([], 'article', ['nl']).photoStory).toBe(PHOTO_STORY);
-    expect(choicesOf([], 'article', ['nl'], true).photoStory).toBeNull();
+    expect(choicesOf([], 'article', ['nl'], { profile: null }).photoStory).toBeNull();
     expect(choicesOf([], 'page', ['nl']).photoStory).toBeNull();
   });
 
+  it('offers the page about the organisation for a page without a profile', () => {
+    expect(choicesOf([], 'page', ['nl']).about).toBe(ABOUT);
+    expect(choicesOf([], 'page', ['nl'], { profile: null }).about).toBe(ABOUT);
+    expect(choicesOf([], 'page', ['nl'], { profile: 'vacancy' }).about).toBeNull();
+    expect(choicesOf([], 'article', ['nl']).about).toBeNull();
+  });
+
   it("keeps only the item's own type in the empty column, named in any locale it has", () => {
-    expect(choicesOf(PATTERNS, 'article', ['nl'], true).own).toEqual([
+    expect(choicesOf(PATTERNS, 'article', ['nl'], { profile: null }).own).toEqual([
       { id: 'a1', type: 'article', name: 'Interview' },
     ]);
   });
@@ -54,6 +75,7 @@ describe('standardBlocks', () => {
     expect(standardBlocks(LONG_READ, 'page', ['nl'])).toBeNull();
     expect(standardBlocks(LONG_READ, 'article', [])).toBeNull();
     expect(standardBlocks('p1', 'article', ['nl'])).toBeNull();
+    expect(standardBlocks(ABOUT, 'article', ['nl'])).toBeNull();
   });
 });
 
@@ -117,6 +139,18 @@ describe('photo story', () => {
 });
 
 describe('chosenBlocks', () => {
+  it('starts a page about the organisation as a wide page and keeps its header', async () => {
+    const page = {
+      type: 'page',
+      blocks: [],
+      presentation: { header: 'cover' },
+    } as unknown as ContentDocumentInput;
+    const principal = systemPrincipal('01900000-0000-7000-8000-000000000001', 'test');
+    await startWith(principal, page, ABOUT, ['nl']);
+    expect(page.blocks.map((b) => b.type)).toEqual(['row', 'row', 'row', 'row']);
+    expect(page.presentation).toEqual({ header: 'cover', layout: 'frame' });
+  });
+
   it('refuses the long read on a page before any pattern is read', async () => {
     const principal = systemPrincipal('01900000-0000-7000-8000-000000000001', 'test');
     await expect(chosenBlocks(principal, LONG_READ, 'page', ['nl'])).rejects.toBeInstanceOf(

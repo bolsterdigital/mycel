@@ -53,6 +53,11 @@ export interface BlockPresentation {
   /** Top-level field keys shown folded under "Source and credits". */
   source: readonly string[];
   /**
+   * Keys that do something in the reading layout only: a wide page decides them itself, so its
+   * editor does not offer them. What is stored stays, for a page that turns back.
+   */
+  readingOnly?: readonly string[];
+  /**
    * The MY-110 step that designed this entry: `A` is the image pilot, `C1` and `C2` the text
    * blocks, `C3` the video and the forms, `C4` the paywall and the legacy hero (brief
    * block-editor-interactions § C).
@@ -85,7 +90,13 @@ export const BLOCK_PRESENTATION: { readonly [T in BlockType]: BlockPresentation 
   quote: { rest: 'text', display: ['variant', 'width'], source: [], stage: 'C1' },
   callout: { rest: 'text', display: ['variant'], source: [], stage: 'C2' },
   faq: { rest: 'text', display: ['variant', 'width'], source: [], stage: 'C2' },
-  cta: { rest: 'text', display: ['variant', 'width', 'align'], source: [], stage: 'C2' },
+  cta: {
+    rest: 'text',
+    display: ['variant', 'width', 'align'],
+    source: [],
+    readingOnly: ['width', 'align'],
+    stage: 'C2',
+  },
   cards: {
     rest: 'text',
     display: ['width'],

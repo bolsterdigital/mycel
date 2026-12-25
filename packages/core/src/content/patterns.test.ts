@@ -3,7 +3,8 @@
 // exactly those locales and nothing else. Saving and applying the factories against a database
 // is covered in media-references.test.ts.
 import { describe, expect, it } from 'vitest';
-import { longReadPattern } from './patterns.js';
+import { rowLengthWarnings } from './blocks/row.js';
+import { aboutPattern, longReadPattern } from './patterns.js';
 
 const localeKeys = (blocks: ReturnType<typeof longReadPattern>['blocks']) =>
   blocks.map((b) => {
@@ -42,5 +43,27 @@ describe('longReadPattern', () => {
     expect(longReadPattern(['nl']).blocks.every((b) => !('id' in b) || b.id === undefined)).toBe(
       true
     );
+  });
+});
+
+describe('aboutPattern', () => {
+  it('is rows without an image, meant for a page, in the requested locales only', () => {
+    const { intendedType, blocks } = aboutPattern(['nl']);
+    expect(intendedType).toBe('page');
+    expect(new Set(blocks.map((b) => b.type))).toEqual(new Set(['row']));
+    for (const { props } of blocks) {
+      expect(Object.keys((props as { title: object }).title)).toEqual(['nl']);
+      expect(Object.keys((props as { body: object }).body)).toEqual(['nl']);
+      expect(props).not.toHaveProperty('image');
+    }
+  });
+
+  it.each(['nl', 'en'])('starts without advice about the length of its texts in %s', (locale) => {
+    const blocks = aboutPattern([locale]).blocks.map((b, i) => ({ ...b, id: `b${i}` }));
+    const image = { mediaId: 'm' };
+    for (const list of [blocks, blocks.map((b) => ({ ...b, props: { ...b.props, image } }))])
+      expect(
+        rowLengthWarnings({ blocks: list, presentation: { layout: 'frame' } }, locale)
+      ).toEqual([]);
   });
 });

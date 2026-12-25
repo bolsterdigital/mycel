@@ -101,6 +101,22 @@
   width: min(var(--title-width), 100% - 2 * var(--gutter));
 }
 
+/* A question is clearly smaller than what titles the list, which on a phone is no larger than a
+   reading page's h3. It is the heading right above an answer: an h3, or an h2 in a list without a
+   title of its own. The bars of an accordion have their own size. */
+:is(.page[data-layout='frame'], .page[data-layout='frame'] > .preview-selectable)
+  > .faq
+  > :is(h2, h3):has(+ .answer) {
+  margin-block: var(--space-3) var(--space-1);
+  font-size: min(var(--step-2), 0.75 * var(--row-title));
+  line-height: 1.2;
+}
+:is(.page[data-layout='frame'], .page[data-layout='frame'] > .preview-selectable)
+  > .faq
+  > h2:first-child:has(+ .answer) {
+  margin-block-start: 0;
+}
+
 /* Text runs a little larger than in an article, on a shorter line: it is read in passing. */
 :is(.page[data-layout='frame'], .page[data-layout='frame'] > .preview-selectable) > .rich-text {
   max-width: var(--text-width);

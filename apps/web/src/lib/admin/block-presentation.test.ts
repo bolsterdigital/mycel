@@ -12,7 +12,8 @@ describe('block presentation', () => {
 
   it.each(BLOCK_TYPES)('%s groups only top-level fields it has, each once', (type) => {
     const keys = BLOCK_DEFINITIONS[type].fields.map((f) => f.key);
-    const { display, source } = BLOCK_PRESENTATION[type];
+    const { display, source, readingOnly = [] } = BLOCK_PRESENTATION[type];
+    for (const key of readingOnly) expect(display).toContain(key);
     for (const key of [...display, ...source]) expect(keys).toContain(key);
     expect(new Set([...display, ...source]).size).toBe(display.length + source.length);
     // Something stays content: a block whose editor opens on "Display" only is not editable.

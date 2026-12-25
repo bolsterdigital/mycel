@@ -6,6 +6,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { BLOCK_DEFINITIONS } from '../../../content/block-types.js';
+import { rowLengthWarnings } from '../../../content/blocks/row.js';
 import { INSERTABLE_BLOCK_TYPES } from '../../../content/blocks.js';
 import { Invoker } from '../../../invoke.js';
 import { buildRegistry, useCases } from '../../../use-cases.js';
@@ -82,6 +83,17 @@ describe('Otterdam is complete', () => {
     expect([...kinds].sort()).toEqual(['organisation', 'person']);
   });
 
+  it('tells who it is in rows, with and without an image, at a length that suits them', () => {
+    const { doc } = documents.find((d) => d.key === 'over-ons')!;
+    const rows = doc.blocks.filter((b) => b.type === 'row');
+    const images = rows.filter((b) => (b.props as { image?: unknown }).image);
+    expect(images.length).toBeGreaterThan(1);
+    expect(rows.length).toBeGreaterThan(images.length);
+    const stored = { ...doc, blocks: doc.blocks.map((b, i) => ({ ...b, id: `b${i}` })) };
+    for (const locale of doc.locales)
+      expect(rowLengthWarnings(stored as never, locale), locale).toEqual([]);
+  });
+
   it('has about twenty published articles spread over a year and a half', () => {
     const published = OTTERDAM.items.filter(
       (i) => i.publishedAt && !i.key.startsWith('test-') && !OTTERDAM.editions?.includes(i.key)
@@ -92,10 +104,13 @@ describe('Otterdam is complete', () => {
   });
 });
 
-/** Jaap, P185-79: a custom block never follows another; a paragraph stands before and after it. */
-const PLAIN = new Set(['rich-text', 'heading', 'image', 'paywall']);
+/**
+ * Jaap, P185-79: a custom block never follows another; a paragraph stands before and after it. A
+ * row is a title with its text, so it counts as that paragraph (as in demo-content.test.ts).
+ */
+const PLAIN = new Set(['rich-text', 'heading', 'image', 'paywall', 'row']);
 const hasParagraph = (b: { type: string; props: unknown } | undefined) =>
-  b?.type === 'rich-text' && JSON.stringify(b.props).includes('"paragraph"');
+  b?.type === 'row' || (b?.type === 'rich-text' && JSON.stringify(b.props).includes('"paragraph"'));
 
 describe('Otterdam rhythm', () => {
   it.each(

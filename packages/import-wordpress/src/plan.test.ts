@@ -273,7 +273,7 @@ describe('planning choices', () => {
       expect(result.report.map((l) => l.code)).not.toContain('block.skipped');
     });
 
-    it('unwraps columns and their columns in reading order, silently when they carry no look', () => {
+    it('unwraps columns and their columns in reading order, and reports how many there were', () => {
       const result = page(
         `<!-- wp:columns --><div class="wp-block-columns"><!-- wp:column --><div class="wp-block-column">${heading('Links')}</div><!-- /wp:column --><!-- wp:column --><div class="wp-block-column">${heading('Rechts')}<!-- wp:wings/onbekend /--></div><!-- /wp:column --></div><!-- /wp:columns -->`
       );
@@ -282,6 +282,12 @@ describe('planning choices', () => {
       );
       // An unknown block inside is still reported, at the container's top-level position.
       expect(result.report).toEqual([
+        expect.objectContaining({
+          code: 'block.unwrapped',
+          block: 'core/columns',
+          position: 1,
+          detail: '2 columns',
+        }),
         expect.objectContaining({ code: 'block.skipped', block: 'wings/onbekend', position: 1 }),
       ]);
     });
