@@ -5,7 +5,8 @@
      variant, or failing to load: the screen's script flips `data-broken`) says which file is
      missing and offers "Replace", which opens the block's media field; the stored reference stays
      until the editor picks another. The caption stays in the markup while it is empty, because
-     the screen's script sets it at close by the field's mode, as a save would. Rejected: a placeholder that looks like a working image, and
+     the screen's script sets it at close by the field's mode, as a save would. An image the page
+     crops shows in its `frame` instead of as a thumbnail. Rejected: a placeholder that looks like a working image, and
      the filename or id in place of the picture. -->
 <script lang="ts">
   let {
@@ -20,6 +21,7 @@
     thumbSrc,
     previewLabel,
     alt,
+    frame,
   }: {
     /** The variant URL, or null when there is nothing to show. */
     src: string | null;
@@ -48,13 +50,16 @@
           missingLabel: string;
         }
       | undefined;
+    /** The page crops this image to a box: its shape and where the crop keeps its focus. */
+    frame?: { shape: string; focal: { x: number; y: number } } | undefined;
   } = $props();
 </script>
 
-<figure class="ui-block-image" data-broken={src ? undefined : ''}>
+<figure class="ui-block-image" data-broken={src ? undefined : ''} data-shape={frame?.shape}>
   {#if src}
     <img
-      src={thumbSrc ?? src}
+      src={frame ? src : (thumbSrc ?? src)}
+      class={frame && `fx-${Math.round(frame.focal.x * 10)} fy-${Math.round(frame.focal.y * 10)}`}
       alt=""
       {width}
       {height}

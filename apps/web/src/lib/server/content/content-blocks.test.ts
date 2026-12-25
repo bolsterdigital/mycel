@@ -252,6 +252,27 @@ describe('textRestOf', () => {
     });
   });
 
+  it('shows a row as its words, its button and its image, with the words of this locale only', () => {
+    const row = example('row');
+    expect(textRestOf(row, 'nl', 'b.b.')).toMatchObject({
+      kind: 'row',
+      title: 'Samen naar het Malieveld',
+      proseFrom: 'b.b.p.body.nl.editor',
+      action: { label: 'Ga mee', from: 'b.b.p.actions.0.label.nl' },
+      imageFrom: 'b.b.p.image.mediaId',
+    });
+    // Another locale's text shows as a fallback, but its length says nothing about this one.
+    expect(textRestOf(row, 'fr', 'b.b.')).toMatchObject({ words: 0 });
+    const { mediaId } = (row.props as { image: { mediaId: string } }).image;
+    const media = [{ id: mediaId, label: 'a.jpg', focal: { x: 0.2, y: 0.8 } }] as never;
+    expect(imageRestOf(row, 'nl', media)).toMatchObject({
+      mediaId,
+      focal: { x: 0.2, y: 0.8 },
+      captionSource: { from: 'b.b.p.image.caption.nl' },
+    });
+    expect(imageRestOf(example('row', 3), 'nl', media)).toBe(null);
+  });
+
   it('gives a hero its picture without caption or credit, and none when it has no image', () => {
     expect(imageRestOf(example('hero'), 'nl', [])).toBe(null);
     const rest = imageRestOf(example('hero', 1), 'nl', []);

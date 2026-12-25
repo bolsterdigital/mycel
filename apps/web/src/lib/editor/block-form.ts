@@ -70,6 +70,14 @@ const asRecord = (v: unknown): Localized =>
   v && typeof v === 'object' && !Array.isArray(v) ? (v as Localized) : {};
 
 /**
+ * The image field of a group, when it has one: choosing the image is then what puts the group in
+ * the block. Rejected: a "Use image" checkbox beside the picker, which dropped a chosen image
+ * without a word when it was left unticked.
+ */
+export const mediaKeyOf = (group: Extract<BlockField, { kind: 'group' }>): string | undefined =>
+  group.fields.find((f) => f.kind === 'media')?.key;
+
+/**
  * Extra empty rows a list offers: up to its minimum, else one for adding an entry. Without the
  * minimum a new block of cards offers one row where its schema asks two, and cannot be saved.
  */
@@ -152,7 +160,8 @@ function fieldValues(
       return;
     }
     case 'group':
-      if (field.optional === 'omit' && value !== undefined) out[join(name, 'present')] = 'on';
+      if (field.optional === 'omit' && value !== undefined && !mediaKeyOf(field))
+        out[join(name, 'present')] = 'on';
       for (const f of field.fields)
         fieldValues(out, f, asRecord(value)[f.key], join(name, f.key), locales);
       return;
@@ -456,7 +465,12 @@ function reader(form: Posted, errors: FieldError[], ctx: ChartContext): Read {
         return out;
       }
       case 'group': {
-        if (field.optional === 'omit' && form.get(join(name, 'present')) !== 'on') return undefined;
+        const media = mediaKeyOf(field);
+        if (
+          field.optional === 'omit' &&
+          (media ? !form.get(join(name, media)) : form.get(join(name, 'present')) !== 'on')
+        )
+          return undefined;
         const value = groupFrom(field.fields, asRecord(base), name, read);
         if (field.optional === 'null' && Object.values(value).every((v) => v === '' || v == null))
           return null;

@@ -1,6 +1,8 @@
 <!-- The shared closed card shows text, a picture or a summary before editing. -->
 <script lang="ts">
+  import BlockRow from './BlockRow.svelte';
   import { BlockImage, BlockSummary, BlockText } from '../ui/index.js';
+  import { rowShape } from '#lib/blocks/sizes.js';
   import { BLOCK_PRESENTATION } from '../block-presentation.js';
   import { restWords } from '../block-rest-words.js';
   import { thumbPath } from '../ui/thumb.js';
@@ -25,6 +27,7 @@
     canWrite = false,
     saveAction,
     repeated = false,
+    wide = false,
   }: {
     b: {
       id: string;
@@ -43,13 +46,15 @@
     canWrite?: boolean;
     saveAction?: string;
     repeated?: boolean;
+    /** The page is in the frame layout, where a row stands side by side. */
+    wide?: boolean;
     media: readonly { id: string; thumb: boolean }[];
   } = $props();
   const t = $derived(ui(locale));
 </script>
 
 {#snippet picture(img: NonNullable<typeof b.image>, field: string)}
-  {@const prefix = `b.${b.id}.p.${b.type === 'hero' ? 'image.' : ''}`}
+  {@const prefix = `b.${b.id}.p.${b.type === 'image' ? '' : 'image.'}`}
   <BlockImage
     src={img.card ? `${base}/media/${img.mediaId}/variant/${img.card.file}` : null}
     width={img.card?.width ?? 4}
@@ -60,6 +65,9 @@
     missing={fill(t('admin.block.image.missing'), { file: img.label })}
     replace={{ href: `#b-${b.id}-p-${field}`, label: t('admin.block.image.replace') }}
     thumbSrc={thumbPath(base, img.mediaId)}
+    frame={b.type === 'row' && img.card
+      ? { shape: rowShape(img.card), focal: img.focal }
+      : undefined}
     previewLabel={t('admin.block.image.preview')}
     alt={{
       text: values[`${prefix}alt.${work}`] ?? '',
@@ -111,7 +119,10 @@
   {/if}
 {:else if BLOCK_PRESENTATION[b.type].rest === 'image' && b.image}
   {@render picture(b.image, 'mediaId')}
-{:else if BLOCK_PRESENTATION[b.type].rest === 'text' && b.text}
+{:else if BLOCK_PRESENTATION[b.type].rest === 'row' && b.text?.kind === 'row'}
+  {#snippet boxed()}{#if b.image}{@render picture(b.image, 'image-mediaId')}{/if}{/snippet}
+  <BlockRow view={b.text} picture={b.image ? boxed : undefined} {wide} {locale} />
+{:else if BLOCK_PRESENTATION[b.type].rest === 'text' && b.text && b.text.kind !== 'row'}
   {#if b.type === 'hero' && b.image}{@render picture(b.image, 'image-mediaId')}{/if}
   {@const words = restWords(b.text, restricted, t, locale)}
   <BlockText view={b.text} {...words} />

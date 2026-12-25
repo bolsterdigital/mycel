@@ -6,6 +6,7 @@
   import '#lib/admin/ui/writing-sheet.css';
   import '#lib/admin/ui/row-actions.css';
   import '#lib/admin/ui/row-editor.css';
+  import '#lib/admin/ui/block-row.css';
   import '#lib/admin/ui/target-picker.css';
   import '#lib/admin/ui/color-field.css';
   import icon from '#lib/assets/mycel-icon.svg';

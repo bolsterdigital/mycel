@@ -228,7 +228,7 @@ export const load: PageServerLoad = async ({ parent, locals, params, url, cookie
       values: prefixed(blockFormValues(b.type, b.props, shown), blockPrefix(b.id)),
     })),
     openBlocks: (url.searchParams.get('block') ?? '').split(','),
-    blockTypes: insertableBlockTypes(doc.blocks),
+    blockTypes: insertableBlockTypes(doc),
     pending:
       canWrite && pending && shown.length
         ? pendingView(

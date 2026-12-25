@@ -100,7 +100,7 @@
   }
   /* Half of a laptop's page is narrower than a word of twenty letters at this size, which would
      then break without a hyphen. Shorter words fit and stay whole; a browser that cannot tell
-     them apart (Safari) hyphenates none. */
+     them apart hyphenates none. */
   @supports (hyphenate-limit-chars: 20 5 5) {
     .row-wide .row-title {
       hyphens: auto;

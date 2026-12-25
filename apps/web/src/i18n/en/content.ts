@@ -605,7 +605,7 @@ export const content = {
     'You are editing a newer revision; it does not go along by itself.',
   'admin.content.publication.ready': 'Ready to publish.',
   'admin.content.publication.issues': 'What still stops publishing in this language:',
-  'admin.content.publication.warnings': 'Publishing works, but this is still missing:',
+  'admin.content.publication.warnings': 'You can publish. This deserves another look:',
   'admin.content.publication.restricted':
     'This item is restricted: visitors without access see the teaser and an invitation to sign in.',
   'admin.content.publication.readOnly':

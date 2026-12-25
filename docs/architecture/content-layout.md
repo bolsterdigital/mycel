@@ -45,7 +45,14 @@ A `row` block is a title, a text and at most one button beside an image, or the 
 - **Long words** in a title break with a hyphen, never without one: on a phone from twelve letters, beside an image or a text from twenty. In between a title is not hyphenated.
 - A theme that sets headings in capitals sets a row's title at 0.86 of the size (`--heading-scale`).
 
-`apps/web/e2e/lib/blocks/rows.ts` holds these on three themes at 390, 768, 1024 and 1440px, with a floor for how much of a photo stays visible.
+In the admin the system chooses and the editor fills in content:
+
+- **Offered on a wide page only.** `insertableBlockTypes` leaves the row out in the reading layout, where nothing stands beside the text. A row that is already there stays editable.
+- **At rest a row looks like the page.** `BlockRow.svelte` shows the words beside the image in the box `rowShape` picks, at the box's smallest height and with the image's focal point, so a bad crop shows before publishing. The remedy is the focal point or another image; there is no crop to choose.
+- **Advice about the length, never a refusal.** Below 30 words, or above 80 beside an image, the card at rest and the publication panel say so (`rowLength` and `rowLengthWarnings` in `packages/core/src/content/blocks/row.ts`). Each language counts its own text. While someone types, `apps/web/static/_admin/row-length.js` follows with the same rule; `BlockRow.test.ts` holds the two together.
+- **Choosing an image puts it in the block.** There is no second box to tick, and the fields that belong to an image show once there is one. This goes for every optional group with a media field.
+
+`apps/web/e2e/lib/blocks/rows.ts` holds these on three themes at 390, 768, 1024 and 1440px, with a floor for how much of a photo stays visible. `row-editor.ts` beside it walks through the admin.
 
 ## The card grid
 

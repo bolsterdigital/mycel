@@ -1,5 +1,5 @@
-// A row: a title and a text beside an image, or the title beside its text when there is no image
-//. Closed: a title, a text, at most one button and at most one image, and nothing that
+// A row: a title and a text beside an image, or the title beside its text when there is no image.
+// Closed: a title, a text, at most one button and at most one image, and nothing that
 // says where they stand. The page decides that: side by side across the frame of a page in the
 // frame layout, under each other in the reading column (docs/architecture/content-layout.md
 // § Rows). Leaving the image out is the only choice, so an editor fills in content and the row is
@@ -10,7 +10,7 @@
 // can look wrong), and a second image or button, for which `gallery` and `cards` exist.
 import { z } from 'zod';
 import { localized } from '../../i18n/locale.js';
-import { RichTextDoc, linkedItemIds } from '../rich-text.js';
+import { RichTextDoc, linkedItemIds, wordsIn } from '../rich-text.js';
 import type { BlockDefinition } from '../block-types.js';
 import { BlockAction } from './action.js';
 import { EXAMPLE_IDS } from './example-ids.js';
@@ -158,3 +158,55 @@ export const rowDefinition: BlockDefinition<typeof props, 1> = {
     },
   ],
 };
+
+/**
+ * How many words keep a row in proportion: fewer leave most of a half empty, more run on below
+ * the image. Without an image only the lower one counts, since a title has no box to outgrow.
+ */
+export const ROW_WORDS = { min: 30, max: 80 } as const;
+
+export type RowLengthMessage =
+  'content.row.few-beside-image' | 'content.row.few-beside-title' | 'content.row.many-beside-image';
+
+/** What is out of proportion in a row of this many words, or null. No words is no text yet. */
+export function rowLength(words: number, image: boolean): RowLengthMessage | null {
+  if (words > 0 && words < ROW_WORDS.min)
+    return image ? 'content.row.few-beside-image' : 'content.row.few-beside-title';
+  return image && words > ROW_WORDS.max ? 'content.row.many-beside-image' : null;
+}
+
+/** Whether the page sets its rows side by side: one in the frame layout, which no article has. */
+export const setsRowsWide = (doc: { presentation?: object | undefined }): boolean =>
+  !!doc.presentation && 'layout' in doc.presentation && doc.presentation.layout === 'frame';
+
+/**
+ * The rows whose text in `locale` is short or long for what stands beside it: advice next to
+ * `altWarnings`, never a refusal, and per locale because a translation is rarely as long. Only on
+ * a page in the frame layout, the one place where a row stands side by side. Rejected: a limit in
+ * the schema, which would refuse a text an import or a translation brings.
+ */
+export function rowLengthWarnings(
+  doc: {
+    blocks: readonly { id: string; type: string; props: unknown }[];
+    presentation?: object | undefined;
+  },
+  locale: string
+): { path: string; blockId: string; message: RowLengthMessage; params: { words: string } }[] {
+  if (!setsRowsWide(doc)) return [];
+  return doc.blocks.flatMap((b, i) => {
+    if (b.type !== 'row') return [];
+    const { body, image } = b.props as z.infer<typeof props>;
+    const words = wordsIn(body[locale]);
+    const message = rowLength(words, !!image);
+    return message
+      ? [
+          {
+            path: `blocks.${i}.props.body`,
+            blockId: b.id,
+            message,
+            params: { words: String(words) },
+          },
+        ]
+      : [];
+  });
+}

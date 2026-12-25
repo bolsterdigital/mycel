@@ -35,6 +35,7 @@ import {
   type CampaignPhase,
   MAX_PAGE_SIZE,
   pickAny,
+  wordsIn,
 } from '@mycel/core';
 import { runtime } from '../runtime.js';
 import { peopleDirectory, groupDirectory } from '../people/directory.js';
@@ -358,6 +359,18 @@ export type TextRest =
       /** One place per row, by its alt text: a decorative image has none and takes no room. */
       images: readonly { label: string; from: string }[];
     }
+  | {
+      kind: 'row';
+      title: string;
+      titleFrom: string;
+      html: string;
+      proseFrom: string;
+      action: { label: string; from: string };
+      /** The field with the image: without one the title stands beside the text. */
+      imageFrom: string;
+      /** The words in this locale, never another's: what the note about the length counts. */
+      words: number;
+    }
   /** A block known by its title: a sound file, a chart. */
   | { kind: 'audio'; title: string; titleFrom: string }
   | {
@@ -549,6 +562,21 @@ export function textRestOf(
       })),
     };
   }
+  if (block.type === 'row') {
+    return {
+      kind: 'row',
+      title: local(block.props.title),
+      titleFrom: field(`title.${locale}`),
+      html: inert(block.props.body, block.id),
+      proseFrom: field(`body.${locale}.editor`),
+      action: {
+        label: local(block.props.actions[0]?.label),
+        from: field(`actions.0.label.${locale}`),
+      },
+      imageFrom: field('image.mediaId'),
+      words: wordsIn(block.props.body[locale]),
+    };
+  }
   if (block.type === 'audio' || block.type === 'chart') {
     return { kind: 'audio', title: local(block.props.title), titleFrom: field(`title.${locale}`) };
   }
@@ -617,7 +645,7 @@ export function textRestOf(
 }
 
 /**
- * An image block at rest (MY-110 A): the file it shows at card scale and the caption and credit
+ * An image block, or the image of a row, at rest (MY-110 A): the file it shows at card scale and the caption and credit
  * the page will print, by the renderer's rule (`lib/blocks/resolve.ts`): the block's own caption
  * wins and an empty one hides the file's; the block's credit replaces the file's. `card` is null
  * when the file cannot be shown, so the card says so instead of showing nothing.
@@ -642,6 +670,8 @@ export interface ImageRest {
    */
   captionSource: { from: string; inherited: string } | null;
   credit: MediaCredit | null;
+  /** Where a crop keeps its focus, for a rest view that crops as the page does (a row). */
+  focal: { x: number; y: number };
 }
 
 export function imageRestOf(
@@ -651,17 +681,20 @@ export function imageRestOf(
   locales: readonly string[] = [],
   people: readonly Option[] = []
 ): ImageRest | null {
+  const nested = block.type === 'hero' || block.type === 'row' ? block.props.image : undefined;
   // A legacy hero shows its picture, not its caption or credit: the page does not set them there.
-  const onPage = block.type === 'image';
-  if (!onPage && !(block.type === 'hero' && block.props.image)) return null;
-  const p = (onPage ? block.props : block.props.image) as {
+  const onPage = block.type === 'image' || (block.type === 'row' && !!nested);
+  if (!onPage && !nested) return null;
+  const p = (nested ?? block.props) as {
     mediaId: string;
     caption?: Partial<Record<string, string>>;
     credit?: MediaCredit;
   };
   const asset = media.find((m) => m.id === p.mediaId);
+  const focal = asset?.focal ?? { x: 0.5, y: 0.5 };
   if (!onPage) {
     return {
+      focal,
       mediaId: p.mediaId,
       label: asset?.label ?? p.mediaId,
       card: asset?.card
@@ -692,13 +725,17 @@ export function imageRestOf(
     storedCredit && maker ? { ...storedCredit, photographer: maker.label } : storedCredit;
   return {
     description,
+    focal,
     mediaId: p.mediaId,
     label: asset?.label ?? p.mediaId,
     card: asset?.card
       ? { file: asset.card.file, width: asset.card.width, height: asset.card.height }
       : null,
     caption: caption.trim() ? caption : null,
-    captionSource: { from: `b.${block.id}.p.caption.${locale}`, inherited },
+    captionSource: {
+      from: `b.${block.id}.p.${nested ? 'image.' : ''}caption.${locale}`,
+      inherited,
+    },
     credit: credit && (credit.work || credit.photographer) ? credit : null,
   };
 }
