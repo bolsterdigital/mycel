@@ -145,6 +145,9 @@ export const nl: Partial<Messages> = {
   'mail.closing.best.day': 'Beste dag: {n} op {when}',
   'mail.closing.best.week': 'Beste week: {n} in {when}',
   'mail.closing.best.month': 'Beste maand: {n} in {when}',
+  'mail.result.bars.day': 'Per dag. De hoogste staaf is {n}.',
+  'mail.result.bars.week': 'Per week. De hoogste staaf is {n}.',
+  'mail.result.bars.month': 'Per maand. De hoogste staaf is {n}.',
   'mail.result.button': 'Bekijk het resultaat',
   'mail.result.why':
     'Je krijgt deze mail omdat je aan {tenant} werkt. Uitzetten kan in je profiel:',

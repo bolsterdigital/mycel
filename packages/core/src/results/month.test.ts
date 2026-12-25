@@ -383,6 +383,35 @@ describe('the month report', () => {
       expect(JSON.stringify(event)).toContain(petition);
     });
 
+    it('shows each campaign as bars to who may read its course, the largest five', async () => {
+      await member('all', ['content:read', 'supporters:read', 'donations:read']);
+      await member('people', ['content:read', 'supporters:read']);
+      await member('money', ['content:read', 'donations:read']);
+      const fund = await campaign('Dak erop', 'fundraiser');
+      for (const [i, when] of [MID, '2026-12-12T10:00:00Z', '2026-12-13T10:00:00Z'].entries())
+        await payment(1000 * (i + 1), [['paid', when]], fund);
+      for (let i = 0; i < 5; i++) {
+        const id = await campaign(`Petitie ${i}`);
+        await sign(id);
+        await sign(id, '2026-12-20T10:00:00Z');
+      }
+      at(MORNING);
+      await run();
+      await uow.drain([subscriber()]);
+      const shown = (name: string) =>
+        [
+          ...mailer.sent
+            .find((m) => m.to.email === `${name}@example.org`)!
+            .html.matchAll(/font-weight:600">([^<]+)<\/p><p[^>]*>Per dag/g),
+        ].map((m) => m[1]);
+      expect(shown('money')).toEqual(['Dak erop']);
+      expect(shown('people')).toHaveLength(5);
+      expect(shown('people')).not.toContain('Dak erop');
+      expect(shown('all')).toHaveLength(5);
+      expect(shown('all')[0]).toBe('Dak erop');
+      expect(text('all')).toContain('- Petitie 4: 2 handtekeningen');
+    });
+
     it('names a refund on its own when nothing came in, in the member’s language', async () => {
       const { actor } = await member('all', ['tenant:admin']);
       await identity.setPreferences(actor.kind === 'operator' ? actor.operatorId : '', {

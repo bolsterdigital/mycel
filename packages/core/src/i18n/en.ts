@@ -142,6 +142,9 @@ export const en = {
   'mail.closing.best.day': 'Best day: {n} on {when}',
   'mail.closing.best.week': 'Best week: {n} in {when}',
   'mail.closing.best.month': 'Best month: {n} in {when}',
+  'mail.result.bars.day': 'Per day. The tallest bar is {n}.',
+  'mail.result.bars.week': 'Per week. The tallest bar is {n}.',
+  'mail.result.bars.month': 'Per month. The tallest bar is {n}.',
   'mail.result.button': 'View the result',
   'mail.result.why':
     'You get this e-mail because you work on {tenant}. You can switch it off in your profile:',

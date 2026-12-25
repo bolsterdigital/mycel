@@ -248,6 +248,9 @@ describe('the closing report', () => {
     expect(text('writer@example.org')).toContain('de stand op 11 december 2026');
     expect(text('writer@example.org')).toContain(`${origin}/admin/probe/profiel`);
     expect(text('writer@example.org')).not.toMatch(/Beste dag|tot en met/);
+    const html = (email: string) => mailer.sent.find((m) => m.to.email === email)!.html;
+    expect(html('admin@example.org')).toContain('Per day. The tallest bar is 17.');
+    expect(html('writer@example.org')).not.toMatch(/staaf|bgcolor/);
 
     // The outbox delivers it again: every intent is sent, so nothing more goes out.
     await closingMailSubscriber(deps()).handle(event!);
@@ -335,6 +338,13 @@ describe('the closing mail of a fundraiser', () => {
     expect(plain).toContain('24% van het doel van € 500');
     expect(plain).toContain('€ 15 is terugbetaald');
     expect(plain).toMatch(/Beste week: € 125,50 in 2.*8 november 2026/);
+  });
+
+  it('shows the weeks as bars under the figures, the refund under the line', () => {
+    const { html, text } = mail('nl');
+    expect(html.indexOf('Beste week')).toBeLessThan(html.indexOf('Per week. De hoogste staaf'));
+    expect(html.match(/<td height="\d+" bgcolor/g)).toHaveLength(2);
+    expect(text).not.toContain('staaf');
   });
 
   it('names one day when everything came in on it', () => {

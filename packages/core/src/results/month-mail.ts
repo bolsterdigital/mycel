@@ -2,13 +2,14 @@
 // left each list, and what money came in and went back. It words figures and counts nothing; a
 // figure the reader may not see is not in the report any more (`monthFor`).
 //
-// Rejected: a table (a phone gives it no room, and three numbers fit a sentence), and one large
+// Rejected: a table of the figures (a phone gives it no room, and three numbers fit a sentence), and one large
 // figure on top as in the other result mails (people and money have no sum).
 
 import { t } from '../i18n/index.js';
 import { pickAny } from '../i18n/locale.js';
 import type { MailAddress, MailMessage } from '../mailing/ports.js';
 import { formatAmount } from '../money/giving-mail.js';
+import { courseBars } from './course-bars.js';
 import {
   countFact,
   dayFormat,
@@ -17,6 +18,9 @@ import {
   type ResultMailSection,
 } from './layout.js';
 import type { MonthReport } from './month.js';
+
+/** Bars for this many campaigns, the largest first: Gmail cuts a mail off at 102 kB. */
+const BARS_UP_TO = 5;
 
 export interface MonthMailInput {
   /** Only what this recipient may read. */
@@ -58,10 +62,21 @@ function campaignFacts({ report, locale, defaultLocale }: MonthMailInput): strin
     const facts = money
       ? moneyFacts(locale, { ...money, gifts: course.participants }, counted)
       : [counted];
-    const name = pickAny(title, locale, defaultLocale) || t(locale, 'mail.result.untitled');
+    const name = nameOf(title, locale, defaultLocale);
     return facts.map((fact) => `${name}: ${fact}`);
   });
 }
+
+const nameOf = (title: Record<string, string>, locale: string, defaultLocale: string): string =>
+  pickAny(title, locale, defaultLocale) || t(locale, 'mail.result.untitled');
+
+/** The month of each campaign as bars, under its name. */
+const campaignBars = ({ report, locale, defaultLocale }: MonthMailInput): string =>
+  report.campaigns
+    .map(({ title, result }) => courseBars(locale, result, nameOf(title, locale, defaultLocale)))
+    .filter(Boolean)
+    .slice(0, BARS_UP_TO)
+    .join('');
 
 function streamFacts({ report: { money, campaigns }, locale }: MonthMailInput): string[] {
   const number = new Intl.NumberFormat(locale);
@@ -98,7 +113,11 @@ export function renderMonthMail(input: MonthMailInput): MailMessage {
   const number = new Intl.NumberFormat(locale);
   const month = dates.month(report.month);
   const sections: ResultMailSection[] = [
-    { title: t(locale, 'mail.month.campaigns'), facts: campaignFacts(input) },
+    {
+      title: t(locale, 'mail.month.campaigns'),
+      facts: campaignFacts(input),
+      bars: campaignBars(input),
+    },
     {
       title: t(locale, 'mail.month.lists'),
       facts: report.lists.map(({ list, joined, left, members }) =>
