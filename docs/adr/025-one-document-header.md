@@ -7,6 +7,7 @@
 - **Amended**: 2026-11-27, a third article profile Video/audio whose recording opens the header (MY-305), see [Amendment](#amendment-2026-11-27-the-media-profile).
 - **Rule 3 partly superseded**: 2026-12-12 by [ADR 041](041-wide-article-header.md), which adds the Wide image choice to article profiles.
 - **Rule 3 amended**: 2026-12-24, a page also chooses its layout, `reading` or `frame`, see [Amendment](#amendment-2026-12-24-the-page-layout).
+- **Amended**: 2026-12-25, a page in the `frame` layout has two starting lines: the lead stands beside the title and a call to action is a band, see [Amendment](#amendment-2026-12-25-two-lines-on-a-wide-page).
 - **Refines**: ADR 004 rules 1 and 5 (document metadata, versioned block schemas), ADR 012 rule 1 (page and article fields), ADR 020 rules 1 and 6 (stable ids, revisioned operations)
 - **Builds on**: ADR 007 (localisation), ADR 009 (one registry, HTML first), ADR 018 (revisions, baseRevisionId, separate publish capability)
 
@@ -71,3 +72,17 @@ A front page or an archive is a page of headings and card rows, and centring eac
 - The layout is read by the page's stylesheet and by the `sizes` of its images. Blocks, their order and every text representation are the same in both.
 
 Rejected: deriving the layout from the blocks (it would flip when an editor adds a paragraph), a fourth block width for the frame (every block would have to say what the page already says), and a choice to show the title on the front page (one more setting for a title the logo repeats).
+
+## Amendment 2026-12-25: two lines on a wide page
+
+The amendment of 2026-12-24 starts every part of a page in the `frame` layout on the frame's line. Beside text, about half the frame then stays empty, and the title is as large as on an article although it has twice the room. The `row` block brought a second line, the start of the frame's right half. The owner chose on 2026-12-25 to hold the whole page to it. For the `frame` layout this replaces "`frame` starts every part on the start edge of the frame":
+
+- **Every part starts on one of two lines: the frame (A) or the start of its right half (B).** The title stands on A and the lead on B, their capitals at one height; an event's when and where follow the lead. A lead without a visible title beside it (a front page, a cover) starts on A: beside an empty half it would look misplaced. Under 60rem of page width everything starts on A, under each other.
+- **A call to action is a band over the screen**, its title on A, its text and buttons on B. Its variant still chooses the colours; its width and alignment have no effect here and stay stored for the reading layout. As the page's last part it meets the footer.
+- **A pull quote starts on A** like everything else, no longer in the middle of its band.
+- **Titles are sized to the frame, and there are two distances**: one between groups of parts and a clearly smaller one inside a group. A heading belongs to what follows it, and a text to the part it introduces or closes.
+- The section archive and the site search follow the same rules. The reading layout, articles and campaign landing pages do not change, and neither does the HTML order: title, lead, when and where, image.
+
+The numbers live in `apps/web/src/lib/theme/layout/wide-page.css`; the rules in words are in `docs/architecture/content-layout.md` § Page layouts.
+
+Rejected: one equal distance between all parts (a "read all" link then stands as far from its own cards as from the next subject), a choice per page for where the lead stands, and refusing a call to action's width or alignment on a wide page, which would break stored revisions when a page changes layout.

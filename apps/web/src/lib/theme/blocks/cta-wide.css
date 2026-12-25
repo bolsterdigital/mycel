@@ -1,0 +1,82 @@
+/* A call to action on a page in the frame layout (ADR 025, amended 2026-12-25): a band over the
+   screen in its variant's own colours, the title on the frame and the text with its buttons on the
+   second line, at one height. Its width and alignment are for the reading layout. As the last part
+   it meets the footer, whose own line parts the two when they share a colour.
+   Rejected: a card in the text column, which on a page this wide read as an aside. */
+:is(.page[data-layout='frame'], .page[data-layout='frame'] > .preview-selectable) > .cta {
+  --inner-start: 0px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  margin-inline: 0;
+  padding: var(--band-inset) var(--frame-inset);
+  border-radius: 0;
+  text-align: start;
+}
+:is(.page[data-layout='frame'], .page[data-layout='frame'] > .preview-selectable) > .cta > * {
+  max-width: none;
+  margin: 0;
+}
+:is(.page[data-layout='frame'], .page[data-layout='frame'] > .preview-selectable) > .cta > h2 {
+  font-size: var(--row-title);
+  line-height: 1.04;
+  hyphens: manual;
+  text-box: trim-both cap alphabetic;
+}
+:is(.page[data-layout='frame'], .page[data-layout='frame'] > .preview-selectable) > .cta > p {
+  max-width: var(--text-width);
+  margin-block-start: var(--row-inner);
+  font-size: var(--row-text);
+  text-box: trim-start cap alphabetic;
+}
+:is(.page[data-layout='frame'], .page[data-layout='frame'] > .preview-selectable)
+  > .cta
+  > .actions {
+  justify-content: flex-start;
+  margin-block-start: var(--space-3);
+}
+@container (max-width: 30rem) {
+  :is(.page[data-layout='frame'], .page[data-layout='frame'] > .preview-selectable) > .cta > h2 {
+    hyphens: auto;
+    hyphenate-limit-chars: 12 5 5;
+  }
+}
+@container (max-width: 15rem) {
+  :is(.page[data-layout='frame'], .page[data-layout='frame'] > .preview-selectable) > .cta > h2 {
+    hyphenate-limit-chars: 8 3 3;
+  }
+}
+@container (min-width: 60rem) {
+  :is(.page[data-layout='frame'], .page[data-layout='frame'] > .preview-selectable) > .cta {
+    grid-template: auto auto 1fr / repeat(2, minmax(0, 1fr));
+    column-gap: var(--half-gap);
+  }
+  :is(.page[data-layout='frame'], .page[data-layout='frame'] > .preview-selectable) > .cta > * {
+    grid-column: 2;
+  }
+  :is(.page[data-layout='frame'], .page[data-layout='frame'] > .preview-selectable) > .cta > h2 {
+    grid-area: 1 / 1 / -1;
+  }
+  :is(.page[data-layout='frame'], .page[data-layout='frame'] > .preview-selectable)
+    > .cta
+    > h2
+    + :is(p, .actions) {
+    margin-block-start: 0;
+  }
+  @supports (hyphenate-limit-chars: 20 5 5) {
+    :is(.page[data-layout='frame'], .page[data-layout='frame'] > .preview-selectable) > .cta > h2 {
+      hyphens: auto;
+      hyphenate-limit-chars: 20 5 5;
+    }
+  }
+}
+/* It meets the footer, and in the zone above the footer the page as well. */
+.page[data-layout='frame']:is(
+    :has(> .cta:last-child),
+    :has(> .preview-selectable:last-child > .cta)
+  ) {
+  padding-block-end: 0;
+}
+.prefooter[data-layout='frame']:has(> .cta:first-child) {
+  padding-block-start: 0;
+}

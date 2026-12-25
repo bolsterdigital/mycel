@@ -175,7 +175,7 @@ export async function expectFramePage(page: Page, width: number, size: TextSize)
     expect(rails.wide, 'wide is the frame').toEqual(rails.frame);
     expect(await frameProblems(page, rails.frame)).toEqual([]);
     if (size === '100%') expect(await sizesProblems(page)).toEqual([]);
-    await expect(page.locator('main > h1')).toHaveCSS('text-align', 'start');
+    await expect(page.locator('.page-opening > h1')).toHaveCSS('text-align', 'start');
     const columns = (selector: string) =>
       page
         .locator(selector)

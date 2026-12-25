@@ -5,6 +5,7 @@
 <script lang="ts">
   import ArticleCard from '#lib/blocks/ArticleCard.svelte';
   import Blocks from '#lib/blocks/Blocks.svelte';
+  import Opening from '#lib/blocks/Opening.svelte';
   import Picture from '#lib/blocks/Picture.svelte';
   import Credit from '#lib/blocks/Credit.svelte';
   import { sizesOf } from '#lib/blocks/sizes.js';
@@ -42,23 +43,7 @@
   <meta property="og:url" content={data.head.canonical} />
 </svelte:head>
 
-<main class="page section-page" data-layout="frame">
-  {#if data.cover}
-    <figure class="block image width-wide page-hero">
-      <Picture image={data.cover} base={data.base} sizes={sizes.image.wide} framed eager />
-      {#if data.cover.caption || data.cover.credit}
-        <figcaption>
-          {#if data.cover.caption}<span class="caption-text">{data.cover.caption}</span>{/if}
-          {#if data.cover.credit}<Credit
-              credit={data.cover.credit}
-              words={blockCopy(data.locale).credit}
-              base={data.base}
-            />{/if}
-        </figcaption>
-      {/if}
-    </figure>
-  {/if}
-  <h1>{data.section.title}</h1>
+{#snippet introduction()}
   {#if data.section.description}<p class="lead">{data.section.description}</p>{/if}
   {#if data.section.links.length}
     <nav class="actions section-subscribe" aria-label={t('public.sections.subscribe')}>
@@ -81,6 +66,28 @@
       {/each}
     </nav>
   {/if}
+{/snippet}
+
+<main class="page section-page" data-layout="frame">
+  {#if data.cover}
+    <figure class="block image width-wide page-hero">
+      <Picture image={data.cover} base={data.base} sizes={sizes.image.wide} framed eager />
+      {#if data.cover.caption || data.cover.credit}
+        <figcaption>
+          {#if data.cover.caption}<span class="caption-text">{data.cover.caption}</span>{/if}
+          {#if data.cover.credit}<Credit
+              credit={data.cover.credit}
+              words={blockCopy(data.locale).credit}
+              base={data.base}
+            />{/if}
+        </figcaption>
+      {/if}
+    </figure>
+  {/if}
+  <Opening
+    title={data.section.title}
+    children={data.section.description || data.section.links.length ? introduction : undefined}
+  />
   {#if data.follow}
     <section class="section-follow" aria-labelledby="follow-by-mail-title">
       <h2 id="follow-by-mail-title">{t('public.sections.follow')}</h2>

@@ -9,6 +9,7 @@
 <script lang="ts">
   import { MAX_SEARCH_QUERY } from '@mycel/core';
   import ArticleCard from '#lib/blocks/ArticleCard.svelte';
+  import Opening from '#lib/blocks/Opening.svelte';
   import type { SearchSegment } from '@mycel/core';
   import { ui } from '../../../../../i18n/index.js';
   import type { PageProps } from './$types';
@@ -28,7 +29,7 @@
 )}{#each segments as segment, i (i)}{#if segment.match}<mark>{segment.text}</mark
       >{:else}{segment.text}{/if}{/each}{/snippet}
 <main class="page search-page" data-layout="frame">
-  <h1>{title}</h1>
+  <Opening {title} />
   <search>
     <form id="search-form" class="search-form" method="get" action={data.action}>
       <label for="search-q">{t('public.search.label')}</label>

@@ -245,10 +245,12 @@ export function layoutProblems(page: Page, within = 'body'): Promise<string[]> {
     // A heading in a card or panel sets its own distance; the margin of a heading in the flow
     // (headings.css) there is one nobody chose: 40 px of air above a title. The flow's
     // margin is read from a probe, so the check follows the theme's density and the text size.
-    // Prose inside a card is flow again.
+    // Prose inside a card is flow again. The probe's prose is not a part of the page itself: there
+    // the frame layout sets a first heading's margin to nothing, and every card would fail.
     const flow = document.createElement('div');
-    flow.className = 'rich-text';
-    const probe = flow.appendChild(document.createElement('h2'));
+    const prose = flow.appendChild(document.createElement('div'));
+    prose.className = 'rich-text';
+    const probe = prose.appendChild(document.createElement('h2'));
     (document.querySelector('main') ?? document.body).append(flow);
     const flowMargin = parseFloat(getComputedStyle(probe).marginBlockStart);
     flow.remove();

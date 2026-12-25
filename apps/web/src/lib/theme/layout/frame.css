@@ -1,8 +1,9 @@
-/* The frame layout of a page (ADR 025, amended 2026-12-24): a front page, an archive, a section or
+/* The frame layout of a page (ADR 025, amended 2026-12-24 and 2026-12-25): a front page, an archive, a section or
    the search. In the reading layout every part is centred on its own rail, so on a page of headings
    and card rows the headings start on one line and the cards on another. Here every part starts on
    the frame's line, under the logo: title, text and ordinary blocks keep the reading column at most
-   and begin there, a wide block is the frame, a full one stays the page's width.
+   and begin there, a wide block is the frame, a full one stays the page's width. What stands on the
+   second line, the start of the right half, and every size and distance is in wide-page.css.
    base.css reads the properties below; without them they fall back to the reading layout.
    Rejected: `.page` as a CSS grid with named lines, in which a floated image cannot stand beside
    text and the margins that meet the header and footer no longer collapse. */
@@ -35,12 +36,12 @@
   margin-block-start: 0;
 }
 /* A band runs to the screen's edges and its text starts on the line. What an editor centred or set
-   to the end, and a pull quote, whose lines are centred, stays in the middle of its band. */
+   to the end stays there in its band; a call to action has its own rule (blocks/cta-wide.css). */
 :is(.page[data-layout='frame'], .page[data-layout='frame'] > .preview-selectable)
-  > .width-full:is(.cta, .quote, .form, .video, .faq) {
+  > .width-full:is(.quote, .form, .video, .faq) {
   padding-inline: var(--frame-inset);
 }
-.page[data-layout='frame'] :is(.align-center, .align-end, .quote-pullquote) {
+.page[data-layout='frame'] :is(.align-center, .align-end) {
   --inner-start: auto;
 }
 .page[data-layout='frame'] .image.width-full {
