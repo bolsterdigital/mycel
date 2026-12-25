@@ -90,6 +90,12 @@ export * from './content/published/feed.js';
 export * from './content/published/share-card.js';
 export * from './content/blocks/overview.js';
 export * from './content/blocks/stories.js';
+export {
+  ROW_WORDS,
+  rowLength,
+  rowLengthWarnings,
+  type RowLengthMessage,
+} from './content/blocks/row.js';
 export { socialConversationLinks } from './content/blocks/social-conversation.js';
 export {
   CHART_SHAPES,

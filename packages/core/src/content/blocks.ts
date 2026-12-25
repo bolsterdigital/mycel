@@ -15,6 +15,7 @@ import { z } from 'zod';
 import { Locale } from '../i18n/locale.js';
 import { BLOCK_DEFINITIONS, type BlockDefinition, type LocalField } from './block-types.js';
 import { CtaV1Props, CtaV2Props, CtaV3Props } from './blocks/cta-schema.js';
+import { setsRowsWide } from './blocks/row.js';
 import type { RichTextDoc } from './rich-text.js';
 
 export * from './block-types.js';
@@ -40,12 +41,20 @@ export const INSERTABLE_BLOCK_TYPES: readonly BlockType[] = BLOCK_TYPES.filter(
 /**
  * The types this document can still take: `INSERTABLE_BLOCK_TYPES` without a second `paywall`,
  * since the marker teaser takes exactly one and an insert of another is refused. One place for
- * the rule, so a picker never offers what core refuses. Rejected: filtering in each front.
+ * the rule, so a picker never offers what core refuses. A `row` is offered on a page in the frame
+ * layout only: elsewhere its parts stand under each other, which a heading, a text and an image do
+ * as well. Core accepts it everywhere, so a page that changes its layout keeps its rows. Rejected:
+ * filtering in each front.
  */
-export function insertableBlockTypes(blocks: readonly { type: string }[]): readonly BlockType[] {
-  return blocks.some((b) => b.type === 'paywall')
-    ? INSERTABLE_BLOCK_TYPES.filter((type) => type !== 'paywall')
-    : INSERTABLE_BLOCK_TYPES;
+export function insertableBlockTypes(doc: {
+  blocks: readonly { type: string }[];
+  presentation?: object | undefined;
+}): readonly BlockType[] {
+  const paywall = doc.blocks.some((b) => b.type === 'paywall');
+  const wide = setsRowsWide(doc);
+  return INSERTABLE_BLOCK_TYPES.filter(
+    (type) => !(type === 'paywall' && paywall) && !(type === 'row' && !wide)
+  );
 }
 
 /** The props of one type as stored (defaults applied) and as a caller may send them. */

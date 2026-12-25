@@ -42,7 +42,9 @@ export type RestView =
   /** The picture itself at card scale, with the caption and credit the page shows. */
   | 'image'
   /** The words as the page sets them (`BlockText`): a heading, a text, a quote, a callout, an FAQ, a CTA, a video's title, a form's shape, a paywall's boundary, a legacy hero's words under its picture. */
-  | 'text';
+  | 'text'
+  /** A row: its words beside its image in the box the page crops it to (`BlockRow`). */
+  | 'row';
 
 export interface BlockPresentation {
   rest: RestView;
@@ -113,8 +115,7 @@ export const BLOCK_PRESENTATION: { readonly [T in BlockType]: BlockPresentation 
   stories: { rest: 'text', display: ['width'], source: [], stage: 'C3' },
   paywall: { rest: 'text', display: [], source: [], stage: 'C4' },
   hero: { rest: 'text', display: ['variant', 'width', 'align'], source: [], stage: 'C4' },
-  // Its summary, the title with a thumbnail, until the rest view shows the row itself.
-  row: { rest: 'text', display: [], source: [], stage: 'C2' },
+  row: { rest: 'row', display: [], source: [], stage: 'C2' },
   // MY-324: the title at rest; the source and note fold away like a video's credits.
   chart: { rest: 'text', display: [], source: ['source', 'note'], stage: 'C3' },
 };

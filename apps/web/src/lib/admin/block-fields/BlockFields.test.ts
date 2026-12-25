@@ -108,3 +108,17 @@ describe('overview dossier filter (MY-260)', () => {
     );
   });
 });
+
+describe('the image of a row', () => {
+  it('says what happens without one, and has no box to tick beside the picker', () => {
+    const html = render(BlockFields, {
+      props: { ...props, values: {}, block: { type: 'row' as const, image: null } },
+    }).body;
+    expect(html).toContain('Zonder beeld staat de kop links en de tekst rechts.');
+    expect(html).not.toContain('p.image.present');
+    // The picker stands before what belongs to a chosen image, which block-row.css then shows.
+    expect(html.indexOf('data-name="b.f.p.image.mediaId"')).toBeLessThan(
+      html.indexOf('class="ui-image-use"')
+    );
+  });
+});

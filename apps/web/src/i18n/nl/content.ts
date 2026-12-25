@@ -613,7 +613,7 @@ export const content: Partial<Record<UiKey, string>> = {
     'Je bewerkt een nieuwere revisie; die gaat niet vanzelf mee.',
   'admin.content.publication.ready': 'Klaar om te publiceren.',
   'admin.content.publication.issues': 'Wat publiceren in deze taal nog tegenhoudt:',
-  'admin.content.publication.warnings': 'Publiceren kan, maar dit mist nog:',
+  'admin.content.publication.warnings': 'Publiceren kan. Kijk hier nog even naar:',
   'admin.content.publication.restricted':
     'Dit item is besloten: bezoekers zonder toegang zien de teaser en een uitnodiging om in te loggen.',
   'admin.content.publication.readOnly':

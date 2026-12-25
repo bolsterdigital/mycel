@@ -85,4 +85,43 @@ describe('readiness', () => {
         ],
       });
   });
+
+  it('warns about the length of a row per locale on a wide page, and lets it publish', () => {
+    const text = (n: number) => ({
+      type: 'doc',
+      content: [{ type: 'paragraph', content: [{ type: 'text', text: 'woord '.repeat(n) }] }],
+    });
+    const page = (presentation: object) =>
+      ContentDocument.parse({
+        type: 'page',
+        defaultLocale: 'nl',
+        locales: ['nl', 'en'],
+        title: { nl: 'Over ons', en: 'About us' },
+        presentation,
+        blocks: [
+          {
+            id: 'rij',
+            type: 'row',
+            version: 1,
+            props: {
+              title: { nl: 'Buiten beginnen', en: 'Start outside' },
+              body: { nl: text(12), en: text(40) },
+            },
+          },
+        ],
+      });
+    expect(readiness(page({ layout: 'frame' }), 'nl')).toEqual({
+      issues: [],
+      warnings: [
+        {
+          path: 'blocks.0.props.body',
+          field: 'block-rij',
+          copy: 'admin.block.row.fewBesideTitle',
+          values: { words: '12' },
+        },
+      ],
+    });
+    expect(readiness(page({ layout: 'frame' }), 'en').warnings).toEqual([]);
+    expect(readiness(page({}), 'nl').warnings).toEqual([]);
+  });
 });

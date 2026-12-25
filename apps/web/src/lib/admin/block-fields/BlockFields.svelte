@@ -19,6 +19,7 @@
   import HeroAltRow from '../hero-alt/HeroAltRow.svelte';
   import WritingSurface from '#lib/editor/WritingSurface.svelte';
   import { toTiptap } from '#lib/editor/article-document.js';
+  import { mediaKeyOf } from '#lib/editor/block-form.js';
   import { fromMarkdown } from '#lib/editor/markdown.js';
   import {
     BLOCK_DEFINITIONS,
@@ -644,8 +645,12 @@
       <p class="ui-hint">{label(f.key)}: {t('admin.chart.pick.later')}</p>
     {/if}
   {:else if f.kind === 'group'}
-    <Fieldset legend={label(f.key)}>
-      {#if f.optional === 'omit'}
+    {@const media = f.optional === 'omit' ? mediaKeyOf(f) : undefined}
+    <Fieldset
+      legend={label(f.key)}
+      hint={block?.type === 'row' && media ? t('admin.block.row.imageHint') : undefined}
+    >
+      {#if f.optional === 'omit' && !media}
         <Checkbox
           id={id(`${name}.present`)}
           name="{name}.present"
@@ -653,9 +658,29 @@
           checked={v(`${name}.present`) === 'on'}
         />
       {/if}
-      {#each f.fields as sub (sub.key)}
-        {@render field(sub, `${name}.${sub.key}`)}
-      {/each}
+      {#if media}
+        <!-- What belongs to an image shows once there is one (block-row.css), also unscripted. -->
+        {#each f.fields.filter((sub) => sub.key === media) as sub (sub.key)}
+          {@render field(sub, `${name}.${sub.key}`)}
+        {/each}
+        <div class="ui-image-use">
+          {#each f.fields.filter((sub) => sub.key !== media) as sub (sub.key)}
+            {#if sub.kind === 'group'}
+              <details
+                class="ui-fold ui-block-group"
+                open={invalid.some((n) => n.startsWith(`${name}.${sub.key}`))}
+              >
+                <summary>{t('admin.block.group.source')}</summary>
+                {@render field(sub, `${name}.${sub.key}`)}
+              </details>
+            {:else}{@render field(sub, `${name}.${sub.key}`)}{/if}
+          {/each}
+        </div>
+      {:else}
+        {#each f.fields as sub (sub.key)}
+          {@render field(sub, `${name}.${sub.key}`)}
+        {/each}
+      {/if}
     </Fieldset>
   {:else if f.kind === 'list'}
     {@const rows = Number(v(`${name}.rows`)) || 0}

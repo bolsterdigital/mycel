@@ -1,0 +1,79 @@
+/* A row on the edit screen: at rest its words and its image beside each other, and in the
+   form the fields of an image that show once one is chosen. A file of its own because ui.css is at
+   its ceiling (scripts/gates/file-size); same layer and the same tokens.
+
+   The boxes are those of a wide page (theme/blocks/row.css) at its smallest height, 9/16 of
+   half the frame, where a text of 30 to 80 words leaves them: a landscape fills the half, a square
+   takes 75% of it and a portrait 60%. Rejected: letting the box follow the text here too, since
+   this card sets its text larger against its width than the page does, and would show more of the
+   image than the page. */
+@layer tokens, base, components;
+
+@layer components {
+  .ui-block-row {
+    display: grid;
+    gap: var(--space-2);
+  }
+  @container (min-width: 32rem) {
+    .ui-block-row {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: start;
+    }
+  }
+  /* While the block is open its fields show the same, so all of it steps aside, not only the words. */
+  .ui-block-card:has(> .ui-block-card-content > .ui-block-card-fold[open]) .ui-block-row {
+    display: none;
+  }
+  .ui-block-row .ui-block-text-prose {
+    margin-block-start: var(--space-1);
+  }
+  .ui-block-row .ui-block-text > .ui-block-text-prose:first-child {
+    margin-block-start: 0;
+  }
+  .ui-block-row .ui-block-image[data-shape] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ui-block-row .ui-block-image[data-shape] > img {
+    inline-size: 100%;
+    max-inline-size: none;
+    block-size: auto;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+  }
+  .ui-block-row .ui-block-image[data-shape='square'] > img {
+    inline-size: 75%;
+    aspect-ratio: 4 / 3;
+  }
+  .ui-block-row .ui-block-image[data-shape='portrait'] > img {
+    inline-size: 60%;
+    aspect-ratio: 16 / 15;
+  }
+  .ui-block-row-advice {
+    margin-block: var(--space-1) 0;
+  }
+  .ui-block-row-advice[hidden] {
+    display: none;
+  }
+
+  /* The group around it already carries the frame and the name of the image. */
+  .ui-fields:has(> .ui-image-use) > .ui-media-picker {
+    padding: 0;
+    border: 0;
+  }
+  .ui-fields:has(> .ui-image-use) > .ui-media-picker > legend {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .ui-image-use {
+    display: grid;
+    gap: inherit;
+    min-width: 0;
+  }
+  .ui-fields:has(> .ui-media-picker input[type='radio'][value='']:checked) > .ui-image-use {
+    display: none;
+  }
+}

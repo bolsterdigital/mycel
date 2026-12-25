@@ -9,7 +9,13 @@
 // JavaScript, and two editors in different zones would read one plan differently) and UTC in the
 // form (an editor plans 09:00 local, not 07:00 or 08:00 depending on the season).
 
-import { UseCaseError, altWarnings, readinessIssues, type ContentDocument } from '@mycel/core';
+import {
+  UseCaseError,
+  altWarnings,
+  readinessIssues,
+  rowLengthWarnings,
+  type ContentDocument,
+} from '@mycel/core';
 import { issueCopy } from './edit-copy.js';
 import { fromLocalInput, localInput } from '../../public/wall-clock.js';
 export { fromLocalInput, localInput } from '../../public/wall-clock.js';
@@ -72,8 +78,8 @@ export const issuePath = (path: string, message: string, locale: string): string
 
 /**
  * What stops a publish in `locale`, with a link to the field where the page has one, and what
- * does not stop it but is still missing: an image placed without a description (ADR 020 rule 3),
- * the same in every locale.
+ * does not stop it but deserves a look: an image placed without a description (ADR 020 rule 3),
+ * the same in every locale, and a row whose text is short or long for what stands beside it.
  */
 export function readiness(doc: ContentDocument, locale: string) {
   const blockField = (path: string) => {
@@ -86,10 +92,14 @@ export function readiness(doc: ContentDocument, locale: string) {
       field: i.path.startsWith('blocks.') ? blockField(i.path) : fieldOf(i.path, locale),
       copy: issueCopy(i.message),
     })),
-    warnings: altWarnings(doc).map((w) => ({
+    warnings: [
+      ...altWarnings(doc).map((w) => ({ ...w, params: undefined })),
+      ...rowLengthWarnings(doc, locale),
+    ].map((w) => ({
       path: w.path,
       field: `block-${w.blockId}`,
       copy: issueCopy(w.message),
+      ...(w.params ? { values: w.params } : {}),
     })),
   };
 }

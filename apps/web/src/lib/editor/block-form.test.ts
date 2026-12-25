@@ -350,6 +350,19 @@ describe('block forms', () => {
     expect(props).not.toHaveProperty('credit');
   });
 
+  it('has the image of a row when one is chosen, without a box to tick', () => {
+    const row = examples.find((e) => e.name === 'row-landscape')!;
+    const values = formValues(row.fields, row.props, LOCALES);
+    expect(values).not.toHaveProperty('p.image.present');
+    expect(propsFromForm(row.fields, postedValues(values), row.props).props).toHaveProperty(
+      'image.mediaId',
+      values['p.image.mediaId']
+    );
+    values['p.image.mediaId'] = '';
+    const { props } = propsFromForm(row.fields, postedValues(values), row.props);
+    expect(props).not.toHaveProperty('image');
+  });
+
   it('reports rich text it cannot read and keeps the stored value', () => {
     const text = examples.find((e) => e.name === 'rich-text')!;
     const values = formValues(text.fields, text.props, LOCALES);

@@ -192,6 +192,22 @@ export function isBlankDoc(value: unknown): boolean {
   return !hasWords(value);
 }
 
+/**
+ * The words of a document as a reader counts them: what stands between spaces and holds a letter
+ * or a digit, so a loose dash is none. A footnote's text travels in a mark and is not counted.
+ */
+export function wordsIn(doc: RichTextDoc | undefined): number {
+  let text = '';
+  const visit = (node: unknown): void => {
+    const n = node as { type?: string; text?: string; content?: unknown[] };
+    text += n.text ?? (n.type === 'hard_break' ? ' ' : '');
+    for (const child of n.content ?? []) visit(child);
+    if (n.type === 'paragraph' || n.type === 'heading') text += ' ';
+  };
+  if (doc) visit(doc);
+  return text.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
+}
+
 /** The content item ids a document links to, for tenant-scoped reference checks. */
 export function linkedItemIds(doc: RichTextDoc): string[] {
   const found: string[] = [];

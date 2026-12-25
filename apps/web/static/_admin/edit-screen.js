@@ -29,6 +29,7 @@
 // (browsers only allow their own), and comparing every field with its initial value (a value
 // typed and typed back still counts as a change, which errs on the side of asking).
 import { selectBlockName } from './block-name.js';
+import { updateLength } from './row-length.js';
 
 const form = document.getElementById('item-edit');
 
@@ -317,11 +318,25 @@ if (form instanceof HTMLFormElement) {
     name.textContent = selected.name;
     input.placeholder = selected.automatic;
   };
+  /** A row's advice follows its text and its image; a list or a heading ends a word too. */
+  const adviseLength = (card) => {
+    for (const note of card?.querySelectorAll('[data-row-length]') ?? []) {
+      const editor = editorOf(note.dataset.rowLength);
+      if (!editor) continue;
+      const parts = [...editor.querySelectorAll('p, h1, h2, h3, h4')];
+      const text = parts.map((part) => part.textContent).join(' ');
+      updateLength(note, text, !!controlOf(note.dataset.image)?.value);
+    }
+  };
   form.addEventListener('input', (event) => {
     const card = event.target.closest?.('[data-block-card]');
     const rest = card?.querySelector('[data-block-rest]');
     if (rest) renameCard(rest);
+    adviseLength(card);
   });
+  form.addEventListener('change', (event) =>
+    adviseLength(event.target.closest?.('[data-block-card]'))
+  );
   /** What the plain fields of a fold held when it opened. */
   const restFolds = new WeakMap();
   // Also called from the click that opens a fold: `toggle` comes a task later, after a fast typist.
@@ -349,6 +364,7 @@ if (form instanceof HTMLFormElement) {
         [...editors].some((editor) => editor.innerHTML !== opened.get(editor));
       restFolds.delete(fold);
       if (edited) queueMicrotask(() => renameCard(rest));
+      if (edited) adviseLength(fold.closest('[data-block-card]'));
       if (entries && edited) rebuildEntries(entries.closest('[data-rest-list]'), entries);
       for (const line of rest.querySelectorAll('[data-rest-from]')) {
         const names = line.dataset.restFrom;

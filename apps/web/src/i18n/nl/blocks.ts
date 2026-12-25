@@ -192,6 +192,13 @@ export const blocks: Partial<Record<UiKey, string>> = {
   'admin.block.type.callout': 'Kader',
   'admin.block.type.faq': 'Vragen en antwoorden',
   'admin.block.type.row': 'Tekst naast beeld',
+  'admin.block.row.imageHint': 'Zonder beeld staat de kop links en de tekst rechts.',
+  'admin.block.row.fewBesideImage':
+    'Weinig tekst naast dit beeld ({words} woorden). Vanaf ongeveer 30 staat het in verhouding.',
+  'admin.block.row.fewBesideTitle':
+    'Weinig tekst naast deze kop ({words} woorden). Vanaf ongeveer 30 staat het in verhouding.',
+  'admin.block.row.manyBesideImage':
+    'Veel tekst naast dit beeld ({words} woorden). Boven de 80 loopt de tekst onder het beeld door. Zet de rest als gewone tekst eronder.',
   'admin.block.type.quote': 'Citaat',
   'admin.block.type.video': 'Video uit bibliotheek',
   'admin.block.type.social-conversation': 'Gespreksblok',

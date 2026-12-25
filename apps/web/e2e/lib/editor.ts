@@ -72,8 +72,9 @@ export async function block(page: Page, n: number): Promise<Locator> {
   const details = card(page, n).locator('details.block');
   if ((await details.getAttribute('open')) === null)
     await details.locator(':scope > summary').click();
+  // Visible ones: what belongs to an image is hidden until one is chosen, for a person too.
   const closed = details.locator(
-    'details.ui-block-group:not([open]), details[data-block-alt]:not([open])'
+    'details.ui-block-group:not([open]):visible, details[data-block-alt]:not([open]):visible'
   );
   while ((await closed.count()) > 0) await closed.first().locator(':scope > summary').click();
   return details;

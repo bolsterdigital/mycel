@@ -26,6 +26,7 @@ import { exerciseSiteSocial } from './lib/site-navigation/social';
 import { exerciseAccessTiers } from './lib/access/tiers';
 import { exerciseBlockNames } from './lib/blocks/names';
 import { exerciseBlockMove } from './lib/block-move';
+import { exerciseRowEditor } from './lib/blocks/row-editor';
 import { tenantId, withInvoker } from './lib/invoker';
 import { NARROW, TEXT_SIZES, layoutGate, setTextSize, setTextSpacing } from './lib/layout';
 import { ADMIN, login } from './lib/login';
@@ -2091,8 +2092,9 @@ test('social profiles from the site screen show as icons in the footer', ({ page
 test('an erased author stays visible and can be removed', async ({ page, request }) => {
   await exerciseErasedAuthor(page, request);
 });
-test.describe('access tiers', () => {
+test.describe('access tiers and rows', () => {
   test.use({ locale: 'nl-NL' });
+  test('a wide page takes a row', ({ page }) => exerciseRowEditor(page));
   test('a tier is made and chosen', ({ page, request, browser }) =>
     exerciseAccessTiers(page, request, browser));
 });

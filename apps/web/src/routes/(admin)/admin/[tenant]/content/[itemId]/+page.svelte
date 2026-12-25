@@ -231,7 +231,6 @@
     const x = data.values[k];
     return typeof x === 'string' ? x : '';
   };
-  /** Whether a refused save named this field. */
   const flagged = (name: string) => issues.some((i) => i.name === name);
   /** A refused save, or a refused publish, which names its issues with a link instead (#158). */
   const heroAltRefused = $derived(
@@ -416,6 +415,7 @@
         canWrite={data.canWrite}
         saveAction={action('save')}
         repeated={workspace?.repeated.includes(b.id)}
+        wide={saved('pageLayout') === 'frame'}
       />{/snippet}
     {#snippet actions()}
       {#if data.canWrite}

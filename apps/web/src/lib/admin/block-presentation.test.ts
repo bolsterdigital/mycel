@@ -59,6 +59,10 @@ describe('block presentation', () => {
     expect(groupOf('hero', 'image')).toBe('content');
   });
 
+  it('shows a row as the page sets it, with nothing to choose under display', () => {
+    expect(BLOCK_PRESENTATION.row).toMatchObject({ rest: 'row', display: [], source: [] });
+  });
+
   it('shows the image pilot as a picture, with layout under display and credit as source', () => {
     expect(BLOCK_PRESENTATION.image).toMatchObject({ rest: 'image', stage: 'A' });
     expect(groupOf('image', 'layout')).toBe('display');

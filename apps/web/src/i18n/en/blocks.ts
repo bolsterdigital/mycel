@@ -185,6 +185,14 @@ export const blocks = {
   'admin.block.type.callout': 'Callout',
   'admin.block.type.faq': 'Questions and answers',
   'admin.block.type.row': 'Text beside image',
+  'admin.block.row.imageHint':
+    'Without an image the title stands on the left and the text on the right.',
+  'admin.block.row.fewBesideImage':
+    'Little text beside this image ({words} words). From about 30 it is in proportion.',
+  'admin.block.row.fewBesideTitle':
+    'Little text beside this title ({words} words). From about 30 it is in proportion.',
+  'admin.block.row.manyBesideImage':
+    'A lot of text beside this image ({words} words). Above 80 the text runs on below the image. Put the rest under it as ordinary text.',
   'admin.block.type.quote': 'Quote',
   'admin.block.type.video': 'Video from library',
   'admin.block.type.social-conversation': 'Social conversation',
