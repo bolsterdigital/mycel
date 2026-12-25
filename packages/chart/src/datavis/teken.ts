@@ -1,4 +1,4 @@
-// Copied from datavis 8eabaad src/lib/teken.ts. Change it there and copy again (packages/chart/README.md).
+// Copied from datavis c72f289 src/lib/teken.ts. Change it there and copy again (packages/chart/README.md).
 /**
  * Van een grafiek (type, tabel, kleuren) naar wat een component tekent. Elk type leest
  * zijn tabel op één vaste manier en gooit bij het bouwen als de tabel daar niet bij

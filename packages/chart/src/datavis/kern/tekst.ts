@@ -1,4 +1,4 @@
-// Copied from datavis 8eabaad src/lib/kern/tekst.ts. Change it there and copy again (packages/chart/README.md).
+// Copied from datavis c72f289 src/lib/kern/tekst.ts. Change it there and copy again (packages/chart/README.md).
 /**
  * Tekst in de tekening: meten, afbreken en zetten. Overgenomen uit tegenmacht-gasten
  * (`site/src/lib/og/teken.ts`: `breedte`, `regel`, `wikkel`, `pas`) en losgemaakt van de
@@ -55,7 +55,10 @@ export interface Zetter {
   breedte(tekst: string, maat: number, snit?: Snit): number;
   /** Eén regel; `y` is de basislijn. */
   regel(tekst: string, x: number, y: number, zet: Zet): string;
-  /** Op woorden afbreken tot regels van hooguit `breed`; meer dan `max`: de laatste met "…". */
+  /**
+   * Op woorden afbreken tot regels van hooguit `breed`; meer dan `max`: de laatste met "…".
+   * Een woord dat alleen al te breed is, breekt na een streepje of met een streepje.
+   */
   wikkel(tekst: string, maat: number, breed: number, snit?: Snit, max?: number): string[];
 }
 
@@ -114,12 +117,16 @@ export function zetter(t: Tokens, doel: Doel, el: Element, letters: Letters = {}
     snit: Snit = 'tekst',
     max = Infinity
   ) => {
-    const woorden = tekst.trim().split(/\s+/).filter(Boolean);
+    const woorden = tekst
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .flatMap((w) => breek(w, (deel) => breedte(deel, maat, snit) <= breed));
     const regels: string[] = [];
     let nu = '';
-    for (const w of woorden) {
+    for (const { deel: w, vast } of woorden) {
       const proef = nu ? `${nu} ${w}` : w;
-      if (nu && breedte(proef, maat, snit) > breed) {
+      if (nu && (vast || breedte(proef, maat, snit) > breed)) {
         regels.push(nu);
         nu = w;
       } else nu = proef;
@@ -135,6 +142,41 @@ export function zetter(t: Tokens, doel: Doel, el: Element, letters: Letters = {}
   };
 
   return { breedte, regel, wikkel };
+}
+
+/** Een deel van een woord; `vast` als het op een nieuwe regel moet beginnen. */
+interface Deel {
+  deel: string;
+  vast: boolean;
+}
+
+/**
+ * Een woord in delen die elk passen: liefst na een streepje of schuine streep in het woord
+ * zelf, anders zo laat mogelijk met een streepje erbij. Past het woord, dan blijft het heel.
+ */
+function breek(woord: string, past: (deel: string) => boolean): Deel[] {
+  const uit: Deel[] = [];
+  let rest = woord;
+  while (!past(rest)) {
+    // Per teken met zijn losse accenten, zodat een accent nooit alleen op de volgende regel komt.
+    const tekens = rest.match(/\P{M}\p{M}*|\p{M}+/gu) ?? [];
+    let eigen = '';
+    let gezet = '';
+    let voor = '';
+    for (const t of tekens.slice(0, -1)) {
+      voor += t;
+      if (/[-/]$/.test(voor)) {
+        if (past(voor)) eigen = voor;
+      } else if (past(`${voor}-`)) gezet = voor;
+    }
+    const kop = eigen || gezet || tekens[0]!;
+    // Zelfs één teken past niet: dan houdt het op.
+    if (kop.length >= rest.length) break;
+    uit.push({ deel: eigen || !gezet ? kop : `${kop}-`, vast: uit.length > 0 });
+    rest = rest.slice(kop.length);
+  }
+  uit.push({ deel: rest, vast: uit.length > 0 });
+  return uit;
 }
 
 /** De basislijn van een regel tekst die verticaal op `midden` moet staan. */

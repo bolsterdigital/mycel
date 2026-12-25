@@ -1,4 +1,4 @@
-// Copied from datavis 8eabaad src/lib/kern/html.ts. Change it there and copy again (packages/chart/README.md).
+// Copied from datavis c72f289 src/lib/kern/html.ts. Change it there and copy again (packages/chart/README.md).
 /**
  * Wat bij elke grafiek hoort naast de tekening, als HTML-tekst zonder framework: de tabel
  * (het tekstuele alternatief, dezelfde rijen als de tekening) en de hele figuur met titel,

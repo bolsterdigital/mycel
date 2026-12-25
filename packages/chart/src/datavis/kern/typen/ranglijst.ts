@@ -1,8 +1,9 @@
-// Copied from datavis 8eabaad src/lib/kern/typen/ranglijst.ts. Change it there and copy again (packages/chart/README.md).
+// Copied from datavis c72f289 src/lib/kern/typen/ranglijst.ts. Change it there and copy again (packages/chart/README.md).
 /**
  * De grootste eerst, liggend, in de kleur van hun groep (Tegenmacht,
- * grafiek/Ranglijst.astro). In een breed vak staat de naam links van de staaf, in een
- * smal vak erboven. De grafiek toont de top; de tabel heeft ze allemaal.
+ * grafiek/Ranglijst.astro). In een breed vak staat de naam links van de staaf; in een smal
+ * vak, of als een van de namen niet op één regel in de kolom past, staan ze er allemaal boven.
+ * Een naam wordt nooit afgekapt. De grafiek toont de top; de tabel heeft ze allemaal.
  *
  * Is er een hoogte te vullen (een kader), dan worden de staven dikker en de rijen ruimer,
  * tot een grens: daarboven blijft de rest leeg.
@@ -10,7 +11,17 @@
 import type { Ranglijst } from '../../model.js';
 import type { Woorden } from '../../taal.js';
 import { ranglijst } from '../../teken.js';
-import { alinea, balk, legenda, MAAT, sleutel, type Ctx, type Stuk } from '../vormen.js';
+import {
+  alinea,
+  balk,
+  legenda,
+  MAAT,
+  naamRegels,
+  regelafstand,
+  sleutel,
+  type Ctx,
+  type Stuk,
+} from '../vormen.js';
 
 export function tekenRanglijst(g: Ranglijst, ctx: Ctx): Stuk {
   const r = ranglijst(g);
@@ -24,12 +35,19 @@ export function tekenRanglijst(g: Ranglijst, ctx: Ctx): Stuk {
     r.van > r.plekken.length ? ctx.w.eersteVan(nl(r.plekken.length), nl(r.van)) : null;
   const nootHoogte = nootTekst ? alinea(ctx, nootTekst, 0).hoogte : 0;
 
+  const langste = Math.max(...r.plekken.map((p) => ctx.z.breedte(p.naam, MAAT.naam, 'vet')));
+  const boven = ctx.smal || langste + 10 > ctx.breed * 0.4;
+  const namen = r.plekken.map((p) =>
+    boven ? ctx.z.wikkel(p.naam, MAAT.naam, ctx.breed, 'vet') : [p.naam]
+  );
+  const extra = namen.reduce((s, x) => s + (x.length - 1) * regelafstand(MAAT.naam), 0);
+
   // Wat er bij oprekken groeit, van 0 (de vaste maten) tot 1 (de grens). De hoogte is lineair
   // in `k`, dus de k die de hoogte vult volgt uit de hoogte bij 0 en bij 1.
   const n = r.plekken.length;
   const maten = (k: number) => ({
     h: 18 + 14 * k,
-    tussen: (ctx.smal ? 10 : 8) + 10 * k,
+    tussen: (boven ? 10 : 8) + 10 * k,
     onderNaam: 6 + 4 * k,
     onderLegenda: 10 + 8 * k,
     voorNoot: 12 + 4 * k,
@@ -41,7 +59,7 @@ export function tekenRanglijst(g: Ranglijst, ctx: Ctx): Stuk {
       m.onderLegenda +
       n * m.h +
       (n - 1) * m.tussen +
-      (ctx.smal ? n * (MAAT.naam + m.onderNaam) : 0) +
+      (boven ? n * (MAAT.naam + m.onderNaam) + extra : 0) +
       (nootTekst ? m.voorNoot + nootHoogte : 0)
     );
   };
@@ -53,32 +71,18 @@ export function tekenRanglijst(g: Ranglijst, ctx: Ctx): Stuk {
 
   const getalB =
     Math.max(...r.plekken.map((p) => ctx.z.breedte(nl(p.aantal), MAAT.getal, 'vet'))) + 8;
-  const naamB = ctx.smal
-    ? 0
-    : Math.min(
-        ctx.breed * 0.4,
-        Math.max(...r.plekken.map((p) => ctx.z.breedte(p.naam, MAAT.naam, 'vet'))) + 14
-      );
+  const naamB = boven ? 0 : Math.min(ctx.breed * 0.4, langste + 14);
   const ruimte = ctx.breed - naamB - getalB;
 
   r.plekken.forEach((p, i) => {
     if (i > 0) y += tussen;
-    let plek = '';
-    if (ctx.smal) {
-      plek += ctx.z.regel(p.naam, 0, y + MAAT.naam, {
-        maat: MAAT.naam,
-        snit: 'vet',
-        kleur: ctx.t.inkt,
-      });
-      y += MAAT.naam + onderNaam;
-    } else {
-      const [naam] = ctx.z.wikkel(p.naam, MAAT.naam, naamB - 10, 'vet', 1);
-      plek += ctx.z.regel(naam!, 0, y + h / 2 + MAAT.naam * 0.35, {
-        maat: MAAT.naam,
-        snit: 'vet',
-        kleur: ctx.t.inkt,
-      });
-    }
+    const naam = namen[i]!;
+    let plek = naamRegels(ctx, naam, 0, boven ? y + MAAT.naam : y + h / 2 + MAAT.naam * 0.35, {
+      maat: MAAT.naam,
+      snit: 'vet',
+      kleur: ctx.t.inkt,
+    });
+    if (boven) y += MAAT.naam + (naam.length - 1) * regelafstand(MAAT.naam) + onderNaam;
     const w = ruimte * r.breedte(p.aantal);
     plek += balk(
       ctx,

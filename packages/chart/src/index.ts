@@ -215,15 +215,16 @@ export function frameSvg(spec: ChartSpec, o: FrameOptions): string {
 
 /**
  * How wide the drawing for a mail is, in the units its letters are sized in: the smallest is 12. A
- * mail shows it 552 px wide, or 342 on a phone, so with the margin it stays under 456 to keep those
- * letters at 9 px there. A ranking and a waffle go under the width where the copy puts names beside
- * the drawing, which cuts a long name off; above it a line keeps its labels between the ends.
+ * mail shows it 552 px wide, or 326 on a phone of 390, so with the margin it stays under 434 to keep
+ * those letters at 9 px there. From 420 the copy draws its wide form, in which a line keeps its
+ * labels between the ends. A ranking and a waffle are drawn narrow, with larger letters: their names
+ * stand above the drawing there, whatever their length.
  */
 const MAIL_WIDTH: Record<ChartSpec['type'], number> = {
-  'key-figures': 440,
-  bars: 440,
-  balance: 440,
-  line: 440,
+  'key-figures': 420,
+  bars: 420,
+  balance: 420,
+  line: 420,
   ranking: 400,
   waffle: 400,
 };

@@ -1,8 +1,9 @@
-// Copied from datavis 8eabaad src/lib/kern/typen/kerncijfers.ts. Change it there and copy again (packages/chart/README.md).
+// Copied from datavis c72f289 src/lib/kern/typen/kerncijfers.ts. Change it there and copy again (packages/chart/README.md).
 /**
  * Twee tot vier grote getallen naast elkaar, met eronder wat ze tellen (Tegenmacht,
- * blok/Kerncijfers.astro). Past de rij niet, dan gaan ze per twee of onder elkaar. Het
- * getal in de inktkleur: kleur draagt hier geen betekenis.
+ * blok/Kerncijfers.astro). Past de rij niet, door een lang getal of een lang woord eronder,
+ * dan gaan ze per twee of onder elkaar. Het getal in de inktkleur: kleur draagt hier geen
+ * betekenis.
  */
 import type { Kerncijfers } from '../../model.js';
 import type { Woorden } from '../../taal.js';
@@ -16,8 +17,18 @@ export function tekenKerncijfers(g: Kerncijfers, ctx: Ctx): Stuk {
   const cijfers = kerncijfers(g);
   const groot = ctx.smal ? 34 : GROOT;
   const gat = 28;
+  // Het langste woord van een bijschrift; het afbreken van een woord is de laatste uitweg.
+  const woord = Math.max(
+    ...cijfers.flatMap((c) =>
+      c.wat
+        .trim()
+        .split(/\s+/)
+        .map((w) => ctx.z.breedte(w, MAAT.tekst))
+    )
+  );
   const nodig = Math.max(
     120,
+    woord,
     ...cijfers.map((c) => ctx.z.breedte(ctx.w.getal(c.getal), groot, 'kop'))
   );
   const perRij = Math.max(
@@ -38,7 +49,13 @@ export function tekenKerncijfers(g: Kerncijfers, ctx: Ctx): Stuk {
       // Een getal dat zijn kolom niet past wordt kleiner, nooit afgekapt.
       const maat = Math.min(groot, (groot * kol) / ctx.z.breedte(tekst, groot, 'kop'));
       let cijfer = ctx.z.regel(tekst, x, y + maat * 0.9, { maat, snit: 'kop', kleur: ctx.t.inkt });
-      const regels = ctx.z.wikkel(c.wat, MAAT.tekst, Math.min(kol, 200), 'tekst', 3);
+      const regels = ctx.z.wikkel(
+        c.wat,
+        MAAT.tekst,
+        Math.min(kol, Math.max(200, woord)),
+        'tekst',
+        3
+      );
       regels.forEach((r, k) => {
         cijfer += ctx.z.regel(r, x, y + groot * 1.05 + 8 + k * lh + MAAT.tekst, {
           maat: MAAT.tekst,

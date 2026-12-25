@@ -4,7 +4,7 @@ Charts as SVG text, from a type, a small table, a title, a source and a site's t
 
 ## Source
 
-`src/datavis/` is a copy of the chart core of **datavis commit `8eabaad`** (`src/lib/`, without its tests and its gallery), the owner's shared data-visualisation layer, which he wrote and copied here under this repository's licence (AGPL-3.0-only). The copy keeps datavis' Dutch names and comments. Two mechanical differences only: a first line naming the commit and the source path, and `.js` on relative imports, which Node's ESM resolution needs.
+`src/datavis/` is a copy of the chart core of **datavis commit `c72f289`** (`src/lib/`, without its tests and its gallery), the owner's shared data-visualisation layer, which he wrote and copied here under this repository's licence (AGPL-3.0-only). The copy keeps datavis' Dutch names and comments. Two mechanical differences only: a first line naming the commit and the source path, and `.js` on relative imports, which Node's ESM resolution needs.
 
 Mycel's changes inside the copy: none. `tsconfig.json` compiles the package without `exactOptionalPropertyTypes`, which the copy does not follow.
 
@@ -46,7 +46,7 @@ With `colourClasses: true` every coloured element also carries a class by its ro
 
 `language` is `nl` or `en`: numbers (1.284 or 1,284), months, dates and the fixed phrases (the table toggle, the summary in `<desc>`, the notes under waffle and ranking). The title, source, note and table text arrive as the caller gives them: the editor translates those per locale.
 
-`frameSvg(spec, { tokens, language, fonts, logo, wordmark })` returns the chart as a still image for a link preview: one SVG of 1200 × 630, with the title above and the note, source and logo below. `mailSvg(spec, { tokens, language, fonts })` returns the drawing alone for a mail, which words the title, note and source itself: 448 units wide (408 for a ranking and a waffle) and as high as the chart needs, so its smallest letters are at least 12 px at 552 px and 9 px at 342. For both, `fonts` gives an outline and a width per character, so every line is a path and a rasteriser needs no font; `packages/media-sharp` makes the PNG (`ImageProcessor.chartImage`). `altText(spec, language)` is the text beside such an image: title, the chart in one sentence, source.
+`frameSvg(spec, { tokens, language, fonts, logo, wordmark })` returns the chart as a still image for a link preview: one SVG of 1200 × 630, with the title above and the note, source and logo below. `mailSvg(spec, { tokens, language, fonts })` returns the drawing alone for a mail, which words the title, note and source itself: 428 units wide (408 for a ranking and a waffle) and as high as the chart needs, so its smallest letters are at least 12 px at 552 px and 9 px at 326, the width on a phone of 390. For both, `fonts` gives an outline and a width per character, so every line is a path and a rasteriser needs no font; `packages/media-sharp` makes the PNG (`ImageProcessor.chartImage`). `altText(spec, language)` is the text beside such an image: title, the chart in one sentence, source.
 
 ## Updating
 

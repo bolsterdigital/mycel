@@ -1,4 +1,4 @@
-// Copied from datavis 8eabaad src/lib/kern/element.ts. Change it there and copy again (packages/chart/README.md).
+// Copied from datavis c72f289 src/lib/kern/element.ts. Change it there and copy again (packages/chart/README.md).
 /**
  * SVG als tekst, zonder DOM. Eén tekening, drie doelen:
  *

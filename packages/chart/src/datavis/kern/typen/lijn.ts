@@ -1,4 +1,4 @@
-// Copied from datavis 8eabaad src/lib/kern/typen/lijn.ts. Change it there and copy again (packages/chart/README.md).
+// Copied from datavis c72f289 src/lib/kern/typen/lijn.ts. Change it there and copy again (packages/chart/README.md).
 /**
  * Een lijn per reeks door de tijd (Tegenmacht, grafiek/Lijn.astro). Alleen perioden met
  * gegevens: een zomerstop is een stap, geen gat. Raster op nul, de helft en de top; op de
