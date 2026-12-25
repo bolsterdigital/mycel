@@ -1,6 +1,6 @@
 <!-- What a new item starts from, one native select for `content/new` and the empty column of
      an item: the standard long read (and, in `content/new`, the photo story) under "Standard" for
-     an article, then the site's own patterns per type. `optional` adds "no pattern" first, for a form that also makes the item. The server
+     an article, the page about the organisation for a page, then the site's own patterns per type. `optional` adds "no pattern" first, for a form that also makes the item. The server
      side, values and blocks: `lib/server/patterns/choice.ts`. Rejected: a radio list, which grows
      with every pattern a site saves. -->
 <script lang="ts" module>
@@ -8,7 +8,8 @@
 
   /** Whether `choices` offers anything to choose. */
   export const offers = (choices: PatternChoices | null): choices is PatternChoices =>
-    !!choices && (!!choices.longRead || !!choices.photoStory || choices.own.length > 0);
+    !!choices &&
+    (!!choices.longRead || !!choices.photoStory || !!choices.about || choices.own.length > 0);
 </script>
 
 <script lang="ts">
@@ -35,7 +36,7 @@
   {#snippet control(attributes)}
     <select name="patternId" {...attributes}>
       {#if optional}<option value="">{t('admin.content.new.noPattern')}</option>{/if}
-      {#if choices.longRead || choices.photoStory}
+      {#if choices.longRead || choices.photoStory || choices.about}
         <optgroup label={t('admin.content.new.standard')}>
           {#if choices.longRead}
             <option value={choices.longRead} selected={selected === choices.longRead}
@@ -45,6 +46,11 @@
           {#if choices.photoStory}
             <option value={choices.photoStory} selected={selected === choices.photoStory}
               >{t('admin.content.new.photoStory')}</option
+            >
+          {/if}
+          {#if choices.about}
+            <option value={choices.about} selected={selected === choices.about}
+              >{t('admin.content.new.about')}</option
             >
           {/if}
         </optgroup>

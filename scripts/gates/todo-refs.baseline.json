@@ -675,7 +675,7 @@
   "packages/import-wordpress/fixtures/campaign-export.xml": 1,
   "packages/import-wordpress/fixtures/dossier-export.xml": 1,
   "packages/import-wordpress/src/blocks.test.ts": 3,
-  "packages/import-wordpress/src/blocks.ts": 13,
+  "packages/import-wordpress/src/blocks.ts": 12,
   "packages/import-wordpress/src/campaigns.test.ts": 1,
   "packages/import-wordpress/src/campaigns.ts": 1,
   "packages/import-wordpress/src/dossiers.test.ts": 1,

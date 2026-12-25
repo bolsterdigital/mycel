@@ -4,7 +4,8 @@
 // re-renders the form with what was typed.
 //
 // An article can also start from the standard long read of ADR 012 rule 8, built for the chosen
-// locales and sent as the document's blocks; a saved pattern goes to core as `patternId`. The
+// locales and sent as the document's blocks, and a page from the standard page about the
+// organisation, which also makes it a wide page; a saved pattern goes to core as `patternId`. The
 // choice and the long read are shared with the empty column of the editor
 // (`lib/server/patterns/choice.ts`).
 //
@@ -14,8 +15,9 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { ContentType, can, useCases, type ContentDocumentInput } from '@mycel/core';
 import {
-  LONG_READ,
   PHOTO_STORY,
+  isStandard,
+  layoutOf,
   patternChoices,
   standardBlocks,
 } from '#lib/server/patterns/choice.js';
@@ -87,6 +89,7 @@ export const actions: Actions = {
       defaultLocale: tenant.defaultLocale,
       locales,
       blocks: blocks ?? [],
+      ...(blocks && layoutOf(pattern) && { presentation: layoutOf(pattern) }),
     } as unknown as ContentDocumentInput;
     let id: string;
     try {
@@ -95,9 +98,7 @@ export const actions: Actions = {
       const r = await runtime().invoker.run(useCases.createItem, principal, {
         ...(slug ? { slug } : {}),
         document,
-        ...(pattern && pattern !== LONG_READ && pattern !== PHOTO_STORY
-          ? { patternId: pattern }
-          : {}),
+        ...(pattern && !isStandard(pattern) ? { patternId: pattern } : {}),
       });
       id = r.item.id;
     } catch (e) {

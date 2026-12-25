@@ -50,6 +50,23 @@ describe('block forms', () => {
     ).toEqual(resolved);
   });
 
+  it('keeps the stored width and alignment a wide page does not offer', () => {
+    const { fields, props } = examples.find((e) => e.type === 'cta')!;
+    const stored = { ...props, width: 'wide', align: 'end' };
+    const {
+      ['p.width']: _width,
+      ['p.align']: _align,
+      ...offered
+    } = formValues(fields, stored, LOCALES);
+    expect(propsFromForm(fields, postedValues(offered), stored).props).toEqual(stored);
+    // A call to action added on such a page gets the defaults of its schema.
+    const added = propsFromForm(fields, postedValues(offered)).props;
+    expect(BLOCK_DEFINITIONS.cta.props.parse(added)).toMatchObject({
+      width: 'content',
+      align: 'start',
+    });
+  });
+
   it('omits the continue link when an editor unchecks it', () => {
     const cta = examples.find((e) => e.name === 'cta-continue-reading')!;
     const values = formValues(cta.fields, cta.props, LOCALES);

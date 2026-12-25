@@ -278,6 +278,21 @@ export const nl: Partial<Messages> = {
     'Schrijf hier het verhaal. Gebruik tussenkoppen om de lezer rust te geven.',
   'patterns.long-read.quote': 'Een zin uit het verhaal die de lezer verder laat lezen.',
   'patterns.long-read.quote-name': 'Naam van de spreker',
+  'patterns.about.name': 'Over ons',
+  'patterns.about.description':
+    'Een brede pagina over jullie organisatie, met een kop naast elke tekst.',
+  'patterns.about.why': 'Waarom we er zijn',
+  'patterns.about.why-text':
+    'Begin met het probleem dat jullie zagen en voor wie je dat wilt veranderen. Twee of drie zinnen zijn genoeg. Kies je er een beeld bij, dan staat de tekst links en het beeld rechts.',
+  'patterns.about.what': 'Wat we doen',
+  'patterns.about.what-text':
+    'Noem de twee of drie dingen waar jullie de meeste tijd aan besteden, met een voorbeeld dat een bezoeker voor zich ziet. Laat plannen weg en link naar een pagina die meer vertelt.',
+  'patterns.about.who': 'Wie we zijn',
+  'patterns.about.who-text':
+    'Vertel wie het werk doet: met hoeveel mensen, in dienst of als vrijwilliger, en sinds wanneer. Een foto van het team aan het werk zegt hier meer dan een groepsportret voor een muur.',
+  'patterns.about.join': 'Doe mee',
+  'patterns.about.join-text':
+    'Sluit af met wat een lezer nu kan doen: langskomen, lid worden of een vraag stellen. Kies één ding en zet er een knop bij die er direct heen gaat, zodat niemand hoeft te zoeken.',
   'patterns.photo-story.name': 'Fotoverhaal',
   'patterns.photo-story.description': 'Een verhaal in foto’s, elk met een korte tekst.',
   'patterns.photo-story.intro': 'Leid het verhaal in: waar, wanneer en waarom deze foto’s.',

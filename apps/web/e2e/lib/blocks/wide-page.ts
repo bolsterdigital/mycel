@@ -1,5 +1,5 @@
 // What a page in the frame layout holds beside its rows (docs/architecture/content-layout.md § Page
-// layouts): the opening, headings, loose text, a list of cards, quotes and calls to action. Every
+// layouts): the opening, headings, loose text, a list of cards, quotes, questions and calls to action. Every
 // part starts on the frame or on the start of its right half, the tops of an opening and a band are
 // level at the capitals, and the distance after each part is one of two. rows.ts publishes these
 // parts after its rows and calls the check on every theme and width it opens.
@@ -55,6 +55,13 @@ export const PARTS: Block[] = [
   }),
   // Its width and alignment belong to the reading layout.
   cta('middle', { variant: 'card', width: 'content', align: 'end' }),
+  part('questions', 'faq', {
+    title: both('Veelgestelde vragen', 'Frequently asked questions'),
+    entries: ['Moet ik lid zijn?', 'Kan ik eerst komen kijken?'].map((question) => ({
+      question: both(question, question),
+      answer: both(prose('Nee hoor.') as never, prose('Not at all.') as never),
+    })),
+  }),
   text('after', 'Tot vrijdag.', 'See you on Friday.'),
   cta('last', { variant: 'band', width: 'wide', align: 'center' }),
 ];
@@ -71,6 +78,7 @@ const AFTER = {
   loose: 'inside',
   running: 'group',
   middle: 'group',
+  questions: 'group',
   after: 'group',
 } as const;
 
@@ -119,6 +127,7 @@ const measure = (page: Page) =>
         heading: box(element.querySelector(':scope > h2')),
         body: box(element.querySelector(':scope > p')),
         actions: box(element.querySelector(':scope > .actions')),
+        question: box(element.querySelector(':scope > :is(h2, h3):has(+ .answer)')),
         next: element.nextElementSibling?.getBoundingClientRect().top ?? null,
       })),
       footer: box(document.querySelector('.site-footer')),
@@ -165,6 +174,9 @@ export async function expectWidePage(page: Page, width: number, label: string) {
   }
   const last = m.parts.at(-1)!;
   expect(m.footer!.top, `${label}: the last band meets the footer`).toBeCloseTo(last.bottom, 0);
+  // A question is smaller than the title of its list at every width, also on a phone.
+  const { heading: list, question } = m.parts.find((p) => p.name === 'questions')!;
+  expect(question!.size / list!.size, `${label}: question under its title`).toBeLessThan(0.8);
   const size = (name: string) => m.parts.find((p) => p.name === name)!.size;
   if (width === 1440) {
     expect(size('news') / size('intro'), `${label}: heading over text`).toBeGreaterThanOrEqual(2);

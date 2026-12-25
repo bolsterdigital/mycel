@@ -1,5 +1,5 @@
-// The two default patterns of ADR 012 rule 8, long-read and photo-story, as pure factories that
-// return a `PatternInput`. They are data like any pattern a tenant saves: `content.pattern.create`
+// The default patterns of ADR 012 rule 8, long-read, photo-story and about, as pure factories
+// that return a `PatternInput`. They are data like any pattern a tenant saves: `content.pattern.create`
 // stores one with its own block ids and media usages, and applying it through
 // `content.item.create` copies the blocks with fresh ids. The starter copy comes from the domain
 // catalogs (ADR 007), one value per requested locale.
@@ -61,6 +61,31 @@ export function longReadPattern(locales: readonly string[] = ['nl', 'en']): Patt
         props: { content: prose(locales, 'patterns.long-read.body') },
       },
     ],
+  });
+}
+
+/**
+ * A page about the organisation: why it exists, what it does and who does it, as rows, for a page
+ * in the frame layout, which the caller sets (a pattern holds blocks only). Each row starts
+ * without an image, title beside text, so the page is right before a photo is chosen and stays
+ * right when one is added. The copy says what to write, at the length that suits a row
+ * (`ROW_WORDS`). Rejected: a call to action at the end, whose button needs a target nobody has
+ * chosen yet, and a people grid, which needs people.
+ */
+export function aboutPattern(locales: readonly string[] = ['nl', 'en']): PatternInput {
+  const row = (part: 'why' | 'what' | 'who' | 'join') => ({
+    type: 'row',
+    version: 1,
+    props: {
+      title: copy(locales, `patterns.about.${part}`),
+      body: prose(locales, `patterns.about.${part}-text`),
+    },
+  });
+  return PatternInput.parse({
+    name: copy(locales, 'patterns.about.name'),
+    description: copy(locales, 'patterns.about.description'),
+    intendedType: 'page',
+    blocks: [row('why'), row('what'), row('who'), row('join')],
   });
 }
 

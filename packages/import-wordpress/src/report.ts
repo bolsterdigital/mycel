@@ -11,6 +11,7 @@ const HEADINGS: Record<ReportCode, string> = {
   'block.skipped': 'Blocks left out (no Mycel equivalent)',
   'block.shortcode': 'Shortcodes left out',
   'block.unwrapped': 'Groups and columns unwrapped (their look is not kept)',
+  'item.wide': 'Pages made wide, because text stood beside an image or a title',
   'image.alt-missing': 'Images placed without alt text (to describe in the admin)',
   'block.invalid': 'Blocks that did not validate (left out)',
   'block.media-missing': 'Blocks whose file is not in the export (left out)',

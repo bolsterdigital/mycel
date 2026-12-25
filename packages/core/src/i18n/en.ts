@@ -275,6 +275,21 @@ export const en = {
   'patterns.long-read.body': 'Write the story here. Use subheadings to give the reader a rest.',
   'patterns.long-read.quote': 'A sentence from the story that makes the reader want to read on.',
   'patterns.long-read.quote-name': 'Name of the speaker',
+  'patterns.about.name': 'About us',
+  'patterns.about.description':
+    'A wide page about your organisation, with a title beside each text.',
+  'patterns.about.why': 'Why we exist',
+  'patterns.about.why-text':
+    'Start with the problem you noticed and for whom you want to change it. Two or three sentences are enough. With an image, the text stands on the left and the image on the right.',
+  'patterns.about.what': 'What we do',
+  'patterns.about.what-text':
+    'Name the two or three things you spend most of your time on, with an example a visitor can picture. Leave out what you only plan to do, and link to a page that tells more.',
+  'patterns.about.who': 'Who we are',
+  'patterns.about.who-text':
+    'Tell who does the work: how many people, employed or as volunteers, and since when. A photo of the team at work says more here than a group portrait in front of a wall.',
+  'patterns.about.join': 'Join in',
+  'patterns.about.join-text':
+    'End with what a reader can do now: come along, become a member or ask a question. Choose one thing and add a button that goes straight there, so nobody has to search for it.',
   'patterns.photo-story.name': 'Photo story',
   'patterns.photo-story.description': 'A story told in photos, each with a short text.',
   'patterns.photo-story.intro': 'Introduce the story: where, when and why these photos.',

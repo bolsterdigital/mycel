@@ -228,6 +228,7 @@ export const content = {
   'admin.content.new.noPattern': 'Empty',
   'admin.content.new.standard': 'Standard',
   'admin.content.new.longRead': 'Long read',
+  'admin.content.new.about': 'About us (wide page)',
   'admin.content.new.photoStory': 'Photo story',
   'admin.content.new.photoStory.photos': 'Photos for the photo story',
   'admin.content.new.photoStory.photo': 'Photo {n}',
@@ -334,9 +335,9 @@ export const content = {
     'Sets how the page opens. Standard: title, lead and then the image. Cover: the image full-screen with the title over it. Split: title, lead and one button on a panel in the accent colour, the image beside it; on a phone the image below.',
   'admin.content.field.pageLayout': 'Page layout',
   'admin.content.field.pageLayoutHint':
-    'Reading page: text and blocks are centred in a reading column. Overview page: everything starts at the left, under the logo, and wide blocks take the full width of the site; for a front page or an archive. On the front page the title is then not shown, but screen readers and search engines still get it.',
+    'Reading page: text and blocks are centred in a reading column. Wide page: everything starts at the left, under the logo, and takes the full width of the site, with text beside an image or a title; for a front page, an archive or a page about your organisation. On the front page the title is then not shown, but screen readers and search engines still get it.',
   'admin.content.pageLayout.reading': 'Reading page',
-  'admin.content.pageLayout.frame': 'Overview page',
+  'admin.content.pageLayout.frame': 'Wide page',
   'admin.content.headerLayout.split': 'Split (text panel beside the image)',
   'admin.content.headerLayout.noImagePage':
     'Without a hero image this page shows the standard header.',

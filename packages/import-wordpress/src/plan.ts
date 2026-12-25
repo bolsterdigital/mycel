@@ -43,9 +43,7 @@ import {
 } from '@mycel/core';
 import type { z } from 'zod';
 import {
-  CONTAINERS,
   decodedSlug,
-  lookOf,
   mapBlock,
   slugOf,
   type BlockDraft,
@@ -65,6 +63,7 @@ import {
 import { parseBlocks, type WpBlock } from './grammar.js';
 import { decodeEntities } from './markup.js';
 import { linkRewriter, normalPath, plainText } from './rich.js';
+import { contentOf, isContainer, looksIn, lossOf, rowOf } from './rows.js';
 import { GROUP_TAXONOMIES, readWxr, type WxrPost } from './wxr.js';
 
 export interface PlannedMedia {
@@ -117,6 +116,7 @@ export type ReportCode =
   | NoteCode
   | 'block.skipped'
   | 'block.unwrapped'
+  | 'item.wide'
   | 'block.shortcode'
   | 'block.invalid'
   | 'block.media-missing'
@@ -252,6 +252,10 @@ const firstIssue = (error: z.ZodError) => {
   const issue = error.issues[0];
   return issue ? `${issue.path.join('.') || '(root)'}: ${issue.message}` : 'invalid';
 };
+
+/** What two translations must share to be one item; a row with an image is not one without. */
+const shapeOf = (blocks: BlockDraft[]) =>
+  blocks.map((b) => (b.type === 'row' && b.props.image ? 'row with image' : b.type)).join();
 
 /** Merge `other` into `base`: maps by key, arrays per index; a differing leaf keeps `base`. */
 function mergeInto(base: unknown, other: unknown, path: string, conflicts: string[]): unknown {
@@ -497,21 +501,23 @@ export function plan(xml: string, options: PlanOptions = {}): ImportPlan {
     }
     const drafts: BlockDraft[] = [];
     let header: HeaderDraft | null = null;
-    // A layout container is unwrapped: its inner blocks take its place, and their report lines
-    // keep the container's top-level position (MY-282).
+    // Text beside an image or a title becomes a row, on a page that can be a wide one: an
+    // article and a campaign's landing page have a layout of their own. Any other layout container
+    // is unwrapped: its inner blocks take its place, and their report lines keep the container's
+    // top-level position (MY-282).
+    const holdsRows = TYPES[post.type] === 'page' && !isCampaignType(post.type);
     const visit = (block: WpBlock, position: number): void => {
-      if (block.name && CONTAINERS.has(block.name)) {
-        const look = lookOf(block);
-        if (look)
-          lines.push({ code: 'block.unwrapped', ...at, block: block.name, position, detail: look });
-        for (const inner of block.innerBlocks) visit(inner, position);
-        return;
-      }
-      mapOne(block, position);
+      if (!isContainer(block)) return mapOne(block, position);
+      const row = holdsRows ? rowOf(block, contextOf(block, position)) : null;
+      const loss = lossOf(block);
+      const lost = row ? looksIn(block) : loss ? [{ block: block.name!, detail: loss }] : [];
+      for (const line of lost) lines.push({ code: 'block.unwrapped', ...at, position, ...line });
+      if (row) drafts.push(row);
+      else for (const inner of contentOf(block)) visit(inner, position);
     };
-    const mapOne = (block: WpBlock, position: number) => {
+    const contextOf = (block: WpBlock, position: number): MapContext => {
       const where = { ...at, block: block.name ?? 'freeform', position };
-      const ctx: MapContext = {
+      return {
         locale,
         // Nothing placed yet: a block left out before the hero does not show on the old page.
         opensPage: TYPES[post.type] === 'page' && !drafts.length && !header,
@@ -534,7 +540,10 @@ export function plan(xml: string, options: PlanOptions = {}): ImportPlan {
         },
         note: (code, detail) => lines.push({ code, ...where, ...(detail && { detail }) }),
       };
-      const mapped = mapBlock(block, ctx);
+    };
+    const mapOne = (block: WpBlock, position: number) => {
+      const where = { ...at, block: block.name ?? 'freeform', position };
+      const mapped = mapBlock(block, contextOf(block, position));
       if (mapped.kind === 'skip') {
         if (mapped.reason === 'empty') return;
         const code = {
@@ -612,7 +621,7 @@ export function plan(xml: string, options: PlanOptions = {}): ImportPlan {
     for (const other of rest) {
       const sameShape =
         other.locale !== lead!.locale &&
-        other.blocks.map((b) => b.type).join() === blocks.map((b) => b.type).join() &&
+        shapeOf(other.blocks) === shapeOf(blocks) &&
         Boolean(other.header.heroImageId) === Boolean(header.heroImageId) &&
         Boolean(other.header.split) === Boolean(header.split) &&
         Boolean(other.header.split?.action) === Boolean(header.split?.action);
@@ -684,6 +693,9 @@ export function plan(xml: string, options: PlanOptions = {}): ImportPlan {
       header.heroImageId = featuredImage!.ref;
       if (featuredImage!.alt) for (const l of locales) heroAlt[l] = featuredImage!.alt;
     }
+    const split = header.heroImageId ? header.split : undefined;
+    // A row stands side by side on a wide page only, so a page that had columns stays one.
+    const wide = blocks.some((b) => b.type === 'row');
     const document: Record<string, unknown> = {
       type,
       title,
@@ -701,16 +713,15 @@ export function plan(xml: string, options: PlanOptions = {}): ImportPlan {
       ...(featuredImage && { featuredImageId: featuredImage.ref }),
       ...(Object.keys(excerpts).length && { featured: { description: excerpts } }),
       ...(post.type === 'dossier' && { profile: 'dossier' }),
-      ...(header.split &&
-        header.heroImageId && {
-          presentation: {
-            header: 'split',
-            ...(header.split.action && {
-              action: { label: actionLabels, target: header.split.action.target },
-            }),
-          },
-        }),
+      ...((split || wide) && {
+        presentation: {
+          ...(split && { header: 'split' }),
+          ...(split?.action && { action: { label: actionLabels, target: split.action.target } }),
+          ...(wide && { layout: 'frame' }),
+        },
+      }),
     };
+    if (wide) report.push({ code: 'item.wide', ...at });
     const dossiers = dossiersOf(post, at);
     if (dossiers.length) document.dossiers = dossiers.map((itemId) => ({ itemId }));
     if (dossiers.length && post.meta._hide_dossier_section === '1') document.showDossier = false;

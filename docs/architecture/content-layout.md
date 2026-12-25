@@ -29,15 +29,16 @@ The operator shell's `.page.admin` does not become a public query container or f
 A page stands in one of two layouts (ADR 025, amended 2026-12-24 and 2026-12-25); `data-layout="frame"` on `.page` is the signal.
 
 - **Reading** (the default, and every article): each part is centred on its own rail.
-- **Frame**, for a front page, an archive or a page of separate subjects: every part starts on one of two lines, the frame (A, under the logo) or the start of its right half (B). A section's archive and the site search are always in this layout; a campaign's landing page never is. Blocks keep the content rail at most, `wide` is the frame, `full` stays the page container with its text on the line. An image beside the text stays within the content rail.
+- **Frame**, "Wide page" in the admin, for a front page, an archive or a page of separate subjects: every part starts on one of two lines, the frame (A, under the logo) or the start of its right half (B). A section's archive and the site search are always in this layout; a campaign's landing page never is. Blocks keep the content rail at most, `wide` is the frame, `full` stays the page container with its text on the line. An image beside the text stays within the content rail.
 
 What the frame layout decides, so an editor does not have to:
 
 - **The opening** (`Opening.svelte`): the title on A at `--opening-title`, the lead on B, level at their capitals. An event's when and where, or a section's links, follow the lead. A title with nothing to stand beside it has the whole frame. A lead without a visible title (a front page, a cover) starts on A.
 - **Titles are sized to the frame**: a heading block, a heading in its text and the title of a list of questions, a timeline or a section's list share `--row-title` with the rows. Text is `--row-text` on at most 35rem.
 - **Two distances.** `--row-space` between groups of parts and before the footer, `--row-inner` inside a group. A heading belongs to what follows it. A text belongs to the list or form it leads into; when a heading or the end of the page follows, it closes the list above it. A row, a call to action, a pull quote, an image or video of its own and a block that fills the screen stand alone.
-- **A call to action is a band over the screen**, title on A, text and buttons on B, in the colours of its variant. Its width and alignment have no effect here. As the last part it meets the footer.
+- **A call to action is a band over the screen**, title on A, text and buttons on B, in the colours of its variant. Its width and alignment have no effect here, so the admin does not offer them on such a page (`readingOnly` in `block-presentation.ts`); what is stored stays for the reading layout. As the last part it meets the footer.
 - **A pull quote** has the size of a title and starts on A.
+- **A question** in a list of questions is at most three quarters of the size of the title above it, so on a phone the two do not look alike.
 - Under 60rem of page width everything starts on A, under each other.
 - The front page (slug `index`) keeps its `h1` in the HTML and does not show it under a standard header; a cover or a split header shows it.
 
@@ -56,10 +57,13 @@ A `row` block is a title, a text and at most one button beside an image, or the 
 
 In the admin the system chooses and the editor fills in content:
 
+- **A page can start with rows.** The standard pattern "About us" (`aboutPattern`, ADR 012 rule 8) is four rows without an image, whose texts say what to write; choosing it makes the page a wide one.
 - **Offered on a wide page only.** `insertableBlockTypes` leaves the row out in the reading layout, where nothing stands beside the text. A row that is already there stays editable.
 - **At rest a row looks like the page.** `BlockRow.svelte` shows the words beside the image in the box `rowShape` picks, at the box's smallest height and with the image's focal point, so a bad crop shows before publishing. The remedy is the focal point or another image; there is no crop to choose.
 - **Advice about the length, never a refusal.** Below 30 words, or above 80 beside an image, the card at rest and the publication panel say so (`rowLength` and `rowLengthWarnings` in `packages/core/src/content/blocks/row.ts`). Each language counts its own text. While someone types, `apps/web/static/_admin/row-length.js` follows with the same rule; `BlockRow.test.ts` holds the two together.
 - **Choosing an image puts it in the block.** There is no second box to tick, and the fields that belong to an image show once there is one. This goes for every optional group with a media field.
+
+The WordPress import makes a row of a `core/media-text`, and of two `core/columns` when one holds only an image or only a title, provided the rest is a title, text and at most one button (`packages/import-wordpress/src/rows.ts`). Such a page becomes a wide one. Other columns are unwrapped, their content under each other, and reported.
 
 `apps/web/e2e/lib/blocks/rows.ts` holds these on three themes at 390, 768, 1024 and 1440px, with a floor for how much of a photo stays visible. `row-editor.ts` beside it walks through the admin.
 

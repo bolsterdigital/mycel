@@ -231,6 +231,7 @@ export const content: Partial<Record<UiKey, string>> = {
   'admin.content.new.noPattern': 'Leeg',
   'admin.content.new.standard': 'Standaard',
   'admin.content.new.longRead': 'Longread',
+  'admin.content.new.about': 'Over ons (brede pagina)',
   'admin.content.new.photoStory': 'Fotoverhaal',
   'admin.content.new.photoStory.photos': 'Foto’s voor het fotoverhaal',
   'admin.content.new.photoStory.photo': 'Foto {n}',
@@ -338,9 +339,9 @@ export const content: Partial<Record<UiKey, string>> = {
     'Bepaalt hoe de pagina opent. Standaard: titel, intro en daaronder het beeld. Cover: het beeld schermvullend met de titel eroverheen. Gesplitst: titel, intro en één knop in een vlak in de accentkleur, het beeld ernaast; op een telefoon het beeld eronder.',
   'admin.content.field.pageLayout': 'Paginavorm',
   'admin.content.field.pageLayoutHint':
-    'Leespagina: tekst en blokken staan gecentreerd in een leeskolom. Overzichtspagina: alles begint links op de lijn van het logo en brede blokken gebruiken de hele breedte van de site; voor een voorpagina of archief. Op de voorpagina is de titel dan niet zichtbaar, wel voor schermlezers en zoekmachines.',
+    'Leespagina: tekst en blokken staan gecentreerd in een leeskolom. Brede pagina: alles begint links op de lijn van het logo en gebruikt de hele breedte van de site, met tekst naast een beeld of een kop; voor een voorpagina, een archief of een pagina over jullie organisatie. Op de voorpagina is de titel dan niet zichtbaar, wel voor schermlezers en zoekmachines.',
   'admin.content.pageLayout.reading': 'Leespagina',
-  'admin.content.pageLayout.frame': 'Overzichtspagina',
+  'admin.content.pageLayout.frame': 'Brede pagina',
   'admin.content.headerLayout.split': 'Gesplitst (tekstvlak naast het beeld)',
   'admin.content.headerLayout.noImagePage':
     'Zonder hero-afbeelding toont deze pagina de standaardkop.',

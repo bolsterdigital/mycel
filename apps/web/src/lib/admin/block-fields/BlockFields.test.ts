@@ -122,3 +122,27 @@ describe('the image of a row', () => {
     );
   });
 });
+
+describe('call to action', () => {
+  const html = (wide: boolean) =>
+    render(BlockFields, {
+      props: {
+        ...props,
+        block: { type: 'cta' as const, image: null },
+        values: { 'b.f.p.variant': 'card', 'b.f.p.width': 'wide', 'b.f.p.align': 'end' },
+        wide,
+        groups: {
+          display: ['variant', 'width', 'align'],
+          source: [],
+          labels: { display: 'Weergave', source: 'Bron' },
+        },
+      },
+    }).body;
+  it('offers width and alignment on a reading page only, for a wide page decides them', () => {
+    for (const key of ['width', 'align']) {
+      expect(html(false)).toContain(`name="b.f.p.${key}"`);
+      expect(html(true)).not.toContain(`name="b.f.p.${key}"`);
+    }
+    expect(html(true)).toContain('name="b.f.p.variant"');
+  });
+});
