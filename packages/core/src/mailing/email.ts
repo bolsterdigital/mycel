@@ -114,6 +114,8 @@ export type EmailBlock =
       doc: RichTextDoc;
     }
   | { type: 'qa'; question: string; answer: RichTextDoc }
+  /** A button of its own, under a text that stands outside a box. */
+  | { type: 'action'; action: EmailAction }
   | { type: 'quote'; text: string; cite: string | null }
   | {
       /** A chart: the title, the drawing, the table as its text, and where it is on the site. */
@@ -523,6 +525,18 @@ export async function emailDocument(
             ]
           : [];
       }
+      // Under each other in the order of the page's HTML: a mail has one column.
+      case 'row': {
+        const title = l(b.props.title);
+        const body = l(b.props.body);
+        const img = b.props.image ? await image(b.props.image) : null;
+        return [
+          ...(title ? [{ type: 'heading', text: title } as const] : []),
+          ...(body ? [{ type: 'rich-text', doc: body } as const] : []),
+          ...actions(b.props.actions).map((action) => ({ type: 'action', action }) as const),
+          ...(img ? [{ type: 'image', image: img } as const] : []),
+        ];
+      }
       case 'faq': {
         const title = l(b.props.title);
         return [
@@ -673,6 +687,8 @@ function itemRefs(b: Block): string[] {
       return docs(b.props.content);
     case 'callout':
       return docs(b.props.body);
+    case 'row':
+      return [...docs(b.props.body), ...acts(b.props.actions)];
     case 'faq':
       return b.props.entries.flatMap((e) => docs(e.answer));
     case 'hero':

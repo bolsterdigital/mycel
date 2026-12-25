@@ -309,6 +309,30 @@ Version 1.
 
 Examples: `chart-key-figures`, `chart-bars` (The sentence of the research as a chart, with the seats in parliament hatched beside it), `chart-balance`, `chart-line`, `chart-ranking`, `chart-waffle`.
 
+## `row` (Text beside image)
+
+Version 1.
+
+| Prop                                | Label                       | Kind                                                       | Presence                   |
+| ----------------------------------- | --------------------------- | ---------------------------------------------------------- | -------------------------- |
+| `title`                             | Title                       | localised text                                             | required                   |
+| `body`                              | Body text                   | localised rich text (Markdown subset in the no-JS form)    | required                   |
+| `actions`                           | Buttons                     | 0–1 buttons: a localised label and an item or a URL        | required                   |
+| `image`                             | Image                       | group                                                      | optional                   |
+| `image.mediaId`                     | Image                       | image (media id)                                           | required                   |
+| `image.decorative`                  | Decorative (no description) | yes or no                                                  | required                   |
+| `image.alt`                         | Description (alt text)      | localised text                                             | optional (null when empty) |
+| `image.caption`                     | Caption                     | localised caption: the file’s, none, or its own per locale | optional                   |
+| `image.credit`                      | Own credit for this use     | group                                                      | optional                   |
+| `image.credit.work`                 | Work                        | group                                                      | optional (null when empty) |
+| `image.credit.work.title`           | Title                       | text                                                       | required                   |
+| `image.credit.work.maker`           | Maker                       | text                                                       | required                   |
+| `image.credit.photographer`         | Image by                    | text                                                       | optional (null when empty) |
+| `image.credit.photographerPersonId` | Image maker from people     | person reference (id)                                      | optional                   |
+| `image.credit.kind`                 | Kind of image               | one of `photo`, `illustration`, `other`                    | optional                   |
+
+Examples: `row-landscape`, `row-portrait-short` (One sentence beside a portrait image: the image keeps its shape), `row-landscape-long` (About 160 words beside an image: the text runs on below it), `row-without-image` (Without an image the title stands beside its text).
+
 ## `campaign-card` (Campaign card)
 
 Version 1.

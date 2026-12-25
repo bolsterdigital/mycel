@@ -64,8 +64,10 @@ describe('MCP conformance: listing', () => {
     { timeout: 30_000 },
     async () => {
       const { tools } = await (await connect([])).listTools();
-      // A guard against inlining again: the inlined listing was 6.5 MB, with `$defs` under 1 MB.
-      expect(JSON.stringify(tools).length).toBeLessThan(2_000_000);
+      // A guard against inlining again: the inlined listing was 6.5 MB and with `$defs` under 1 MB.
+      // It is 2 MB now by plain growth: 256 tools, 27 schemas of which hold every block type, so a
+      // new type adds some 3 KB to each. Inlined that would be several times as much.
+      expect(JSON.stringify(tools).length).toBeLessThan(2_500_000);
       expect(tools.map((t) => t.name).sort()).toEqual(useCases.map((u) => u.name).sort());
       for (const u of useCases) {
         const tool = tools.find((t) => t.name === u.name)!;

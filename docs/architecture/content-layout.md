@@ -34,6 +34,19 @@ A page stands in one of two layouts (ADR 025, amended 2026-12-24); `data-layout=
 
 `base.css` reads three properties for this, `--rail-start`, `--inner-start` and `--head-align`, each with the reading layout as its fallback. An image's `sizes` and the lightbox take the page's layout as an argument (`sizesOf`, `largerImage`), because `wide` has another width there.
 
+## Rows
+
+A `row` block is a title, a text and at most one button beside an image, or the title beside the text when there is no image. On a page in the frame layout it stands across the frame; in the reading layout its parts stand under each other in the column, with that page's own type and distances. The measures live in one place, `apps/web/src/lib/theme/layout/wide-page.css`, and the block's rules in `apps/web/src/lib/theme/blocks/row.css`.
+
+- **Two lines.** Everything starts on the frame or on the start of its right half. From 60rem of page width a row has two halves with `--half-gap` between them; below that its parts stand under each other, because half of a 768px page holds some 36 characters a line. The text comes before the image in the HTML and on the screen.
+- **One height.** What stands beside each other starts at the same height, measured at the capitals (`text-box`), not at the line box. Beside an image the title stands 0.2em lower, so an accent does not stick out above the image. Where a browser has no `text-box`, both line boxes keep their own room and that 0.2em is left out.
+- **The image's box** follows the height of the text between 16:9 and 4:3 of half the frame, and its width follows the image: a landscape fills the half, a square 75%, a portrait 60%. Under the text it is 3:2 up to 35rem, 1:1 up to 28rem or 4:5 up to 24rem. The focal point decides what a crop keeps. `rowShape` in `apps/web/src/lib/blocks/sizes.ts` picks the class from the image's own size.
+- **Two distances.** `--row-space` between rows, the clearly smaller `--row-inner` from a title to its text. Rows may follow each other without a paragraph between them: a row is a title with its text.
+- **Long words** in a title break with a hyphen, never without one: on a phone from twelve letters, beside an image or a text from twenty. In between a title is not hyphenated.
+- A theme that sets headings in capitals sets a row's title at 0.86 of the size (`--heading-scale`).
+
+`apps/web/e2e/lib/blocks/rows.ts` holds these on three themes at 390, 768, 1024 and 1440px, with a floor for how much of a photo stays visible.
+
 ## The card grid
 
 Overviews as cards, "Read more", a section's or person's articles and people grids share one grid (`apps/web/src/lib/theme/layout/card-grid.css`): as many columns as fit, at most `--card-cols` (three; the editor's choice of two, three or four for people), none narrower than `--card-min` (17rem; 15rem for people, so four fit on the wide rail). The grid measures its own room, not the screen. On the frame a card is 424px at 1440px, 304px at 1024px and 348px, two beside each other, at 768px. A row that is not full keeps its cards at the start, at the width they have in a full row. The gallery and the action row have smaller tiles and their own steps.

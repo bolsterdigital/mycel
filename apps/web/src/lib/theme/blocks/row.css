@@ -1,0 +1,132 @@
+/* A row: text beside an image, or a title beside its text. In the reading layout it is
+   part of the column, with the type and the distances of the text around it, under each other. On
+   a page in the frame layout (`row-wide`) it takes the measures of wide-page.css and, from 60rem,
+   stands side by side: the text from the frame's line, the image or the text from the start of the
+   right half. Under 60rem a column holds some 36 characters a line, too few to read.
+
+   The box of an image follows the height of the text beside it, but only from 16:9 to 4:3 of half
+   the frame, and its width follows the shape of the image. So one sentence beside a portrait photo
+   does not make a letterbox of it, and a long text does not make a tower of a group photo: it runs
+   on below the image. Rejected: a box that always follows the text, which showed as little as 38%
+   of a photo; and centring the text beside the image, which starts every title on another line. */
+.block.row {
+  clear: both;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--space-3);
+  margin-block: var(--space-4);
+}
+.row-plain {
+  row-gap: var(--space-2);
+}
+.row-image .row-body {
+  margin-block-start: var(--space-2);
+}
+.row-body > :first-child {
+  margin-block-start: 0;
+}
+.row-media {
+  --row-ratio: 3 / 2;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 35rem;
+  margin: 0;
+}
+.row-square {
+  --row-ratio: 1;
+  max-width: 28rem;
+}
+.row-portrait {
+  --row-ratio: 4 / 5;
+  max-width: 24rem;
+}
+.row-box {
+  position: relative;
+  aspect-ratio: var(--row-ratio);
+  overflow: hidden;
+  border-radius: var(--radius);
+}
+.row-box img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.block.row-wide {
+  margin-block: var(--row-space);
+  hyphens: manual;
+}
+.block.row-plain.row-wide {
+  row-gap: var(--row-inner);
+}
+/* Tops are measured at the capitals, not at the line box, so what stands beside each other starts
+   at one height whatever its size. Without `text-box` (Firefox before 154) the two line boxes
+   leave nearly the same room above their capitals, some 8px. */
+.row-wide .row-title {
+  font-size: var(--row-title);
+  line-height: 1.04;
+  text-wrap: balance;
+  hyphens: manual;
+  text-box: trim-both cap alphabetic;
+}
+.row-wide .row-body {
+  max-width: 35rem;
+  font-size: var(--row-text);
+}
+.row-wide.row-image .row-body {
+  margin-block-start: var(--row-inner);
+}
+.row-wide .row-body > :first-child {
+  text-box: trim-start cap alphabetic;
+}
+/* A long word breaks with a hyphen in a narrow column, and only there. */
+@container (max-width: 30rem) {
+  .block.row-wide,
+  .row-wide .row-title {
+    hyphens: auto;
+    hyphenate-limit-chars: 12 5 5;
+  }
+}
+@container (min-width: 60rem) {
+  .block.row-wide {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--half-gap);
+  }
+  .row-wide.row-image .row-body {
+    max-width: 32rem;
+  }
+  /* Half of a laptop's page is narrower than a word of twenty letters at this size, which would
+     then break without a hyphen. Shorter words fit and stay whole; a browser that cannot tell
+     them apart (Safari) hyphenates none. */
+  @supports (hyphenate-limit-chars: 20 5 5) {
+    .row-wide .row-title {
+      hyphens: auto;
+      hyphenate-limit-chars: 20 5 5;
+    }
+  }
+  /* An accent on a capital touches the line of the image's edge instead of standing above it.
+     Without `text-box` the line box already leaves that room. */
+  @supports (text-box: trim-both cap alphabetic) {
+    .row-wide.row-image .row-title {
+      margin-block-start: 0.2em;
+    }
+  }
+  .row-wide .row-media {
+    max-width: none;
+  }
+  .row-wide .row-square {
+    width: 75%;
+  }
+  .row-wide .row-portrait {
+    width: 60%;
+  }
+  .row-wide .row-box {
+    flex: 1 0 auto;
+    aspect-ratio: auto;
+    min-height: calc(var(--half) * 0.5625);
+    max-height: calc(var(--half) * 0.75);
+  }
+}

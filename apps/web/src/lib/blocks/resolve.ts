@@ -636,6 +636,9 @@ export async function resolveDocument(
     return query.size ? `${options.path}?${query}` : options.path;
   };
 
+  type ImageUse = Parameters<typeof renderImage>[1] & { mediaId: string };
+  const imageOf = (use: ImageUse | undefined) =>
+    use ? renderImage(own(use.mediaId), use, locale) : null;
   const renderBlock = (b: Block, id: string): RenderBlock | null => {
     switch (b.type) {
       case 'overview': {
@@ -732,9 +735,7 @@ export async function resolveDocument(
           image: renderImage(own(b.props.mediaId), b.props, locale),
         };
       case 'hero': {
-        const image = b.props.image
-          ? renderImage(own(b.props.image.mediaId), b.props.image, locale)
-          : null;
+        const image = imageOf(b.props.image);
         return {
           id,
           type: 'hero',
@@ -832,6 +833,15 @@ export async function resolveDocument(
           variant: b.props.variant,
           title: text(b.props.title),
           body: b.props.body[locale]!,
+        };
+      case 'row':
+        return {
+          id,
+          type: 'row',
+          title: text(b.props.title) ?? '',
+          body: b.props.body[locale]!,
+          actions: actions(b.props.actions),
+          image: imageOf(b.props.image),
         };
       case 'faq':
         return {

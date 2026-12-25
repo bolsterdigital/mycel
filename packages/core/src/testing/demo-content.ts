@@ -19,6 +19,7 @@ import type { z } from 'zod';
 import { articleClosingActions, pageWays } from './content/action-row.js';
 import { demoPerson, teamAndNews } from './content/people.js';
 import { campaignCardBlocks, demoCampaign } from './content/campaign.js';
+import { pageRows } from './content/rows.js';
 import { demoReportPdf } from './content/report-pdf.js';
 import { articleChart, articleSound, articleTimeline } from './content/research.js';
 import type { ContentItem } from '../content/model.js';
@@ -631,10 +632,7 @@ export function demoPage(refs: {
         heading({ nl: 'Wat we doen', en: 'What we do' }),
         pageWork(),
         ...teamAndNews(refs.personId),
-        bridge(
-          'Samen met de vrijwilligers gaan we langs bij bakkers en scholen.',
-          'Together with our volunteers, we visit bakers and schools.'
-        ),
+        ...pageRows(refs.media.measuring, DEMO_IMAGES[2]!.alt),
         pageGallery(refs.media),
         bridge(
           'Bakkers die meedoen, houden hun recept. Ze halen er alleen zout uit, in stappen, tot iemand het proeft. Dat gebeurt zelden, en precies daarom blijven we het zeggen.',

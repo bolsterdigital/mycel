@@ -53,7 +53,7 @@
   "apps/web/e2e/routes.ts": 1,
   "apps/web/e2e/signup.spec.ts": 18,
   "apps/web/e2e/tsconfig.json": 1,
-  "apps/web/e2e/ui-gate.spec.ts": 30,
+  "apps/web/e2e/ui-gate.spec.ts": 29,
   "apps/web/playwright.config.ts": 4,
   "apps/web/src/app.d.ts": 1,
   "apps/web/src/hooks.server.ts": 6,

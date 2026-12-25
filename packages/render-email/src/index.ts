@@ -221,6 +221,8 @@ function renderHtml(email: EmailDocument): string {
       }
       case 'qa':
         return heading('h2', esc(b.question), 20, '0 0 8px') + richText(b.answer);
+      case 'action':
+        return `<p style="margin:0;">${button(b.action)}</p>`;
       case 'quote':
         return `<blockquote style="margin:0;padding:0 0 0 16px;border-left:4px solid ${theme.accent.background};"><p style="margin:0;font-family:${head};font-size:21px;line-height:1.4;font-style:italic;">${esc(b.text)}</p>${b.cite ? `<p style="margin:8px 0 0;font-size:15px;">${esc(b.cite)}</p>` : ''}</blockquote>`;
       case 'link':
@@ -409,6 +411,8 @@ function renderText(email: EmailDocument): string {
         return [b.label.toUpperCase(), b.title ?? '', richText(b.doc)].filter(Boolean).join('\n');
       case 'qa':
         return `${b.question.toUpperCase()}\n${richText(b.answer)}`;
+      case 'action':
+        return action(b.action);
       case 'quote':
         return [`"${b.text}"`, b.cite ?? ''].filter(Boolean).join('\n');
       case 'link':

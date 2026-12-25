@@ -42,6 +42,7 @@ import {
   exerciseOverviewCards,
 } from './lib/blocks/overview-cards';
 import { exerciseCardStyles } from './lib/blocks/overview-card-styles';
+import { exerciseRows } from './lib/blocks/rows';
 import { CHART_EXAMPLES, exerciseChartColours, exerciseChartExample } from './lib/blocks/chart';
 import {
   exerciseBylinePair,
@@ -807,17 +808,14 @@ test.describe('overview-cards', () => {
     exerciseBylinePair(page));
 });
 
-// Browser axe over every block example in the registry (TODO #30B, brief renderer-regressions
-// § B). scripts/e2e/e2e.mjs publishes one page per example of `BLOCK_DEFINITIONS`, slug
+// Browser axe over every block example in the registry. scripts/e2e/e2e.mjs publishes one page per example of `BLOCK_DEFINITIONS`, slug
 // `blok-<example name>`, in nl and en, with the example ids swapped for real seeded data; this
-// spec walks the same registry. A new example or variant is therefore in the browser gate the
-// moment it is in the registry: there is no second list to keep in step. Per example and locale:
+// spec walks the same registry, so there is no second list to keep in step. Per example and locale:
 // the page renders, ships no script but a form's proof-of-work module, and passes axe (WCAG 2.2 AA tags) in the `a11y` project.
 //
 // An example that renders nothing on purpose is named in INVISIBLE with its reason, and the check
 // runs both ways: a visible example must put something in `main` besides the title, an invisible
-// one must not. So a broken fixture (an id that did not resolve renders nothing too) fails here
-// instead of passing axe on an empty page, and a new invisible example must be named.
+// one must not. So a broken fixture fails here instead of passing axe on an empty page.
 // The composed pages and their no-JS behaviour are in public-site.spec.ts: blocks next to each
 // other there, each one alone here.
 // Rejected: one page with every example on it (four forms with the same form id would share
@@ -864,6 +862,11 @@ test.describe('blocks-registry', () => {
         exerciseChartExample(page, name, locale));
   test('a chart follows the theme colours; a hostile choice is refused per pair', ({ page }) =>
     exerciseChartColours(page, `${test.info().project.name}-${Date.now().toString(36)}`));
+
+  test('rows keep two lines, one height and one rhythm on every theme', async ({ page }) => {
+    onlyA11y('DOM measurements');
+    await exerciseRows(page);
+  });
 
   for (const locale of ['nl', 'en'] as const)
     test(`wide CTA keeps both actions reachable at 320 px and 200% (${locale})`, async ({

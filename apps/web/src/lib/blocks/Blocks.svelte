@@ -26,6 +26,7 @@
   import Image from './Image.svelte';
   import Quote from './Quote.svelte';
   import RichText from './RichText.svelte';
+  import Row from './Row.svelte';
   import ManagedVideo from './ManagedVideo.svelte';
   import SocialConversation from './SocialConversation.svelte';
   import Chart from './Chart.svelte';
@@ -68,7 +69,7 @@
       ? model.blocks.find(
           (b) =>
             b.id !== model.lifted &&
-            (((b.type === 'image' || b.type === 'hero') && b.image) ||
+            (((b.type === 'image' || b.type === 'hero' || b.type === 'row') && b.image) ||
               ((b.type === 'video-embed' || b.type === 'video') && b.poster) ||
               (b.type === 'people-grid' && b.people.some((p) => p.image)) ||
               ((b.type === 'overview' || b.type === 'stories') && b.entries.some((e) => e.image)))
@@ -141,6 +142,8 @@
     <Timeline anchor={anchors.get(block.id)} {depth} {block} {model} />
   {:else if block.type === 'callout'}
     <Callout anchor={anchors.get(block.id)} {depth} {block} {model} />
+  {:else if block.type === 'row'}
+    <Row anchor={anchors.get(block.id)} {depth} {block} {model} eager={block.id === firstImage} />
   {:else if block.type === 'faq'}
     <Faq anchor={anchors.get(block.id)} {depth} {block} {model} />
   {:else if block.type === 'quote'}

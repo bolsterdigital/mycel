@@ -191,6 +191,7 @@ export const blocks: Partial<Record<UiKey, string>> = {
   'admin.block.type.file-download': 'Bestanden',
   'admin.block.type.callout': 'Kader',
   'admin.block.type.faq': 'Vragen en antwoorden',
+  'admin.block.type.row': 'Tekst naast beeld',
   'admin.block.type.quote': 'Citaat',
   'admin.block.type.video': 'Video uit bibliotheek',
   'admin.block.type.social-conversation': 'Gespreksblok',

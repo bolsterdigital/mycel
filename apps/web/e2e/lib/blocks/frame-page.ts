@@ -142,7 +142,7 @@ const frameProblems = (page: Page, line: { left: number; right: number }) =>
 
 /** The width an image's `sizes` promises against the width it has. Under 400 px the gutter is less
  *  than the 1rem of `sizes`, so a promise may stay 3% short there. */
-const sizesProblems = (page: Page) =>
+export const sizesProblems = (page: Page) =>
   page.evaluate(() =>
     [...document.querySelectorAll<HTMLImageElement>('main img[sizes]')].flatMap((img) => {
       const rule = img.sizes

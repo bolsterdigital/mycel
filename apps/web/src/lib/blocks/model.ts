@@ -356,6 +356,15 @@ export type RenderBlock = { id: string } & (
       body: RichTextDoc;
     }
   | {
+      /** A title and a text beside an image, or the title beside the text without one. */
+      type: 'row';
+      title: string;
+      body: RichTextDoc;
+      /** At most one. */
+      actions: RenderAction[];
+      image: RenderImage | null;
+    }
+  | {
       type: 'faq';
       variant: 'list' | 'accordion';
       width: Width;

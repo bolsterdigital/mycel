@@ -349,9 +349,10 @@ export function themeCss(theme: ResolvedTheme, fonts: UploadedFonts = NO_UPLOADS
     `--font-heading: ${heading ? siteFontStack('heading', heading.category) : fontStack(theme.headingFont)};`,
     ...(theme.captionFont === 'mono' ? [`--font-caption: ${CAPTION_MONO};`] : []),
     `--heading-weight: ${theme.headingWeight};`,
-    // Capitals set a little wider, or they read as a block (MY-283); absent is as written.
+    // Capitals set a little wider, or they read as a block (MY-283), and large ones smaller, since
+    // they fill the line's height; absent is as written.
     ...(theme.headingCase === 'upper'
-      ? ['--heading-case: uppercase;', '--heading-tracking: 0.04em;']
+      ? ['--heading-case: uppercase;', '--heading-tracking: 0.04em;', '--heading-scale: 0.86;']
       : []),
     ...sizes,
     `--measure: ${num(theme.measure)}ch;`,
