@@ -1,4 +1,4 @@
-// Copied from datavis 8eabaad src/lib/rekenen.ts. Change it there and copy again (packages/chart/README.md).
+// Copied from datavis c72f289 src/lib/rekenen.ts. Change it there and copy again (packages/chart/README.md).
 /**
  * Rekenwerk dat elke grafiek deelt: getallen in het Nederlands, aandelen, honderd
  * vakjes en een as die op een rond getal eindigt. Overgenomen uit tegenmacht-gasten

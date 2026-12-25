@@ -1,4 +1,4 @@
-// Copied from datavis 8eabaad src/lib/kern/typen/balans.ts. Change it there and copy again (packages/chart/README.md).
+// Copied from datavis c72f289 src/lib/kern/typen/balans.ts. Change it there and copy again (packages/chart/README.md).
 /**
  * Per rij een balans rond een middenas (Tegenmacht, grafiek/Balans.astro), de gestapelde
  * vorm van de galerij: zoals een gedivergeerde gestapelde balk bij een Likert-schaal. De
@@ -9,7 +9,17 @@
 import type { Balans } from '../../model.js';
 import type { Woorden } from '../../taal.js';
 import { balans } from '../../teken.js';
-import { balk, gestreept, legenda, MAAT, sleutel, type Ctx, type Stuk } from '../vormen.js';
+import {
+  balk,
+  gestreept,
+  legenda,
+  MAAT,
+  naamRegels,
+  regelafstand,
+  sleutel,
+  type Ctx,
+  type Stuk,
+} from '../vormen.js';
 
 const pct = (f: number) => `${Math.round(f * 100)}%`;
 
@@ -36,49 +46,46 @@ export function tekenBalans(g: Balans, ctx: Ctx): Stuk {
     y = l.hoogte + 6;
   }
 
-  // De polen boven de as: links naar links, rechts naar rechts. De pijlen zijn getekend,
-  // niet als teken gezet: niet elke letter heeft ← en →.
-  const kop = y + 14;
-  const pijl = (x: number, richting: 1 | -1) =>
-    ctx.el('path', {
-      d: `M${x} ${kop - 4}h${10 * richting}M${x + 10 * richting - 4 * richting} ${kop - 8}l${4 * richting} 4l${-4 * richting} 4`,
-      fill: 'none',
-      stroke: ctx.t.inkt,
-      'stroke-width': 1.6,
-      'stroke-linecap': 'round',
-      'stroke-linejoin': 'round',
-    });
-  const lw = ctx.z.breedte(links.naam, MAAT.tekst, 'vet');
-  svg += ctx.z.regel(links.naam, as - 10, kop, {
-    maat: MAAT.tekst,
-    snit: 'vet',
-    kleur: ctx.t.inkt,
-    anker: 'end',
-  });
-  svg += pijl(as - 10 - lw - 6, -1);
-  svg += ctx.el('rect', {
-    x: as - 10 - lw - 6 - 10 - 18,
-    y: kop - 10,
-    width: 11,
-    height: 11,
-    rx: 2,
-    fill: kl,
-  });
-  const rw = ctx.z.breedte(rechts.naam, MAAT.tekst, 'vet');
-  svg += ctx.z.regel(rechts.naam, as + 10, kop, {
-    maat: MAAT.tekst,
-    snit: 'vet',
-    kleur: ctx.t.inkt,
-  });
-  svg += pijl(as + 10 + rw + 6, 1);
-  svg += ctx.el('rect', {
-    x: as + 10 + rw + 6 + 10 + 7,
-    y: kop - 10,
-    width: 11,
-    height: 11,
-    rx: 2,
-    fill: kr,
-  });
+  // De polen boven de as: links naar links, rechts naar rechts, elk binnen zijn helft. Is een
+  // naam te lang voor één regel, dan staan ze gelijk van onderen en de pijl en het staal
+  // halverwege de naam. De pijlen zijn getekend, niet als teken gezet: niet elke letter heeft
+  // ← en →.
+  const naastPool = 6 + 10 + 7 + 11;
+  const poolRegels = (naam: string) => ctx.z.wikkel(naam, MAAT.tekst, as - 10 - naastPool, 'vet');
+  const lh = regelafstand(MAAT.tekst);
+  const [nl, nr] = [poolRegels(links.naam), poolRegels(rechts.naam)];
+  const kop = y + 14 + (Math.max(nl.length, nr.length) - 1) * lh;
+  const pool = (regels: string[], richting: 1 | -1, kleur: string) => {
+    const w = Math.max(...regels.map((r) => ctx.z.breedte(r, MAAT.tekst, 'vet')));
+    const hoogst = kop - (regels.length - 1) * lh;
+    const midden = (hoogst + kop) / 2;
+    const x = as + 10 * richting + w * richting + 6 * richting;
+    return (
+      naamRegels(ctx, regels, as + 10 * richting, hoogst, {
+        maat: MAAT.tekst,
+        snit: 'vet',
+        kleur: ctx.t.inkt,
+        anker: richting < 0 ? 'end' : 'start',
+      }) +
+      ctx.el('path', {
+        d: `M${x} ${midden - 4}h${10 * richting}M${x + 10 * richting - 4 * richting} ${midden - 8}l${4 * richting} 4l${-4 * richting} 4`,
+        fill: 'none',
+        stroke: ctx.t.inkt,
+        'stroke-width': 1.6,
+        'stroke-linecap': 'round',
+        'stroke-linejoin': 'round',
+      }) +
+      ctx.el('rect', {
+        x: richting < 0 ? x - 10 - 18 : x + 10 + 7,
+        y: midden - 10,
+        width: 11,
+        height: 11,
+        rx: 2,
+        fill: kleur,
+      })
+    );
+  };
+  svg += pool(nl, -1, kl) + pool(nr, 1, kr);
   y = kop + 12;
 
   for (const r of b.rijen) {
@@ -94,12 +101,13 @@ export function tekenBalans(g: Balans, ctx: Ctx): Stuk {
       });
       y += 12;
     }
-    let rij = ctx.z.regel(r.naam, 0, y + MAAT.naam, {
+    const naam = ctx.z.wikkel(r.naam, MAAT.naam, ctx.breed, 'vet');
+    let rij = naamRegels(ctx, naam, 0, y + MAAT.naam, {
       maat: MAAT.naam,
       snit: 'vet',
       kleur: ctx.t.inkt,
     });
-    y += MAAT.naam + 8;
+    y += MAAT.naam + (naam.length - 1) * regelafstand(MAAT.naam) + 8;
 
     const wl = half * b.breedte(r.links);
     const wm = half * b.breedte(r.midden / 2);

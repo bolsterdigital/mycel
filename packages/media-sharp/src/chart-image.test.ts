@@ -301,6 +301,19 @@ describe('in a mail', () => {
     },
     {
       ...base,
+      type: 'bars',
+      id: 's2',
+      table: {
+        columns: ['Partij', 'Spreektijd in de uitzendingen', 'Zetels in de Kamer'],
+        rows: [
+          [GLP, 100, 25],
+          [VVD, 441, 38],
+        ],
+      },
+      colours: BOTH,
+    },
+    {
+      ...base,
       type: 'balance',
       id: 'b',
       table: {
@@ -373,7 +386,7 @@ describe('in a mail', () => {
     },
   ];
 
-  it('stays readable: 12 px letters at 552 px, 9 px at 342, no name cut off or overlapped', async () => {
+  it('stays readable: 12 px letters at 552 px, 9 px at 326, no name cut off or overlapped', async () => {
     for (const font of FONT_KEYS)
       for (const spec of [...Object.values(EXAMPLES), ...LONG]) {
         const seen: Line[] = [];
@@ -411,7 +424,7 @@ describe('in a mail', () => {
         expect(lines.length, what).toBeGreaterThan(2);
         const smallest = Math.min(...lines.map((l) => l.size));
         expect((smallest * 552) / width, what).toBeGreaterThanOrEqual(12);
-        expect((smallest * 342) / width, what).toBeGreaterThanOrEqual(9);
+        expect((smallest * 326) / width, what).toBeGreaterThanOrEqual(9);
         for (const l of lines) {
           expect(l.text, what).not.toContain('…');
           expect(l.left, `${what}: ${l.text}`).toBeGreaterThanOrEqual(left);
@@ -420,12 +433,24 @@ describe('in a mail', () => {
           expect(l.baseline + l.size * 0.25, `${what}: ${l.text}`).toBeLessThanOrEqual(bottom);
         }
         if (spec.type === 'bars') {
-          // The names of the two measures stand left of the bars, which would cover them; a bar has
-          // a rounded end, the legend's sample does not.
-          const bars = [...svg.matchAll(/d="M(\S+) \S+H\S+A/g)].map((m) => Number(m[1]));
-          const names = lines.filter((l) => l.text === spec.table.columns[1]);
+          // The names of the two measures stand left of the bars, or above them where they are
+          // long; a bar would cover them. A bar has a rounded end, the legend's sample does not.
+          const bars = [...svg.matchAll(/d="M(\S+) (\S+)H(\S+)A.*?V(\S+)A/g)].map((m) => {
+            const [left, top, right, bottom] = m.slice(1).map(Number);
+            return { left: left!, top: top!, right: right!, bottom: bottom! };
+          });
+          expect(bars.length, what).toBeGreaterThanOrEqual(spec.table.rows.length);
+          const names = lines.filter((l) => spec.table.columns.slice(1).includes(l.text));
           expect(names.length, what).toBeGreaterThan(0);
-          for (const l of names) expect(l.right, what).toBeLessThan(Math.min(...bars));
+          for (const l of names)
+            for (const bar of bars)
+              expect(
+                l.right < bar.left ||
+                  l.left > bar.right ||
+                  l.baseline + l.size * 0.25 <= bar.top ||
+                  l.baseline - l.size * 0.75 >= bar.bottom,
+                `${what}: ${l.text}`
+              ).toBe(true);
         }
         const overlaps = lines.flatMap((a, i) =>
           lines

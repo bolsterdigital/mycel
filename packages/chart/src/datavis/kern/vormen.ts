@@ -1,4 +1,4 @@
-// Copied from datavis 8eabaad src/lib/kern/vormen.ts. Change it there and copy again (packages/chart/README.md).
+// Copied from datavis c72f289 src/lib/kern/vormen.ts. Change it there and copy again (packages/chart/README.md).
 /**
  * Wat de typen delen: de maten, de legenda, een staaf met afgeronde kop, en de gestreepte
  * referentie. Gestreept zonder `<pattern>` of `clipPath` (Dash neemt ze niet aan): de
@@ -10,7 +10,7 @@ import type { Taal, Woorden } from '../taal.js';
 import type { Doel, Element } from './element.js';
 import { esc, getal } from './element.js';
 import { LICHT, mengRol, metRol, splits } from './kleur.js';
-import type { Zetter } from './tekst.js';
+import type { Zet, Zetter } from './tekst.js';
 
 /** Alles wat een type nodig heeft om te tekenen. */
 export interface Ctx {
@@ -160,10 +160,27 @@ export interface Post {
   vorm?: 'blok' | 'streep' | 'gestreept';
 }
 
+/** De regelafstand van een naam over meer dan een regel. */
+export const regelafstand = (maat: number) => Math.round(maat * 1.25);
+
+/**
+ * Een naam over zoveel regels als hij nodig heeft, nooit afgekapt; `y` is de basislijn van de
+ * eerste regel. Met `anker: 'end'` eindigt elke regel op `x`.
+ */
+export function naamRegels(
+  ctx: Ctx,
+  regels: readonly string[],
+  x: number,
+  y: number,
+  zet: Zet
+): string {
+  return regels.map((r, i) => ctx.z.regel(r, x, y + i * regelafstand(zet.maat), zet)).join('');
+}
+
 /**
  * Een regel met stalen en namen die doorloopt op de volgende regel als hij niet past: de
- * legenda, en de regel onder een balans. Kleur staat nooit alleen: elk staal heeft zijn
- * naam ernaast.
+ * legenda, en de regel onder een balans. Een naam die breder is dan het vak breekt af onder
+ * zichzelf. Kleur staat nooit alleen: elk staal heeft zijn naam ernaast.
  */
 export function legenda(
   ctx: Ctx,
@@ -179,7 +196,9 @@ export function legenda(
   let svg = '';
   for (const p of posten) {
     const sw = p.kleur ? (p.vorm === 'streep' ? staal * 1.4 : staal) + 6 : 0;
-    const w = sw + ctx.z.breedte(p.naam, maat);
+    const heel = sw + ctx.z.breedte(p.naam, maat);
+    const regels = heel > ctx.breed ? ctx.z.wikkel(p.naam, maat, ctx.breed - sw) : [p.naam];
+    const w = Math.min(heel, ctx.breed);
     if (x > 0 && x + w > ctx.breed) {
       x = 0;
       rij++;
@@ -207,7 +226,10 @@ export function legenda(
           fill: p.kleur,
         });
     }
-    svg += ctx.z.regel(p.naam, x + sw, midden + maat * 0.35, { maat, kleur });
+    regels.forEach((r, i) => {
+      svg += ctx.z.regel(r, x + sw, midden + i * regel + maat * 0.35, { maat, kleur });
+    });
+    rij += regels.length - 1;
     x += w + Math.round(maat * 1.3);
   }
   return { svg, hoogte: (rij + 1) * regel };

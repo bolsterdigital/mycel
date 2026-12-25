@@ -1,4 +1,4 @@
-// Copied from datavis 8eabaad src/lib/kern/grafiek.ts. Change it there and copy again (packages/chart/README.md).
+// Copied from datavis c72f289 src/lib/kern/grafiek.ts. Change it there and copy again (packages/chart/README.md).
 /**
  * Van grafiek naar SVG: de context (stijl, taal, doel, letters, breedte), per type de
  * tekening en de samenvatting, en de losse SVG met titel en beschrijving. De ingang voor
