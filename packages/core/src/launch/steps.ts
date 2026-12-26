@@ -65,6 +65,8 @@ export const LAUNCH_STEPS: readonly LaunchStepDefinition[] = [
   step('test-donation', 'prepare', 'organisation', { group: 'giving' }),
   step('newsletter-signup-tested', 'prepare', 'organisation', { group: 'mailing' }),
   step('analytics', 'prepare', 'platform', { check: 'analytics' }),
+  // By hand: a site that decided against it is as ready as one that switched it on (ADR 044 rule 7).
+  step('arrivals', 'prepare', 'organisation'),
   step('consent-banner', 'prepare', 'platform'),
   step('content-reviewed', 'prepare', 'shared'),
   step('redirects', 'prepare', 'shared'),

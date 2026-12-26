@@ -37,6 +37,7 @@ import {
   issueStartedToken,
 } from './spam.js';
 import './ports.js';
+import { acceptArrival } from '../analytics/arrival.js';
 import { pinFormFeeds } from './feed/delivery.js';
 import { planFormMail } from './mail-planning.js';
 import { chosenInterval, evaluateFields } from './fields.js';
@@ -242,6 +243,7 @@ export const submitForm = defineUseCase({
       : membership
         ? { cents: membership.price, interval: membership.interval }
         : undefined;
+    type Gift = NonNullable<typeof gift>;
     // A subscription without an address could not be found again to erase or to manage
     // (review of MY-254 PR 1); every form requires one today, this keeps it so if that ever changes.
     if (gift && gift.interval !== 'once' && !email) {
@@ -265,8 +267,16 @@ export const submitForm = defineUseCase({
     // it), in this transaction: a provider that does not answer rolls the submission back too.
     // A fundraiser's form gives the payment its campaign, decided under the share lock below.
     let fundraiserId: string | undefined;
+    // The arrival comes last, when the submission and the payment it opened are both stored.
     const accept = async (): Promise<SubmitResult> => {
-      if (!gift) return { status: 'accepted', submissionId };
+      const accepted = gift
+        ? await openGift(gift)
+        : ({ status: 'accepted', submissionId } as const);
+      const arrival = await acceptArrival(ctx, input.arrival);
+      if (arrival) await ctx.arrivals.record(submissionId, arrival);
+      return accepted;
+    };
+    const openGift = async (gift: Gift): Promise<SubmitResult> => {
       const start = {
         amount: gift.cents,
         currency: 'EUR',

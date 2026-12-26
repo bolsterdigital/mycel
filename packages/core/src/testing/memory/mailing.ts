@@ -170,6 +170,7 @@ export function memoryMailEditions(s: TenantStore): MailEditionsRepository {
         structuredClone({ ...edition, deliveredThrough: null, completedAt: null })
       );
     },
+    exists: async (id) => s.mailEditions.has(id),
     get: async (id) => {
       const row = s.mailEditions.get(id);
       return row ? structuredClone(row) : null;

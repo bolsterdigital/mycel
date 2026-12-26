@@ -11,6 +11,7 @@ import type {
   ParticipationConfirmedProps,
 } from '../forms/events.js';
 import { recordConfirmed } from '../campaigns/service.js';
+import { Arrival, acceptArrival } from '../analytics/arrival.js';
 import { systemPrincipal } from '../principal.js';
 import type { DomainEvent, Subscriber, TransactionContext, UnitOfWork } from '../ports.js';
 import { defineUseCase } from '../registry.js';
@@ -170,13 +171,22 @@ export async function ingest(
     (event.type === 'petition.signed' || event.type === 'form.submitted') &&
     event.source === SOURCE &&
     event.source_ref.startsWith('submission:')
-  )
-    await recordConfirmed(ctx, {
+  ) {
+    const recorded = await recordConfirmed(ctx, {
       campaignId,
       supporterId: id,
       submissionId: event.source_ref.slice('submission:'.length),
       confirmedAt: event.occurred_at,
     });
+    // The participation has the arrival of its log entry (ADR 044 rule 4); a renewed one that of
+    // the new signature, also when that has none.
+    if (recorded !== 'unchanged')
+      await ctx.arrivals.setParticipation(
+        campaignId,
+        id,
+        Arrival.safeParse(event.props['arrival']).data ?? null
+      );
+  }
   // The projection exists now (or did already): the seat `form.submit` reserved is taken by it,
   // in this same transaction, so the address is never counted twice (TODO #16). Under the
   // admission lock, after the address lock (always in that order, so no deadlock): a submit
@@ -203,14 +213,33 @@ export async function appendAndFold(
   return true;
 }
 
+/** The events of an act a person completed, which carry how they arrived (ADR 044 rule 4). */
+const ACTS: readonly string[] = ['consent.given', 'petition.signed', 'form.submitted'];
+
+/**
+ * The envelope with the arrival its submission kept. Read here and not published with the event:
+ * automations and connectors read the outbox, and an arrival is for numbers only (rule 6). Not
+ * while recording is off, whatever the submission still holds: the act counts from now on.
+ */
+async function withArrival(
+  ctx: TransactionContext,
+  event: SupporterEvent,
+  submissionId: unknown
+): Promise<SupporterEvent> {
+  if (typeof submissionId !== 'string' || !ACTS.includes(event.type)) return event;
+  const kept = (await ctx.arrivals.of('submission', [submissionId])).get(submissionId);
+  const arrival = kept && (await acceptArrival(ctx, kept));
+  return arrival ? { ...event, props: { ...event.props, arrival } } : event;
+}
+
 export function supporterIngestSubscriber(uow: UnitOfWork): Subscriber {
   return {
     name: 'supporters.ingest',
     types: ['newsletter.subscribed', 'consent.given', 'petition.signed', 'form.submitted'],
     async handle(event) {
       const envelope = await toSupporterEvent(event);
-      await uow.run(systemPrincipal(event.tenantId, 'supporters.ingest'), (ctx) =>
-        ingest(ctx, envelope)
+      await uow.run(systemPrincipal(event.tenantId, 'supporters.ingest'), async (ctx) =>
+        ingest(ctx, await withArrival(ctx, envelope, event.props['submissionId']))
       );
     },
   };

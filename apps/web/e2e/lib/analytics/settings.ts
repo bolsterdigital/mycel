@@ -1,7 +1,8 @@
 // The measurement setting in the admin (docs/reference/analytics.md § The setting): an
 // administrator names a Plausible site under General, is refused another site's name and a URL,
 // sees that an own domain is not the primary address and that a lost one stops counting, and
-// clears it with an empty field. An
+// clears it with an empty field. Beside it
+// they switch on that a submission keeps how the visitor arrived, and a visitor's does. An
 // editor sees no section and a post by hand is refused. Core proves validation, versions and
 // tenant isolation; this proves the screen hands them over, without JavaScript in `no-js`.
 import { expect, test, type Page } from '@playwright/test';
@@ -10,6 +11,7 @@ import { testTenant } from '@mycel/db/testing';
 import { expectNoAxeViolations } from '../axe';
 import { asOwner, withInvoker } from '../invoker';
 import { login } from '../login';
+import { exerciseArrival } from './arrivals';
 
 export async function exerciseAnalyticsSettings(page: Page, baseURL: string) {
   const suffix = test.info().project.name;
@@ -32,7 +34,7 @@ export async function exerciseAnalyticsSettings(page: Page, baseURL: string) {
     await withInvoker((invoker) =>
       invoker.run(useCases.updateAnalyticsSettings, system, {
         baseVersion: version,
-        settings: { plausibleDomain: null },
+        settings: { plausibleDomain: null, arrivals: false },
       })
     );
   };
@@ -79,6 +81,9 @@ export async function exerciseAnalyticsSettings(page: Page, baseURL: string) {
   await reset();
   const section = page.getByRole('region', { name: 'Statistiek' });
   const field = section.getByLabel('Plausible-site');
+  const arrivals = section.getByRole('checkbox', {
+    name: 'Bijhouden hoe iemand op de pagina kwam',
+  });
   const save = section.getByRole('button', { name: 'Statistiek opslaan' });
   try {
     await login(page, `/admin/${slug}/site`, admin);
@@ -89,7 +94,7 @@ export async function exerciseAnalyticsSettings(page: Page, baseURL: string) {
     await field.fill(other);
     await save.click();
     await expect(page.getByText('Deze Plausible-site hoort niet bij deze site.')).toBeVisible();
-    expect((await stored()).value).toEqual({ plausibleDomain: null });
+    expect((await stored()).value).toEqual({ plausibleDomain: null, arrivals: false });
     await expectNoAxeViolations(page);
 
     // An own domain that is not the primary address: saved as typed (normalised), and shown.
@@ -121,14 +126,30 @@ export async function exerciseAnalyticsSettings(page: Page, baseURL: string) {
     await field.fill('https://plausible.example/js/script.js');
     await save.click();
     await expect(page.getByText('Er is een probleem')).toBeVisible();
-    expect((await stored()).value).toEqual({ plausibleDomain: own });
+    expect((await stored()).value).toEqual({ plausibleDomain: own, arrivals: false });
 
     // An empty field is off.
     await page.goto(`/admin/${slug}/site`);
     await field.fill('');
     await save.click();
     await expect(section).toContainText('Deze site telt niets.');
-    expect((await stored()).value).toEqual({ plausibleDomain: null });
+    expect((await stored()).value).toEqual({ plausibleDomain: null, arrivals: false });
+
+    // How a visitor arrived is a choice of its own, off until ticked, and works without a
+    // Plausible site. Unticked, a page with a form asks nothing.
+    await expect(arrivals).not.toBeChecked();
+    await arrivals.check();
+    await save.click();
+    await expect(section).toContainText('Instellingen opgeslagen.');
+    await expect(arrivals).toBeChecked();
+    expect((await stored()).value).toEqual({ plausibleDomain: null, arrivals: true });
+    const form = await exerciseArrival(page, slug, system);
+    await page.goto(`/admin/${slug}/site`);
+    await arrivals.uncheck();
+    await save.click();
+    await expect(section).toContainText('Instellingen opgeslagen.');
+    expect((await stored()).value).toEqual({ plausibleDomain: null, arrivals: false });
+    expect(await (await page.request.get(form)).text()).not.toContain('_arrival');
 
     // An editor decides content, not who counts the visitors.
     await page.context().clearCookies();
@@ -141,7 +162,7 @@ export async function exerciseAnalyticsSettings(page: Page, baseURL: string) {
       maxRedirects: 0,
     });
     expect(post.status()).toBe(403);
-    expect((await stored()).value).toEqual({ plausibleDomain: null });
+    expect((await stored()).value).toEqual({ plausibleDomain: null, arrivals: false });
   } finally {
     await reset();
   }

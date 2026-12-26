@@ -11,6 +11,7 @@
 
 import { z } from 'zod';
 import { FieldValue } from '../../forms/fields.js';
+import { Arrival } from '../../analytics/arrival.js';
 import { AccessGrant } from '../model.js';
 import { SupporterEventType } from '../events.js';
 
@@ -45,6 +46,9 @@ export const RecordLeftOut = z.enum(RECORD_LEFT_OUT);
 export type RecordLeftOut = z.infer<typeof RecordLeftOut>;
 
 const Step = z.object({ at: At, from: z.string().nullable(), to: z.string(), cause: z.string() });
+
+/** How they reached the page of this act, where the site kept it (ADR 044 rule 6). */
+const ArrivedBy = Arrival.nullable();
 
 export const SupporterRecord = z.object({
   /** The supporter id; also the audit subject. */
@@ -93,6 +97,7 @@ export const SupporterRecord = z.object({
       pageUrl: z.string().nullable(),
       /** A keyed digest of the connection it came from; the address itself is never kept. */
       connectionDigest: z.string().nullable(),
+      arrival: ArrivedBy,
       answers: z.array(
         z.object({ field: z.string(), label: z.string().nullable(), value: FieldValue })
       ),
@@ -105,7 +110,13 @@ export const SupporterRecord = z.object({
    */
   mentions: z.array(z.object({ submissionId: Id, formId: Id, createdAt: At })),
   participations: z.array(
-    z.object({ campaignId: Id, submissionId: Id, confirmedAt: At, withdrawnAt: At.nullable() })
+    z.object({
+      campaignId: Id,
+      submissionId: Id,
+      confirmedAt: At,
+      withdrawnAt: At.nullable(),
+      arrival: ArrivedBy,
+    })
   ),
   payments: z.array(
     z.object({
@@ -123,6 +134,7 @@ export const SupporterRecord = z.object({
       subscriptionId: Id.nullable(),
       createdAt: At,
       paidAt: At.nullable(),
+      arrival: ArrivedBy,
       steps: z.array(Step),
     })
   ),
@@ -146,6 +158,7 @@ export const SupporterRecord = z.object({
       cancelAtPeriodEnd: z.boolean(),
       endReason: z.string().nullable(),
       createdAt: At,
+      arrival: ArrivedBy,
       steps: z.array(Step.extend({ step: z.string() })),
     })
   ),

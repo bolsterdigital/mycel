@@ -191,6 +191,8 @@ export interface MailEditionsRepository {
   clearSchedule(itemId: string): Promise<void>;
   insert(edition: Omit<MailEdition, 'deliveredThrough' | 'completedAt'>): Promise<void>;
   get(id: string): Promise<MailEdition | null>;
+  /** Whether this tenant sent the edition, without reading its mail. */
+  exists(id: string): Promise<boolean>;
   /** The editions of one item, newest first. */
   forItem(itemId: string): Promise<MailEditionSummary[]>;
   /** The preceding edition on the same list in this locale, by send time. */

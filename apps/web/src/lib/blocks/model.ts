@@ -205,6 +205,11 @@ export interface RenderForm {
   startedToken?: string;
   /** The ALTCHA challenge the form script solves (`forms/proof.ts`); fresh per render. */
   proof?: ProofChallenge;
+  /**
+   * How this visitor reached the page (`arrivalText`), posted back as `_arrival`; null or absent
+   * while the site records none (ADR 044 rule 4). Per visit, like the token above.
+   */
+  arrival?: string | null;
   submitLabel: string;
   /** Shown on the page's thank-you page after a successful post. */
   thankYou: string;
@@ -519,6 +524,8 @@ export interface FormState {
   errors: { field: string; message: string }[];
   message: string | null;
   values?: Record<string, string | string[]> | undefined;
+  /** The arrival the refused post brought back: this page came from itself and knows none. */
+  arrival?: string | undefined;
 }
 
 /**

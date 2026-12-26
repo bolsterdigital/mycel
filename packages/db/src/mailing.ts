@@ -344,6 +344,13 @@ export function mailEditionsRepository(trx: Trx, tenantId: string): MailEditions
         )
         .execute();
     },
+    exists: async (id) =>
+      (await trx
+        .selectFrom('mail_editions')
+        .select('id')
+        .where('id', '=', id)
+        .limit(1)
+        .executeTakeFirst()) !== undefined,
     async get(id) {
       const rows = await trx
         .selectFrom('mail_editions')

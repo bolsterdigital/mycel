@@ -53,7 +53,7 @@ describe('analytics settings', () => {
     const admin = principal();
     expect(await invoker.run(useCases.getAnalyticsSettings, admin, {})).toEqual({
       version: 0,
-      value: { plausibleDomain: null },
+      value: { plausibleDomain: null, arrivals: false },
       counting: false,
       primaryHostname: 'probe.mycel.site',
       hostnameMismatch: false,
@@ -61,13 +61,13 @@ describe('analytics settings', () => {
     expect(
       await invoker.run(useCases.updateAnalyticsSettings, admin, {
         baseVersion: 0,
-        settings: { plausibleDomain: ' Probe.Mycel.Site ' },
+        settings: { plausibleDomain: ' Probe.Mycel.Site ', arrivals: false },
       })
-    ).toEqual({ version: 1, value: { plausibleDomain: 'probe.mycel.site' } });
+    ).toEqual({ version: 1, value: { plausibleDomain: 'probe.mycel.site', arrivals: false } });
     await expect(
       invoker.run(useCases.updateAnalyticsSettings, admin, {
         baseVersion: 0,
-        settings: { plausibleDomain: 'www.probe.mycel.site' },
+        settings: { plausibleDomain: 'www.probe.mycel.site', arrivals: false },
       })
     ).rejects.toMatchObject({ code: 'conflict' });
     expect(
@@ -79,7 +79,7 @@ describe('analytics settings', () => {
     ).toEqual({ plausibleDomain: 'probe.mycel.site' });
     await invoker.run(useCases.updateAnalyticsSettings, admin, {
       baseVersion: 1,
-      settings: { plausibleDomain: null },
+      settings: { plausibleDomain: null, arrivals: false },
     });
     expect(
       await invoker.run(
@@ -96,7 +96,7 @@ describe('analytics settings', () => {
     await ownDomain(uow, TENANT, 'old-campaign.example');
     await invoker.run(useCases.updateAnalyticsSettings, admin, {
       baseVersion: 0,
-      settings: { plausibleDomain: 'old-campaign.example' },
+      settings: { plausibleDomain: 'old-campaign.example', arrivals: false },
     });
     expect(await invoker.run(useCases.getAnalyticsSettings, admin, {})).toMatchObject({
       value: { plausibleDomain: 'old-campaign.example' },
@@ -106,7 +106,7 @@ describe('analytics settings', () => {
     });
     await invoker.run(useCases.updateAnalyticsSettings, admin, {
       baseVersion: 1,
-      settings: { plausibleDomain: 'www.probe.mycel.site' },
+      settings: { plausibleDomain: 'www.probe.mycel.site', arrivals: false },
     });
     expect(await invoker.run(useCases.getAnalyticsSettings, admin, {})).toMatchObject({
       counting: true,
@@ -132,7 +132,7 @@ describe('analytics settings', () => {
       const refusal = await invoker
         .run(useCases.updateAnalyticsSettings, principal(), {
           baseVersion: 0,
-          settings: { plausibleDomain },
+          settings: { plausibleDomain, arrivals: false },
         })
         .catch((e: unknown) => e);
       expect(refusal, plausibleDomain).toMatchObject({
@@ -145,7 +145,7 @@ describe('analytics settings', () => {
     expect(new Set(refusals).size).toBe(1);
     expect(await invoker.run(useCases.getAnalyticsSettings, principal(), {})).toMatchObject({
       version: 0,
-      value: { plausibleDomain: null },
+      value: { plausibleDomain: null, arrivals: false },
     });
   });
 
@@ -160,7 +160,7 @@ describe('analytics settings', () => {
     await ownDomain(uow, TENANT, 'campaign.example');
     await invoker.run(useCases.updateAnalyticsSettings, admin, {
       baseVersion: 0,
-      settings: { plausibleDomain: 'www.campaign.example' },
+      settings: { plausibleDomain: 'www.campaign.example', arrivals: false },
     });
     expect(await state()).toMatchObject({
       counted: 'www.campaign.example',
@@ -186,7 +186,7 @@ describe('analytics settings', () => {
     expect(await state()).toMatchObject(stopped);
     await invoker.run(useCases.updateAnalyticsSettings, admin, {
       baseVersion: 1,
-      settings: { plausibleDomain: null },
+      settings: { plausibleDomain: null, arrivals: false },
     });
     expect((await state()).setting).toMatchObject({ counting: false, hostnameMismatch: false });
   });
@@ -213,7 +213,7 @@ describe('analytics settings', () => {
       await expect(
         invoker.run(useCases.updateAnalyticsSettings, principal(), {
           baseVersion: 0,
-          settings: { plausibleDomain },
+          settings: { plausibleDomain, arrivals: false },
         }),
         plausibleDomain
       ).rejects.toMatchObject({ code: 'invalid_input' });
@@ -221,7 +221,11 @@ describe('analytics settings', () => {
     await expect(
       invoker.run(useCases.updateAnalyticsSettings, principal(), {
         baseVersion: 0,
-        settings: { plausibleDomain: 'example.org', script: 'https://evil.example/x.js' } as never,
+        settings: {
+          plausibleDomain: 'example.org',
+          script: 'https://evil.example/x.js',
+          arrivals: false,
+        } as never,
       })
     ).rejects.toMatchObject({ code: 'invalid_input' });
   });
@@ -239,7 +243,7 @@ describe('analytics settings', () => {
       await expect(
         invoker.run(useCases.updateAnalyticsSettings, p, {
           baseVersion: 0,
-          settings: { plausibleDomain: 'example.org' },
+          settings: { plausibleDomain: 'example.org', arrivals: false },
         })
       ).rejects.toMatchObject({ code: 'forbidden' });
     }
@@ -250,7 +254,7 @@ describe('analytics settings', () => {
     await expect(
       invoker.run(useCases.updateAnalyticsSettings, key, {
         baseVersion: 0,
-        settings: { plausibleDomain: 'probe.mycel.site' },
+        settings: { plausibleDomain: 'probe.mycel.site', arrivals: false },
       })
     ).resolves.toMatchObject({ version: 1 });
   });
@@ -259,7 +263,7 @@ describe('analytics settings', () => {
     const { uow, invoker } = setup();
     await invoker.run(useCases.updateAnalyticsSettings, principal(), {
       baseVersion: 0,
-      settings: { plausibleDomain: 'probe.mycel.site' },
+      settings: { plausibleDomain: 'probe.mycel.site', arrivals: false },
     });
     expect(
       await invoker.run(
@@ -283,13 +287,13 @@ describe('analytics settings', () => {
     const { invoker } = setup();
     await invoker.run(useCases.updateAnalyticsSettings, principal(), {
       baseVersion: 0,
-      settings: { plausibleDomain: 'probe.mycel.site' },
+      settings: { plausibleDomain: 'probe.mycel.site', arrivals: false },
     });
     const suspended = principal({ tenantStatus: 'suspended' });
     await expect(
       invoker.run(useCases.updateAnalyticsSettings, suspended, {
         baseVersion: 1,
-        settings: { plausibleDomain: null },
+        settings: { plausibleDomain: null, arrivals: false },
       })
     ).rejects.toMatchObject({ code: 'suspended' });
     expect(await invoker.run(useCases.getAnalyticsSettings, suspended, {})).toMatchObject({
@@ -315,7 +319,7 @@ describe('a signup on a site that measures', () => {
     await uow.run(system, (ctx) => ctx.forms.insert(probeForm(FORM)));
     await invoker.run(useCases.updateAnalyticsSettings, principal(), {
       baseVersion: 0,
-      settings: { plausibleDomain: 'probe.mycel.site' },
+      settings: { plausibleDomain: 'probe.mycel.site', arrivals: false },
     });
     const reader = anonymousPrincipal(TENANT, ['content:read', 'forms:read']);
     const visitor = anonymousPrincipal(TENANT, ['forms:write'], 'ip-1');

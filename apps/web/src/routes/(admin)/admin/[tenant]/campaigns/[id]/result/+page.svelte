@@ -5,6 +5,7 @@
      without JavaScript. -->
 <script lang="ts">
   import { MetaList, PageHeader, Section, ViewSwitch } from '#lib/admin/ui/index.js';
+  import CampaignArrivals from '#lib/admin/campaigns/CampaignArrivals.svelte';
   import CampaignCourse from '#lib/admin/campaigns/CampaignCourse.svelte';
   import { RESULT_PERIODS } from '#lib/admin/campaigns/result-periods.js';
   import { countFigures } from '#lib/campaign-count.js';
@@ -116,6 +117,21 @@
       </p>
     {/if}
   </Section>
+
+  {#if data.arrivals}
+    <Section
+      id="result-arrivals"
+      title={t('admin.campaign.arrival.title')}
+      intro={t('admin.campaign.arrival.intro')}
+      locale={data.locale}
+    >
+      <CampaignArrivals
+        arrivals={data.arrivals}
+        gifts={result.kind === 'fundraiser'}
+        locale={data.locale}
+      />
+    </Section>
+  {/if}
 </main>
 
 <style>

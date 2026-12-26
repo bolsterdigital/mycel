@@ -26,6 +26,9 @@ export const load: PageServerLoad = async ({ parent, locals, url, params }) => {
       ...(from ? { from } : {}),
     })
   );
+  const arrivals = await loaded(
+    run.run(useCases.getCampaignArrivals, principal, { campaignId: params.id })
+  );
   // A page in the trash: the result still shows, under its kind.
   const landing = await run
     .run(useCases.getItem, principal, { itemId: result.landingItemId })
@@ -33,6 +36,11 @@ export const load: PageServerLoad = async ({ parent, locals, url, params }) => {
     .catch(() => null);
   return {
     result,
+    // Nothing to say while the site records none and never had enough of them.
+    arrivals:
+      arrivals.status === 'shown' || (arrivals.status === 'few' && arrivals.recording)
+        ? arrivals
+        : null,
     landing,
     period: period ?? null,
     showParticipants: result.kind !== 'fundraiser' && can(principal, 'supporters:read'),

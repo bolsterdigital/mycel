@@ -10,6 +10,7 @@
 // withdraw) and a sum kept on the campaign row (a second record of money beside the ledger).
 import type { TransactionContext } from '../ports.js';
 import { SUPPORTED_CURRENCIES } from '../money/model.js';
+import '../analytics/ports.js';
 import '../money/ports.js';
 import { addMovement, type PeriodTotals } from '../money/reporting/summary.js';
 import type { Campaign, Tally } from './model.js';
@@ -46,6 +47,12 @@ export async function tallies(
 
 export const tallyOf = async (ctx: TransactionContext, campaign: Campaign): Promise<Tally> =>
   (await tallies(ctx, [campaign])).get(campaign.id)!;
+
+/** How many of the acts in the count have each class of arrival, in the unit of the kind. */
+export const arrivalCountsOf = (ctx: TransactionContext, campaign: Campaign) =>
+  campaign.kind === 'fundraiser'
+    ? ctx.arrivals.giftCounts(campaign.id, CURRENCY)
+    : ctx.arrivals.participationCounts(campaign.id);
 
 /** What a campaign counted in one step of its course: people, or gifts with their money. */
 export interface CourseStep {

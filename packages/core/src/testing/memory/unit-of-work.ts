@@ -34,6 +34,7 @@ import { memoryBulkPlans, memoryContent, memoryPresence, memorySite } from './co
 import { memoryErasures } from './erasures/repository.js';
 import { memoryPersonErasures } from './erasures/people.js';
 import { memoryCampaigns } from './campaigns.js';
+import { memoryArrivals } from './supporters/arrivals.js';
 import { memorySupporterRecords } from './supporters/records.js';
 import { memoryPayments } from './money/payments.js';
 import { memoryRefunds } from './money/refunds.js';
@@ -221,6 +222,7 @@ export class MemoryUnitOfWork implements UnitOfWork {
         rateLimits: memoryRateLimits(s, clock),
         supporters: memorySupporters(s, ids),
         supporterRecords: memorySupporterRecords(s),
+        arrivals: memoryArrivals(s),
         admissions: memoryAdmissions(s, tenantId, clock),
         mailSends: memoryMailSends(s),
         mailEditions: memoryMailEditions(s),

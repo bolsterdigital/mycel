@@ -22,6 +22,8 @@
 // read, and a background job with a download link (one person fits a response).
 
 import { z } from 'zod';
+import type { Arrival } from '../../analytics/arrival.js';
+import '../../analytics/ports.js';
 import '../../forms/ports.js';
 import { formDefinitionName, type Submission } from '../../forms/model.js';
 import { notFound } from '../../errors.js';
@@ -58,7 +60,12 @@ export function ownsSubmission(
   return lifecycle || readmitted ? lifecycle === supporterId : true;
 }
 
-const submissionOf = (s: Submission): SupporterRecord['submissions'][number] => {
+type Arrivals = ReadonlyMap<string, Arrival>;
+
+const submissionOf = (
+  s: Submission,
+  arrivals: Arrivals
+): SupporterRecord['submissions'][number] => {
   const definition = s.evaluation?.definition;
   const labels = new Map(
     definition?.fields.map((f) => [f.name, pickAny(f.label, s.locale) ?? null])
@@ -76,6 +83,7 @@ const submissionOf = (s: Submission): SupporterRecord['submissions'][number] => 
     locale: s.locale,
     pageUrl: s.pageUrl,
     connectionDigest: s.ipHash,
+    arrival: arrivals.get(s.id) ?? null,
     answers: Object.entries(s.values).map(([field, value]) => ({
       field,
       label: labels.get(field) ?? null,
@@ -84,13 +92,17 @@ const submissionOf = (s: Submission): SupporterRecord['submissions'][number] => 
   };
 };
 
-function sectionsOf(rows: RecordRows) {
+function sectionsOf(
+  rows: RecordRows,
+  arrivals: Record<'participations' | 'payments' | 'subscriptions', Arrivals>
+) {
   return {
     participations: rows.participations.map((p) => ({
       campaignId: p.campaignId,
       submissionId: p.submissionId,
       confirmedAt: p.confirmedAt,
       withdrawnAt: p.withdrawnAt,
+      arrival: arrivals.participations.get(p.campaignId) ?? null,
     })),
     payments: rows.payments.map(({ payment: p, ledger }) => ({
       id: p.id,
@@ -107,6 +119,7 @@ function sectionsOf(rows: RecordRows) {
       subscriptionId: p.subscriptionId,
       createdAt: p.createdAt,
       paidAt: p.paidAt,
+      arrival: arrivals.payments.get(p.id) ?? null,
       steps: ledger.map(({ at, from, to, cause }) => ({ at, from, to, cause })),
     })),
     subscriptions: rows.subscriptions.map(({ subscription: s, ledger }) => ({
@@ -128,6 +141,7 @@ function sectionsOf(rows: RecordRows) {
       cancelAtPeriodEnd: s.cancelAtPeriodEnd,
       endReason: s.endReason,
       createdAt: s.createdAt,
+      arrival: arrivals.subscriptions.get(s.id) ?? null,
       steps: ledger.map(({ at, from, to, cause, step }) => ({
         at,
         from,
@@ -186,7 +200,7 @@ export const exportSupporterRecord = defineUseCase({
   kind: 'command',
   effect: 'export',
   description:
-    'Export everything the site keeps about one supporter as JSON, to answer an access request: who they are, every event with its payload, what they sent in, campaigns, payments and subscriptions with their steps, mandates, editions and series mailed, transfers to connected services and sign-ins. `mentions` lists other submissions that name an address of theirs, without their content; `leftOut` names what is kept outside the file. Needs the read right of every source, and refuses rather than leave a part out. An erased supporter is not found.',
+    'Export everything the site keeps about one supporter as JSON, to answer an access request: who they are, every event with its payload, what they sent in, campaigns, payments and subscriptions with their steps, how they reached the page where the site kept that, mandates, editions and series mailed, transfers to connected services and sign-ins. `mentions` lists other submissions that name an address of theirs, without their content; `leftOut` names what is kept outside the file. Needs the read right of every source, and refuses rather than leave a part out. An erased supporter is not found.',
   requires: 'supporters:export',
   alsoRequires: [
     'supporters:read',
@@ -217,6 +231,7 @@ export const exportSupporterRecord = defineUseCase({
     const own = found.filter((f) => ownsSubmission(f, hers, supporterId, readmittedAt !== null));
     const ownIds = new Set(own.map((f) => f.submission.id));
     const rows = await ctx.supporterRecords.rows(supporterId, [...ownIds]);
+    const sentFrom = await ctx.arrivals.of('submission', [...ownIds]);
     const events = (await ctx.supporters.eventsFor(supporterId)).sort((a, b) =>
       compareFoldPosition(foldPosition(a), foldPosition(b))
     );
@@ -245,7 +260,7 @@ export const exportSupporterRecord = defineUseCase({
         sourceRef: e.source_ref,
         props: e.props,
       })),
-      submissions: own.map((f) => submissionOf(f.submission)),
+      submissions: own.map((f) => submissionOf(f.submission, sentFrom)),
       mentions: found
         .filter((f) => !ownIds.has(f.submission.id))
         .map(({ submission: s }) => ({
@@ -253,7 +268,17 @@ export const exportSupporterRecord = defineUseCase({
           formId: s.formId,
           createdAt: iso(s.createdAt),
         })),
-      ...sectionsOf(rows),
+      ...sectionsOf(rows, {
+        participations: await ctx.arrivals.ofParticipations(supporterId),
+        payments: await ctx.arrivals.of(
+          'payment',
+          rows.payments.map((p) => p.payment.id)
+        ),
+        subscriptions: await ctx.arrivals.of(
+          'subscription',
+          rows.subscriptions.map((x) => x.subscription.id)
+        ),
+      }),
       leftOut: [...RECORD_LEFT_OUT],
     };
   },

@@ -1,5 +1,6 @@
 // The result of a campaign: from the campaign list to the count against the goal, the
-// course with its people without a date, another period by link, and the numbers behind the fold.
+// course with its people without a date, how they arrived, another period by link, and the
+// numbers behind the fold.
 // Links and a native fold, so both projects walk it. An author, who reads no supporters, gets the
 // total and a sentence instead of the course. Core (`campaigns/result.test.ts`) proves the
 // counting and `packages/mcp/src/campaign-result.test.ts` that every surface shows this number;
@@ -30,10 +31,11 @@ export async function exerciseCampaignResult(page: Page, dutchEditor: string, au
     await invoker.run(useCases.updateCampaign, principal, {
       campaignId: campaign.id,
       baseUpdatedAt: campaign.updatedAt,
-      startingCount: 100,
+      startingCount: 92,
     });
-    // Two in the last month and one long before it: only the whole campaign holds the third.
-    for (const [i, daysAgo] of [2, 3, 60].entries()) {
+    // Two in the last month and nine long before it: only the whole campaign holds those. Ten of
+    // the eleven arrived from somewhere known, enough to show how.
+    for (const [i, daysAgo] of [2, 3, ...Array<number>(9).fill(60)].entries()) {
       const ref = crypto.randomUUID();
       await uow.run(principal, (ctx) =>
         ingest(
@@ -47,7 +49,10 @@ export async function exerciseCampaignResult(page: Page, dutchEditor: string, au
             source: 'mycel',
             source_site: 'urn:mycel:e2e',
             source_ref: `submission:${ref}`,
-            props: { campaign_id: campaign.id },
+            props: {
+              campaign_id: campaign.id,
+              ...(i ? { arrival: { class: i < 8 ? 'search' : 'social' } } : {}),
+            },
           })
         )
       );
@@ -71,8 +76,17 @@ export async function exerciseCampaignResult(page: Page, dutchEditor: string, au
   await expect(total.locator('#result-goal')).toHaveText('20% of the goal of 500');
   const course = page.getByRole('region', { name: 'Over time' });
   const inPeriod = course.getByRole('definition');
-  await expect(inPeriod).toHaveText('3');
-  await expect(course.getByText('100 participants in the count have no date')).toBeVisible();
+  await expect(inPeriod).toHaveText('11');
+  await expect(course.getByText('92 participants in the count have no date')).toBeVisible();
+  // The probe site records none now; what it has is shown, and adds up to the count.
+  const arrival = page.getByRole('region', { name: 'Arrival', exact: true });
+  await expect(arrival.getByText('This site does not record arrivals now.')).toBeVisible();
+  await expect(arrival.getByRole('row')).toHaveText([
+    /Arrival\s*Participants\s*Share/,
+    /Search engine\s*7\s*7%/,
+    /Social network\s*3\s*3%/,
+    /Unknown\s*93\s*90%/,
+  ]);
 
   if (isA11y()) {
     await course.locator('summary').click();
@@ -114,4 +128,5 @@ export async function exerciseCampaignResult(page: Page, dutchEditor: string, au
   await expect(total.locator('.figure')).toHaveText(/^\s*103\s+/);
   await expect(course.getByText('Only someone who may view supporters')).toBeVisible();
   await expect(course.locator('svg, table')).toHaveCount(0);
+  await expect(arrival).toHaveCount(0);
 }

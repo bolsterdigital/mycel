@@ -16,7 +16,7 @@
 //
 // Rejected: a stored daily count (a second source that an erasure or a refund would have to
 // correct), a comparison with the period before (a campaign peaks at its launch, so it would say
-// "down" about every campaign), and where people came from (ADR 044 rule 4, a record of its own).
+// "down" about every campaign), and where people came from (`arrivals.ts`: this answer is also mailed).
 
 import { z } from 'zod';
 import { notFound, UseCaseError } from '../errors.js';

@@ -35,7 +35,7 @@ export const getAnalyticsSettings = defineUseCase({
   name: 'analytics.settings.get',
   kind: 'query',
   description:
-    "Read this site's measurement setting: the Plausible site its counts go to (null: none), whether anything is counted now, and whether the name still matches the primary hostname.",
+    "Read this site's measurement setting: the Plausible site its counts go to (null: none), whether anything is counted now, whether the name still matches the primary hostname, and whether acts keep how the visitor arrived (`arrivals`).",
   requires: 'tenant:admin',
   input: z.object({}).strict(),
   output: SettingsState,
@@ -60,14 +60,14 @@ export const updateAnalyticsSettings = defineUseCase({
   name: 'analytics.settings.update',
   kind: 'command',
   description:
-    'Set or clear the Plausible site this site counts pageviews of its published public pages to, at a known version. The name must be a hostname of this site, its platform address or a verified custom domain, with or without `www.`; null stops all measurement from the next request on and does not erase what Plausible already holds.',
+    'Set or clear the Plausible site this site counts pageviews of its published public pages to, at a known version. The name must be a hostname of this site, its platform address or a verified custom domain, with or without `www.`; null stops counting from the next request on and does not erase what Plausible already holds. `arrivals` switches on that a submission, signature or gift keeps the class of how the visitor reached the page (`campaign.arrival.get`); switching it off keeps what was stored.',
   requires: 'tenant:admin',
   input: z.object({ baseVersion: version, settings: AnalyticsSettings }).strict(),
   output: z.object({ version, value: AnalyticsSettings }),
   examples: [
     // Off first: it is valid on every site, while a name is refused on a site that does not own it.
     { input: { baseVersion: 0, settings: DEFAULT_ANALYTICS } },
-    { input: { baseVersion: 1, settings: { plausibleDomain: 'example.org' } } },
+    { input: { baseVersion: 1, settings: { plausibleDomain: 'example.org', arrivals: true } } },
   ],
   handler: async (ctx, { baseVersion, settings }) => {
     const domain = settings.plausibleDomain;

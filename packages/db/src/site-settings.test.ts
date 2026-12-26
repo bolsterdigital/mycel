@@ -203,7 +203,7 @@ describe.skipIf(skip)('site settings conformance', () => {
       [hostA, `www.${hostA}`].map((plausibleDomain) =>
         invoker.run(useCases.updateAnalyticsSettings, principal, {
           baseVersion: 0,
-          settings: { plausibleDomain },
+          settings: { plausibleDomain, arrivals: false },
         })
       )
     );
@@ -214,7 +214,7 @@ describe.skipIf(skip)('site settings conformance', () => {
     await expect(
       invoker.run(useCases.updateAnalyticsSettings, principal, {
         baseVersion: 1,
-        settings: { plausibleDomain: hostB },
+        settings: { plausibleDomain: hostB, arrivals: false },
       })
     ).rejects.toMatchObject({
       code: 'invalid_input',
@@ -255,7 +255,7 @@ describe.skipIf(skip)('site settings conformance', () => {
     const { version } = await invoker.run(useCases.getAnalyticsSettings, principal, {});
     await invoker.run(useCases.updateAnalyticsSettings, principal, {
       baseVersion: version,
-      settings: off,
+      settings: { ...off, arrivals: false },
     });
     expect(await invoker.run(useCases.getAnalyticsTracker, principal, {})).toEqual(off);
   });

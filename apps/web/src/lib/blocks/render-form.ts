@@ -17,6 +17,7 @@ export function toRenderForm(
     startedToken?: string;
     proof?: ProofChallenge;
     version?: string;
+    arrival?: string | null;
     membership?: Parameters<typeof membershipChoices>[0];
   } | null,
   locale: string,
@@ -36,6 +37,7 @@ export function toRenderForm(
       : undefined,
     startedToken,
     proof,
+    ...(found.arrival ? { arrival: found.arrival } : {}),
     submitLabel: text(form.submitLabel),
     thankYou: text(form.thankYou),
     fields: form.fields.map((f) => ({

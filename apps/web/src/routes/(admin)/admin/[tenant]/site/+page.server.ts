@@ -324,12 +324,12 @@ export const actions: Actions = {
     const data = await request.formData();
     const { principal } = await requireTenantPrincipal(locals, url, params.tenant);
     if (!can(principal, 'tenant:admin')) refuse(403);
-    // An empty field switches measurement off; core validates and normalises anything else.
+    // An empty field stops the counting; core validates and normalises anything else.
     const domain = text(data, 'plausibleDomain');
     try {
       const result = await runtime().invoker.run(useCases.updateAnalyticsSettings, principal, {
         baseVersion: baseVersion(data),
-        settings: { plausibleDomain: domain || null },
+        settings: { plausibleDomain: domain || null, arrivals: data.get('arrivals') === 'on' },
       });
       return { saved: 'analytics', version: result.version };
     } catch (e) {

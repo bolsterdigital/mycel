@@ -39,10 +39,20 @@ export const PLAUSIBLE_ORIGIN = 'https://analytics.dreamkit.eu';
 export const PLAUSIBLE_EVENT_ENDPOINT = `${PLAUSIBLE_ORIGIN}/api/event`;
 
 /**
- * What a site decides about measurement: the Plausible site its counts go to, or null for none
- * (the default). Null stops the pageview script of the site from the next request on; it does not
- * erase what Plausible already holds.
+ * What a site decides about measurement, both off by default:
+ * - `plausibleDomain`: the Plausible site its counts go to, or null for none. Null stops the
+ *   pageview script of the site from the next request on; it does not erase what Plausible
+ *   already holds.
+ * - `arrivals`: whether an act keeps how the visitor reached the page (ADR 044 rules 4 to 7,
+ *   `arrival.ts`). Off, nothing is derived, sent or stored from the next request on; what was
+ *   stored stays and still counts.
  */
-export const AnalyticsSettings = z.object({ plausibleDomain: PlausibleDomain.nullable() }).strict();
+export const AnalyticsSettings = z
+  .object({ plausibleDomain: PlausibleDomain.nullable(), arrivals: z.boolean() })
+  .strict();
 export type AnalyticsSettings = z.infer<typeof AnalyticsSettings>;
-export const DEFAULT_ANALYTICS: AnalyticsSettings = { plausibleDomain: null };
+export const DEFAULT_ANALYTICS: AnalyticsSettings = { plausibleDomain: null, arrivals: false };
+/** As stored: a setting saved before `arrivals` existed keeps its Plausible site and reads as off. */
+export const StoredAnalyticsSettings = AnalyticsSettings.extend({
+  arrivals: z.boolean().default(false),
+});

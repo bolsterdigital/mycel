@@ -70,7 +70,7 @@ async function seed(slug: string) {
     await withInvoker((invoker) =>
       invoker.run(useCases.updateAnalyticsSettings, system, {
         baseVersion: version,
-        settings: { plausibleDomain },
+        settings: { plausibleDomain, arrivals: false },
       })
     );
   };
@@ -214,7 +214,7 @@ export async function exerciseForeignSite(page: Page) {
     });
     await asSite(system, async (ctx) => {
       const { version } = await ctx.analyticsSettings.get();
-      await ctx.analyticsSettings.update(version, { plausibleDomain: theirs });
+      await ctx.analyticsSettings.update(version, { plausibleDomain: theirs, arrivals: false });
     });
     expect(await tag()).toBeUndefined();
     await set(ours);

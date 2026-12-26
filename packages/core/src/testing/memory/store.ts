@@ -118,6 +118,11 @@ export interface TenantStore {
   subscriptionLedger: import('../../money/subscription-model.js').SubscriptionLedgerEntry[];
   /** `campaign_participations` (0049), keyed by `<campaign id> <supporter id>`. */
   participations: Map<string, import('../../campaigns/model.js').CampaignParticipation>;
+  /** The `arrival` columns (0109) by row id; a participation's by its key in `participations`. */
+  arrivals: Record<
+    'submission' | 'payment' | 'subscription' | 'participation',
+    Map<string, import('../../analytics/arrival.js').Arrival>
+  >;
   authors: Map<string, Author>;
   sections: Map<string, Section>;
   accessTiers: Map<string, AccessTier>;
@@ -243,6 +248,12 @@ const emptyTenant = (): TenantStore => ({
   personGroups: new Map(),
   campaigns: new Map(),
   participations: new Map(),
+  arrivals: {
+    submission: new Map(),
+    payment: new Map(),
+    subscription: new Map(),
+    participation: new Map(),
+  },
   payments: new Map(),
   refundAttempts: new Map(),
   ledgerEntries: [],

@@ -5,7 +5,14 @@
 // failure classes would drift apart.
 
 import { fail, type ActionFailure } from '@sveltejs/kit';
-import { anonymousPrincipal, translate, useCases, type SubmitResult } from '@mycel/core';
+import {
+  anonymousPrincipal,
+  arrivalText,
+  parseArrivalText,
+  translate,
+  useCases,
+  type SubmitResult,
+} from '@mycel/core';
 import { currentContext } from '@mycel/observability';
 import { runtime } from '../../runtime.js';
 import { absoluteSiteUrl, siteTenant, type Site } from '../../site.js';
@@ -19,6 +26,8 @@ export interface FormFailureBody {
   errors: { field: string; message: string }[];
   message: string | null;
   values: Values;
+  /** How the visitor first reached the page, so sending the form again keeps it. */
+  arrival?: string;
 }
 
 export interface Submitted {
@@ -50,6 +59,12 @@ function postedValues(data: FormData): Values {
           ? data.getAll(name).filter((v): v is string => typeof v === 'string')
           : value;
   return values;
+}
+
+/** The posted arrival as the text of the hidden field, or nothing: only what core knows returns. */
+function postedArrival(data: FormData): { arrival?: string } {
+  const arrival = parseArrivalText(text(data, '_arrival'));
+  return arrival ? { arrival: arrivalText(arrival) } : {};
 }
 
 /**
@@ -86,6 +101,7 @@ export async function submitPublicForm(input: {
       // Provenance in the site's canonical address (ADR 014 rule 6), not the request's.
       pageUrl: await absoluteSiteUrl(site, here),
       ...(input.returnUrl ? { returnUrl: input.returnUrl } : {}),
+      arrival: parseArrivalText(text(data, '_arrival')) ?? undefined,
       // An absent honeypot field is not an empty one: the core refuses a post without it.
       spam: {
         honeypot: data.has('website') ? text(data, 'website') : undefined,
@@ -102,7 +118,13 @@ export async function submitPublicForm(input: {
       rt.log.error('form.submit failed', { formId });
     } else if (failure.report === 'info') rt.log.info('form.submit malformed', { formId });
     return {
-      failure: fail(failure.status, { formId, errors: [], message: failure.message, values }),
+      failure: fail(failure.status, {
+        formId,
+        errors: [],
+        message: failure.message,
+        values,
+        ...postedArrival(data),
+      }),
     };
   }
 }
@@ -136,6 +158,7 @@ export function refusedPost(
       })),
       message: null,
       values,
+      ...postedArrival(data),
     });
   return fail(
     result.status === 'rejected' && result.reason === 'unavailable'
@@ -148,6 +171,7 @@ export function refusedPost(
       errors: [],
       message: result.status === 'rejected' ? translate(locale, result.message) : null,
       values,
+      ...postedArrival(data),
     }
   );
 }
