@@ -175,6 +175,7 @@ export * from './mailing/edition-delivery.js';
 export * from './mailing/automation.js';
 export * from './mailing/follow.js';
 export * from './mailing/images.js';
+export * from './mailing/outcomes/service.js';
 export * from './content/publication/first-published.js';
 export * from './operators/model.js';
 export * from './operators/ports.js';

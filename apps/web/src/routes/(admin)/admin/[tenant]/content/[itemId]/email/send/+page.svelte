@@ -45,6 +45,7 @@
         })),
       ]}
     />
+    {#if send.skipped}<p>{plural(t, 'admin.email.skipped', send.skipped)}</p>{/if}
     {#if data.recipientsHref}
       <p><a href={data.recipientsHref}>{t('admin.email.send.recipientsLink')}</a></p>
     {/if}

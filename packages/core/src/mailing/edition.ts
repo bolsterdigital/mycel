@@ -140,6 +140,9 @@ export async function editionLocale(
 const forViewing = (mail: { html: string; text: string }, site: EmailSite) =>
   withUnsubscribeUrl(mail, `${site.url}${UNSUBSCRIBE_PATH}`);
 
+/** The confirmed members whose address is blocked: they are not in `recipients`. */
+const Skipped = z.number().int().nonnegative();
+
 const OneLocale = z.object({ itemId: z.string().guid(), locale: Locale, site: EmailSite }).strict();
 const EXAMPLE_SITE = { name: 'Probe', url: 'https://probe.example.org', defaultLocale: 'nl' };
 
@@ -153,14 +156,19 @@ async function sentLocale(
   const edition = await ctx.mailEditions.get(editionId);
   const sent = edition?.itemId === itemId && edition.locales.find((l) => l.locale === locale);
   if (!edition || !sent) throw notFound('edition');
-  return { ...sent, list: edition.list, recipients: edition.recipients };
+  return {
+    ...sent,
+    list: edition.list,
+    recipients: edition.recipients,
+    skipped: edition.skipped,
+  };
 }
 
 export const getEdition = defineUseCase({
   name: 'mailing.edition.get',
   kind: 'query',
   description:
-    'Read the newsletter a send would make of one published locale of an article, or the latest edition draft, without sending: subject, HTML (a chart as its table, without the image the sent mail has), text part, the list and how many confirmed subscribers it has now. Refuses a locale that is not published, an article without e-mail delivery and restricted content. With `editionId`, read that sent edition of the article instead, as it went out, with the number it went to.',
+    'Read the newsletter a send would make of one published locale of an article, or the latest edition draft, without sending: subject, HTML (a chart as its table, without the image the sent mail has), text part, the list, how many confirmed subscribers would get it now (`recipients`) and how many are left out because their mail bounced or they reported one (`skipped`). Refuses a locale that is not published, an article without e-mail delivery and restricted content. With `editionId`, read that sent edition of the article instead, as it went out, with the number it went to.',
   requires: 'content:read',
   input: OneLocale.extend({ editionId: z.string().guid().optional() }).strict(),
   output: z.object({
@@ -169,6 +177,7 @@ export const getEdition = defineUseCase({
     text: z.string(),
     list: z.string(),
     recipients: z.number().int().nonnegative(),
+    skipped: Skipped,
     revisionId: z.string().guid(),
   }),
   examples: [
@@ -190,6 +199,7 @@ export const getEdition = defineUseCase({
         ...forViewing(sent, site),
         list: sent.list,
         recipients: sent.recipients,
+        skipped: sent.skipped,
         revisionId: sent.revisionId,
       };
     }
@@ -200,7 +210,7 @@ export const getEdition = defineUseCase({
       subject: made.subject,
       ...forViewing(made, site),
       list: made.list,
-      recipients: await ctx.supporters.countMembers(made.list),
+      ...(await ctx.supporters.audience(made.list)),
       revisionId: made.revisionId,
     };
   },
@@ -210,7 +220,7 @@ export const listEditions = defineUseCase({
   name: 'mailing.edition.list',
   kind: 'query',
   description:
-    'List the newsletter editions an article was sent as, newest first: when, to which list, to how many confirmed subscribers, in which locales with which subject, and whether delivery reached the end of the list. No mail and no recipients.',
+    'List the newsletter editions an article was sent as, newest first: when, to which list, to how many confirmed subscribers and how many were left out, in which locales with which subject, and whether delivery reached the end of the list. No mail and no recipients.',
   requires: 'content:read',
   input: z.object({ itemId: z.string().guid() }).strict(),
   output: z.object({
@@ -227,6 +237,7 @@ export const listEditions = defineUseCase({
         id: z.string().guid(),
         list: z.string(),
         recipients: z.number().int().nonnegative(),
+        skipped: Skipped,
         sentAt: z.string().datetime(),
         completedAt: z.string().datetime().nullable(),
         locales: z.array(z.object({ locale: z.string(), subject: z.string() })),
@@ -243,6 +254,7 @@ export const listEditions = defineUseCase({
         id: e.id,
         list: e.list,
         recipients: e.recipients,
+        skipped: e.skipped,
         sentAt: e.sentAt.toISOString(),
         completedAt: iso(e.completedAt),
         locales: e.locales,
@@ -308,7 +320,7 @@ export const sendEdition = defineUseCase({
   name: 'mailing.edition.send',
   kind: 'command',
   description:
-    "Send an article as a newsletter to every confirmed subscriber of its list: stores the edition (per locale the published revision and the mail made from it, unchangeable afterwards) and plans its delivery. A subscriber gets the locale they signed up in when it is among `locales`, else the site's default locale, else the first. Refuses a locale that is not published, restricted content and a send past the monthly mail limit. Ordinary articles may send again; an edition profile needs the current expectedRevisionId and content:publish, sends once and publishes only when delivery.web is true.",
+    "Send an article as a newsletter to every confirmed subscriber of its list, except those whose address bounced or who reported a mail (`skipped` in the answer): stores the edition (per locale the published revision and the mail made from it, unchangeable afterwards) and plans its delivery. A subscriber gets the locale they signed up in when it is among `locales`, else the site's default locale, else the first. Refuses a locale that is not published, restricted content and a send past the monthly mail limit. Ordinary articles may send again; an edition profile needs the current expectedRevisionId and content:publish, sends once and publishes only when delivery.web is true.",
   requires: 'mailing:send',
   effect: 'send',
   consumes: 'mail.monthly_max',
@@ -317,6 +329,7 @@ export const sendEdition = defineUseCase({
     editionId: z.string().guid(),
     list: z.string(),
     recipients: z.number().int().nonnegative(),
+    skipped: Skipped,
     locales: z.array(z.string()),
     sentAt: z.string().datetime(),
   }),
@@ -369,7 +382,7 @@ export async function sendEditionNow(
   const list = made[0]!.list;
   if (made.some((m) => m.list !== list))
     throw refuse('mailing.edition.lists-differ', 'the published locales name different lists');
-  const recipients = await ctx.supporters.countMembers(list);
+  const { recipients, skipped } = await ctx.supporters.audience(list);
   withinLimit(ctx, 'mail.monthly_max', used, recipients);
 
   if (item.profile === 'edition') {
@@ -392,10 +405,11 @@ export async function sendEditionNow(
     itemId,
     list,
     recipients,
+    skipped,
     made: made.map(({ list: _list, ...locale }) => locale),
   });
   if (item.profile === 'edition') await ctx.mailEditions.clearSchedule(itemId);
-  return { editionId: id, list, recipients, locales, sentAt: now.toISOString() };
+  return { editionId: id, list, recipients, skipped, locales, sentAt: now.toISOString() };
 }
 
 /**
@@ -409,12 +423,21 @@ export async function storeEdition(
     itemId: string;
     list: string;
     recipients: number;
+    skipped: number;
     made: MailEditionLocale[];
   }
 ): Promise<Date> {
-  const { id, itemId, list, recipients, made } = edition;
+  const { id, itemId, list, recipients, skipped, made } = edition;
   const now = ctx.clock.now();
-  await ctx.mailEditions.insert({ id, itemId, list, recipients, sentAt: now, locales: made });
+  await ctx.mailEditions.insert({
+    id,
+    itemId,
+    list,
+    recipients,
+    skipped,
+    sentAt: now,
+    locales: made,
+  });
   const props: EditionSentProps = {
     editionId: id,
     itemId,

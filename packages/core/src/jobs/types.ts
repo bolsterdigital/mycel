@@ -57,6 +57,11 @@ export const JobPayloads = {
     .object({ key: z.string().min(1), subscriber: z.string().min(1), eventId: z.string().guid() })
     .strict(),
   /**
+   * Platform job, hourly: read at the mail provider which mail bounced or was reported, and let
+   * each tenant record its own (`readMailOutcomes`).
+   */
+  'mail.outcomes': z.object({}).strict(),
+  /**
    * Tenant job: hand the next recipients of one edition to the provider, at most the tenant's
    * bulk throughput per minute, and plan itself again until the list is done
    * (`deliverEdition`). Key `mailing.edition.deliver:<editionId>`. The id only: recipients are

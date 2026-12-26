@@ -8,11 +8,23 @@ import { normalizeEmail } from '../util/email.js';
 import { scrubText } from '../util/scrub.js';
 import type { ConnectionIntentState } from '../connections/intents.js';
 import type { ExportStatus } from '../tenants/exports.js';
+import type { SupporterProjection } from './model.js';
 
 /** `.invalid` is reserved (RFC 2606): a tombstone can never become a deliverable address. */
 export const ERASED_DOMAIN = 'erased.invalid';
 
 export const tombstoneEmail = (supporterId: string): string => `${supporterId}@${ERASED_DOMAIN}`;
+
+/** What is left of an erased supporter's projection: the id and the moments, so counts add up. */
+export const erasedProjection = (p: SupporterProjection): SupporterProjection => ({
+  ...p,
+  email: tombstoneEmail(p.id),
+  lists: [],
+  pendingLists: [],
+  grants: [],
+  lastSeenAt: null,
+  mailBlock: null,
+});
 
 export const isTombstone = (email: string): boolean => email.endsWith(`@${ERASED_DOMAIN}`);
 

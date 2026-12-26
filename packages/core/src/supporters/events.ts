@@ -34,6 +34,10 @@ export const SupporterEventType = z.enum([
   // A reader proved the address with a magic link (ADR 016 rule 1). Kept for the tenant's
   // retention window and then compacted (ADR 019 rule 7).
   'reader.signed_in',
+  // The mail provider reported a mail to the address: it bounced for good, or the reader reported
+  // it (mailing/outcomes/service.ts). About the address, not something the person did.
+  'email.bounced',
+  'email.complained',
 ]);
 export type SupporterEventType = z.infer<typeof SupporterEventType>;
 

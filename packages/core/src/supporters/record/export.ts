@@ -248,6 +248,7 @@ export const exportSupporterRecord = defineUseCase({
         firstSeen: p.firstSeen,
         lastActivity: p.lastActivity,
         lastSeenAt: p.lastSeenAt ?? null,
+        mailBlock: p.mailBlock ?? null,
         readmittedAt: iso(readmittedAt),
       },
       events: events.map((e) => ({

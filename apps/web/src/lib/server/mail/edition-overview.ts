@@ -39,6 +39,7 @@ export async function overviewOf(
   const last = editions[0] ?? null;
   const issues = readinessIssues(doc, work);
   let recipients: number | null = null;
+  let skipped = last?.skipped ?? 0;
   if (selected && can(principal, 'supporters:read'))
     recipients = (
       await loaded(
@@ -58,7 +59,7 @@ export async function overviewOf(
         locale: work,
         site: await emailSite(principal, tenant),
       });
-      recipients = mail.recipients;
+      ({ recipients, skipped } = mail);
     } catch (error) {
       refusal = refusalOutcome(refusalOf(error));
     }
@@ -78,6 +79,7 @@ export async function overviewOf(
     label,
     lists,
     recipients,
+    skipped,
     last,
     schedule,
     issues,

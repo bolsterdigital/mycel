@@ -273,6 +273,7 @@ describe.skipIf(skip)('managed connection storage', () => {
         pendingLists: [],
         grants: [],
         lastSeenAt: null,
+        mailBlock: null,
         firstSeen: at,
         lastActivity: at,
         appliedThrough: { at, id: 'fixture' },

@@ -5,6 +5,7 @@ import { sql, type Kysely, type Selectable } from 'kysely';
 import {
   AccessGrant,
   ERASED_DOMAIN,
+  MailBlock,
   type Ids,
   SupporterEvent,
   type SupporterFilter,
@@ -35,6 +36,7 @@ export function supporterRepository(trx: Trx, tenantId: string, ids: Ids): Suppo
       return grant.success ? [grant.data] : [];
     }),
     lastSeenAt: row.last_seen_at === null ? null : new Date(row.last_seen_at).toISOString(),
+    mailBlock: row.mail_block === null ? null : MailBlock.parse(row.mail_block),
     appliedThrough: {
       at: new Date(row.applied_through_at).toISOString(),
       id: row.applied_through_id,
@@ -108,6 +110,7 @@ export function supporterRepository(trx: Trx, tenantId: string, ids: Ids): Suppo
         .selectFrom('supporters')
         .selectAll()
         .where(sql<boolean>`lists @> array[${list}]::text[]`)
+        .where('mail_block', 'is', null)
         .orderBy('id')
         .limit(limit);
       if (after) query = query.where('id', '>', after);
@@ -120,6 +123,17 @@ export function supporterRepository(trx: Trx, tenantId: string, ids: Ids): Suppo
         .where(sql<boolean>`lists @> array[${list}]::text[]`)
         .executeTakeFirstOrThrow();
       return Number(row.n);
+    },
+    async audience(list) {
+      const row = await trx
+        .selectFrom('supporters')
+        .select([
+          sql<number>`(count(*) filter (where mail_block is null))::int`.as('recipients'),
+          sql<number>`(count(*) filter (where mail_block is not null))::int`.as('skipped'),
+        ])
+        .where(sql<boolean>`lists @> array[${list}]::text[]`)
+        .executeTakeFirstOrThrow();
+      return { recipients: row.recipients, skipped: row.skipped };
     },
     // The rule of core `listChangeOf` (`supporters/activity.ts`) in SQL; adapter-rules holds the
     // two together. Only events that name a list are read, and only what the summary counts.
@@ -202,6 +216,7 @@ export function supporterRepository(trx: Trx, tenantId: string, ids: Ids): Suppo
         pending_lists: p.pendingLists,
         grants: JSON.stringify(p.grants),
         last_seen_at: p.lastSeenAt ?? null,
+        mail_block: p.mailBlock ? JSON.stringify(p.mailBlock) : null,
         applied_through_at: p.appliedThrough.at,
         applied_through_id: p.appliedThrough.id,
         updated_at: new Date(),

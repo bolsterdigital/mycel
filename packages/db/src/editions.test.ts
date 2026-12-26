@@ -145,6 +145,7 @@ describe.skipIf(skip)('newsletter editions in Postgres (ADR 042)', () => {
           itemId: editionId,
           list: 'nieuwsbrief',
           recipients: 1,
+          skipped: 0,
           sentAt: clock.now(),
           locales: [
             {

@@ -14,9 +14,12 @@ Verified on 2026-10-22 against the OpenAPI schema (`https://www.scaleway.com/en/
 
 `TemMailer.lookup` therefore asks for `project_id`, `mail_rcpt`, `subject`, `since`, `until` and `page_size=100`, never `statuses` (the Dreamkit notifier saw internal errors on `statuses=new`), and returns every listed id whatever its status: `failed` or `canceled` still means TEM accepted the message, so the attempt ran. It returns `null` when it cannot answer completely: an HTTP error, no answer, a missing `total_count`, or more matches than one page holds. The adapter lists; the core judges.
 
+4. **Outcomes.** Read on 2026-12-26 in the schema and Scaleway's documentation. `flags[]` holds what happened to a message: `soft_bounce`, `hard_bounce`, `spam`, `mailbox_full`, `mailbox_not_found`, `greylisted`, `blocklisted` and others. `spam` means "identified as spam by Scaleway or by the recipient server": TEM has no separate signal for a reader's own report. Webhooks exist, through Scaleway Topics and Events (signed as SNS), one per domain on the Essential plan; Mycel reads the listing instead ([below](#bounces-and-complaints)).
+5. **Terms.** Scaleway's anti-spam policy for TEM (read on 2026-12-26) excludes "marketing emails such as a newsletter, or mass mailings" and lets Scaleway suspend an account with a high bounce rate. The adapter is therefore for transactional mail and for trials; which provider carries bulk mail is an open decision.
+
 ## The intent row and its states
 
-Every message has a row in `mail_sends` (migrations 0006, 0013) keyed by `<subscriber>:<event id>` (a newsletter: `mailing.edition:<supporter id>:<edition id>`, [below](#newsletter-editions)), holding timestamps, the provider id and a `correlation`, never an address. A row goes with its outbox event, 30 days after the event was processed and never while its `mail.reconcile` job is open ([jobs.md](jobs.md) § Retention); a form mail whose row and event are both gone reads as `expired` in `form.delivery.get`, not as pending. The state is derived; there is no status column:
+Every message has a row in `mail_sends` (migrations 0006, 0013) keyed by `<subscriber>:<event id>` (a newsletter: `mailing.edition:<supporter id>:<edition id>`, [below](#newsletter-editions)), holding timestamps, the provider id and a `correlation`, never an address. A row goes with its outbox event, 30 days after the event was processed and never while its `mail.reconcile` job is open ([jobs.md](jobs.md) § Retention); a form mail whose row and event are both gone reads as `expired` in `form.delivery.get`, not as pending. `outcome` and `outcome_at` hold what the provider reported later about a sent message ([below](#bounces-and-complaints)); they change none of the states here. The state is derived; there is no status column:
 
 | State     | Condition                                                                                                                     |
 | --------- | ----------------------------------------------------------------------------------------------------------------------------- |
@@ -60,18 +63,19 @@ Archiving processed outbox rows (ADR 011 rule 5) must keep events younger than `
 
 ## Constants
 
-| Constant                | Value   | Where                                        | Why                                                                                     |
-| ----------------------- | ------- | -------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `SEND_TIMEOUT_MS`       | 30 s    | `packages/core/src/mailing/send-attempts.ts` | the provider call is aborted after this                                                 |
-| `CLAIM_SLACK_MS`        | 30 s    | `packages/core/src/mailing/send-attempts.ts` | time past the call's timeout to commit the outcome                                      |
-| `CLAIM_LEASE_MS`        | 60 s    | `packages/core/src/mailing/send-attempts.ts` | timeout plus slack; a lease that expires without `sent_at` means the outcome is unknown |
-| `CLOCK_SKEW_MS`         | 60 s    | `packages/core/src/mailing/send-attempts.ts` | tolerance between our clock and the provider's `created_at`                             |
-| `RECONCILE_LAG_MS`      | 15 min  | `packages/core/src/mailing/send-attempts.ts` | how long the listing gets to show an attempt; env `MAIL_RECONCILE_LAG_MINUTES`          |
-| `RECONCILE_INTERVAL_MS` | 10 min  | `packages/core/src/mailing/send-attempts.ts` | the job's next look while the outcome is unknown                                        |
-| `RECONCILE_GIVE_UP_MS`  | 24 h    | `packages/core/src/mailing/send-attempts.ts` | after this, an unknown attempt is abandoned and stays visible                           |
-| `MAX_SEND_ATTEMPTS`     | 3       | `packages/core/src/mailing/send-attempts.ts` | attempts proven not to have arrived before the intent is abandoned                      |
-| `LOOKUP_PAGE_SIZE`      | 100     | `packages/mail-tem/src/tem.ts`               | one page of the listing; more matches than this is an answer the core cannot count      |
-| `CONFIRM_TTL_MS`        | 14 days | `packages/core/src/mailing/confirmation.ts`  | how long a confirmation link stays valid                                                |
+| Constant                  | Value   | Where                                           | Why                                                                                     |
+| ------------------------- | ------- | ----------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `SEND_TIMEOUT_MS`         | 30 s    | `packages/core/src/mailing/send-attempts.ts`    | the provider call is aborted after this                                                 |
+| `CLAIM_SLACK_MS`          | 30 s    | `packages/core/src/mailing/send-attempts.ts`    | time past the call's timeout to commit the outcome                                      |
+| `CLAIM_LEASE_MS`          | 60 s    | `packages/core/src/mailing/send-attempts.ts`    | timeout plus slack; a lease that expires without `sent_at` means the outcome is unknown |
+| `CLOCK_SKEW_MS`           | 60 s    | `packages/core/src/mailing/send-attempts.ts`    | tolerance between our clock and the provider's `created_at`                             |
+| `RECONCILE_LAG_MS`        | 15 min  | `packages/core/src/mailing/send-attempts.ts`    | how long the listing gets to show an attempt; env `MAIL_RECONCILE_LAG_MINUTES`          |
+| `RECONCILE_INTERVAL_MS`   | 10 min  | `packages/core/src/mailing/send-attempts.ts`    | the job's next look while the outcome is unknown                                        |
+| `RECONCILE_GIVE_UP_MS`    | 24 h    | `packages/core/src/mailing/send-attempts.ts`    | after this, an unknown attempt is abandoned and stays visible                           |
+| `MAX_SEND_ATTEMPTS`       | 3       | `packages/core/src/mailing/send-attempts.ts`    | attempts proven not to have arrived before the intent is abandoned                      |
+| `LOOKUP_PAGE_SIZE`        | 100     | `packages/mail-tem/src/tem.ts`                  | one page of the listing; more matches than this is an answer the core cannot count      |
+| `MAIL_OUTCOMES_WINDOW_MS` | 7 days  | `packages/core/src/mailing/outcomes/service.ts` | how far back each hourly reading of bounces and complaints looks                        |
+| `CONFIRM_TTL_MS`          | 14 days | `packages/core/src/mailing/confirmation.ts`     | how long a confirmation link stays valid                                                |
 
 ## Residual risk
 
@@ -82,6 +86,32 @@ Archiving processed outbox rows (ADR 011 rule 5) must keep events younger than `
 ## Configured form mail
 
 Form notifications and designated transactional receipts use the same `sendOnce` and `mail.reconcile` protocol under subscriber `forms.mail`. Each accepted submission pins one event id per action-version/recipient; the source reads immutable resolved copy from that event and rechecks current activation, recipient approval, tenant access and the saved submission binding. Opt-in confirmation can use pinned form-specific copy, with the mandatory platform confirmation link retained. Template changes never resend old submissions. Configuration, quotas, capability boundaries and status/replay operations are documented in [forms](forms.md#private-mail-templates-and-actions).
+
+## Bounces and complaints
+
+A dead address or a reader who reports a mail stops the newsletters to that address (ADR 010 rule 8; `packages/core/src/mailing/outcomes/`).
+
+**Reading.** The hourly platform job `mail.outcomes` asks the provider once for the whole installation (`MailFeedback.outcomes`: the mail created in the last seven days that bounced or was reported). Every tenant then looks up those provider ids among its own `mail_sends`, as `mycel_app` under its own context, so no role reads across tenants and an id of another site means nothing. `recordOutcome` stores the outcome on the send in one conditional update; only the run that stored it appends `email.bounced` or `email.complained` to the log of the supporter who has the address now. An address that was changed or erased since keeps the outcome on the send and touches nobody. A provider that cannot answer completely fails the job, which is retried and, once exhausted, shows on the status page.
+
+**What counts** is the adapter's decision (`outcomeOf`, `packages/mail-tem/src/tem.ts`):
+
+| Provider says                                                                                                | Mycel records                                   |
+| ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------- |
+| `mailbox_not_found`                                                                                          | bounced                                         |
+| `hard_bounce`                                                                                                | bounced, except the row below                   |
+| `hard_bounce` with a 5.7.x reply (policy, blocklist, DMARC), or with `spam`, `mailbox_full` or `blocklisted` | nothing: it is about the sender, mail or moment |
+| `spam` on a mail that was delivered                                                                          | complained                                      |
+| `spam` on a mail that was refused, `soft_bounce`, `greylisted`                                               | nothing                                         |
+
+A sender that lands on a blocklist gets a hard bounce for every reader; taking those for dead addresses would empty the list.
+
+**What follows.** The projection folds the event into `mailBlock` (`{ reason, since }`). Consent and lists stay as they are: a dead mailbox is no withdrawal. Every bulk sender leaves a blocked supporter out: the edition's member page, its rebuild by `mail.reconcile`, a scheduled edition, an announcement to followers and a step of a welcome series (`receivesBulk`, `SupporterRepository.members`). `recipients` of an edition counts who gets it and `skipped` who is left out; both are stored with it. Transactional mail still goes out: someone who asks for a sign-in link gets one. A complaint outlasts a later bounce.
+
+**Starting again.** `consent.given`, the click on the link in a confirmation mail, ends either block. A new address ends a bounce but not a complaint. There is no button for it: an administrator cannot know better than the mail provider that an address works, or decide for the reader who reported a mail. An envelope from outside cannot set a block (`ingest` refuses both types).
+
+**In the admin.** The supporter's page says since when and why no newsletter goes out, and the timeline has the event. The pages that send or show a newsletter say how many confirmed subscribers are left out.
+
+**Trying it.** `MAILER=console` reports a bounce for an address that starts with `bounce+` and a complaint for one that starts with `complaint+`.
 
 ## Newsletter editions
 
@@ -148,7 +178,7 @@ An erasure deletes the erased supporter's edition intents by the id in their key
 | `mail.bulk_per_minute`  | 120   | `packages/core/src/entitlements/model.ts`       | default newsletter throughput per tenant; an entitlement per tenant |
 | `EDITION_RUN_BUDGET_MS` | 3 min | `packages/core/src/mailing/edition-delivery.ts` | one run stops sending well inside the job's five-minute lease       |
 
-Not built yet, and needed before a first send from a production site: bounce and complaint webhooks into suppression, and the sending-domain check with warm-up (ADR 010 rule 8).
+Not built yet, and needed before a first send from a production site: a provider whose terms allow newsletters, and the sending-domain check with warm-up (ADR 010 rule 8).
 
 ## Welcome series
 

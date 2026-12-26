@@ -628,6 +628,7 @@ describe('mailing.edition', () => {
       id: first.editionId,
       list: LIST,
       recipients: 1,
+      skipped: 0,
       sentAt: first.sentAt,
       completedAt: expect.any(String),
       locales: [

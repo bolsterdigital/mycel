@@ -77,6 +77,8 @@ export type SendState =
       ok: true;
       list: string;
       recipients: number;
+      /** Confirmed, but mail to the address bounced or was reported: they get nothing. */
+      skipped: number;
       locales: { locale: string; subject: string }[];
     }
   | { ok: false; reason: NewsletterOutcome };
@@ -99,6 +101,7 @@ export async function sendState(
   const locales = [];
   let list = '';
   let recipients = 0;
+  let skipped = 0;
   for (const locale of published) {
     try {
       const mail = await runtime().invoker.run(useCases.getEdition, principal, {
@@ -107,13 +110,13 @@ export async function sendState(
         site,
       });
       if (list && mail.list !== list) return { ok: false, reason: 'lists-differ' };
-      ({ list, recipients } = mail);
+      ({ list, recipients, skipped } = mail);
       locales.push({ locale, subject: mail.subject });
     } catch (e) {
       return { ok: false, reason: refusalOutcome(refusalOf(e)) };
     }
   }
-  return { ok: true, list, recipients, locales };
+  return { ok: true, list, recipients, skipped, locales };
 }
 
 /** The lists a site signs people up to: one per list, named after its first signup form. */

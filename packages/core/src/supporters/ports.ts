@@ -4,6 +4,12 @@ import type { SupporterFilter, SupporterPage, SupporterPosition } from './listin
 import type { SupporterProjection } from './model.js';
 import type { SupporterRecordReader } from './record/ports.js';
 
+/** `recipients` are the ones `members` pages through; `skipped` have a blocked address. */
+export interface MailAudience {
+  recipients: number;
+  skipped: number;
+}
+
 export interface SupporterRepository {
   /**
    * Serialise writers for one e-mail address until the transaction ends (ADR 019 rule 3). Call it
@@ -21,13 +27,16 @@ export interface SupporterRepository {
   saveProjection(projection: SupporterProjection): Promise<void>;
   /**
    * Supporters with confirmed consent for `list` (ADR 010 rule 5), by id ascending, after the id
-   * `after`, at most `limit`: the page a bulk send works through. Pending members are not in it.
+   * `after`, at most `limit`: the page a bulk send works through. Pending members are not in it,
+   * nor is one whose address is blocked (`mailBlock`).
    */
   members(
     list: string,
     page: { after: string | null; limit: number }
   ): Promise<SupporterProjection[]>;
   countMembers(list: string): Promise<number>;
+  /** The confirmed members of `list` as a bulk send sees them: who gets it and who is left out. */
+  audience(list: string): Promise<MailAudience>;
   /**
    * List joins and leaves from `from` up to and including `until`, oldest first, then by event id
    * (`activity.ts`): a `newsletter.subscribed` that is not `confirmed: false` or a `consent.given`
