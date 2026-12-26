@@ -318,6 +318,103 @@ function shape(record: SupporterRecord): unknown {
   );
 }
 
+/**
+ * An address that changed hands: X leaves `kim@example.org` and Y signs up on it. What either sent
+ * under it without a reference may be the other's, so it is content in no file and a mention in both.
+ */
+async function movedAddress(
+  { uow, clock, erase }: Setup,
+  invoker: Invoker,
+  admin: Principal,
+  submission: (over: Partial<Submission>) => Submission
+) {
+  const email = 'kim@example.org';
+  const sent = (message: string) => submission({ values: { email, message } });
+  const signUp = async (signed: Submission, ...pending: Submission[]) => {
+    await uow.run(admin, async (ctx) => {
+      for (const s of [signed, ...pending]) await ctx.submissions.insert(s);
+      await ingest(
+        ctx,
+        SupporterEvent.parse({
+          schema: 'wings.supporter-event.v1',
+          id: `event-${signed.values.message}`,
+          type: 'newsletter.subscribed',
+          email,
+          occurred_at: clock.now().toISOString(),
+          source: 'mycel',
+          source_site: 'https://example.org',
+          source_ref: `submission:${signed.id}`,
+          props: { list: 'news' },
+        })
+      );
+    });
+    return (await invoker.run(useCases.getSupporter, admin, { email })).id;
+  };
+  const openPayment = (submissionId: string, description: string) =>
+    uow.run(admin, (ctx) =>
+      ctx.payments.insert({
+        id: uuidv7(),
+        kind: 'donation',
+        amount: 2500,
+        currency: 'EUR',
+        description,
+        locale: 'nl',
+        provider: 'fake',
+        providerStatus: 'open',
+        checkoutUrl: null,
+        submissionId,
+        campaignId: null,
+        createdAt: clock.now().toISOString(),
+        updatedAt: clock.now().toISOString(),
+        status: 'open',
+        providerRef: `tr_${submissionId}`,
+        supporterId: null,
+        subscriptionId: null,
+        sequence: 'oneoff',
+        paidAt: null,
+      })
+    );
+  const x = { signed: sent('x-signed'), pending: sent('x-pending'), checkout: sent('x-checkout') };
+  const xId = await signUp(x.signed, x.pending, x.checkout);
+  await openPayment(x.checkout.id, 'x-gift');
+  clock.advance(60_000);
+  await invoker.run(useCases.changeSupporterEmail, admin, {
+    supporterId: xId,
+    newEmail: 'kim@example.net',
+    reason: 'typo corrected',
+  });
+  clock.advance(60_000);
+  const y = { signed: sent('y-signed'), pending: sent('y-pending'), checkout: sent('y-checkout') };
+  const yId = await signUp(y.signed, y.pending, y.checkout);
+  await openPayment(y.checkout.id, 'y-gift');
+  expect(yId).not.toBe(xId);
+
+  const get = (supporterId: string) =>
+    invoker.run(useCases.exportSupporterRecord, admin, { supporterId });
+  const all = [...Object.values(x), ...Object.values(y)].map((s) => s.id);
+  const holds = (file: SupporterRecord, signed: Submission) => {
+    expect(file.submissions.map((s) => s.id)).toEqual([signed.id]);
+    expect(file.mentions.map((m) => m.submissionId).sort()).toEqual(
+      all.filter((id) => id !== signed.id).sort()
+    );
+    expect(file.payments).toEqual([]);
+    const other = signed === x.signed ? 'y' : 'x';
+    expect(JSON.stringify(file)).not.toMatch(new RegExp(`${other}-(signed|pending|checkout|gift)`));
+  };
+  const files = [await get(xId), await get(yId)] as const;
+  holds(files[0], x.signed);
+  holds(files[1], y.signed);
+
+  // X asks to be erased: until the worker applied it the rows are there, and still not Y's.
+  await invoker.run(useCases.eraseSupporter, admin, { supporterId: xId });
+  holds(await get(yId), y.signed);
+  await erase(admin.tenantId);
+  const after = await get(yId);
+  expect(after.submissions.map((s) => s.id)).toEqual([y.signed.id]);
+  expect(JSON.stringify(after)).not.toMatch(/x-(signed|pending|checkout|gift)/);
+  return files.map(shape);
+}
+
 async function scenario(setup: Setup) {
   const { uow, clock, tenants, erase } = setup;
   const invoker = new Invoker(buildRegistry(), uow);
@@ -506,7 +603,8 @@ async function scenario(setup: Setup) {
   expect(second.submissions.map((s) => s.id)).toEqual([again.id]);
   expect(second.mentions.map((m) => m.submissionId)).toEqual([stale.id]);
   expect([second.payments, second.subscriptions, second.signins]).toEqual([[], [], []]);
-  return shape(record);
+  clock.advance(60_000);
+  return [shape(record), ...(await movedAddress(setup, invoker, admin, bram.submission))];
 }
 
 const START = new Date('2026-11-18T09:00:00.000Z');

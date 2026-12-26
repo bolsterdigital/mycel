@@ -66,13 +66,13 @@ export function memoryErasures(store: MemoryStore, principal: Principal, clock: 
       ];
       return [...new Set(rows.map((r) => normalizeEmail(r.email)).filter((a) => !isTombstone(a)))];
     },
-    async heldByOthers(supporterId, addresses) {
+    async heldByOthers(supporterId, addresses, { registered } = { registered: false }) {
       const wanted = new Set(addresses.map(normalizeEmail));
       const held = new Set<string>();
       const consider = (owner: string | undefined, email: string) => {
         const address = normalizeEmail(email);
-        if (owner && owner !== supporterId && !s.erasures.has(owner) && wanted.has(address))
-          held.add(address);
+        if (!owner || owner === supporterId || !wanted.has(address)) return;
+        if (registered || !s.erasures.has(owner)) held.add(address);
       };
       for (const p of s.projections.values()) consider(p.id, p.email);
       for (const e of s.events.values()) consider(e.supporter_id, e.email);

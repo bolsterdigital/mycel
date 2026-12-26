@@ -149,9 +149,14 @@ export interface Erasures {
    * Which of `addresses` the rows of another supporter carry (projection or events, tombstones
    * left out), when that other id has no registration of its own. Such an address is not ended
    * by this supporter's request (ADR 032 rule 4, second amendment of 2026-11-16). Called under
-   * the addresses' locks.
+   * the addresses' locks. With `registered` an id with a registration counts too, for as long as
+   * its rows are there: the per-person export asks whose a row may be, not what a request ends.
    */
-  heldByOthers(supporterId: string, addresses: readonly string[]): Promise<string[]>;
+  heldByOthers(
+    supporterId: string,
+    addresses: readonly string[],
+    count?: { registered: boolean }
+  ): Promise<string[]>;
   /**
    * One registration: the id with the hash of `email` and of every address in `older`, under
    * each address's lock. A later signup on any of them then needs a lifecycle of its own. The

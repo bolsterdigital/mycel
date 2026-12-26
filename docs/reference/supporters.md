@@ -64,7 +64,11 @@ The projection's `grants` holds one standing grant per tier (`tierId`, `kind`, `
 
 The file (`mycel.supporter-record.v1`, `packages/core/src/supporters/record/model.ts`) holds `supporter`, `events` with their whole payload, `submissions` with labelled answers, `participations`, `payments` and `subscriptions` with their steps, `mandates`, `mail` (editions and welcome series), `transfers` to connected services and `signins`. It names nobody of the team.
 
-A submission is the supporter's own when one of their events, participations or payments refers to it, or when the form's e-mail field holds their address and nobody else's record refers to it. A submission of somebody else that names the address is listed under `mentions` by id, form and date only: what is in it is about its sender too. After a readmission ([ADR 032](../adr/032-erasure-and-explicit-readmission.md)) only submissions of the new lifecycle count.
+A submission is the supporter's own when one of their events, participations or payments refers to it, or when the form's e-mail field holds their address and nobody else's record refers to it. Any other submission that names the address is listed under `mentions` by id, form and date only: what is in it is about its sender too. After a readmission ([ADR 032](../adr/032-erasure-and-explicit-readmission.md)) only submissions of the new lifecycle count.
+
+An address can change hands: an operator changes it for one supporter ([Changing an address](#changing-an-address)) and somebody else signs up on it later. From then on it no longer says whose a submission is. What was sent under it without a reference, such as a signup that was never confirmed or an abandoned checkout, is a mention in the files of both, also of the supporter who has the address now, and a payment that names nobody yet is in neither file. This holds until an erasure of the other supporter has been applied.
+
+Look at every mention by hand before the answer goes out: open the submission in the admin, decide whether it is the person's own, and add it to the answer if it is, with its payment. The file cannot decide that, and it does not say which mention comes from a shared address.
 
 `leftOut` names what the file does not hold:
 

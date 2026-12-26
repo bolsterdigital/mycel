@@ -11,8 +11,12 @@
 //
 // Whose is a submission? Hers when one of her events, participations or payments refers to it, or
 // when the form's own e-mail field holds her address and nobody else's record refers to it (an
-// unconfirmed signup has no event yet). Any other submission that names the address was sent by
-// someone else and is only counted as a mention.
+// unconfirmed signup has no event yet). Any other submission that names the address is only
+// counted as a mention. An address that also stands on the rows of another supporter changed
+// hands, and then it says of neither whose a submission is: without a reference it is a mention
+// for both, also for who has the address now, and a payment that names nobody yet is in no file.
+// Rejected: telling the two apart by the moment the address moved (a correction is recorded
+// later than the mistake it corrects).
 //
 // Rejected: a query with `supporters:read` (ADR 018 rule 5), leaving out what the caller may not
 // read, and a background job with a download link (one person fits a response).
@@ -182,7 +186,7 @@ export const exportSupporterRecord = defineUseCase({
   kind: 'command',
   effect: 'export',
   description:
-    'Export everything the site keeps about one supporter as JSON, to answer an access request: who they are, every event with its payload, what they sent in, campaigns, payments and subscriptions with their steps, mandates, editions and series mailed, transfers to connected services and sign-ins. `mentions` counts submissions of others that name the address, without their content; `leftOut` names what is kept outside the file. Needs the read right of every source, and refuses rather than leave a part out. An erased supporter is not found.',
+    'Export everything the site keeps about one supporter as JSON, to answer an access request: who they are, every event with its payload, what they sent in, campaigns, payments and subscriptions with their steps, mandates, editions and series mailed, transfers to connected services and sign-ins. `mentions` lists other submissions that name an address of theirs, without their content; `leftOut` names what is kept outside the file. Needs the read right of every source, and refuses rather than leave a part out. An erased supporter is not found.',
   requires: 'supporters:export',
   alsoRequires: [
     'supporters:read',
@@ -200,15 +204,17 @@ export const exportSupporterRecord = defineUseCase({
       throw notFound('supporter');
     const current = normalizeEmail(p.email);
     const earlier = (await ctx.erasures.carried(supporterId)).filter((a) => a !== current);
-    // An earlier address that someone else has now says nothing about whose a submission is.
-    const held = new Set(await ctx.erasures.heldByOthers(supporterId, earlier));
-    const addresses = new Set([current, ...earlier.filter((a) => !held.has(a))]);
-
-    const found = await ctx.supporterRecords.submissions(supporterId, [...addresses]);
-    const readmittedAt = await ctx.supporterRecords.readmittedAt(supporterId);
-    const own = found.filter((f) =>
-      ownsSubmission(f, addresses, supporterId, readmittedAt !== null)
+    const addresses = [current, ...earlier];
+    // Searched for, so the file names what was sent under it, but it decides nothing. Somebody
+    // whose erasure is registered counts until it is applied: their submissions are still there.
+    const shared = new Set(
+      await ctx.erasures.heldByOthers(supporterId, addresses, { registered: true })
     );
+    const hers = new Set(addresses.filter((a) => !shared.has(a)));
+
+    const found = await ctx.supporterRecords.submissions(supporterId, addresses);
+    const readmittedAt = await ctx.supporterRecords.readmittedAt(supporterId);
+    const own = found.filter((f) => ownsSubmission(f, hers, supporterId, readmittedAt !== null));
     const ownIds = new Set(own.map((f) => f.submission.id));
     const rows = await ctx.supporterRecords.rows(supporterId, [...ownIds]);
     const events = (await ctx.supporters.eventsFor(supporterId)).sort((a, b) =>

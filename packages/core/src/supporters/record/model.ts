@@ -99,8 +99,9 @@ export const SupporterRecord = z.object({
     })
   ),
   /**
-   * Submissions of somebody else that name this address. What is in them is about the sender too,
-   * so the file says only that they exist.
+   * Submissions that name an address of theirs and that nothing shows to be their own: of somebody
+   * else, or sent under an address that another supporter has or had. What is in them may be about
+   * that other person, so the file says only that they exist.
    */
   mentions: z.array(z.object({ submissionId: Id, formId: Id, createdAt: At })),
   participations: z.array(

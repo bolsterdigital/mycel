@@ -92,7 +92,7 @@ export function erasureRepository(
       return [...new Set(rows.map((r) => normalizeEmail(r.email)).filter((a) => !isTombstone(a)))];
     },
 
-    async heldByOthers(supporterId, addresses) {
+    async heldByOthers(supporterId, addresses, { registered } = { registered: false }) {
       // An operator's request, so one read of the tenant's events without an index on the
       // address is accepted. SQL narrows (`plain`, ASCII lower case); core's normalisation
       // decides, as in apply.
@@ -103,11 +103,11 @@ export function erasureRepository(
       const { rows } = await sql<{ email: string }>`
         select s.email from supporters s
           where s.id <> ${supporterId} and ${match('s.email')}
-            and not exists (select 1 from erasures r where r.supporter_id = s.id)
+            and (${registered} or not exists (select 1 from erasures r where r.supporter_id = s.id))
         union
         select v.email from events v
           where v.supporter_id <> ${supporterId} and ${match('v.email')}
-            and not exists (select 1 from erasures r where r.supporter_id = v.supporter_id)`.execute(
+            and (${registered} or not exists (select 1 from erasures r where r.supporter_id = v.supporter_id))`.execute(
         trx
       );
       return [...new Set(rows.map((r) => normalizeEmail(r.email)).filter((a) => wanted.has(a)))];
