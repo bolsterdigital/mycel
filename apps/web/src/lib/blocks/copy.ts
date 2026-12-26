@@ -15,7 +15,7 @@ export function blockCopy(locale: string): BlockCopy {
       note: t('block.callout.note'),
       warning: t('block.callout.warning'),
     },
-    galleryRow: t('block.gallery.row'),
+    galleryCarousel: t('block.gallery.carousel'),
     audioDownload: t('block.audio.download'),
     audioTranscript: t('block.audio.transcript'),
     credit: creditWords(t),

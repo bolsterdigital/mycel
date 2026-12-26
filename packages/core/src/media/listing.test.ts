@@ -40,7 +40,7 @@ describe('mediaMissingAlt', () => {
     const gallery = {
       id: 'g',
       type: 'gallery',
-      version: 1,
+      version: 2,
       props: {
         images: [
           { mediaId: A, decorative: false, alt: { nl: 'Foto' } },

@@ -71,6 +71,7 @@
             b.id !== model.lifted &&
             (((b.type === 'image' || b.type === 'hero' || b.type === 'row') && b.image) ||
               ((b.type === 'video-embed' || b.type === 'video') && b.poster) ||
+              (b.type === 'gallery' && b.images.length) ||
               (b.type === 'people-grid' && b.people.some((p) => p.image)) ||
               ((b.type === 'overview' || b.type === 'stories') && b.entries.some((e) => e.image)))
         )?.id
@@ -135,7 +136,7 @@
   {:else if block.type === 'file-download'}
     <FileDownload anchor={anchors.get(block.id)} {depth} {block} {model} />
   {:else if block.type === 'gallery'}
-    <Gallery anchor={anchors.get(block.id)} {block} {model} />
+    <Gallery anchor={anchors.get(block.id)} {block} {model} eager={block.id === firstImage} />
   {:else if block.type === 'audio'}
     <Audio anchor={anchors.get(block.id)} {depth} {block} {model} />
   {:else if block.type === 'timeline'}

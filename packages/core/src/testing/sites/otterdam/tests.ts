@@ -290,7 +290,7 @@ function images(r: SiteRefs): BlockInput[] {
     heading(nl('Met onderschrift en maker')),
     image(r, 'oever', { credit: true }),
     between('Hierboven onderschrift en maker.'),
-    heading(nl('Galerij: raster en rij')),
+    heading(nl('Galerij: raster en carrousel')),
     block('gallery', {
       images: OTTERDAM_PHOTOS.map((ph) => galleryImage(r, ph.key as OtterPhotoKey)),
       variant: 'grid',
@@ -299,10 +299,10 @@ function images(r: SiteRefs): BlockInput[] {
     between('Tien foto’s in een raster.'),
     block('gallery', {
       images: (['familie', 'kijken', 'panorama'] as const).map((k) => galleryImage(r, k)),
-      variant: 'row',
+      variant: 'carousel',
       width: 'full',
     }),
-    between('Drie foto’s in een rij.'),
+    between('Drie foto’s in een carrousel.'),
     heading(nl('Mensen met en zonder foto')),
     block('people-grid', {
       source: 'group',
@@ -399,7 +399,7 @@ const combinations = (r: SiteRefs): BlockInput[] => [
   }),
   block('gallery', {
     images: (['oever', 'sporen'] as const).map((k) => galleryImage(r, k)),
-    variant: 'row',
+    variant: 'carousel',
     width: 'content',
   }),
   block('quote', {

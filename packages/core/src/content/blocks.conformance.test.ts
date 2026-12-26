@@ -78,7 +78,7 @@ function localeKeysOf(value: unknown, out: string[][] = []): string[][] {
 
 describe('block registry', () => {
   it('lists every type once and gives each its current version and examples', () => {
-    const versioned: Partial<Record<BlockType, number>> = { faq: 2, cta: 4 };
+    const versioned: Partial<Record<BlockType, number>> = { faq: 2, cta: 4, gallery: 2 };
     expect(new Set(BLOCK_TYPES).size).toBe(BLOCK_TYPES.length);
     for (const type of BLOCK_TYPES) {
       expect(BLOCK_DEFINITIONS[type].version).toBe(versioned[type] ?? 1);
@@ -156,6 +156,44 @@ describe('FAQ v1 read conversion', () => {
     expect(() =>
       ContentDocument.parse(upgradeBlockVersions({ ...raw, blocks: [{ ...old(), version: 3 }] }))
     ).toThrow();
+  });
+});
+
+describe('gallery v1 read conversion', () => {
+  const { variant: _, ...props } = structuredClone(
+    BLOCK_DEFINITIONS.gallery.examples.find((e) => e.name === 'gallery-carousel-content')!.props
+  );
+  const old = (extra: object) => ({
+    id: 'gallery-legacy',
+    name: { nl: 'De tocht' },
+    type: 'gallery',
+    version: 1,
+    props: { ...props, ...extra },
+  });
+
+  it.each([
+    ['row', { variant: 'row' }, 'carousel'],
+    ['grid', { variant: 'grid' }, 'grid'],
+    ['no variant', {}, 'grid'],
+  ])('reads %s and keeps the images, the width and the name', (_name, extra, variant) => {
+    const before = { ...docOf([]), blocks: [old(extra)] };
+    const bytes = JSON.stringify(before);
+    const upgraded = upgradeBlockVersions(before);
+    const [block] = ContentDocument.parse(upgraded).blocks;
+    expect(block).toMatchObject({
+      id: 'gallery-legacy',
+      name: { nl: 'De tocht' },
+      version: 2,
+      props: { variant, width: 'content', images: props.images },
+    });
+    expect(upgradeBlockVersions(upgraded)).toEqual(upgraded);
+    expect(JSON.stringify(before)).toBe(bytes);
+  });
+
+  it('refuses the new name in the old version and the old name in the new one', () => {
+    expect(() => upgradeBlockVersions({ blocks: [old({ variant: 'carousel' })] })).toThrow();
+    const row = { ...old({ variant: 'row' }), version: 2 };
+    expect(ContentDocument.safeParse({ ...docOf([]), blocks: [row] }).success).toBe(false);
   });
 });
 
@@ -422,7 +460,7 @@ describe('refusals', () => {
   };
 
   it('refuses an unknown type, a future version and an unknown prop on every type', () => {
-    refused({ type: 'gallery', version: 1, props: {} });
+    refused({ type: 'gallery', version: 2, props: {} });
     for (const type of BLOCK_TYPES) {
       refused({ ...base(type), version: BLOCK_DEFINITIONS[type].version + 1 });
       refused({ ...base(type), props: { ...base(type).props, className: 'x' } });
@@ -648,8 +686,8 @@ describe('references', () => {
     expect(rows('file-download-titled')).toEqual([`file-download-1 media ${EXAMPLE_IDS.document}`]);
     // The same photo twice in one gallery is one row.
     expect(rows('gallery-grid-full')).toEqual([
-      `gallery-2 media ${EXAMPLE_IDS.image}`,
-      `gallery-2 media ${EXAMPLE_IDS.portrait}`,
+      `gallery-4 media ${EXAMPLE_IDS.image}`,
+      `gallery-4 media ${EXAMPLE_IDS.portrait}`,
     ]);
     expect(rows('audio-plain')).toEqual([`audio-0 media ${EXAMPLE_IDS.audio}`]);
     // An event's link counts as a reference, as a card's does.

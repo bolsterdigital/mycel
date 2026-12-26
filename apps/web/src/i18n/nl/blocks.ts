@@ -388,7 +388,7 @@ export const blocks: Partial<Record<UiKey, string>> = {
   'admin.block.option.bar': 'Balk',
   'admin.block.option.filled': 'Vlak',
   'admin.block.option.grid': 'Raster',
-  'admin.block.option.row': 'Rij om door te scrollen',
+  'admin.block.option.carousel': 'Carrousel',
   'admin.block.option.newest': 'Nieuwste bovenaan',
   'admin.block.option.oldest': 'Oudste bovenaan',
   'admin.block.option.info': 'Informatie',

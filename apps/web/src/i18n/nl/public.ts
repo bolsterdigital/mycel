@@ -209,7 +209,7 @@ export const publicSite: Partial<Record<UiKey, string>> = {
   'block.callout.info': 'Informatie',
   'block.audio.download': 'Download het geluid',
   'block.audio.transcript': 'Uitgeschreven tekst',
-  'block.gallery.row': 'Fotorij',
+  'block.gallery.carousel': 'Fotocarrousel',
   'block.callout.note': 'Opmerking',
   'block.callout.warning': 'Waarschuwing',
   'block.credit.photo': 'Foto: {name}',

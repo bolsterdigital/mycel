@@ -207,7 +207,7 @@ export const publicSite = {
   'block.callout.info': 'Information',
   'block.audio.download': 'Download the sound',
   'block.audio.transcript': 'Transcript',
-  'block.gallery.row': 'Row of photos',
+  'block.gallery.carousel': 'Photo carousel',
   'block.callout.note': 'Note',
   'block.callout.warning': 'Warning',
   'block.credit.photo': 'Photo: {name}',

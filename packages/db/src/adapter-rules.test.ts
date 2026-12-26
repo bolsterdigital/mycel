@@ -347,7 +347,7 @@ async function observeMediaListing(invoker: Invoker, uow: UnitOfWork, admin: Pri
     blocks: [
       {
         type: 'gallery',
-        version: 1,
+        version: 2,
         props: {
           images: [
             { mediaId: ids.get('Beschreven')!, decorative: false, alt: both },

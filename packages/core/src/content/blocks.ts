@@ -155,6 +155,18 @@ const CtaV2 = CtaV1.extend({ version: z.literal(2), props: CtaV2Props });
 const CtaV3 = CtaV1.extend({ version: z.literal(3), props: CtaV3Props });
 const CtaHistory = z.discriminatedUnion('version', [CtaV1, CtaV2, CtaV3]);
 
+const GalleryV1 = z
+  .object({
+    id: BlockId.optional(),
+    name: BlockNamePatch.optional(),
+    type: z.literal('gallery'),
+    version: z.literal(1),
+    props: BLOCK_DEFINITIONS.gallery.props.extend({
+      variant: z.enum(['grid', 'row']).default('grid'),
+    }),
+  })
+  .strict();
+
 /** Upgrade historical blocks for revision and pattern reads without rewriting stored content. */
 export function upgradeBlockVersions(document: unknown): unknown {
   if (!document || typeof document !== 'object' || !('blocks' in document)) return document;
@@ -173,6 +185,11 @@ export function upgradeBlockVersions(document: unknown): unknown {
       if (value.type === 'faq' && value.version === 1) {
         const old = FaqV1.parse(block);
         return { ...old, version: 2, props: { ...old.props, width: 'content' } };
+      }
+      if (value.type === 'gallery' && value.version === 1) {
+        const old = GalleryV1.parse(block);
+        const variant = old.props.variant === 'row' ? 'carousel' : 'grid';
+        return { ...old, version: 2, props: { ...old.props, variant } };
       }
       return block;
     }),

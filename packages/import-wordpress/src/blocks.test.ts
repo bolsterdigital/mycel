@@ -162,7 +162,10 @@ const CASES: Record<string, () => void> = {
     ]);
     expect(notes).toEqual([{ code: 'image.alt-missing', detail: '2' }]);
     // Before WordPress 5.9: the ids in the attributes.
-    expect(only(run('<!-- wp:gallery {"ids":[1,3]} /-->').mapped).type).toBe('gallery');
+    expect(only(run('<!-- wp:gallery {"ids":[1,3]} /-->').mapped)).toMatchObject({
+      type: 'gallery',
+      props: { variant: 'grid' },
+    });
   },
   'wings/image-gallery': () => {
     const block = only(
@@ -177,6 +180,7 @@ const CASES: Record<string, () => void> = {
       }),
       expect.objectContaining({ alt: { nl: 'Volle zaal' } }),
     ]);
+    expect(block.props.variant).toBe('carousel');
   },
   'wings/privacy-video': () => {
     const { mapped, notes } = run(

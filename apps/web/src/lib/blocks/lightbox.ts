@@ -45,3 +45,6 @@ export function lightboxAttributes(copy: BlockCopy['lightbox']): Record<string, 
 
 /** The script, one module per page however many images open; served from the site's own origin. */
 export const LIGHTBOX_SCRIPT = '/_image/lightbox.js';
+
+/** The buttons and the count of a gallery's carousel; only on a page that has one to walk. */
+export const CAROUSEL_SCRIPT = '/_image/carousel.js';

@@ -12,6 +12,7 @@
 import { Uuid } from '../util/ids.js';
 import { chartDefinition } from './blocks/chart.js';
 import { rowDefinition } from './blocks/row.js';
+import { galleryDefinition } from './media/gallery-block.js';
 import { ctaExamples } from './blocks/cta-examples.js';
 import { CTA_VARIANTS, CTA_WIDTHS, CtaProps } from './blocks/cta-schema.js';
 import { videoEmbedDefinition } from './blocks/video-embed.js';
@@ -78,12 +79,9 @@ export const IMAGE_LAYOUTS = ['content', 'wide', 'full', 'float-left', 'float-ri
 export const HERO_VARIANTS = ['minimal', 'cover', 'split'] as const;
 export const CALLOUT_VARIANTS = ['info', 'note', 'warning'] as const;
 export const CARDS_ACCENTS = ['none', 'bar', 'filled'] as const;
-export const GALLERY_VARIANTS = ['grid', 'row'] as const;
 export const TIMELINE_ORDERS = ['newest', 'oldest'] as const;
 /** How many events one `timeline` block lists; the rest view keeps a place for each. */
 export const TIMELINE_ROWS = 24;
-/** How many images one `gallery` block shows; the rest view keeps a place for each. */
-export const GALLERY_ROWS = 24;
 /** How many files one `file-download` block lists; the rest view keeps a place for each. */
 export const FILE_DOWNLOAD_ROWS = 12;
 export const FAQ_VARIANTS = ['list', 'accordion'] as const;
@@ -568,63 +566,7 @@ export const BLOCK_DEFINITIONS = {
     ],
   }),
 
-  // Dreamkit's carousel, without the library: `row` is a native scroll-snap row that works without
-  // JavaScript, `grid` needs no scrolling at all. Each image is a use like the image block's, with
-  // its own alt per locale. Rejected: PhotoSwipe's lightbox and thumbnails, a script and a dialog
-  // for what a larger `width` already gives; autoplay, which WCAG 2.2.2 would have us let stop.
-  gallery: define({
-    version: 1,
-    props: z
-      .object({
-        variant: z.enum(GALLERY_VARIANTS).default('grid'),
-        width: Width.default('wide'),
-        images: z
-          .array(
-            z
-              .object({ ...IMAGE_USE, mediaId: z.string().guid('content.gallery.no-image') })
-              .strict()
-              .superRefine(altRule)
-          )
-          .min(2, 'content.gallery.too-few')
-          .max(GALLERY_ROWS),
-      })
-      .strict(),
-    fields: [
-      { key: 'images', kind: 'list', min: 2, max: GALLERY_ROWS, fields: imageUseFields },
-      choice('variant', GALLERY_VARIANTS),
-      choice('width', WIDTHS, 'wide'),
-    ],
-    variants: { variant: GALLERY_VARIANTS, width: WIDTHS },
-    localized: (p) => p.images.flatMap((image, i) => imageFields(['images', i], image)),
-    references: (p) => p.images.flatMap(imageRefs),
-    examples: [
-      {
-        name: 'gallery-grid',
-        props: {
-          images: [image, { ...image, mediaId: EXAMPLE_IDS.portrait }],
-        },
-      },
-      {
-        name: 'gallery-row-content',
-        props: {
-          variant: 'row',
-          width: 'content',
-          images: [
-            { ...image, caption: { nl: 'Op het plein.', en: 'On the square.' } },
-            { mediaId: EXAMPLE_IDS.portrait, decorative: true, alt: null },
-            { ...image, credit: { work: null, photographer: 'Sam de Vries' } },
-          ],
-        },
-      },
-      {
-        name: 'gallery-grid-full',
-        props: {
-          width: 'full',
-          images: [image, { ...image, mediaId: EXAMPLE_IDS.portrait }, image],
-        },
-      },
-    ],
-  }),
+  gallery: galleryDefinition,
 
   // Dreamkit's audio player, without Plyr: the browser's own controls need no script and no styling
   // that can fail. A title is required because a player without a name says nothing to a screen

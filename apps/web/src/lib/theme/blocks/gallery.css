@@ -1,0 +1,181 @@
+/* A gallery is an overview or a series. The grid shows every image at once, in one shape, cut on
+   its focal point, so mixed photos line up. The carousel shows one at a time on a stage of 3:2 on
+   the theme's surface, never higher than 80% of the screen, so photo and buttons are in view.
+
+   How an image stands on the stage follows from its own shape (`stageFit` in blocks/sizes.ts). A
+   landscape photo, 5:4 to 16:9, fills it, cut on the focal point; a portrait, a square or a panorama
+   stands on it whole. A stage that the screen makes flatter than 16:9, or a portrait makes square,
+   gets bars beside the photo rather than a deeper cut: 16:9, 3:2 and 4:3 keep three quarters of
+   themselves at least. Rejected: every image whole, which gives the photos of a phone, 4:3 and
+   16:9, thin bars; every image cut, which takes more than half of a portrait; and filling the
+   stage whatever its shape, which left 56% of a 16:9 photo on a phone.
+
+   The list is a native sideways scroller that stops at each image, so it works without a script;
+   `static/_image/carousel.js` shows the buttons and the count. They stand between the photo and
+   its caption, over room the captions leave them, so one long caption does not push them down
+   under every other photo. */
+.gallery-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  gap: var(--space-2);
+}
+.gallery figure {
+  margin: 0;
+}
+.gallery img {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: cover;
+}
+
+.gallery-grid .gallery-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}
+.gallery-grid img {
+  aspect-ratio: 4 / 3;
+}
+
+.gallery-carousel .gallery-list {
+  display: flex;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scroll-snap-type: x mandatory;
+}
+.gallery-carousel .gallery-list > li {
+  flex: 0 0 100%;
+  min-width: 0;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+.gallery-carousel {
+  --stage-ratio: 3 / 2;
+  --stage-height: min(66.667%, 80svh);
+  /* The tap target, short of what two of them and the count leave of a phone at 200% text. */
+  --step: min(var(--tap), 60px);
+  position: relative;
+}
+.gallery-carousel picture {
+  display: block;
+  position: relative;
+  aspect-ratio: var(--stage-ratio);
+  width: 100%;
+  max-height: 80svh;
+  background: var(--color-surface-bg);
+}
+.gallery-carousel img {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  margin: auto;
+}
+.gallery-carousel .stage-fill img {
+  width: min(100%, 80svh * 16 / 9);
+}
+/* Its box is the photo itself, which the lightbox grows from; only a panorama needs `contain`. */
+.gallery-carousel .stage-whole img {
+  width: auto;
+  object-fit: contain;
+}
+/* On a phone a portrait on 3:2 is a stamp, some 170px wide. */
+@container (max-width: 40rem) {
+  .gallery-carousel.stage-tall {
+    --stage-ratio: 1;
+    --stage-height: min(100%, 80svh);
+  }
+  .gallery-carousel.stage-tall .stage-fill img {
+    height: 75%;
+  }
+}
+/* The scroller clips what is outside it, and with it a ring around the photo: both bands of the
+   focus ring (base.css) lie over the photo's edge instead. Forced colours draw the outline. */
+.gallery-carousel .enlarge:focus-visible {
+  outline: 3px solid transparent;
+  outline-offset: -3px;
+  box-shadow: none;
+}
+.gallery-carousel .enlarge:focus-visible::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-shadow:
+    inset 0 0 0 3px var(--color-focus),
+    inset 0 0 0 5px var(--color-focus-halo);
+}
+/* Room for the buttons from the first paint, not when the script arrives, which would move the
+   captions. The buttons say what the scrollbar said. */
+@media (scripting: enabled) {
+  .gallery-carousel:has(.carousel-controls) .gallery-list {
+    scrollbar-width: none;
+  }
+  .gallery-carousel:has(.carousel-controls) figure > :is(a, picture) {
+    margin-block-end: calc(var(--step) + 2 * var(--space-1));
+  }
+}
+
+/* A percentage of padding is one of the width, as the height of the stage is. */
+.carousel-controls {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: min(var(--space-2), 3cqi);
+  padding-block-start: calc(var(--stage-height) + var(--space-1));
+  pointer-events: none;
+}
+.carousel-controls > * {
+  pointer-events: auto;
+}
+.carousel-controls[hidden] {
+  display: none;
+}
+.carousel-button {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--step);
+  height: var(--step);
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  color: var(--color-body-fg);
+  background: var(--color-body-bg);
+  cursor: pointer;
+}
+.carousel-button:not([aria-disabled='true']):active {
+  color: var(--color-body-bg);
+  background: var(--color-body-fg);
+  scale: 0.94;
+}
+/* A finger leaves its hover behind on the button. */
+@media (hover: hover) {
+  .carousel-button:not([aria-disabled='true']):hover {
+    color: var(--color-body-bg);
+    background: var(--color-body-fg);
+  }
+}
+.carousel-button[aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: default;
+}
+.carousel-count {
+  margin: 0;
+  min-width: 4em;
+  white-space: nowrap;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.carousel-word {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
