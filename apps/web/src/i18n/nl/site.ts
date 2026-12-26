@@ -473,6 +473,8 @@ export const site: Partial<Record<UiKey, string>> = {
     'Deze site heeft al een verzenddomein. Verwijder dat eerst om een ander in te stellen.',
   'admin.domains.sending.error.none':
     'Deze site heeft geen verzenddomein meer. Laad de pagina opnieuw.',
+  'admin.domains.sending.error.changed':
+    'Het verzenddomein is tijdens de controle gewijzigd. Laad de pagina opnieuw en controleer nog eens.',
   'admin.domains.sending.error.unmanaged':
     'Op deze installatie kun je geen verzenddomein instellen.',
   // Audit and status names of the sending domain, here beside its screen (admin.ts is full).

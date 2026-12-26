@@ -12,7 +12,11 @@ import type {
   MailSend,
   MailSendsRepository,
 } from '../../mailing/ports.js';
-import type { SendingDomainRepository } from '../../mailing/domain/ports.js';
+import type {
+  SendingDomainKey,
+  SendingDomainRepository,
+  SendingDomainRow,
+} from '../../mailing/domain/ports.js';
 import { dayIn } from '../../ops/model.js';
 import type { MemoryStore, TenantStore } from './store.js';
 import type { TenantInfo } from '../../tenants/ports.js';
@@ -319,6 +323,13 @@ export function memorySendingDomain(store: MemoryStore, s: TenantStore): Sending
     if (!s.sendingDomain) throw new Error('this tenant has no sending domain');
     return s.sendingDomain;
   };
+  /** Changes the row when it is still the registration `of`, as the keyed update in Postgres. */
+  const change = (of: SendingDomainKey, values: Partial<SendingDomainRow>): boolean => {
+    const r = s.sendingDomain;
+    if (r?.domain !== of.domain || r.createdAt.getTime() !== of.createdAt.getTime()) return false;
+    Object.assign(r, structuredClone(values));
+    return true;
+  };
   return {
     get: async () => structuredClone(s.sendingDomain),
     async insert({ domain, createdAt }) {
@@ -335,15 +346,10 @@ export function memorySendingDomain(store: MemoryStore, s: TenantStore): Sending
       };
       return true;
     },
-    async saveState({ providerRef, records }) {
-      Object.assign(row(), { providerRef, records: structuredClone(records) });
-    },
-    async setVerified(at) {
-      row().verifiedAt = at;
-    },
-    async recordCheck(at, failures) {
-      Object.assign(row(), { lastCheckedAt: at, checkFailures: failures });
-    },
+    saveState: async (of, { providerRef, records }) => change(of, { providerRef, records }),
+    setVerified: async (of, at) => change(of, { verifiedAt: at }),
+    recordCheck: async (of, at, failures) =>
+      change(of, { lastCheckedAt: at, checkFailures: failures }),
     async startWarmUp(at) {
       row().firstBulkAt ??= at;
     },

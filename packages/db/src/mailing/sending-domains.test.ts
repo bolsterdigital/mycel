@@ -1,13 +1,20 @@
 // Sending domains against Postgres (migration 0111): what the in-memory ports cannot prove. One
 // row per tenant under RLS, a domain unique over the installation as a refusal that names no
 // owner and never reaches the mail provider, the provider's records through jsonb and back, a
-// refused registration that leaves no row, and the new skip reason of a follow.
+// refused registration that leaves no row, a check that overlaps a removal, and the new skip
+// reason of a follow.
 //
 // Skips without DATABASE_URL and APP_DATABASE_URL; in CI that is a failure.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sql } from 'kysely';
-import { Invoker, buildRegistry, systemPrincipal, useCases } from '@mycel/core';
+import {
+  Invoker,
+  buildRegistry,
+  reverifySendingDomain,
+  systemPrincipal,
+  useCases,
+} from '@mycel/core';
 import {
   expectCode,
   FakeDns,
@@ -115,6 +122,54 @@ describe.skipIf(skip)('sending domains over Postgres', () => {
     // The records the first site placed are still in DNS; they prove nothing for the second.
     const check = await invoker.run(useCases.verifySendingDomainUseCase, admin(b), {});
     expect(check.verified).toBe(false);
+  });
+
+  // The removal and the new registration commit while the check waits for the provider, so its
+  // writes meet a row it never read. In order, the same steps verify nothing either.
+  describe.each([
+    ['another domain', `later-${run}.example.net`],
+    ['the same domain again', `checked-${run}.example.org`],
+  ])('a check of a domain that was replaced by %s meanwhile', (_, next) => {
+    const checked = `checked-${run}.example.org`;
+    const remove = () => invoker.run(useCases.removeSendingDomain, admin(a), {});
+    const replaceDuringCheck = async () => {
+      await add(a, checked);
+      provider.place(checked);
+      provider.meanwhile = async () => {
+        await remove();
+        await add(a, next);
+      };
+    };
+    const expectUntouched = async () => {
+      const row = await uow.run(admin(a), (ctx) => ctx.sendingDomain.get());
+      expect(row).toMatchObject({
+        domain: next,
+        verifiedAt: null,
+        lastCheckedAt: null,
+        checkFailures: 0,
+      });
+      expect(provider.registrations.get(row!.providerRef!)).toBe(next);
+      expect(row!.records.filter((r) => r.purpose === 'dkim' && r.found)).toEqual([]);
+      expect((await get(a)).route).toBe('none');
+      await remove();
+    };
+
+    it('verifies nothing when an administrator asked for it', async () => {
+      await replaceDuringCheck();
+      await expectCode(
+        invoker.run(useCases.verifySendingDomainUseCase, admin(a), {}),
+        'conflict',
+        'mailing.domain.changed'
+      );
+      await expectUntouched();
+    });
+
+    it('verifies nothing in the daily check, and looks again the day after', async () => {
+      await replaceDuringCheck();
+      const out = await uow.run(admin(a), (ctx) => reverifySendingDomain(ctx));
+      expect(out.next).toBeInstanceOf(Date);
+      await expectUntouched();
+    });
   });
 
   it('records an announcement skipped for want of a sending domain, and no unknown reason', async () => {

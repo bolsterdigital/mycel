@@ -279,8 +279,9 @@ describe('mailing.automation', () => {
     expect(uow.store.outbox).toEqual([]);
 
     await uow.run(admin, async (ctx) => {
-      await ctx.sendingDomain.insert({ domain: 'post.example.org', createdAt: clock.now() });
-      await ctx.sendingDomain.setVerified(clock.now());
+      const registration = { domain: 'post.example.org', createdAt: clock.now() };
+      await ctx.sendingDomain.insert(registration);
+      await ctx.sendingDomain.setVerified(registration, clock.now());
     });
     await tick();
     expect(mailer.sent.map((m) => m.from.email)).toEqual(['noreply@post.example.org']);

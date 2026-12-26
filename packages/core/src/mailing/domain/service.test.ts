@@ -278,6 +278,26 @@ describe('mailing.domain', () => {
       expect(check.domain.records.filter((r) => r.purpose === 'dkim' && r.found)).toEqual([]);
     });
 
+    it('stores nothing of a check whose domain was replaced or removed meanwhile', async () => {
+      const remove = () => invoker.run(useCases.removeSendingDomain, admin, {});
+      for (const next of ['other.example.org', DOMAIN, null]) {
+        await add();
+        provider.place(DOMAIN);
+        provider.meanwhile = async () => {
+          await remove();
+          clock.advance(1);
+          if (next) await add(next);
+        };
+        await expectCode(verify(), 'conflict', 'mailing.domain.changed');
+        const left = await row();
+        expect(left?.domain ?? null).toBe(next);
+        if (!left) continue;
+        expect(left).toMatchObject({ verifiedAt: null, lastCheckedAt: null });
+        expect(provider.registrations.get(left.providerRef!)).toBe(next);
+        await remove();
+      }
+    });
+
     it('registers afresh when the provider no longer knows the registration', async () => {
       await add();
       const before = (await row())!.providerRef!;
@@ -370,7 +390,8 @@ describe('mailing.domain', () => {
       await signup('ada@example.org');
       await verified();
       const { editionId } = await send();
-      await uow.run(admin, (ctx) => ctx.sendingDomain.setVerified(null));
+      const registration = (await row())!;
+      await uow.run(admin, (ctx) => ctx.sendingDomain.setVerified(registration, null));
 
       expect(await deliver(editionId)).toEqual({ next: new Date(clock.now().getTime() + DAY) });
       expect(mailer.sent).toEqual([]);
@@ -379,7 +400,7 @@ describe('mailing.domain', () => {
       const key = recipientIntentKey(EDITION_SUBSCRIBER, ada.id, editionId);
       expect(await editionMailSource(deps)(event, key)).toBeNull();
 
-      await uow.run(admin, (ctx) => ctx.sendingDomain.setVerified(clock.now()));
+      await uow.run(admin, (ctx) => ctx.sendingDomain.setVerified(registration, clock.now()));
       expect(await deliver(editionId)).toEqual({});
       expect(senders()).toEqual([`noreply@${DOMAIN}`]);
     });

@@ -36,6 +36,7 @@ const SENDING_ISSUES = {
   'mailing.domain.taken': 'admin.domains.sending.error.taken',
   'mailing.domain.exists': 'admin.domains.sending.error.exists',
   'mailing.domain.none': 'admin.domains.sending.error.none',
+  'mailing.domain.changed': 'admin.domains.sending.error.changed',
   'mailing.domain.unmanaged': 'admin.domains.sending.error.unmanaged',
   'mailing.domain.unavailable': 'admin.domains.sending.done.unavailable',
 } as const;

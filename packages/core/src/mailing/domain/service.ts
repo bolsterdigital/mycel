@@ -7,7 +7,8 @@
 // `verifiedAt` once and resets the run of misses; a check that does not reports what is missing
 // and changes nothing. Withdrawing is the daily job's policy: three misses in a row, so a DNS
 // outage or a record removed by accident costs no newsletter within three days. A provider that
-// does not answer counts as nothing.
+// does not answer counts as nothing. A check decides only about the registration it read: one
+// that was removed or replaced while the provider looked gets nothing stored (ports.ts).
 //
 // Rejected: verifying inside `add` (the records cannot be in DNS yet), keeping the old
 // registration when a domain is removed and added again (its DNS records would verify the new
@@ -103,11 +104,12 @@ export interface DomainCheck {
  * Have the provider look at DNS and store what it saw. A provider that no longer knows the
  * registration gets the domain registered afresh, so the records shown are the ones that count.
  * Sets `verifiedAt` the first time everything is there; never withdraws it (see the header).
+ * Null when the site no longer has this registration once the provider answered.
  */
 export async function verifySendingDomain(
   ctx: TransactionContext,
   row: SendingDomainRow
-): Promise<DomainCheck> {
+): Promise<DomainCheck | null> {
   const domains = provider(ctx);
   let state: ProviderDomain;
   try {
@@ -119,16 +121,17 @@ export async function verifySendingDomain(
     return { checked: false, verified: false, row };
   }
   const records: SendingDomainRecord[] = state.records;
-  await ctx.sendingDomain.saveState({ providerRef: state.ref, records });
+  // The first write settles it: in Postgres it holds the row until this transaction ends.
+  if (!(await ctx.sendingDomain.saveState(row, { providerRef: state.ref, records }))) return null;
   const verified = recordsVerify(state);
   const now = ctx.clock.now();
   let { verifiedAt, lastCheckedAt, checkFailures } = row;
   if (verified) {
     if (!verifiedAt) {
-      await ctx.sendingDomain.setVerified(now);
+      await ctx.sendingDomain.setVerified(row, now);
       verifiedAt = now;
     }
-    await ctx.sendingDomain.recordCheck(now, 0);
+    await ctx.sendingDomain.recordCheck(row, now, 0);
     lastCheckedAt = now;
     checkFailures = 0;
   }
@@ -191,7 +194,10 @@ export const addSendingDomain = defineUseCase({
       if (!(e instanceof SendingDomainUnavailableError)) throw e;
       throw refuse('unavailable', 'the mail provider did not answer');
     }
-    await ctx.sendingDomain.saveState({ providerRef: state.ref, records: state.records });
+    await ctx.sendingDomain.saveState(
+      { domain, createdAt },
+      { providerRef: state.ref, records: state.records }
+    );
     await planReverify(ctx);
     return toDomain(
       {
@@ -223,6 +229,7 @@ export const verifySendingDomainUseCase = defineUseCase({
     if (!row) throw refuse('none', 'this site has no sending domain');
     await planReverify(ctx);
     const check = await verifySendingDomain(ctx, row);
+    if (!check) throw refuse('changed', 'the sending domain changed during the check');
     return {
       checked: check.checked,
       verified: check.verified,
@@ -272,11 +279,12 @@ export async function reverifySendingDomain(ctx: TransactionContext): Promise<Jo
   const next = new Date(now.getTime() + DOMAIN_REVERIFY_INTERVAL_MS);
 
   const check = await verifySendingDomain(ctx, row);
-  if (!check.checked || check.verified) return { next };
+  // Replaced or removed meanwhile: the next run looks at what the site has then.
+  if (!check?.checked || check.verified) return { next };
 
   const failures = row.checkFailures + 1;
-  await ctx.sendingDomain.recordCheck(now, failures);
+  await ctx.sendingDomain.recordCheck(row, now, failures);
   if (failures >= DOMAIN_REVERIFY_MAX_FAILURES && row.verifiedAt)
-    await ctx.sendingDomain.setVerified(null);
+    await ctx.sendingDomain.setVerified(row, null);
   return { next };
 }

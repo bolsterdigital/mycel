@@ -175,6 +175,8 @@ export class FakeSendingDomains implements SendingDomainProvider {
   unavailable = false;
   /** Domain by registration; a removed or replaced registration is gone. */
   readonly registrations = new Map<string, string>();
+  /** What happens while a check waits for DNS: after the lookup, before its answer; runs once. */
+  meanwhile: (() => Promise<unknown>) | null = null;
   #n = 0;
 
   #records(ref: string, domain: string): SendingDomainRecord[] {
@@ -228,7 +230,11 @@ export class FakeSendingDomains implements SendingDomainProvider {
   async check(ref: string): Promise<ProviderDomain | null> {
     this.#answer();
     const domain = this.registrations.get(ref);
-    return domain ? this.#state(ref, domain) : null;
+    const answer = domain ? this.#state(ref, domain) : null;
+    const { meanwhile } = this;
+    this.meanwhile = null;
+    await meanwhile?.();
+    return answer;
   }
   async remove(ref: string): Promise<void> {
     this.#answer();

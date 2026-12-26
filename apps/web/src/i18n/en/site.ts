@@ -461,6 +461,8 @@ export const site = {
   'admin.domains.sending.error.exists':
     'This site already has a sending domain. Remove it first to set up another.',
   'admin.domains.sending.error.none': 'This site no longer has a sending domain. Reload the page.',
+  'admin.domains.sending.error.changed':
+    'The sending domain was changed during the check. Reload the page and check again.',
   'admin.domains.sending.error.unmanaged': 'This installation sets up no sending domains.',
   // Audit and status names of the sending domain, here beside its screen (admin.ts is full).
   'admin.audit.op.mailing.domain.add': 'Sending domain set up',

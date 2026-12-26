@@ -135,7 +135,7 @@ The own sender is the local part of `MAIL_FROM` at the site's domain, under the 
 | `mailing.domain.verify` | `tenant:admin` | asks the provider now which records it found                                                |
 | `mailing.domain.remove` | `tenant:admin` | removes the registration at the provider and the row                                        |
 
-`add` keeps the row only when the provider accepted the domain; a domain another site has is refused without naming that site, before the provider is asked. A removed and re-added domain is a new registration with records of its own, so the old records do not verify it.
+`add` keeps the row only when the provider accepted the domain; a domain another site has is refused without naming that site, before the provider is asked. A removed and re-added domain is a new registration with records of its own, so the old records do not verify it. A check counts only for the registration it looked at: when that one was removed or replaced while the provider answered, nothing is stored, and `verify` refuses with `mailing.domain.changed`.
 
 **Verified** means: the provider says it can send for the domain, it reports a DMARC record, and no record it requires is missing (`recordsVerify`). SPF and DKIM are the provider's records, by whatever names it uses; DMARC is asked for on top of them because mailbox providers refuse bulk mail without it. Each record carries what it is for, where it goes and whether it was found, which is what the admin shows.
 

@@ -21,6 +21,18 @@ export interface SendingDomainRow {
   createdAt: Date;
 }
 
+/**
+ * Names one registration. The domain alone is too little: removed and added again it is a new
+ * registration, with records of its own.
+ */
+export type SendingDomainKey = Pick<SendingDomainRow, 'domain' | 'createdAt'>;
+
+/**
+ * The writes of a check take the registration that was checked and answer false, storing nothing,
+ * when the site no longer has it. A check waits for the provider, and meanwhile the site can
+ * remove that domain and add another; an unkeyed write would then vouch for the new one. Rejected:
+ * a row lock over the wait, which would hold up a delivery that starts the warm-up.
+ */
 export interface SendingDomainRepository {
   get(): Promise<SendingDomainRow | null>;
   /**
@@ -29,10 +41,13 @@ export interface SendingDomainRepository {
    */
   insert(row: { domain: string; createdAt: Date }): Promise<boolean>;
   /** What the provider answered: its reference and the records with their state. */
-  saveState(state: { providerRef: string; records: SendingDomainRecord[] }): Promise<void>;
-  setVerified(at: Date | null): Promise<void>;
+  saveState(
+    of: SendingDomainKey,
+    state: { providerRef: string; records: SendingDomainRecord[] }
+  ): Promise<boolean>;
+  setVerified(of: SendingDomainKey, at: Date | null): Promise<boolean>;
   /** Record a check that reached the provider: when, and the consecutive failures after it. */
-  recordCheck(at: Date, failures: number): Promise<void>;
+  recordCheck(of: SendingDomainKey, at: Date, failures: number): Promise<boolean>;
   /** Start the warm-up at `at`, unless it started before. */
   startWarmUp(at: Date): Promise<void>;
   /** False when there was none. */
