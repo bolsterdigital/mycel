@@ -4,7 +4,13 @@
 // block, so the page has a fresh timing token per visit and no ETag, like an item with a form
 // (public-page.ts).
 import { createHash } from 'node:crypto';
-import { anonymousPrincipal, contentPath, useCases, type ImagePlacement } from '@mycel/core';
+import {
+  anonymousPrincipal,
+  contentPath,
+  useCases,
+  type ImagePlacement,
+  type Visit,
+} from '@mycel/core';
 import {
   resolveDocument,
   resolveIntro,
@@ -17,6 +23,7 @@ import { sectionPath } from '../../public/section-path.js';
 import { refusalOf, refuse } from '../http/refuse.js';
 import { runtime } from '../runtime.js';
 import { sitePath, siteTenant, siteUrls, type Site } from '../site.js';
+import { withArrival } from './forms/arrival.js';
 import { feedLinks } from './text/feed.js';
 import { hasForm } from './has-form.js';
 import { ogLocales } from './share-locale.js';
@@ -25,7 +32,13 @@ import { siteBrand, siteChrome, siteNavigation, siteTheme } from './theme.js';
 
 export const SECTION_PAGE_SIZE = 9;
 
-export async function loadSectionPage(site: Site, slug: string, locale: string, offset: number) {
+export async function loadSectionPage(
+  site: Site,
+  slug: string,
+  locale: string,
+  offset: number,
+  visit: Visit
+) {
   const { invoker, uow } = runtime();
   const { defaultLocale, locales, name } = site.tenant;
   const reader = anonymousPrincipal(siteTenant(site), ['content:read', 'forms:read', 'media:read']);
@@ -35,7 +48,10 @@ export async function loadSectionPage(site: Site, slug: string, locale: string, 
       if (refusalOf(error).code === 'not_found') refuse(404);
       throw error;
     });
-  const source = runtimeSource({ siteName: name, invoker, uow, reader, defaultLocale });
+  const source = withArrival(
+    runtimeSource({ siteName: name, invoker, uow, reader, defaultLocale }),
+    { uow, reader, visit }
+  );
   const image = async (id?: string | null, placement?: ImagePlacement) =>
     id
       ? (

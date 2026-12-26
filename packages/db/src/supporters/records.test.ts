@@ -132,7 +132,7 @@ async function plant(
         source: 'mycel',
         source_site: 'https://example.org',
         source_ref: `submission:${signed.id}`,
-        props: { list: 'news', note: `noted for ${mark}` },
+        props: { list: 'news', note: `noted for ${mark}`, arrival: { class: 'search' } },
       })
     );
   });
@@ -251,6 +251,9 @@ async function plant(
       cause: 'checkout',
       providerStatus: 'open',
     });
+    // The gift opened both payments; the paid one is of the subscription.
+    await ctx.arrivals.record(gift.id, { class: 'social' });
+    await ctx.arrivals.setParticipation(shared.campaignId, id, { class: 'direct' });
     const key = recipientIntentKey(EDITION_SUBSCRIBER, id, editionId);
     await ctx.mailSends.claim(
       { key, subscriber: EDITION_SUBSCRIBER, eventId: editionId, correlation: 'c'.repeat(64) },

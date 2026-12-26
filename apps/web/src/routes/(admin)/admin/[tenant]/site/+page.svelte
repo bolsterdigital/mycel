@@ -11,8 +11,8 @@
      no sub-navigation of its own and only names its subject. The brand subject also picks the
      default image items inherit (#81-rest), and the theme whether articles open with a drop cap.
      API access (#101) is the site's API keys, moved from Members (lib/admin/ApiAccess.svelte).
-     General also holds, for `tenant:admin` only, how long form submissions are kept and which
-     Plausible site counts its pageviews, and which managed integrations it places
+     General also holds, for `tenant:admin` only, how long form submissions are kept, what
+     it measures (lib/admin/measurement/) and which managed integrations it places
      (lib/admin/integrations/). -->
 <script lang="ts">
   import FacetSettings from '#lib/admin/vacancy-fields/FacetSettings.svelte';
@@ -59,6 +59,7 @@
   import { livePalette } from '#lib/admin/chart-colours/live-palette.js';
   import { SOCIAL_NAMES } from '#lib/components/social-icons.js';
   import IntegrationSettings from '#lib/admin/integrations/IntegrationSettings.svelte';
+  import MeasurementSettings from '#lib/admin/measurement/MeasurementSettings.svelte';
   import UsageList from '#lib/admin/UsageList.svelte';
   import { fill, plural, ui, type UiKey, refusalCopy } from '../../../../../i18n/index.js';
   import type { PageProps } from './$types';
@@ -326,54 +327,13 @@
       </SettingsSection>
     {/if}
     {#if data.analytics}
-      <!-- Only for `tenant:admin`, like the retention terms. An empty field is off; a name
-           that is no longer this site's counts nothing, and like one that is not the primary
-           hostname it is shown, never rewritten. -->
-      {@const analytics = data.analytics}
-      <SettingsSection
-        id="site-analytics"
-        title={t('admin.site.analytics.title')}
-        description={analytics.counting && analytics.value.plausibleDomain
-          ? fill(t('admin.site.analytics.on'), { domain: analytics.value.plausibleDomain })
-          : t('admin.site.analytics.off')}
+      <MeasurementSettings
+        state={data.analytics}
+        locale={data.locale}
         action={action('analytics')}
-        submit={t('admin.site.analytics.save')}
         saved={saved('analytics')}
-        unsaved={t('admin.site.unsaved')}
-      >
-        {#if analytics.value.plausibleDomain && (!analytics.counting || analytics.hostnameMismatch)}
-          {@const why = analytics.counting ? 'mismatch' : 'stopped'}
-          <Notice tone="warning">
-            <p>
-              {fill(t(`admin.site.analytics.${why}`), {
-                domain: analytics.value.plausibleDomain,
-                hostname: analytics.primaryHostname ?? '',
-              })}
-            </p>
-          </Notice>
-        {/if}
-        <input
-          type="hidden"
-          name="baseVersion"
-          value={form?.action === 'analytics'
-            ? value('baseVersion', String(analytics.version))
-            : String(analytics.version)}
-        />
-        <Field
-          id="site-analytics-domain"
-          name="plausibleDomain"
-          label={t('admin.site.analytics.domain')}
-          locale={data.locale}
-          hint={t('admin.site.analytics.hint')}
-          value={form?.action === 'analytics'
-            ? value('plausibleDomain', analytics.value.plausibleDomain ?? '')
-            : (analytics.value.plausibleDomain ?? '')}
-          maxlength={253}
-          autocomplete="off"
-          spellcheck="false"
-          inputmode="url"
-        />
-      </SettingsSection>
+        values={form?.action === 'analytics' ? form.values : undefined}
+      />
     {/if}
     {#if data.integrations}
       <IntegrationSettings

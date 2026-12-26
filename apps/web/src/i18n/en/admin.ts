@@ -908,6 +908,9 @@ export const admin = {
   'admin.launch.step.analytics.title': 'Statistics on',
   'admin.launch.step.analytics.description':
     'Visits are counted for the address the site will have.',
+  'admin.launch.step.arrivals.title': 'Record arrivals: yes or no',
+  'admin.launch.step.arrivals.description':
+    'Decided whether the site keeps how someone reached a page with a form. It is off until you switch it on under Statistics.',
   'admin.launch.step.consent-banner.title': 'Consent banner checked',
   'admin.launch.step.consent-banner.description':
     'The cookie banner asks for what the site actually loads, and in the right category.',

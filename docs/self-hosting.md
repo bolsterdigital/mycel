@@ -48,6 +48,8 @@ Caddy gets a certificate the first time a name is requested, after asking `web` 
 
 Set `SECURITY_CONTACT` in `.env` to a `mailto:`, `https:` or `tel:` address you read: it becomes `/.well-known/security.txt` on every host, and without it that address is a 404. `docs/reference/hostnames.md` has the table per host.
 
+The Caddyfile here keeps no access log. If you add one, or put another proxy or load balancer in front, leave the query string and the `Referer` header out of it: a query can hold a token, and Mycel promises visitors that where they came from is not kept ([`docs/reference/analytics.md`](reference/analytics.md#arrivals)).
+
 ## Storage
 
 Media go to the bucket in `BLOB_S3_*`; the database holds only their metadata. For a single box without a provider, the `local-s3` profile runs an S3-compatible store (RustFS) next to the rest:

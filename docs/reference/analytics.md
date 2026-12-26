@@ -1,6 +1,6 @@
 # Measurement data contract
 
-Measurement is optional and off for every site until an administrator names a Plausible site. Mycel then counts pageviews of published public pages in that Plausible site, and nothing else. There is no Mycel cookie, no visitor id and no event history of its own. The contract below is fixed in core (`packages/core/src/analytics/`).
+Measurement is optional and off for every site until an administrator names a Plausible site. Mycel then counts pageviews of published public pages in that Plausible site, and nothing else. Apart from that a site can keep, with an act a visitor completes, how they reached the page ([Arrivals](#arrivals)); that is off too until an administrator switches it on. There is no Mycel cookie, no visitor id and no event history of its own. The contract below is fixed in core (`packages/core/src/analytics/`).
 
 **What people do is not measured here.** A signature, a signup, a gift or an accepted form is counted from Mycel's own records and is sent to no outside counter ([ADR 044](../adr/044-results-from-own-data-and-arrival.md) rules 1 and 3). Mycel itself makes no request to Plausible: the only one is the pageview the visitor's browser posts.
 
@@ -9,7 +9,7 @@ Measurement is optional and off for every site until an administrator names a Pl
 | Use case                    | Capability     | Returns                                                                                                                           |
 | --------------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `analytics.settings.get`    | `tenant:admin` | The setting with its version, whether anything is counted, the site's primary hostname and whether the configured site matches it |
-| `analytics.settings.update` | `tenant:admin` | Sets `plausibleDomain` to a hostname of this site, or clears it, at a known version; audited like every command                   |
+| `analytics.settings.update` | `tenant:admin` | Sets `plausibleDomain` to a hostname of this site, or clears it, and `arrivals`, at a known version; audited like every command   |
 | `analytics.tracker.get`     | `content:read` | `{ plausibleDomain }` only, null when nothing is counted, for the public site; readable by anonymous visitors                     |
 
 `plausibleDomain` is a Plausible **site identifier** such as `example.org`: lower-case DNS labels joined by dots, at least two labels, at most 253 characters. A scheme, port, path, query, fragment, user info or whitespace inside is refused; surrounding whitespace and upper case are normalised. It is never a URL Mycel fetches, never a script and never a CSP source. `null` is off, the default for every site. Editors cannot change it: which third party counts the site's visitors is the administrator's decision, like retention.
@@ -28,6 +28,8 @@ Mycel never rewrites the setting. A name that is no longer the site's own stays 
 This closes the route through Mycel only. Plausible's collection endpoint takes no key, so anyone can post a count for a site name to it directly.
 
 Clearing the setting stops counting from the next request on. It does not erase what Plausible already holds: delete the site or its data in Plausible ([site deletion](https://plausible.io/docs/delete-site-data)). Plausible owns the retention of its statistics.
+
+`arrivals` in the same value switches [arrivals](#arrivals) on. The two do not depend on each other, and a value stored before `arrivals` existed reads as off.
 
 ## Pageviews
 
@@ -53,3 +55,29 @@ The request carries no referrer and no credentials. Plausible's own script is no
 All sites count to one Plausible installation, `PLAUSIBLE_ORIGIN` in core (`https://analytics.dreamkit.eu`, EU-hosted). It is the only origin added to the Content-Security-Policy, as `connect-src`; `script-src` stays `'self'`. A tenant never chooses where its visitors' browsers send requests: an installation with its own Plausible changes the constant and the policy together, in review.
 
 When the script runs, the visitor's browser contacts Plausible directly. Plausible then sees what any network request carries: the visitor's IP address and user agent, which it uses for its own daily visitor count without storing them. Whether a site needs consent for this depends on its deployment and is the operator's legal assessment; Mycel makes no claim that a banner is unnecessary. A site that adds a tag manager does so through the [managed integrations](integrations.md) (ADR 022, ADR 024), not through this setting; with one switched on, this page's promise of no cookies and no visitor profile no longer covers what the container's tags do.
+
+## Arrivals
+
+With `arrivals` on, a submission of a form keeps how the visitor reached the page ([ADR 044](../adr/044-results-from-own-data-and-arrival.md) rules 4 to 7): `{ "class": ..., "editionId"?: ... }`, with one class of a closed list. The first line that fits decides (`arrivalClassOf`, `packages/core/src/analytics/arrival.ts`):
+
+| Class     | When                                                                                             |
+| --------- | ------------------------------------------------------------------------------------------------ |
+| `edition` | The address has `?edition=<id>` of an edition this site sent; the only class with an `editionId` |
+| (none)    | The visitor came from another page of the same site: nothing is stored, so it counts as unknown  |
+| `tagged`  | The address has a parameter that starts with `utm_`                                              |
+| `direct`  | The browser gave no referring web address, which also happens when a site or an app withholds it |
+| `search`  | The referring host is a known search engine                                                      |
+| `social`  | The referring host is a known social network                                                     |
+| `website` | Any other host                                                                                   |
+
+No link in a mail carries `edition` yet, so that class stays empty until the mail does.
+
+**What is never kept.** The server that renders the page derives the class and lets go of the rest: no referring address or host, search term, `utm_` value or click id reaches the database, a log line or another service. There is no cookie; the class travels in the form as the hidden field `_arrival` and comes back with the post, also after a refused one. A page with a form is served `no-store`, so no visitor gets the class of another. Mycel's request log has the route and not the address. A proxy or a load balancer in front can log the address and the referrer by itself; that is outside this contract ([self-hosting](../self-hosting.md#certificates-and-custom-domains)).
+
+**It is not trusted.** `form.submit` takes `arrival` as an optional field; a class outside the list, or an edition this site did not send, is no arrival. That never refuses the submission. A visitor can claim another class, as they can send another referrer.
+
+**Where it goes.** To the submission, the payment and the subscription it opens, and with the confirmation to the participation and the supporter's event (migration 0109). The outbox event does not carry it, so no automation or connector sees it. With the setting off nothing new is stored, also not for a form that was still open or a signature that was confirmed later; what was stored stays and counts.
+
+**What it is for.** Numbers per campaign: `campaign.arrival.get` ([supporters](supporters.md)). It is in no list, timeline, segment or CSV of supporters, participants, submissions or gifts; it is in the file of [everything about one person](supporters.md#everything-about-one-person), because it is stored about them, and in the export of the whole site. An erasure clears it, also from the payments and subscriptions that stay for the books. `packages/db/src/supporters/arrival-boundary.test.ts` holds the list of files that may touch it.
+
+Whether a site needs consent to keep this is the operator's own assessment, as for pageviews: Mycel does not say that none is needed. The launch checklist asks for the decision.

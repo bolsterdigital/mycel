@@ -5,7 +5,7 @@
 // unconditional update; and one upsert per setting, which drifted into three copies.
 import type { Kysely, Updateable } from 'kysely';
 import {
-  AnalyticsSettings,
+  StoredAnalyticsSettings,
   DEFAULT_ANALYTICS,
   type AnalyticsSettingsRepository,
   DEFAULT_INTEGRATIONS,
@@ -178,7 +178,8 @@ export function analyticsSettingsRepository(
         .select(['analytics', 'analytics_version'])
         .where('tenant_id', '=', tenantId)
         .executeTakeFirst();
-      const parsed = row?.analytics == null ? null : AnalyticsSettings.safeParse(row.analytics);
+      const parsed =
+        row?.analytics == null ? null : StoredAnalyticsSettings.safeParse(row.analytics);
       return {
         version: row?.analytics_version ?? 0,
         value: parsed?.success ? parsed.data : DEFAULT_ANALYTICS,

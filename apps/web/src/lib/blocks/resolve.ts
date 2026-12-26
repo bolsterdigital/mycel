@@ -104,6 +104,7 @@ export interface ResolveSource {
     startedToken: string;
     proof: ProofChallenge;
     version?: string;
+    arrival?: string | null;
   } | null>;
   media(id: string): Promise<MediaView | null>;
   itemPath(itemId: string, locale: string): Promise<string | null>;

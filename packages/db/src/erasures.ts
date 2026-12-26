@@ -523,10 +523,10 @@ async function eraseRows(
           select o.id from outbox o
           where o.props->>'supporterId' = any(${supporterIds}::text[]))`.execute(trx)
   );
-  // The payment stays for the books, without the supporter it named (0072).
+  // The payment stays for the books, without the supporter it named (0072) and how they arrived.
   count(
     await sql`
-      update payments set supporter_id = null
+      update payments set supporter_id = null, arrival = null
       where supporter_id = any(${supporterIds}::uuid[])`.execute(trx)
   );
   // An erased donor is never charged again (0077): a live subscription ends first, with its one
@@ -550,7 +550,7 @@ async function eraseRows(
       and status not in ('cancelled', 'ended')`.execute(trx);
   count(
     await sql`
-      update subscriptions set supporter_id = null
+      update subscriptions set supporter_id = null, arrival = null
       where supporter_id = any(${supporterIds}::uuid[])`.execute(trx)
   );
   count(
@@ -610,6 +610,17 @@ async function eraseRows(
         carries(row.values) && !proven(row.values, row.evaluation) && !spared(row.values, row.id)
     )
     .map((row) => row.id);
+  // A payment that names nobody yet is found by its submission, which the delete unlinks: how the
+  // donor arrived goes from it and from the subscription it opened (0109).
+  await sql`
+    with unnamed as (
+      update payments set arrival = null
+      where submission_id = any(${submissionIds}::uuid[]) and supporter_id is null
+        and arrival is not null
+      returning subscription_id
+    )
+    update subscriptions set arrival = null
+    where supporter_id is null and id in (select subscription_id from unnamed)`.execute(trx);
   count(
     await sql`delete from form_submissions where id = any(${submissionIds}::uuid[])`.execute(trx)
   );

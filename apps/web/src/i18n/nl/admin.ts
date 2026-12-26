@@ -917,6 +917,9 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.launch.step.analytics.title': 'Statistiek aan',
   'admin.launch.step.analytics.description':
     'Bezoeken worden geteld voor het adres dat de site krijgt.',
+  'admin.launch.step.arrivals.title': 'Herkomst bijhouden: ja of nee',
+  'admin.launch.step.arrivals.description':
+    'Besloten of de site bewaart hoe iemand op een pagina met een formulier kwam. Het staat uit tot je het bij Statistiek aanzet.',
   'admin.launch.step.consent-banner.title': 'Toestemmingsbanner nagelopen',
   'admin.launch.step.consent-banner.description':
     'De cookiebanner vraagt om wat de site echt laadt, in de juiste categorie.',

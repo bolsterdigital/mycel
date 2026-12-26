@@ -31,6 +31,13 @@ const DESCRIPTION: Copy = {
   },
 };
 
+/** How the person reached the page (ADR 044 rule 4): a class, and for `edition` its id. */
+export const ARRIVAL = (does: string): Copy => ({
+  field: 'arrival',
+  subject: 'supporter',
+  route: { kind: 'apply', does },
+});
+
 export const MONEY_STORAGE = {
   payments: {
     category: 'supporters',
@@ -44,6 +51,9 @@ export const MONEY_STORAGE = {
           does: 'clears the supporter id; the amount, status and ledger stay with nobody attached',
         },
       },
+      ARRIVAL(
+        'is cleared with the supporter id, or with the submission of a payment nobody claimed'
+      ),
       DESCRIPTION,
     ],
     retention: BOOKS,
@@ -75,6 +85,7 @@ export const MONEY_STORAGE = {
           does: 'ends a live subscription (reason erasure, one ledger entry, no next charge) and clears the supporter id; amounts and ledger stay',
         },
       },
+      ARRIVAL('is cleared with the supporter id, or with the submission behind its first payment'),
       DESCRIPTION,
     ],
     retention: BOOKS,

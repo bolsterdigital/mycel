@@ -50,6 +50,7 @@ import {
   withdrawParticipation,
 } from './campaigns/service.js';
 import { exportParticipations, listParticipations } from './campaigns/participants.js';
+import { getCampaignArrivals } from './campaigns/arrivals.js';
 import { getCampaignResult } from './campaigns/result.js';
 import { composeCampaign } from './campaigns/compose.js';
 import { getCampaignCard } from './campaigns/card.js';
@@ -377,6 +378,7 @@ export const useCases = {
   listParticipations,
   exportParticipations,
   getCampaignResult,
+  getCampaignArrivals,
   createPersonGroup,
   updatePersonGroup,
   getPersonGroup,

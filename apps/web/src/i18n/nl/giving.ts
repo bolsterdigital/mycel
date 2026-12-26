@@ -555,6 +555,25 @@ export const giving: Partial<Record<UiKey, string>> = {
     '{n} deelnemer in de stand heeft geen datum: uit de beginstand, of een gewist persoon. Die telt mee in de stand, maar in geen enkele periode.',
   'admin.campaign.result.undated.other':
     '{n} deelnemers in de stand hebben geen datum: de beginstand en gewiste personen. Ze tellen mee in de stand, maar in geen enkele periode.',
+  'admin.campaign.arrival.title': 'Herkomst',
+  'admin.campaign.arrival.intro':
+    'Hoe mensen op de pagina kwamen waar ze tekenden, zich aanmeldden of gaven. Voor de hele campagne, niet per periode.',
+  'admin.campaign.arrival.tooFew':
+    'Er zijn nog te weinig handelingen met een bekende herkomst. Vanaf {minimum} staan hier de aantallen.',
+  'admin.campaign.arrival.off':
+    'Deze site houdt de herkomst nu niet bij. Dit zijn de aantallen van toen dat aan stond.',
+  'admin.campaign.arrival.caption': 'Aantal per soort herkomst',
+  'admin.campaign.arrival.column': 'Herkomst',
+  'admin.campaign.arrival.share': 'Deel',
+  'admin.campaign.arrival.edition': 'Eigen nieuwsbrief',
+  'admin.campaign.arrival.search': 'Zoekmachine',
+  'admin.campaign.arrival.social': 'Sociaal netwerk',
+  'admin.campaign.arrival.website': 'Andere website',
+  'admin.campaign.arrival.tagged': 'Campagnelink',
+  'admin.campaign.arrival.direct': 'Direct of niet doorgegeven',
+  'admin.campaign.arrival.unknown': 'Onbekend',
+  'admin.campaign.arrival.unknownNote':
+    'Onbekend is onder meer wie via een andere pagina van deze site kwam, wie meedeed voordat dit werd bijgehouden, de beginstand en gewiste personen.',
   'admin.campaign.action.save': 'Campagne opslaan',
   'admin.campaign.action.open': 'Deelname openen',
   'admin.campaign.action.close': 'Deelname sluiten',

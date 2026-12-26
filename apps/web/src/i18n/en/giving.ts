@@ -545,6 +545,25 @@ export const giving = {
     '{n} participant in the count has no date: from the starting count, or an erased person. They are in the count, but in no period.',
   'admin.campaign.result.undated.other':
     '{n} participants in the count have no date: the starting count and erased people. They are in the count, but in no period.',
+  'admin.campaign.arrival.title': 'Arrival',
+  'admin.campaign.arrival.intro':
+    'How people reached the page where they signed, signed up or gave. For the whole campaign, not per period.',
+  'admin.campaign.arrival.tooFew':
+    'Too few acts have a known arrival yet. From {minimum} on, the numbers show here.',
+  'admin.campaign.arrival.off':
+    'This site does not record arrivals now. These are the numbers from when it did.',
+  'admin.campaign.arrival.caption': 'Number per kind of arrival',
+  'admin.campaign.arrival.column': 'Arrival',
+  'admin.campaign.arrival.share': 'Share',
+  'admin.campaign.arrival.edition': 'Own newsletter',
+  'admin.campaign.arrival.search': 'Search engine',
+  'admin.campaign.arrival.social': 'Social network',
+  'admin.campaign.arrival.website': 'Other website',
+  'admin.campaign.arrival.tagged': 'Campaign link',
+  'admin.campaign.arrival.direct': 'Direct or not given',
+  'admin.campaign.arrival.unknown': 'Unknown',
+  'admin.campaign.arrival.unknownNote':
+    'Unknown includes people who came through another page of this site, who took part before this was recorded, the starting count and erased people.',
   'admin.campaign.action.save': 'Save campaign',
   'admin.campaign.action.open': 'Open participation',
   'admin.campaign.action.close': 'Close participation',

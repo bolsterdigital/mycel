@@ -12,6 +12,8 @@ import type { ColumnType, Generated } from 'kysely';
 type Timestamp = ColumnType<Date, Date | string, Date | string>;
 /** jsonb: pg parses on read; we always JSON.stringify on write (arrays would become pg arrays). */
 type Json<T> = ColumnType<T, string, string>;
+/** 0109: how the visitor reached the page; read through `supporters/arrivals.ts` alone. */
+type StoredArrival = ColumnType<unknown, string | null | undefined, string | null>;
 
 export interface Database {
   content_bulk_runs: {
@@ -225,6 +227,7 @@ export interface Database {
     list: string;
     consent_text_version: string;
     evaluation: ColumnType<import('@mycel/core').Submission['evaluation'], string | null, never>;
+    arrival: StoredArrival;
   };
   content_items: {
     id: string;
@@ -420,6 +423,7 @@ export interface Database {
     submission_id: string;
     confirmed_at: Timestamp;
     withdrawn_at: Timestamp | null;
+    arrival: StoredArrival;
   };
   payments: {
     id: string;
@@ -444,6 +448,7 @@ export interface Database {
     sequence: Generated<string>;
     created_at: Timestamp;
     updated_at: Timestamp;
+    arrival: StoredArrival;
     paid_at: Timestamp | null;
   };
   refund_attempts: {
@@ -513,6 +518,7 @@ export interface Database {
     end_reason: string | null;
     created_at: Timestamp;
     updated_at: Timestamp;
+    arrival: StoredArrival;
   };
   charge_attempts: {
     tenant_id: string;

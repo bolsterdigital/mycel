@@ -60,6 +60,7 @@ import {
   type Principal,
   type PublishedItem,
   type TenantInfo,
+  type Visit,
 } from '@mycel/core';
 import { altText } from '@mycel/chart';
 import { chartLanguage } from '@mycel/chart/check';
@@ -82,6 +83,7 @@ import { articleData, eventData, videoData } from '../../public/structured-data.
 import { sectionPath } from '../../public/section-path.js';
 import { personPath } from '../../public/person-path.js';
 import { ui } from '../../../i18n/index.js';
+import { withArrival } from './forms/arrival.js';
 import { READER_COOKIE, READER_PATH, readerOfRequest } from './reader.js';
 import { ogLocales } from './share-locale.js';
 import { sitePath, siteTenant, siteUrls, type Site } from '../site.js';
@@ -185,7 +187,9 @@ export async function loadPublicItem(
   archivePage = 1,
   /** The request's cookies, for a restricted item; without them everyone is a visitor. */
   cookies?: Cookies,
-  vacancyFilters?: VacancyFilterSelection
+  vacancyFilters?: VacancyFilterSelection,
+  /** The request that gets this page, so a form on it can say how the visitor arrived. */
+  visit?: Visit
 ): Promise<PublicItem> {
   const { invoker, uow, conversationCounts } = runtime();
   const { tenant } = site;
@@ -205,13 +209,14 @@ export async function loadPublicItem(
     const signedIn = await readerOfRequest(cookies!, site);
     if (signedIn) item = await read(signedIn);
   }
-  const source = runtimeSource({
+  const plain = runtimeSource({
     siteName: tenant.name,
     invoker,
     uow,
     reader,
     defaultLocale: tenant.defaultLocale,
   });
+  const source = visit ? withArrival(plain, { uow, reader, visit }) : plain;
   const { timeZone } = (await invoker.run(useCases.getSiteGeneral, reader, {})).value;
   const placeholder = await cardPlaceholder(site, sitePath(site, ''));
   const resolved = await resolveDocument(source, item, {

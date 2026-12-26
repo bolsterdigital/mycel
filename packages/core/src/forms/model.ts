@@ -2,6 +2,7 @@
 // definition they validated, rather than interpreting old input through a later edit.
 
 import { z } from 'zod';
+import { Arrival } from '../analytics/arrival.js';
 import { Locale, localized, pickAny } from '../i18n/locale.js';
 
 import { FormField, FieldValue, validFieldReferences } from './fields.js';
@@ -105,6 +106,12 @@ export const SubmitInput = z.object({
    * their return token goes (`donation.create`).
    */
   returnUrl: z.string().url().max(2000).optional(),
+  /**
+   * How the visitor reached the page, as the hidden field brought it back (ADR 044 rule 4). Not
+   * trusted: kept only while the site records arrivals and when it names a listed class and, for
+   * `edition`, an edition this tenant sent. Anything else is as if it were absent, never an error.
+   */
+  arrival: Arrival.optional().catch(undefined),
   /**
    * Spam signals the public front collects; required for anonymous principals. `honeypot` is
    * the posted value of the hidden field, absent when the post had no such field: an anonymous

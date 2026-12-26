@@ -45,6 +45,8 @@
 
   const mine = $derived(state?.formId === def.formId ? state : null);
   const hasProblem = $derived(!!mine && (mine.errors.length > 0 || !!mine.message));
+  // What the refused post brought back, also for another form on the page: it is one visit.
+  const arrival = $derived(state?.arrival ?? def.arrival);
   const textValue = (name: string) => {
     const value = mine?.values?.[name];
     return typeof value === 'string' ? value : '';
@@ -109,6 +111,7 @@
   <input type="hidden" name="locale" value={model.locale} />
   <input type="hidden" name="_started" value={def.startedToken} />
   <input type="hidden" name="_proof" value="" />
+  {#if arrival && !preview}<input type="hidden" name="_arrival" value={arrival} />{/if}
   <div class="hp" aria-hidden="true">
     <label for="f-{def.formId}-website">{model.copy.honeypotLabel}</label>
     <input

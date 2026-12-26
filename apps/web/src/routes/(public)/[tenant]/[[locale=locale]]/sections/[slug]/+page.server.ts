@@ -35,7 +35,10 @@ export const load: PageServerLoad = async ({
   if (!/^\d{1,7}$/.test(offsetText)) refuse(404);
   const offset = Number(offsetText);
   if (offset > 100_000 || offset % SECTION_PAGE_SIZE !== 0) refuse(404);
-  const { view, etag } = await loadSectionPage(site, params.slug, locale, offset);
+  const { view, etag } = await loadSectionPage(site, params.slug, locale, offset, {
+    referrer: request.headers.get('referer'),
+    url,
+  });
   locals.lang = locale;
   const followed = Boolean(view.follow) && url.searchParams.has('followed');
   const recovery = request.method === 'GET' ? takeRecovery(site.tenant.id, url, cookies) : null;

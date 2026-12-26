@@ -175,6 +175,20 @@ async function registeredAddresses(
   return { addresses, carriedOnly };
 }
 
+/**
+ * As 0074's `on delete set null`: a payment outlives the submission that started it. One that
+ * names nobody yet loses how the donor arrived, with its subscription (0109).
+ */
+function unlinkPayments(s: TenantStore): void {
+  for (const payment of s.payments.values()) {
+    if (!payment.submissionId || s.submissions.has(payment.submissionId)) continue;
+    payment.submissionId = null;
+    if (payment.supporterId) continue;
+    s.arrivals.payment.delete(payment.id);
+    if (payment.subscriptionId) s.arrivals.subscription.delete(payment.subscriptionId);
+  }
+}
+
 /** The scrub itself; returns the number of rows changed, like the SQL. */
 /**
  * As 0077's apply: a live subscription of an erased supporter ends with one ledger entry, its
@@ -203,6 +217,7 @@ function endSubscriptions(s: TenantStore, ids: ReadonlySet<string>): number {
       Object.assign(sub, { status: 'ended', endReason: 'erasure' });
     }
     Object.assign(sub, { nextChargeAt: null, supporterId: null, updatedAt: at });
+    s.arrivals.subscription.delete(sub.id);
     changed++;
   }
   for (const mandate of s.mandates.values())
@@ -238,12 +253,14 @@ async function applyErasures(store: MemoryStore, tenantId: string, clock: Clock)
       const campaign = s.campaigns.get(p.campaignId);
       if (campaign && !p.withdrawnAt) campaign.erasedCount += 1;
       s.participations.delete(k);
+      s.arrivals.participation.delete(k);
       changed++;
     }
   // The payment stays for the books, without the supporter it named (0072).
   for (const payment of s.payments.values())
     if (payment.supporterId && ids.has(payment.supporterId)) {
       payment.supporterId = null;
+      s.arrivals.payment.delete(payment.id);
       changed++;
     }
   changed += endSubscriptions(s, ids);
@@ -324,12 +341,11 @@ async function applyErasures(store: MemoryStore, tenantId: string, clock: Clock)
       !proven(sub.values, sub.evaluation) &&
       !spared(sub.values, id) &&
       s.submissions.delete(id)
-    )
+    ) {
+      s.arrivals.submission.delete(id);
       changed++;
-  // As 0074's `on delete set null`: a payment outlives the submission that started it.
-  for (const payment of s.payments.values())
-    if (payment.submissionId && !s.submissions.has(payment.submissionId))
-      payment.submissionId = null;
+    }
+  unlinkPayments(s);
   // A seat reserved for a signup that was never ingested.
   for (const a of addresses)
     if (

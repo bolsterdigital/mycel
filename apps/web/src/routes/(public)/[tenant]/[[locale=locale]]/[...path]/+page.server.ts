@@ -81,7 +81,8 @@ export const load: PageServerLoad = async ({
     locale,
     route.thanks ? 1 : pageOf(url),
     cookies,
-    route.thanks ? undefined : readVacancyFilters(url.searchParams)
+    route.thanks ? undefined : readVacancyFilters(url.searchParams),
+    route.thanks ? undefined : { referrer: request.headers.get('referer'), url }
   ).catch(async (e: unknown) => {
     // Nothing published here: an old address of an item forwards to it.
     if (isHttpError(e, 404) && !route.thanks)
