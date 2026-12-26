@@ -1,4 +1,4 @@
-// Copied from datavis c72f289 src/lib/kern/typen/wafel.ts. Change it there and copy again (packages/chart/README.md).
+// Copied from datavis b232c42 src/lib/kern/typen/wafel.ts. Change it there and copy again (packages/chart/README.md).
 /**
  * Honderd vakjes (Tegenmacht, grafiek/Wafel.astro): het aandeel per reeks, rij voor rij en
  * reeks na reeks, afgerond met de grootste rest zodat het er altijd honderd zijn. In een

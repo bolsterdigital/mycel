@@ -60,7 +60,7 @@ import '../../theme/ports.js';
 /** Bumped when the drawing changes, so every card is redrawn under a new key. */
 export const SHARE_CARD_VERSION = 1;
 /** The same for the cards that show a chart: raise it when the chart core, its frame or a font does. */
-export const CHART_CARD_VERSION = 2;
+export const CHART_CARD_VERSION = 3;
 /** The photo variant a card reads: the widest webp up to this width. */
 const PHOTO_WIDTH = 1280;
 /** Cards a walk renders per run before it plans itself again. */

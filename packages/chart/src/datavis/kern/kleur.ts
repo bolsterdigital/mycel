@@ -1,4 +1,4 @@
-// Copied from datavis c72f289 src/lib/kern/kleur.ts. Change it there and copy again (packages/chart/README.md).
+// Copied from datavis b232c42 src/lib/kern/kleur.ts. Change it there and copy again (packages/chart/README.md).
 /**
  * Kleur die de site kan volgen (TODO 13). De kern zet elke kleur als hex in de SVG; zo werkt
  * hij in Dash, als PNG en op een pagina zonder eigen CSS. Een site met donkere modus, een

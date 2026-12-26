@@ -6,7 +6,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import sharp from 'sharp';
 import { assert, describe, expect, it } from 'vitest';
-import { mailSvg, type FrameFont } from '@mycel/chart';
+import { frameSvg, mailSvg, type ChartTokens, type FrameFont } from '@mycel/chart';
 import { checkChart, type ChartSpec } from '@mycel/chart/check';
 import {
   FONT_KEYS,
@@ -226,44 +226,68 @@ function viewBox(svg: string) {
   return { left, top, width, right: left + width, bottom: top + height };
 }
 
-describe('in a mail', () => {
-  interface Line {
-    text: string;
-    size: number;
-    left: number;
-    right: number;
-    baseline: number;
-    /** Its first outline, which the drawing holds unless the core only measured the line. */
-    start: string;
-  }
+interface Line {
+  text: string;
+  size: number;
+  left: number;
+  right: number;
+  baseline: number;
+  /** Its first outline, which the drawing holds unless the core only measured the line. */
+  start: string;
+}
 
-  /** The font, noting where each line of text is set and how large: a path no longer says. */
-  function noting(font: FrameFont, lines: Line[]): FrameFont {
-    return {
-      unitsPerEm: font.unitsPerEm,
-      glyphsForString: (text) => {
-        let line: Line | undefined;
-        return font.glyphsForString(text).map((glyph) => ({
-          ...glyph,
-          id: glyph.id,
-          advanceWidth: glyph.advanceWidth,
-          path: {
-            transform: (a, b, c, d, e, f) => {
-              const path = glyph.path.transform(a, b, c, d, e, f);
-              if (!line) {
-                const size = a * font.unitsPerEm;
-                line = { text, size, left: e, right: e, baseline: f, start: path.toSVG() };
-                lines.push(line);
-              }
-              line.right = e + glyph.advanceWidth * a;
-              return path;
-            },
+/** The font, noting where each line of text is set and how large: a path no longer says. */
+function noting(font: FrameFont, lines: Line[]): FrameFont {
+  return {
+    unitsPerEm: font.unitsPerEm,
+    glyphsForString: (text) => {
+      let line: Line | undefined;
+      return font.glyphsForString(text).map((glyph) => ({
+        ...glyph,
+        id: glyph.id,
+        advanceWidth: glyph.advanceWidth,
+        path: {
+          transform: (a, b, c, d, e, f) => {
+            const path = glyph.path.transform(a, b, c, d, e, f);
+            if (!line) {
+              const size = a * font.unitsPerEm;
+              line = { text, size, left: e, right: e, baseline: f, start: path.toSVG() };
+              lines.push(line);
+            }
+            line.right = e + glyph.advanceWidth * a;
+            return path;
           },
-        }));
-      },
-    };
-  }
+        },
+      }));
+    },
+  };
+}
 
+/** Only sizes and places count in these tests; `chartImageSvg` sets the site's colours. */
+const TOKENS: ChartTokens = {
+  scheme: 'light',
+  surface: '#ffffff',
+  ink: '#111111',
+  muted: '#555555',
+  line: '#999999',
+  grid: '#dddddd',
+  slots: {
+    'series-1': '#3e6fef',
+    'series-2': '#e0532f',
+    'series-3': '#2a9d6f',
+    rest: '#8a8a8a',
+    accent: '#c02070',
+  },
+  headingFont: 'sans-serif',
+  textFont: 'sans-serif',
+  headingWeight: 400,
+  dataRadius: 2,
+  surfaceRadius: 6,
+  headingCharWidth: 0.64,
+  textCharWidth: 0.58,
+};
+
+describe('in a mail', () => {
   const VVD = 'Volkspartij voor Vrijheid en Democratie';
   const GLP = 'GroenLinks-Partij van de Arbeid';
   const BOTH = { [VVD]: 'series-1', [GLP]: 'series-2' } as const;
@@ -392,29 +416,7 @@ describe('in a mail', () => {
         const seen: Line[] = [];
         const letters = noting(cardLetters(font), seen);
         const svg = mailSvg(spec, {
-          // Only sizes and places count here; `chartImageSvg` sets the site's colours.
-          tokens: {
-            scheme: 'light',
-            surface: '#ffffff',
-            ink: '#111111',
-            muted: '#555555',
-            line: '#999999',
-            grid: '#dddddd',
-            slots: {
-              'series-1': '#3e6fef',
-              'series-2': '#e0532f',
-              'series-3': '#2a9d6f',
-              rest: '#8a8a8a',
-              accent: '#c02070',
-            },
-            headingFont: 'sans-serif',
-            textFont: 'sans-serif',
-            headingWeight: 400,
-            dataRadius: 2,
-            surfaceRadius: 6,
-            headingCharWidth: 0.64,
-            textCharWidth: 0.58,
-          },
+          tokens: TOKENS,
           language: 'nl',
           fonts: { heading: letters, text: letters, strong: letters },
         });
@@ -484,6 +486,52 @@ describe('in a mail', () => {
     expect(height).toBeGreaterThan(6000);
     // The largest image the suite renders, over 6000 pixels high.
   }, 15_000);
+});
+
+describe('in a link preview', () => {
+  /**
+   * Names about as long as fit beside their bar, where the height jumps between two scales. Under a
+   * title of one line: each line more takes height, and the letters shrink with what is left.
+   */
+  const names = (rows: number): ChartSpec => ({
+    type: 'ranking',
+    id: 'r',
+    title: 'Lange namen',
+    source: 'Bron: eigen telling',
+    table: {
+      columns: ['Naam', 'Partij', 'Optredens'],
+      rows: Array.from({ length: rows }, (_, i) => [
+        `Stichting Nieuwe Makers van Rotterdam-Zuid ${i + 1}`,
+        i % 2 ? 'Oppositie' : 'Coalitie',
+        1200 - i * 90,
+      ]),
+    },
+    colours: { Coalitie: 'series-1', Oppositie: 'series-2' },
+    show: 10,
+  });
+
+  it.each([8, 10])('sets a ranking of %i long names in letters of 16 px or more', (rows) => {
+    for (const font of FONT_KEYS) {
+      const seen: Line[] = [];
+      const letters = noting(cardLetters(font), seen);
+      const spec = names(rows);
+      expect(checkChart(spec)).toEqual([]);
+      const svg = frameSvg(spec, {
+        tokens: TOKENS,
+        language: 'nl',
+        fonts: { heading: letters, text: letters, strong: letters },
+        wordmark: 'Tegenmacht',
+      });
+      // The drawing is the last thing in the frame, scaled; the title and the foot are not.
+      const [frame, scale, chart] = svg.split(/<g transform="translate\([^)]*\) scale\((\S+)\)">/);
+      assert(frame && scale && chart, 'the drawing is there');
+      const lines = seen.filter((l) => chart.includes(`d="${l.start}`));
+      for (const row of spec.table.rows)
+        expect(lines.map((l) => l.text).join(' '), font).toContain(row[0]);
+      const smallest = Math.min(...lines.map((l) => l.size * Number(scale)));
+      expect(smallest, font).toBeGreaterThanOrEqual(16);
+    }
+  });
 });
 
 describe('letters', () => {

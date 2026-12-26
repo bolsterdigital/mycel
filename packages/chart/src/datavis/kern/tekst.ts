@@ -1,4 +1,4 @@
-// Copied from datavis c72f289 src/lib/kern/tekst.ts. Change it there and copy again (packages/chart/README.md).
+// Copied from datavis b232c42 src/lib/kern/tekst.ts. Change it there and copy again (packages/chart/README.md).
 /**
  * Tekst in de tekening: meten, afbreken en zetten. Overgenomen uit tegenmacht-gasten
  * (`site/src/lib/og/teken.ts`: `breedte`, `regel`, `wikkel`, `pas`) en losgemaakt van de

@@ -1,4 +1,4 @@
-// Copied from datavis c72f289 src/lib/kern/kader.ts. Change it there and copy again (packages/chart/README.md).
+// Copied from datavis b232c42 src/lib/kern/kader.ts. Change it there and copy again (packages/chart/README.md).
 /**
  * Het kader voor een stilstaand beeld: titel boven, de grafiek in het midden, noot en bron
  * onder met het logo rechts. Een SVG van precies het formaat; src/png/ zet hem om naar PNG.
@@ -89,6 +89,9 @@ export interface Indeling {
   y: number;
 }
 
+/** Zoveel mag de schaal onder de grootste passende blijven voordat `indeling` verder zoekt. */
+const SPELING = 1.02;
+
 /**
  * Hoe groot de grafiek in het kader staat. Lijn en wafel rekken op tot de hoogte van de band
  * en houden de schaal waarbij hun tekst op het beeld groot genoeg is. De andere typen groeien
@@ -96,7 +99,8 @@ export interface Indeling {
  * tekening wordt niet smal, zie `SMAL_ONDER`) of hun grootste letter de maat van de titel
  * haalt; staven en ranglijst vullen daarna de rest met dikkere staven en ruimere groepen of
  * rijen. In een liggend
- * beeld blijft de schaal vast. Wat niet in de hoogte past, krimpt.
+ * beeld blijft de schaal vast. Wat niet in de hoogte past, krimpt, en niet verder dan nodig:
+ * de schaal blijft binnen `SPELING` van de grootste die past.
  */
 export function indeling(g: KernGrafiek, o: KaderOpties): Indeling {
   const { breedte: W, hoogte: H } = FORMATEN[o.formaat];
@@ -174,6 +178,22 @@ export function indeling(g: KernGrafiek, o: KaderOpties): Indeling {
     stuk = maak(s, rekt);
   }
   s = Math.min(s, ruimte / stuk.hoogte);
+  // Springt de hoogte (de namen gaan van naast naar boven de staaf), dan slingert het bijstellen
+  // en blijft de schaal te klein. Past er nog een stap bij, zoek dan de grens door te halveren:
+  // een grotere schaal is een smallere tekening en bijna altijd hoger op het beeld. Alleen
+  // kerncijfers met lange woorden kunnen even lager worden; wat hij kiest past ook dan.
+  const past = (schaal: number) => maak(schaal, rekt).hoogte * schaal <= ruimte;
+  const stap = Math.min(hooguit, s * SPELING);
+  if (stap > s && past(stap)) {
+    let teGroot = hooguit;
+    s = past(hooguit) ? hooguit : stap;
+    while (teGroot / s > 1.001) {
+      const midden = (s + teGroot) / 2;
+      if (past(midden)) s = midden;
+      else teGroot = midden;
+    }
+    stuk = maak(s, rekt);
+  }
   if (groeit) {
     stuk = maak(s, true);
     s = Math.min(s, ruimte / stuk.hoogte);
