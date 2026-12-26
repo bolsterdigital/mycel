@@ -7,6 +7,8 @@
 # but only through the variables named below: no `env_file`, so a development .env can never hand
 # a container its localhost URLs, and the database URLs are built here from the passwords. A
 # bare key (`TEM_SECRET_KEY:`) passes the value on when it is set and leaves it unset otherwise.
+# A setting left out here is silently ignored on a server, so env-example.test.ts requires every
+# key of the runtime schema in this file, apart from the ones production refuses.
 # Credentials per service follow ADR 011 rule 1: only `migrate` and `worker` hold the owner's
 # DATABASE_URL; `api` and `web` get the application and authentication logins.
 # Rejected: one `env_file` for every service, which gives api and web the owner's credentials.
@@ -26,6 +28,7 @@ x-runtime-env: &runtime-env
   PLATFORM_DOMAIN: ${PLATFORM_DOMAIN:?set PLATFORM_DOMAIN}
   MAIL_FROM: ${MAIL_FROM:?set MAIL_FROM}
   MAILER: ${MAILER:-tem}
+  MAIL_SENDING_DOMAIN:
   # Every process refuses production without it; Caddy is the proxy (docker/caddy/Caddyfile).
   MYCEL_TRUST_PROXY: '1'
   BLOB_STORE: ${BLOB_STORE:-s3}
@@ -41,6 +44,15 @@ x-runtime-env: &runtime-env
   SOCIAL_CONVERSATION_BLUESKY: ${SOCIAL_CONVERSATION_BLUESKY:-0}
   SOCIAL_CONVERSATION_MASTODON_ORIGINS:
   BUNNY_VIDEO_LIBRARIES:
+  PAYMENT_PROVIDER:
+  ASSIST_PROVIDER:
+  ASSIST_PROVIDER_LABEL:
+  ASSIST_BASE_URL:
+  ASSIST_API_KEY:
+  ASSIST_TEXT_MODEL:
+  ASSIST_VISION_MODEL:
+  ASSIST_TIMEOUT_MS:
+  ASSIST_RETENTION_DAYS:
   BLOB_S3_FORCE_PATH_STYLE:
   OIDC_ISSUER:
   OIDC_CLIENT_ID:
@@ -55,6 +67,7 @@ x-runtime-env: &runtime-env
   READY_MAX_LAG_SECONDS:
   JOBS_RETENTION_DAYS:
   AUDIT_RETENTION_DAYS:
+  EXPORT_RETENTION_DAYS:
 
 x-owner-url: &owner-url postgres://mycel:${MYCEL_DB_PASSWORD:?set MYCEL_DB_PASSWORD}@postgres:5432/mycel
 

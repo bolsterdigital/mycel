@@ -99,6 +99,34 @@ const NOT_IN_EXAMPLE: Record<string, string> = {
   BACKUP_HOLD_AFTER_DUMP: 'restore drill harness, passed by scripts/drill/drill-run.sh (TODO #29A)',
 };
 
+/** Schema keys compose.yml does not hand to a container, with the reason. */
+const NOT_IN_COMPOSE: Record<string, string> = {
+  NODE_ENV: 'set by the image (Dockerfile)',
+  BLOB_DIR: 'the fs store, refused in production',
+  DEV_HOSTS: 'refused in production',
+  SITE_URL_MODE: 'the path form is refused in production, and hostnames is the default there',
+  MAIL_SPOOL_DIR: 'refused in production',
+  MAILCHIMP_FIXTURE_ORIGIN: 'refused in production',
+  MOLLIE_API_ORIGIN: 'refused in production',
+  PAYMENT_FAKE_DIR: 'the fake payment provider, refused in production',
+};
+
+/**
+ * Schema keys a server's `.env` would set to no effect, because compose.yml does not name them as
+ * a variable of a service, plus exceptions that no longer are one.
+ */
+export function checkCompose(text: string, schema: readonly string[]): string[] {
+  const passed = new Set([...text.matchAll(/^ +([A-Z][A-Z0-9_]*):/gm)].map((m) => m[1]!));
+  const problems: string[] = [];
+  for (const key of schema)
+    if (!passed.has(key) && !(key in NOT_IN_COMPOSE))
+      problems.push(`${key}: read by the runtime, but compose.yml does not pass it on`);
+  for (const key of Object.keys(NOT_IN_COMPOSE))
+    if (passed.has(key) || !schema.includes(key))
+      problems.push(`${key}: listed as left out of compose.yml, but it is passed on or gone`);
+  return problems;
+}
+
 /**
  * Credentials of the local services in compose.dev.yml (bound to 127.0.0.1): they must equal
  * what compose starts, so they cannot be a `change-me` placeholder.
@@ -205,6 +233,22 @@ describe('.env.example', () => {
       'NOBODY_READS_THIS: in the example, but nothing reads it',
       'NEW_UNLISTED_KEY: read by the code, but not in the schema or the inventory',
       'SIGNING_SECRET: a secret needs a change-me placeholder, not a usable value',
+    ]);
+  });
+});
+
+describe('compose.yml', () => {
+  const compose = readFileSync(join(root, 'compose.yml'), 'utf8');
+
+  it('passes every runtime setting on to the containers', () => {
+    expect(checkCompose(compose, CONFIG_KEYS)).toEqual([]);
+  });
+
+  it('fails on a setting that stays behind in .env and on a stale exception', () => {
+    const broken = compose.replace(/^  PAYMENT_PROVIDER:\n/m, '').concat('\n  DEV_HOSTS:\n');
+    expect(checkCompose(broken, CONFIG_KEYS)).toEqual([
+      'PAYMENT_PROVIDER: read by the runtime, but compose.yml does not pass it on',
+      'DEV_HOSTS: listed as left out of compose.yml, but it is passed on or gone',
     ]);
   });
 });
