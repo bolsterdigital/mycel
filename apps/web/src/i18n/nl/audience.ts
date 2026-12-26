@@ -179,6 +179,10 @@ export const audience: Partial<Record<UiKey, string>> = {
   'admin.supporter.lastSeen': 'Laatst ingelogd als lezer',
   'admin.supporter.lists': 'Lijsten',
   'admin.supporter.lists.none': 'Staat op geen enkele lijst.',
+  'admin.supporter.mailBlock.bounced':
+    'Krijgt sinds {date} geen nieuwsbrieven, omdat mail naar dit adres definitief terugkomt. Met een nieuw adres of een nieuwe bevestigde inschrijving begint het weer.',
+  'admin.supporter.mailBlock.complained':
+    'Krijgt sinds {date} geen nieuwsbrieven na een melding van ongewenste mail. Na een nieuwe bevestigde inschrijving begint het weer.',
   'admin.supporter.list.confirmed': 'Bevestigd',
   'admin.supporter.campaigns': 'Campagnes',
   'admin.supporter.campaigns.none': 'Deed aan geen campagne mee.',
@@ -250,6 +254,8 @@ export const audience: Partial<Record<UiKey, string>> = {
   'admin.supporter.event.access.granted': 'Kreeg toegang tot {what}',
   'admin.supporter.event.access.revoked': 'Toegang tot {what} ingetrokken',
   'admin.supporter.event.reader.signed_in': 'Logde in als lezer',
+  'admin.supporter.event.email.bounced': 'Mail kwam definitief terug',
+  'admin.supporter.event.email.complained': 'Meldde een mail als ongewenst',
   'admin.email.send.recipientsLink': 'Bekijk de inschrijvers',
   'admin.people.save': 'Opslaan',
   'admin.people.cancel': 'Terug naar het overzicht',
@@ -321,6 +327,14 @@ export const audience: Partial<Record<UiKey, string>> = {
   'admin.email.test': 'Test naar mij sturen',
   'admin.email.send.one': 'Versturen naar {n} inschrijver',
   'admin.email.send.other': 'Versturen naar {n} inschrijvers',
+  'admin.email.skipped.one':
+    '{n} bevestigde inschrijver krijgt niets, omdat mail terugkwam of als ongewenst is gemeld.',
+  'admin.email.skipped.other':
+    '{n} bevestigde inschrijvers krijgen niets, omdat mail terugkwam of als ongewenst is gemeld.',
+  'admin.email.skipped.sent.one':
+    '{n} bevestigde abonnee kreeg niets, omdat mail terugkwam of als ongewenst was gemeld.',
+  'admin.email.skipped.sent.other':
+    '{n} bevestigde abonnees kregen niets, omdat mail terugkwam of als ongewenst was gemeld.',
   'admin.email.sent.one': 'Verstuurd op {at} naar {n} inschrijver.',
   'admin.email.sent.other': 'Verstuurd op {at} naar {n} inschrijvers.',
   'admin.email.sent.delivering': 'Wordt nog bezorgd.',

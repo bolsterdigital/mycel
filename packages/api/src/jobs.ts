@@ -43,6 +43,7 @@ import {
   dueSubscriptions,
   reconcileChargeAttempt,
   reportResults,
+  readMailOutcomes,
   staleChargeAttempts,
   type Clock,
   type DomainEvent,
@@ -54,6 +55,7 @@ import {
   type JobType,
   type Logger,
   type MailSources,
+  type MailFeedback,
   type Mailer,
   type TransactionContext,
   type UnitOfWork,
@@ -106,6 +108,7 @@ export const RECURRING_JOBS: readonly RecurringJob[] = [
   { type: 'donations.reconcile', cadence: 'hourly' },
   { type: 'subscriptions.charge', cadence: 'hourly' },
   { type: 'results.mails', cadence: 'hourly' },
+  { type: 'mail.outcomes', cadence: 'hourly' },
 ];
 
 /**
@@ -348,6 +351,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** What `mail.reconcile` needs besides the unit of work: the provider and the message builders. */
 export interface MailJobDeps {
   mailer: Mailer;
+  /** Where `mail.outcomes` reads bounces and complaints; without it that job does nothing. */
+  feedback?: MailFeedback | undefined;
   clock: Clock;
   /** Per subscriber name, how to rebuild its message from the event (`MailSource`). */
   sources: MailSources;
@@ -579,6 +584,16 @@ export function jobHandlers({
     'audit.retention': platformJob('audit.retention', () =>
       deleteExpiredAudit(operatorDb, auditRetentionDays)
     ),
+    'mail.outcomes': platformJob('mail.outcomes', async () => {
+      if (mail.feedback)
+        await readMailOutcomes({
+          feedback: mail.feedback,
+          uow,
+          clock: mail.clock,
+          tenantIds,
+          errors,
+        });
+    }),
     'mail.reconcile': mailReconcileJob({
       uow,
       identity,

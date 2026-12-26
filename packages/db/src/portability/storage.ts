@@ -349,6 +349,11 @@ export const STORAGE = {
         subject: 'supporter',
         route: { kind: 'apply', does: 'clears the last sign-in of a reader' },
       },
+      {
+        field: 'mail_block',
+        subject: 'supporter',
+        route: { kind: 'apply', does: 'clears why newsletters to the address were stopped' },
+      },
     ],
     retention: SUPPORTER_KEPT,
   },

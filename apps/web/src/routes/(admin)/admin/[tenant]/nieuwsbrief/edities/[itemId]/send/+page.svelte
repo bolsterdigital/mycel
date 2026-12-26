@@ -27,6 +27,7 @@
         { list: data.label, subject: data.subject }
       )}
     </p>
+    {#if data.skipped}<p>{plural(t, 'admin.email.skipped', data.skipped)}</p>{/if}
     <form method="post" action="?/schedule&locale={encodeURIComponent(data.work)}">
       <input type="hidden" name="locale" value={data.work} />
       <input type="hidden" name="revisionId" value={data.revisionId} />

@@ -171,6 +171,7 @@ describe.skipIf(skip)('stored actors over Postgres (ADR 035 rule 4)', () => {
         pendingLists: [],
         grants: [],
         lastSeenAt: null,
+        mailBlock: null,
         firstSeen: at,
         lastActivity: at,
         appliedThrough: { at, id: 'fixture' },

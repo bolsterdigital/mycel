@@ -40,12 +40,17 @@ export function memorySupporters(s: TenantStore, ids: Ids): SupporterRepository 
     saveProjection: async (p) => void s.projections.set(p.id, structuredClone(p)),
     members: async (list, { after, limit }) =>
       [...s.projections.values()]
-        .filter((p) => p.lists.includes(list) && (after === null || p.id > after))
+        .filter((p) => p.lists.includes(list) && !p.mailBlock && (after === null || p.id > after))
         .sort((a, b) => (a.id < b.id ? -1 : 1))
         .slice(0, limit)
         .map((p) => structuredClone(p)),
     countMembers: async (list) =>
       [...s.projections.values()].filter((p) => p.lists.includes(list)).length,
+    async audience(list) {
+      const members = [...s.projections.values()].filter((p) => p.lists.includes(list));
+      const skipped = members.filter((p) => p.mailBlock).length;
+      return { recipients: members.length - skipped, skipped };
+    },
     listChanges: async (from, until) =>
       [...s.events.values()]
         .filter((e) => {

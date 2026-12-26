@@ -49,6 +49,31 @@ export interface Mailer {
 }
 
 /**
+ * What became of a mail after the provider accepted it: `bounced`, the address does not take mail;
+ * `complained`, the reader reported it. A refusal of the mail itself (its content, the sender's
+ * domain, a full mailbox) is neither: the next mail to that address may well arrive.
+ */
+export type MailOutcomeKind = 'bounced' | 'complained';
+
+export interface MailOutcome {
+  /** What `Mailer.send` returned for it. */
+  providerId: string;
+  kind: MailOutcomeKind;
+  recipient: string;
+  /** When the provider last changed the mail. */
+  at: Date;
+}
+
+/** Reading at the provider what became of its mail; an adapter decides what counts as which. */
+export interface MailFeedback {
+  /**
+   * Every bounce and complaint about the mail created in the window, of all tenants together.
+   * `null` when it cannot say completely: an error, no answer, or more than it can page through.
+   */
+  outcomes(window: MailWindow): Promise<MailOutcome[] | null>;
+}
+
+/**
  * One intent row per message. State is derived (docs/reference/mail.md): no `attemptedAt` means
  * new; `claimedUntil` in the future means in flight; `attemptedAt` without `sentAt` and with the
  * lease expired means unknown until reconciled; `sentAt` means done; `abandonedAt` means given up.
@@ -70,6 +95,8 @@ export interface MailSend {
    * tell apart share it. Never the address itself. Null on rows from before migration 0013.
    */
   correlation: string | null;
+  /** What the provider reported about it later (outcomes/service.ts); null for nothing heard. */
+  outcome: MailOutcomeKind | null;
 }
 
 export type MailIntent = Pick<MailSend, 'key' | 'subscriber' | 'eventId'> & { correlation: string };
@@ -100,6 +127,13 @@ export interface MailSendsRepository {
    * with a count; never an address.
    */
   daily(since: Date, now: Date, zone: string): Promise<MailDayCount[]>;
+  /** Which of these provider ids are sends of this tenant without an outcome. */
+  withoutOutcome(providerIds: readonly string[]): Promise<string[]>;
+  /**
+   * Store the outcome of the send with this provider id, once: null when this tenant has no such
+   * send or its outcome is known.
+   */
+  recordOutcome(providerId: string, kind: MailOutcomeKind, at: Date): Promise<MailSend | null>;
   /** How many attempts of this subscriber started at or after `since`: the throughput count. */
   attemptedSince(subscriber: string, since: Date): Promise<number>;
 }
@@ -155,8 +189,10 @@ export interface MailEdition {
   id: string;
   itemId: string;
   list: string;
-  /** Confirmed members of the list when it was sent. */
+  /** Confirmed members of the list when it was sent, without the skipped ones. */
   recipients: number;
+  /** Confirmed members left out because mail to their address is blocked. */
+  skipped: number;
   sentAt: Date;
   /** The last supporter id the delivery handled; null before the first. */
   deliveredThrough: string | null;

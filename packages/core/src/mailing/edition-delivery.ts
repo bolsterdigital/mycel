@@ -11,7 +11,8 @@
 //
 // Members are read from the projection at the start of each run, so someone who unsubscribed
 // or was erased before their turn gets nothing; the claim itself checks the erasure register
-// again. Each message carries the recipient's own unsubscribe link and the RFC 8058 headers
+// again. Whoever's address bounced or whose reader complained is not in that page
+// (outcomes/service.ts). Each message carries the recipient's own unsubscribe link and the RFC 8058 headers
 // (unsubscribe.ts). The address is never stored: `mail.reconcile` rebuilds a message from the
 // edition and the supporter id in the intent's key.
 //
@@ -29,7 +30,6 @@ import { UseCaseError } from '../errors.js';
 import type { JobOutcome } from '../jobs/ports.js';
 import type { Subscriber } from '../ports.js';
 import { systemPrincipal } from '../principal.js';
-import { isTombstone } from '../supporters/erasure.js';
 import type { SupporterEvent } from '../supporters/events.js';
 import type { SupporterProjection } from '../supporters/model.js';
 import type { TenantInfo } from '../tenants/ports.js';
@@ -42,6 +42,7 @@ import {
   type EditionTestProps,
 } from './edition.js';
 import { withUnsubscribeUrl } from './email.js';
+import { receivesBulk } from './outcomes/audience.js';
 import type { MailEdition, MailEditionLocale, MailMessage } from './ports.js';
 import { recipientIntentKey, sendOnce, type MailSource } from './send-attempts.js';
 import { unsubscribeLink } from './unsubscribe.js';
@@ -133,8 +134,7 @@ export function editionMailSource(deps: EditionMailDeps): MailSource {
     const found = await deps.uow.run(principal, async (ctx) => {
       const edition = await ctx.mailEditions.get(event.id);
       const supporter = await ctx.supporters.getProjectionById(supporterId);
-      if (!edition || !supporter || isTombstone(supporter.email)) return null;
-      if (!supporter.lists.includes(edition.list)) return null;
+      if (!edition || !supporter || !receivesBulk(supporter, edition.list)) return null;
       return {
         edition,
         supporter,

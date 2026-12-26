@@ -23,9 +23,10 @@ import { NARROW, TEXT_SIZES, focusObscuredProblems, layoutGate, setTextSize } fr
 import { forwarded, login } from './lib/login';
 import { exerciseAdminIcons } from './lib/navigation/admin-icons';
 import { exerciseSupporterGrants } from './lib/access/grants';
+import { recordBounce } from './lib/supporters/bounce';
 import { exerciseSupporterExport } from './lib/supporters/export';
 import { exerciseSupporterRecord } from './lib/supporters/record';
-import { exerciseSupporterRefusal } from './lib/supporters/refusal';
+import { exerciseSupporterRefusal, expectNoSuchSupporter } from './lib/supporters/refusal';
 import { exerciseCampaignParticipants } from './lib/campaigns/participants';
 import { exerciseCampaignResult } from './lib/campaigns/result';
 import { exerciseInvitation } from './lib/team/invitation';
@@ -1997,6 +1998,7 @@ test.describe('supporters', () => {
       }
       broerId = (await invoker.run(useCases.getSupporter, principal, { email: fixtures[2][0] })).id;
       gunstId = (await invoker.run(useCases.getSupporter, principal, { email: fixtures[5][0] })).id;
+      await recordBounce(uow, principal, broerId, fixtures[2][0]);
     });
   });
 
@@ -2054,6 +2056,7 @@ test.describe('supporters', () => {
       {
         pending: 'Awaiting confirmation',
         timeline: [
+          'Mail bounced for good',
           'Unsubscribed from gate-other',
           'Signed up for gate-extra, not yet confirmed',
           'Signed up for gate-other',
@@ -2065,6 +2068,7 @@ test.describe('supporters', () => {
       {
         pending: 'Wacht op bevestiging',
         timeline: [
+          'Mail kwam definitief terug',
           'Meldde zich af voor gate-other',
           'Schreef zich in voor gate-extra, nog niet bevestigd',
           'Schreef zich in voor gate-other',
@@ -2087,6 +2091,7 @@ test.describe('supporters', () => {
         await expect(page.locator('#supporter-timeline-table tbody td:first-child')).toHaveText(
           words.timeline
         );
+        await expect(page.locator('#supporter-lists .ui-notice')).toBeVisible();
         const lists = page.locator('#supporter-lists-table tbody tr');
         await expect(lists).toHaveCount(1);
         await expect(lists).toContainText('gate-extra');
@@ -2105,10 +2110,7 @@ test.describe('supporters', () => {
           });
           await setTextSize(page, '100%');
         }
-        // An id that is no supporter of this site is not found.
-        const unknown = '01930000-0000-7000-8000-0000000000ff';
-        expect((await page.goto(`/admin/probe/supporters/${unknown}`))?.status()).toBe(404);
-        expect((await page.goto('/admin/probe/supporters/broer'))?.status()).toBe(404);
+        await expectNoSuchSupporter(page);
       });
     });
 

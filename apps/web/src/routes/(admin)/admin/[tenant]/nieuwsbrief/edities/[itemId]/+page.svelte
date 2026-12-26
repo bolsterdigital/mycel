@@ -203,6 +203,9 @@
       ><p>
         {plural(t, 'admin.newsletter.overview.sentSummary', data.last.recipients)}
       </p>
+      {#if data.last.skipped}<p>
+          {plural(t, 'admin.email.skipped.sent', data.last.skipped)}
+        </p>{/if}
       <p>{t('admin.email.edition.hint')}</p></Notice
     >{/if}
   {#if data.schedule?.failure}
@@ -275,6 +278,9 @@
         {:else}<p>{data.label || t('admin.newsletter.overview.chooseList')}</p>{/if}
         {#if data.recipients !== null}<p>
             {plural(t, 'admin.newsletter.overview.count', data.recipients)}
+          </p>{/if}
+        {#if data.skipped && !data.last}<p>
+            {plural(t, 'admin.email.skipped', data.skipped)}
           </p>{/if}
       </section>
       <section id="subject" aria-labelledby="subject-heading">

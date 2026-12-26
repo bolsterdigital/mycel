@@ -15,6 +15,7 @@ import {
   Invoker,
   buildRegistry,
   deliverEdition,
+  readMailOutcomes,
   runScheduledEdition,
   type Principal,
   recipientIntentKey,
@@ -27,6 +28,7 @@ import {
   FakeDns,
   FakeInputHasher,
   FakeSigner,
+  MemoryMailer,
   adminOf,
   memoryPlatform,
   pageDocument,
@@ -113,6 +115,7 @@ describe.skipIf(skip)('mail editions over Postgres', () => {
         pendingLists,
         grants: [],
         lastSeenAt: null,
+        mailBlock: null,
         firstSeen: at,
         lastActivity: at,
         appliedThrough: { at, id: 'fixture' },
@@ -181,7 +184,15 @@ describe.skipIf(skip)('mail editions over Postgres', () => {
     expect(recipients).toBe(2);
     const attempt = (statement: ReturnType<typeof sql>) =>
       withTenant(appDb, adminOf(tenantId), (trx) => statement.execute(trx));
-    for (const column of ['html', 'text', 'subject', 'revision_id', 'list', 'recipients'])
+    for (const column of [
+      'html',
+      'text',
+      'subject',
+      'revision_id',
+      'list',
+      'recipients',
+      'skipped',
+    ])
       await expect(
         attempt(sql`update mail_editions set ${sql.ref(column)} = ${sql.ref(column)}
                     where id = ${editionId}`)
@@ -201,6 +212,7 @@ describe.skipIf(skip)('mail editions over Postgres', () => {
       itemId,
       list: LIST,
       recipients: 2,
+      skipped: 0,
       sentAt: expect.any(Date),
       completedAt: null,
       locales: [{ locale: 'nl', subject: 'Het nieuws' }],
@@ -235,6 +247,52 @@ describe.skipIf(skip)('mail editions over Postgres', () => {
     expect(await previous('en')).toBeNull();
     expect(await previous('nl', 'different')).toBeNull();
     expect(await previous('nl', LIST, made.item.id)).toBeNull();
+  });
+
+  it('stops the newsletter for whoever bounced, at this site alone, until a new address', async () => {
+    const admin = adminOf(tenantId);
+    const reader = await supporter('dead', ['bounces']);
+    await supporter('fine', ['bounces']);
+    const other = (await testTenant(operatorDb, `outcomes-${run}`)).id;
+    const at = new Date();
+    const providerId = `bounced-${run}`;
+    const key = recipientIntentKey(EDITION_SUBSCRIBER, reader.id, uuidv7());
+    await uow.run(admin, async (ctx) => {
+      await ctx.mailSends.claim(
+        { key, subscriber: EDITION_SUBSCRIBER, eventId: uuidv7(), correlation: 'c'.repeat(64) },
+        { at, until: at, expected: null }
+      );
+      await ctx.mailSends.sent(key, at, providerId);
+    });
+    const feedback = new MemoryMailer();
+    feedback.reported.push(
+      { providerId, kind: 'bounced', recipient: reader.email, at },
+      { providerId: 'not-ours', kind: 'complained', recipient: `fine-${run}@example.org`, at }
+    );
+    const read = (tenants: string[]) =>
+      readMailOutcomes({ feedback, uow, clock, tenantIds: async () => tenants });
+    const audience = () => uow.run(admin, (ctx) => ctx.supporters.audience('bounces'));
+    // Another site cannot recognise the send, so it changes nothing there or here.
+    expect(await read([other])).toBe(0);
+    expect(await audience()).toEqual({ recipients: 2, skipped: 0 });
+    // Two workers on one reading record it once.
+    const both = await Promise.all([read([other, tenantId]), read([tenantId])]);
+    expect(both.sort()).toEqual([0, 1]);
+    expect(await read([tenantId])).toBe(0);
+    expect(await audience()).toEqual({ recipients: 1, skipped: 1 });
+    const page = await uow.run(admin, (ctx) =>
+      ctx.supporters.members('bounces', { after: null, limit: 10 })
+    );
+    expect(page.map((p) => p.email)).toEqual([`fine-${run}@example.org`]);
+    const stored = () =>
+      uow.run(admin, async (ctx) => ({
+        send: (await ctx.mailSends.get(key))!.outcome,
+        block: (await ctx.supporters.getProjectionById(reader.id))!.mailBlock,
+        lists: (await ctx.supporters.getProjectionById(reader.id))!.lists,
+      }));
+    expect((await stored()).send).toBe('bounced');
+    expect((await stored()).block).toEqual({ reason: 'bounced', since: at.toISOString() });
+    await closeTenantWork(operatorDb, [other]);
   });
 
   it('serialises two workers on the same scheduled edition and reads the current key', async () => {

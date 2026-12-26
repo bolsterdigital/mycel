@@ -31,6 +31,17 @@ export const AccessGrant = z.object({
 });
 export type AccessGrant = z.infer<typeof AccessGrant>;
 
+/**
+ * Why no newsletter goes to this address (ADR 010 rule 8): the last mail bounced for good, or its
+ * reader reported one. Consent is untouched. A fresh confirmation ends it, and a new address ends
+ * a bounce, which is about the address, but not a complaint, which is about the mail.
+ */
+export const MailBlock = z.object({
+  reason: z.enum(['bounced', 'complained']),
+  since: z.string().datetime({ offset: true }),
+});
+export type MailBlock = z.infer<typeof MailBlock>;
+
 export const SupporterProjection = z.object({
   id: z.string().guid(),
   email: z.string().email(),
@@ -47,6 +58,8 @@ export const SupporterProjection = z.object({
    * retention has removed the sign-in events themselves. Null for a supporter who never signed in.
    */
   lastSeenAt: z.string().datetime({ offset: true }).nullable().default(null),
+  /** Set while bulk mail to the address is stopped. */
+  mailBlock: MailBlock.nullable().default(null),
   /** Position of the last folded event in fold order. */
   appliedThrough: z.object({ at: z.string().datetime({ offset: true }), id: z.string() }),
 });
@@ -135,6 +148,36 @@ function applyGrants(grants: Map<string, AccessGrant>, event: SupporterEvent, at
   });
 }
 
+/**
+ * The block after `event`. A complaint outlasts a later bounce: it is the reader's own word.
+ * `consent.given` is the click on the link in a confirmation mail, so the address works and its
+ * reader wants the mail. An event without a subscriber (an erased supporter's events have empty
+ * props) changes nothing, as for a grant.
+ */
+function nextMailBlock(
+  current: MailBlock | null,
+  event: SupporterEvent,
+  at: string
+): MailBlock | null {
+  switch (event.type) {
+    case 'consent.given':
+      return null;
+    case 'supporter.email_changed':
+      return current?.reason === 'complained' ? current : null;
+    case 'email.bounced':
+    case 'email.complained':
+      if (typeof event.props['subscriber'] !== 'string' || current?.reason === 'complained')
+        return current;
+      return { reason: event.type === 'email.bounced' ? 'bounced' : 'complained', since: at };
+    default:
+      return current;
+  }
+}
+
+/** The provider's word about an address, not something its holder did. */
+const isMailOutcome = (event: SupporterEvent): boolean =>
+  event.type === 'email.bounced' || event.type === 'email.complained';
+
 /** Fold the next event in fold order into `current`. The event must carry its `supporter_id`. */
 export function applyEvent(
   current: SupporterProjection | null,
@@ -153,6 +196,7 @@ export function applyEvent(
     pendingLists: [],
     grants: [],
     lastSeenAt: null,
+    mailBlock: null,
     appliedThrough: position,
   };
   const lists = new Set(base.lists);
@@ -168,7 +212,7 @@ export function applyEvent(
         ? newEmail
         : base.email,
     firstSeen: at < base.firstSeen ? at : base.firstSeen,
-    lastActivity: at > base.lastActivity ? at : base.lastActivity,
+    lastActivity: at > base.lastActivity && !isMailOutcome(event) ? at : base.lastActivity,
     lists: [...lists].sort(),
     pendingLists: [...pending].sort(),
     grants: [...grants.values()].sort((a, b) => (a.tierId < b.tierId ? -1 : 1)),
@@ -176,6 +220,7 @@ export function applyEvent(
       event.type === 'reader.signed_in'
         ? latest(base.lastSeenAt ?? null, at)
         : (base.lastSeenAt ?? null),
+    mailBlock: nextMailBlock(base.mailBlock ?? null, event, at),
     appliedThrough: position,
   };
 }

@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { renderConfirmationMail } from '@mycel/core';
-import { ConsoleMailer, TemMailer } from './index.js';
+import { ConsoleMailer, TemMailer, outcomeOf } from './index.js';
 
 const fixture = (name: string) =>
   readFileSync(new URL(`../fixtures/${name}.json`, import.meta.url), 'utf8');
@@ -105,6 +105,84 @@ describe('TemMailer', () => {
     expect(await mailer.lookup(message, window)).toBeNull();
   });
 
+  it('takes a bounce for the address only when the reply is about the address', () => {
+    const mail = (flags: string[], message = '5.1.1 mailbox unavailable', status = 'failed') =>
+      outcomeOf({ id: 'x', mail_rcpt: 'a@x.test', status, flags, last_tries: [{ message }] });
+    expect(mail(['hard_bounce'])).toBe('bounced');
+    expect(mail(['mailbox_not_found', 'hard_bounce'])).toBe('bounced');
+    expect(mail(['mailbox_not_found'], '5.7.1 rejected')).toBe('bounced');
+    // About the sender, the mail or the moment: a blocklisted sender would lose the whole list.
+    expect(mail(['hard_bounce'], '550 5.7.1 blocked using a blocklist')).toBeNull();
+    expect(mail(['hard_bounce'], '550 5.7.26 DMARC')).toBeNull();
+    expect(mail(['hard_bounce', 'mailbox_full'])).toBeNull();
+    expect(mail(['hard_bounce', 'blocklisted'])).toBeNull();
+    expect(mail(['hard_bounce', 'spam'])).toBeNull();
+    expect(mail(['soft_bounce'])).toBeNull();
+    // Only a delivered mail can be reported by its reader.
+    expect(mail(['spam'], '2.0.0 Ok', 'sent')).toBe('complained');
+    expect(mail(['spam'])).toBeNull();
+  });
+
+  it('asks for the outcomes one flag at a time, follows the pages and says null on doubt', async () => {
+    const [sent, failed] = list.emails;
+    const reported = { ...sent, flags: ['spam'] };
+    const urls: URL[] = [];
+    let broken: Response | null = null;
+    const mailer = new TemMailer({
+      secretKey: 's',
+      projectId: 'proj',
+      region: 'fr-par',
+      fetch: async (input) => {
+        const url = new URL(String(input));
+        urls.push(url);
+        const { flags, page } = Object.fromEntries(url.searchParams);
+        if (broken && flags === 'spam') return broken;
+        if (flags === 'spam')
+          return Response.json({ total_count: 2, emails: [page === '1' ? reported : failed] });
+        return Response.json({ total_count: 1, emails: [failed] });
+      },
+    });
+    const window = {
+      since: new Date('2026-10-14T12:00:00.000Z'),
+      until: new Date('2026-10-21T12:00:00.000Z'),
+    };
+    expect(await mailer.outcomes(window)).toEqual([
+      {
+        providerId: failed.id,
+        kind: 'bounced',
+        recipient: 'ada@example.org',
+        at: new Date(failed.updated_at),
+      },
+      {
+        providerId: sent.id,
+        kind: 'complained',
+        recipient: 'ada@example.org',
+        at: new Date(sent.updated_at),
+      },
+    ]);
+    expect(urls.map((u) => `${u.searchParams.get('flags')} ${u.searchParams.get('page')}`)).toEqual(
+      ['mailbox_not_found 1', 'hard_bounce 1', 'spam 1', 'spam 2']
+    );
+    expect(Object.fromEntries(urls[0]!.searchParams)).toEqual({
+      project_id: 'proj',
+      flags: 'mailbox_not_found',
+      since: '2026-10-14T12:00:00.000Z',
+      until: '2026-10-21T12:00:00.000Z',
+      page: '1',
+      page_size: '100',
+    });
+    // A part of the answer is no answer.
+    for (const reply of [
+      new Response('down', { status: 503 }),
+      new Response('not json'),
+      Response.json({ emails: [] }),
+      Response.json({ total_count: 1, emails: [{ id: 'x' }] }),
+    ]) {
+      broken = reply;
+      expect(await mailer.outcomes(window)).toBeNull();
+    }
+  });
+
   it('aborts a send that takes longer than the timeout', async () => {
     const mailer = new TemMailer({
       secretKey: 's',
@@ -151,5 +229,16 @@ describe('ConsoleMailer', () => {
       providerIds: [],
     });
     rmSync(dir, { recursive: true });
+  });
+
+  it('lets an address bounce or complain by its name', async () => {
+    const mailer = new ConsoleMailer(() => {});
+    const window = { since: new Date(Date.now() - 1000), until: new Date(Date.now() + 1000) };
+    for (const email of ['bounce+a@example.org', 'complaint+a@example.org', 'a@example.org'])
+      await mailer.send({ ...message, to: { email } }, email);
+    expect(await mailer.outcomes(window)).toMatchObject([
+      { kind: 'bounced', recipient: 'bounce+a@example.org' },
+      { kind: 'complained', recipient: 'complaint+a@example.org' },
+    ]);
   });
 });

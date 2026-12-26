@@ -160,6 +160,7 @@ export function mailSendsRepository(trx: Trx, tenantId: string): MailSendsReposi
     providerId: row.provider_id,
     lastError: row.last_error,
     correlation: row.correlation,
+    outcome: row.outcome,
   });
   return {
     async get(key) {
@@ -268,6 +269,26 @@ export function mailSendsRepository(trx: Trx, tenantId: string): MailSendsReposi
       `.execute(trx);
       return rows;
     },
+    async withoutOutcome(providerIds) {
+      if (!providerIds.length) return [];
+      const { rows } = await sql<{ provider_id: string }>`
+        select provider_id from mail_sends
+        where tenant_id = ${tenantId} and provider_id = any(${[...providerIds]}::text[])
+          and outcome is null`.execute(trx);
+      return rows.map((r) => r.provider_id);
+    },
+    // One conditional statement: of two readings of the same outcome, one gets the row.
+    async recordOutcome(providerId, kind, at) {
+      const row = await trx
+        .updateTable('mail_sends')
+        .set({ outcome: kind, outcome_at: at })
+        .where('tenant_id', '=', tenantId)
+        .where('provider_id', '=', providerId)
+        .where('outcome', 'is', null)
+        .returningAll()
+        .executeTakeFirst();
+      return row ? toMailSend(row) : null;
+    },
     async attemptedSince(subscriber, since) {
       const row = await trx
         .selectFrom('mail_sends')
@@ -339,6 +360,7 @@ export function mailEditionsRepository(trx: Trx, tenantId: string): MailEditions
             html: l.html,
             text: l.text,
             recipients: edition.recipients,
+            skipped: edition.skipped,
             sent_at: edition.sentAt,
           }))
         )
@@ -365,6 +387,7 @@ export function mailEditionsRepository(trx: Trx, tenantId: string): MailEditions
         itemId: first.item_id,
         list: first.list,
         recipients: first.recipients,
+        skipped: first.skipped,
         sentAt: new Date(first.sent_at),
         deliveredThrough: first.delivered_through,
         completedAt: first.completed_at ? new Date(first.completed_at) : null,
@@ -382,7 +405,16 @@ export function mailEditionsRepository(trx: Trx, tenantId: string): MailEditions
       // Index `mail_editions_item`; the mail itself stays in the table.
       const rows = await trx
         .selectFrom('mail_editions')
-        .select(['id', 'list', 'recipients', 'sent_at', 'completed_at', 'locale', 'subject'])
+        .select([
+          'id',
+          'list',
+          'recipients',
+          'skipped',
+          'sent_at',
+          'completed_at',
+          'locale',
+          'subject',
+        ])
         .where('item_id', '=', itemId)
         .orderBy('sent_at', 'desc')
         .orderBy('id', 'desc')
@@ -398,6 +430,7 @@ export function mailEditionsRepository(trx: Trx, tenantId: string): MailEditions
             itemId,
             list: r.list,
             recipients: r.recipients,
+            skipped: r.skipped,
             sentAt: new Date(r.sent_at),
             completedAt: r.completed_at ? new Date(r.completed_at) : null,
             locales: [{ locale: r.locale, subject: r.subject }],

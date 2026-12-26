@@ -89,6 +89,7 @@ async function scenario({ uow, clock, signer, provider, tenants, events, erase, 
         itemId: item.id,
         list: 'newsletter',
         recipients: 1,
+        skipped: 0,
         sentAt: clock.now(),
         locales: [
           { locale: 'nl', revisionId: revision.id, subject: 'N', html: '<p>N</p>', text: 'N' },

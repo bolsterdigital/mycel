@@ -176,6 +176,10 @@ export const audience = {
   'admin.supporter.lastSeen': 'Last signed in as a reader',
   'admin.supporter.lists': 'Lists',
   'admin.supporter.lists.none': 'Not on any list.',
+  'admin.supporter.mailBlock.bounced':
+    'Has received no newsletters since {date}, because mail to this address bounces for good. A new address or a newly confirmed signup starts them again.',
+  'admin.supporter.mailBlock.complained':
+    'Has received no newsletters since {date}, after reporting a mail as unwanted. A newly confirmed signup starts them again.',
   'admin.supporter.list.confirmed': 'Confirmed',
   'admin.supporter.campaigns': 'Campaigns',
   'admin.supporter.campaigns.none': 'Took part in no campaign.',
@@ -244,6 +248,8 @@ export const audience = {
   'admin.supporter.event.access.granted': 'Was given access to {what}',
   'admin.supporter.event.access.revoked': 'Access to {what} withdrawn',
   'admin.supporter.event.reader.signed_in': 'Signed in as a reader',
+  'admin.supporter.event.email.bounced': 'Mail bounced for good',
+  'admin.supporter.event.email.complained': 'Reported a mail as unwanted',
   'admin.email.send.recipientsLink': 'View the subscribers',
   'admin.people.save': 'Save',
   'admin.people.cancel': 'Back to the list',
@@ -313,6 +319,14 @@ export const audience = {
   'admin.email.test': 'Send test to me',
   'admin.email.send.one': 'Send to {n} subscriber',
   'admin.email.send.other': 'Send to {n} subscribers',
+  'admin.email.skipped.one':
+    '{n} confirmed subscriber gets nothing, because mail bounced or was reported as unwanted.',
+  'admin.email.skipped.other':
+    '{n} confirmed subscribers get nothing, because mail bounced or was reported as unwanted.',
+  'admin.email.skipped.sent.one':
+    '{n} confirmed subscriber got nothing, because mail had bounced or been reported as unwanted.',
+  'admin.email.skipped.sent.other':
+    '{n} confirmed subscribers got nothing, because mail had bounced or been reported as unwanted.',
   'admin.email.sent.one': 'Sent on {at} to {n} subscriber.',
   'admin.email.sent.other': 'Sent on {at} to {n} subscribers.',
   'admin.email.sent.delivering': 'Still being delivered.',

@@ -218,6 +218,7 @@ async function engine() {
       pendingLists: [],
       grants: [],
       lastSeenAt: null,
+      mailBlock: null,
       firstSeen: clock.now().toISOString(),
       lastActivity: clock.now().toISOString(),
       appliedThrough: { at: clock.now().toISOString(), id: 'fixture' },
