@@ -12,6 +12,7 @@ import { sql, type Kysely, type RawBuilder } from 'kysely';
 import { EDITION_SUBSCRIBER, erasedAddressMatcher, type SupporterRecordReader } from '@mycel/core';
 import { connectionIntentsRepository } from '../connections/connection-intents.js';
 import { mailchimpReceipts } from '../connections/mailchimp-receipts.js';
+import { UPPER } from '../erasures.js';
 import { submissionRepository } from '../forms.js';
 import type { Database } from '../infra/schema.js';
 import { toIso } from '../infra/dates.js';
@@ -38,10 +39,9 @@ export function supporterRecordReader(trx: Trx, tenantId: string): SupporterReco
   /** Submissions whose values hold an address. SQL narrows; core's matcher decides. */
   async function naming(addresses: readonly string[]): Promise<string[]> {
     const carries = erasedAddressMatcher(new Set(addresses));
-    // Text of ASCII characters alone is lower-cased by Postgres as by JavaScript, and an address
-    // without a quote or backslash stands in the JSON as it is. Any other row or address is read.
+    // `translate`, as in erasures.ts: `lower` follows the database's collation. An address without a quote or backslash stands in the JSON as it is. Any other row or address is read.
     const plain = addresses.filter((a) => /^[\x20-\x7e]+$/.test(a) && !/["\\]/.test(a));
-    const text = sql`lower(values::text)`;
+    const text = sql`translate(values::text, ${UPPER}, ${UPPER.toLowerCase()})`;
     const { rows } = await sql<{ id: string; values: unknown }>`
       select id, values from form_submissions
       where strpos(values::text, '@') > 0

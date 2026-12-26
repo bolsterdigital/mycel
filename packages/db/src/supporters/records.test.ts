@@ -390,8 +390,24 @@ async function scenario(setup: Setup) {
     values: { email: 'cas@example.org', message: `greetings to ${noor.email}.` },
   });
   const lookalike = bram.submission({ values: { email: `x${noor.email}`, message: 'other' } });
+  // Her address in the form's own field, but Bram's record refers to it: it is his.
+  const theirs = bram.submission({ values: { email: noor.email, message: 'sent by bram' } });
   await uow.run(admin, async (ctx) => {
-    for (const s of [mention, stranger, lookalike]) await ctx.submissions.insert(s);
+    for (const s of [mention, stranger, lookalike, theirs]) await ctx.submissions.insert(s);
+    await ingest(
+      ctx,
+      SupporterEvent.parse({
+        schema: 'wings.supporter-event.v1',
+        id: 'event-bram-imported',
+        type: 'form.submitted',
+        email: bram.email,
+        occurred_at: clock.now().toISOString(),
+        source: 'backfill',
+        source_site: 'https://example.org',
+        source_ref: `submission:${theirs.id}`,
+        props: {},
+      })
+    );
   });
   clock.advance(60_000);
   await invoker.run(useCases.changeSupporterEmail, admin, {
@@ -423,7 +439,7 @@ async function scenario(setup: Setup) {
     value: noor.email,
   });
   expect(record.mentions.map((m) => m.submissionId).sort()).toEqual(
-    [mention.id, stranger.id].sort()
+    [mention.id, stranger.id, theirs.id].sort()
   );
   expect(record.payments.map((p) => p.id).sort()).toEqual([noor.payment, noor.open].sort());
   expect(record.payments.find((p) => p.id === noor.payment)?.steps).toHaveLength(1);
@@ -441,6 +457,7 @@ async function scenario(setup: Setup) {
   const bramFile = await get(bram.id);
   expect(JSON.stringify(bramFile.payments)).not.toContain('noor');
   expect(bramFile.submissions.map((s) => s.id)).not.toContain(noor.signed.id);
+  expect(bramFile.submissions.map((s) => s.id)).toContain(theirs.id);
 
   // Another tenant asks for an id that is not its own.
   expect(await outcome(noor.id, other)).toBe('not_found');
@@ -456,7 +473,10 @@ async function scenario(setup: Setup) {
     values: { email: 'noor@example.net', message: 'back again' },
     createdAt: clock.now(),
   });
+  // Left from before the erasure, without a lifecycle: not the new supporter's words.
+  const stale = noor.submission({ values: { email: 'noor@example.net', message: 'before' } });
   await uow.run(admin, async (ctx) => {
+    await ctx.submissions.insert(stale);
     const lifecycle = await ctx.erasures.admit('noor@example.net', again.id, clock.now());
     await ctx.submissions.insert({
       ...again,
@@ -484,12 +504,8 @@ async function scenario(setup: Setup) {
   expect(second.supporter.readmittedAt).not.toBeNull();
   expect(second.events).toHaveLength(1);
   expect(second.submissions.map((s) => s.id)).toEqual([again.id]);
-  expect([second.payments, second.subscriptions, second.signins, second.mentions]).toEqual([
-    [],
-    [],
-    [],
-    [],
-  ]);
+  expect(second.mentions.map((m) => m.submissionId)).toEqual([stale.id]);
+  expect([second.payments, second.subscriptions, second.signins]).toEqual([[], [], []]);
   return shape(record);
 }
 

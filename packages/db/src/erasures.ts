@@ -72,7 +72,7 @@ import { applyPersonErasures } from './people/erasures.js';
 type Trx = Kysely<Database>;
 
 const TOMB = sql.raw(`'@${ERASED_DOMAIN}'`);
-const UPPER = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+export const UPPER = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
 export function erasureRepository(
   trx: Trx,
