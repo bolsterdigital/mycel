@@ -10,7 +10,10 @@
 import { bulkSender, useCases, type Principal } from '@mycel/core';
 import { runtime } from '../runtime.js';
 
-/** A site's sending domain as `mailing.domain.get` reads it, with the sender it gives. */
+/**
+ * A site's sending domain as `mailing.domain.get` reads it, with the sender it gives and, while
+ * the site's own domain is new, the most newsletters it starts per 24 hours (`dailyMax`).
+ */
 export async function sendingDomainOf(principal: Principal) {
   const rt = runtime();
   const state = await rt.invoker.run(useCases.getSendingDomain, principal, {});
@@ -22,5 +25,6 @@ export async function sendingDomainOf(principal: Principal) {
       verifiedAt: state.domain.verifiedAt ? new Date(state.domain.verifiedAt) : null,
     }
   );
-  return { ...state, sender };
+  const dailyMax = state.route === 'own' ? (state.domain?.warmUp?.dailyMax ?? null) : null;
+  return { ...state, sender, dailyMax };
 }

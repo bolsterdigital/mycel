@@ -323,6 +323,8 @@ export const audience = {
     '{n} confirmed subscriber gets nothing, because mail bounced or was reported as unwanted.',
   'admin.email.skipped.other':
     '{n} confirmed subscribers get nothing, because mail bounced or was reported as unwanted.',
+  'admin.email.spread':
+    'This site’s sending domain is new. At most {n} newsletters go out per 24 hours, doubling every day, so this send arrives over several days.',
   'admin.email.skipped.sent.one':
     '{n} confirmed subscriber got nothing, because mail had bounced or been reported as unwanted.',
   'admin.email.skipped.sent.other':
@@ -531,6 +533,10 @@ export const audience = {
   'admin.newsletter.overview.sender': 'Sender',
   'admin.newsletter.overview.senderHint': 'The installation’s current sending address.',
   'admin.newsletter.overview.senderOwn': 'This site’s sending domain.',
+  'admin.newsletter.overview.skipped.one':
+    '{n} confirmed subscriber gets nothing, because mail bounced or was reported as unwanted.',
+  'admin.newsletter.overview.skipped.other':
+    '{n} confirmed subscribers get nothing, because mail bounced or was reported as unwanted.',
   'admin.newsletter.overview.senderMissing':
     'This site has no verified sending domain yet, so no newsletter can go out.',
   'admin.newsletter.overview.senderSetUp': 'Set up a sending domain under Domains',

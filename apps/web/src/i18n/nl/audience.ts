@@ -331,6 +331,8 @@ export const audience: Partial<Record<UiKey, string>> = {
     '{n} bevestigde inschrijver krijgt niets, omdat mail terugkwam of als ongewenst is gemeld.',
   'admin.email.skipped.other':
     '{n} bevestigde inschrijvers krijgen niets, omdat mail terugkwam of als ongewenst is gemeld.',
+  'admin.email.spread':
+    'Het verzenddomein van deze site is nieuw. Er gaan hooguit {n} nieuwsbrieven per 24 uur uit en elke dag het dubbele, dus deze verzending komt over meerdere dagen aan.',
   'admin.email.skipped.sent.one':
     '{n} bevestigde abonnee kreeg niets, omdat mail terugkwam of als ongewenst was gemeld.',
   'admin.email.skipped.sent.other':
@@ -544,6 +546,10 @@ export const audience: Partial<Record<UiKey, string>> = {
   'admin.newsletter.overview.sender': 'Afzender',
   'admin.newsletter.overview.senderHint': 'De huidige verzendafzender van de installatie.',
   'admin.newsletter.overview.senderOwn': 'Het verzenddomein van deze site.',
+  'admin.newsletter.overview.skipped.one':
+    '{n} bevestigde abonnee krijgt niets, omdat mail terugkwam of als ongewenst is gemeld.',
+  'admin.newsletter.overview.skipped.other':
+    '{n} bevestigde abonnees krijgen niets, omdat mail terugkwam of als ongewenst is gemeld.',
   'admin.newsletter.overview.senderMissing':
     'Deze site heeft nog geen geverifieerd verzenddomein, dus er kan geen nieuwsbrief uit.',
   'admin.newsletter.overview.senderSetUp': 'Verzenddomein instellen bij Domeinen',

@@ -203,6 +203,12 @@
       ><p>
         {plural(t, 'admin.newsletter.overview.sentSummary', data.last.recipients)}
       </p>
+      {#if !data.last.completedAt}<p>
+          {t('admin.email.sent.delivering')}
+          {#if data.dailyMax && data.last.recipients > data.dailyMax}
+            {fill(t('admin.email.spread'), { n: data.dailyMax.toLocaleString(data.locale) })}
+          {/if}
+        </p>{/if}
       {#if data.last.skipped}<p>
           {plural(t, 'admin.email.skipped.sent', data.last.skipped)}
         </p>{/if}
@@ -280,7 +286,7 @@
             {plural(t, 'admin.newsletter.overview.count', data.recipients)}
           </p>{/if}
         {#if data.skipped && !data.last}<p>
-            {plural(t, 'admin.email.skipped', data.skipped)}
+            {plural(t, 'admin.newsletter.overview.skipped', data.skipped)}
           </p>{/if}
       </section>
       <section id="subject" aria-labelledby="subject-heading">

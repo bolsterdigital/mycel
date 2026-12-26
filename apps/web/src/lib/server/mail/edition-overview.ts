@@ -104,6 +104,7 @@ export async function overviewOf(
     ready: !!selected && !issues.length && !refusal && recipients !== null && recipients > 0,
     sender: sending.sender,
     ownSender: sending.route === 'own',
+    dailyMax: sending.dailyMax,
   };
 }
 
