@@ -45,11 +45,13 @@ interface Setup {
   /** The tenant's events since the last call, as the worker would deliver them. */
   events: (tenantId: string) => Promise<DomainEvent[]>;
   erase: (tenantId: string) => Promise<unknown>;
+  /** The submission past its term: its payment stays, without it. */
+  expire: (tenantId: string, submissionId: string) => Promise<unknown>;
 }
 
 const RETURN = 'http://localhost:5173/probe/donation/{token}';
 
-async function scenario({ uow, clock, signer, provider, tenants, events, erase }: Setup) {
+async function scenario({ uow, clock, signer, provider, tenants, events, erase, expire }: Setup) {
   const invoker = new Invoker(buildRegistry(), uow);
   const [tenant, elsewhere] = tenants;
   const admin = adminOf(tenant);
@@ -313,6 +315,10 @@ async function scenario({ uow, clock, signer, provider, tenants, events, erase }
   const paid = await give('zoek-0', { class: 'social' }, { 'amount-interval': 'month' });
   await settle(paid);
   const unpaid = await give('zoek-0', { class: 'website' }, { 'amount-interval': 'month' });
+  const old = await give('zoek-0', { class: 'tagged' });
+  await settle(old);
+  await expire(tenant, old.submissionId!);
+  expect(await kept('payment', old.id)).toEqual({ class: 'tagged' });
   const { subscriptions } = await invoker.run(useCases.listSubscriptions, system, {});
   expect(subscriptions).toHaveLength(2);
   const stored = async () => ({
@@ -334,6 +340,7 @@ async function scenario({ uow, clock, signer, provider, tenants, events, erase }
     payments: [null, null],
     subscriptions: [undefined, undefined],
   });
+  expect(await kept('payment', old.id)).toBeNull();
   expect(await counted(petition.campaignId)).toEqual({
     ...before,
     search: 5,
@@ -341,14 +348,15 @@ async function scenario({ uow, clock, signer, provider, tenants, events, erase }
   });
   expect(await counted(fundraiser.campaignId)).toEqual({
     status: 'shown',
-    participants: 12,
+    participants: 13,
     tagged: 4,
     direct: 7,
-    unknown: 1,
+    unknown: 2,
   });
 }
 
-const START = new Date('2026-12-20T09:00:00.000Z');
+// Long enough ago for the retention policy to let a submission go (28 days, 0048).
+const START = new Date('2026-11-18T09:00:00.000Z');
 
 describe('how a visitor arrived, memory', () => {
   it('is kept, counted, shown to its person and erased', async () => {
@@ -367,6 +375,7 @@ describe('how a visitor arrived, memory', () => {
         return own;
       },
       erase: (t) => uow.run(systemPrincipal(t, 'erasures'), (ctx) => ctx.erasures.apply()),
+      expire: async (t, id) => uow.store.for(t).submissions.delete(id),
     });
   });
 });
@@ -422,6 +431,16 @@ describe.skipIf(skip)('how a visitor arrived, postgres', () => {
         return found;
       },
       erase: (t) => applyErasures(operatorDb, t),
+      expire: (t, id) =>
+        asRole(operatorDb, 'mycel_retention', async (trx) => {
+          await sql`select set_config('app.tenant_id', ${t}, true)`.execute(trx);
+          const gone = await trx
+            .deleteFrom('form_submissions')
+            .where('id', '=', id)
+            .returning('id')
+            .execute();
+          expect(gone).toEqual([{ id }]); // The policy may keep a row without a word.
+        }),
     });
   });
 
