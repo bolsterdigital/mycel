@@ -483,6 +483,7 @@ export const admin = {
   'admin.audit.op.supporter.access_grant.create': 'Access granted to supporter',
   'admin.audit.op.supporter.access_grant.revoke': 'Access of supporter revoked',
   'admin.audit.op.supporter.export': 'Supporters exported',
+  'admin.audit.op.supporter.record.export': 'Everything about a supporter exported',
   'admin.audit.op.supporter.email.update': 'Supporter e-mail address changed',
   'admin.audit.op.content.person.erase': 'Person erasure requested',
   'admin.audit.op.supporter.erase': 'Supporter erasure requested',

@@ -12,7 +12,7 @@
 // campaign titles from the participations (only for a principal who reads content), tier names
 // from the standing grants. Rejected: a read per event for its name (a timeline of a hundred
 // rows would ask a hundred times for a handful of names).
-import { can, isUuid, pickAny, useCases, UseCaseError } from '@mycel/core';
+import { can, isUuid, pickAny, useCases, UseCaseError, type UseCase } from '@mycel/core';
 import { act, loaded, text } from '#lib/server/admin/admin-actions.js';
 import { adminTimeZone } from '#lib/server/admin/admin.js';
 import { fromLocalInput } from '#lib/server/content/content-admin-publication.js';
@@ -88,6 +88,11 @@ export const load: PageServerLoad = async ({ parent, locals, params }) => {
         }))
     : [];
   return {
+    // The use case refuses a part-reader rather than leave a part out, so the page asks it whole.
+    canExportRecord: runtime().invoker.registry.authorize(
+      useCases.exportSupporterRecord as unknown as UseCase,
+      principal
+    ),
     canGrant,
     tiers,
     giving,

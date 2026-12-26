@@ -227,6 +227,10 @@ export const audience: Partial<Record<UiKey, string>> = {
   'admin.supporter.timeline.more.other': '{n} oudere gebeurtenissen staan er niet bij.',
   'admin.supporter.timeline.what': 'Wat er gebeurde',
   'admin.supporter.timeline.when': 'Wanneer',
+  'admin.supporter.record': 'Alles over deze persoon',
+  'admin.supporter.record.intro':
+    'Voor een inzageverzoek: één bestand met alle gegevens die deze site over deze persoon bewaart. Het bestand noemt ook wat ergens anders staat.',
+  'admin.supporter.record.download': 'Alle gegevens downloaden',
   'admin.supporter.some.list': 'een lijst',
   'admin.supporter.some.campaign': 'een campagne',
   'admin.supporter.some.tier': 'een toegangsniveau',

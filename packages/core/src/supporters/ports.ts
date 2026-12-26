@@ -2,6 +2,7 @@ import type { ListChange } from './activity.js';
 import type { SupporterEvent } from './events.js';
 import type { SupporterFilter, SupporterPage, SupporterPosition } from './listing.js';
 import type { SupporterProjection } from './model.js';
+import type { SupporterRecordReader } from './record/ports.js';
 
 export interface SupporterRepository {
   /**
@@ -77,5 +78,7 @@ declare module '../ports.js' {
   interface TransactionContext {
     supporters: SupporterRepository;
     admissions: SupporterAdmissions;
+    /** What the per-person export reads (`record/export.ts`). */
+    supporterRecords: SupporterRecordReader;
   }
 }

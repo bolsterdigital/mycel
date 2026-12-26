@@ -4,7 +4,8 @@
      access to a tier (ADR 016), each in a native dialog with a plain form post, so the page works
      without JavaScript; everyone else reads. The two triggers are one action group that stacks
      when narrow (skill ui-action-layout). Sections of the overview pattern with stacked tables,
-     so nothing scrolls sideways at 320 CSS px; a state (awaiting confirmation, withdrawn,
+     so nothing scrolls sideways at 320 CSS px. Last, for who may, everything the site keeps about
+     them as one download: a single button, so no action group. A state (awaiting confirmation, withdrawn,
      expired) is said in words, not by colour alone. -->
 <script lang="ts">
   import {
@@ -347,6 +348,19 @@
         {plural(t, 'admin.supporter.timeline.more', older)}
       </p>{/if}
   </Section>
+
+  {#if data.canExportRecord}
+    <Section
+      id="supporter-record"
+      title={t('admin.supporter.record')}
+      intro={t('admin.supporter.record.intro')}
+      locale={data.locale}
+    >
+      <form method="post" action="{base}/supporters/{s.id}/record">
+        <Button variant="secondary">{t('admin.supporter.record.download')}</Button>
+      </form>
+    </Section>
+  {/if}
 </main>
 
 <style>

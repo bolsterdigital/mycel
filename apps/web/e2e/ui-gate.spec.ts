@@ -24,6 +24,8 @@ import { forwarded, login } from './lib/login';
 import { exerciseAdminIcons } from './lib/navigation/admin-icons';
 import { exerciseSupporterGrants } from './lib/access/grants';
 import { exerciseSupporterExport } from './lib/supporters/export';
+import { exerciseSupporterRecord } from './lib/supporters/record';
+import { exerciseSupporterRefusal } from './lib/supporters/refusal';
 import { exerciseCampaignParticipants } from './lib/campaigns/participants';
 import { exerciseCampaignResult } from './lib/campaigns/result';
 import { exerciseInvitation } from './lib/team/invitation';
@@ -2113,8 +2115,18 @@ test.describe('supporters', () => {
   test('an administrator gives access to a tier and takes it back', ({ page }) =>
     exerciseSupporterGrants(page, gunstId, fixtures[5][0]));
 
-  test('an administrator downloads the list in view as CSV, an editor cannot', ({ page }) =>
-    exerciseSupporterExport(page, 'gate-list', [fixtures[1][0], fixtures[0][0]], editor('en')));
+  test('an administrator downloads the list as CSV and one person whole, an editor cannot', async ({
+    page,
+  }) => {
+    await exerciseSupporterExport(
+      page,
+      'gate-list',
+      [fixtures[1][0], fixtures[0][0]],
+      editor('en')
+    );
+    await page.context().clearCookies();
+    await exerciseSupporterRecord(page, broerId, fixtures[2][0], editor('en'));
+  });
 
   test('a campaign lists who took part and an administrator exports them', ({ page }) =>
     exerciseCampaignParticipants(page, editor('en'), author));
@@ -2122,15 +2134,8 @@ test.describe('supporters', () => {
   test('a campaign shows its result against the goal and over a period', ({ page }) =>
     exerciseCampaignResult(page, editor('nl'), author));
 
-  test('an author has no Supporters entry and the list refuses them', async ({ page }) => {
-    await login(page, '/admin/probe/beheer', author);
-    await expect(page.getByRole('link', { name: 'Supporters', exact: true })).toHaveCount(0);
-    expect((await page.goto('/admin/probe/supporters'))?.status()).toBe(403);
-    expect((await page.goto('/admin/probe/welcome-mails'))?.status()).toBe(403);
-    await expect(page.getByText('lijst.example')).toHaveCount(0);
-    expect((await page.goto(`/admin/probe/supporters/${broerId}`))?.status()).toBe(403);
-    await expect(page.getByText('elders.example')).toHaveCount(0);
-  });
+  test('an author has no Supporters entry and the list refuses them', ({ page }) =>
+    exerciseSupporterRefusal(page, author, broerId));
 });
 
 test('failure evidence interrupts a spinning renderer and records only locations', async ({

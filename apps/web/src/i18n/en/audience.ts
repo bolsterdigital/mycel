@@ -222,6 +222,10 @@ export const audience = {
   'admin.supporter.timeline.more.other': '{n} older events are not shown.',
   'admin.supporter.timeline.what': 'What happened',
   'admin.supporter.timeline.when': 'When',
+  'admin.supporter.record': 'Everything about this person',
+  'admin.supporter.record.intro':
+    'For an access request: one file with all data this site keeps about them. The file also names what is kept elsewhere.',
+  'admin.supporter.record.download': 'Download all data',
   'admin.supporter.some.list': 'a list',
   'admin.supporter.some.campaign': 'a campaign',
   'admin.supporter.some.tier': 'an access tier',

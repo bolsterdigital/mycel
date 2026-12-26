@@ -90,11 +90,15 @@ describe('MCP conformance: listing', () => {
   });
 });
 
-/** Every non-empty proper subset of `all`; the empty one has its own case. */
-const properSubsets = <T>(all: readonly T[]): T[][] =>
-  Array.from({ length: 2 ** all.length - 2 }, (_, mask) =>
-    all.filter((_, i) => ((mask + 1) >> i) & 1)
-  );
+/**
+ * Each capability missing on its own, and each held on its own; the empty set has its own case. Up
+ * to three capabilities that is every proper subset. Rejected: every subset of any size, which
+ * doubles per capability (62 connections for the six of `supporter.record.export`).
+ */
+const partsOf = <T>(all: readonly T[]): T[][] => [
+  ...all.map((missing) => all.filter((c) => c !== missing)),
+  ...(all.length > 2 ? all.map((c) => [c]) : []),
+];
 
 describe.each(useCases.map((u) => [u.name, u] as const))('MCP conformance: %s', (_n, useCase) => {
   const call = async (capabilities: Capability[], args: unknown) =>
@@ -112,7 +116,7 @@ describe.each(useCases.map((u) => [u.name, u] as const))('MCP conformance: %s', 
   // A use case with `alsoRequires` needs all of them: holding some is still a refusal.
   if (requiredCapabilities(useCase).length > 1)
     it('returns forbidden for a principal with only part of the required capabilities', async () => {
-      for (const part of properSubsets(requiredCapabilities(useCase))) {
+      for (const part of partsOf(requiredCapabilities(useCase))) {
         const result = await call(part, useCase.examples[0].input);
         expect(result.isError).toBe(true);
         expect(payload(result)).toMatchObject({ code: 'forbidden' });

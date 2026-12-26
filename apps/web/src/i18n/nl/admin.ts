@@ -489,6 +489,7 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.audit.op.supporter.access_grant.create': 'Toegang aan supporter gegeven',
   'admin.audit.op.supporter.access_grant.revoke': 'Toegang van supporter ingetrokken',
   'admin.audit.op.supporter.export': 'Supporters geëxporteerd',
+  'admin.audit.op.supporter.record.export': 'Alles over een supporter geëxporteerd',
   'admin.audit.op.supporter.email.update': 'E-mailadres van supporter gewijzigd',
   'admin.audit.op.content.person.erase': 'Wissen van persoon aangevraagd',
   'admin.audit.op.supporter.erase': 'Wissen van supporter aangevraagd',

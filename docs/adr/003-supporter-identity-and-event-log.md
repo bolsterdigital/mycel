@@ -3,6 +3,7 @@
 - **Status**: accepted
 - **Date**: 2026-10-21
 - **Amended**: 2026-10-21 by ADR 019 (stable `supporter_id`, fold order, per-supporter lock, retention, erasure scope); 2026-10-21, consequence 1: `events` is range-partitioned by month only, sub-partitioning per tenant is deferred (review of PR #4, recorded in the private planning repository on 2026-10-21)
+- **Rule 5 in operation**: 2026-12-26. The access export is `supporter.record.export` ([supporters.md](../reference/supporters.md#everything-about-one-person)). It holds more than a projection of the log: also the submissions, payments, subscriptions, mail, transfers and sign-ins that other modules keep about the person, because an access request asks for those too.
 - **Inherits**: the Dreamkit supporter event contract v1 (`wings.supporter-event.v1`, `dreamkit/docs/supporter-registry/event-contract.md`) and the "no state stealing" principle from the Dreamkit supporter-CRM brief.
 
 ## Context
