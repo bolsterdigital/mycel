@@ -5,7 +5,14 @@ import { can, inboxPreview, isUuid, readinessIssues, useCases, type Principal } 
 import { loaded } from '../admin/admin-actions.js';
 import { refuse, refusalOf } from '../http/refuse.js';
 import { runtime } from '../runtime.js';
-import { emailSite, refusalOutcome, signupLists, type NewsletterTenant } from './newsletter.js';
+import {
+  emailSite,
+  refusalOutcome,
+  signupLists,
+  type NewsletterOutcome,
+  type NewsletterTenant,
+} from './newsletter.js';
+import { sendingDomainOf } from './sender.js';
 
 export async function readEdition(principal: Principal, itemId: string, revisionId?: string) {
   if (!isUuid(itemId)) refuse(404);
@@ -51,7 +58,7 @@ export async function overviewOf(
       )
     ).total;
   const canSend = can(principal, 'mailing:send') && can(principal, 'content:publish');
-  let refusal = null;
+  let refusal: NewsletterOutcome | null = null;
   if (!last && selected && !issues.length) {
     try {
       const mail = await invoker.run(useCases.getEdition, principal, {
@@ -64,6 +71,10 @@ export async function overviewOf(
       refusal = refusalOutcome(refusalOf(error));
     }
   }
+  // Core refuses the send of a site that has no address to send from; the preview needs none,
+  // so that reason is asked here.
+  const sending = await sendingDomainOf(principal);
+  if (!refusal && !last && !sending.sender) refusal = 'no-sending-domain';
   return {
     item,
     revisionId: revision.id,
@@ -91,7 +102,9 @@ export async function overviewOf(
       (!schedule || !!schedule.failure || can(principal, 'mailing:send')),
     canWithdraw: can(principal, 'mailing:send'),
     ready: !!selected && !issues.length && !refusal && recipients !== null && recipients > 0,
-    sender: runtime().config.MAIL_FROM,
+    sender: sending.sender,
+    ownSender: sending.route === 'own',
+    dailyMax: sending.dailyMax,
   };
 }
 

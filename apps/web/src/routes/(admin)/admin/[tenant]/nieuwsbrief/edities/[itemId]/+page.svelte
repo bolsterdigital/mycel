@@ -35,7 +35,7 @@
     { id: 'sender', label: 'admin.newsletter.overview.sender', done: !!data.sender },
     { id: 'send', label: 'admin.newsletter.overview.send', done: !!data.last },
   ] as const);
-  const next = $derived(panels.find((p) => !p.done && p.id !== 'intro' && p.id !== 'sender'));
+  const next = $derived(panels.find((p) => !p.done && p.id !== 'intro'));
   const scheduled = $derived(data.schedule && !data.schedule.failure);
   const scheduleTime = $derived(
     data.schedule
@@ -203,6 +203,12 @@
       ><p>
         {plural(t, 'admin.newsletter.overview.sentSummary', data.last.recipients)}
       </p>
+      {#if !data.last.completedAt}<p>
+          {t('admin.email.sent.delivering')}
+          {#if data.dailyMax && data.last.recipients > data.dailyMax}
+            {fill(t('admin.email.spread'), { n: data.dailyMax.toLocaleString(data.locale) })}
+          {/if}
+        </p>{/if}
       {#if data.last.skipped}<p>
           {plural(t, 'admin.email.skipped.sent', data.last.skipped)}
         </p>{/if}
@@ -280,7 +286,7 @@
             {plural(t, 'admin.newsletter.overview.count', data.recipients)}
           </p>{/if}
         {#if data.skipped && !data.last}<p>
-            {plural(t, 'admin.email.skipped', data.skipped)}
+            {plural(t, 'admin.newsletter.overview.skipped', data.skipped)}
           </p>{/if}
       </section>
       <section id="subject" aria-labelledby="subject-heading">
@@ -405,10 +411,25 @@
           <p>{data.item.slug}</p>{/if}
       </section>
       <section id="sender" aria-label={t('admin.newsletter.overview.sender')}>
-        <details class="ui-fold">
+        <details class="ui-fold" open={!data.sender}>
           <summary>{t('admin.newsletter.overview.sender')}</summary>
-          <p>{data.sender}</p>
-          <p class="ui-hint">{t('admin.newsletter.overview.senderHint')}</p>
+          {#if data.sender}
+            <p>{data.sender}</p>
+            <p class="ui-hint">
+              {t(
+                data.ownSender
+                  ? 'admin.newsletter.overview.senderOwn'
+                  : 'admin.newsletter.overview.senderHint'
+              )}
+            </p>
+          {:else}
+            <p>{t('admin.newsletter.overview.senderMissing')}</p>
+            <p>
+              <a href="/admin/{data.tenant.slug}/domeinen#sending-domain"
+                >{t('admin.newsletter.overview.senderSetUp')}</a
+              >
+            </p>
+          {/if}
         </details>
       </section>
       <section id="send" aria-labelledby="send-heading">

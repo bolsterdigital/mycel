@@ -15,7 +15,13 @@
      verified the choice which is the site's address; the other then redirects (the existing
      primary). A separate subdomain is one name with a CNAME and no word about www.
      Rejected: a table of hostnames (four DNS values and three actions do not fit a table row at
-     320 CSS px) and a page per domain (the records and the check belong next to each other). -->
+     320 CSS px) and a page per domain (the records and the check belong next to each other).
+     Below them the site's sending domain for newsletters (ADR 010 rule 8), where the installation
+     sets one up: the address newsletters leave from now, one card with the records the mail
+     provider asks for, each with whether it was found, the ceiling of a new domain, and the same
+     two actions as a hostname's card. The records are the provider's, so the card shows whatever
+     it names; a record's heading says what it is for, because "CNAME" tells an administrator
+     nothing about why there are three. -->
 <script lang="ts">
   import {
     Actions,
@@ -30,6 +36,7 @@
     Notice,
     PageHeader,
   } from '#lib/admin/ui/index.js';
+  import { formatWhen } from '#lib/admin/format.js';
   import { fill, ui, refusalCopy } from '../../../../../i18n/index.js';
   import type { PageProps } from './$types';
 
@@ -49,6 +56,24 @@
   const vars = (f: Record<string, unknown>) => ({
     hostname: typeof f.hostname === 'string' ? f.hostname : '',
   });
+
+  const sendingCheck = $derived(form && 'sendingCheck' in form ? form.sendingCheck : null);
+  const moment = (iso: string) =>
+    formatWhen(iso, { locale: data.locale, zone: data.timeZone, relative: false }).text;
+  const PURPOSE = {
+    dkim: 'admin.domains.sending.purpose.dkim',
+    return_path: 'admin.domains.sending.purpose.return_path',
+    spf: 'admin.domains.sending.purpose.spf',
+    dmarc: 'admin.domains.sending.purpose.dmarc',
+  } as const;
+  type SendingRecord = NonNullable<NonNullable<typeof data.sending>['domain']>['records'][number];
+  /** What a record is for; two of one kind are told apart by their place: "DKIM … (1 of 2)". */
+  function purpose(records: readonly SendingRecord[], i: number): string {
+    const record = records[i]!;
+    const name = t(PURPOSE[record.purpose]);
+    const alike = records.filter((r) => r.purpose === record.purpose);
+    return alike.length > 1 ? `${name} (${alike.indexOf(record) + 1}/${alike.length})` : name;
+  }
 </script>
 
 <svelte:head>
@@ -102,6 +127,15 @@
       </Notice>
     {/if}
   {/each}
+  {#if sendingCheck}
+    <Notice tone={sendingCheck.outcome === 'verified' ? 'success' : 'warning'}>
+      <p>
+        {fill(t(`admin.domains.sending.done.${sendingCheck.outcome}`), {
+          hostname: sendingCheck.hostname,
+        })}
+      </p>
+    </Notice>
+  {/if}
   <section aria-labelledby="domains">
     <h2 id="domains">{t('admin.domains.title')}</h2>
     <p>{t('admin.domains.intro')}</p>
@@ -244,6 +278,137 @@
       {/if}
     {/each}
   </section>
+  {#if data.sending}
+    {@const sending = data.sending}
+    <section aria-labelledby="sending-domain">
+      <h2 id="sending-domain">{t('admin.domains.sending.title')}</h2>
+      <p>
+        {sending.sender
+          ? fill(
+              t(
+                sending.route === 'own'
+                  ? 'admin.domains.sending.intro.own'
+                  : 'admin.domains.sending.intro.installation'
+              ),
+              { sender: sending.sender }
+            )
+          : t('admin.domains.sending.intro.none')}
+      </p>
+      {#if sending.domain}
+        {@const d = sending.domain}
+        <form method="post" action="?/verifySendingDomain" class="ui-card-form">
+          <Card title={d.domain}>
+            <ul class="ui-badges">
+              <li>
+                <Badge tone={d.verifiedAt ? 'success' : 'warning'}
+                  >{t(d.verifiedAt ? 'admin.domains.verified' : 'admin.domains.unverified')}</Badge
+                >
+              </li>
+            </ul>
+            <p class="ui-hint">
+              {d.lastCheckedAt === null
+                ? t('admin.domains.checks.none')
+                : fill(
+                    t(
+                      d.checkFailures > 0
+                        ? 'admin.domains.sending.checks.failing'
+                        : 'admin.domains.sending.checks.ok'
+                    ),
+                    { when: moment(d.lastCheckedAt), n: d.checkFailures }
+                  )}
+            </p>
+            {#if d.warmUp}
+              <p class="ui-hint">
+                {fill(t('admin.domains.sending.warmUp'), { n: d.warmUp.dailyMax })}
+                {d.warmUp.until
+                  ? fill(t('admin.domains.sending.warmUp.until'), {
+                      date: moment(d.warmUp.until),
+                    })
+                  : t('admin.domains.sending.warmUp.start')}
+              </p>
+            {/if}
+            <p>{t('admin.domains.sending.records.intro')}</p>
+            {#each d.records as record, i (record.name)}
+              <h4>{purpose(d.records, i)}</h4>
+              <ul class="ui-badges">
+                <li>
+                  <Badge tone={record.found ? 'success' : 'warning'}
+                    >{t(
+                      record.found
+                        ? 'admin.domains.sending.record.found'
+                        : 'admin.domains.sending.record.missing'
+                    )}</Badge
+                  >
+                </li>
+                {#if !record.required && record.purpose !== 'dmarc'}
+                  <li><Badge>{t('admin.domains.sending.record.optional')}</Badge></li>
+                {/if}
+              </ul>
+              <CopyField
+                id="sending-{i}-name"
+                label="{record.type}: {t('admin.domains.dns.name')}"
+                value={record.name}
+                locale={data.locale}
+              />
+              <CopyField
+                id="sending-{i}-value"
+                label="{record.type}: {t('admin.domains.dns.value')}"
+                value={record.value}
+                locale={data.locale}
+              />
+            {/each}
+            <Actions>
+              <Button formaction="?/verifySendingDomain">{t('admin.domains.check')}</Button>
+              <ConfirmAction
+                label={t('admin.domains.remove')}
+                question={t(
+                  sending.required
+                    ? 'admin.domains.sending.removeQuestion.required'
+                    : 'admin.domains.sending.removeQuestion.installation'
+                )}
+                confirm={t('admin.domains.removeConfirm')}
+                name={d.domain}
+                formaction="?/removeSendingDomain"
+              />
+            </Actions>
+          </Card>
+        </form>
+      {:else}
+        <Actions>
+          <Dialog
+            id="add-sending-domain"
+            title={t('admin.domains.sending.add.title')}
+            trigger={t('admin.domains.sending.add.title')}
+            variant={sending.required ? 'primary' : 'secondary'}
+            locale={data.locale}
+          >
+            <form method="post" action="?/addSendingDomain" class="ui-fields">
+              <Field
+                id="add-sending-hostname"
+                name="hostname"
+                type="text"
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck="false"
+                required
+                maxlength={300}
+                size="m"
+                placeholder={t('admin.domains.add.placeholder')}
+                label={t('admin.domains.sending.add.domain')}
+                hint={t('admin.domains.sending.add.hint')}
+                hintInline
+                locale={data.locale}
+                value={failed?.action === 'addSendingDomain' ? (failed.hostname ?? '') : ''}
+              />
+              <Actions>
+                <Button>{t('admin.domains.sending.add.submit')}</Button>
+              </Actions>
+            </form>
+          </Dialog>
+        </Actions>
+      {/if}
+    </section>
+  {/if}
 </main>
 
 {#snippet state(h: Name, kind: boolean)}

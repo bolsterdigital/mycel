@@ -428,6 +428,61 @@ export const site: Partial<Record<UiKey, string>> = {
     'Maak eerst een andere hostnaam primair voordat je deze verwijdert.',
   'admin.domains.error.notFound':
     'Dat domein bestaat niet meer op deze site. Laad de pagina opnieuw.',
+  'admin.domains.sending.title': 'Verzenddomein voor nieuwsbrieven',
+  'admin.domains.sending.intro.installation':
+    'Nieuwsbrieven gaan nu uit vanaf {sender}, het adres van deze installatie. Met een eigen verzenddomein komen ze van je eigen adres en bouw je bij mailboxen je eigen naam op.',
+  'admin.domains.sending.intro.own': 'Nieuwsbrieven gaan uit vanaf {sender}.',
+  'admin.domains.sending.intro.none':
+    'Deze site kan nog geen nieuwsbrieven versturen. Daarvoor is een eigen verzenddomein nodig waarvan de DNS-records zijn gevonden.',
+  'admin.domains.sending.add.title': 'Verzenddomein instellen',
+  'admin.domains.sending.add.domain': 'Domein',
+  'admin.domains.sending.add.hint':
+    'Het domein achter de @ van het adres waarvan je nieuwsbrieven komen, zoals voorbeeld.nl. Je hebt toegang tot de DNS van dat domein nodig.',
+  'admin.domains.sending.add.submit': 'Instellen',
+  'admin.domains.sending.records.intro':
+    'Zet deze records bij de DNS-provider van het domein en controleer daarna. Een wijziging in DNS kan even duren.',
+  'admin.domains.sending.purpose.dkim': 'DKIM, de ondertekening van je mail',
+  'admin.domains.sending.purpose.return_path': 'Retouradres, voor mail die niet aankomt',
+  'admin.domains.sending.purpose.spf': 'SPF, wie namens het domein mag versturen',
+  'admin.domains.sending.purpose.dmarc': 'DMARC, wat een mailbox doet met vervalste mail',
+  'admin.domains.sending.record.found': 'gevonden',
+  'admin.domains.sending.record.missing': 'nog niet gevonden',
+  'admin.domains.sending.record.optional': 'aanbevolen',
+  'admin.domains.sending.checks.ok': 'Laatst gecontroleerd {when}: alle records zijn gevonden.',
+  'admin.domains.sending.checks.failing':
+    'Laatst gecontroleerd {when}: niet alle records zijn gevonden ({n} keer achter elkaar). Na drie keer gaan nieuwsbrieven niet meer uit vanaf dit domein, tot de records terug zijn.',
+  'admin.domains.sending.warmUp':
+    'Een nieuw verzenddomein bouwt eerst vertrouwen op bij mailboxen. Nu gaan er hooguit {n} nieuwsbrieven per 24 uur uit en elke dag het dubbele; een grotere lijst wordt over meer dagen verstuurd.',
+  'admin.domains.sending.warmUp.start': 'Dat geldt de eerste tien dagen na je eerste nieuwsbrief.',
+  'admin.domains.sending.warmUp.until': 'Dat geldt tot {date}.',
+  'admin.domains.sending.removeQuestion.installation':
+    'Verzenddomein verwijderen? Nieuwsbrieven gaan dan weer uit vanaf het adres van de installatie.',
+  'admin.domains.sending.removeQuestion.required':
+    'Verzenddomein verwijderen? Deze site kan dan geen nieuwsbrieven meer versturen.',
+  'admin.domains.sending.done.added':
+    '{hostname} is ingesteld als verzenddomein. Zet de DNS-records hieronder en controleer daarna.',
+  'admin.domains.sending.done.verified':
+    'Het verzenddomein {hostname} is geverifieerd. Nieuwsbrieven gaan nu uit vanaf dit domein.',
+  'admin.domains.sending.done.notVerified':
+    'Nog niet alle DNS-records van {hostname} zijn gevonden. Hieronder staat per record wat er gevonden is.',
+  'admin.domains.sending.done.unavailable':
+    'De mailprovider gaf geen antwoord. Er is niets gewijzigd; probeer het later opnieuw.',
+  'admin.domains.sending.done.removed': 'Het verzenddomein {hostname} is verwijderd.',
+  'admin.domains.sending.error.taken': 'Dat domein is al in gebruik als verzenddomein.',
+  'admin.domains.sending.error.exists':
+    'Deze site heeft al een verzenddomein. Verwijder dat eerst om een ander in te stellen.',
+  'admin.domains.sending.error.none':
+    'Deze site heeft geen verzenddomein meer. Laad de pagina opnieuw.',
+  'admin.domains.sending.error.changed':
+    'Het verzenddomein is tijdens de controle gewijzigd. Laad de pagina opnieuw en controleer nog eens.',
+  'admin.domains.sending.error.unmanaged':
+    'Op deze installatie kun je geen verzenddomein instellen.',
+  // Audit and status names of the sending domain, here beside its screen (admin.ts is full).
+  'admin.audit.op.mailing.domain.add': 'Verzenddomein ingesteld',
+  'admin.audit.op.mailing.domain.verify': 'Verzenddomein gecontroleerd',
+  'admin.audit.op.mailing.domain.remove': 'Verzenddomein verwijderd',
+  'admin.status.kind.mailing.domain.reverify': 'Controles van het verzenddomein',
+  'admin.status.task.mailing.domain.reverify': 'Controle van het verzenddomein',
   'admin.locale.switch': 'Taal van de inhoud',
   'admin.locale.unknown': 'Deze site heeft die taal niet.',
   'admin.locale.state.behind': 'vertaling loopt achter',

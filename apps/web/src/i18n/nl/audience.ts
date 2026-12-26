@@ -331,6 +331,8 @@ export const audience: Partial<Record<UiKey, string>> = {
     '{n} bevestigde inschrijver krijgt niets, omdat mail terugkwam of als ongewenst is gemeld.',
   'admin.email.skipped.other':
     '{n} bevestigde inschrijvers krijgen niets, omdat mail terugkwam of als ongewenst is gemeld.',
+  'admin.email.spread':
+    'Het verzenddomein van deze site is nieuw. Er gaan hooguit {n} nieuwsbrieven per 24 uur uit en elke dag het dubbele, dus deze verzending komt over meerdere dagen aan.',
   'admin.email.skipped.sent.one':
     '{n} bevestigde abonnee kreeg niets, omdat mail terugkwam of als ongewenst was gemeld.',
   'admin.email.skipped.sent.other':
@@ -351,6 +353,8 @@ export const audience: Partial<Record<UiKey, string>> = {
   'admin.email.refused.listsDiffer':
     'De gepubliceerde talen noemen verschillende lijsten. Publiceer ze opnieuw met dezelfde lijst.',
   'admin.email.refused.limit': 'Deze site heeft zijn maximum aan mails voor deze maand bereikt.',
+  'admin.email.refused.noSendingDomain':
+    'Deze site heeft nog geen geverifieerd verzenddomein. Stel het in bij Domeinen; daarna kan de nieuwsbrief uit.',
   'admin.email.refused.other': 'De nieuwsbrief kon niet worden verstuurd.',
   'admin.email.send.title': 'Per mail versturen: {title}',
   'admin.email.send.hint':
@@ -457,6 +461,8 @@ export const audience: Partial<Record<UiKey, string>> = {
   'admin.follow.latest.view': 'Bekijk de mail',
   'admin.follow.skipped.no_recipients': 'niet verstuurd, de lijst had nog geen bevestigde leden',
   'admin.follow.skipped.monthly_limit': 'niet verstuurd, de maandlimiet voor mail was bereikt',
+  'admin.follow.skipped.no_sending_domain':
+    'niet verstuurd, de site had geen geverifieerd verzenddomein',
   'admin.follow.readOnly':
     'Alleen wie mails mag versturen kan volgen per mail aanzetten of wijzigen.',
   'admin.follow.test': 'Testen',
@@ -539,6 +545,14 @@ export const audience: Partial<Record<UiKey, string>> = {
   'admin.newsletter.overview.send': 'Bekijken en versturen',
   'admin.newsletter.overview.sender': 'Afzender',
   'admin.newsletter.overview.senderHint': 'De huidige verzendafzender van de installatie.',
+  'admin.newsletter.overview.senderOwn': 'Het verzenddomein van deze site.',
+  'admin.newsletter.overview.skipped.one':
+    '{n} bevestigde abonnee krijgt niets, omdat mail terugkwam of als ongewenst is gemeld.',
+  'admin.newsletter.overview.skipped.other':
+    '{n} bevestigde abonnees krijgen niets, omdat mail terugkwam of als ongewenst is gemeld.',
+  'admin.newsletter.overview.senderMissing':
+    'Deze site heeft nog geen geverifieerd verzenddomein, dus er kan geen nieuwsbrief uit.',
+  'admin.newsletter.overview.senderSetUp': 'Verzenddomein instellen bij Domeinen',
   'admin.newsletter.overview.chooseList': 'Kies een lijst',
   'admin.newsletter.overview.count.one': '{n} bevestigde abonnee',
   'admin.newsletter.overview.count.other': '{n} bevestigde abonnees',

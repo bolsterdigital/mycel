@@ -26,7 +26,7 @@ export interface FollowPanel {
       at: string;
       /** The edition as it went out; null when it was skipped. */
       href: string | null;
-      skipped: 'monthly_limit' | 'no_recipients' | null;
+      skipped: 'monthly_limit' | 'no_recipients' | 'no_sending_domain' | null;
     } | null;
   } | null;
   /** The section's newest published articles, for the test. */

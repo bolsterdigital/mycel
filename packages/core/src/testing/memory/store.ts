@@ -155,6 +155,8 @@ export interface TenantStore {
   mailAutomationRuns: Map<string, MailAutomationRun>;
   /** `mail_follows` (0097), keyed by section id. */
   mailFollows: Map<string, MailFollow>;
+  /** `sending_domains` (0111): at most one per tenant; `MemoryStore.sendingDomainOwner` keeps it unique. */
+  sendingDomain: import('../../mailing/domain/ports.js').SendingDomainRow | null;
   /** `mail_follow_announcements` (0097), keyed by item id. */
   mailFollowAnnouncements: Map<string, MailFollowAnnouncement>;
   /** `launch_steps` (0085), keyed by step id. */
@@ -287,6 +289,7 @@ const emptyTenant = (): TenantStore => ({
   mailAutomations: new Map(),
   mailAutomationRuns: new Map(),
   mailFollows: new Map(),
+  sendingDomain: null,
   mailFollowAnnouncements: new Map(),
   launchSteps: new Map(),
   resultMails: new Set(),
@@ -372,6 +375,13 @@ export class MemoryStore {
       this.tenants.set(tenantId, store);
     }
     return store;
+  }
+
+  /** The tenant sending from `domain`, across all tenants (the unique index of `sending_domains`). */
+  sendingDomainOwner(domain: string): string | null {
+    for (const [tenantId, t] of this.tenants)
+      if (t.sendingDomain?.domain === domain) return tenantId;
+    return null;
   }
 
   /** The tenant holding `hostname`, across all tenants (the primary key of `tenant_hostnames`). */

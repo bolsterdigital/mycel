@@ -1,0 +1,138 @@
+// A site's sending domain for newsletters in the admin (ADR 010 rule 8), in both
+// projects, so the whole path also runs without JavaScript: the Domains screen says where
+// newsletters leave from now, the dialog sets a domain up, the card lists the records the mail
+// provider asks for with "not found yet", a check finds them (the console mailer pretends, as
+// docs/reference/mail.md says), the screen then names the site's own sender and the ceiling of a
+// new domain, and removing asks first. A site of its own per project: a site has one sending
+// domain, and a verified one changes where the newsletters of every other test on site probe
+// leave from. Which records make a domain verified, what a missing one does and the daily
+// ceiling are core records (`mailing/domain/service.test.ts`); the table's RLS and the one owner
+// per domain are `mailing/sending-domains.test.ts`.
+import { expect, test, type Page } from '@playwright/test';
+import { UseCaseError, systemPrincipal, useCases } from '@mycel/core';
+import { testTenant } from '@mycel/db/testing';
+import { expectNoAxeViolations } from '../axe';
+import { asOwner, withInvoker } from '../invoker';
+import { NARROW, layoutGate, setTextSize } from '../layout';
+import { login } from '../login';
+import { flowLanguage, isA11y } from '../project';
+
+const COPY = {
+  nl: {
+    title: 'Verzenddomein voor nieuwsbrieven',
+    setUp: 'Verzenddomein instellen',
+    domain: 'Domein',
+    submit: 'Instellen',
+    added: 'is ingesteld als verzenddomein',
+    unverified: 'nog niet geverifieerd',
+    missing: 'nog niet gevonden',
+    found: 'gevonden',
+    check: 'DNS controleren',
+    verified: 'is geverifieerd',
+    from: 'Nieuwsbrieven gaan uit vanaf',
+    ceiling: 'hooguit 500 nieuwsbrieven per 24 uur',
+    remove: 'Verwijderen',
+    confirm: 'Ja, verwijderen',
+    removed: 'is verwijderd',
+  },
+  en: {
+    title: 'Sending domain for newsletters',
+    setUp: 'Set up a sending domain',
+    domain: 'Domain',
+    submit: 'Set up',
+    added: 'is set up as the sending domain',
+    unverified: 'not verified yet',
+    missing: 'not found yet',
+    found: 'found',
+    check: 'Check DNS',
+    verified: 'is verified',
+    from: 'Newsletters go out from',
+    ceiling: 'at most 500 newsletters go out per 24 hours',
+    remove: 'Remove',
+    confirm: 'Yes, remove',
+    removed: 'was removed',
+  },
+} as const;
+
+/** A site of its own with one administrator and no sending domain, whatever an earlier run left. */
+async function site(project: string): Promise<{ slug: string; email: string }> {
+  const slug = `verzenddomein-${project}`;
+  const email = `verzenddomein-${project}@probe.test`;
+  const tenant = await asOwner((owner) =>
+    testTenant(owner, slug, {
+      name: 'Sending domain',
+      locales: ['nl', 'en'],
+      platformDomain: process.env['PLATFORM_DOMAIN']!,
+      reuse: true,
+    })
+  );
+  const system = systemPrincipal(tenant.id, 'e2e');
+  await withInvoker(async (invoker, uow) => {
+    try {
+      await invoker.run(useCases.inviteMember, system, { email, capabilities: ['tenant:admin'] });
+    } catch (e) {
+      if (!(e instanceof UseCaseError && e.code === 'conflict')) throw e;
+    }
+    await uow.run(system, (ctx) => ctx.sendingDomain.remove());
+  });
+  // The flow's language is the administrator's own choice: the browser's is the spec's.
+  await asOwner((owner) =>
+    owner
+      .updateTable('operators')
+      .set({ ui_locale: flowLanguage() })
+      .where('email', '=', email)
+      .execute()
+  );
+  return { slug, email };
+}
+
+export async function exerciseSendingDomain(page: Page, project: string) {
+  const copy = COPY[flowLanguage()];
+  const { slug, email } = await site(project);
+  // A long name, as an organisation's own often is: the card and its actions must hold it.
+  const domain = `post-${project}-${Date.now().toString(36)}.een-langere-organisatienaam.example`;
+  await login(page, `/admin/${slug}/domeinen`, email);
+  const section = page.locator('section', {
+    has: page.getByRole('heading', { level: 2, name: copy.title }),
+  });
+  // Until a domain is verified, newsletters leave from the installation's address.
+  await expect(section.getByText(/@example\.org/)).toBeVisible();
+
+  await section.getByRole('button', { name: copy.setUp }).click();
+  const dialog = page.getByRole('dialog', { name: copy.setUp });
+  await dialog.getByLabel(copy.domain).fill(`https://${domain.toUpperCase()}/`);
+  await dialog.getByRole('button', { name: copy.submit }).click();
+  await expect(page.getByRole('status')).toContainText(`${domain} ${copy.added}`);
+
+  // The provider's records, none found yet: two DKIM keys, the return path and DMARC.
+  const card = section.locator('form', {
+    has: page.getByRole('heading', { level: 3, name: domain, exact: true }),
+  });
+  await expect(card.getByText(copy.unverified)).toBeVisible();
+  await expect(card.getByRole('heading', { level: 4 })).toHaveCount(4);
+  await expect(card.getByText(copy.missing, { exact: true })).toHaveCount(4);
+  await expect(card.getByText(`_dmarc.${domain}`, { exact: true })).toBeVisible();
+  if (isA11y()) await expectNoAxeViolations(page, { label: 'sending domain, not verified' });
+
+  await card.getByRole('button', { name: copy.check }).click();
+  await expect(page.getByRole('status')).toContainText(`${domain} ${copy.verified}`);
+  await expect(card.getByText(copy.found, { exact: true })).toHaveCount(4);
+  await expect(section.getByText(new RegExp(`${copy.from} \\S+@${domain}`))).toBeVisible();
+  await expect(card.getByText(copy.ceiling)).toBeVisible();
+
+  // The card with both actions and the question open, at 320 CSS px and 200% text.
+  await page.setViewportSize(NARROW);
+  await setTextSize(page, '200%');
+  await card.locator('summary', { hasText: copy.remove }).click();
+  if (isA11y()) {
+    await layoutGate(page, 'sending domain actions', 'main');
+    await expectNoAxeViolations(page, { label: 'sending domain, verified' });
+    await page.screenshot({
+      path: test.info().outputPath('sending-domain-320-200.png'),
+      fullPage: true,
+    });
+  }
+  await card.getByRole('button', { name: `${copy.confirm}: ${domain}` }).click();
+  await expect(page.getByRole('status')).toContainText(`${domain} ${copy.removed}`);
+  await expect(section.getByRole('button', { name: copy.setUp })).toBeVisible();
+}

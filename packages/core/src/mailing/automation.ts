@@ -43,6 +43,7 @@ import { receivesBulk } from './outcomes/audience.js';
 import { ingest, toSupporterEvent } from '../supporters/service.js';
 import { siteUrl } from '../tenants/url.js';
 import type { ConfirmationMailDeps } from './confirmation.js';
+import { bulkRoute, bulkSender } from './domain/model.js';
 import { signupLocale, type EditionMailDeps } from './edition-delivery.js';
 import { testSubject } from './edition.js';
 import { emailDocument, UNSUBSCRIBE_PLACEHOLDER, withUnsubscribeUrl } from './email.js';
@@ -337,8 +338,8 @@ export function automationSubscriber(deps: Pick<EditionMailDeps, 'uow' | 'access
 
 /**
  * One run of `mailing.automation.step`: hand the step to the mail subscriber when it may go,
- * mark it handled, plan the next. A suspended tenant, or one without mailing, is looked at again
- * in a day (ADR 015 rule 7).
+ * mark it handled, plan the next. A suspended tenant, one without mailing and one without an
+ * address to send bulk mail from are looked at again in a day (ADR 015 rule 7).
  */
 export async function runAutomationStep(
   deps: Pick<EditionMailDeps, 'uow' | 'access' | 'clock' | 'tenants'>,
@@ -352,7 +353,8 @@ export async function runAutomationStep(
   const tenant = await deps.tenants.findById(tenantId);
   if (!tenant) throw new Error(`tenant ${tenantId} not found`);
   const { automationId, supporterId, position } = job;
-  await deps.uow.run(principal, async (ctx) => {
+  const waiting = await deps.uow.run(principal, async (ctx) => {
+    if (bulkRoute(ctx.bulkMail, await ctx.sendingDomain.get()) === 'none') return true;
     const automation = await ctx.mailAutomations.get(automationId);
     const run = await ctx.mailAutomations.run(automationId, supporterId);
     if (!automation?.enabled || !run || run.through >= position) return;
@@ -382,8 +384,9 @@ export async function runAutomationStep(
       });
     }
     await planStep(ctx, automation, supporterId, position + 1, run.startedAt);
+    return;
   });
-  return {};
+  return waiting ? { next: new Date(deps.clock.now().getTime() + DAY) } : {};
 }
 
 type MailTenant = { name: string; slug: string; defaultLocale: string };
@@ -446,9 +449,10 @@ export function automationMailSource(
       const item = await ctx.content.get(p.itemId);
       if (!automation?.enabled || !supporter || !item) return null;
       if (!receivesBulk(supporter, automation.list)) return null;
-      const step = await renderStep(ctx, deps, tenant, item, p.locale);
+      const sender = bulkSender(deps.from.email, ctx.bulkMail, await ctx.sendingDomain.get());
+      const step = sender && (await renderStep(ctx, deps, tenant, item, p.locale));
       if (!step) return null;
-      return { list: automation.list, supporter, ...step };
+      return { list: automation.list, supporter, sender, ...step };
     });
     if (!found?.subject) return null;
     const link = await unsubscribeLink(deps, {
@@ -459,7 +463,7 @@ export function automationMailSource(
       locale: p.locale,
     });
     const message: MailMessage = {
-      from: { email: deps.from.email, name: tenant.name },
+      from: { email: found.sender, name: tenant.name },
       to: { email: found.supporter.email },
       subject: found.subject,
       ...withUnsubscribeUrl(found.rendered, link.url),

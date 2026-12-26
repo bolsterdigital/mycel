@@ -8,6 +8,7 @@
 // a status enum on the intent row, which has to be kept in step with three transactions; the
 // state is derived from which timestamps are set (docs/reference/mail.md).
 
+import type { BulkMailPolicy, SendingDomainRepository } from './domain/ports.js';
 import type { EmailDocument, EmailSite, RenderedEmail } from './email.js';
 import type { Actor } from '../principal.js';
 
@@ -296,7 +297,7 @@ export interface MailFollow {
 }
 
 /** Why an announcement sent nothing. */
-export type MailFollowSkip = 'monthly_limit' | 'no_recipients';
+export type MailFollowSkip = 'monthly_limit' | 'no_recipients' | 'no_sending_domain';
 
 /** One article announced to the followers of its section: once per article, ever. */
 export interface MailFollowAnnouncement {
@@ -358,5 +359,8 @@ declare module '../ports.js' {
     mailFollows: MailFollowsRepository;
     mailImages: MailImagesRepository;
     emailRenderer: EmailRenderer;
+    /** The site's own sending domain and how this installation sends bulk mail (domain/). */
+    sendingDomain: SendingDomainRepository;
+    bulkMail: BulkMailPolicy;
   }
 }

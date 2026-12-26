@@ -806,6 +806,18 @@ export interface Database {
     subject: string;
     made_at: Timestamp;
   };
+  /** A site's sending domain for bulk mail, at most one per tenant (0111). */
+  sending_domains: {
+    tenant_id: string;
+    domain: string;
+    provider_ref: string | null;
+    records: ColumnType<import('@mycel/core').SendingDomainRecord[], string | undefined, string>;
+    verified_at: Timestamp | null;
+    last_checked_at: Timestamp | null;
+    check_failures: Generated<number>;
+    first_bulk_at: Timestamp | null;
+    created_at: Timestamp;
+  };
   api_keys: {
     id: string;
     tenant_id: string;

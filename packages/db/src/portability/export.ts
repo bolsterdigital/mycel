@@ -144,6 +144,9 @@ export const TABLES = {
   // Which results were mailed (0108): it keeps an import from reporting a campaign again.
   result_mails: 'export',
   mail_automation_runs: 'operational',
+  // A sending domain is registered at this installation's mail provider (0111): an import sets
+  // it up again, and never inherits a verification from elsewhere.
+  sending_domains: 'operational',
   // Who hears of new articles in a section, and which articles were announced (0097): site
   // configuration and the history that keeps an import from announcing an article a second time.
   mail_follows: 'export',

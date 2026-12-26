@@ -5,6 +5,12 @@
 // subject in the window, so the send-once protocol behaves here as it does against a provider.
 // An address that starts with `bounce+` bounces and one that starts with `complaint+` reports the
 // mail, so what follows from that can be tried without a provider.
+//
+// It also pretends to manage sending domains (`SendingDomainProvider`), so a site's own domain
+// can be set up and tried without a provider: a new domain has no record yet and every record is
+// found at the first check. A domain that starts with `pending.` never finds one, and one that
+// starts with `nodmarc.` finds all but its DMARC policy. The answer follows from the name alone,
+// because the web process registers and the worker checks, each with its own mailer.
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,6 +21,9 @@ import {
   type MailOutcome,
   type MailWindow,
   type Mailer,
+  type ProviderDomain,
+  type SendingDomainProvider,
+  type SendingDomainRecord,
 } from '@mycel/core';
 
 export interface SpooledMail extends MailMessage {
@@ -22,7 +31,40 @@ export interface SpooledMail extends MailMessage {
   sentAt: string;
 }
 
-export class ConsoleMailer implements Mailer, MailFeedback {
+const REF = 'console:';
+
+/** The records a real provider would ask for, found or not as the domain's name says. */
+function simulatedDomain(domain: string, checked: boolean): ProviderDomain {
+  const record = (
+    type: SendingDomainRecord['type'],
+    name: string,
+    value: string,
+    purpose: SendingDomainRecord['purpose']
+  ): SendingDomainRecord => ({
+    type,
+    name: `${name}.${domain}`,
+    value,
+    purpose,
+    required: purpose !== 'dmarc',
+    found:
+      checked &&
+      !domain.startsWith('pending.') &&
+      !(purpose === 'dmarc' && domain.startsWith('nodmarc.')),
+  });
+  const records = [
+    record('CNAME', 'mycel1._domainkey', 'mycel1.dkim.console.invalid', 'dkim'),
+    record('CNAME', 'mycel2._domainkey', 'mycel2.dkim.console.invalid', 'dkim'),
+    record('CNAME', 'bounces', 'bounces.console.invalid', 'return_path'),
+    record('TXT', '_dmarc', 'v=DMARC1; p=none', 'dmarc'),
+  ];
+  return {
+    ref: `${REF}${domain}`,
+    usable: records.every((r) => !r.required || r.found),
+    records,
+  };
+}
+
+export class ConsoleMailer implements Mailer, MailFeedback, SendingDomainProvider {
   #n = 0;
   readonly #sent: { key: string; to: string; subject: string; at: Date; providerId: string }[] = [];
 
@@ -69,6 +111,16 @@ export class ConsoleMailer implements Mailer, MailFeedback {
         return kind ? [{ providerId: m.providerId, kind, recipient: m.to, at: m.at }] : [];
       });
   }
+
+  async register(domain: string): Promise<ProviderDomain> {
+    return simulatedDomain(domain, false);
+  }
+
+  async check(ref: string): Promise<ProviderDomain | null> {
+    return ref.startsWith(REF) ? simulatedDomain(ref.slice(REF.length), true) : null;
+  }
+
+  async remove(): Promise<void> {}
 
   async lookup(message: MailMessage, { since, until }: MailWindow) {
     const to = normalizeEmail(message.to.email);

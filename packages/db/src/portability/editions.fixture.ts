@@ -108,7 +108,10 @@ export async function seedEdition(invoker: Invoker, uow: UnitOfWork, admin: Prin
   });
 }
 
-/** A pending send is installation-local, but RLS still has a row to isolate. */
+/**
+ * A pending send and a sending domain (0111) are installation-local, but RLS still has a row of
+ * each to isolate. The tenant id keeps the domain unique over the runs.
+ */
 export async function seedEditionSchedule(invoker: Invoker, uow: UnitOfWork, admin: Principal) {
   const scheduled = await invoker.run(useCases.createItem, admin, {
     document: {
@@ -129,6 +132,12 @@ export async function seedEditionSchedule(invoker: Invoker, uow: UnitOfWork, adm
       site: { name: 'Probe', url: 'https://probe.example.org', defaultLocale: 'nl' },
       actor: admin.actor,
       failure: null,
+    })
+  );
+  await uow.run(admin, (ctx) =>
+    ctx.sendingDomain.insert({
+      domain: `post-${admin.tenantId}.example.org`,
+      createdAt: new Date(),
     })
   );
 }

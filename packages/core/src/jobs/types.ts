@@ -20,6 +20,11 @@ export const JobPayloads = {
   'assist.retention': z.object({}).strict(),
   /** Tenant job: re-check the TXT record of one custom hostname (ADR 014). */
   'hostnames.reverify': z.object({ hostname: z.string().min(1) }).strict(),
+  /**
+   * Tenant job, daily: have the mail provider look at the DNS records of the site's sending
+   * domain again (`reverifySendingDomain`, ADR 010 rule 8). Key `mailing.domain.reverify:<tenant>`.
+   */
+  'mailing.domain.reverify': z.object({}).strict(),
   /** Platform job: monthly `events` partitions up to three months ahead (ADR 003). */
   'events.partitions': z.object({}).strict(),
   /** Tenant job: send a committed refund intent once (ADR 005). */

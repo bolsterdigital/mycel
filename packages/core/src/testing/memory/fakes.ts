@@ -2,6 +2,12 @@
 // None of them reads a MemoryStore, so suites can use them without a unit of work.
 
 import type { InputHasher } from '../../audit/ports.js';
+import type { SendingDomainRecord } from '../../mailing/domain/model.js';
+import {
+  SendingDomainUnavailableError,
+  type ProviderDomain,
+  type SendingDomainProvider,
+} from '../../mailing/domain/ports.js';
 import type { MailFeedback, MailMessage, MailOutcome, Mailer } from '../../mailing/ports.js';
 import type { Clock, ErrorReporter, Ids, LogFields, Logger, Signer } from '../../ports.js';
 import type {
@@ -154,6 +160,85 @@ export class FakeDns implements DnsResolver {
   async addresses(name: string): Promise<string[]> {
     if (this.unavailable.has(name)) throw new DnsUnavailableError();
     return [...(this.addressRecords.get(name) ?? [])];
+  }
+}
+
+/**
+ * A mail provider that registers sending domains and looks their records up in a table: `place`
+ * puts the records of a domain's current registration in DNS. Each registration has its own DKIM
+ * selectors, so a domain registered again does not verify on what was placed before.
+ */
+export class FakeSendingDomains implements SendingDomainProvider {
+  /** Record names that are in DNS. */
+  readonly found = new Set<string>();
+  /** True: every call fails as a provider that does not answer. */
+  unavailable = false;
+  /** Domain by registration; a removed or replaced registration is gone. */
+  readonly registrations = new Map<string, string>();
+  /** What happens while a check waits for DNS: after the lookup, before its answer; runs once. */
+  meanwhile: (() => Promise<unknown>) | null = null;
+  #n = 0;
+
+  #records(ref: string, domain: string): SendingDomainRecord[] {
+    const record = (
+      type: SendingDomainRecord['type'],
+      name: string,
+      value: string,
+      purpose: SendingDomainRecord['purpose']
+    ): SendingDomainRecord => ({
+      type,
+      name,
+      value,
+      purpose,
+      required: purpose !== 'dmarc',
+      found: this.found.has(name),
+    });
+    return [
+      record('CNAME', `${ref}1._domainkey.${domain}`, `${ref}1.dkim.provider.test`, 'dkim'),
+      record('CNAME', `${ref}2._domainkey.${domain}`, `${ref}2.dkim.provider.test`, 'dkim'),
+      record('CNAME', `bounces.${domain}`, 'bounces.provider.test', 'return_path'),
+      record('TXT', `_dmarc.${domain}`, 'v=DMARC1; p=none', 'dmarc'),
+    ];
+  }
+  #state(ref: string, domain: string): ProviderDomain {
+    const records = this.#records(ref, domain);
+    return { ref, usable: records.every((r) => !r.required || r.found), records };
+  }
+  #answer(): void {
+    if (this.unavailable) throw new SendingDomainUnavailableError();
+  }
+
+  /** Put the records of `domain`'s current registration in DNS; `dmarc: false` leaves that one out. */
+  place(domain: string, { dmarc = true } = {}): void {
+    for (const [ref, d] of this.registrations)
+      if (d === domain)
+        for (const r of this.#records(ref, domain))
+          if (dmarc || r.purpose !== 'dmarc') this.found.add(r.name);
+  }
+  /** Take every record of `domain` out of DNS again. */
+  clear(domain: string): void {
+    for (const name of this.found) if (name.endsWith(`.${domain}`)) this.found.delete(name);
+  }
+
+  async register(domain: string): Promise<ProviderDomain> {
+    this.#answer();
+    for (const [ref, d] of this.registrations) if (d === domain) this.registrations.delete(ref);
+    const ref = `r${++this.#n}`;
+    this.registrations.set(ref, domain);
+    return this.#state(ref, domain);
+  }
+  async check(ref: string): Promise<ProviderDomain | null> {
+    this.#answer();
+    const domain = this.registrations.get(ref);
+    const answer = domain ? this.#state(ref, domain) : null;
+    const { meanwhile } = this;
+    this.meanwhile = null;
+    await meanwhile?.();
+    return answer;
+  }
+  async remove(ref: string): Promise<void> {
+    this.#answer();
+    this.registrations.delete(ref);
   }
 }
 

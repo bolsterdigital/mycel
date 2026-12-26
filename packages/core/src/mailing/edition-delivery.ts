@@ -3,7 +3,10 @@
 // `sendOnce` under the intent key `mailing.edition:<supporter>:<edition>`: a job that runs twice,
 // or two workers on one job, find the intent and send nothing a second time. The job starts at
 // most the tenant's `mail.bulk_per_minute` attempts per minute, counted over every edition of the
-// tenant, and plans itself again a minute later until the list is done.
+// tenant, and plans itself again a minute later until the list is done. A site's own sending
+// domain in its first days adds a ceiling per 24 hours (domain/model.ts); an edition larger than
+// that leaves over several days. Without an address to send from (`bulkSender`) nothing goes
+// out and the edition waits.
 //
 // Bulk never waits in front of transactional mail (rule 9): the outbox carries one event per
 // edition, not one per recipient, and the job runs in a pool of its own, so a confirmation or a
@@ -41,6 +44,7 @@ import {
   testSubject,
   type EditionTestProps,
 } from './edition.js';
+import { bulkSender, warmUpDailyMax } from './domain/model.js';
 import { withUnsubscribeUrl } from './email.js';
 import { receivesBulk } from './outcomes/audience.js';
 import type { MailEdition, MailEditionLocale, MailMessage } from './ports.js';
@@ -51,7 +55,8 @@ export const EDITION_SUBSCRIBER = 'mailing.edition';
 export const EDITION_TEST_SUBSCRIBER = 'mailing.edition.test';
 
 const MINUTE = 60 * 1000;
-const DAY = 24 * 60 * MINUTE;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
 /**
  * How long one run keeps sending. Under the job's five-minute lease with room for the last
  * provider call, so a slow provider ends the run instead of letting a second worker start it.
@@ -88,7 +93,7 @@ export function editionLocaleFor(
 
 async function recipientMessage(
   deps: EditionMailDeps,
-  site: { tenant: TenantInfo; primaryHostname: string | null },
+  site: { tenant: TenantInfo; primaryHostname: string | null; sender: string },
   edition: MailEdition,
   recipient: { supporter: SupporterProjection; signup: string | null }
 ): Promise<MailMessage> {
@@ -102,7 +107,7 @@ async function recipientMessage(
     locale: mail.locale,
   });
   return {
-    from: { email: deps.from.email, name: tenant.name },
+    from: { email: site.sender, name: tenant.name },
     to: { email: recipient.supporter.email },
     subject: mail.subject,
     ...withUnsubscribeUrl(mail, link.url),
@@ -120,7 +125,8 @@ const tenantOf = async (deps: EditionMailDeps, tenantId: string): Promise<Tenant
 /**
  * The message of one recipient of an edition, rebuilt for `mail.reconcile` from the event (its
  * id is the edition's) and the supporter id in the intent's key; null when that person is no
- * longer a confirmed member, so an unsubscribe ends a retry too.
+ * longer a confirmed member, so an unsubscribe ends a retry too, and when the site has no
+ * address left to send from.
  */
 export function editionMailSource(deps: EditionMailDeps): MailSource {
   return async (event, key) => {
@@ -135,9 +141,12 @@ export function editionMailSource(deps: EditionMailDeps): MailSource {
       const edition = await ctx.mailEditions.get(event.id);
       const supporter = await ctx.supporters.getProjectionById(supporterId);
       if (!edition || !supporter || !receivesBulk(supporter, edition.list)) return null;
+      const sender = bulkSender(deps.from.email, ctx.bulkMail, await ctx.sendingDomain.get());
+      if (!sender) return null;
       return {
         edition,
         supporter,
+        sender,
         signup: signupLocale(await ctx.supporters.eventsFor(supporter.id), edition.list),
         primaryHostname: (await ctx.hostnames.primary())?.hostname ?? null,
       };
@@ -151,8 +160,9 @@ export function editionMailSource(deps: EditionMailDeps): MailSource {
 /**
  * One run of `mailing.edition.deliver`: the next members of the list, as many as the tenant's
  * throughput still allows this minute, each through `sendOnce`. Returns `{}` when the list is
- * done (or the edition is gone), `{ next }` otherwise. A suspended tenant, or one without
- * mailing, sends nothing and is looked at again in a day (ADR 015 rule 7).
+ * done (or the edition is gone), `{ next }` otherwise. A suspended tenant, one without mailing
+ * and one without an address to send from send nothing and are looked at again in a day (ADR
+ * 015 rule 7).
  */
 export async function deliverEdition(
   deps: EditionMailDeps,
@@ -170,14 +180,27 @@ export async function deliverEdition(
   const batch = await deps.uow.run(principal, async (ctx) => {
     const edition = await ctx.mailEditions.get(editionId);
     if (!edition || edition.completedAt) return null;
-    const recent = await ctx.mailSends.attemptedSince(
-      EDITION_SUBSCRIBER,
-      new Date(started.getTime() - MINUTE)
-    );
-    const room = Math.max(0, perMinute - recent);
-    const members = room
-      ? await ctx.supporters.members(edition.list, { after: edition.deliveredThrough, limit: room })
-      : [];
+    const domain = await ctx.sendingDomain.get();
+    const sender = bulkSender(deps.from.email, ctx.bulkMail, domain);
+    // The domain went, or lost its verification, after the send: wait for it like a suspension.
+    if (!sender) return { wait: DAY };
+    const since = (ms: number) =>
+      ctx.mailSends.attemptedSince(EDITION_SUBSCRIBER, new Date(started.getTime() - ms));
+    let room = Math.max(0, perMinute - (await since(MINUTE)));
+    // Another edition of this tenant used the minute: look again when it has passed.
+    if (!room) return { wait: MINUTE };
+    // The site's own domain in its first days: at most so many per 24 hours.
+    const own = domain?.verifiedAt ? domain : null;
+    const dailyMax = own && warmUpDailyMax(own.firstBulkAt, started);
+    if (dailyMax) {
+      room = Math.min(room, Math.max(0, dailyMax - (await since(DAY))));
+      if (!room) return { wait: HOUR };
+    }
+    const members = await ctx.supporters.members(edition.list, {
+      after: edition.deliveredThrough,
+      limit: room,
+    });
+    if (own && !own.firstBulkAt && members.length) await ctx.sendingDomain.startWarmUp(started);
     const recipients = [];
     for (const supporter of members)
       recipients.push({
@@ -188,12 +211,12 @@ export async function deliverEdition(
       edition,
       room,
       recipients,
+      sender,
       primaryHostname: (await ctx.hostnames.primary())?.hostname ?? null,
     };
   });
   if (!batch) return {};
-  // Another edition of this tenant used the minute: look again when it has passed.
-  if (batch.room === 0) return later(MINUTE);
+  if ('wait' in batch) return later(batch.wait);
 
   const tenant = await tenantOf(deps, tenantId);
   let last: string | null = null;

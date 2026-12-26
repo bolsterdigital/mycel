@@ -888,6 +888,13 @@ export const STORAGE = {
     copies: [],
     retention: SITE_KEPT,
   },
+  // A domain name and the DNS records the mail provider asks for (0111); nothing of a person.
+  sending_domains: {
+    category: 'mail',
+    owner: 'tenant',
+    copies: IDS_ONLY,
+    retention: { kind: 'kept', why: 'until the site removes its sending domain' },
+  },
   mail_automation_runs: {
     category: 'mail',
     owner: 'tenant',

@@ -12,8 +12,13 @@ import type {
   MailSend,
   MailSendsRepository,
 } from '../../mailing/ports.js';
+import type {
+  SendingDomainKey,
+  SendingDomainRepository,
+  SendingDomainRow,
+} from '../../mailing/domain/ports.js';
 import { dayIn } from '../../ops/model.js';
-import type { TenantStore } from './store.js';
+import type { MemoryStore, TenantStore } from './store.js';
 import type { TenantInfo } from '../../tenants/ports.js';
 
 export function memoryMailArchives(
@@ -308,6 +313,50 @@ export function memoryMailFollows(s: TenantStore): MailFollowsRepository {
         .filter((a) => a.sectionId === sectionId)
         .sort((a, b) => b.announcedAt.getTime() - a.announcedAt.getTime());
       return rows[0] ? structuredClone(rows[0]) : null;
+    },
+  };
+}
+
+/** `ctx.sendingDomain`; an insert checks every tenant, like the unique index of `sending_domains`. */
+export function memorySendingDomain(store: MemoryStore, s: TenantStore): SendingDomainRepository {
+  const row = () => {
+    if (!s.sendingDomain) throw new Error('this tenant has no sending domain');
+    return s.sendingDomain;
+  };
+  /** Changes the row when it is still the registration `of`, as the keyed update in Postgres. */
+  const change = (of: SendingDomainKey, values: Partial<SendingDomainRow>): boolean => {
+    const r = s.sendingDomain;
+    if (r?.domain !== of.domain || r.createdAt.getTime() !== of.createdAt.getTime()) return false;
+    Object.assign(r, structuredClone(values));
+    return true;
+  };
+  return {
+    get: async () => structuredClone(s.sendingDomain),
+    async insert({ domain, createdAt }) {
+      if (s.sendingDomain || store.sendingDomainOwner(domain)) return false;
+      s.sendingDomain = {
+        domain,
+        providerRef: null,
+        records: [],
+        verifiedAt: null,
+        lastCheckedAt: null,
+        checkFailures: 0,
+        firstBulkAt: null,
+        createdAt,
+      };
+      return true;
+    },
+    saveState: async (of, { providerRef, records }) => change(of, { providerRef, records }),
+    setVerified: async (of, at) => change(of, { verifiedAt: at }),
+    recordCheck: async (of, at, failures) =>
+      change(of, { lastCheckedAt: at, checkFailures: failures }),
+    async startWarmUp(at) {
+      row().firstBulkAt ??= at;
+    },
+    async remove() {
+      const had = s.sendingDomain !== null;
+      s.sendingDomain = null;
+      return had;
     },
   };
 }

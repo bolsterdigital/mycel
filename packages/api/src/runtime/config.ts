@@ -51,6 +51,13 @@ const Config = z
       .optional(),
     MAIL_FROM: z.string().min(3),
     MAILER: z.enum(['console', 'tem']).default('console'),
+    /**
+     * Which domain a site's newsletters go out from (ADR 010 rule 8). `installation`: the
+     * address of MAIL_FROM, and a site's own domain once it set one up and it verified. `site`:
+     * only a site's own verified domain, for a host with several organisations, whose newsletters
+     * must not share one sender reputation. `site` needs a mailer that manages sending domains.
+     */
+    MAIL_SENDING_DOMAIN: z.enum(['installation', 'site']).default('installation'),
     /** Console mailer only: also write each message as JSON here (the e2e flow reads it). */
     MAILCHIMP_FIXTURE_ORIGIN: z
       .string()
@@ -221,6 +228,10 @@ const Config = z
   })
   .refine((c) => !(c.NODE_ENV === 'production' && c.MAILER === 'console'), {
     message: 'MAILER=console is not allowed in production',
+  })
+  .refine((c) => !(c.MAIL_SENDING_DOMAIN === 'site' && c.MAILER === 'tem'), {
+    message:
+      'MAIL_SENDING_DOMAIN=site needs a mailer that manages sending domains; MAILER=tem does not',
   })
   .refine((c) => !(c.NODE_ENV === 'production' && c.MAILCHIMP_FIXTURE_ORIGIN), {
     message: 'MAILCHIMP_FIXTURE_ORIGIN is not allowed in production',

@@ -42,6 +42,7 @@ Two tables change on the way:
 | `operators`, `operator_erasures`                                | Accounts of people who log in here and this installation's register of erased ones; a membership carries the address and source id instead.  |
 | The `tenants` row                                               | It is in the manifest; import creates the tenant through the platform path, with its audit row.                                              |
 | `api_keys`                                                      | Credentials of this installation. A hash that travels works here; create new keys after an import.                                           |
+| `sending_domains`                                               | A registration at this installation's mail provider ([mail.md](mail.md#sending-domain)); set the domain up again after an import.            |
 
 ## Import
 

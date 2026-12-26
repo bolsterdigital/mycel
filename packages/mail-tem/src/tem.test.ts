@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { renderConfirmationMail } from '@mycel/core';
+import { recordsVerify, renderConfirmationMail } from '@mycel/core';
 import { ConsoleMailer, TemMailer, outcomeOf } from './index.js';
 
 const fixture = (name: string) =>
@@ -240,5 +240,27 @@ describe('ConsoleMailer', () => {
       { kind: 'bounced', recipient: 'bounce+a@example.org' },
       { kind: 'complained', recipient: 'complaint+a@example.org' },
     ]);
+  });
+
+  it('pretends to manage sending domains, the same in every process, by the name of the domain', async () => {
+    const web = new ConsoleMailer(() => {});
+    const worker = new ConsoleMailer(() => {});
+    const added = await web.register('post.example.org');
+    expect(added.records.map((r) => [r.purpose, r.name, r.found])).toEqual([
+      ['dkim', 'mycel1._domainkey.post.example.org', false],
+      ['dkim', 'mycel2._domainkey.post.example.org', false],
+      ['return_path', 'bounces.post.example.org', false],
+      ['dmarc', '_dmarc.post.example.org', false],
+    ]);
+    expect(recordsVerify(added)).toBe(false);
+    // The worker never saw the registration and still answers for it.
+    expect(recordsVerify((await worker.check(added.ref))!)).toBe(true);
+
+    const pending = await worker.check((await web.register('pending.example.org')).ref);
+    expect(pending!.records.every((r) => !r.found)).toBe(true);
+    const nodmarc = (await worker.check((await web.register('nodmarc.example.org')).ref))!;
+    expect(nodmarc.usable).toBe(true);
+    expect(recordsVerify(nodmarc)).toBe(false);
+    expect(await worker.check('someone-elses-ref')).toBeNull();
   });
 });

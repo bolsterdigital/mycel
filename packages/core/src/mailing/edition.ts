@@ -45,6 +45,7 @@ import type { MailEditionLocale } from './ports.js';
 import type { Overview } from '../content/published/overview.js';
 import { resolveEditionOverviews } from './edition-overviews.js';
 import { ensureArchiveAddresses } from './archive.js';
+import { requireBulkSender } from './domain/service.js';
 import { UNSUBSCRIBE_PATH } from './unsubscribe.js';
 import '../content/ports.js';
 import '../entitlements/ports.js';
@@ -320,7 +321,7 @@ export const sendEdition = defineUseCase({
   name: 'mailing.edition.send',
   kind: 'command',
   description:
-    "Send an article as a newsletter to every confirmed subscriber of its list, except those whose address bounced or who reported a mail (`skipped` in the answer): stores the edition (per locale the published revision and the mail made from it, unchangeable afterwards) and plans its delivery. A subscriber gets the locale they signed up in when it is among `locales`, else the site's default locale, else the first. Refuses a locale that is not published, restricted content and a send past the monthly mail limit. Ordinary articles may send again; an edition profile needs the current expectedRevisionId and content:publish, sends once and publishes only when delivery.web is true.",
+    "Send an article as a newsletter to every confirmed subscriber of its list, except those whose address bounced or who reported a mail (`skipped` in the answer): stores the edition (per locale the published revision and the mail made from it, unchangeable afterwards) and plans its delivery. A subscriber gets the locale they signed up in when it is among `locales`, else the site's default locale, else the first. Refuses a locale that is not published, restricted content, a send past the monthly mail limit and a site that has no verified sending domain where the installation asks for one. Ordinary articles may send again; an edition profile needs the current expectedRevisionId and content:publish, sends once and publishes only when delivery.web is true.",
   requires: 'mailing:send',
   effect: 'send',
   consumes: 'mail.monthly_max',
@@ -345,6 +346,8 @@ export async function sendEditionNow(
 ) {
   const { principal } = ctx;
   requireEntitled(principal, 'mailing.enabled');
+  // Before anything is stored or published: a site that may not send bulk mail sends nothing.
+  await requireBulkSender(ctx);
   const used = await ctx.usage.mailsThisMonth();
   // A tenant at its limit sends nothing, whatever the list holds; the exact count follows.
   withinLimit(ctx, 'mail.monthly_max', used);

@@ -46,6 +46,9 @@
       ]}
     />
     {#if send.skipped}<p>{plural(t, 'admin.email.skipped', send.skipped)}</p>{/if}
+    {#if send.dailyMax && send.recipients > send.dailyMax}
+      <p>{fill(t('admin.email.spread'), { n: send.dailyMax.toLocaleString(data.locale) })}</p>
+    {/if}
     {#if data.recipientsHref}
       <p><a href={data.recipientsHref}>{t('admin.email.send.recipientsLink')}</a></p>
     {/if}

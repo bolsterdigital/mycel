@@ -14,6 +14,7 @@ const NAMED = [
   'tenant.export',
   'media.purge',
   'hostnames.reverify',
+  'mailing.domain.reverify',
   'connections.run',
   'assist.run',
 ] as const;

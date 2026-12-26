@@ -416,6 +416,60 @@ export const site = {
   'admin.domains.error.notVerified': 'Verify the domain before making it primary.',
   'admin.domains.error.isPrimary': 'Make another hostname primary before removing this one.',
   'admin.domains.error.notFound': 'That domain no longer exists on this site. Reload the page.',
+  'admin.domains.sending.title': 'Sending domain for newsletters',
+  'admin.domains.sending.intro.installation':
+    'Newsletters now go out from {sender}, the address of this installation. With a sending domain of your own they come from your own address, and you build your own name with mailbox providers.',
+  'admin.domains.sending.intro.own': 'Newsletters go out from {sender}.',
+  'admin.domains.sending.intro.none':
+    'This site cannot send newsletters yet. That takes a sending domain of its own whose DNS records have been found.',
+  'admin.domains.sending.add.title': 'Set up a sending domain',
+  'admin.domains.sending.add.domain': 'Domain',
+  'admin.domains.sending.add.hint':
+    'The domain after the @ of the address your newsletters come from, such as example.org. You need access to the DNS of that domain.',
+  'admin.domains.sending.add.submit': 'Set up',
+  'admin.domains.sending.records.intro':
+    'Add these records at the DNS provider of the domain, then check. A change in DNS can take a while.',
+  'admin.domains.sending.purpose.dkim': 'DKIM, the signature on your mail',
+  'admin.domains.sending.purpose.return_path': 'Return address, for mail that does not arrive',
+  'admin.domains.sending.purpose.spf': 'SPF, who may send for the domain',
+  'admin.domains.sending.purpose.dmarc': 'DMARC, what a mailbox does with forged mail',
+  'admin.domains.sending.record.found': 'found',
+  'admin.domains.sending.record.missing': 'not found yet',
+  'admin.domains.sending.record.optional': 'recommended',
+  'admin.domains.sending.checks.ok': 'Last checked {when}: every record was found.',
+  'admin.domains.sending.checks.failing':
+    'Last checked {when}: not every record was found ({n} times in a row). After three times newsletters no longer go out from this domain, until the records are back.',
+  'admin.domains.sending.warmUp':
+    'A new sending domain first builds trust with mailbox providers. For now at most {n} newsletters go out per 24 hours, doubling every day; a larger list is sent over several days.',
+  'admin.domains.sending.warmUp.start':
+    'This holds for the first ten days after your first newsletter.',
+  'admin.domains.sending.warmUp.until': 'This holds until {date}.',
+  'admin.domains.sending.removeQuestion.installation':
+    'Remove the sending domain? Newsletters then go out from the address of the installation again.',
+  'admin.domains.sending.removeQuestion.required':
+    'Remove the sending domain? This site can then send no newsletters.',
+  'admin.domains.sending.done.added':
+    '{hostname} is set up as the sending domain. Add the DNS records below, then check.',
+  'admin.domains.sending.done.verified':
+    'The sending domain {hostname} is verified. Newsletters now go out from this domain.',
+  'admin.domains.sending.done.notVerified':
+    'Not every DNS record of {hostname} was found yet. Below is what was found per record.',
+  'admin.domains.sending.done.unavailable':
+    'The mail provider did not answer. Nothing was changed; try again later.',
+  'admin.domains.sending.done.removed': 'The sending domain {hostname} was removed.',
+  'admin.domains.sending.error.taken': 'That domain is already in use as a sending domain.',
+  'admin.domains.sending.error.exists':
+    'This site already has a sending domain. Remove it first to set up another.',
+  'admin.domains.sending.error.none': 'This site no longer has a sending domain. Reload the page.',
+  'admin.domains.sending.error.changed':
+    'The sending domain was changed during the check. Reload the page and check again.',
+  'admin.domains.sending.error.unmanaged': 'This installation sets up no sending domains.',
+  // Audit and status names of the sending domain, here beside its screen (admin.ts is full).
+  'admin.audit.op.mailing.domain.add': 'Sending domain set up',
+  'admin.audit.op.mailing.domain.verify': 'Sending domain checked',
+  'admin.audit.op.mailing.domain.remove': 'Sending domain removed',
+  'admin.status.kind.mailing.domain.reverify': 'Sending domain checks',
+  'admin.status.task.mailing.domain.reverify': 'Sending domain check',
   'admin.locale.switch': 'Content language',
   'admin.locale.unknown': 'This site does not have that language.',
   'admin.locale.state.behind': 'translation is behind',

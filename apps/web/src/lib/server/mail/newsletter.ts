@@ -23,6 +23,7 @@ import { refusalOf } from '../http/refuse.js';
 import { runtime } from '../runtime.js';
 import { adminSiteUrls } from '../site.js';
 import { when } from '../content/content-admin.js';
+import { sendingDomainOf } from './sender.js';
 import type { UiKey } from '../../../i18n/index.js';
 
 export interface NewsletterTenant {
@@ -47,6 +48,7 @@ export const NEWSLETTER_OUTCOMES = {
   'no-recipients': 'admin.newsletter.overview.noRecipients',
   'lists-differ': 'admin.email.refused.listsDiffer',
   limit: 'admin.email.refused.limit',
+  'no-sending-domain': 'admin.email.refused.noSendingDomain',
   forbidden: 'admin.error.forbidden',
   failed: 'admin.email.refused.other',
 } as const satisfies Record<string, UiKey>;
@@ -80,6 +82,8 @@ export type SendState =
       /** Confirmed, but mail to the address bounced or was reported: they get nothing. */
       skipped: number;
       locales: { locale: string; subject: string }[];
+      /** The most newsletters the site starts per 24 hours while its own domain is new. */
+      dailyMax: number | null;
     }
   | { ok: false; reason: NewsletterOutcome };
 
@@ -97,6 +101,8 @@ export async function sendState(
 ): Promise<SendState> {
   const published = item.publication.filter((p) => p.publishedRevisionId).map((p) => p.locale);
   if (!published.length) return { ok: false, reason: 'not-published' };
+  const sending = await sendingDomainOf(principal);
+  if (!sending.sender) return { ok: false, reason: 'no-sending-domain' };
   const site = await emailSite(principal, tenant);
   const locales = [];
   let list = '';
@@ -116,7 +122,7 @@ export async function sendState(
       return { ok: false, reason: refusalOutcome(refusalOf(e)) };
     }
   }
-  return { ok: true, list, recipients, skipped, locales };
+  return { ok: true, list, recipients, skipped, locales, dailyMax: sending.dailyMax };
 }
 
 /** The lists a site signs people up to: one per list, named after its first signup form. */

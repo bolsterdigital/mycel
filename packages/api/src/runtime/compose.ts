@@ -247,6 +247,8 @@ export interface Runtime {
   clock: Clock;
   signer: Signer;
   mailer: Mailer;
+  /** The installation's own sender (MAIL_FROM); a front names a site's newsletter sender by it. */
+  mailFrom: { email: string; name?: string };
   /** Media files (TODO #10); the web front's delivery route reads variants from here. */
   blobs: BlobStore;
   /** The fake payment provider's payments, for its screen; null unless PAYMENT_PROVIDER=fake. */
@@ -337,6 +339,21 @@ export function createRuntime(
               : undefined,
           })
       : fakePayments;
+  const consoleMailer =
+    config.MAILER === 'console'
+      ? new ConsoleMailer(
+          // Form templates may contain free text: retain only delivery metadata in logs.
+          () => log.info('console mailer accepted'),
+          config.MAIL_SPOOL_DIR
+        )
+      : null;
+  const mailer: Mailer & MailFeedback =
+    consoleMailer ??
+    new TemMailer({
+      secretKey: config.TEM_SECRET_KEY ?? '',
+      projectId: config.TEM_PROJECT_ID ?? '',
+      region: config.TEM_REGION,
+    });
   const mailchimpRequest = createMailchimpRequester(config.MAILCHIMP_FIXTURE_ORIGIN);
   const uow = createUnitOfWork(appDb, {
     clock,
@@ -354,6 +371,12 @@ export function createRuntime(
     assistProviderLabel,
     emailRenderer: createEmailRenderer(),
     mailchimpDiscovery: { inspect: (key) => inspectMailchimp(key, mailchimpRequest) },
+    // Scaleway TEM registers no domains for us (ADR 010 rule 7): only the console mailer, which
+    // pretends, lets a site set one up.
+    bulkMail: {
+      ownDomain: config.MAIL_SENDING_DOMAIN === 'site' ? 'required' : 'optional',
+      domains: consoleMailer,
+    },
   });
   const tenants = createTenantDirectory(appDb);
   const identity = createIdentityStore(authDb, uuidv7Ids);
@@ -371,18 +394,6 @@ export function createRuntime(
     log,
     errors,
   });
-  const mailer: Mailer & MailFeedback =
-    config.MAILER === 'tem'
-      ? new TemMailer({
-          secretKey: config.TEM_SECRET_KEY ?? '',
-          projectId: config.TEM_PROJECT_ID ?? '',
-          region: config.TEM_REGION,
-        })
-      : new ConsoleMailer(
-          // Form templates may contain free text: retain only delivery metadata in logs.
-          () => log.info('console mailer accepted'),
-          config.MAIL_SPOOL_DIR
-        );
   const confirmation = {
     mailer,
     signer,
@@ -517,6 +528,7 @@ export function createRuntime(
     clock,
     signer,
     mailer,
+    mailFrom: confirmation.from,
     blobs,
     fakePayments,
     subscribers,

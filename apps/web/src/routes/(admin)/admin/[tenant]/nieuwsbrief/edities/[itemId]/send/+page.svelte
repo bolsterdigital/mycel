@@ -4,7 +4,7 @@
      leaves the page without JavaScript mailing the list. -->
 <script lang="ts">
   import { Button, Actions, Notice, Choices, Field } from '#lib/admin/ui/index.js';
-  import { plural, ui } from '../../../../../../../../i18n/index.js';
+  import { fill, plural, ui } from '../../../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
   let { data, form }: PageProps = $props();
   const t = $derived(ui(data.locale));
@@ -27,7 +27,10 @@
         { list: data.label, subject: data.subject }
       )}
     </p>
-    {#if data.skipped}<p>{plural(t, 'admin.email.skipped', data.skipped)}</p>{/if}
+    {#if data.skipped}<p>{plural(t, 'admin.newsletter.overview.skipped', data.skipped)}</p>{/if}
+    {#if data.dailyMax && (data.recipients ?? 0) > data.dailyMax}
+      <p>{fill(t('admin.email.spread'), { n: data.dailyMax.toLocaleString(data.locale) })}</p>
+    {/if}
     <form method="post" action="?/schedule&locale={encodeURIComponent(data.work)}">
       <input type="hidden" name="locale" value={data.work} />
       <input type="hidden" name="revisionId" value={data.revisionId} />
