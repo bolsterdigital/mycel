@@ -1,0 +1,212 @@
+# Admin patterns
+
+How a recurring part of the admin looks and which component draws it. A screen is built from these patterns, so the admin is improved once and not screen by screen. The decision behind it is in ADR 009 (native HTML first, one accessibility gate); the measurable quality contract is [frontend-quality.md](frontend-quality.md).
+
+Values live in one place, the tokens of [`admin.css`](../../apps/web/src/lib/theme/admin.css) on top of [`base.css`](../../apps/web/src/lib/theme/base.css). This page names tokens and never repeats a colour. Components live in [`lib/admin/ui`](../../apps/web/src/lib/admin/ui/index.ts), and every one of them is drawn in the catalogue at `/admin/<site>/_ui`, which exists outside production.
+
+Rejected: describing patterns per screen (each screen then has its own version to polish), and a separate design file as the source (it drifts the first time a token changes).
+
+## How to use this page
+
+- A new or changed screen uses only the patterns below. One that is missing is designed and chosen first, then built as a component with a catalogue entry, and only then used in a screen.
+- **Standard** says what holds. **In the code** says how far the shared component and the screens are, as measured on 2026-12-26. A deviation listed there is known work, not an example to copy.
+- The change that removes a deviation also removes it from this page.
+
+## Character
+
+A worksheet, not a reading medium. A calm warm-grey ground, white fields with a hairline, one green for the primary action, status in paired colours. Dense and precise, nothing decorative. What needs attention says so in words first and in a status colour second.
+
+- **Ground and fields.** The page is `--color-body-bg`; content stands in white fields (`--color-surface-bg`) with a `--border-width` line in `--color-border`. Borders do the work. `--shadow-1` belongs to a `Card`, `--shadow-2` to dialogs and popovers.
+- **One outline deep.** An outlined group inside an outlined group becomes a subheading, a table row or a tab.
+- **Two corners.** `--radius` for controls and for whatever holds rows or one line; `--radius-lg` for a card or section with content of its own.
+- **Status is a pair**: `--status-*-fg` on `--status-*-bg`, 7:1 or more in both themes. Unknown never looks like healthy.
+- **Controls** have a `--control-border-width` border in `--color-control-border` and are at least `--tap` high, also at 200% text. Focus is always visible in `--color-focus`.
+- **Dark** follows the system setting of the operator. There is no toggle.
+
+**Type.** The system font. `--step-0` for running text, `--step-2` for the one `h1`, `--step-1` for a section heading, `--step--1` for column headings, badges, breadcrumb and counts, never for a sentence someone has to read. `--font-mono` for keys, slugs and hostnames.
+
+**Space.** One rhythm: heading, a fixed gap, content. The component owns the gap; a screen adds no margin of its own. Lists and overviews use the whole workspace; a form or an edit screen keeps one column of `--read-width`. A field is as wide as what it holds (`size` on `Field`).
+
+**Links.** A link in running text is underlined. A row, tile or menu item that is recognisably navigation is not: its place, its shape and a visible sign such as a chevron say so at rest. Colour or hover alone is not enough. A title in a table is a link in a row of plain cells, so it keeps its underline.
+
+**Words.** Every label comes from the i18n catalogues in every admin locale. Verbs for what the system does, status in words, relative dates with the full date as `title`. Never a revision id, a UTC time or a raw operation name. Help that is noise after one reading waits behind an ⓘ.
+
+**Icons** come from [`icons.ts`](../../apps/web/src/lib/admin/ui/icons.ts) and support a label; they do not replace it.
+
+## Page order
+
+A list screen starts with its work. From top to bottom: one line with the title and its action, one row of filters, the list. Nothing else stands above the first row.
+
+- **Component**: `OverviewPage`, with `PageHeader` and the filter bar inside it. A screen fills the snippets and keeps the order.
+- **Tokens**: `--space-2` between header, filters and list.
+- **Budget**: at 1280 × 900 the first row starts within about 200 px of the top of the content. Header line, filter row, column headings and the two gaps between them take about 180 px, so there is no room for a second line anywhere.
+- The count and the choice of columns share the line of the column headings. Active filters are chips under the filter row and take a line only when there are any.
+- Actions on several rows take no room above the list until a row is selected. Without JavaScript their form stands under the list.
+- **Do** put a longer explanation of the list behind the ⓘ of `listInfo`. **Don't** put an introduction, an upload form or a second heading between the title and the list.
+- **Catalogue**: `_ui/overview`.
+- **In the code: not yet.** First row below the top of the content, at 1280 × 900 in the Dutch admin with demo content:
+
+| Screen                      | Now    | What stands above the first row                              |
+| --------------------------- | ------ | ------------------------------------------------------------ |
+| Recurring donations         | 797 px | filters stacked in a column, a figure and an explanation     |
+| Donations                   | 619 px | filters stacked in a column                                  |
+| Supporters                  | 549 px | filters stacked in a column                                  |
+| Pages, articles             | 509 px | framed filters, a line with count and columns, the bulk form |
+| People                      | 464 px | filters stacked in a column                                  |
+| Media as a list             | 448 px | framed filters on two lines, count                           |
+| Newsletter subscribers      | 422 px | filters stacked in a column                                  |
+| Log                         | 299 px | description, framed filters                                  |
+| Menus                       | 231 px | breadcrumb on its own line, description, section heading     |
+| Sections, groups, campaigns | < 200  | within budget                                                |
+
+A fixed bar across the top of every screen is not designed. This page takes no position on it.
+
+## Page header
+
+Where you are, the one `h1` and the primary action, in the same place on every screen.
+
+- **Component**: [`PageHeader`](../../apps/web/src/lib/admin/ui/page/PageHeader.svelte), which holds `Breadcrumb`. A page pattern renders it; only a screen without a pattern calls it.
+- **Tokens**: `h1` at `--step-2`; breadcrumb at `--step--1`; an optional line under the title in `--color-muted-fg`, at most `--measure` wide; `--space-2` to what follows on a list, `--space-3` elsewhere.
+- The breadcrumb stands on every screen except the dashboard, directly above the title or on its line, so the title does not jump between screens.
+- The primary action stands at the end of the title's line. Other links beside it are `secondary` or `link`.
+- **Do** give a screen one filled button. **Don't** place the primary action under the explanation or repeat the title as a section heading.
+- **Catalogue**: the top of `_ui`, and every page of `_ui/<pattern>`.
+- **In the code: partly.** The place of title and action is right wherever `actions` is used. The breadcrumb is missing on most list screens (people, sections, forms, supporters, donations, access, team, domains, the newsletter) and takes a 44 px line of its own where it exists. Team and domains put their action under the text. People has two filled buttons.
+
+## Section
+
+A part of a screen that has a subject of its own.
+
+- **Component**: [`Section`](../../apps/web/src/lib/admin/ui/page/Section.svelte) for facts, rows and tables; [`SettingsSection`](../../apps/web/src/lib/admin/ui/page/SettingsSection.svelte) for a form with its own save (see [Form section](#form-section)).
+- **Tokens**: heading `--step-1`; count and the one line of explanation `--step-0` in `--color-muted-fg`; `--space-1` between heading, line and content; `--space-4` between sections.
+- **Do** say in one line what the section is for and put the rest behind `info`. **Don't** write a bare `<h2>` in a route, or give a screen with one section a section heading.
+- **Catalogue**: `_ui#ui-status-lines`.
+- **In the code: component yes, screens partly.** 17 routes use `Section`. Bare `<h2>` headings remain in the detail screen of a connection, a submission, an edition, the revisions of an item, domains and the profile.
+
+## Card
+
+A thing with a picture or a few facts, one among several.
+
+- **Component**: [`Card`](../../apps/web/src/lib/admin/ui/display/Card.svelte) in a [`CardGrid`](../../apps/web/src/lib/admin/ui/display/CardGrid.svelte).
+- **Tokens**: `--color-surface-bg`, `--border-width` in `--color-border`, `--radius-lg`, `--shadow-1`; padding `--space-1` by `--space-2`; title `--step-0`; `--space-2` between cards.
+- With `href` the title is the one link and the whole card is its target.
+- **Do** use cards for images and for destinations. **Don't** use them for equal records that are compared on their columns: that is a table.
+- **Catalogue**: `_ui#ui-cards`.
+- **In the code: yes.** API keys and domains are still cards where a table fits.
+
+## Table
+
+Equal things, compared on their columns. Chosen: small capitals as column headings, in a white card.
+
+- **Component**: [`Table`](../../apps/web/src/lib/admin/ui/display/Table.svelte) with `card`, and `stack` when its rows are records, so a row becomes a block on a narrow screen.
+- **Tokens**: card on `--color-surface-bg` with `--border-width` in `--color-border` and `--radius`; column headings `--step--1`, capitals, `--color-muted-fg`; cells `--step-0`, 0.75rem by `--space-2`, a hairline between rows and none under the last.
+- What it is stands on the left as the row's heading and link. A time stands in the last column of facts, at the end of its cell and in `--color-muted-fg`. Figures use `numeric`.
+- **Do** hide the caption when it repeats the title (`hideCaption`). **Don't** style a heading, a cell or a width in the route.
+- **Catalogue**: `_ui#ui-table`.
+- **In the code: component yes, screens partly.** 30 of 43 tables have `card`. Without it: pages and articles, their trash and bulk result, forms, team, the detail screen of a connection, two tables of the site settings, media with its trash and bulk result, and the chart colours. The catalogue's own example lacks it too. `Table` has no way to mark a time, so times stand left and unmuted.
+
+## Rows in a card
+
+A short list whose rows are read, not compared: waiting work, the latest actions.
+
+- **Component**: none yet, only the classes `ui-rows` and `ui-row` in [`ui.css`](../../apps/web/src/lib/admin/ui/ui.css).
+- **Tokens**: the card of a table; a row is 0.75rem by `--space-2`: what it is, its state in `--color-muted-fg`, the time at the end in `--color-muted-fg`. Below 36rem a row stacks.
+- **Do** use it for at most three facts per row. **Don't** use it where someone wants to sort or filter.
+- **Catalogue**: missing.
+- **In the code: partly.** The look is right on status, notifications and the launch checklist, which each write the markup by hand.
+
+## Navigation row
+
+A list in which opening the row is the only thing to do, such as the fields of a form.
+
+- **Component**: [`RowAction`](../../apps/web/src/lib/admin/ui/nav/RowAction.svelte).
+- **Tokens**: title bold, facts under it in `--color-muted-fg`, `--space-2` around it, a chevron at the end, `--color-muted-bg` on hover.
+- **Do** make the whole row one link without an underline and keep any other action outside it, with a tab stop of its own. **Don't** add an "Edit" button to a row that already opens.
+- **Catalogue**: `_ui#ui-navigation-row`.
+- **In the code: yes**, on forms, their fields, editions and newsletter lists.
+
+## Row actions
+
+What can be done with one row of a table. Chosen: text links at the end of the row, one menu when the row is narrow.
+
+- **Component**: [`RowActions`](../../apps/web/src/lib/admin/ui/display/RowActions.svelte), rendered twice by the route: with `menu` under the title and without it in the last column. The width of the table shows one of the two.
+- **Tokens**: `Button` with `link`; `--space-1` between actions; the column is as wide as its buttons.
+- The links appear on hover and on focus, and are always visible on a screen without hover. They keep their place, so a row does not jump.
+- A destructive action is a `ConfirmAction` with `link`, last in the row.
+- **Do** give the menu the name of its row. **Don't** put filled or outlined buttons in a row, or an action behind an icon alone.
+- **Catalogue**: `_ui#ui-row-actions`.
+- **In the code: component yes, screens hardly.** Only pages and articles use it. Team, media's trash and the content trash still have outlined buttons in the row.
+
+## Filter bar
+
+- **Component**: none yet, only the class `ui-filter-bar` in [`ui.css`](../../apps/web/src/lib/admin/ui/ui.css), with [`FilterChips`](../../apps/web/src/lib/admin/ui/nav/FilterChips.svelte) under it.
+- **Tokens**: one wrapping row without a frame or fill; labels `--step--1` in `--color-muted-fg` above their field; `--space-1` between lines and `--space-2` between fields.
+- A `GET` form, so it filters without JavaScript and the filter is in the address. Search first, then the one or two filters used most, the rest behind "More filters", then the button.
+- **Do** make the button `secondary` and show "Clear" as a `link` only when a filter is on. **Don't** stack the fields in a column or give them the width of a form.
+- **Catalogue**: only the chips, `_ui#ui-filter-chips`; `_ui/overview` shows a form without the bar.
+- **In the code: not yet.** Pages, media and the log have the row, in a frame. People, supporters, donations, recurring donations and subscribers stack their fields and have a filled button.
+
+## Empty state
+
+A list with nothing in it. Chosen: the full form everywhere, with an icon, a title, one sentence and the action that fills the list.
+
+- **Component**: [`EmptyState`](../../apps/web/src/lib/admin/ui/feedback/EmptyState.svelte), through `empty` on `OverviewPage` or directly in a section.
+- **Tokens**: the white card of a table; contents centred, `--space-1` apart, with `--space-4` above and below; icon and sentence in `--color-muted-fg`; title `--step-1`; the action a primary button.
+- The action is left out for someone who may not perform it, and when the list fills by itself. A filter that finds nothing says so and offers to clear the filter; it is not an invitation to create something.
+- **Do** say what will appear here and what it is good for. **Don't** leave a list at "Nothing here yet", or show the same action in the header as well.
+- **Catalogue**: `_ui#ui-cards`, without an icon.
+- **In the code: not yet.** The component takes all four parts, but draws a dashed outline on the page's ground and starts at the left. Only campaigns, connections and menus fill in icon, sentence and action.
+
+## Status line
+
+How a part of the site stands when there is nothing to list.
+
+- **Component**: [`StatusLine`](../../apps/web/src/lib/admin/ui/feedback/StatusLine.svelte); [`StatusSummary`](../../apps/web/src/lib/admin/ui/feedback/StatusSummary.svelte) for the verdict on a whole screen, in the same form.
+- **Tokens**: the card of a table, 0.875rem by `--space-2`; a mark in a status pair; the sentence; the moment at the end in `--color-muted-fg`. `unknown` has a dashed border.
+- **Do** use it for a state ("No task is stuck"). **Don't** use it for a list that can be filled, which is an empty state, or for the answer to an action, which is a `Notice`.
+- **Catalogue**: `_ui#ui-status-lines`.
+- **In the code: yes.**
+
+## Badge
+
+- **Component**: [`Badge`](../../apps/web/src/lib/admin/ui/feedback/Badge.svelte).
+- **Tokens**: a pill in a status pair with a `--border-width` line in its own colour, `--step--1`.
+- **Do** give each badge one property: the status and "changed since" are two badges. **Don't** let the colour say something the word does not.
+- **Catalogue**: `_ui#ui-badges`.
+- **In the code: yes.** The language codes in the content list are markup of their own.
+
+## Key and value list
+
+Facts about one thing. Chosen: two columns, stacked when narrow.
+
+- **Component**: [`MetaList`](../../apps/web/src/lib/admin/ui/display/MetaList.svelte).
+- **Tokens**: the white card of a table with a hairline between pairs; the term in `--color-muted-fg` and normal weight in a narrow first column of 10rem, the value beside it; under 32rem the term stands above its value.
+- **Do** write a value the way a person says it, with a link where there is something to open. **Don't** write a `<dl>` in a route, or put the values far from their terms.
+- **Catalogue**: `_ui#ui-meta`.
+- **In the code: partly.** Two columns and the stacked form work. The card and the hairlines are missing, the term is bold, and its column grows to a third of the width. API keys, submissions and giving figures have lists of their own.
+
+## Action group
+
+- **Component**: [`Actions`](../../apps/web/src/lib/admin/ui/display/Actions.svelte) with [`Button`](../../apps/web/src/lib/admin/ui/display/Button.svelte); [`ConfirmAction`](../../apps/web/src/lib/admin/ui/feedback/ConfirmAction.svelte) for what cannot be undone.
+- **Tokens**: `--space-1` between buttons; every button `--tap` high with `--radius`. `primary` is filled in `--color-primary-bg`, `secondary` outlined, `link` underlined, `danger` filled in `--color-danger-bg`.
+- The action that completes the task comes first, then the others, then cancel as a `link`. A destructive action stands last, starts as a `secondary` button and is filled only on the button that carries it out.
+- Labels stay whole. Buttons wrap as a whole, or stand in one column with `stack` once the group is narrower than 36rem.
+- **Do** put the save at the end of the fields it saves. **Don't** place two filled buttons in one group, or hide a label behind an icon.
+- **Catalogue**: `_ui#ui-buttons`, `_ui#ui-confirm`.
+- **In the code: component yes, screens partly.** Deleting a media file starts as a filled danger button.
+
+## Form section
+
+- **Component**: [`SettingsSection`](../../apps/web/src/lib/admin/ui/page/SettingsSection.svelte) for a part with its own save, [`FormPage`](../../apps/web/src/lib/admin/ui/page/FormPage.svelte) for something new, [`Fieldset`](../../apps/web/src/lib/admin/ui/form/Fieldset.svelte) for a group and [`Field`](../../apps/web/src/lib/admin/ui/form/Field.svelte) for one control.
+- **Tokens**: a white card with `--radius-lg` and `--space-2` padding, at most `--form-width`; heading `--step-1`; `--space-2` between fields. A group inside the card has a subheading and no outline.
+- **Do** order fields the way the site shows them and fold what rarely changes (`collapsed`). **Don't** draw a legend through a border, or give a two-digit number a full line.
+- **Catalogue**: `_ui/settings`, `_ui/form`, `_ui#ui-form`.
+- **In the code: partly.** `SettingsSection` is right. `Fieldset` still draws an outline when it is not nested, and the form of `FormPage` stands on the ground without a card.
+
+## Screens without a page pattern
+
+`OverviewPage`, `DetailPage`, `SettingsPage`, `FormPage`, `EditPage` and `SystemState` each own a header and an order. These screens place their parts themselves and move to a pattern when they are next rebuilt: the dashboard, the detail screens of a supporter, a donation, a connection, a form and a submission, the list of forms, the campaign result, status, notifications, launch, export, team, domains, management, the revisions of an item and the send screens of the newsletter.
+
+## What proves it
+
+A change to a component here is checked in the catalogue by the UI gate of [`ui-gate.spec.ts`](../../apps/web/e2e/ui-gate.spec.ts): 320 CSS px and 200% text in both admin locales, whole labels, targets of 44 px, axe in light and dark. The budget under [Page order](#page-order) has no gate yet; the change that meets it on the content list adds one.

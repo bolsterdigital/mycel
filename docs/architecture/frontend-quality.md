@@ -1,6 +1,6 @@
 # Frontend quality as a delivery contract
 
-Mycel targets Lighthouse **100/100/100/100** for public, indexable pages: Performance, Accessibility, Best Practices and SEO. This is a product requirement adopted on 2026-10-24, not a claim that the current application scores 100. The same standard covers realistic content, translations and supported theme values, not only an empty demo. An accessible and fast authoring interface matters too; intentional `noindex` on admin and private routes must stay intact.
+Mycel targets Lighthouse **100/100/100/100** for public, indexable pages: Performance, Accessibility, Best Practices and SEO. This is a product requirement adopted on 2026-10-24, not a claim that the current application scores 100. The same standard covers realistic content, translations and supported theme values, not only an empty demo. An accessible and fast authoring interface matters too; intentional `noindex` on admin and private routes must stay intact. What an admin screen is built from, and how each part looks, is in [admin-patterns.md](admin-patterns.md).
 
 This document specifies the measurements and the feedback into construction under ADR 009, 013, 018, 020 and 022. Rejected: treating a Lighthouse badge as proof of accessibility or user experience, and fixing each page separately after delivery while leaving its shared cause intact.
 
