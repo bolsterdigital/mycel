@@ -1,8 +1,8 @@
 // How a visitor arrived, from the browser to the row (ADR 044 rules 4 to 7; docs/reference/
 // analytics.md § Arrivals), on the site of the measurement flow once its administrator switched
 // it on: a visitor from a search engine sends the form too soon, is refused, sends it again, and
-// the submission holds the class. The page is never kept for the next visitor. The search term
-// and the campaign value planted in the request are in no table afterwards; the same search finds
+// the submission holds the class. The page is never kept for the next visitor. The search term,
+// the campaign value and the cookie planted in the request are in no table afterwards; the same search finds
 // the address, so it does look. Core's `arrival.test.ts` has every class, and
 // `packages/db/src/supporters/arrivals.test.ts` what happens to it from here.
 import { expect, type Page } from '@playwright/test';
@@ -65,6 +65,9 @@ export async function exerciseArrival(page: Page, slug: string, system: Principa
   const email = `herkomst-${stamp}@example.org`;
   const term = `zoekterm${stamp}`;
   const campaign = `campagne${stamp}`;
+  const cookie = `koekje${stamp}`;
+  const { origin } = new URL(page.url());
+  await visitor.addCookies([{ name: '_fbp', value: cookie, url: origin }]);
   try {
     await tab.goto(`${path}?utm_campaign=${campaign}`, { referer: 'https://t.co/x' });
     await expect(arrival).toHaveValue('tagged');
@@ -93,6 +96,7 @@ export async function exerciseArrival(page: Page, slug: string, system: Principa
     expect(await tablesWith(email)).toContain('form_submissions');
     expect(await tablesWith(term)).toEqual([]);
     expect(await tablesWith(campaign)).toEqual([]);
+    expect(await tablesWith(cookie)).toEqual([]);
   } finally {
     await visitor.close();
   }
