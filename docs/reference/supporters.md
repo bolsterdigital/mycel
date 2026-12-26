@@ -58,6 +58,29 @@ Comped and gifted access to an access tier ([content-model.md](content-model.md#
 
 The projection's `grants` holds one standing grant per tier (`tierId`, `kind`, `grantedAt`, `until` or null), ordered by tier id: in fold order a later grant for a tier replaces the earlier one and a revoke removes it, so every arrival order gives the same grants. `until` is a stored fact and its end is exclusive; an expired grant stays in the projection until a revoke or a newer grant, and `hasAccess` compares it with the clock at each read (ADR 019 rule 4). The reason stays in the event and is not in the projection. An event whose props no longer name a tier changes nothing: erasure empties the props of the supporter's events and the projection's `grants`, so a re-fold gives no grant back.
 
+### Everything about one person
+
+`supporter.record.export` (command, effect `export`) returns everything the site keeps about one supporter as JSON, for an access request ([ADR 003](../adr/003-supporter-identity-and-event-log.md) rule 5). It takes a `supporterId` and requires `supporters:export` together with the read right of every source: `supporters:read`, `forms:read`, `donations:read`, `mailing:read` and `connections:read`. Whoever lacks one is refused; the file never leaves a part out without saying so. An erased supporter is `not_found` from the moment the erasure is registered, like an id of another tenant. The audit row names the supporter id. The admin offers "Download all data" at the end of the supporter's page.
+
+The file (`mycel.supporter-record.v1`, `packages/core/src/supporters/record/model.ts`) holds `supporter`, `events` with their whole payload, `submissions` with labelled answers, `participations`, `payments` and `subscriptions` with their steps, `mandates`, `mail` (editions and welcome series), `transfers` to connected services and `signins`. It names nobody of the team.
+
+A submission is the supporter's own when one of their events, participations or payments refers to it, or when the form's e-mail field holds their address and nobody else's record refers to it. A submission of somebody else that names the address is listed under `mentions` by id, form and date only: what is in it is about its sender too. After a readmission ([ADR 032](../adr/032-erasure-and-explicit-readmission.md)) only submissions of the new lifecycle count.
+
+`leftOut` names what the file does not hold:
+
+| Code                   | What it is                                                | How to answer for it                                                                         |
+| ---------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `queue`                | Outbox events and jobs                                    | Working copies of what the file shows; they go at their term                                 |
+| `service_mail`         | Send rows of confirmation, sign-in, form and series mails | They name an event, not a person; the steps of a series are in `mail.series`                 |
+| `short_lived_checks`   | Pending sign-in links, signup seats, rate limits          | Gone within days                                                                             |
+| `audit_log`            | What the team did                                         | Names a supporter by id only                                                                 |
+| `erasure_register`     | Keyed hashes that keep an erased address erased           | No address, permanent                                                                        |
+| `archives_and_backups` | Site archives and database snapshots                      | The same data at an earlier moment                                                           |
+| `provider_copies`      | What a payment, mail or newsletter provider keeps         | Ask that provider                                                                            |
+| `people_and_team`      | The people register and team accounts                     | Not derived from supporters ([ADR 034](../adr/034-person-erasure.md)); look there separately |
+
+`packages/db/src/portability/storage/record-coverage.ts` gives every catalogued copy of a supporter (§ Where copies are kept) a place in the file or one of these codes, and `packages/db/src/supporters/records.test.ts` fails on a copy without one.
+
 ## Changing an address
 
 `supporter.email.update` (capability `supporters:write`) takes `supporterId`, `newEmail` and a `reason` (the evidence: who asked, through which channel). It locks both address hashes in sorted order, rereads the supporter, and refuses with `conflict` when the supporter changed meanwhile, another supporter holds the new address, an erased lifecycle would be reused, or a change for the same supporter was recorded in the same millisecond. Otherwise it appends `supporter.email_changed` with `old_email`, `new_email` and `reason` and folds it; the address is never overwritten in place. After the change the old address no longer resolves: an event that still uses it starts a new supporter.

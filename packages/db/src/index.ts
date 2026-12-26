@@ -98,6 +98,7 @@ import {
   mailSendsRepository,
 } from './mailing.js';
 import { rateLimiter } from './operations/rate-limit.js';
+import { supporterRecordReader } from './supporters/records.js';
 import { supporterRepository } from './supporters.js';
 import type { Database } from './infra/schema.js';
 import { usageReader } from './operations/usage.js';
@@ -338,6 +339,7 @@ export function createUnitOfWork(db: Kysely<Database>, deps: UnitOfWorkDeps): Un
           submissions: submissionRepository(trx, tenantId),
           rateLimits: rateLimiter(trx, tenantId, deps.clock),
           supporters: supporterRepository(trx, tenantId, deps.ids),
+          supporterRecords: supporterRecordReader(trx, tenantId),
           admissions: supporterAdmissions(trx, tenantId, deps.clock),
           mailSends: mailSendsRepository(trx, tenantId),
           mailEditions: mailEditionsRepository(trx, tenantId),

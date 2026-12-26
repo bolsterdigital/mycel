@@ -196,6 +196,7 @@ import { UseCaseRegistry, type UseCase } from './registry.js';
 import { changeSupporterEmail, getSupporter } from './supporters/service.js';
 import { listSupporters } from './supporters/listing.js';
 import { exportSupporters } from './supporters/export.js';
+import { exportSupporterRecord } from './supporters/record/export.js';
 import { getSupporterTimeline } from './supporters/timeline.js';
 import { getSupporterActivity } from './supporters/activity.js';
 import { createAccessGrant, revokeAccessGrant } from './supporters/access.js';
@@ -418,6 +419,7 @@ export const useCases = {
   getSupporter,
   listSupporters,
   exportSupporters,
+  exportSupporterRecord,
   getSupporterTimeline,
   getSupporterActivity,
   changeSupporterEmail,
