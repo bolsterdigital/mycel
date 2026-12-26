@@ -31,9 +31,10 @@ export const SHARDS = [
  * docs/architecture/testing.md § End-to-end flows. Bytes per spec and specs per suite are bounded
  * too, and the suite doubled in seven weeks within both. From 800 to 810 for the row block: four
  * examples in two languages, and one run for its measures. From 810 to 811 for the sending domain
- * of a site's newsletters: one flow, in one language per project.
+ * of a site's newsletters: one flow, in one language per project. From 811 to 815 for the carousel: two
+ * more examples of the gallery in two languages; its flow replaced the one of the scrolling row.
  */
-export const MAX_RUNS = 811;
+export const MAX_RUNS = 815;
 
 /** The Playwright arguments for shard `plan`, counted from one; null when there is no such shard. */
 export const specsOf = (plan) =>

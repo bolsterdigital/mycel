@@ -31,6 +31,7 @@
 @import './blocks/cta.css' layer(components);
 @import './blocks/cta-wide.css' layer(components);
 @import './blocks/row.css' layer(components);
+@import './blocks/gallery.css' layer(components);
 @import './blocks/timeline.css' layer(components);
 @import './blocks/media-stage.css' layer(components);
 @import './blocks/chart.css' layer(components);
@@ -703,40 +704,6 @@
   }
   .cta-band a:not(.button) {
     color: inherit;
-  }
-
-  /* Galleries: every image in one shape, cut on its focal point, so a row of mixed photos lines up.
-     A row snaps but does not trap: `proximity` lets a keyboard or a wheel stop between two images. */
-  .gallery-list {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    gap: var(--space-2);
-  }
-  .gallery-grid .gallery-list {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-  }
-  .gallery-row .gallery-list {
-    display: flex;
-    overflow-x: auto;
-    overscroll-behavior-inline: contain;
-    scroll-snap-type: x proximity;
-    padding-block-end: var(--space-1);
-  }
-  .gallery-row .gallery-list > li {
-    flex: 0 0 min(85%, 28rem);
-    scroll-snap-align: start;
-  }
-  .gallery figure {
-    margin: 0;
-  }
-  .gallery img {
-    display: block;
-    width: 100%;
-    height: auto;
-    aspect-ratio: 4 / 3;
-    object-fit: cover;
   }
 
   /* Callouts: the label carries the meaning; colour is a validated pair. */

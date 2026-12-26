@@ -165,13 +165,17 @@ function wingsImage(block: WpBlock, ctx: MapContext): Mapped {
   return blocks({ type: 'image', props: { ...use, layout: imageLayout(str(a.layout)) } });
 }
 
-function gallery(images: { id: unknown; alt: string; caption: string }[], ctx: MapContext): Mapped {
+function gallery(
+  images: { id: unknown; alt: string; caption: string }[],
+  ctx: MapContext,
+  variant: 'grid' | 'carousel' = 'grid'
+): Mapped {
   const uses: Record<string, unknown>[] = [];
   for (const image of images) {
     const use = imageUse(image.id, image.alt, false, image.caption, ctx);
     if (typeof use !== 'string') uses.push(use);
   }
-  return blocks({ type: 'gallery', props: { images: uses } });
+  return blocks({ type: 'gallery', props: { variant, images: uses } });
 }
 
 function coreGallery(block: WpBlock, ctx: MapContext): Mapped {
@@ -196,6 +200,7 @@ function coreGallery(block: WpBlock, ctx: MapContext): Mapped {
   );
 }
 
+/** Dreamkit's own gallery block is its carousel; WordPress's is a grid. */
 function wingsGallery(block: WpBlock, ctx: MapContext): Mapped {
   const images = Array.isArray(block.attrs.images) ? block.attrs.images : [];
   return gallery(
@@ -204,7 +209,8 @@ function wingsGallery(block: WpBlock, ctx: MapContext): Mapped {
       alt: str(i.alt),
       caption: plainText(str(i.caption)),
     })),
-    ctx
+    ctx,
+    'carousel'
   );
 }
 

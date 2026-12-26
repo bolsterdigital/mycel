@@ -28,6 +28,7 @@ import { exerciseBlockNames } from './lib/blocks/names';
 import { exerciseBlockMove } from './lib/block-move';
 import { exerciseRowEditor } from './lib/blocks/row-editor';
 import { tenantId, withInvoker } from './lib/invoker';
+import { exerciseCarousel } from './lib/media/carousel';
 import { NARROW, TEXT_SIZES, layoutGate, setTextSize, setTextSpacing } from './lib/layout';
 import { ADMIN, login } from './lib/login';
 import { LIVE_ADMIN, LIVE_READER, ensureLiveAdmin } from './lib/content-admin/live-accounts';
@@ -1848,17 +1849,8 @@ test.describe('block card details', () => {
     ).toContainText('Opgeslagen als nieuwe revisie');
   });
 
-  // The row scrolls inside itself: a phone's page stays still, and a keyboard reaches every photo.
-  test('a gallery row scrolls by keyboard at 320 px without moving the page', async ({ page }) => {
-    await page.setViewportSize(NARROW);
-    await page.goto('/probe/blok-gallery-row-content');
-    await layoutGate(page);
-    const row = page.locator('.gallery-row .gallery-list');
-    await row.focus();
-    await expect(row).toBeFocused();
-    await page.keyboard.press('ArrowRight');
-    await expect.poll(() => row.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
-  });
+  test('a carousel shows one photo at a time, with or without a script', ({ page }) =>
+    exerciseCarousel(page));
 
   // Dates by a native control, without a script; a row without one is refused by name.
   test('a new timeline wants two events with a date and saves', async ({ page }) => {

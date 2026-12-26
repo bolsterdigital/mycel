@@ -98,6 +98,7 @@ export {
   rowLengthWarnings,
   type RowLengthMessage,
 } from './content/blocks/row.js';
+export { GALLERY_ROWS } from './content/media/gallery-block.js';
 export { socialConversationLinks } from './content/blocks/social-conversation.js';
 export {
   CHART_SHAPES,

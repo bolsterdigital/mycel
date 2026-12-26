@@ -262,7 +262,7 @@ describe('media references of blocks', () => {
     const gallery = (...ids: string[]) => ({
       id: 'g',
       type: 'gallery' as const,
-      version: 1 as const,
+      version: 2 as const,
       props: { images: ids.map(shot) },
     });
     await expectCode(

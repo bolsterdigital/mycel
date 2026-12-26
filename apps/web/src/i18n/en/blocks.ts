@@ -382,7 +382,7 @@ export const blocks = {
   'admin.block.option.bar': 'Bar',
   'admin.block.option.filled': 'Filled',
   'admin.block.option.grid': 'Grid',
-  'admin.block.option.row': 'Row to scroll through',
+  'admin.block.option.carousel': 'Carousel',
   'admin.block.option.newest': 'Newest first',
   'admin.block.option.oldest': 'Oldest first',
   'admin.block.option.info': 'Information',

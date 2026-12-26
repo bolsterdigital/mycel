@@ -56,6 +56,38 @@ const rowBeside = (box: { rem: number; share: number }) => {
   ].join(', ');
 };
 
+/** How an image stands on the stage of a carousel (theme/blocks/gallery.css): it fills it or stands
+ *  on it whole. From 5:4 to 16:9 the cut on a stage of 3:2 takes a sixth at most. */
+export type StageFit = 'fill' | 'whole';
+export const stageFit = ({ width, height }: { width: number; height: number }): StageFit =>
+  width / height >= 1.25 && width / height <= 1.78 ? 'fill' : 'whole';
+/** A portrait makes the stage square on a phone. */
+export const isTall = ({ width, height }: { width: number; height: number }) =>
+  rowShape({ width, height }) === 'portrait';
+
+/** The width of an image on the stage, as shares of the rail: all of it, unless it stands whole and
+ *  is narrower than the stage, which is square under 40rem when the series has a portrait. */
+function stageSizes(rail: { from: string[]; medium: string; narrow: string }) {
+  return (image: { width: number; height: number }, tall: boolean) => {
+    const ratio = stageFit(image) === 'fill' ? Infinity : image.width / image.height;
+    const of = (length: string, stage: number) =>
+      ratio < stage
+        ? `calc(${(ratio / stage).toFixed(3)} * ${length})`
+        : length.startsWith('(')
+          ? `calc${length}`
+          : length;
+    return [
+      ...rail.from.map((step) => {
+        const [, condition, length] = /^(\(.+?\)) (.+)$/.exec(step)!;
+        return `${condition} ${of(length!, 1.5)}`;
+      }),
+      `(min-width: 40rem) ${of(rail.medium, 1.5)}`,
+      of(rail.narrow, tall ? 1 : 1.5),
+    ].join(', ');
+  };
+}
+const INSIDE = { medium: '93.75vw', narrow: '(100vw - 2rem)' };
+
 function sizesOn(wideRem: number) {
   const row = wideRem === FRAME_REM ? rowBeside : rowUnder;
   /** The rail between its gutters: at its full width, at the widest gutter, or narrow. */
@@ -70,14 +102,21 @@ function sizesOn(wideRem: number) {
   return {
     image,
     // A gallery has at least two images, so in the grid one is at most half its column above the
-    // narrow step, whatever the number of images; a row shows most of one at a time.
+    // narrow step, whatever the number of images; the carousel shows one at a time.
     gallery: {
       grid: {
         content: `(min-width: 48rem) ${COLUMN_REM / 2}rem, ${NARROW}`,
         wide: `${from} ${wideRem / 2}rem, ${BELOW_WIDE}`,
         full: `(min-width: 32rem) 50vw, 100vw`,
       },
-      row: 'min(85vw, 28rem)',
+      carousel: {
+        content: stageSizes({ from: [`(min-width: 48rem) ${COLUMN_REM}rem`], ...INSIDE }),
+        wide: stageSizes({
+          from: [`${from} ${wideRem}rem`, `(min-width: 64rem) (100vw - ${2 * GUTTER_REM.max}rem)`],
+          ...INSIDE,
+        }),
+        full: stageSizes({ from: [], medium: '100vw', narrow: '100vw' }),
+      },
     },
     // The image of a row: beside the text on a page in the frame layout, under it elsewhere.
     row: {

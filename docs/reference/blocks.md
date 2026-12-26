@@ -157,7 +157,7 @@ Examples: `file-download-one`, `file-download-titled`.
 
 ## `gallery` (Gallery)
 
-Version 1.
+Version 2.
 
 | Prop                                   | Label                       | Kind                                                       | Presence                   |
 | -------------------------------------- | --------------------------- | ---------------------------------------------------------- | -------------------------- |
@@ -173,10 +173,10 @@ Version 1.
 | `images[].credit.photographer`         | Image by                    | text                                                       | optional (null when empty) |
 | `images[].credit.photographerPersonId` | Image maker from people     | person reference (id)                                      | optional                   |
 | `images[].credit.kind`                 | Kind of image               | one of `photo`, `illustration`, `other`                    | optional                   |
-| `variant`                              | Variant                     | one of `grid`, `row`                                       | required                   |
+| `variant`                              | Variant                     | one of `grid`, `carousel`                                  | required                   |
 | `width`                                | Width                       | one of `content`, `wide`, `full`                           | required                   |
 
-Examples: `gallery-grid`, `gallery-row-content`, `gallery-grid-full`.
+Examples: `gallery-grid`, `gallery-carousel-content`, `gallery-carousel-wide`, `gallery-carousel-full`, `gallery-grid-full`.
 
 ## `audio` (Audio)
 

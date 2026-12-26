@@ -637,7 +637,7 @@ describe('nothing leaks into any representation', () => {
   });
 
   it('leaves out a restricted or missing image of a gallery, and shows nothing with none left', async () => {
-    const block = examples.find((e) => e.name === 'gallery-row-content')!.block;
+    const block = examples.find((e) => e.name === 'gallery-carousel-content')!.block;
     const props = block.props as { images: { mediaId: string }[] };
     const withIds = (...ids: string[]) =>
       Block.parse({
@@ -649,18 +649,19 @@ describe('nothing leaks into any representation', () => {
       expect(out).toContain('Op het plein.');
       expect(out).not.toContain(RESTRICTED);
     }
+    // One image is no series: nothing to scroll and no button that does nothing.
+    expect(one.html).not.toMatch(/tabindex|carousel-controls/);
     const none = await representations([withIds(RESTRICTED, UNKNOWN_FILE)], 'nl');
     for (const out of [none.html, none.markdown]) expect(out).not.toContain('/media/');
     expect(none.html).not.toContain('gallery');
   });
-
-  it('a gallery row is a named region a keyboard can scroll; a grid needs neither', async () => {
+  it('a carousel is a named region a keyboard can scroll, its buttons hidden until a script runs', async () => {
     const html = async (name: string) =>
       (await representations([examples.find((e) => e.name === name)!.block], 'en')).html;
-    expect(await html('gallery-row-content')).toMatch(
-      /<ul class="gallery-list" tabindex="0" aria-label="Row of photos"/
-    );
-    expect(await html('gallery-grid')).not.toContain('tabindex');
+    const carousel = await html('gallery-carousel-content');
+    expect(carousel).toMatch(/<ul class="gallery-list" tabindex="0" aria-label="Photo carousel"/);
+    expect(carousel).toMatch(/<div class="carousel-controls" hidden/);
+    expect(await html('gallery-grid')).not.toMatch(/tabindex|carousel-controls/);
   });
 
   it('a sound file plays, downloads and has its transcript, without its stored filename', async () => {

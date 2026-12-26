@@ -56,7 +56,7 @@
   color: var(--color-caption-fg, var(--color-muted-fg));
 }
 .credit-by {
-  /* Anchors the hidden word: positioned against the page it would widen a scrolling gallery row. */
+  /* Anchors the hidden word: positioned against the page it would widen a carousel. */
   position: relative;
   display: inline-flex;
   align-items: baseline;
@@ -162,7 +162,7 @@
 /* An image that opens larger is a plain link to its larger file; the lightbox script adds
      the dialog and its own stylesheet, so a page without it carries only these two rules. The
      hidden word is the link's "(larger version)" for a screen reader, anchored to the link so it
-     never widens a scrolling gallery row. */
+     never widens a carousel. */
 .enlarge {
   position: relative;
   display: block;

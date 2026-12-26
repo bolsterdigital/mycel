@@ -50,6 +50,7 @@ export const PUBLIC_SCRIPTS = [
   '/_form/conditions.js',
   '/_form/compact-labels.js',
   '/_image/lightbox.js',
+  '/_image/carousel.js',
   NAVIGATION_SCRIPT,
   '/_site/campaign-body.js',
   '/_site/article-initial.js',

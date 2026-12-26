@@ -34,8 +34,8 @@ import type {
 /** UI text that does not come from the document (ADR 007), resolved for the model's locale. */
 export interface BlockCopy {
   callout: { info: string; note: string; warning: string };
-  /** What a scrolling row of images is called for assistive technology. */
-  galleryRow: string;
+  /** What a carousel of images is called for assistive technology. */
+  galleryCarousel: string;
   audioDownload: string;
   audioTranscript: string;
   /** Per kind of image, `{name}` filled by the renderer: 'Foto: {name}'. */
@@ -335,7 +335,7 @@ export type RenderBlock = { id: string } & (
     }
   | {
       type: 'gallery';
-      variant: 'grid' | 'row';
+      variant: 'grid' | 'carousel';
       width: Width;
       /** Only what a visitor may see; a restricted, deleted or failed image is left out. */
       images: RenderImage[];
