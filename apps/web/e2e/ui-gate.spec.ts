@@ -2115,11 +2115,18 @@ test.describe('supporters', () => {
   test('an administrator gives access to a tier and takes it back', ({ page }) =>
     exerciseSupporterGrants(page, gunstId, fixtures[5][0]));
 
-  test('an administrator downloads the list in view as CSV, an editor cannot', ({ page }) =>
-    exerciseSupporterExport(page, 'gate-list', [fixtures[1][0], fixtures[0][0]], editor('en')));
-
-  test('an administrator downloads everything about one person, an editor cannot', ({ page }) =>
-    exerciseSupporterRecord(page, broerId, fixtures[2][0], editor('en')));
+  test('an administrator downloads the list as CSV and one person whole, an editor cannot', async ({
+    page,
+  }) => {
+    await exerciseSupporterExport(
+      page,
+      'gate-list',
+      [fixtures[1][0], fixtures[0][0]],
+      editor('en')
+    );
+    await page.context().clearCookies();
+    await exerciseSupporterRecord(page, broerId, fixtures[2][0], editor('en'));
+  });
 
   test('a campaign lists who took part and an administrator exports them', ({ page }) =>
     exerciseCampaignParticipants(page, editor('en'), author));
