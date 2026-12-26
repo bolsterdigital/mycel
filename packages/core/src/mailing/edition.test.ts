@@ -154,6 +154,17 @@ describe('mailing.edition', () => {
     const run = (job = latestJob()) => uow.run(admin, (ctx) => runScheduledEdition(ctx, job));
     const detail = (id: string) => invoker.run(useCases.listEditions, admin, { itemId: id });
 
+    it('plans nothing where a site needs its own sending domain and has none', async () => {
+      const { planner, input } = await plannedDraft();
+      uow.bulkMail.ownDomain = 'required';
+      await expectCode(
+        invoker.run(useCases.scheduleEdition, planner, input),
+        'conflict',
+        'mailing.edition.no-sending-domain'
+      );
+      expect((await detail(input.itemId)).schedule).toBeNull();
+    });
+
     it('sends the latest revision at the minute, with the original planner and one delivery', async () => {
       const { created, planner, input } = await plannedDraft();
       await invoker.run(useCases.scheduleEdition, planner, input);

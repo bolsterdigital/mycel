@@ -14,6 +14,7 @@ export {
   FakeClock,
   FakeDns,
   FakeInputHasher,
+  FakeSendingDomains,
   FakeSigner,
   MemoryErrorReporter,
   MemoryLogger,

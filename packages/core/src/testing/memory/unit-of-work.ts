@@ -57,8 +57,10 @@ import {
   memoryMailFollows,
   memoryMailImages,
   memoryMailSends,
+  memorySendingDomain,
 } from './mailing.js';
 import type { EmailRenderer } from '../../mailing/ports.js';
+import type { BulkMailPolicy } from '../../mailing/domain/ports.js';
 import { memoryVideos } from './media/video.js';
 import type { VideoProvider } from '../../media/ports.js';
 import { MemoryBlobStore, memoryImageProcessor, memoryMedia } from './media.js';
@@ -95,6 +97,8 @@ export interface MemoryDeps {
   emailRenderer?: EmailRenderer;
   videoProvider?: VideoProvider;
   paymentProvider?: PaymentProvider | null;
+  /** How bulk mail is sent; by default from the installation's address, with no domains to set up. */
+  bulkMail?: Partial<BulkMailPolicy>;
 }
 
 /**
@@ -122,6 +126,7 @@ export class MemoryUnitOfWork implements UnitOfWork {
   readonly assistProviderLabel: string | null;
   readonly emailRenderer: EmailRenderer;
   readonly paymentProvider: PaymentProvider | null;
+  readonly bulkMail: BulkMailPolicy;
 
   constructor(deps: MemoryDeps = {}) {
     this.mailchimpDiscovery = deps.mailchimpDiscovery ?? unavailableMailchimp;
@@ -139,6 +144,7 @@ export class MemoryUnitOfWork implements UnitOfWork {
     this.assistProviderLabel = deps.assistProviderLabel ?? null;
     this.emailRenderer = deps.emailRenderer ?? memoryEmailRenderer;
     this.paymentProvider = deps.paymentProvider ?? null;
+    this.bulkMail = { ownDomain: 'optional', domains: null, ...deps.bulkMail };
   }
 
   async run<T>(principal: Principal, fn: (tx: TransactionContext) => Promise<T>): Promise<T> {
@@ -230,6 +236,8 @@ export class MemoryUnitOfWork implements UnitOfWork {
         mailImages: memoryMailImages(s),
         mailAutomations: memoryMailAutomations(s),
         mailFollows: memoryMailFollows(s),
+        sendingDomain: memorySendingDomain(store, s),
+        bulkMail: this.bulkMail,
         signinLinks: memorySigninLinks(s),
         readerSessions: memoryReaderSessions(s),
         operators: memoryOperators(store.operators),

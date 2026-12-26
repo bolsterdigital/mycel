@@ -1,0 +1,118 @@
+// A site's sending domain (ADR 010 rule 8): the domain its bulk mail goes out from, the DNS
+// records that domain needs and whether each was found. The mail provider names the records and
+// looks them up (ports.ts); what counts as verified is decided here, so every provider is held to
+// the same rule: the provider accepts the domain, every record it requires is there, and so is a
+// DMARC policy, whatever the provider thinks of it.
+//
+// Warm-up is a ceiling per 24 hours on a domain's first days of bulk mail, next to the tenant's
+// `mail.bulk_per_minute`. It starts with the first bulk mail, not with verification: a domain
+// verified a month ago that never sent is as unknown to a mailbox provider as a new one.
+// Rejected: a lower rate per minute (a list of three hundred would take five hours to leave,
+// and a small list needs no warming at all) and a ceiling that follows what was really sent the
+// days before (a second counter to keep, for a difference no site has yet).
+
+import { z } from 'zod';
+
+export const SendingDomainRecord = z.object({
+  type: z.enum(['CNAME', 'TXT', 'MX']),
+  /** The full name the record goes on, `selector._domainkey.example.org`. */
+  name: z.string().min(1).max(300),
+  value: z.string().min(1).max(2000),
+  purpose: z.enum(['dkim', 'return_path', 'spf', 'dmarc']),
+  /** The provider does not accept the domain without it. */
+  required: z.boolean(),
+  /** What the provider saw in DNS when it last looked. */
+  found: z.boolean(),
+});
+export type SendingDomainRecord = z.infer<typeof SendingDomainRecord>;
+
+/** A record bulk mail waits for: one the provider requires, and DMARC always. */
+export const blocks = (record: SendingDomainRecord): boolean =>
+  !record.found && (record.required || record.purpose === 'dmarc');
+
+/**
+ * Whether bulk mail may go out from the domain. A provider that reports no DMARC record at all
+ * verifies nothing: its adapter owes the lookup (ports.ts).
+ */
+export function recordsVerify(state: {
+  usable: boolean;
+  records: readonly SendingDomainRecord[];
+}): boolean {
+  return (
+    state.usable && state.records.some((r) => r.purpose === 'dmarc') && !state.records.some(blocks)
+  );
+}
+
+/** The local part of an address: `news` of `news@example.org`. */
+const localPart = (address: string): string => address.slice(0, address.lastIndexOf('@'));
+
+/** Where a site's bulk mail goes out from: its own domain, the installation's address, nowhere. */
+export const BulkRoute = z.enum(['own', 'installation', 'none']);
+export type BulkRoute = z.infer<typeof BulkRoute>;
+
+/**
+ * The one place that decides whether a site may send bulk mail and from where, for a send, its
+ * preview and a retry alike: its own domain once that is verified, else the installation's
+ * address where that is allowed.
+ */
+export function bulkRoute(
+  policy: { ownDomain: 'optional' | 'required' },
+  domain: { verifiedAt: Date | null } | null
+): BulkRoute {
+  if (domain?.verifiedAt) return 'own';
+  return policy.ownDomain === 'required' ? 'none' : 'installation';
+}
+
+/**
+ * The address a site's bulk mail goes out from, or null when it may send none. `from` is the
+ * installation's own address (MAIL_FROM); its local part names every site's sender, so
+ * `news@host.example` becomes `news@site.example`.
+ */
+export function bulkSender(
+  from: string,
+  policy: { ownDomain: 'optional' | 'required' },
+  domain: { domain: string; verifiedAt: Date | null } | null
+): string | null {
+  const route = bulkRoute(policy, domain);
+  if (route === 'none') return null;
+  return route === 'own' && domain ? `${localPart(from)}@${domain.domain}` : from;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** Bulk mails a domain may start in its first 24 hours; doubles every day after. */
+export const WARM_UP_START = 500;
+/** After this many days the ceiling is gone: the tenth day allows 256,000. */
+export const WARM_UP_DAYS = 10;
+
+/**
+ * The most bulk mails a domain may start per 24 hours at `now`, or null when it is warm.
+ * `firstBulkAt` is when its first bulk mail left; null before that, which is day one.
+ */
+export function warmUpDailyMax(firstBulkAt: Date | null, now: Date): number | null {
+  const days = firstBulkAt ? Math.floor((now.getTime() - firstBulkAt.getTime()) / DAY_MS) : 0;
+  if (days >= WARM_UP_DAYS) return null;
+  return WARM_UP_START * 2 ** Math.max(0, days);
+}
+
+/** When the ceiling ends; null before the first bulk mail, when nothing counts down yet. */
+export const warmUpEnds = (firstBulkAt: Date | null): Date | null =>
+  firstBulkAt ? new Date(firstBulkAt.getTime() + WARM_UP_DAYS * DAY_MS) : null;
+
+/** A sending domain as a front shows it. */
+export const SendingDomain = z.object({
+  domain: z.string(),
+  records: z.array(SendingDomainRecord),
+  verifiedAt: z.string().datetime().nullable(),
+  lastCheckedAt: z.string().datetime().nullable(),
+  /** Daily checks in a row that did not verify; three withdraw the verification. */
+  checkFailures: z.number().int().nonnegative(),
+  /** The ceiling of a new domain, null once it is warm or while it is not verified. */
+  warmUp: z
+    .object({
+      dailyMax: z.number().int().positive(),
+      /** Null until the first bulk mail starts the count. */
+      until: z.string().datetime().nullable(),
+    })
+    .nullable(),
+});
+export type SendingDomain = z.infer<typeof SendingDomain>;

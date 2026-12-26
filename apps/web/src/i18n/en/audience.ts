@@ -343,6 +343,8 @@ export const audience = {
   'admin.email.refused.listsDiffer':
     'The published languages name different lists. Publish them again with the same list.',
   'admin.email.refused.limit': 'This site has reached its email limit for this month.',
+  'admin.email.refused.noSendingDomain':
+    'This site has no verified sending domain yet. Set it up under Domains; then the newsletter can go out.',
   'admin.email.refused.other': 'The newsletter could not be sent.',
   'admin.email.send.title': 'Send by email: {title}',
   'admin.email.send.hint':
@@ -449,6 +451,7 @@ export const audience = {
   'admin.follow.latest.view': 'View the email',
   'admin.follow.skipped.no_recipients': 'not sent, the list had no confirmed members yet',
   'admin.follow.skipped.monthly_limit': 'not sent, the monthly mail limit was reached',
+  'admin.follow.skipped.no_sending_domain': 'not sent, the site had no verified sending domain',
   'admin.follow.readOnly':
     'Only people who may send mail can switch follow by email on or change it.',
   'admin.follow.test': 'Test',
@@ -527,6 +530,10 @@ export const audience = {
   'admin.newsletter.overview.send': 'Preview and send',
   'admin.newsletter.overview.sender': 'Sender',
   'admin.newsletter.overview.senderHint': 'The installation’s current sending address.',
+  'admin.newsletter.overview.senderOwn': 'This site’s sending domain.',
+  'admin.newsletter.overview.senderMissing':
+    'This site has no verified sending domain yet, so no newsletter can go out.',
+  'admin.newsletter.overview.senderSetUp': 'Set up a sending domain under Domains',
   'admin.newsletter.overview.chooseList': 'Choose a list',
   'admin.newsletter.overview.count.one': '{n} confirmed subscriber',
   'admin.newsletter.overview.count.other': '{n} confirmed subscribers',

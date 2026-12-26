@@ -31,6 +31,7 @@ import {
   type EditionMailDeps,
   intentOf,
   reverifyHostname,
+  reverifySendingDomain,
   sweepMediaOrphans,
   systemPrincipal,
   runAssistSuggestion,
@@ -522,6 +523,9 @@ export function jobHandlers({
     }),
     // A recheck is not a publication: it runs whatever the status (`requireActive` is for #8a).
     'hostnames.reverify': tenantJob({ uow, identity }, 'hostnames.reverify', reverifyHostname),
+    'mailing.domain.reverify': tenantJob({ uow, identity }, 'mailing.domain.reverify', (ctx) =>
+      reverifySendingDomain(ctx)
+    ),
     'content.publish': tenantJob({ uow, identity }, 'content.publish', publishScheduled),
     'mailing.edition.schedule': async (job) => {
       const run = tenantJob({ uow, identity }, 'mailing.edition.schedule', runScheduledEdition);

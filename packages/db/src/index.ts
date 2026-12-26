@@ -68,6 +68,7 @@ import { readerSessionRepository, signinLinkRepository } from './supporters/read
 import { personErasureRepository } from './people/erasures.js';
 import { tenantExportRepository } from './portability/tenant-exports.js';
 import { hostnameRepository } from './hostnames.js';
+import { sendingDomainRepository } from './mailing/sending-domains.js';
 import { launchStepRepository } from './launch/repository.js';
 import { resultMailsRepository } from './results/repository.js';
 import { enterTenant } from './infra/roles.js';
@@ -245,6 +246,11 @@ export interface UnitOfWorkDeps {
   /** Newsletter markup; absent in suites that render no mail: then `ctx.emailRenderer` refuses. */
   emailRenderer?: import('@mycel/core').EmailRenderer | undefined;
   /**
+   * How bulk mail is sent (ADR 010 rule 8). Absent means what an installation without a mail
+   * provider that manages domains has: every site sends from the installation's own address.
+   */
+  bulkMail?: import('@mycel/core').BulkMailPolicy | undefined;
+  /**
    * The payment provider (ADR 005 rule 3); absent means no donation can be started. One provider
    * for every site (the fake one), or one per transaction built from the site's own key, read
    * from its active `mollie` connection only when a call needs it.
@@ -257,6 +263,11 @@ export type PaymentProviderFor = (site: {
   tenantId: string;
   apiKey: () => Promise<string | null>;
 }) => import('@mycel/core').PaymentProvider;
+
+const INSTALLATION_ADDRESS: import('@mycel/core').BulkMailPolicy = {
+  ownDomain: 'optional',
+  domains: null,
+};
 
 const unconfigured = (port: string) =>
   new Proxy(
@@ -348,6 +359,8 @@ export function createUnitOfWork(db: Kysely<Database>, deps: UnitOfWorkDeps): Un
           mailArchives: mailArchivesRepository(trx, tenantId),
           mailAutomations: mailAutomationsRepository(trx, tenantId),
           mailFollows: mailFollowsRepository(trx, tenantId),
+          sendingDomain: sendingDomainRepository(trx, tenantId),
+          bulkMail: deps.bulkMail ?? INSTALLATION_ADDRESS,
           mailImages: mailImagesRepository(trx, tenantId),
           operators: operatorRepository(trx),
           members: membershipRepository(trx, tenantId),

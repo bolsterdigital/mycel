@@ -113,6 +113,49 @@ A sender that lands on a blocklist gets a hard bounce for every reader; taking t
 
 **Trying it.** `MAILER=console` reports a bounce for an address that starts with `bounce+` and a complaint for one that starts with `complaint+`.
 
+## Sending domain
+
+A site's newsletters leave from a domain whose records are proven before the first send, and a new domain starts slowly (ADR 010 rule 8; `packages/core/src/mailing/domain/`). This covers bulk mail only: an edition, an announcement to followers and a step of a welcome series. Transactional mail keeps the installation's sender.
+
+**Two ways to run an installation**, `MAIL_SENDING_DOMAIN`:
+
+| Value                    | A site without a verified domain             | A site with one           |
+| ------------------------ | -------------------------------------------- | ------------------------- |
+| `installation` (default) | sends from the address in `MAIL_FROM`        | sends from its own domain |
+| `site`                   | sends no bulk mail and is told so in advance | sends from its own domain |
+
+The own sender is the local part of `MAIL_FROM` at the site's domain, under the site's name (`bulkSender`). `site` needs a mailer that sets sending domains up (`SendingDomainProvider`); the configuration refuses it with `MAILER=tem`, which does not. Under `installation` one domain's reputation carries every site, which suits one organisation or a trial, not a platform for many.
+
+**Use cases.** A site has at most one sending domain (`sending_domains`, migration 0111), and a domain belongs to one site of the installation.
+
+| Use case                | Needs          | Does                                                                                        |
+| ----------------------- | -------------- | ------------------------------------------------------------------------------------------- |
+| `mailing.domain.get`    | `content:read` | the domain with its records, whether the installation manages domains, and the route in use |
+| `mailing.domain.add`    | `tenant:admin` | registers the domain at the provider and stores the records it asks for                     |
+| `mailing.domain.verify` | `tenant:admin` | asks the provider now which records it found                                                |
+| `mailing.domain.remove` | `tenant:admin` | removes the registration at the provider and the row                                        |
+
+`add` keeps the row only when the provider accepted the domain; a domain another site has is refused without naming that site, before the provider is asked. A removed and re-added domain is a new registration with records of its own, so the old records do not verify it.
+
+**Verified** means: the provider says it can send for the domain, it reports a DMARC record, and no record it requires is missing (`recordsVerify`). SPF and DKIM are the provider's records, by whatever names it uses; DMARC is asked for on top of them because mailbox providers refuse bulk mail without it. Each record carries what it is for, where it goes and whether it was found, which is what the admin shows.
+
+**Staying verified.** Adding plans the tenant job `mailing.domain.reverify`, and every check plans the next a day later. Three checks in a row with a missing record withdraw the verification: the site then sends as a site without a domain does, and the admin says why. A provider that does not answer counts as no check, as for a hostname ([hostnames.md](hostnames.md)). Records that come back verify it again at the next check or at Check DNS.
+
+**Warm-up.** Counted from the first bulk mail over the own domain (`first_bulk_at`), a site starts at most `WARM_UP_START` newsletters per rolling 24 hours, twice that each following day, for `WARM_UP_DAYS` days; after that only `mail.bulk_per_minute` limits it. A list larger than the day's room is delivered over several days: the delivery job waits and continues, and nobody gets a mail twice. A domain that is removed and added again starts over. The installation's own address has no such ceiling.
+
+| Constant        | Value | Where                                       | Why                                                                   |
+| --------------- | ----- | ------------------------------------------- | --------------------------------------------------------------------- |
+| `WARM_UP_START` | 500   | `packages/core/src/mailing/domain/model.ts` | a first day small enough that a bad list costs little reputation      |
+| `WARM_UP_DAYS`  | 10    | `packages/core/src/mailing/domain/model.ts` | doubling reaches 256,000 a day on the last day, past any list we host |
+
+**Where a send is refused.** `mailing.edition.send` and `mailing.edition.schedule` refuse with `mailing.edition.no-sending-domain` when the site has no address to send from; the overview and the confirmation page say so before the button. A scheduled edition that meets it at its moment stays a draft with a reason. An announcement to followers is recorded as skipped (`no_sending_domain`), and a welcome step waits a day and looks again, so a domain verified later still delivers it.
+
+**In the admin.** Domains shows the section where the installation manages sending domains and the site has mailing: the address newsletters leave from now, the records with what each is for and whether it was found, the ceiling of a new domain, Check DNS and Remove.
+
+**Export.** `sending_domains` is operational: a registration belongs to this installation's provider account, so an imported site sets its domain up again.
+
+**Trying it.** `MAILER=console` pretends to be such a provider: every record is found at the first check, a domain that starts with `pending.` never verifies, and one that starts with `nodmarc.` has every record but DMARC.
+
 ## Newsletter editions
 
 An article with `delivery.email` goes out as a newsletter through these use cases (`packages/core/src/mailing/edition.ts`; ADR 010 rules 6 to 9, ADR 018 rule 4):
@@ -178,7 +221,9 @@ An erasure deletes the erased supporter's edition intents by the id in their key
 | `mail.bulk_per_minute`  | 120   | `packages/core/src/entitlements/model.ts`       | default newsletter throughput per tenant; an entitlement per tenant |
 | `EDITION_RUN_BUDGET_MS` | 3 min | `packages/core/src/mailing/edition-delivery.ts` | one run stops sending well inside the job's five-minute lease       |
 
-Not built yet, and needed before a first send from a production site: a provider whose terms allow newsletters, and the sending-domain check with warm-up (ADR 010 rule 8).
+A site that needs a domain of its own and has none verified starts nothing and is looked at again in a day; the [warm-up](#sending-domain) of a new domain makes a run wait an hour once the day's room is used.
+
+Not built yet, and needed before a first send from a production site: an adapter for a provider whose terms allow newsletters and that sets sending domains up (ADR 010 rules 7 and 8).
 
 ## Welcome series
 

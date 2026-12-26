@@ -53,6 +53,7 @@ import { exerciseMollieConnection } from './lib/forms/mollie';
 import { exerciseFundraiser } from './lib/forms/fundraiser';
 import { exerciseFollowByMail } from './lib/mail/follow';
 import { exerciseMailImages } from './lib/mail/images';
+import { exerciseSendingDomain } from './lib/mail/sending-domain';
 import { exerciseWelcomeMails } from './lib/mail/welcome';
 import { exerciseLaunchChecklist } from './lib/launch/checklist';
 
@@ -968,6 +969,11 @@ test('welcome mails: set two steps, confirm switching on, send the test to me', 
 test('follow a section by mail: switch on, sign up, confirm, one announcement, no second', async ({
   page,
 }, testInfo) => exerciseFollowByMail(page, testInfo.project.name));
+
+// ADR 010 rule 8: the sending domain: set up, the provider's records, checked and found, removed.
+test('a sending domain for newsletters: set up, records, check, the own sender, remove', async ({
+  page,
+}, testInfo) => exerciseSendingDomain(page, testInfo.project.name));
 
 // MY-262 PR 2: the launch checklist: tick with a note, switch off and on, a colleague's save stands.
 test('the launch checklist: tick a step with a note, switch it off and on, keep a later save', async ({

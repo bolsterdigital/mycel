@@ -35,7 +35,7 @@
     { id: 'sender', label: 'admin.newsletter.overview.sender', done: !!data.sender },
     { id: 'send', label: 'admin.newsletter.overview.send', done: !!data.last },
   ] as const);
-  const next = $derived(panels.find((p) => !p.done && p.id !== 'intro' && p.id !== 'sender'));
+  const next = $derived(panels.find((p) => !p.done && p.id !== 'intro'));
   const scheduled = $derived(data.schedule && !data.schedule.failure);
   const scheduleTime = $derived(
     data.schedule
@@ -405,10 +405,25 @@
           <p>{data.item.slug}</p>{/if}
       </section>
       <section id="sender" aria-label={t('admin.newsletter.overview.sender')}>
-        <details class="ui-fold">
+        <details class="ui-fold" open={!data.sender}>
           <summary>{t('admin.newsletter.overview.sender')}</summary>
-          <p>{data.sender}</p>
-          <p class="ui-hint">{t('admin.newsletter.overview.senderHint')}</p>
+          {#if data.sender}
+            <p>{data.sender}</p>
+            <p class="ui-hint">
+              {t(
+                data.ownSender
+                  ? 'admin.newsletter.overview.senderOwn'
+                  : 'admin.newsletter.overview.senderHint'
+              )}
+            </p>
+          {:else}
+            <p>{t('admin.newsletter.overview.senderMissing')}</p>
+            <p>
+              <a href="/admin/{data.tenant.slug}/domeinen#sending-domain"
+                >{t('admin.newsletter.overview.senderSetUp')}</a
+              >
+            </p>
+          {/if}
         </details>
       </section>
       <section id="send" aria-labelledby="send-heading">

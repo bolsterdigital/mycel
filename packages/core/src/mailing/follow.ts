@@ -14,7 +14,8 @@
 // - an article first published before the follow was switched on sends nothing, so an archive
 //   imported with its old dates is never mailed, and switching on is never retroactive;
 // - a restricted article sends nothing (ADR 016, as for an edition and a welcome series);
-// - past the monthly mail limit, or to an empty list, the announcement is recorded as skipped.
+// - past the monthly mail limit, to an empty list, or from a site that has no address to send
+//   bulk mail from (domain/model.ts), the announcement is recorded as skipped.
 //
 // Switching a follow on is the send decision and needs `mailing:send` (ADR 018 rule 5): an
 // editor who publishes with `content:publish` sends only to the list that someone with
@@ -43,6 +44,7 @@ import {
 } from '../content/publication/first-published.js';
 import { siteUrl } from '../tenants/url.js';
 import type { ConfirmationMailDeps } from './confirmation.js';
+import { bulkRoute } from './domain/model.js';
 import { storeEdition, testSubject } from './edition.js';
 import type { EditionMailDeps } from './edition-delivery.js';
 import {
@@ -90,7 +92,7 @@ const FollowOut = z.object({
     .object({
       itemId: z.string().guid(),
       editionId: z.string().guid().nullable(),
-      skipped: z.enum(['monthly_limit', 'no_recipients']).nullable(),
+      skipped: z.enum(['monthly_limit', 'no_recipients', 'no_sending_domain']).nullable(),
       at: z.string().datetime(),
     })
     .nullable(),
@@ -319,11 +321,15 @@ async function announce(
   const now = ctx.clock.now();
   const { recipients, skipped: blocked } = await ctx.supporters.audience(form.list);
   const used = await ctx.usage.mailsThisMonth();
-  const skipped: MailFollowSkip | null = !recipients
-    ? 'no_recipients'
-    : used + recipients > limitOf(ctx.principal, 'mail.monthly_max')
-      ? 'monthly_limit'
-      : null;
+  const route = bulkRoute(ctx.bulkMail, await ctx.sendingDomain.get());
+  const skipped: MailFollowSkip | null =
+    route === 'none'
+      ? 'no_sending_domain'
+      : !recipients
+        ? 'no_recipients'
+        : used + recipients > limitOf(ctx.principal, 'mail.monthly_max')
+          ? 'monthly_limit'
+          : null;
   const editionId = skipped ? null : ctx.ids.next();
   const recorded = await ctx.mailFollows.announce({
     itemId: item.id,

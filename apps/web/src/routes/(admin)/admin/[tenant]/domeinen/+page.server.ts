@@ -6,11 +6,17 @@
 // An organisation's main domain is added as its bare and its www name in one go and shown as one
 // card (#115, lib/admin/domain-pairs.ts): the card's form carries both names, so checking and
 // removing act on both, and "use as the address" under each name posts that name as its button value.
+//
+// Below the hostnames: the site's sending domain for newsletters (ADR 010 rule 8), on this screen
+// because it is the same job with the same DNS provider open. Shown only where the installation's
+// mailer sets sending domains up and the site has mailing; elsewhere there is nothing to decide.
+// Rejected: a screen of its own under the newsletter (an administrator sets DNS, an editor sends).
 import { domainToUnicode } from 'node:url';
-import { useCases, type Principal, type VerifyResult } from '@mycel/core';
+import { entitled, useCases, type Principal, type VerifyResult } from '@mycel/core';
 import { act, text } from '#lib/server/admin/admin-actions.js';
 import { pastedHostname } from '#lib/server/admin/hostname.js';
 import { domainEntries, mainDomainNames } from '#lib/admin/domain-pairs.js';
+import { sendingDomainOf } from '#lib/server/mail/sender.js';
 import { runtime } from '#lib/server/runtime.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -19,12 +25,62 @@ export const load: PageServerLoad = async ({ parent, locals }) => {
   const principal = locals.principal!;
   const { invoker } = runtime();
   const { hostnames } = await invoker.run(useCases.listHostnames, principal, {});
+  const sending = entitled(principal, 'mailing.enabled') ? await sendingDomainOf(principal) : null;
   return {
     entries: domainEntries(hostnames.map((h) => ({ ...h, display: domainToUnicode(h.hostname) }))),
+    sending: sending?.managed ? sending : null,
   };
 };
 
+const SENDING_ISSUES = {
+  'mailing.domain.taken': 'admin.domains.sending.error.taken',
+  'mailing.domain.exists': 'admin.domains.sending.error.exists',
+  'mailing.domain.none': 'admin.domains.sending.error.none',
+  'mailing.domain.unmanaged': 'admin.domains.sending.error.unmanaged',
+  'mailing.domain.unavailable': 'admin.domains.sending.done.unavailable',
+} as const;
+const sendingCopy = {
+  conflict: 'admin.domains.sending.error.none',
+  invalid: 'admin.domains.error.invalid',
+  issues: SENDING_ISSUES,
+} as const;
+
 export const actions: Actions = {
+  addSendingDomain: (event) =>
+    act(event, 'addSendingDomain', sendingCopy, async (principal, data) => {
+      const added = await runtime().invoker.run(useCases.addSendingDomain, principal, {
+        domain: pastedHostname(text(data, 'hostname')),
+      });
+      return {
+        action: 'addSendingDomain',
+        done: 'admin.domains.sending.done.added' as const,
+        hostname: added.domain,
+      };
+    }),
+  verifySendingDomain: (event) =>
+    act(event, 'verifySendingDomain', sendingCopy, async (principal) => {
+      const check = await runtime().invoker.run(useCases.verifySendingDomainUseCase, principal, {});
+      return {
+        action: 'verifySendingDomain',
+        sendingCheck: {
+          hostname: check.domain.domain,
+          outcome: !check.checked
+            ? ('unavailable' as const)
+            : check.verified
+              ? ('verified' as const)
+              : ('notVerified' as const),
+        },
+      };
+    }),
+  removeSendingDomain: (event) =>
+    act(event, 'removeSendingDomain', sendingCopy, async (principal) => {
+      const removed = await runtime().invoker.run(useCases.removeSendingDomain, principal, {});
+      return {
+        action: 'removeSendingDomain',
+        done: 'admin.domains.sending.done.removed' as const,
+        hostname: removed.domain,
+      };
+    }),
   // Hostnames (TODO #14). After a change the site directory forgets the hostname at once, so
   // the public side does not serve a stale answer for the rest of its cache window.
   addHostname: (event) =>

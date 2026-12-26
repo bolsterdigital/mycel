@@ -269,6 +269,23 @@ describe('mailing.automation', () => {
     expect(uow.store.outbox).toEqual([]);
   });
 
+  it('waits a day where the site may send no bulk mail, then goes on from its own domain', async () => {
+    await setSeries(true, [0]);
+    await join('ada@example.org');
+    uow.bulkMail.ownDomain = 'required';
+    const [job] = stepJobs();
+    const out = await runAutomationStep(deps, TENANT, job!.payload as never);
+    expect(out.next?.getTime()).toBe(clock.now().getTime() + DAY);
+    expect(uow.store.outbox).toEqual([]);
+
+    await uow.run(admin, async (ctx) => {
+      await ctx.sendingDomain.insert({ domain: 'post.example.org', createdAt: clock.now() });
+      await ctx.sendingDomain.setVerified(clock.now());
+    });
+    await tick();
+    expect(mailer.sent.map((m) => m.from.email)).toEqual(['noreply@post.example.org']);
+  });
+
   it('refuses an unknown, unpublished or restricted item and two steps on one day', async () => {
     const draft = (
       await invoker.run(useCases.createItem, admin, {

@@ -23,6 +23,7 @@ import { refusalOf } from '../http/refuse.js';
 import { runtime } from '../runtime.js';
 import { adminSiteUrls } from '../site.js';
 import { when } from '../content/content-admin.js';
+import { sendingDomainOf } from './sender.js';
 import type { UiKey } from '../../../i18n/index.js';
 
 export interface NewsletterTenant {
@@ -47,6 +48,7 @@ export const NEWSLETTER_OUTCOMES = {
   'no-recipients': 'admin.newsletter.overview.noRecipients',
   'lists-differ': 'admin.email.refused.listsDiffer',
   limit: 'admin.email.refused.limit',
+  'no-sending-domain': 'admin.email.refused.noSendingDomain',
   forbidden: 'admin.error.forbidden',
   failed: 'admin.email.refused.other',
 } as const satisfies Record<string, UiKey>;
@@ -97,6 +99,7 @@ export async function sendState(
 ): Promise<SendState> {
   const published = item.publication.filter((p) => p.publishedRevisionId).map((p) => p.locale);
   if (!published.length) return { ok: false, reason: 'not-published' };
+  if (!(await sendingDomainOf(principal)).sender) return { ok: false, reason: 'no-sending-domain' };
   const site = await emailSite(principal, tenant);
   const locales = [];
   let list = '';

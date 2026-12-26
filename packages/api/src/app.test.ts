@@ -208,6 +208,22 @@ describe('HmacInputHasher', () => {
     ).not.toThrow(/AUDIT_HASH_KEY/);
     expect(loadConfig(base).AUDIT_HASH_KEY).toBeUndefined();
   });
+
+  it('lets a site need its own sending domain only with a mailer that manages them', () => {
+    const base = {
+      APP_DATABASE_URL: 'postgres://a@localhost/x',
+      AUTH_DATABASE_URL: 'postgres://b@localhost/x',
+      SIGNING_SECRET: 'test-only-signing-secret',
+      PUBLIC_BASE_URL: 'https://example.org',
+      MAIL_FROM: 'noreply@example.org',
+      PLATFORM_DOMAIN: 'example.org',
+    };
+    expect(loadConfig(base).MAIL_SENDING_DOMAIN).toBe('installation');
+    expect(loadConfig({ ...base, MAIL_SENDING_DOMAIN: 'site' }).MAIL_SENDING_DOMAIN).toBe('site');
+    expect(() => loadConfig({ ...base, MAIL_SENDING_DOMAIN: 'site', MAILER: 'tem' })).toThrow(
+      /MAIL_SENDING_DOMAIN=site needs a mailer that manages sending domains/
+    );
+  });
 });
 
 // TODO #17a: request ids, the access line, readiness and metrics.

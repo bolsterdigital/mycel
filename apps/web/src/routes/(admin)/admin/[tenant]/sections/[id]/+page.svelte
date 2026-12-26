@@ -46,6 +46,7 @@
   const SKIPPED = {
     no_recipients: 'admin.follow.skipped.no_recipients',
     monthly_limit: 'admin.follow.skipped.monthly_limit',
+    no_sending_domain: 'admin.follow.skipped.no_sending_domain',
   } as const;
   const at = (iso: string) =>
     formatWhen(iso, { locale: data.locale, zone: data.timeZone, relative: false });

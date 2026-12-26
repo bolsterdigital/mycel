@@ -10,6 +10,7 @@ import type { TransactionContext } from '../ports.js';
 import { can, grants, storedActor, type Capability } from '../principal.js';
 import { defineUseCase } from '../registry.js';
 import { exampleId } from '../util/ids.js';
+import { requireBulkSender } from './domain/service.js';
 import { editionLocale, sendEditionNow, SendEditionInput } from './edition.js';
 import type { EditionSchedule, EditionScheduleFailure } from './ports.js';
 
@@ -49,6 +50,7 @@ export const scheduleEdition = defineUseCase({
   examples: [{ input: { ...example, at: '2030-01-01T08:00:00+01:00' } }],
   async handler(ctx, { itemId, at, locales, site }) {
     requireEntitled(ctx.principal, 'mailing.enabled');
+    await requireBulkSender(ctx);
     const item = await draft(ctx, itemId);
     if (!can(ctx.principal, 'content:publish'))
       throw refusal('authorization', 'missing capability content:publish', 'forbidden');

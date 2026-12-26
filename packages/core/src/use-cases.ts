@@ -169,6 +169,12 @@ import { getWatchPage, updateWatchPage } from './media/watch-page.js';
 import { listAutomations, testAutomation, updateAutomation } from './mailing/automation.js';
 import { listFollows, testFollow, updateFollow } from './mailing/follow.js';
 import {
+  addSendingDomain,
+  getSendingDomain,
+  removeSendingDomain,
+  verifySendingDomainUseCase,
+} from './mailing/domain/service.js';
+import {
   bulkDeleteMedia,
   deleteMedia,
   getMedia,
@@ -417,6 +423,10 @@ export const useCases = {
   listFollows,
   updateFollow,
   testFollow,
+  getSendingDomain,
+  addSendingDomain,
+  verifySendingDomainUseCase,
+  removeSendingDomain,
   testAutomation,
   getSupporter,
   listSupporters,
