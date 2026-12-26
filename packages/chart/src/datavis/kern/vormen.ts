@@ -1,4 +1,4 @@
-// Copied from datavis c72f289 src/lib/kern/vormen.ts. Change it there and copy again (packages/chart/README.md).
+// Copied from datavis b232c42 src/lib/kern/vormen.ts. Change it there and copy again (packages/chart/README.md).
 /**
  * Wat de typen delen: de maten, de legenda, een staaf met afgeronde kop, en de gestreepte
  * referentie. Gestreept zonder `<pattern>` of `clipPath` (Dash neemt ze niet aan): de

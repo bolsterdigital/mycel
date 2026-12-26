@@ -1,4 +1,4 @@
-// Copied from datavis c72f289 src/lib/taal.ts. Change it there and copy again (packages/chart/README.md).
+// Copied from datavis b232c42 src/lib/taal.ts. Change it there and copy again (packages/chart/README.md).
 /**
  * De taal van een grafiek (TODO 13): getalnotatie, maanden en datums, en de paar woorden die
  * de kern zelf zet (de noot onder de wafel, "Gestreept:", de samenvatting voor wie de

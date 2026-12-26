@@ -1,4 +1,4 @@
-// Copied from datavis c72f289 src/lib/model.ts. Change it there and copy again (packages/chart/README.md).
+// Copied from datavis b232c42 src/lib/model.ts. Change it there and copy again (packages/chart/README.md).
 /**
  * Wat een grafiek is, in de afspraak van datavis (besluit 2026-12-09): type, kleine
  * tabel, titel, bron en huisstijl. De tabel is tegelijk de invoer van de tekening en

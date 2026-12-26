@@ -1,4 +1,4 @@
-// Copied from datavis c72f289 src/lib/kern/index.ts. Change it there and copy again (packages/chart/README.md).
+// Copied from datavis b232c42 src/lib/kern/index.ts. Change it there and copy again (packages/chart/README.md).
 /**
  * De kern van datavis (TODO 2): uit type, tabel en huisstijl één SVG als tekst, zonder
  * framework en zonder DOM, zodat hij werkt bij het bouwen in Astro, in SvelteKit, in een

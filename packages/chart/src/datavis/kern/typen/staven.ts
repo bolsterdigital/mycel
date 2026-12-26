@@ -1,4 +1,4 @@
-// Copied from datavis c72f289 src/lib/kern/typen/staven.ts. Change it there and copy again (packages/chart/README.md).
+// Copied from datavis b232c42 src/lib/kern/typen/staven.ts. Change it there and copy again (packages/chart/README.md).
 /**
  * Per groep het aandeel als liggende staaf, met een referentie gestreept eronder
  * (Tegenmacht, grafiek/Staven.astro: optredens aan tafel tegenover zetels in de Kamer). De
