@@ -39,7 +39,7 @@ import { defineUseCase } from '../registry.js';
 import { exampleId } from '../util/ids.js';
 import { statusOf } from '../content/lifecycle.js';
 import type { ItemRecord } from '../content/ports.js';
-import { isTombstone } from '../supporters/erasure.js';
+import { receivesBulk } from './outcomes/audience.js';
 import { ingest, toSupporterEvent } from '../supporters/service.js';
 import { siteUrl } from '../tenants/url.js';
 import type { ConfirmationMailDeps } from './confirmation.js';
@@ -359,8 +359,7 @@ export async function runAutomationStep(
     const step = automation.steps[position];
     if (!step) return;
     const supporter = await ctx.supporters.getProjectionById(supporterId);
-    if (!supporter || isTombstone(supporter.email) || !supporter.lists.includes(automation.list))
-      return;
+    if (!supporter || !receivesBulk(supporter, automation.list)) return;
     if (!(await ctx.mailAutomations.advance(automationId, supporterId, position))) return;
     const item = await ctx.content.get(step.itemId);
     const joined = signupLocale(await ctx.supporters.eventsFor(supporterId), automation.list);
@@ -446,7 +445,7 @@ export function automationMailSource(
       const supporter = await ctx.supporters.getProjectionById(p.supporterId);
       const item = await ctx.content.get(p.itemId);
       if (!automation?.enabled || !supporter || !item) return null;
-      if (isTombstone(supporter.email) || !supporter.lists.includes(automation.list)) return null;
+      if (!receivesBulk(supporter, automation.list)) return null;
       const step = await renderStep(ctx, deps, tenant, item, p.locale);
       if (!step) return null;
       return { list: automation.list, supporter, ...step };

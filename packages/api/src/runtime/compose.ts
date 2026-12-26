@@ -65,6 +65,7 @@ import {
   type ErrorReporter,
   type IdentityStore,
   type Logger,
+  type MailFeedback,
   type Mailer,
   type PlatformConfig,
   type SiteAddress,
@@ -370,7 +371,7 @@ export function createRuntime(
     log,
     errors,
   });
-  const mailer: Mailer =
+  const mailer: Mailer & MailFeedback =
     config.MAILER === 'tem'
       ? new TemMailer({
           secretKey: config.TEM_SECRET_KEY ?? '',
@@ -538,6 +539,7 @@ export function createRuntime(
       });
       const mail = {
         mailer,
+        feedback: mailer,
         clock,
         sources: mailSources,
         reconcileLagMs: confirmation.reconcileLagMs,

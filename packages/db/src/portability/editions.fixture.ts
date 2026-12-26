@@ -34,6 +34,7 @@ export async function seedEdition(invoker: Invoker, uow: UnitOfWork, admin: Prin
       itemId: item.id,
       list: 'newsletter',
       recipients: 1,
+      skipped: 0,
       sentAt: new Date(),
       locales: [
         {

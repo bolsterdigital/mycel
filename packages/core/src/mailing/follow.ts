@@ -317,7 +317,7 @@ async function announce(
   if (!locales.length) return;
 
   const now = ctx.clock.now();
-  const recipients = await ctx.supporters.countMembers(form.list);
+  const { recipients, skipped: blocked } = await ctx.supporters.audience(form.list);
   const used = await ctx.usage.mailsThisMonth();
   const skipped: MailFollowSkip | null = !recipients
     ? 'no_recipients'
@@ -338,7 +338,14 @@ async function announce(
   const made: MailEditionLocale[] = [];
   for (const { locale, revisionId, doc } of locales)
     made.push({ locale, revisionId, ...(await followMail(ctx, { item, doc, locale, site })) });
-  await storeEdition(ctx, { id: editionId, itemId: item.id, list: form.list, recipients, made });
+  await storeEdition(ctx, {
+    id: editionId,
+    itemId: item.id,
+    list: form.list,
+    recipients,
+    skipped: blocked,
+    made,
+  });
 }
 
 /** Announces a newly published article in a followed section, from the outbox. */

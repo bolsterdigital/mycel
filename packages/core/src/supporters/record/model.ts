@@ -12,7 +12,7 @@
 import { z } from 'zod';
 import { FieldValue } from '../../forms/fields.js';
 import { Arrival } from '../../analytics/arrival.js';
-import { AccessGrant } from '../model.js';
+import { AccessGrant, MailBlock } from '../model.js';
 import { SupporterEventType } from '../events.js';
 
 const At = z.string().datetime({ offset: true });
@@ -65,6 +65,8 @@ export const SupporterRecord = z.object({
     firstSeen: At,
     lastActivity: At,
     lastSeenAt: At.nullable(),
+    /** Set while no newsletter goes to the address, and why (ADR 010 rule 8). */
+    mailBlock: MailBlock.nullable(),
     /** When they came back after an earlier erasure of the same address (ADR 032). */
     readmittedAt: At.nullable(),
   }),

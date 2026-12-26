@@ -16,6 +16,7 @@ import {
   buildRegistry,
   ingest,
   recipientIntentKey,
+  recordMailOutcome,
   systemPrincipal,
   useCases,
   type Principal,
@@ -260,6 +261,13 @@ async function plant(
       { at: now, until: now, expected: null }
     );
     await ctx.mailSends.sent(key, now, `message-${mark}`);
+    await recordMailOutcome(ctx, {
+      providerId: `message-${mark}`,
+      // A complaint, because it outlasts the change of address below.
+      kind: 'complained',
+      recipient: email,
+      at: new Date(now.getTime() + 1),
+    });
     await ctx.mailAutomations.start(shared.automationId, id, now);
     await ctx.connectionIntents.insert({
       id: intentId,

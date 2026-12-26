@@ -177,6 +177,7 @@ describe('job recovery (TODO #17c)', () => {
         providerId: null,
         lastError: 'timeout sending to someone@example.org',
         correlation: 'f'.repeat(64),
+        outcome: null,
       };
       store.mailSends.set('a', { ...intent, key: 'a' });
       store.mailSends.set('b', { ...intent, key: 'b', abandonedAt: clock.now() });
@@ -213,6 +214,7 @@ describe('job recovery (TODO #17c)', () => {
         providerId: null,
         lastError: null,
         correlation: null,
+        outcome: null,
       };
       store.mailSends.set('a', { ...base, key: 'a', sentAt: at });
       store.mailSends.set('b', { ...base, key: 'b', sentAt: at });
@@ -285,6 +287,7 @@ describe('job recovery (TODO #17c)', () => {
         providerId: null,
         lastError: null,
         correlation: 'f'.repeat(64),
+        outcome: null,
       };
       store.mailSends.set('a', { ...intent, key: 'a' });
       let status = await invoker.run(useCases.getOpsStatus, adminOf(), {});

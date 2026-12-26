@@ -3,17 +3,26 @@
 // can follow it (the e2e signup flow). Never selected in production: compose refuses
 // MAILER=console and MAIL_SPOOL_DIR there. `lookup` lists what it printed for the recipient and
 // subject in the window, so the send-once protocol behaves here as it does against a provider.
+// An address that starts with `bounce+` bounces and one that starts with `complaint+` reports the
+// mail, so what follows from that can be tried without a provider.
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { normalizeEmail, type MailMessage, type MailWindow, type Mailer } from '@mycel/core';
+import {
+  normalizeEmail,
+  type MailFeedback,
+  type MailMessage,
+  type MailOutcome,
+  type MailWindow,
+  type Mailer,
+} from '@mycel/core';
 
 export interface SpooledMail extends MailMessage {
   key: string;
   sentAt: string;
 }
 
-export class ConsoleMailer implements Mailer {
+export class ConsoleMailer implements Mailer, MailFeedback {
   #n = 0;
   readonly #sent: { key: string; to: string; subject: string; at: Date; providerId: string }[] = [];
 
@@ -46,6 +55,19 @@ export class ConsoleMailer implements Mailer {
     const to = normalizeEmail(message.to.email);
     this.#sent.push({ key, to, subject: message.subject, at: new Date(), providerId: id });
     return { providerId: id };
+  }
+
+  async outcomes({ since, until }: MailWindow): Promise<MailOutcome[]> {
+    return this.#sent
+      .filter((m) => m.at >= since && m.at <= until)
+      .flatMap((m) => {
+        const kind = m.to.startsWith('bounce+')
+          ? 'bounced'
+          : m.to.startsWith('complaint+')
+            ? 'complained'
+            : null;
+        return kind ? [{ providerId: m.providerId, kind, recipient: m.to, at: m.at }] : [];
+      });
   }
 
   async lookup(message: MailMessage, { since, until }: MailWindow) {

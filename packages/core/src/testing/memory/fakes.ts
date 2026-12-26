@@ -2,7 +2,7 @@
 // None of them reads a MemoryStore, so suites can use them without a unit of work.
 
 import type { InputHasher } from '../../audit/ports.js';
-import type { MailMessage, Mailer } from '../../mailing/ports.js';
+import type { MailFeedback, MailMessage, MailOutcome, Mailer } from '../../mailing/ports.js';
 import type { Clock, ErrorReporter, Ids, LogFields, Logger, Signer } from '../../ports.js';
 import type {
   DnsResolver,
@@ -78,8 +78,12 @@ export class FakeInputHasher implements InputHasher {
 /** The `by` argument of the platform functions in packages/db, for suites. */
 export const testPlatformActor = { actorId: 'test', hasher: new FakeInputHasher() };
 
-/** Records every delivery with its intent key; `lookup` lists what was sent to that address. */
-export class MemoryMailer implements Mailer {
+/**
+ * Records every delivery with its intent key; `lookup` lists what was sent to that address, and
+ * `outcomes` reports what a test put in `reported`.
+ */
+export class MemoryMailer implements Mailer, MailFeedback {
+  readonly reported: MailOutcome[] = [];
   readonly sent: MailMessage[] = [];
   readonly keys = new Set<string>();
   readonly #log: { id: string; to: string; subject: string }[] = [];
@@ -89,6 +93,9 @@ export class MemoryMailer implements Mailer {
     const id = `mem-${this.sent.length}`;
     this.#log.push({ id, to: normalizeEmail(message.to.email), subject: message.subject });
     return { providerId: id };
+  }
+  async outcomes(): Promise<MailOutcome[] | null> {
+    return structuredClone(this.reported);
   }
   async lookup(message: MailMessage): Promise<{ providerIds: string[] }> {
     const to = normalizeEmail(message.to.email);

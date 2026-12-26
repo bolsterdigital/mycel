@@ -26,7 +26,7 @@ import {
 } from './model.js';
 import './ports.js';
 import { EmailAddress } from '../util/email.js';
-import { isTombstone, tombstoneEmail } from './erasure.js';
+import { erasedProjection, isTombstone } from './erasure.js';
 import { emailKey } from './email-key.js';
 import { exampleId } from '../util/ids.js';
 
@@ -124,6 +124,9 @@ export async function ingest(
   // Access is given by an admin's command (access.ts), never by an envelope that arrives: a
   // producer or a backfill that names `access.granted` must not open a tier.
   if (event.type === 'access.granted' || event.type === 'access.revoked') return false;
+  // Nor does one stop somebody's newsletters: that is read at the mail provider, for a mail this
+  // site sent (mailing/outcomes/service.ts).
+  if (event.type === 'email.bounced' || event.type === 'email.complained') return false;
   await ctx.supporters.lock(event.email);
   if (!(await ctx.erasures.allows(event.email, event.lifecycle_id))) return false;
   if (event.lifecycle_id) {
@@ -151,14 +154,7 @@ export async function ingest(
     if (await ctx.erasures.allows(event.email, resolved.id))
       throw new UseCaseError('conflict', 'another live lifecycle holds the address');
     const old = (await ctx.supporters.getProjectionById(resolved.id))!;
-    await ctx.supporters.saveProjection({
-      ...old,
-      email: tombstoneEmail(old.id),
-      lists: [],
-      pendingLists: [],
-      grants: [],
-      lastSeenAt: null,
-    });
+    await ctx.supporters.saveProjection(erasedProjection(old));
   }
   const appended = await appendAndFold(ctx, { ...event, supporter_id: id });
   // ADR 033 rule 7: a confirmed signature becomes the campaign's participation here, where the

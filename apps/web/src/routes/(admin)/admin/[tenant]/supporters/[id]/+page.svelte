@@ -135,6 +135,13 @@
     {:else}
       <StatusLine tone="none" text={t('admin.supporter.lists.none')} />
     {/if}
+    {#if s.mailBlock}<Notice tone="warning"
+        ><p>
+          {fill(t(`admin.supporter.mailBlock.${s.mailBlock.reason}`), {
+            date: when(s.mailBlock.since).full,
+          })}
+        </p></Notice
+      >{/if}
   </Section>
 
   <Section id="supporter-campaigns" title={t('admin.supporter.campaigns')} locale={data.locale}>

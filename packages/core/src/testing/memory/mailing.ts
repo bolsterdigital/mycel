@@ -88,6 +88,7 @@ export function memoryMailSends(s: TenantStore): MailSendsRepository {
         abandonedAt: null,
         providerId: null,
         lastError: null,
+        outcome: null,
         ...row,
         correlation: intent.correlation,
         attemptedAt: new Date(at),
@@ -145,6 +146,17 @@ export function memoryMailSends(s: TenantStore): MailSendsRepository {
           add(m.attemptedAt, 'unknown');
       }
       return [...days.values()].sort((a, b) => a.day.localeCompare(b.day));
+    },
+    withoutOutcome: async (providerIds) =>
+      [...s.mailSends.values()].flatMap((m) =>
+        m.providerId && providerIds.includes(m.providerId) && !m.outcome ? [m.providerId] : []
+      ),
+    async recordOutcome(providerId, kind) {
+      const row = [...s.mailSends.values()].find((m) => m.providerId === providerId);
+      if (!row || row.outcome) return null;
+      const next = { ...row, outcome: kind };
+      s.mailSends.set(row.key, next);
+      return { ...next };
     },
     attemptedSince: async (subscriber, since) =>
       [...s.mailSends.values()].filter(

@@ -62,7 +62,7 @@ export const scheduleEdition = defineUseCase({
     const made = await Promise.all(locales.map((locale) => editionLocale(ctx, item, locale, site)));
     if (made.some((m) => m.list !== made[0]!.list))
       throw refusal('lists-differ', 'the locales name different lists');
-    if (!(await ctx.supporters.countMembers(made[0]!.list)))
+    if (!(await ctx.supporters.audience(made[0]!.list)).recipients)
       throw refusal('no-recipients', 'the list has no recipients');
     const plan: EditionSchedule = {
       id: ctx.ids.next(),

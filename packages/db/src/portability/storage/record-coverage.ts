@@ -15,6 +15,7 @@ export const RECORD_COVERAGE: Readonly<Record<string, RecordAnswer>> = {
   'supporters.email': { in: 'supporter.email' },
   'supporters.grants': { in: 'supporter.grants' },
   'supporters.last_seen_at': { in: 'supporter.lastSeenAt' },
+  'supporters.mail_block': { in: 'supporter.mailBlock' },
   'supporter_lifecycles.id': { in: 'id' },
   'supporter_lifecycles.email_hash': { out: 'erasure_register' },
   'supporter_admissions.email_hash': { out: 'short_lived_checks' },

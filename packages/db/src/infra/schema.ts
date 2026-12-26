@@ -6,6 +6,8 @@ import type {
   ConnectionIntent,
   ConnectionAttempt,
   ConnectionRecord,
+  MailBlock,
+  MailOutcomeKind,
 } from '@mycel/core';
 import type { ColumnType, Generated } from 'kysely';
 
@@ -655,6 +657,7 @@ export interface Database {
     pending_lists: string[];
     grants: Json<AccessGrant[]>;
     last_seen_at: Timestamp | null;
+    mail_block: ColumnType<MailBlock | null, string | null, string | null>;
     applied_through_at: Timestamp;
     applied_through_id: string;
     updated_at: Generated<Date>;
@@ -672,6 +675,8 @@ export interface Database {
     provider_id: string | null;
     last_error: string | null;
     correlation: string | null;
+    outcome: MailOutcomeKind | null;
+    outcome_at: Timestamp | null;
     created_at: Generated<Date>;
   };
   mail_archives: {
@@ -716,6 +721,7 @@ export interface Database {
     html: string;
     text: string;
     recipients: number;
+    skipped: Generated<number>;
     sent_at: Timestamp;
     delivered_through: string | null;
     completed_at: Timestamp | null;

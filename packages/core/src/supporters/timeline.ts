@@ -32,7 +32,7 @@ import { MAX_PAGE_SIZE } from '../util/page-size.js';
 import { isTombstone } from './erasure.js';
 import { SupporterEventType, type SupporterEvent } from './events.js';
 import { ListedSupporter } from './listing.js';
-import { compareFoldPosition, foldPosition } from './model.js';
+import { MailBlock, compareFoldPosition, foldPosition } from './model.js';
 import './ports.js';
 
 const Timestamp = z.string().datetime({ offset: true });
@@ -75,7 +75,10 @@ export const SupporterParticipation = z.object({
 export type SupporterParticipation = z.infer<typeof SupporterParticipation>;
 
 export const SupporterTimeline = z.object({
-  supporter: ListedSupporter.extend({ lastSeenAt: Timestamp.nullable() }),
+  supporter: ListedSupporter.extend({
+    lastSeenAt: Timestamp.nullable(),
+    mailBlock: MailBlock.nullable(),
+  }),
   access: z.array(ReaderAccessEntry),
   participations: z.array(SupporterParticipation),
   /** The newest events first, at most `limit`. */
@@ -158,7 +161,7 @@ export const getSupporterTimeline = defineUseCase({
   name: 'supporter.timeline.get',
   kind: 'query',
   description:
-    'Read one supporter by id: e-mail address, confirmed and pending lists, first seen, last activity and last sign-in; the access they hold per tier (also expired); the campaigns they took part in, with the withdrawal if any; and their events newest first (type, moment and the list, campaign or tier it was about), at most `limit` with `eventTotal` for the whole log. An erased supporter is not found.',
+    'Read one supporter by id: e-mail address, confirmed and pending lists, first seen, last activity, last sign-in and whether newsletters to the address are stopped and why; the access they hold per tier (also expired); the campaigns they took part in, with the withdrawal if any; and their events newest first (type, moment and the list, campaign or tier it was about), at most `limit` with `eventTotal` for the whole log. An erased supporter is not found.',
   requires: 'supporters:read',
   input: z
     .object({
@@ -185,6 +188,7 @@ export const getSupporterTimeline = defineUseCase({
         firstSeen: p.firstSeen,
         lastActivity: p.lastActivity,
         lastSeenAt: p.lastSeenAt ?? null,
+        mailBlock: p.mailBlock ?? null,
       },
       access: await accessOf(ctx, p, ctx.clock.now()),
       // From the whole log, not the page of it: a signature older than `limit` events still counts.

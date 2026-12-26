@@ -227,6 +227,7 @@ describe('attention', () => {
       providerId: null,
       lastError: null,
       correlation: null,
+      outcome: null,
     };
     s.mailSends.set('a', { ...base, key: 'a', abandonedAt: clock.now() });
     clock.advance(minutes(3));
