@@ -69,17 +69,18 @@ export async function exerciseInvitation(page: Page, browser: Browser, project: 
       await expect(row().getByRole('button', { name: 'Opnieuw sturen' })).toHaveCount(0);
       await row().locator('.ui-row-menu > summary').click();
       await expect(row().getByRole('button', { name: 'Opnieuw sturen' })).toBeVisible();
-      // The label starts where its actions start, not in the middle of the stacked row.
+      // The label starts where its actions start, not in the middle of the stacked row. Within a
+      // button's own padding: an action as wide as the row (CI's fonts at 200%) centres in it.
       const starts = await row()
         .locator('.ui-row-menu > summary, .ui-row-menu .ui-button:visible')
         .evaluateAll((all) =>
           all.map((e) => {
             const label = document.createRange();
             label.selectNodeContents(e);
-            return Math.round(label.getBoundingClientRect().left);
+            return label.getBoundingClientRect().left;
           })
         );
-      expect(new Set(starts).size, `left edges ${starts}`).toBe(1);
+      expect(Math.max(...starts) - Math.min(...starts), `left edges ${starts}`).toBeLessThan(8);
       await layoutGate(page, `team with an open invitation at ${text}`, 'main');
     }
     await row().screenshot({ path: '../../.scratch/team-invitation-320-200.png' });
