@@ -16,6 +16,9 @@ import {
   RECONCILE_LAG_MS,
   buildRegistry,
   claimAttempt,
+  jobKey,
+  reconcileMail,
+  sendOnce,
   systemPrincipal,
   useCases,
   type JobRecord,
@@ -502,9 +505,81 @@ describe.skipIf(skip)('stuck-work recovery conformance', () => {
           .values(row(otherId, 'suspended', {}))
           .execute()
       );
+      // Every row has its open job, so what is left out is left out for its own state.
+      const open = (tenant: string, name: string) =>
+        job({
+          tenant,
+          type: 'mail.reconcile',
+          key: jobKey('mail.reconcile', `waiting-${run}:${name}`),
+          attempts: 0,
+          lastError: null,
+        });
+      for (const name of ['unknown', 'refused', 'sent', 'abandoned']) await open(tenantId, name);
+      await open(otherId, 'suspended');
       expect(await mailWaiting(operatorDb, old)).toBe(before + 3);
       await setStatus(operatorDb, otherId, 'suspended', hoster);
       expect(await mailWaiting(operatorDb, old)).toBe(before + 2);
+    });
+
+    it('stops counting mail nobody looks at any more, and counts the next outage', async () => {
+      const old = 15 * 365 * 86_400;
+      const before = await mailWaiting(operatorDb, old);
+      let now = new Date(Date.now() - 20 * 365 * 86_400_000);
+      const deps = {
+        mailer: {
+          send: () => Promise.reject(new Error('fetch failed: timeout')),
+          lookup: () => Promise.resolve(null),
+        },
+        clock: { now: () => now },
+        uow,
+        // Keeps the planned jobs ahead of today, out of reach of a worker in another suite.
+        reconcileLagMs: 30 * 365 * 86_400_000,
+      };
+      const subscriber = `sign-in-${run}`;
+      const message = {
+        from: { email: 'noreply@example.org' },
+        to: { email: 'ada@example.org' },
+        subject: 'Sign in',
+        text: 'x',
+        html: '<p>x</p>',
+        stream: 'transactional' as const,
+      };
+      const outage = async () => {
+        const lost = Array.from({ length: 3 }, () => ({ id: uuidv7(), tenantId }));
+        for (const event of lost)
+          expect(await sendOnce(deps, event, subscriber, message)).toBe('unknown');
+        return lost;
+      };
+      const lost = await outage();
+      expect(await mailWaiting(operatorDb, old)).toBe(before + 3);
+
+      // A quarter of an hour later the links have expired: no message, and the job ends.
+      now = new Date(now.getTime() + RECONCILE_LAG_MS);
+      for (const event of lost) {
+        expect(await reconcileMail(deps, event, subscriber, null)).toEqual({});
+        await asWorker((trx) =>
+          trx
+            .updateTable('jobs')
+            .set({ done_at: new Date() })
+            .where('key', '=', jobKey('mail.reconcile', `${subscriber}:${event.id}`))
+            .execute()
+        );
+      }
+      expect(await mailWaiting(operatorDb, old)).toBe(before);
+
+      const next = await outage();
+      expect(await mailWaiting(operatorDb, old)).toBe(before + 3);
+      await asWorker((trx) =>
+        trx
+          .updateTable('jobs')
+          .set({ done_at: new Date() })
+          .where(
+            'key',
+            'in',
+            next.map((e) => jobKey('mail.reconcile', `${subscriber}:${e.id}`))
+          )
+          .execute()
+      );
     });
   });
 });
