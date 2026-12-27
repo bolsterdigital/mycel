@@ -355,6 +355,7 @@ export const site: Partial<Record<UiKey, string>> = {
     "De menu's in deze taal offline halen? Bezoekers zien daar dan geen menu's tot je opnieuw publiceert.",
   'admin.navigation.unpublish.confirm': 'Ja, offline halen',
   'admin.domains.title': 'Domeinen',
+  'admin.domains.addresses': 'Adressen van de site',
   'admin.domains.intro':
     'De site wordt geserveerd op de primaire hostnaam, het adres van de site; elke andere hostnaam verwijst daarheen door. Voeg je eigen domein toe, zet de DNS-records, controleer ze en kies het adres.',
   'admin.domains.kind.platform': 'platform-hostnaam',

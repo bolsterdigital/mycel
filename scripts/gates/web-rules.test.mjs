@@ -15,6 +15,8 @@
 // And a counted phrase picks its form through `plural` (the language's CLDR rules), never with a
 // `.one` key chosen by `n === 1`; and the stylesheets use logical properties, so a site in a
 // right-to-left language (`dir` from its locale) mirrors without a second stylesheet.
+// And a section of an admin screen takes its heading from `Section` or `SettingsSection`, so its
+// size and spacing are the same everywhere; a bare `<h2>` is left for a dialog, a card or a panel.
 // Run by `npm run lint:infra`, offline.
 // Rejected: one-home.test.mjs (it allows no copy at all, and these have dozens until the sweep),
 // and one total per rule (a removed copy and a new one elsewhere cancel out silently).
@@ -27,7 +29,8 @@ export const BASELINE = 'scripts/gates/web-rules.baseline.json';
 const WEB = 'apps/web/src/';
 const ROUTES = `${WEB}routes/`;
 
-/** `{ key: [what, pattern, scope] }`: a copy of `what` is `pattern` in a source under `scope`. */
+/** `{ key: [what, pattern, scope, except] }`: a copy of `what` is `pattern` in a source under
+ *  `scope`, and not under `except` (the catalogue, which shows the parts themselves). */
 export const RULES = {
   'use-case-catch': [
     'a UseCaseError caught by hand in a route (use act or failureOf from lib/server/admin)',
@@ -58,6 +61,12 @@ export const RULES = {
     'raw {@html} in an admin route (use renderedHtml: Trusted Types refuse a string on a later mount)',
     /\{@html\s+(?!renderedHtml\()/g,
     `${ROUTES}(admin)/`,
+  ],
+  'admin-route-heading': [
+    'a bare <h2> in an admin route (use Section or SettingsSection from lib/admin/ui)',
+    /<h2\b/g,
+    `${ROUTES}(admin)/`,
+    `${ROUTES}(admin)/admin/[tenant]/_ui/`,
   ],
   'link-regex': [
     'a link scheme matched by hand (use isSafeHref from @mycel/core)',
@@ -117,8 +126,8 @@ export function countCopies(files, rules = RULES) {
   for (const { path, text } of files) {
     if (isTest(path)) continue;
     const code = stripComments(text);
-    for (const [key, [, pattern, scope]] of Object.entries(rules)) {
-      if (!path.startsWith(scope)) continue;
+    for (const [key, [, pattern, scope, except]] of Object.entries(rules)) {
+      if (!path.startsWith(scope) || (except && path.startsWith(except))) continue;
       const n = (code.match(pattern) ?? []).length;
       if (n) counts[key][path] = n;
     }
@@ -195,8 +204,9 @@ test('each rule sees its copy, within its scope, and not in comments or tests', 
       },
       {
         path: `${ROUTES}(admin)/a/+page.svelte`,
-        text: '<script type="module" src="/_admin/a.js"></script>{@html a}',
+        text: '<script type="module" src="/_admin/a.js"></script>{@html a}<h2 id="a">A</h2>',
       },
+      { path: `${ROUTES}(admin)/admin/[tenant]/_ui/+page.svelte`, text: '<h2>A part</h2>' },
       { path: `${ROUTES}b/+page.server.ts`, text: "// e instanceof UseCaseError ?? 'en'" },
       { path: `${ROUTES}b/x.test.ts`, text: 'e instanceof UseCaseError' },
       { path: `${WEB}lib/k.ts`, text: 't(`a.${b}` as UiKey); t(c as const)' },
@@ -219,6 +229,7 @@ test('each rule sees its copy, within its scope, and not in comments or tests', 
       'admin-route-script-tag': { [`${ROUTES}(admin)/a/+page.svelte`]: 1 },
       'admin-raw-html': { [`${WEB}lib/admin/x.svelte`]: 1 },
       'admin-route-raw-html': { [`${ROUTES}(admin)/a/+page.svelte`]: 1 },
+      'admin-route-heading': { [`${ROUTES}(admin)/a/+page.svelte`]: 1 },
       'link-regex': { [view]: 1 },
       'locale-fallback': { [lib]: 2 },
       'english-default': { [route]: 1 },

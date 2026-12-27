@@ -347,6 +347,7 @@ export const site = {
     'Take the menus offline in this language? Visitors then see no menus there until you publish again.',
   'admin.navigation.unpublish.confirm': 'Yes, take offline',
   'admin.domains.title': 'Domains',
+  'admin.domains.addresses': 'Site addresses',
   'admin.domains.intro':
     'The site is served on its primary hostname, its address; every other hostname redirects there. Add your own domain, set its DNS records, check them, and choose the address.',
   'admin.domains.kind.platform': 'platform hostname',

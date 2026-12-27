@@ -10,6 +10,7 @@
     Fieldset,
     Notice,
     PageHeader,
+    Section,
     Select,
   } from '#lib/admin/ui/index.js';
   import { ui } from '../../../../../../i18n/index.js';
@@ -40,14 +41,15 @@
       recording: transcript.id,
       language: transcript.language,
     })}
-    <section id="transcript">
-      <h2>
-        {t('video.transcript')} ({transcript.language}) · {pick(
-          data.videos.find((v) => v.id === transcript.id)?.metadata.title ?? {},
-          data.locale,
-          data.tenant.defaultLocale
-        )}
-      </h2>
+    <Section
+      id="transcript"
+      title={`${t('video.transcript')} (${transcript.language}) · ${pick(
+        data.videos.find((v) => v.id === transcript.id)?.metadata.title ?? {},
+        data.locale,
+        data.tenant.defaultLocale
+      )}`}
+      locale={data.locale}
+    >
       {#if transcript.published}<p role="status">{t('admin.video.transcript.live')}</p>
       {:else if form?.saved}<p role="status">{t('admin.video.transcript.saved')}</p>{/if}
       <form
@@ -106,15 +108,18 @@
           <Actions><Button type="submit">{t('admin.video.transcript.publish')}</Button></Actions>
         </form>
       {/if}
-    </section>
+    </Section>
   {/if}
   {#if data.watchPage}
     {@const watch = data.watchPage}
     {@const eligible = watch.candidates.filter((c) => c.reason === null)}
     {@const unavailable = watch.candidates.filter((c) => c.reason !== null)}
     {@const stale = unavailable.some((c) => c.itemId === watch.selected)}
-    <section id="watch-page">
-      <h2>{t('admin.video.watchPage.title')} ({watch.language})</h2>
+    <Section
+      id="watch-page"
+      title={`${t('admin.video.watchPage.title')} (${watch.language})`}
+      locale={data.locale}
+    >
       {#if form?.watchSaved}<p role="status">{t('admin.video.watchPage.saved')}</p>{/if}
       {#if stale}<Notice title={t('admin.video.watchPage.title')} tone="warning"
           ><p>{t('admin.video.watchPage.stale')}</p></Notice
@@ -153,7 +158,7 @@
       {:else}
         <p>{t('admin.video.watchPage.empty')}</p>
       {/if}
-    </section>
+    </Section>
   {/if}
   {#if canStart}
     <noscript><p>{t('admin.video.scriptRequired')}</p></noscript>

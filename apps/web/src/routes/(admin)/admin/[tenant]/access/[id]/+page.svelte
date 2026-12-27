@@ -5,11 +5,12 @@
   import { page } from '$app/state';
   import {
     Badge,
+    Field,
     Fieldset,
     FormPage,
-    Field,
     MetaList,
     Notice,
+    Section,
     Select,
     Table,
   } from '#lib/admin/ui/index.js';
@@ -166,8 +167,7 @@
     </Fieldset>
   {/if}
   {#snippet after()}{#if data.members}
-      <section class="tier-members" aria-labelledby="tier-members">
-        <h2 id="tier-members">{t('admin.tiers.members')}</h2>
+      <Section id="tier-members" title={t('admin.tiers.members')} locale={data.locale}>
         {#if data.members.length}
           <Table
             id="members"
@@ -205,7 +205,7 @@
         {:else}
           <p>{t('admin.tiers.members.none')}</p>
         {/if}
-      </section>
+      </Section>
     {/if}
   {/snippet}
 </FormPage>

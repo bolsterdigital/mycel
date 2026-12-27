@@ -28,5 +28,15 @@
   "admin-route-raw-html": {},
   "plural-by-hand": {},
   "plural-by-hand-lib": {},
-  "physical-css": {}
+  "physical-css": {},
+  "admin-route-heading": {
+    "apps/web/src/routes/(admin)/admin/[tenant]/connections/[id]/+page.svelte": 1,
+    "apps/web/src/routes/(admin)/admin/[tenant]/content/+page.svelte": 1,
+    "apps/web/src/routes/(admin)/admin/[tenant]/content/[itemId]/+page.svelte": 4,
+    "apps/web/src/routes/(admin)/admin/[tenant]/content/[itemId]/assist/+page.svelte": 1,
+    "apps/web/src/routes/(admin)/admin/[tenant]/content/[itemId]/revisions/+page.svelte": 1,
+    "apps/web/src/routes/(admin)/admin/[tenant]/forms/[id]/settings/SettingsPage.svelte": 1,
+    "apps/web/src/routes/(admin)/admin/[tenant]/media/[id]/+page.svelte": 1,
+    "apps/web/src/routes/(admin)/admin/[tenant]/nieuwsbrief/edities/[itemId]/+page.svelte": 7
+  }
 }

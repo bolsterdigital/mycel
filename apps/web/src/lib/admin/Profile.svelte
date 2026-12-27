@@ -15,6 +15,7 @@
     FormPage,
     MetaList,
     Notice,
+    Section,
     Select,
   } from '#lib/admin/ui/index.js';
   import { fill, ui } from '../../i18n/index.js';
@@ -61,8 +62,7 @@
     {/if}
   {/snippet}
   {#snippet lead()}
-    <section aria-labelledby="account">
-      <h2 id="account">{t('admin.profile.account')}</h2>
+    <Section id="account" title={t('admin.profile.account')} {locale}>
       <MetaList
         items={[
           { term: t('admin.profile.name'), value: data.name ?? t('admin.profile.noName') },
@@ -74,10 +74,9 @@
       {:else}
         <p class="ui-hint">{t('admin.profile.idp')}</p>
       {/if}
-    </section>
+    </Section>
     {#if data.sites.length > 0}
-      <section aria-labelledby="sites">
-        <h2 id="sites">{t('admin.profile.sites')}</h2>
+      <Section id="sites" title={t('admin.profile.sites')} {locale}>
         <ul>
           {#each data.sites as site (site.slug)}
             <li>
@@ -85,49 +84,52 @@
             </li>
           {/each}
         </ul>
-      </section>
+      </Section>
     {/if}
-    <h2>{t('admin.profile.preferences')}</h2>
   {/snippet}
 
-  <Select
-    id="uiLocale"
-    size="s"
-    name="uiLocale"
-    label={t('admin.preferences.language')}
-    {locale}
-    value={chosen('uiLocale')}
-    error={invalid('uiLocale')}
-    options={[
-      { value: '', label: t('admin.preferences.language.browser') },
-      { value: 'nl', label: 'Nederlands' },
-      { value: 'en', label: 'English' },
-    ]}
-  />
-  <Select
-    id="timeZone"
-    size="m"
-    name="timeZone"
-    label={t('admin.preferences.timeZone')}
-    {locale}
-    hint={t('admin.preferences.timeZone.hint')}
-    value={chosen('timeZone')}
-    error={invalid('timeZone')}
-    options={[{ value: '', label: t('admin.preferences.timeZone.site') }, ...data.zones]}
-  />
-  <Select
-    id="dateFormat"
-    size="m"
-    name="dateFormat"
-    label={t('admin.preferences.dateFormat')}
-    {locale}
-    value={chosen('dateFormat')}
-    error={invalid('dateFormat')}
-    options={[
-      { value: 'relative', label: t('admin.preferences.dateFormat.relative') },
-      { value: 'absolute', label: t('admin.preferences.dateFormat.absolute') },
-    ]}
-  />
+  <Section id="preferences" title={t('admin.profile.preferences')} {locale}>
+    <div class="ui-fields">
+      <Select
+        id="uiLocale"
+        size="s"
+        name="uiLocale"
+        label={t('admin.preferences.language')}
+        {locale}
+        value={chosen('uiLocale')}
+        error={invalid('uiLocale')}
+        options={[
+          { value: '', label: t('admin.preferences.language.browser') },
+          { value: 'nl', label: 'Nederlands' },
+          { value: 'en', label: 'English' },
+        ]}
+      />
+      <Select
+        id="timeZone"
+        size="m"
+        name="timeZone"
+        label={t('admin.preferences.timeZone')}
+        {locale}
+        hint={t('admin.preferences.timeZone.hint')}
+        value={chosen('timeZone')}
+        error={invalid('timeZone')}
+        options={[{ value: '', label: t('admin.preferences.timeZone.site') }, ...data.zones]}
+      />
+      <Select
+        id="dateFormat"
+        size="m"
+        name="dateFormat"
+        label={t('admin.preferences.dateFormat')}
+        {locale}
+        value={chosen('dateFormat')}
+        error={invalid('dateFormat')}
+        options={[
+          { value: 'relative', label: t('admin.preferences.dateFormat.relative') },
+          { value: 'absolute', label: t('admin.preferences.dateFormat.absolute') },
+        ]}
+      />
+    </div>
+  </Section>
   {#if data.resultMails}
     <Fieldset
       legend={fill(t('admin.preferences.mails'), { site: siteName })}
