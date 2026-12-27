@@ -74,7 +74,10 @@
   .ui-table tbody th .ui-row-menu {
     font-weight: 400;
   }
-  .ui-row-menu > summary {
+  /* As wide as its label, so it starts where the row's text starts. Both classes, because
+     ui.css sets `display: flex` on the summary of every fold: in a stacked row, as wide as the
+     card, that put the label in the middle. */
+  .ui-row-menu.ui-fold > summary {
     display: inline-flex;
     list-style: none;
   }

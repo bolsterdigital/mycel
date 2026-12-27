@@ -17,6 +17,7 @@
     MetaList,
     Notice,
     PageHeader,
+    Section,
     Table,
   } from '#lib/admin/ui/index.js';
   import { page } from '$app/state';
@@ -103,8 +104,7 @@
     </Notice>
   {/if}
 
-  <section aria-labelledby="switch-title">
-    <h2 id="switch-title">{t('admin.connections.switch.title')}</h2>
+  <Section id="switch" title={t('admin.connections.switch.title')} locale={data.locale}>
     <p>
       {t(
         c.state === 'active'
@@ -129,10 +129,9 @@
         </Actions>
       </form>
     {/if}
-  </section>
+  </Section>
 
-  <section aria-labelledby="attempts-title">
-    <h2 id="attempts-title">{t('admin.connections.health')}</h2>
+  <Section id="attempts" title={t('admin.connections.health')} locale={data.locale}>
     {#if data.intents.length === 0}
       <p>{t('admin.connections.noIntents')}</p>
     {:else}
@@ -192,10 +191,9 @@
         {/snippet}
       </Table>
     {/if}
-  </section>
+  </Section>
 
-  <section aria-labelledby="details-title">
-    <h2 id="details-title">{t('admin.connections.details')}</h2>
+  <Section id="details" title={t('admin.connections.details')} locale={data.locale}>
     <MetaList items={facts} />
     {#if live && allowed('connections:configure')}
       <form method="post" action="?/update" class="ui-fields">
@@ -278,21 +276,19 @@
         </Fieldset>
       </form>
     {/if}
-  </section>
+  </Section>
 
   {#if c.provider === 'mailchimp'}
-    <section>
-      <h2>{t('admin.mailchimp.callback')}</h2>
+    <Section id="callback" title={t('admin.mailchimp.callback')} locale={data.locale}>
       <p>{t('admin.mailchimp.callbackHelp')}</p>
       {#if data.callback}<p>
           <code>{data.callback.url}</code>
         </p>{/if}
       <p>{t('admin.mailchimp.mappingHelp')}</p>
       <p>{t('admin.mailchimp.copies')}</p>
-    </section>
+    </Section>
   {/if}
-  <section aria-labelledby="secret-title">
-    <h2 id="secret-title">{t('admin.connections.secret.title')}</h2>
+  <Section id="credential" title={t('admin.connections.secret.title')} locale={data.locale}>
     <p>
       {t(
         c.credentialStatus === 'connected'
@@ -333,11 +329,10 @@
         </Actions>
       </form>
     {/if}
-  </section>
+  </Section>
 
   {#if live && allowed('connections:configure')}
-    <section aria-labelledby="end-title">
-      <h2 id="end-title">{t('admin.connections.end.title')}</h2>
+    <Section id="end" title={t('admin.connections.end.title')} locale={data.locale}>
       <p>{t('admin.connections.end.help')}</p>
       <form method="post" action="?/disconnect">
         <input type="hidden" name="version" value={c.version} />
@@ -345,6 +340,6 @@
           <Button variant="danger">{t('admin.connections.disconnect')}</Button>
         </Actions>
       </form>
-    </section>
+    </Section>
   {/if}
 </main>

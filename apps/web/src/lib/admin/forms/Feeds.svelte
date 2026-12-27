@@ -1,6 +1,6 @@
 <!-- A missing connection remains a visible, disabled configuration; core owns consent checks. -->
 <script lang="ts">
-  import { Actions, Button, Checkbox, Field } from '../ui/index.js';
+  import { Actions, Button, Checkbox, Field, Section } from '../ui/index.js';
   import { ui } from '../../../i18n/index.js';
   import type { FormDefinition, FormFeedState, ConnectionRecord } from '@mycel/core';
   import Condition from './Condition.svelte';
@@ -22,8 +22,7 @@
   const t = $derived(ui(locale));
 </script>
 
-<section>
-  <h2>{t('admin.forms.feeds')}</h2>
+<Section id="feeds" title={t('admin.forms.feeds')} {locale}>
   {#each [...state.value.feeds.filter((f) => f.formId === form.id), undefined] as feed, index}
     {@const id = `feed-${index}`}
     <details>
@@ -121,4 +120,4 @@
       </form>
     </details>
   {/each}
-</section>
+</Section>

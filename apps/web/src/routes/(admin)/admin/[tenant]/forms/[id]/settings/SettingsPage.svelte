@@ -206,8 +206,7 @@
       </Section>
     {/if}
     {#if !edit && (data.mail || (data.feeds && allowed('connections:configure')))}
-      <section id="form-mail-preview">
-        <h2>{t('admin.forms.mailPreview')}</h2>
+      <Section id="form-mail-preview" title={t('admin.forms.mailPreview')} locale={data.locale}>
         {#if sampledAction}<p class="mail-preview-recipient">
             {sampledAction.recipients.join(', ')}
           </p>{/if}
@@ -300,7 +299,7 @@
             {feed.id}: {feed.failure ??
               t(feed.matches ? 'admin.forms.matches' : 'admin.forms.noMatch')}
           </p>{/each}
-      </section>
+      </Section>
     {/if}
   {/if}
 </main>

@@ -79,9 +79,10 @@ A part of a screen that has a subject of its own.
 
 - **Component**: [`Section`](../../apps/web/src/lib/admin/ui/page/Section.svelte) for facts, rows and tables; [`SettingsSection`](../../apps/web/src/lib/admin/ui/page/SettingsSection.svelte) for a form with its own save (see [Form section](#form-section)).
 - **Tokens**: heading `--step-1`; count and the one line of explanation `--step-0` in `--color-muted-fg`; `--space-1` between heading, line and content; `--space-4` between sections.
+- A section closes up its direct children to `--space-1`: a list of cards or a block with a rhythm of its own goes in one element inside it.
 - **Do** say in one line what the section is for and put the rest behind `info`. **Don't** write a bare `<h2>` in a route, or give a screen with one section a section heading.
 - **Catalogue**: `_ui#ui-status-lines`.
-- **In the code: component yes, screens partly.** 17 routes use `Section`. Bare `<h2>` headings remain in the detail screen of a connection, a submission, an edition, the revisions of an item, domains and the profile.
+- **In the code: yes, except where a heading belongs to another pattern.** A bare `<h2>` is left in the panels of an edition and in the media editor (a [form section](#form-section)), and in dialogs, notices and the side panels of an item. `scripts/gates/web-rules.test.mjs` counts them per route, and the count only goes down.
 
 ## Card
 

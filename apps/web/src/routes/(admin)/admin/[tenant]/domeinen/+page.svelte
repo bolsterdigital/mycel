@@ -35,6 +35,7 @@
     Field,
     Notice,
     PageHeader,
+    Section,
   } from '#lib/admin/ui/index.js';
   import { formatWhen } from '#lib/admin/format.js';
   import { fill, ui, refusalCopy } from '../../../../../i18n/index.js';
@@ -136,8 +137,7 @@
       </p>
     </Notice>
   {/if}
-  <section aria-labelledby="domains">
-    <h2 id="domains">{t('admin.domains.title')}</h2>
+  <Section id="domains" title={t('admin.domains.addresses')} locale={data.locale}>
     <p>{t('admin.domains.intro')}</p>
     <Actions>
       <Dialog
@@ -185,103 +185,108 @@
         </form>
       </Dialog>
     </Actions>
-    {#each data.entries as entry, i (entry.kind === 'pair' ? entry.apex.hostname : entry.hostname.hostname)}
-      {#if entry.kind === 'single'}
-        {@const h = entry.hostname}
-        <form
-          method="post"
-          action={h.kind === 'custom' ? '?/verifyHostname' : '?/setPrimaryHostname'}
-          class="ui-card-form"
-        >
-          <Card title={label(h)}>
-            {@render state(h, true)}
-            {#if h.dns}
-              <h4>{t('admin.domains.dns.title')}</h4>
-              {@render records(h, `${i}`, bare(h) ? 'apex' : 'cname')}
-            {/if}
-            <input type="hidden" name="hostname" value={h.hostname} />
-            {#if h.kind === 'custom' || !h.primary}
-              <Actions>
-                {#if h.kind === 'custom'}
-                  <Button formaction="?/verifyHostname">{t('admin.domains.check')}</Button>
-                {/if}
+    <!-- The cards keep the distance of a list of cards, which the section would close up. -->
+    <div>
+      {#each data.entries as entry, i (entry.kind === 'pair' ? entry.apex.hostname : entry.hostname.hostname)}
+        {#if entry.kind === 'single'}
+          {@const h = entry.hostname}
+          <form
+            method="post"
+            action={h.kind === 'custom' ? '?/verifyHostname' : '?/setPrimaryHostname'}
+            class="ui-card-form"
+          >
+            <Card title={label(h)}>
+              {@render state(h, true)}
+              {#if h.dns}
+                <h4>{t('admin.domains.dns.title')}</h4>
+                {@render records(h, `${i}`, bare(h) ? 'apex' : 'cname')}
+              {/if}
+              <input type="hidden" name="hostname" value={h.hostname} />
+              {#if h.kind === 'custom' || !h.primary}
+                <Actions>
+                  {#if h.kind === 'custom'}
+                    <Button formaction="?/verifyHostname">{t('admin.domains.check')}</Button>
+                  {/if}
+                  {#if h.verifiedAt && !h.primary}
+                    <Button variant="secondary" formaction="?/setPrimaryHostname"
+                      >{t('admin.domains.makePrimary')}</Button
+                    >
+                  {/if}
+                  {#if h.kind === 'custom' && !h.primary}
+                    <ConfirmAction
+                      label={t('admin.domains.remove')}
+                      question={t('admin.domains.removeQuestion')}
+                      confirm={t('admin.domains.removeConfirm')}
+                      name={h.hostname}
+                      formaction="?/removeHostname"
+                    />
+                  {/if}
+                </Actions>
+              {/if}
+            </Card>
+          </form>
+        {:else}
+          {@const { apex, www } = entry}
+          <form method="post" action="?/verifyHostname" class="ui-card-form">
+            <Card title={label(apex)}>
+              <ul class="ui-badges">
+                <li><Badge>{t('admin.domains.kind.main')}</Badge></li>
+              </ul>
+              <p>
+                {apex.primary
+                  ? fill(t('admin.domains.pair.redirects'), { from: www.display, to: apex.display })
+                  : www.primary
+                    ? fill(t('admin.domains.pair.redirects'), {
+                        from: apex.display,
+                        to: www.display,
+                      })
+                    : t(
+                        apex.verifiedAt && www.verifiedAt
+                          ? 'admin.domains.pair.choose'
+                          : 'admin.domains.pair.later'
+                      )}
+              </p>
+              {#each [apex, www] as h, j (h.hostname)}
+                <h4>{label(h)}</h4>
+                {@render state(h, false)}
+                {#if h.dns}{@render records(h, `${i}-${j}`, j === 0 ? 'apex' : 'cname')}{/if}
+                <input type="hidden" name="hostname" value={h.hostname} />
+                <!-- Under the name it is about, with that name only in the accessible name: a
+                   hostname is one word a button cannot break at 320 CSS px and 200% text. -->
                 {#if h.verifiedAt && !h.primary}
-                  <Button variant="secondary" formaction="?/setPrimaryHostname"
-                    >{t('admin.domains.makePrimary')}</Button
-                  >
+                  <Actions>
+                    <Button
+                      variant="secondary"
+                      formaction="?/setPrimaryHostname"
+                      name="primary"
+                      value={h.hostname}
+                      aria-label={`${t('admin.domains.pair.useAs')}: ${h.display}`}
+                      >{t('admin.domains.pair.useAs')}</Button
+                    >
+                  </Actions>
                 {/if}
-                {#if h.kind === 'custom' && !h.primary}
+              {/each}
+              <Actions>
+                <Button formaction="?/verifyHostname">{t('admin.domains.checkBoth')}</Button>
+                {#if !apex.primary && !www.primary}
                   <ConfirmAction
                     label={t('admin.domains.remove')}
-                    question={t('admin.domains.removeQuestion')}
+                    question={t('admin.domains.pair.removeQuestion')}
                     confirm={t('admin.domains.removeConfirm')}
-                    name={h.hostname}
+                    name={apex.hostname}
                     formaction="?/removeHostname"
                   />
                 {/if}
               </Actions>
-            {/if}
-          </Card>
-        </form>
-      {:else}
-        {@const { apex, www } = entry}
-        <form method="post" action="?/verifyHostname" class="ui-card-form">
-          <Card title={label(apex)}>
-            <ul class="ui-badges">
-              <li><Badge>{t('admin.domains.kind.main')}</Badge></li>
-            </ul>
-            <p>
-              {apex.primary
-                ? fill(t('admin.domains.pair.redirects'), { from: www.display, to: apex.display })
-                : www.primary
-                  ? fill(t('admin.domains.pair.redirects'), { from: apex.display, to: www.display })
-                  : t(
-                      apex.verifiedAt && www.verifiedAt
-                        ? 'admin.domains.pair.choose'
-                        : 'admin.domains.pair.later'
-                    )}
-            </p>
-            {#each [apex, www] as h, j (h.hostname)}
-              <h4>{label(h)}</h4>
-              {@render state(h, false)}
-              {#if h.dns}{@render records(h, `${i}-${j}`, j === 0 ? 'apex' : 'cname')}{/if}
-              <input type="hidden" name="hostname" value={h.hostname} />
-              <!-- Under the name it is about, with that name only in the accessible name: a
-                   hostname is one word a button cannot break at 320 CSS px and 200% text. -->
-              {#if h.verifiedAt && !h.primary}
-                <Actions>
-                  <Button
-                    variant="secondary"
-                    formaction="?/setPrimaryHostname"
-                    name="primary"
-                    value={h.hostname}
-                    aria-label={`${t('admin.domains.pair.useAs')}: ${h.display}`}
-                    >{t('admin.domains.pair.useAs')}</Button
-                  >
-                </Actions>
-              {/if}
-            {/each}
-            <Actions>
-              <Button formaction="?/verifyHostname">{t('admin.domains.checkBoth')}</Button>
-              {#if !apex.primary && !www.primary}
-                <ConfirmAction
-                  label={t('admin.domains.remove')}
-                  question={t('admin.domains.pair.removeQuestion')}
-                  confirm={t('admin.domains.removeConfirm')}
-                  name={apex.hostname}
-                  formaction="?/removeHostname"
-                />
-              {/if}
-            </Actions>
-          </Card>
-        </form>
-      {/if}
-    {/each}
-  </section>
+            </Card>
+          </form>
+        {/if}
+      {/each}
+    </div>
+  </Section>
   {#if data.sending}
     {@const sending = data.sending}
-    <section aria-labelledby="sending-domain">
-      <h2 id="sending-domain">{t('admin.domains.sending.title')}</h2>
+    <Section id="sending-domain" title={t('admin.domains.sending.title')} locale={data.locale}>
       <p>
         {sending.sender
           ? fill(
@@ -407,7 +412,7 @@
           </Dialog>
         </Actions>
       {/if}
-    </section>
+    </Section>
   {/if}
 </main>
 

@@ -2,6 +2,7 @@
      revision (new tab, the default locale), and a GET form that compares two revisions. -->
 <script lang="ts">
   import Diff from '#lib/admin/Diff.svelte';
+  import { Section } from '#lib/admin/ui/index.js';
   import { fill, ui } from '../../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
 
@@ -46,14 +47,12 @@
   {/if}
 
   {#if data.diff}
-    <section aria-labelledby="diff">
-      <h2 id="diff">{t('admin.content.revisions.changes')}</h2>
+    <Section id="diff" title={t('admin.content.revisions.changes')} locale={data.locale}>
       <Diff rows={data.diff} locale={data.locale} />
-    </section>
+    </Section>
   {/if}
 
-  <section aria-labelledby="list">
-    <h2 id="list">{t('admin.content.revisions')}</h2>
+  <Section id="list" title={t('admin.content.revisions')} locale={data.locale}>
     <ol class="revisions">
       {#each data.revisions as r (r.id)}
         <li>
@@ -71,5 +70,5 @@
     {#if data.next}
       <p><a href="?after={data.next}">{t('admin.content.more')}</a></p>
     {/if}
-  </section>
+  </Section>
 </main>
