@@ -10,6 +10,53 @@ import { swipe } from './lightbox';
 
 const PATH = '/probe/blok-gallery-carousel-content';
 
+/** How far the words under a block's photos stand from the photo's edges, each distance once: the
+ *  caption from the left one, the credit from the right one. The measure is one full image, whose
+ *  figure is added here with the gallery's own caption. */
+const captionInsets = (page: Page, frame: boolean) =>
+  page.evaluate((inFrame) => {
+    const main = document.querySelector<HTMLElement>('main.page')!;
+    if (inFrame) main.dataset.layout = 'frame';
+    const gallery = main.querySelector('section.gallery.width-full')!;
+    const single = document.createElement('figure');
+    single.className = 'block image width-full';
+    single.append(gallery.querySelector('figcaption')!.cloneNode(true));
+    main.append(single);
+    const insets = (block: Element) => {
+      const found = [...block.querySelectorAll('figcaption')].flatMap((caption) => {
+        const photo = caption.parentElement!.getBoundingClientRect();
+        const words = caption.querySelector('.caption-text')!.getBoundingClientRect();
+        const credit = caption.querySelector('.credit')!.getBoundingClientRect();
+        return [words.left - photo.left, photo.right - credit.right];
+      });
+      return [...new Set(found.map(Math.round))];
+    };
+    const measured = { gallery: insets(gallery), single: insets(single) };
+    single.remove();
+    delete main.dataset.layout;
+    return measured;
+  }, frame);
+
+/** Over the full width the words under a gallery keep off the screen's edge as they do under one
+ *  image; in the frame layout a carousel's stand on its line and a grid's keep the gutter. */
+async function expectCaptionsOffTheEdge(page: Page): Promise<void> {
+  for (const variant of ['carousel', 'grid']) {
+    await page.goto(`/probe/blok-gallery-${variant}-full`);
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const name = `${variant} at ${width}px`;
+      const reading = await captionInsets(page, false);
+      expect(reading.single, name).toHaveLength(1);
+      expect(reading.single[0], name).toBeGreaterThan(0);
+      expect(reading.gallery, name).toEqual(reading.single);
+      const frame = await captionInsets(page, true);
+      expect(frame.gallery, `${name}, frame`).toEqual(
+        variant === 'carousel' ? frame.single : reading.single
+      );
+    }
+  }
+}
+
 export async function exerciseCarousel(page: Page): Promise<void> {
   await page.setViewportSize(NARROW);
   await page.goto(PATH);
@@ -127,4 +174,5 @@ export async function exerciseCarousel(page: Page): Promise<void> {
   await at(2);
   await expectNoAxeViolations(page);
   await page.locator('section.gallery').screenshot({ path: '.scratch/401-carousel-320-200.png' });
+  await expectCaptionsOffTheEdge(page);
 }

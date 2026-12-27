@@ -44,7 +44,9 @@
 .page[data-layout='frame'] :is(.align-center, .align-end) {
   --inner-start: auto;
 }
-.page[data-layout='frame'] .image.width-full {
+/* The `100%` in the inset is the figure's own width: a grid's tile, narrower than the frame, keeps
+   the gutter, and the words under it keep their room. */
+.page[data-layout='frame'] :is(.image, .gallery).width-full {
   --caption-inset: var(--frame-inset);
 }
 .page[data-layout='frame'] > .page-cover-caption {
