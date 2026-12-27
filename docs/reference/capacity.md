@@ -29,7 +29,7 @@ The worker looks every minute at the mail that waits and every hour at the limit
 | a site is near its mail limit           | 70% of `mail.monthly_max`                                                                                     |
 | the installation is near its mail quota | the mail of all sites together reaches 70% of `MAIL_MONTHLY_QUOTA`; mail of an erased person no longer counts |
 
-A signal is given once when its condition begins and again only after it ended. The process remembers that, so a restart may repeat one. Mail of a suspended site waits on purpose and gives none.
+A signal is given once when its condition begins and again only after it ended. The process remembers that, so a restart may repeat one. Mail of a suspended site waits on purpose and gives none, and mail the worker no longer looks at, such as a sign-in link that expired during an outage, stops counting.
 
 ## The load test
 

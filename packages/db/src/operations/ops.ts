@@ -5,6 +5,7 @@
 // which has no owner credentials and would need a new cross-tenant role for four numbers.
 
 import { sql, type Kysely } from 'kysely';
+import { jobKey } from '@mycel/core';
 import { JOB_LEASE_SECONDS } from './jobs.js';
 import { MAX_ATTEMPTS } from './outbox.js';
 import type { Database } from '../infra/schema.js';
@@ -56,8 +57,10 @@ export async function queueLag(operatorDb: Kysely<Database>): Promise<QueueLag> 
 /**
  * How many mails have been trying to leave for longer than `seconds`: refused, or offered without
  * an answer. The outbox does not show them, because each waits in a `mail.reconcile` job that is
- * not due yet. A suspended site's mail waits on purpose and is left out. As mycel_ops, whose
- * policy shows attempted, unsent mail and nothing else.
+ * not due yet. Without that open job nobody looks at the mail again (a sign-in link that expired
+ * during the outage), so it no longer waits, although its row stays until retention. A suspended
+ * site's mail waits on purpose and is left out. As mycel_ops, whose policy shows attempted, unsent
+ * mail and nothing else.
  */
 export async function mailWaiting(operatorDb: Kysely<Database>, seconds: number): Promise<number> {
   return asRole(operatorDb, 'mycel_ops', async (trx) => {
@@ -65,6 +68,9 @@ export async function mailWaiting(operatorDb: Kysely<Database>, seconds: number)
       select count(*) as n from mail_sends m join tenants t on t.id = m.tenant_id
       where m.sent_at is null and m.attempted_at is not null and m.abandoned_at is null
         and t.status = 'active'
+        and exists (select 1 from jobs j
+                    where j.key = ${jobKey('mail.reconcile', '')} || m.key
+                      and j.tenant_id = m.tenant_id and j.done_at is null)
         and coalesce(m.refused_since, m.attempted_at)
             < now() - make_interval(secs => ${seconds})`.execute(trx);
     return Number(rows[0]?.n ?? 0);
