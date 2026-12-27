@@ -39,6 +39,14 @@ dialog.lightbox::backdrop {
   background: transparent;
 }
 
+/* A sideways finger is the script's, for the swipe; a pinch stays the browser's. At actual size, or
+   pinched larger, every direction moves the photo. On the children as well: a scroller among them
+   does not take the value of the dialog around it. */
+dialog.lightbox:not(.zoomed, .pinched),
+dialog.lightbox:not(.zoomed, .pinched) > * {
+  touch-action: pan-y pinch-zoom;
+}
+
 .lightbox-count {
   grid-area: count;
   align-self: center;

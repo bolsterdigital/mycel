@@ -6,6 +6,7 @@ import { expect, type Page } from '@playwright/test';
 import { expectNoAxeViolations } from '../axe';
 import { NARROW, layoutGate, setTextSize } from '../layout';
 import { isA11y } from '../project';
+import { swipe } from './lightbox';
 
 const PATH = '/probe/blok-gallery-carousel-content';
 
@@ -74,6 +75,33 @@ export async function exerciseCarousel(page: Page): Promise<void> {
   // synthetic touch gesture scrolls in Chromium on a Mac and not on CI's Linux.
   await list.hover();
   await page.mouse.wheel(-200, 0);
+  await at(2);
+
+  // Enlarged, a swipe turns to the next photo that opens (the portrait is decorative and does not),
+  // and closing leaves the carousel there: photo, count, buttons and focus.
+  const open = (n: number) => photos.nth(n).locator('a.enlarge');
+  const dialog = page.getByRole('dialog', { name: 'Beeld groter bekijken' });
+  const enlarged = dialog.locator('.lightbox-count');
+  await page.keyboard.press('Home');
+  await at(1);
+  const scrolled = await page.evaluate(() => window.scrollY);
+  // The example shows one file twice; its own address tells the second one's loading apart.
+  const larger = await open(2).evaluate((a: HTMLAnchorElement) => (a.href += '?next'));
+  await open(0).click();
+  await expect(enlarged).toHaveText('Afbeelding 1 van 2');
+  // The next one is on its way before it is asked for.
+  await expect
+    .poll(() => page.evaluate((url) => performance.getEntriesByName(url).length, larger))
+    .toBeGreaterThan(0);
+  await swipe(page, -120);
+  await expect(enlarged).toHaveText('Afbeelding 2 van 2');
+  await dialog.getByRole('button', { name: 'Sluiten' }).click();
+  await expect(dialog).toBeHidden();
+  await at(3);
+  await expect(open(2)).toBeFocused();
+  await expect(next).toHaveAttribute('aria-disabled', 'true');
+  expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
+  await previous.click();
   await at(2);
 
   // UI gate: 320 CSS px at 200% text, the count and both buttons whole beside each other, directly

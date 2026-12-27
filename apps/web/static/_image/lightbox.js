@@ -2,9 +2,10 @@
 // larger file (`lib/blocks/Picture.svelte`), and that is the whole feature without this module.
 // With it, a click opens the file in a modal <dialog> over the page: fitted to the screen with
 // room around it, its caption under it, actual size on a click with dragging or scrolling to pan,
-// the arrows through the images of one gallery. Dreamkit's PhotoSwipe behaviour, kept
+// the arrows or a swipe through the images of one gallery. Dreamkit's PhotoSwipe behaviour, kept
 // (wings-media-blocks `lightbox-config.js`), on what the browser already does: showModal() makes
-// the page inert and dispatches cancel on Escape; the focus goes back to the link explicitly.
+// the page inert and dispatches cancel on Escape; the focus goes back to the link explicitly, in a
+// carousel to the link of the photo seen last.
 //
 // The words come from the page (`data-lightbox-*` on the figure or gallery, from the catalogs), so
 // this file knows no language. Every node is made with createElement and textContent and the
@@ -25,6 +26,9 @@ const ICONS = {
   zoom: ['m21 21-4.34-4.34', 'M11 8v6', 'M8 11h6'],
 };
 
+/** CSS px a finger travels sideways before it is a swipe, well past an unsteady tap. */
+const SWIPE = 40;
+
 const stylesheet = document.createElement('link');
 stylesheet.rel = 'stylesheet';
 stylesheet.href = new URL('lightbox.css', import.meta.url).pathname;
@@ -39,6 +43,7 @@ let slides = [];
 let index = 0;
 let opener = null;
 let drag = null;
+let swipe = null;
 let updating = false;
 let transition = null;
 
@@ -182,8 +187,41 @@ function build(words) {
     stage.scrollLeft = drag.left - dx;
     stage.scrollTop = drag.top - dy;
   });
+  // A swipe anywhere in the dialog, also one that starts on an arrow, turns to the next or the
+  // previous image. Read when the finger lifts, so a gesture can still be taken back; the image does
+  // not travel along. Rejected: the dialog as a scrolling strip, which would redo the zoom, the
+  // transition and the focus. The stylesheet's `touch-action` leaves the sideways gesture to this.
+  dialog.addEventListener('pointerdown', (event) => {
+    // A second finger makes it a pinch.
+    swipe =
+      event.pointerType === 'touch' && event.isPrimary && slides.length > 1 && !enlarged()
+        ? { x: event.clientX, y: event.clientY }
+        : null;
+  });
+  dialog.addEventListener('pointercancel', () => (swipe = null));
+  dialog.addEventListener('pointerup', (event) => {
+    if (!swipe) return;
+    const dx = event.clientX - swipe.x;
+    const dy = event.clientY - swipe.y;
+    swipe = null;
+    if (Math.abs(dx) >= SWIPE && Math.abs(dx) > 2 * Math.abs(dy)) go(index + (dx < 0 ? 1 : -1));
+  });
+  // Pinched larger by the browser, one finger looks around in the photo instead.
+  const pinch = () => dialog.classList.toggle('pinched', window.visualViewport?.scale > 1.01);
+  window.visualViewport?.addEventListener('resize', pinch);
+  pinch();
   window.addEventListener('resize', () => dialog.open && fitZoom());
   return { dialog, count, close, stage, img, previous, next, zoom, caption };
+}
+
+/** At actual size, or pinched larger: a finger moves the photo. */
+function enlarged() {
+  return ['zoomed', 'pinched'].some((name) => box.dialog.classList.contains(name));
+}
+
+/** The list of a carousel, which shows one photo at a time and so follows the dialog. */
+function carouselOf(link) {
+  return link.closest('.gallery-carousel')?.querySelector('.gallery-list') ?? null;
 }
 
 function closeBox() {
@@ -199,7 +237,13 @@ function closeBox() {
     img.removeAttribute('src');
     const back = opener;
     opener = null;
-    back?.focus();
+    const list = back && carouselOf(back);
+    // Only the list moves, not the page. Its script reads the photo in view from where it stands.
+    if (list) {
+      const left = back.closest('li').offsetLeft - list.firstElementChild.offsetLeft;
+      list.scrollTo({ left, behavior: 'instant' });
+    }
+    back?.focus({ preventScroll: Boolean(list) });
   });
 }
 
@@ -231,6 +275,12 @@ function setZoom(on, at) {
 
 function go(to) {
   index = (to + slides.length) % slides.length;
+  const { link } = slides[index];
+  if (carouselOf(link)) {
+    opener = link;
+    // Out of view it is lazy still, and closing shows it.
+    link.querySelector('img').loading = 'eager';
+  }
   show();
 }
 
@@ -243,15 +293,15 @@ function show() {
   img.height = slide.height;
   // The image the page already loaded holds the place until the larger file is in.
   img.src = slide.thumb || slide.src;
-  if (slide.thumb) {
-    const large = new Image();
-    large.onload = () => {
-      if (slides[index] !== slide || !dialog.open) return;
-      img.src = slide.src;
-      fitZoom();
-    };
-    large.src = slide.src;
-  }
+  const large = new Image();
+  large.onload = () => {
+    if (slides[index] !== slide || !dialog.open) return;
+    if (slide.thumb) img.src = slide.src;
+    fitZoom();
+    // The next one after this one, so the two do not share the network.
+    if (slides.length > 1) new Image().src = slides[(index + 1) % slides.length].src;
+  };
+  large.src = slide.src;
   caption.replaceChildren(
     ...(slide.caption ? [...slide.caption.childNodes].map((n) => n.cloneNode(true)) : [])
   );
