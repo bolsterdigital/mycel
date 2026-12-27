@@ -34,6 +34,7 @@ import {
   createDb,
   createUnitOfWork,
   failJob,
+  mailWaiting,
   opsCloseJob,
   opsDeadEvents,
   opsJobs,
@@ -41,6 +42,7 @@ import {
   opsRetryJob,
   opsSummary,
   opsUnresolvedMail,
+  setStatus,
   uuidv7,
   uuidv7Ids,
   withTenant,
@@ -463,6 +465,46 @@ describe.skipIf(skip)('stuck-work recovery conformance', () => {
         refusedMail: 1,
         abandonedMail: 1,
       });
+    });
+
+    it('counts mail that waits, by its first refusal, and not a suspended site or given-up mail', async () => {
+      // Older than anything another suite writes: the count is over the whole installation.
+      const old = 15 * 365 * 86_400;
+      const before = await mailWaiting(operatorDb, old);
+      const years = (n: number) => new Date(Date.now() - n * 365 * 86_400_000);
+      const row = (tenant: string, name: string, over: object) => ({
+        tenant_id: tenant,
+        key: `waiting-${run}:${name}`,
+        subscriber: `waiting-${run}`,
+        event_id: uuidv7(),
+        attempted_at: years(20),
+        attempts: 1,
+        ...over,
+      });
+      await withTenant(appDb, adminOf(tenantId), (trx) =>
+        trx
+          .insertInto('mail_sends')
+          .values([
+            row(tenantId, 'unknown', {}),
+            row(tenantId, 'refused', {
+              attempted_at: new Date(),
+              refused_at: new Date(),
+              refused_since: years(20),
+            }),
+            row(tenantId, 'sent', { sent_at: years(20) }),
+            row(tenantId, 'abandoned', { abandoned_at: years(20) }),
+          ])
+          .execute()
+      );
+      await withTenant(appDb, adminOf(otherId), (trx) =>
+        trx
+          .insertInto('mail_sends')
+          .values(row(otherId, 'suspended', {}))
+          .execute()
+      );
+      expect(await mailWaiting(operatorDb, old)).toBe(before + 3);
+      await setStatus(operatorDb, otherId, 'suspended', hoster);
+      expect(await mailWaiting(operatorDb, old)).toBe(before + 2);
     });
   });
 });

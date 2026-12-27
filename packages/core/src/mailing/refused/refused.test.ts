@@ -348,6 +348,20 @@ describe('PausingMailer', () => {
     expect(await send()).toEqual({ providerId: 'p2' });
   });
 
+  it('lets calls that were under way together start one pause, not a longer one each', async () => {
+    const clock = new FakeClock();
+    const provider = new Provider(clock);
+    const mailer = new PausingMailer(provider, clock);
+    const together = () =>
+      Promise.all(Array.from({ length: 8 }, () => mailer.send(message, 'k').catch(() => {})));
+    provider.mode = 'refuse';
+    await together();
+    expect(provider.calls).toBe(8);
+    clock.advance(FIRST_PAUSE_MS);
+    provider.mode = 'ok';
+    expect(await mailer.send(message, 'k')).toEqual({ providerId: 'p1' });
+  });
+
   it('does not pause for a failure that says nothing', async () => {
     const clock = new FakeClock();
     const provider = new Provider(clock);

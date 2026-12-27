@@ -93,6 +93,9 @@ export const JOB_POOLS: readonly JobPool[] = [
   // A newsletter run talks to the mail provider for up to three minutes (ADR 010 rule 9): in
   // the default pool it would hold up a scheduled publication, behind an export it would wait.
   { name: 'newsletter', types: ['mailing.edition.deliver'] },
+  // After an outage thousands of mails are due at once, and a provider that hangs holds each for
+  // half a minute: a publication must not wait behind them. MAIL_WORKERS loops run this pool.
+  { name: 'mail', types: ['mail.reconcile'] },
   { name: 'conversation', types: ['social-conversation.refresh'] },
 ];
 

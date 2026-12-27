@@ -89,6 +89,10 @@ Pin `MYCEL_IMAGE` to the new release, check out the same release of this reposit
 
 The site search finds a page from its publication onwards. After the upgrade that brings it (migration 0055), pages published before it are found only after their next save, unless you index them once: `docker compose run --rm worker mycel search rebuild` (every site, or `--tenant <slug>` for one). Running it again is harmless.
 
+## Busy days
+
+As installed, one worker sends three or four mails a second, which is enough for thousands of signatures a day. Before a campaign that asks for more, set `MAIL_WORKERS=4` in `.env` and restart the worker, and set `MAIL_MONTHLY_QUOTA` to what your account at the mail provider may send. The worker then reports in its log, and in the tracker of `ERROR_REPORTING_DSN`, when mail waits longer than five minutes, a site nears a limit or the quota comes near. What bounds an installation, and a load test that sends no mail: [`reference/capacity.md`](reference/capacity.md).
+
 ## Backups
 
 The `backup` service takes the database and the media files into one encrypted [restic](https://restic.net) snapshot, applies the retention policy and exits ([`docker/backup/backup.sh`](../docker/backup/backup.sh)). Run as `backup erasures`, it takes only the register of erased supporters, in seconds, so that an erasure is in a backup within 15 minutes rather than a day. It has no schedule of its own: the host runs both, so a failed run is a failed cron job or timer that you see, not a container that quietly restarts.
