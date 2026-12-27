@@ -8,6 +8,7 @@
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import pg from 'pg';
+import { sql } from 'kysely';
 import {
   ADMISSION_WINDOW_MS,
   DEFAULT_ENTITLEMENTS,
@@ -468,6 +469,39 @@ describe.skipIf(skip)('entitlements conformance', () => {
       await admit(p, 'new@example.org');
       expect(await rows(t.id)).toBe(1);
       expect(await uow.run(p, (ctx) => ctx.admissions.pending('new@example.org'))).toBe(true);
+    });
+
+    it('reuses a count of a large site only while its limit is out of reach', async () => {
+      const t = await create('adm-large');
+      const add = (from: number, to: number) =>
+        sql`insert into supporters (tenant_id, id, email, first_seen, last_activity,
+              applied_through_at, applied_through_id, updated_at)
+            select ${t.id}, gen_random_uuid(), 'large' || g || '@example.org', now(), now(),
+              now(), 'seed', now() from generate_series(${from}::int, ${to}::int) g`.execute(
+          operatorDb
+        );
+      const start = Date.now();
+      let passed = 0;
+      const timed = unitOfWork(() => new Date(start + passed));
+      const count = (max?: number) =>
+        timed.run(capped(t.id, max ?? 0), (ctx) => ctx.admissions.count(max));
+
+      // Small: exact, whatever the limit.
+      await add(1, 9_999);
+      expect(await count(1_000_000)).toBe(9_999);
+      await add(10_000, 10_000);
+      expect(await count(1_000_000)).toBe(10_000);
+      // Large and far from the limit: the same answer for a minute.
+      await add(10_001, 10_005);
+      expect(await count(1_000_000)).toBe(10_000);
+      // Near the limit, or without one to compare with: exact at once.
+      expect(await count(70_000)).toBe(10_005);
+      await add(10_006, 10_006);
+      expect(await count()).toBe(10_006);
+      await add(10_007, 10_007);
+      expect(await count(1_000_000)).toBe(10_006);
+      passed = 60_000;
+      expect(await count(1_000_000)).toBe(10_007);
     });
 
     it('releases the seat when ingest writes the projection, in one snapshot', async () => {

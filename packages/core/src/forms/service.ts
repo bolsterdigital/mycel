@@ -3,7 +3,7 @@
 
 import { z } from 'zod';
 import { notFound } from '../errors.js';
-import { requireEntitled, withinLimit } from '../entitlements/guards.js';
+import { requireEntitled, limitOf, withinLimit } from '../entitlements/guards.js';
 import { defineUseCase } from '../registry.js';
 import {
   PARTICIPATION_REQUESTED,
@@ -413,7 +413,8 @@ export const submitForm = defineUseCase({
     const holder = await ctx.supporters.getProjection(email);
     const liveHolder = holder && (await ctx.erasures.allows(email, holder.id));
     if (!liveHolder && !(await ctx.admissions.pending(email))) {
-      withinLimit(ctx, 'supporters.max', await ctx.admissions.count());
+      const max = limitOf(ctx.principal, 'supporters.max');
+      withinLimit(ctx, 'supporters.max', await ctx.admissions.count(max));
       await ctx.admissions.reserve(email);
     }
 

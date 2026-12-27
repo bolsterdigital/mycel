@@ -243,6 +243,8 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.error.forbidden': 'Je hebt daar de bevoegdheid niet voor.',
   'admin.usage.of': '{used} van {max}',
   'admin.usage.supporters': 'Supporters',
+  'admin.usage.supporters.near':
+    'Deze site heeft {used} supporters; de grens is {max}. Bij de grens kan niemand nieuw meer tekenen of zich aanmelden. Vraag je hoster om de grens te verhogen.',
   'admin.usage.mail': 'E-mails deze maand',
   'admin.usage.storage': 'Opslag',
   'admin.usage.operators': 'Teamleden en uitnodigingen',

@@ -73,8 +73,12 @@ export const ADMISSION_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 export interface SupporterAdmissions {
   /** Serialise admissions of this tenant until the transaction ends. */
   lock(): Promise<void>;
-  /** Supporters plus live reservations without a projection, in one statement (one snapshot). */
-  count(): Promise<number>;
+  /**
+   * Supporters plus live reservations without a projection, in one statement (one snapshot).
+   * With `max`, the limit the caller compares it with, the answer may be a minute old as long as
+   * the limit is too far away to be reached in that minute; near the limit it is always exact.
+   */
+  count(max?: number): Promise<number>;
   /** Whether this address already holds a live reservation. */
   pending(email: string): Promise<boolean>;
   /** Reserve a seat for the address (idempotent); sweeps this tenant's expired reservations. */

@@ -1,9 +1,10 @@
 <!-- The site's usage against its limits (ADR 015), as on the dashboard widget and the usage
      section of the settings (brief #81 PR 3): one list, so both places count and format alike.
-     Rejected: a generic component in lib/admin/ui (it knows the usage use case's shape). -->
+     From 80% of the supporter limit a standing warning stands above it: past the limit a new
+     signer is refused, and nobody watches a number. Rejected: a generic component in lib/admin/ui (it knows the usage use case's shape). -->
 <script lang="ts">
-  import type { TenantUsage } from '@mycel/core';
-  import { MetaList } from '#lib/admin/ui/index.js';
+  import { nearLimit, type TenantUsage } from '@mycel/core';
+  import { MetaList, Notice } from '#lib/admin/ui/index.js';
   import { fill, ui } from '../../i18n/index.js';
 
   let { usage, locale }: { usage: TenantUsage; locale: string } = $props();
@@ -23,6 +24,16 @@
     }).format(n / (n >= 1024 ** 3 ? 1024 ** 3 : 1024 ** 2));
 </script>
 
+{#if nearLimit(usage.supporters.used, usage.supporters.max)}
+  <Notice tone="warning" live={false}>
+    <p>
+      {fill(t('admin.usage.supporters.near'), {
+        used: number.format(usage.supporters.used),
+        max: number.format(usage.supporters.max),
+      })}
+    </p>
+  </Notice>
+{/if}
 <MetaList
   items={[
     {

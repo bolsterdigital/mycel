@@ -21,7 +21,7 @@
 import { z } from 'zod';
 import { notFound } from '../errors.js';
 import { defineUseCase } from '../registry.js';
-import { csvFile } from '../util/csv.js';
+import { csvOfPages, LIST_EXPORT_MAX } from '../util/csv-pages.js';
 import { exampleId } from '../util/ids.js';
 import { MAX_PAGE_SIZE } from '../util/page-size.js';
 import { CampaignKind } from './model.js';
@@ -121,11 +121,6 @@ export const listParticipations = defineUseCase({
   },
 });
 
-/** The most rows one file holds, as `supporter.export`. */
-export const PARTICIPATION_EXPORT_MAX = 50_000;
-/** Rows read per round trip to the repository. */
-const BATCH = 1_000;
-
 export const PARTICIPATION_EXPORT_COLUMNS = [
   'email',
   'confirmed_at',
@@ -137,7 +132,7 @@ export const exportParticipations = defineUseCase({
   name: 'campaign.participation.export',
   kind: 'command',
   effect: 'export',
-  description: `Export who took part in a petition or signup as CSV (RFC 4180, CRLF), newest confirmation first, with the columns ${PARTICIPATION_EXPORT_COLUMNS.join(', ')}; \`withdrawn_at\` is empty for a participation that counts. At most ${PARTICIPATION_EXPORT_MAX} rows; \`truncated\` says the campaign has more. An erased supporter is never exported; a fundraiser gives a file with the header only.`,
+  description: `Export who took part in a petition or signup as CSV (RFC 4180, CRLF), newest confirmation first, with the columns ${PARTICIPATION_EXPORT_COLUMNS.join(', ')}; \`withdrawn_at\` is empty for a participation that counts. At most ${LIST_EXPORT_MAX} rows; \`truncated\` says the campaign has more. An erased supporter is never exported; a fundraiser gives a file with the header only.`,
   requires: 'supporters:export',
   input: z.object({ campaignId: CampaignId }).strict(),
   output: z.object({
@@ -150,26 +145,11 @@ export const exportParticipations = defineUseCase({
   examples: [{ input: { campaignId: exampleId(0xc1) } }],
   async handler(ctx, { campaignId }) {
     if (!(await ctx.campaigns.get(campaignId))) throw notFound('campaign');
-    const rows: CampaignParticipant[] = [];
-    let total = 0;
-    let after: ParticipantPosition | null = null;
-    while (rows.length < PARTICIPATION_EXPORT_MAX) {
-      const limit = Math.min(BATCH, PARTICIPATION_EXPORT_MAX - rows.length);
-      const page = await ctx.campaigns.participants(campaignId, { after, limit });
-      total = page.total;
-      rows.push(...page.rows);
-      const last = page.rows.at(-1);
-      if (page.rows.length < limit || !last) break;
-      after = { confirmedAt: new Date(last.confirmedAt), supporterId: last.supporterId };
-    }
-    return {
-      csv: csvFile(
-        PARTICIPATION_EXPORT_COLUMNS,
-        rows.map((p) => [p.email, p.confirmedAt, p.withdrawnAt ?? '', p.supporterId])
-      ),
-      rows: rows.length,
-      total,
-      truncated: total > rows.length,
-    };
+    return csvOfPages<CampaignParticipant, ParticipantPosition>({
+      header: PARTICIPATION_EXPORT_COLUMNS,
+      page: (after, limit) => ctx.campaigns.participants(campaignId, { after, limit }),
+      positionOf: (p) => ({ confirmedAt: new Date(p.confirmedAt), supporterId: p.supporterId }),
+      cells: (p) => [p.email, p.confirmedAt, p.withdrawnAt, p.supporterId],
+    });
   },
 });
