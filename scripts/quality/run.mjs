@@ -4,7 +4,7 @@
 // advisories, and our median/identity rules already require a separate evaluator. No public upload.
 // Run through scripts/e2e/e2e.mjs --quality: it owns seed, database lock, IdP, API and worker.
 import { spawn, execFileSync } from 'node:child_process';
-import { createHash, X509Certificate } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir, cpus, platform, release } from 'node:os';
 import { resolve, join } from 'node:path';
@@ -18,6 +18,7 @@ import { validateIdentity, writerExpectation } from './identity.mjs';
 import { compareBaseline } from './baseline.mjs';
 import { protectReports } from './protect.mjs';
 import { evaluateCell, repairProposals } from './evaluate.mjs';
+import { needsLogin, preparationTrust, signIn, spkiPin } from './login.mjs';
 import { publicNames, selectRoutes } from './matrix.mjs';
 
 const require = createRequire(import.meta.url);
@@ -188,10 +189,7 @@ try {
     ],
     { stdio: 'ignore' }
   );
-  const certificate = new X509Certificate(readFileSync(`${scratch}/cert.pem`));
-  const spki = createHash('sha256')
-    .update(certificate.publicKey.export({ type: 'spki', format: 'der' }))
-    .digest('base64');
+  const spki = spkiPin(readFileSync(`${scratch}/cert.pem`));
   // The production encode/routing directives are mirrored by a conformance test. Only TLS
   // provisioning and the fixed local upstream differ; security/cache headers remain the app's.
   writeFileSync(
@@ -214,7 +212,14 @@ try {
     XDG_CONFIG_HOME: scratch,
     XDG_DATA_HOME: scratch,
   });
-  browser = await chromium.launch({ args: [`--ignore-certificate-errors-spki-list=${spki}`] });
+  const { MOCK_OIDC_SPKI: mockPin, MOCK_OIDC_TLS_CERT: mockCertPath } = process.env;
+  const trust = preparationTrust({
+    scope,
+    originPin: spki,
+    mockPin,
+    mockCert: needsLogin(scope) && mockCertPath ? readFileSync(mockCertPath) : undefined,
+  });
+  browser = await chromium.launch({ args: [trust] });
   result.environment.chromium = browser.version();
   const context = await browser.newContext();
   const page = await context.newPage();
@@ -247,7 +252,7 @@ try {
       article: entry.routeClass === 'article',
     }));
   let cookie;
-  if (scope === 'full' || scope === 'admin') {
+  if (needsLogin(scope)) {
     const list = await fetch(`${process.env.E2E_API_URL}/v1/content.item.list`, {
       method: 'POST',
       headers: {
@@ -274,13 +279,7 @@ try {
     const writerBlocks = writerExpectation(revision.document, 'nl');
     if (!writerBlocks.some((block) => block.type === 'rich-text' && block.text))
       throw new Error('Corpus revision has no representative prose');
-    await page.goto(`${origin}/admin/probe/content`);
-    await page.locator('main a[href*="start=1"]').click();
-    await page.getByLabel('E-mail').fill('e2e-admin@probe.test');
-    await page.getByRole('button', { name: 'Sign in' }).click();
-    await page.waitForURL(`${origin}/admin/probe/content`);
-    cookie = (await context.cookies()).find((c) => c.name === 'mycel_session');
-    if (!cookie) throw new Error('Mock login did not issue a session');
+    cookie = await signIn(page, origin);
     const formsResponse = await fetch(`${process.env.E2E_API_URL}/v1/form.list`, {
       method: 'POST',
       headers: {
