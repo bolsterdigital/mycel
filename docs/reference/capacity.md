@@ -1,0 +1,54 @@
+# Capacity
+
+How much one installation takes, what to turn up when it is not enough, and how it says so in time. The settings are read in `packages/api/src/runtime/config.ts`, the signals are `packages/api/src/signals.ts`, the load test is [`scripts/load/load-test.mjs`](../../scripts/load/load-test.mjs).
+
+## In short
+
+A signature is stored at once; its confirmation mail follows from the queue. So a busy moment costs a visitor nothing as long as the web process keeps up, and shows as mail that comes later. Three things bound a day: the web process (pages and signatures), the worker (mails side by side) and the quota of the mail provider's account.
+
+## Settings
+
+| Variable             | Default | Meaning                                                                                                                                                         |
+| -------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MAIL_WORKERS`       | 1       | mails sent side by side: this many outbox loops and this many loops of the `mail` pool, which offers mail again ([jobs.md](jobs.md)); at most `DB_POOL_MAX` - 5 |
+| `DB_POOL_MAX`        | 10      | the most connections one pool opens, in every process                                                                                                           |
+| `MAIL_MONTHLY_QUOTA` | unset   | what the account at the mail provider may send per calendar month, over all sites; only the signal reads it                                                     |
+
+**Mail.** One loop sends one mail at a time, so with a provider that takes a quarter of a second it sends about three or four a second. An outbox loop holds its database connection for its whole batch, also while the provider is silent; that is why `MAIL_WORKERS` stays under the pool, with five connections left for the job loops and the signals. A second worker process works as well (`SKIP LOCKED`, ADR 011 rule 4), but `PausingMailer` keeps its pause per process, so each finds out about a full quota by itself.
+
+**Connections.** A web and an api process have two pools each and a worker three, so one of each opens at most `7 × DB_POOL_MAX`. Keep that, plus the backup and a `psql`, below `max_connections` of Postgres (100 in its image): 12 is the most that fits without raising it.
+
+## Signals
+
+The worker looks every minute at the mail that waits and every hour at the limits. A signal is a `CapacityWarning` to the `ErrorReporter` ([observability.md](observability.md#error-reports)): a log line always, and with `ERROR_REPORTING_DSN` an issue in the tracker, which can mail it. The message has no numbers, so the tracker keeps one issue; the numbers are in the tags.
+
+| Signal                                  | When                                                                                                          |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| mail waits                              | the oldest event in the outbox is five minutes old, or three mails were refused or unanswered for that long   |
+| a site is near its supporter limit      | 80% of `supporters.max`                                                                                       |
+| a site is near its mail limit           | 70% of `mail.monthly_max`                                                                                     |
+| the installation is near its mail quota | the mail of all sites together reaches 70% of `MAIL_MONTHLY_QUOTA`; mail of an erased person no longer counts |
+
+A signal is given once when its condition begins and again only after it ended. The process remembers that, so a restart may repeat one. Mail of a suspended site waits on purpose and gives none.
+
+## The load test
+
+It plays a petition over HTTP: visitors arrive on a clock, each reads five pages and signs once, against a web process and a worker the script starts itself. The provider sends nothing and only takes addresses at `example.org`; the script refuses a database whose name does not contain `load`, and `NODE_ENV=production`.
+
+| Scenario  | What happens                                                                                                                                                          |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `day`     | 5,000 signatures: a calm part, a busy hour of 1,000 and a minute of 50 a second                                                                                       |
+| `big-day` | 25,000 on a site with 100,000 supporters, a busy hour of 5,000 and the same minute                                                                                    |
+| `trouble` | 1,000 an hour while the provider takes five seconds per mail and loses one answer in twenty (10 minutes), refuses for its quota (30 minutes) and is down (60 minutes) |
+
+```sh
+docker exec mycel-postgres-1 psql -U mycel -d postgres -c 'create database mycel_load owner mycel'
+# .scratch/load.env: a copy of .env whose three database URLs end in /mycel_load
+npm run build
+node --env-file=.scratch/load.env packages/db/dist/infra/migrate.js
+node --env-file=.scratch/load.env scripts/load/load-test.mjs --scenario day
+```
+
+`--speed` plays the calm part and the busy hour faster (10 by default). Keep it low enough that the busy hour stays under 50 signatures a second (180 for `day`, 36 for `big-day`), or the test measures its own hurry. `trouble` runs in real time and takes about three hours, because the waits it tests are real. The script ends with a verdict per line and exits 1 when one is not met: every signature stored, no failed page, signing under two seconds (p95), every mail taken by the provider exactly once, none given up, and for the two days an empty queue within an hour.
+
+It leaves out what happens after the mail (following the confirmation link is cheaper than signing) and the proxy: it talks to the web process itself, with an address per visitor, because the limit per address is not what it tests. Drop the database afterwards.

@@ -19,6 +19,9 @@ const list = (value: string | undefined) =>
     .map((h) => h.trim().toLowerCase())
     .filter(Boolean);
 
+/** What the worker's operator pool keeps free of outbox loops, for the job loops and the signals. */
+const WORKER_SPARE_CONNECTIONS = 5;
+
 const Config = z
   .object({
     NODE_ENV: z.string().default('development'),
@@ -73,6 +76,22 @@ const Config = z
      * indexing delay; 15 is an assumption with a budget until someone measures it.
      */
     MAIL_RECONCILE_LAG_MINUTES: z.coerce.number().int().min(1).max(1440).default(15),
+    /**
+     * How many mails the worker sends side by side: this many outbox loops and this many loops
+     * for mail that is offered again (docs/reference/capacity.md). Each holds a database
+     * connection for as long as it works, so DB_POOL_MAX bounds it.
+     */
+    MAIL_WORKERS: z.coerce.number().int().min(1).max(32).default(1),
+    /**
+     * What the account at the mail provider may send per calendar month, over all sites. Set, the
+     * worker warns at 70%. Unset: only each site's own `mail.monthly_max` is watched.
+     */
+    MAIL_MONTHLY_QUOTA: z.coerce.number().int().min(1).optional(),
+    /**
+     * The most connections one pool opens. A web or api process has two pools, a worker three;
+     * together they must stay below `max_connections` of Postgres (docs/reference/capacity.md).
+     */
+    DB_POOL_MAX: z.coerce.number().int().min(2).max(200).default(10),
     /**
      * Who takes payments (ADR 005, brief MY-252 PR 2). `none`: donation forms answer that no
      * provider is configured. `fake`: a provider that moves no money, with its own payment screen
@@ -232,6 +251,9 @@ const Config = z
   .refine((c) => !(c.MAIL_SENDING_DOMAIN === 'site' && c.MAILER === 'tem'), {
     message:
       'MAIL_SENDING_DOMAIN=site needs a mailer that manages sending domains; MAILER=tem does not',
+  })
+  .refine((c) => c.MAIL_WORKERS <= c.DB_POOL_MAX - WORKER_SPARE_CONNECTIONS, {
+    message: `MAIL_WORKERS needs a DB_POOL_MAX at least ${WORKER_SPARE_CONNECTIONS} higher`,
   })
   .refine((c) => !(c.NODE_ENV === 'production' && c.MAILCHIMP_FIXTURE_ORIGIN), {
     message: 'MAILCHIMP_FIXTURE_ORIGIN is not allowed in production',

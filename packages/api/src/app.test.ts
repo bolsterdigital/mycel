@@ -209,7 +209,7 @@ describe('HmacInputHasher', () => {
     expect(loadConfig(base).AUDIT_HASH_KEY).toBeUndefined();
   });
 
-  it('lets a site need its own sending domain only with a mailer that manages them', () => {
+  it('refuses a mail setup that cannot work: a domain without its mailer, too few connections', () => {
     const base = {
       APP_DATABASE_URL: 'postgres://a@localhost/x',
       AUTH_DATABASE_URL: 'postgres://b@localhost/x',
@@ -223,6 +223,10 @@ describe('HmacInputHasher', () => {
     expect(() => loadConfig({ ...base, MAIL_SENDING_DOMAIN: 'site', MAILER: 'tem' })).toThrow(
       /MAIL_SENDING_DOMAIN=site needs a mailer that manages sending domains/
     );
+    // The outbox loops hold their connections while they send; the job loops need some too.
+    expect(loadConfig({ ...base, MAIL_WORKERS: '5' }).MAIL_WORKERS).toBe(5);
+    expect(() => loadConfig({ ...base, MAIL_WORKERS: '6' })).toThrow(/a DB_POOL_MAX at least 5/);
+    expect(loadConfig({ ...base, MAIL_WORKERS: '6', DB_POOL_MAX: '11' }).DB_POOL_MAX).toBe(11);
   });
 });
 

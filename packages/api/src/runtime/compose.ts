@@ -99,6 +99,7 @@ import {
   getTenant,
   getTenantBySlug,
   listTenants,
+  mailWaiting,
   opsCloseJob,
   opsDeadEvents,
   opsJobs,
@@ -138,6 +139,7 @@ import type { HttpObservability } from '../app.js';
 import { assessWorker, type WorkerReadiness } from '../health.js';
 import type { PlatformDeps } from '../platform.js';
 import { JOB_POOLS, RECURRING_JOBS, jobHandlers } from '../jobs.js';
+import { MAIL_WAIT_SECONDS, siteUse, startSignals } from '../signals.js';
 import { HmacSigner } from './signer.js';
 import { blobStoreFor } from './blob-store.js';
 import { inputHasherOf, loadConfig, platformOf, type RuntimeConfig } from './config.js';
@@ -159,6 +161,8 @@ export interface RuntimeOptions {
   service?: 'api' | 'web' | 'worker' | 'mcp' | 'cli';
   /** One finished log line; default stdout (the MCP server passes stderr). */
   writeLog?: (line: string) => void;
+  /** A provider in place of the configured one: the load test's, which never sends a mail. */
+  mailer?: Mailer & MailFeedback;
 }
 
 /** The worker's series (brief #17a decision 8); never a tenant id as a label. */
@@ -275,7 +279,7 @@ export interface Runtime {
 
 export function createRuntime(
   config: RuntimeConfig = loadConfig(),
-  { service = 'api', writeLog }: RuntimeOptions = {}
+  { service = 'api', writeLog, mailer: provider }: RuntimeOptions = {}
 ): Runtime {
   const clock: Clock = { now: () => new Date() };
   const log = createLogger({ service, level: logLevelOf(config.LOG_LEVEL), write: writeLog });
@@ -296,9 +300,10 @@ export function createRuntime(
   recordBuildInfo(metrics);
   const signer = new HmacSigner(config.SIGNING_SECRET);
   const inputHasher = inputHasherOf(config);
-  const appDb = createDb(config.APP_DATABASE_URL);
-  const authDb = createDb(config.AUTH_DATABASE_URL);
-  const operatorDb = config.DATABASE_URL ? createDb(config.DATABASE_URL) : null;
+  const poolMax = config.DB_POOL_MAX;
+  const appDb = createDb(config.APP_DATABASE_URL, poolMax);
+  const authDb = createDb(config.AUTH_DATABASE_URL, poolMax);
+  const operatorDb = config.DATABASE_URL ? createDb(config.DATABASE_URL, poolMax) : null;
   const platform = platformOf(config);
   const blobs = blobStoreFor(config);
   const assistModel =
@@ -349,7 +354,8 @@ export function createRuntime(
         )
       : null;
   const mailer: Mailer & MailFeedback = new PausingMailer(
-    consoleMailer ??
+    provider ??
+      consoleMailer ??
       new TemMailer({
         secretKey: config.TEM_SECRET_KEY ?? '',
         projectId: config.TEM_PROJECT_ID ?? '',
@@ -546,11 +552,23 @@ export function createRuntime(
     },
     startWorker() {
       if (!operatorDb) throw new Error('the worker needs DATABASE_URL (operator role)');
-      const stopOutbox = startOutboxWorker(operatorDb, subscribers.map(inEventContext), {
-        intervalMs: OUTBOX_INTERVAL_MS,
+      const side = Array.from({ length: config.MAIL_WORKERS });
+      const outbox = side.map(() =>
+        startOutboxWorker(operatorDb, subscribers.map(inEventContext), {
+          intervalMs: OUTBOX_INTERVAL_MS,
+          log,
+          onError: errors.capture,
+          onTick: () => void (ticks.outbox = Date.now()),
+        })
+      );
+      const stopSignals = startSignals({
+        lag: () => queueLag(operatorDb),
+        mailWaiting: () => mailWaiting(operatorDb, MAIL_WAIT_SECONDS),
+        sites: async () => (await listTenants(operatorDb)).map((t) => t.id),
+        use: siteUse(uow, identity),
+        mailQuota: config.MAIL_MONTHLY_QUOTA,
+        errors,
         log,
-        onError: errors.capture,
-        onTick: () => void (ticks.outbox = Date.now()),
       });
       const mail = {
         mailer,
@@ -603,14 +621,14 @@ export function createRuntime(
         recurring: socialConversation.enabled
           ? [...RECURRING_JOBS, { type: 'social-conversation.plan', cadence: 'hourly' }]
           : RECURRING_JOBS,
-        pools: JOB_POOLS,
+        pools: JOB_POOLS.flatMap((pool) => (pool.name === 'mail' ? side.map(() => pool) : [pool])),
         log,
         onError: errors.capture,
         onTick: () => void (ticks.jobs = Date.now()),
         onRun: (job, result) => series().runs.inc({ type: job.type, result }),
       });
       const stop = async () => {
-        await Promise.all([stopOutbox(), stopJobs()]);
+        await Promise.all([...outbox.map((s) => s()), stopJobs(), stopSignals()]);
       };
       stops.push(stop);
       return stop;

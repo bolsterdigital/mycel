@@ -54,6 +54,24 @@ export async function queueLag(operatorDb: Kysely<Database>): Promise<QueueLag> 
 }
 
 /**
+ * How many mails have been trying to leave for longer than `seconds`: refused, or offered without
+ * an answer. The outbox does not show them, because each waits in a `mail.reconcile` job that is
+ * not due yet. A suspended site's mail waits on purpose and is left out. As mycel_ops, whose
+ * policy shows attempted, unsent mail and nothing else.
+ */
+export async function mailWaiting(operatorDb: Kysely<Database>, seconds: number): Promise<number> {
+  return asRole(operatorDb, 'mycel_ops', async (trx) => {
+    const { rows } = await sql<{ n: string }>`
+      select count(*) as n from mail_sends m join tenants t on t.id = m.tenant_id
+      where m.sent_at is null and m.attempted_at is not null and m.abandoned_at is null
+        and t.status = 'active'
+        and coalesce(m.refused_since, m.attempted_at)
+            < now() - make_interval(secs => ${seconds})`.execute(trx);
+    return Number(rows[0]?.n ?? 0);
+  });
+}
+
+/**
  * The `jobs.retention` job: delete finished jobs older than `days`, in batches of 1000 so no
  * transaction holds many row locks, until none are left. Returns how many. The restrictive delete
  * policy of 0014 makes an open job (exhausted or not) undeletable whatever this query says.

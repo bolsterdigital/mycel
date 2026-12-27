@@ -104,7 +104,10 @@ export const DEFAULT_ENTITLEMENTS: Entitlements = Object.freeze({
 
 /** From this share of a limit the admin warns, so there is time to ask the hoster for more. */
 export const LIMIT_WARN_SHARE = 0.8;
-export const nearLimit = (used: number, max: number): boolean => used >= max * LIMIT_WARN_SHARE;
+/** Mail warns earlier: one busy day can use a tenth of a month, and a quota takes days to raise. */
+export const MAIL_WARN_SHARE = 0.7;
+export const nearLimit = (used: number, max: number, share = LIMIT_WARN_SHARE): boolean =>
+  used >= max * share;
 
 /**
  * The effective entitlements of a stored document: each known key that is valid wins, anything

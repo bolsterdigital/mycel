@@ -117,7 +117,13 @@ export {
   startOutboxWorker,
   type DrainResult,
 } from './operations/outbox.js';
-export { deleteFinishedJobs, ping, queueLag, type QueueLag } from './operations/ops.js';
+export {
+  deleteFinishedJobs,
+  mailWaiting,
+  ping,
+  queueLag,
+  type QueueLag,
+} from './operations/ops.js';
 export { sweepRateLimits } from './infra/janitor.js';
 export { applyRetention } from './infra/retention.js';
 export {
@@ -196,9 +202,12 @@ export {
   type PlatformTenant,
 } from './platform.js';
 
-/** A pool that names its process in `pg_stat_activity`, so a test run can say who else is on. */
-export function createDb(connectionString: string): Kysely<Database> {
-  const pool = new pg.Pool({ connectionString, max: 10, application_name: applicationName() });
+/**
+ * A pool that names its process in `pg_stat_activity`, so a test run can say who else is on. `max`
+ * is DB_POOL_MAX; connections open when they are needed.
+ */
+export function createDb(connectionString: string, max = 10): Kysely<Database> {
+  const pool = new pg.Pool({ connectionString, max, application_name: applicationName() });
   return new Kysely<Database>({ dialect: new PostgresDialect({ pool }) });
 }
 

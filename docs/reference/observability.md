@@ -61,6 +61,7 @@ Unexpected failures go to the `ErrorReporter` port. A `UseCaseError` (not found,
 | MCP tool call                         | any non-`UseCaseError`; the caller sees `internal error` |
 | worker job loop, outbox loop          | a failing handler or subscriber, a failing pass          |
 | `media.orphans`                       | each tenant that failed inside the platform job          |
+| worker, `CapacityWarning`             | a limit that comes near ([capacity.md](capacity.md))     |
 
 The console reporter always writes one `error` line with `errorType`, the scrubbed message and the scrubbed stack including the `cause` chain. With `ERROR_REPORTING_DSN` set, a Sentry envelope is posted as well: fire and forget, two-second time-out, and a tracker that is down costs one `warn` line, never a failed request. The envelope holds the exception (type, scrubbed message, frames from the scrubbed stack, the `cause` chain), `environment` (`ERROR_REPORTING_ENVIRONMENT`, default `NODE_ENV`) and tags `service`, `requestId`, `tenantId`, `job`. No request body, headers, cookies, user or IP address.
 
