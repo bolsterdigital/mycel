@@ -259,13 +259,14 @@
 
   /* Images. A caption is as wide as its image up to the measure (media-blocks.css) and starts at
      the image's left edge whatever the layout (brief 46C-1 rules 1-4), never the reading column.
-     Only an image on the container's edge insets its caption, so the text never runs against the
-     screen edge; that is one property, set where a layout is edgeless.
+     Only an image or a gallery on the container's edge insets its captions, so the text never runs
+     against the screen edge; that is one property, set where a layout is edgeless.
      Rejected: centring wide captions as Wings and Dreamkit did, which loses the shared edge. */
   .image {
     --caption-inset: 0px;
   }
-  .image.width-full {
+  .image.width-full,
+  .gallery.width-full {
     --caption-inset: var(--gutter);
   }
   /* Every image fills its figure: image and caption share a left edge, however small the file. */
