@@ -85,10 +85,11 @@ export async function exerciseCarousel(page: Page): Promise<void> {
   await page.keyboard.press('Home');
   await at(1);
   const scrolled = await page.evaluate(() => window.scrollY);
+  // The example shows one file twice; its own address tells the second one's loading apart.
+  const larger = await open(2).evaluate((a: HTMLAnchorElement) => (a.href += '?next'));
   await open(0).click();
   await expect(enlarged).toHaveText('Afbeelding 1 van 2');
   // The next one is on its way before it is asked for.
-  const larger = await open(2).evaluate((a: HTMLAnchorElement) => a.href);
   await expect
     .poll(() => page.evaluate((url) => performance.getEntriesByName(url).length, larger))
     .toBeGreaterThan(0);
