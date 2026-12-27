@@ -43,7 +43,7 @@ import { exerciseMediaProfile } from './lib/published/media-profile';
 import { exerciseWatchPage } from './lib/integrations/watch-page';
 import { exerciseImageEditor, exerciseImageEditorFailures } from './lib/media/image-editor';
 import { exerciseBrowserScale } from './lib/media/browser-scale';
-import { exerciseKeyboardLightbox, exerciseLoadingLightbox } from './lib/media/lightbox';
+import { exerciseKeyboardLightbox, exerciseLoadingLightbox, swipe } from './lib/media/lightbox';
 
 const SITE = 'http://probe.localhost:4173';
 
@@ -2041,6 +2041,19 @@ test.describe('an image that opens larger on the site', () => {
         dialog.locator('img.lightbox-image').evaluate((i: HTMLImageElement) => i.naturalWidth)
       )
       .toBeGreaterThan(0);
+    // A swipe turns the page to either side; a short or a steep one does not, nor one at actual
+    // size, where a finger moves the photo.
+    await swipe(page, 120);
+    await expect(count).toHaveText(`Afbeelding ${total - 1} van ${total}`);
+    await swipe(page, -30);
+    await swipe(page, -80, 80);
+    await swipe(page, -120);
+    await expect(count).toHaveText(`Afbeelding ${total} van ${total}`);
+    const zoom = dialog.getByRole('button', { name: 'Ware grootte' });
+    await zoom.click();
+    await swipe(page, -120);
+    await expect(count).toHaveText(`Afbeelding ${total} van ${total}`);
+    await zoom.click();
     await expectNoAxeViolations(page);
     await dialog.getByRole('button', { name: 'Sluiten' }).click();
     await expect(dialog).toBeHidden();

@@ -2,6 +2,30 @@
 
 import { expect, type Page } from '@playwright/test';
 
+/**
+ * One finger over the enlarged photo, from its middle. Touch input as the browser gets it from a
+ * screen, so `touch-action` decides here too who the gesture belongs to: without it the browser
+ * takes the finger for its own scrolling and the script never sees it lift.
+ */
+export async function swipe(page: Page, dx: number, dy = 0): Promise<void> {
+  // While the photo grows from the page the browser's snapshot lies over the dialog, and gets the
+  // finger.
+  await expect(page.locator('.lightbox-shared-image')).toHaveCount(0);
+  const box = (await page.locator('.lightbox-stage').boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  const cdp = await page.context().newCDPSession(page);
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', part = 0) =>
+    cdp.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: type === 'touchEnd' ? [] : [{ x: x + dx * part, y: y + dy * part }],
+    });
+  await send('touchStart');
+  for (const part of [0.25, 0.5, 0.75, 1]) await send('touchMove', part);
+  await send('touchEnd');
+  await cdp.detach();
+}
+
 /** Opens and closes a gallery image from the keyboard, with view transitions or without them. */
 export async function exerciseKeyboardLightbox(
   page: Page,

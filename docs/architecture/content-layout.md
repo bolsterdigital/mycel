@@ -80,6 +80,7 @@ A gallery is an overview or a series, and the editor only says which: `grid` sho
 - **A flat or square stage gets bars, not a deeper cut.** The frame of a photo that fills the stage is at most 16:9 on a wide screen and 4:3 on a square stage, so a 16:9, 3:2 or 4:3 photo keeps three quarters of itself at least, the floor a row's image has.
 - **The buttons stand directly under the photo**, the caption and credit under them. The list is as high as its tallest slide; with the buttons under the captions, one caption of two hundred words put them 420px below every photo of the series on a phone.
 - **Without a script** it is the browser's own sideways scroller that stops at each photo, and every photo links to its larger file. `apps/web/static/_image/carousel.js` shows the buttons and the count, loads the next photo ahead and lets Tab stop only at the photo in view.
+- **Enlarged**, the arrows and a sideways swipe walk through every photo of the gallery that opens. Closing a carousel's photo leaves the carousel at the photo seen last, with the focus on it; a grid gives the focus back to the photo it was opened from. `apps/web/static/_image/lightbox.js` scrolls the carousel's list, and `carousel.js` reads the photo in view from there.
 
 ## Site chrome
 
