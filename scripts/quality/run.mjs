@@ -18,7 +18,7 @@ import { validateIdentity, writerExpectation } from './identity.mjs';
 import { compareBaseline } from './baseline.mjs';
 import { protectReports } from './protect.mjs';
 import { evaluateCell, repairProposals } from './evaluate.mjs';
-import { needsLogin, preparationTrust, signIn, spkiPin } from './login.mjs';
+import { needsLogin, preparationTrust, signIn, spkiPin } from '../e2e/mock-oidc-login.mjs';
 import { publicNames, selectRoutes } from './matrix.mjs';
 
 const require = createRequire(import.meta.url);

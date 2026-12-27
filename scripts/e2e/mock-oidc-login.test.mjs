@@ -6,8 +6,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:https';
 import { createServer as createPortProbe } from 'node:net';
 import { test } from 'node:test';
-import { mockOidcTls } from '../e2e/mock-oidc-tls.mjs';
-import { preparationTrust, signIn, spkiPin } from './login.mjs';
+import { mockOidcTls } from './mock-oidc-tls.mjs';
+import { preparationTrust, signIn, spkiPin } from './mock-oidc-login.mjs';
 
 const site = mockOidcTls();
 const idp = mockOidcTls();
