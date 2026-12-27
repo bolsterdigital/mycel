@@ -12,17 +12,23 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sql } from 'kysely';
 import {
+  Invoker,
+  MailRefusedError,
   RECONCILE_INTERVAL_MS,
+  buildRegistry,
   renderConfirmationMail,
   sendOnce,
   systemPrincipal,
+  useCases,
   type DomainEvent,
   type JobRecord,
   type MailMessage,
+  type MailSource,
   type Mailer,
   type JobOutcome,
 } from '@mycel/core';
 import {
+  adminOf,
   FakeDns,
   FakeInputHasher,
   FakeSigner,
@@ -52,12 +58,14 @@ import { mailReconcileJob } from './jobs.js';
 const env = process.env;
 const { skip } = requireDatabase('app', 'auth');
 
-/** Accepts every message and keeps the list; `lose` drops the response, `down` the listing. */
+/** Accepts and lists every message; `lose` drops the response, `down` the listing, `refuse` takes none. */
 class Provider implements Mailer {
   readonly delivered: string[] = [];
   lose = false;
   down = false;
+  refuse = false;
   async send(_m: MailMessage, key: string) {
+    if (this.refuse) throw new MailRefusedError('TEM API 403: quota');
     this.delivered.push(key);
     if (this.lose) throw new Error('aborted');
     return { providerId: `p-${this.delivered.length}` };
@@ -93,13 +101,13 @@ describe.skipIf(skip)('mail.reconcile against Postgres', () => {
   let tenantA = '';
   let tenantB = '';
 
-  const handlerFor = (mailer: Mailer) =>
+  const handlerFor = (mailer: Mailer, source: MailSource = async () => message) =>
     mailReconcileJob({
       uow,
       identity,
       mailer,
       clock,
-      sources: { [sub]: async () => message },
+      sources: { [sub]: source },
       reconcileLagMs: 0,
       readEvent: (id) => readOutboxEvent(operatorDb, id),
     });
@@ -185,6 +193,39 @@ describe.skipIf(skip)('mail.reconcile against Postgres', () => {
       ctx.mailSends.get(`${sub}:${event.id}`)
     );
     expect(intent).toMatchObject({ providerId: 'p-1', attempts: 1 });
+  });
+
+  it('offers a refused mail again until it is taken, and an administrator what was given up', async () => {
+    const provider = new Provider();
+    const event = await publish(tenantA);
+    const key = `${sub}:${event.id}`;
+    const intent = () => uow.run(systemPrincipal(tenantA, 'test'), (ctx) => ctx.mailSends.get(key));
+    provider.refuse = true;
+    expect(await sendOnce({ mailer: provider, clock, uow }, event, sub, message)).toBe('refused');
+    const handler = handlerFor(provider);
+    const before = Date.now();
+    const outcome = (await handler(jobFor(event))) as JobOutcome;
+    expect(outcome.next!.getTime() - before).toBeGreaterThanOrEqual(RECONCILE_INTERVAL_MS);
+    expect(await intent()).toMatchObject({ attempts: 0, abandonedAt: null });
+
+    // A message whose purpose has passed is given up, and its job is done.
+    const gone = handlerFor(provider, async () => null);
+    expect(await gone(jobFor(event))).toEqual({});
+    expect((await intent())?.abandonedAt).not.toBeNull();
+    await asWorker((trx) =>
+      sql`update jobs set done_at = now() where key = ${`mail.reconcile:${key}`}`.execute(trx)
+    );
+    const invoker = new Invoker(buildRegistry(), uow);
+    const { retried } = await invoker.run(useCases.retryMail, adminOf(tenantA), {});
+    expect(retried).toBeGreaterThanOrEqual(1);
+    const planned = (await byKey(`mail.reconcile:${key}`)).filter((j) => !j.done_at);
+    expect(planned).toMatchObject([{ payload: payloadOf(event), attempts: 0 }]);
+
+    provider.refuse = false;
+    expect(await handler(jobFor(event))).toEqual({});
+    expect(provider.delivered).toEqual([key]);
+    expect(await intent()).toMatchObject({ attempts: 1, abandonedAt: null, refusedAt: null });
+    expect((await intent())?.sentAt).not.toBeNull();
   });
 
   it('leaves a suspended tenant alone and looks again in a day', async () => {

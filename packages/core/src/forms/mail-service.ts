@@ -152,7 +152,7 @@ export const getFormMailStatus = defineUseCase({
               ? ('abandoned' as const)
               : row?.claimedUntil && row.claimedUntil > ctx.clock.now()
                 ? ('in_flight' as const)
-                : row?.attemptedAt
+                : row?.attemptedAt && !row.refusedAt
                   ? ('unknown' as const)
                   : row || (await ctx.events.exists(pin.eventId))
                     ? ('pending' as const)

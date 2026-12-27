@@ -31,6 +31,8 @@ import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { pastMinimumFillTime } from './lib/form';
+import { recoverStuckWork, row, verdict } from './lib/status/recover';
+import { openWithRefusedMail } from './lib/status/refused-mail';
 import { writeFile } from 'node:fs/promises';
 import { tarEntries } from '../../../scripts/e2e/tar-entries.mjs';
 
@@ -833,92 +835,8 @@ test.describe('status', () => {
 
   const finish = finishJobs;
 
-  /** A task's row; its technical type is in the folded details, so the row is found by it. */
-  const row = (page: Page, type: string) => page.locator('#jobs li.ui-row', { hasText: type });
-  const verdict = (page: Page) =>
-    page.getByRole('region', { name: /aandacht|Alles loopt|onbekend/ });
-
-  test('an administrator retries and closes a stuck task without JavaScript', async ({ page }) => {
-    const run = `${test.info().project.name}-${Date.now()}`;
-    const retried = `e2e.status.${run}.retry`;
-    const closed = `e2e.status.${run}.close`;
-    const ids = [await stuckJob(retried), await stuckJob(closed)];
-    try {
-      await login(page, '/admin/probe');
-      await page
-        .locator('.ui-navgroup-disclosure > summary')
-        .filter({ hasText: /^Beheer$/ })
-        .click();
-      await page.getByRole('link', { name: 'Beheer', exact: true }).click();
-      await page.getByRole('main').getByRole('link', { name: 'Status', exact: true }).click();
-      await expect(page.getByRole('heading', { level: 1, name: 'Status' })).toBeVisible();
-
-      // The verdict first, with its moment and a link to where the task can be recovered.
-      await expect(verdict(page)).toHaveClass(/attention/);
-      await expect(verdict(page)).toContainText('Gecontroleerd');
-      await expect(
-        verdict(page).getByRole('link', { name: /mislukten? bij elke poging/ })
-      ).toHaveAttribute('href', '#jobs');
-
-      // In words first; the type and the attempts only behind "Technische details".
-      await expect(row(page, retried).getByRole('heading', { level: 3 })).toHaveText('Andere taak');
-      await expect(row(page, retried)).toContainText('10 keer mislukt');
-      await expect(row(page, retried)).toContainText('delivery failed for [email]');
-      await expect(row(page, retried).getByText(retried).first()).toBeHidden();
-      await row(page, retried).getByText('Technische details').click();
-      await expect(row(page, retried)).toContainText('10 van 10');
-      await expect(page.locator('main')).not.toContainText('e2e-payload');
-      await expectNoAxeViolations(page);
-
-      // The diagnosis is on the page, folded and redacted, before anyone shares it.
-      await page.getByText('Toon de diagnose').click();
-      const diagnosis = page.locator('pre.diagnosis');
-      await expect(diagnosis).toContainText('site: probe');
-      await expect(diagnosis).toContainText(`- ${retried} `);
-      await expect(diagnosis).not.toContainText('@');
-      await expect(page.getByLabel('Diagnose, om te selecteren en kopiëren')).toHaveValue(
-        /site: probe/
-      );
-
-      await row(page, retried).getByRole('button', { name: 'Opnieuw proberen' }).click();
-      await expect(page.locator('.ui-notice[role="status"]')).toContainText(
-        'De taak draait opnieuw'
-      );
-      await expect(row(page, retried)).toHaveCount(0);
-
-      // Closing asks first, in the row; a disclosure, so it works without JS too.
-      await row(page, closed).getByText('Afsluiten', { exact: true }).click();
-      await expect(row(page, closed)).toContainText('De taak draait niet meer');
-      await expectNoAxeViolations(page);
-      await row(page, closed)
-        .getByRole('button', { name: /Ja, sluit deze taak af/ })
-        .click();
-      await expect(page.locator('.ui-notice[role="status"]')).toContainText(
-        'De taak is afgesloten.'
-      );
-      await expect(row(page, closed)).toHaveCount(0);
-
-      // Both recoveries are in the latest actions.
-      const actions = page.getByRole('region', { name: 'Laatste acties' });
-      await expect(actions).toContainText('Vastgelopen taak afgesloten');
-      await expect(actions).toContainText('Vastgelopen taak opnieuw geprobeerd');
-
-      // The log has them too, by the member's name, and its filter is a GET form without JS.
-      await actions.getByRole('link', { name: 'Alle acties in het logboek' }).click();
-      await expect(page.getByRole('heading', { level: 1, name: 'Logboek' })).toBeVisible();
-      await page.getByLabel('Handeling').selectOption({ label: 'Vastgelopen taak afgesloten' });
-      await page.getByRole('button', { name: 'Filteren' }).click();
-      await expect(page).toHaveURL(/operation=ops\.job\.close/);
-      const log = page.locator('#audit-table tbody tr');
-      await expect(log.first()).toContainText('Vastgelopen taak afgesloten');
-      await expect(log.first()).toContainText('Gelukt');
-      await expect(log.first()).not.toContainText('Een teamlid');
-      await expect(page.locator('#audit-table')).not.toContainText('opnieuw geprobeerd');
-      await expectNoAxeViolations(page);
-    } finally {
-      await finish(ids);
-    }
-  });
+  test('an administrator retries and closes a stuck task without JavaScript', ({ page }) =>
+    recoverStuckWork(page));
 
   test('with JavaScript it refreshes itself, and a failed refresh is never a green verdict', async ({
     page,
@@ -972,8 +890,10 @@ test.describe('status', () => {
         onlyA11y('measures the layout with a script');
         const type = `e2e.status.gate.${text.replace('%', '')}.${Date.now()}`;
         const id = await stuckJob(type);
+        let settleMail = async () => {};
         try {
-          await login(page, '/admin/probe/status');
+          await login(page, '/admin/probe');
+          settleMail = await openWithRefusedMail(page);
           const measure = async (name: string) => {
             await setTextSize(page, text);
             await layoutGate(page, name, 'main');
@@ -987,6 +907,7 @@ test.describe('status', () => {
           await row(page, type).getByText('Technische details').click();
           await measure('details');
         } finally {
+          await settleMail();
           await finish([id]);
         }
       });

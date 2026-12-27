@@ -2,7 +2,7 @@
 // tenant's RLS context.
 
 import { sql, type Kysely } from 'kysely';
-import { checkCooldown, type Clock, type RateLimiter } from '@mycel/core';
+import { MAX_COOLDOWN_SECONDS, checkCooldown, type Clock, type RateLimiter } from '@mycel/core';
 import type { Database } from '../infra/schema.js';
 import { advisoryLock } from '../infra/roles.js';
 
@@ -47,6 +47,17 @@ export function rateLimiter(trx: Trx, tenantId: string, clock: Clock): RateLimit
         .onConflict((oc) => oc.columns(['tenant_id', 'key', 'window_start']).doNothing())
         .execute();
       return true;
+    },
+    // Moved out of every window instead of deleted: mycel_app has no delete here (0002), and the
+    // hourly sweep takes the row.
+    async release(key) {
+      await advisoryLock(trx, 'rate', tenantId, key);
+      await sql`
+        update rate_limits set window_start = window_start - interval '2 days'
+        where tenant_id = ${tenantId} and key = ${key}
+          and window_start > ${new Date(clock.now().getTime() - MAX_COOLDOWN_SECONDS * 1000)}`.execute(
+        trx
+      );
     },
   };
 }

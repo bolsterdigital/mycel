@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { recordsVerify, renderConfirmationMail } from '@mycel/core';
+import { MailRefusedError, recordsVerify, renderConfirmationMail } from '@mycel/core';
 import { ConsoleMailer, TemMailer, outcomeOf } from './index.js';
 
 const fixture = (name: string) =>
@@ -197,7 +197,26 @@ describe('TemMailer', () => {
     await expect(mailer.send(message, 'k')).rejects.toMatchObject({ name: 'TimeoutError' });
   });
 
-  it('throws on an API error, which the core records as an unknown outcome', async () => {
+  it.each([
+    ['a full quota, whatever its status', 400, fixture('error-quota'), true],
+    ['a key without the right', 403, '{"type":"permissions_denied"}', true],
+    ['too many requests', 429, '', true],
+    ['a malformed address', 400, '{"type":"invalid_arguments"}', false],
+    ['an answer that is no JSON', 400, '<html>', false],
+    ['a failure that names a quota', 503, fixture('error-quota'), false],
+  ])('tells %s apart from an outcome nobody knows', async (_name, status, body, refused) => {
+    const mailer = new TemMailer({
+      secretKey: 's',
+      projectId: 'p',
+      region: 'fr-par',
+      fetch: async () => new Response(body, { status }),
+    });
+    const error = await mailer.send(message, 'k').catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(Error);
+    expect(error instanceof MailRefusedError).toBe(refused);
+  });
+
+  it('throws on an API error with what TEM said', async () => {
     const mailer = new TemMailer({
       secretKey: 's',
       projectId: 'p',

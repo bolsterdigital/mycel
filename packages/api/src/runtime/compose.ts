@@ -75,6 +75,7 @@ import {
   type TenantDirectory,
   type TenantStatus,
   type UnitOfWork,
+  PausingMailer,
 } from '@mycel/core';
 import {
   consoleErrorReporter,
@@ -347,13 +348,15 @@ export function createRuntime(
           config.MAIL_SPOOL_DIR
         )
       : null;
-  const mailer: Mailer & MailFeedback =
+  const mailer: Mailer & MailFeedback = new PausingMailer(
     consoleMailer ??
-    new TemMailer({
-      secretKey: config.TEM_SECRET_KEY ?? '',
-      projectId: config.TEM_PROJECT_ID ?? '',
-      region: config.TEM_REGION,
-    });
+      new TemMailer({
+        secretKey: config.TEM_SECRET_KEY ?? '',
+        projectId: config.TEM_PROJECT_ID ?? '',
+        region: config.TEM_REGION,
+      }),
+    clock
+  );
   const mailchimpRequest = createMailchimpRequester(config.MAILCHIMP_FIXTURE_ORIGIN);
   const uow = createUnitOfWork(appDb, {
     clock,

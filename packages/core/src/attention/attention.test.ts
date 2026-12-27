@@ -222,6 +222,8 @@ describe('attention', () => {
       eventId: 'e',
       attemptedAt: clock.now(),
       claimedUntil: null,
+      refusedAt: null,
+      refusedSince: null,
       attempts: 3,
       sentAt: null,
       providerId: null,

@@ -729,11 +729,11 @@
     display: block;
     max-inline-size: 60rem;
   }
-  .admin .status-job {
+  .admin :is(.status-job, .status-mail) {
     display: grid;
     gap: var(--space-1);
   }
-  .admin .status-job > :is(h3, p) {
+  .admin :is(.status-job, .status-mail) > :is(h3, p) {
     margin: 0;
   }
   .admin .status-refresh {

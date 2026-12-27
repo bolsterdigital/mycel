@@ -283,15 +283,22 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.status.close.cancel': 'Laten staan',
   'admin.status.done.retried': 'De taak draait opnieuw zodra er een worker vrij is.',
   'admin.status.done.closed': 'De taak is afgesloten.',
+  'admin.status.done.mail': 'De opgegeven mail wordt opnieuw aangeboden.',
   'admin.status.error.notExhausted':
     'Deze taak heeft nog pogingen over of draait nu; alleen een taak die bij elke poging mislukte kun je opnieuw proberen of afsluiten.',
   'admin.status.error.notFound':
     'Die taak bestaat niet meer of is al afgehandeld. Laad de pagina opnieuw.',
   'admin.status.mail.title': 'Mail met onzekere afloop',
-  'admin.status.mail.intro': 'Mail waarvan we niet weten of hij aankwam.',
+  'admin.status.mail.intro': 'Mail die we opgaven, of waarvan we niet weten of hij aankwam.',
   'admin.status.mail.none': 'Geen mail met onzekere afloop.',
   'admin.status.mail.unknown': 'Onbekend',
   'admin.status.mail.abandoned': 'Opgegeven',
+  'admin.status.mail.retry': 'Opnieuw aanbieden',
+  'admin.status.mail.retry.body':
+    'Dit geldt voor alle opgegeven mail. Wat zeker nooit vertrok, gaat alsnog weg; van de rest kijken we eerst bij de mailbezorger.',
+  'admin.status.mailRefused.title': 'De mailbezorger neemt nu geen mail aan',
+  'admin.status.mailRefused.body':
+    'Wachtende mail: {count}, sinds {time}. We bieden hem een week lang vanzelf opnieuw aan.',
   'admin.status.mail.subscriber': 'Verstuurd door',
   'admin.status.mail.attempted': 'Geprobeerd',
   'admin.status.mail.abandonedAt': 'Opgegeven op',
@@ -468,6 +475,7 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.audit.op.media.update': 'Bestandsgegevens gewijzigd',
   'admin.audit.op.media.upload': 'Bestand geüpload',
   'admin.audit.op.ops.job.close': 'Vastgelopen taak afgesloten',
+  'admin.audit.op.ops.mail.retry': 'Opgegeven mail opnieuw aangeboden',
   'admin.audit.op.ops.job.retry': 'Vastgelopen taak opnieuw geprobeerd',
   'admin.audit.op.site.brand.delete': 'Logo of lettertype verwijderd',
   'admin.audit.op.site.brand.update': 'Logo of lettertype gewijzigd',
@@ -539,7 +547,7 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.status.count.one': '{n} taak',
   'admin.status.count.other': '{n} taken',
   'admin.status.mail.info':
-    'Onbekend: we konden niet vaststellen of de mail aankwam; het systeem blijft controleren. Opgegeven: na een dag zonder zekerheid stopten we met controleren, zodat de mail nooit twee keer verstuurd wordt. De ontvanger heeft hem misschien wel, misschien niet.',
+    'Onbekend: we konden niet vaststellen of de mail aankwam; het systeem blijft controleren. Opgegeven: na drie mislukte pogingen, na een dag zonder zekerheid of na een week weigering door de mailbezorger stopten we. Zonder zekerheid sturen we een mail nooit twee keer.',
   'admin.status.mailDays.info':
     'Bounces en weigeringen staan hier nog niet: die krijgt Mycel nog niet van de mailprovider.',
   'admin.status.diagnosis.info':

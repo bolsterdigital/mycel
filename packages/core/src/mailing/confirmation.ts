@@ -5,7 +5,15 @@
 import type { ResolvedFormMail } from '../forms/mail-model.js';
 import { PARTICIPATION_REQUESTED, type NewsletterSubscribedProps } from '../forms/events.js';
 import { t } from '../i18n/index.js';
-import type { Clock, Signer, Subscriber, UnitOfWork } from '../ports.js';
+import { confirmationCooldownKey } from '../forms/spam.js';
+import type {
+  Clock,
+  DomainEvent,
+  Signer,
+  Subscriber,
+  TransactionContext,
+  UnitOfWork,
+} from '../ports.js';
 import { systemPrincipal } from '../principal.js';
 import type { PlatformConfig, TenantDirectory } from '../tenants/ports.js';
 import { siteUrl } from '../tenants/url.js';
@@ -199,6 +207,21 @@ export function confirmationMailSource(deps: ConfirmationMailDeps): MailSource {
       purpose: participation ? 'participation' : 'subscription',
     });
   };
+}
+
+/**
+ * For `DeliveryDeps.neverSent`: a signup whose confirmation provably never left may be made again
+ * at once. Without this the recipient cooldown answers a second try with a thank-you and no mail,
+ * for a day. The form's answer stays the same either way, so nobody learns anything about an
+ * address. Other events have no cooldown of this kind.
+ */
+export async function allowNewSignup(
+  ctx: TransactionContext,
+  event: Pick<DomainEvent, 'type' | 'tenantId' | 'props'>
+): Promise<void> {
+  if (event.type !== 'newsletter.subscribed' && event.type !== PARTICIPATION_REQUESTED) return;
+  const { formId, email } = event.props as unknown as NewsletterSubscribedProps;
+  await ctx.rateLimits.release(await confirmationCooldownKey(event.tenantId, formId, email));
 }
 
 /** Sends the confirmation after commit, from the outbox, once per event (`sendOnce`). */

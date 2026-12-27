@@ -54,6 +54,8 @@ export interface RateLimiter {
    * a longer one with `checkCooldown`.
    */
   cooldown(key: string, seconds: number): Promise<boolean>;
+  /** Forget the last success of `cooldown` on `key`: what it was for did not happen. */
+  release(key: string): Promise<void>;
 }
 
 /** The longest cooldown a `RateLimiter` remembers: the hourly sweep keeps a day of windows. */

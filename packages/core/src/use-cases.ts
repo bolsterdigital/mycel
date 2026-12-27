@@ -195,7 +195,7 @@ import {
   revokeKey,
   updateMember,
 } from './operators/service.js';
-import { closeJob, getOpsStatus, retryJob } from './ops/service.js';
+import { closeJob, getOpsStatus, retryJob, retryMail } from './ops/service.js';
 import { getAttentionSummary, listAttention, updateAttentionSeenAt } from './attention/service.js';
 import { getLaunchChecklist, updateLaunchStep } from './launch/service.js';
 import { getResultMails, updateResultMails } from './results/service.js';
@@ -493,6 +493,7 @@ export const useCases = {
   getOpsStatus,
   retryJob,
   closeJob,
+  retryMail,
   checkTheme: checkThemeUseCase,
   getSiteTheme,
   updateSiteTheme,

@@ -48,6 +48,7 @@ import { bulkSender, warmUpDailyMax } from './domain/model.js';
 import { withUnsubscribeUrl } from './email.js';
 import { receivesBulk } from './outcomes/audience.js';
 import type { MailEdition, MailEditionLocale, MailMessage } from './ports.js';
+import { LONGEST_PAUSE_MS } from './refused/pausing-mailer.js';
 import { recipientIntentKey, sendOnce, type MailSource } from './send-attempts.js';
 import { unsubscribeLink } from './unsubscribe.js';
 
@@ -221,6 +222,7 @@ export async function deliverEdition(
   const tenant = await tenantOf(deps, tenantId);
   let last: string | null = null;
   let cut = false;
+  let refused = false;
   for (const recipient of batch.recipients) {
     if (deps.clock.now().getTime() - started.getTime() > EDITION_RUN_BUDGET_MS) {
       cut = true;
@@ -228,7 +230,7 @@ export async function deliverEdition(
     }
     const { supporter } = recipient;
     const message = await recipientMessage(deps, { tenant, ...batch }, batch.edition, recipient);
-    await sendOnce(
+    const outcome = await sendOnce(
       deps,
       // The supporter's own id is its lifecycle evidence (ADR 032), as for an unsubscribe.
       {
@@ -240,14 +242,20 @@ export async function deliverEdition(
       message,
       recipientIntentKey(EDITION_SUBSCRIBER, supporter.id, editionId)
     );
+    // The provider takes nothing for now: stop here and go on from this member later, instead of
+    // leaving a waiting mail for everyone on the list.
+    if (outcome === 'refused') {
+      refused = true;
+      break;
+    }
     last = supporter.id;
   }
-  const done = !cut && batch.recipients.length < batch.room;
+  const done = !cut && !refused && batch.recipients.length < batch.room;
   await deps.uow.run(principal, async (ctx) => {
     if (last) await ctx.mailEditions.advance(editionId, last);
     if (done) await ctx.mailEditions.complete(editionId, deps.clock.now());
   });
-  return done ? {} : later(MINUTE);
+  return done ? {} : later(refused ? LONGEST_PAUSE_MS : MINUTE);
 }
 
 /**
