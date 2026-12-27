@@ -689,7 +689,7 @@ async function main(argv: string[]): Promise<number> {
       case 'ops.summary':
         for (const s of await store.ops.summary())
           console.log(
-            `${s.slug ?? 'platform'}\tjobs ${s.exhaustedJobs}\toutbox ${s.deadEvents}\tmail unknown ${s.unknownMail}\tabandoned ${s.abandonedMail}`
+            `${s.slug ?? 'platform'}\tjobs ${s.exhaustedJobs}\toutbox ${s.deadEvents}\tmail unknown ${s.unknownMail}\trefused ${s.refusedMail}\tabandoned ${s.abandonedMail}`
           );
         break;
       case 'ops.list': {

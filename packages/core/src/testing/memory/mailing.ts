@@ -70,6 +70,9 @@ export function memoryMailImages(s: TenantStore): MailImagesRepository {
   };
 }
 
+/** Refused by the provider and still to be offered again. */
+const isWaiting = (m: MailSend): boolean => !!m.refusedAt && !m.sentAt && !m.abandonedAt;
+
 export function memoryMailSends(s: TenantStore): MailSendsRepository {
   return {
     get: async (key) => {
@@ -91,10 +94,12 @@ export function memoryMailSends(s: TenantStore): MailSendsRepository {
         eventId: intent.eventId,
         sentAt: null,
         abandonedAt: null,
+        refusedSince: null,
         providerId: null,
         lastError: null,
         outcome: null,
         ...row,
+        refusedAt: null,
         correlation: intent.correlation,
         attemptedAt: new Date(at),
         claimedUntil: new Date(until),
@@ -111,10 +116,54 @@ export function memoryMailSends(s: TenantStore): MailSendsRepository {
       const row = s.mailSends.get(key);
       if (row) s.mailSends.set(key, { ...row, lastError: error, claimedUntil: new Date(at) });
     },
-    async abandon(key, at) {
+    async refused(key, error, at) {
+      const row = s.mailSends.get(key);
+      if (row)
+        s.mailSends.set(key, {
+          ...row,
+          lastError: error,
+          claimedUntil: new Date(at),
+          refusedAt: new Date(at),
+          refusedSince: row.refusedSince ?? new Date(at),
+          attempts: Math.max(0, row.attempts - 1),
+        });
+    },
+    async reopen(limit, at) {
+      const rows = [...s.mailSends.values()]
+        .filter((m) => m.abandonedAt && !m.sentAt)
+        .sort((a, b) => a.abandonedAt!.getTime() - b.abandonedAt!.getTime())
+        .slice(0, limit)
+        .map((m) => ({
+          ...m,
+          abandonedAt: null,
+          attempts: 0,
+          refusedSince: m.refusedAt && new Date(at),
+        }));
+      for (const row of rows) s.mailSends.set(row.key, row);
+      return rows.map((row) => ({ ...row }));
+    },
+    async waiting() {
+      const rows = [...s.mailSends.values()]
+        .filter(isWaiting)
+        .sort((a, b) => b.refusedAt!.getTime() - a.refusedAt!.getTime());
+      const since = Math.min(...rows.map((m) => m.refusedSince!.getTime()));
+      return {
+        count: rows.length,
+        since: rows.length ? new Date(since) : null,
+        lastError: rows[0]?.lastError ?? null,
+      };
+    },
+    async abandon(key, at, unsent = false) {
       const row = s.mailSends.get(key);
       if (row && !row.sentAt && !row.abandonedAt)
-        s.mailSends.set(key, { ...row, abandonedAt: new Date(at) });
+        s.mailSends.set(key, {
+          ...row,
+          abandonedAt: new Date(at),
+          ...(unsent && {
+            refusedAt: row.refusedAt ?? new Date(at),
+            refusedSince: row.refusedSince ?? new Date(at),
+          }),
+        });
     },
     siblings: async (correlation, { since, until }) =>
       [...s.mailSends.values()]
@@ -132,6 +181,7 @@ export function memoryMailSends(s: TenantStore): MailSendsRepository {
           (m) =>
             m.attemptedAt !== null &&
             m.sentAt === null &&
+            !isWaiting(m) &&
             (m.claimedUntil === null || m.claimedUntil <= now)
         )
         .map((m) => ({ ...m })),
@@ -147,6 +197,7 @@ export function memoryMailSends(s: TenantStore): MailSendsRepository {
       for (const m of s.mailSends.values()) {
         if (m.sentAt) add(m.sentAt, 'sent');
         else if (m.abandonedAt) add(m.abandonedAt, 'abandoned');
+        else if (isWaiting(m)) continue;
         else if (m.attemptedAt && (m.claimedUntil === null || m.claimedUntil <= now))
           add(m.attemptedAt, 'unknown');
       }

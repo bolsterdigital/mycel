@@ -672,6 +672,8 @@ export interface Database {
     attempts: Generated<number>;
     sent_at: Timestamp | null;
     abandoned_at: Timestamp | null;
+    refused_at: Timestamp | null;
+    refused_since: Timestamp | null;
     provider_id: string | null;
     last_error: string | null;
     correlation: string | null;

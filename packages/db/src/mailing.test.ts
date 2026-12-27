@@ -28,6 +28,7 @@ import {
   useCases,
   type MailMessage,
   type Mailer,
+  type TransactionContext,
 } from '@mycel/core';
 import {
   FakeInputHasher,
@@ -228,6 +229,67 @@ describe.skipIf(skip)('mailing conformance', () => {
     expect(siblings).toHaveLength(4);
   });
 
+  it('keeps a refused mail waiting without an attempt, and opens a given-up one again', async () => {
+    // A tenant of its own: `waiting` and `reopen` are about all mail of a site.
+    const own = (await testTenant(operatorDb, `mail-refused-${run}`, { name: 'R' })).id;
+    const at = new Date();
+    const later = (ms: number) => new Date(at.getTime() + ms);
+    const as = <T>(fn: (ctx: TransactionContext) => Promise<T>) => uow.run(adminOf(own), fn);
+    const claim = (key: string, when: Date, expected: Date | null) =>
+      as((ctx) =>
+        ctx.mailSends.claim(
+          { key, subscriber: sub, eventId: uuidv7(), correlation: 'e'.repeat(64) },
+          { at: when, until: later(60_000), expected }
+        )
+      );
+    const get = (key: string) => as((ctx) => ctx.mailSends.get(key));
+    try {
+      await claim('a', at, null);
+      await as((ctx) => ctx.mailSends.refused('a', 'quota one', later(1)));
+      expect(await get('a')).toMatchObject({
+        attempts: 0,
+        refusedAt: later(1),
+        refusedSince: later(1),
+        claimedUntil: later(1),
+      });
+      // The next attempt makes the outcome open again; a second refusal keeps the first moment.
+      expect(await claim('a', later(2), at)).toMatchObject({ refusedAt: null, attempts: 1 });
+      await as((ctx) => ctx.mailSends.refused('a', 'quota two', later(3)));
+      expect(await as((ctx) => ctx.mailSends.waiting())).toEqual({
+        count: 1,
+        since: later(1),
+        lastError: 'quota two',
+      });
+      // It waits: neither uncertain nor on any day.
+      expect(await as((ctx) => ctx.mailSends.unresolved(later(1000)))).toEqual([]);
+      const days = () =>
+        as((ctx) => ctx.mailSends.daily(new Date(at.getTime() - 86_400_000), later(1000), 'UTC'));
+      expect(await days()).toEqual([]);
+
+      await claim('b', at, null);
+      await as(async (ctx) => {
+        await ctx.mailSends.abandon('a', later(4));
+        await ctx.mailSends.abandon('b', later(5), true);
+      });
+      expect(await get('b')).toMatchObject({ refusedAt: later(5), refusedSince: later(5) });
+      expect((await as((ctx) => ctx.mailSends.waiting())).count).toBe(0);
+      // Its lease has run out by now, as it has whenever a mail is given up.
+      expect(await as((ctx) => ctx.mailSends.unresolved(later(61_000)))).toHaveLength(2);
+      // The longest given up first, at most the limit; the wait starts over.
+      const opened = await as((ctx) => ctx.mailSends.reopen(1, later(9)));
+      expect(opened).toMatchObject([
+        { key: 'a', abandonedAt: null, attempts: 0, refusedAt: later(3), refusedSince: later(9) },
+      ]);
+      // Another tenant's mail is out of reach.
+      await uow.run(adminOf(tenantId), (ctx) => ctx.mailSends.reopen(1000, later(9)));
+      expect((await get('b'))?.abandonedAt).toEqual(later(5));
+      expect(await as((ctx) => ctx.mailSends.reopen(10, later(9)))).toHaveLength(1);
+      expect(await as((ctx) => ctx.mailSends.reopen(10, later(9)))).toEqual([]);
+    } finally {
+      await closeTenantWork(operatorDb, [own]);
+    }
+  });
+
   it('counts mail per day in the zone asked for, by the moment that decided each row', async () => {
     // 2001, so the rows the other tests write today stay out of the days compared here.
     // 23:30 UTC on 24 March is 25 March in Amsterdam.
@@ -389,6 +451,13 @@ describe.skipIf(skip)('mailing conformance', () => {
     expect(await later.run(adminOf(tenantId), (ctx) => ctx.rateLimits.cooldown(key, day))).toBe(
       false
     );
+
+    // Released, because what it was for did not happen: one more goes through, then none.
+    await later.run(adminOf(tenantId), (ctx) => ctx.rateLimits.release(key));
+    for (const free of [true, false])
+      expect(await later.run(adminOf(tenantId), (ctx) => ctx.rateLimits.cooldown(key, day))).toBe(
+        free
+      );
 
     // Another tenant with the same key has a window of its own (RLS on rate_limits).
     const other = (await testTenant(operatorDb, `mail-b-${run}`, { name: 'M2' })).id;

@@ -10,6 +10,7 @@
 // and its refusal told the bot it had hit a real address).
 
 import type { Signer } from '../ports.js';
+import { emailKey } from '../supporters/email-key.js';
 
 // A post without a proof (no JavaScript, or a client that gave up) is not refused, ADR 009 wins:
 // it takes the stricter `perIpUnproven` bucket on top of `perIp` (brief form-intake § D2.2,
@@ -21,6 +22,13 @@ export const RATE_LIMITS = {
 
 /** One confirmation mail per address per form within this many seconds (sliding). */
 export const CONFIRMATION_COOLDOWN_SECONDS = 24 * 60 * 60;
+
+/** Its key. Hashed so the table holds no address (the submission row is the only copy). */
+export const confirmationCooldownKey = async (
+  tenantId: string,
+  formId: string,
+  email: string
+): Promise<string> => `forms.confirm:${formId}:${await emailKey(tenantId, email, 'rate-limit')}`;
 
 /** A token older than this is stale; the visitor gets a fresh one with the re-rendered form. */
 const MAX_TOKEN_AGE_MS = 24 * 60 * 60 * 1000;

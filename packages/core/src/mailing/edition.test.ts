@@ -37,6 +37,7 @@ import { runScheduledEdition } from './edition-schedule.js';
 import { parseJobPayload } from '../jobs/types.js';
 import { inboxPreview, UNSUBSCRIBE_PLACEHOLDER, type EmailDocument } from './email.js';
 import { mailImageKey } from './images.js';
+import { MailRefusedError, type Mailer } from './ports.js';
 import { recipientIntentKey } from './send-attempts.js';
 import { ONE_CLICK_VALUE } from './unsubscribe.js';
 
@@ -603,6 +604,29 @@ describe('mailing.edition', () => {
     row.completedAt = null;
     await deliver(editionId);
     expect(mailer.sent).toHaveLength(2);
+  });
+
+  it('stops at the first refusal and goes on from that member later', async () => {
+    for (const name of ['ada', 'bob', 'cas']) await signup(`${name}@example.org`);
+    const { editionId } = await send();
+    let taken = 0;
+    const refusing: Mailer = {
+      lookup: (message) => mailer.lookup(message),
+      send: async (message, key) => {
+        if (taken === 1) throw new MailRefusedError('quota');
+        taken++;
+        return mailer.send(message, key);
+      },
+    };
+    const { next } = await deliverEdition({ ...deps, mailer: refusing }, TENANT, editionId);
+    expect(next!.getTime() - clock.now().getTime()).toBe(15 * MINUTE);
+    // One waits, not everyone after it.
+    expect(uow.store.for(TENANT).mailSends.size).toBe(2);
+    expect((await edition(editionId))!.completedAt).toBeNull();
+
+    clock.advance(15 * MINUTE);
+    expect(await deliver(editionId)).toEqual({});
+    expect(to()).toEqual(['ada@example.org', 'bob@example.org', 'cas@example.org']);
   });
 
   it('keeps the edition as sent when the article is corrected afterwards', async () => {

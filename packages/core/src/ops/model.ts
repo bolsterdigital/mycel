@@ -35,6 +35,15 @@ export const UnresolvedMailView = z.object({
 });
 export type UnresolvedMailView = z.infer<typeof UnresolvedMailView>;
 
+/** Mail the provider refuses for now; it is offered again by itself. */
+export const WaitingMailView = z.object({
+  count: z.number().int().positive(),
+  /** The first refusal of the mail that waits longest. */
+  since: Timestamp,
+  lastError: z.string().nullable(),
+});
+export type WaitingMailView = z.infer<typeof WaitingMailView>;
+
 /**
  * Mail of one day in the site's time zone (brief admin-operations-screens § 4): sent, attempted
  * with an outcome still unknown, given up. Counted from the send log only; bounces and refusals
@@ -158,6 +167,7 @@ export interface DiagnosisInput {
   at: Date;
   jobs: readonly StuckJobView[];
   mails: readonly UnresolvedMailView[];
+  refused: WaitingMailView | null;
   erasures: ErasureBackupView;
   /** Request ids of the most recent refused or failed commands, newest first. */
   failedRequests: readonly string[];
@@ -173,6 +183,7 @@ export function buildDiagnosis({
   at,
   jobs,
   mails,
+  refused,
   erasures,
   failedRequests,
 }: DiagnosisInput): string {
@@ -191,6 +202,10 @@ export function buildDiagnosis({
       `- ${m.state} ${m.subscriber} attempts ${m.attempts} attempted ${m.attemptedAt}` +
         (m.abandonedAt ? ` abandoned ${m.abandonedAt}` : '') +
         `: ${oneLine(m.lastError)}`
+    );
+  if (refused)
+    lines.push(
+      `mail refused by the provider: ${refused.count} since ${refused.since}: ${oneLine(refused.lastError)}`
     );
   lines.push(
     `erasures not in a backup: ${erasures.unsecured}` +

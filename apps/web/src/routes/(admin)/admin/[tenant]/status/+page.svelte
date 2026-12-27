@@ -112,6 +112,7 @@
         }).format(new Date(`${d.day}T12:00:00Z`)),
       }))
   );
+  const givenUp = $derived(status.mails.filter((m) => m.state === 'abandoned').length);
   const settling = $derived(status.mails.filter((m) => m.state === 'unknown').length);
   const waitingTotal = $derived(waiting.reduce((n, w) => n + w.count, 0) + settling);
   const checkedAt = $derived(when(status.verdict.checkedAt));
@@ -245,6 +246,20 @@
       count={waitingTotal ? count('admin.status.count', waitingTotal) : undefined}
       locale={data.locale}
     >
+      {#if status.mailRefused}
+        <Notice tone="warning" title={t('admin.status.mailRefused.title')} live={false}>
+          <p>
+            {fill(t('admin.status.mailRefused.body'), {
+              count: String(status.mailRefused.count),
+              time: when(status.mailRefused.since).full,
+            })}
+          </p>
+          <p>
+            {t('admin.status.job.lastError')}: {status.mailRefused.lastError ??
+              t('admin.status.job.noError')}
+          </p>
+        </Notice>
+      {/if}
       {#if waitingTotal === 0}
         <StatusLine tone="none" text={t('admin.status.waiting.none')} />
       {:else}
@@ -290,6 +305,12 @@
           checkedLabel={t('admin.status.checked')}
         />
       {:else}
+        {#if givenUp}
+          <form method="post" action="?/mail" class="status-mail">
+            <p>{t('admin.status.mail.retry.body')}</p>
+            <Button>{t('admin.status.mail.retry')}</Button>
+          </form>
+        {/if}
         <ul class="ui-rows">
           {#each status.mails as mail, i (i)}
             <li class="ui-row block">

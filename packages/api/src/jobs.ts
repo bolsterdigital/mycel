@@ -22,6 +22,7 @@ import {
   renderShareCard,
   renderShareCards,
   purgeMedia,
+  allowNewSignup,
   reconcileMail,
   deliverEdition,
   runScheduledEdition,
@@ -395,8 +396,8 @@ export function mailReconcileJob({
     if (!intentOf(key, subscriber, event.id))
       throw new Error(`mail.reconcile ${key}: key does not match subscriber and event`);
     const message = await source(event, key);
-    if (!message) return {};
-    return reconcileMail({ ...mail, uow }, event, subscriber, message, key);
+    const neverSent = (ctx: TransactionContext) => allowNewSignup(ctx, event);
+    return reconcileMail({ ...mail, uow, neverSent }, event, subscriber, message, key);
   };
 }
 

@@ -278,15 +278,22 @@ export const admin = {
   'admin.status.close.cancel': 'Keep it',
   'admin.status.done.retried': 'The task will run again as soon as a worker is free.',
   'admin.status.done.closed': 'The task is closed.',
+  'admin.status.done.mail': 'The mail that was given up is offered again.',
   'admin.status.error.notExhausted':
     'This task has attempts left or is running right now; only a task that failed every attempt can be retried or closed.',
   'admin.status.error.notFound':
     'That task no longer exists or was already handled. Reload the page.',
   'admin.status.mail.title': 'Mail with an uncertain outcome',
-  'admin.status.mail.intro': 'Mail of which we do not know whether it arrived.',
+  'admin.status.mail.intro': 'Mail we gave up, or of which we do not know whether it arrived.',
   'admin.status.mail.none': 'No mail with an uncertain outcome.',
   'admin.status.mail.unknown': 'Unknown',
   'admin.status.mail.abandoned': 'Given up',
+  'admin.status.mail.retry': 'Offer again',
+  'admin.status.mail.retry.body':
+    'This covers all mail that was given up. What certainly never left is sent after all; for the rest we ask the mail provider first.',
+  'admin.status.mailRefused.title': 'The mail provider takes no mail right now',
+  'admin.status.mailRefused.body':
+    'Mail waiting: {count}, since {time}. We keep offering it by itself for a week.',
   'admin.status.mail.subscriber': 'Sent by',
   'admin.status.mail.attempted': 'Attempted',
   'admin.status.mail.abandonedAt': 'Given up at',
@@ -462,6 +469,7 @@ export const admin = {
   'admin.audit.op.media.update': 'File details changed',
   'admin.audit.op.media.upload': 'File uploaded',
   'admin.audit.op.ops.job.close': 'Stuck task closed',
+  'admin.audit.op.ops.mail.retry': 'Mail that was given up offered again',
   'admin.audit.op.ops.job.retry': 'Stuck task tried again',
   'admin.audit.op.site.brand.delete': 'Logo or font removed',
   'admin.audit.op.site.brand.update': 'Logo or font changed',
@@ -534,7 +542,7 @@ export const admin = {
   'admin.status.count.one': '{n} task',
   'admin.status.count.other': '{n} tasks',
   'admin.status.mail.info':
-    'Unknown: we could not establish whether the mail arrived; the system keeps checking. Given up: after a day without certainty we stopped checking, so the mail is never sent twice. The recipient may or may not have it.',
+    'Unknown: we could not establish whether the mail arrived; the system keeps checking. Given up: we stopped after three failed attempts, after a day without certainty, or after a week of refusals by the mail provider. Without certainty we never send a mail twice.',
   'admin.status.mailDays.info':
     'Bounces and refusals are not shown yet: Mycel does not receive them from the mail provider.',
   'admin.status.diagnosis.info':

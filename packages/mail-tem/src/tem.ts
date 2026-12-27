@@ -11,6 +11,7 @@
 // which gave internal errors in the Dreamkit notifier.
 
 import {
+  MailRefusedError,
   SEND_TIMEOUT_MS,
   type MailFeedback,
   type MailMessage,
@@ -51,6 +52,29 @@ export interface TemEmail {
   updated_at?: string | null;
   created_at?: string | null;
   last_tries?: { code?: number; message?: string }[];
+}
+
+/**
+ * Whether TEM's answer says that the account may not send now, so that it took nothing. Scaleway
+ * documents no status for a full quota (looked for on 2026-12-27; its Go SDK reads the `type`, or
+ * the words for one older shape), so the body's type decides, and beside it the statuses that mean
+ * "not you" or "not now" whatever the body says. A 5xx never counts, nor does any other 4xx: that
+ * is about the message, and waiting does not mend it.
+ */
+export function refusesAccount(status: number, body: string): boolean {
+  if (status < 400 || status >= 500) return false;
+  if ([401, 402, 403, 429].includes(status)) return true;
+  try {
+    const { type, message } = JSON.parse(body) as { type?: unknown; message?: unknown };
+    return (
+      type === 'quotas_exceeded' ||
+      type === 'permissions_denied' ||
+      type === 'denied_authentication' ||
+      (type === 'invalid_request_error' && /quota exceeded/i.test(String(message)))
+    );
+  } catch {
+    return false;
+  }
 }
 
 /** RFC 3463 class 5, subject 7: refused for policy or security, so not for the address. */
@@ -116,7 +140,8 @@ export class TemMailer implements Mailer, MailFeedback {
     });
     if (!res.ok) {
       const detail = await res.text().catch(() => '');
-      throw new Error(`TEM API ${res.status}: ${detail.slice(0, 300)}`);
+      const said = `TEM API ${res.status}: ${detail.slice(0, 300)}`;
+      throw refusesAccount(res.status, detail) ? new MailRefusedError(said) : new Error(said);
     }
     const json = (await res.json().catch(() => ({}))) as { emails?: { id?: string }[] };
     return { providerId: json.emails?.[0]?.id ?? '' };

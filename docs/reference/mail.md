@@ -15,21 +15,23 @@ Verified on 2026-10-22 against the OpenAPI schema (`https://www.scaleway.com/en/
 `TemMailer.lookup` therefore asks for `project_id`, `mail_rcpt`, `subject`, `since`, `until` and `page_size=100`, never `statuses` (the Dreamkit notifier saw internal errors on `statuses=new`), and returns every listed id whatever its status: `failed` or `canceled` still means TEM accepted the message, so the attempt ran. It returns `null` when it cannot answer completely: an HTTP error, no answer, a missing `total_count`, or more matches than one page holds. The adapter lists; the core judges.
 
 4. **Outcomes.** Read on 2026-12-26 in the schema and Scaleway's documentation. `flags[]` holds what happened to a message: `soft_bounce`, `hard_bounce`, `spam`, `mailbox_full`, `mailbox_not_found`, `greylisted`, `blocklisted` and others. `spam` means "identified as spam by Scaleway or by the recipient server": TEM has no separate signal for a reader's own report. Webhooks exist, through Scaleway Topics and Events (signed as SNS), one per domain on the Essential plan; Mycel reads the listing instead ([below](#bounces-and-complaints)).
-5. **Terms.** Scaleway's anti-spam policy for TEM (read on 2026-12-26) excludes "marketing emails such as a newsletter, or mass mailings" and lets Scaleway suspend an account with a high bounce rate. The adapter is therefore for transactional mail and for trials; which provider carries bulk mail is an open decision.
+5. **Refusals.** An error answer is JSON with a `type`; Scaleway's Go SDK names `quotas_exceeded`, `permissions_denied` and `denied_authentication` among them. Which HTTP status a full quota has is documented nowhere (looked for on 2026-12-27), so the adapter reads the type first (`refusesAccount`): one of those three, or a 401, 402, 403 or 429 whatever the body says, means that TEM took nothing for a reason of the account ([below](#refused-mail-that-waits)). Any other 4xx and every 5xx stays an unknown outcome.
+6. **Terms.** Scaleway's anti-spam policy for TEM (read on 2026-12-26) excludes "marketing emails such as a newsletter, or mass mailings" and lets Scaleway suspend an account with a high bounce rate. The adapter is therefore for transactional mail and for trials; which provider carries bulk mail is an open decision.
 
 ## The intent row and its states
 
-Every message has a row in `mail_sends` (migrations 0006, 0013) keyed by `<subscriber>:<event id>` (a newsletter: `mailing.edition:<supporter id>:<edition id>`, [below](#newsletter-editions)), holding timestamps, the provider id and a `correlation`, never an address. A row goes with its outbox event, 30 days after the event was processed and never while its `mail.reconcile` job is open ([jobs.md](jobs.md) § Retention); a form mail whose row and event are both gone reads as `expired` in `form.delivery.get`, not as pending. `outcome` and `outcome_at` hold what the provider reported later about a sent message ([below](#bounces-and-complaints)); they change none of the states here. The state is derived; there is no status column:
+Every message has a row in `mail_sends` (migrations 0006, 0013, 0112) keyed by `<subscriber>:<event id>` (a newsletter: `mailing.edition:<supporter id>:<edition id>`, [below](#newsletter-editions)), holding timestamps, the provider id and a `correlation`, never an address. A row goes with its outbox event, 30 days after the event was processed and never while its `mail.reconcile` job is open ([jobs.md](jobs.md) § Retention); a form mail whose row and event are both gone reads as `expired` in `form.delivery.get`, not as pending. `outcome` and `outcome_at` hold what the provider reported later about a sent message ([below](#bounces-and-complaints)); they change none of the states here. The state is derived; there is no status column:
 
 | State     | Condition                                                                                                                     |
 | --------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | new       | `attempted_at is null` (or no row)                                                                                            |
 | in flight | `sent_at is null and abandoned_at is null and claimed_until > now()`                                                          |
 | unknown   | `attempted_at is not null and sent_at is null and abandoned_at is null and (claimed_until is null or claimed_until <= now())` |
+| refused   | as unknown, and `refused_at is not null`                                                                                      |
 | sent      | `sent_at is not null`                                                                                                         |
 | abandoned | `sent_at is null and abandoned_at is not null`                                                                                |
 
-`correlation` is `sha256(tenant_id || '\n' || lower(recipient) || '\n' || subject)` in hex (a check constraint allows nothing else). Intents that a provider listing cannot tell apart share it; reconciliation counts them. `MailSendsRepository.unresolved(now)` returns the unknown and abandoned rows of a tenant, which is what the site status page shows (`ops.status.get`). The platform-wide view runs as its own role, `mycel_ops`, under ADR 011 rule 2 ([platform-api.md](platform-api.md)).
+`correlation` is `sha256(tenant_id || '\n' || lower(recipient) || '\n' || subject)` in hex (a check constraint allows nothing else). Intents that a provider listing cannot tell apart share it; reconciliation counts them. `MailSendsRepository.unresolved(now)` returns the unknown and abandoned rows of a tenant and `waiting()` counts the refused ones; the site status page shows both (`ops.status.get`). The platform-wide view runs as its own role, `mycel_ops`, under ADR 011 rule 2 ([platform-api.md](platform-api.md)).
 
 ## Sending: one claim, three transactions
 
@@ -37,45 +39,65 @@ Every message has a row in `mail_sends` (migrations 0006, 0013) keyed by `<subsc
 
 1. **Claim** in one statement (`claim`): an upsert that inserts the intent, or takes it over only when it is not sent, not abandoned, its lease has expired and `attempted_at` is still what the caller read. Postgres serialises the conflict update on the primary key, so of two simultaneous callers exactly one gets a row; the other returns `deferred`. The same transaction plans the job `mail.reconcile:<intent key>` at `attempted_at + RECONCILE_LAG_MS`, so the job exists if and only if the claim committed.
 2. **Call** the provider outside any transaction, aborted after `SEND_TIMEOUT_MS`.
-3. **Record** `sent_at` and the provider id, or `failed` (`last_error`, and the lease ends now: any failure, a 4xx included, is an unknown outcome, because a 5xx or a dropped connection can come after acceptance and an adapter cannot tell).
+3. **Record** `sent_at` and the provider id, or `failed` (`last_error`, and the lease ends now: a failure is an unknown outcome, because a 5xx or a dropped connection can come after acceptance and an adapter cannot tell), or `refused` when the adapter threw `MailRefusedError` ([below](#refused-mail-that-waits)).
 
-The result is `sent | reconciled | skipped | deferred | unknown | abandoned`. `sendOnce` does not throw for the provider: the outbox marks the subscriber delivered once the claim stands, and recovery is the job's.
+The result is `sent | reconciled | skipped | deferred | refused | unknown | abandoned`. `sendOnce` does not throw for the provider: the outbox marks the subscriber delivered once the claim stands, and recovery is the job's.
 
 ## Reconciliation: a count, and unknown when in doubt
 
 `settleIntent` decides what an attempt without an outcome became, in this order:
 
-1. `sent_at` set: sent. `abandoned_at` set: abandoned. Lease running: in flight (never reconcile while someone talks to the provider).
+1. `sent_at` set: sent. `abandoned_at` set: abandoned. Lease running: in flight (never reconcile while someone talks to the provider). `refused_at` set: **not sent**, without a look or a lag.
 2. Less than `RECONCILE_LAG_MS` since the attempt: unknown (the listing gets its budget).
 3. `lookup` over the attempt's window `[attempted_at - CLOCK_SKEW_MS, attempted_at + SEND_TIMEOUT_MS + CLOCK_SKEW_MS]` returns null: unknown.
-4. Siblings: this tenant's intents with the same `correlation` whose window overlaps this one, this intent included. _Known_ ids are the provider ids of siblings that are sent; _unaccounted_ ids are the listed ids minus the known ones; _unresolved_ siblings are not sent. An abandoned sibling stays unresolved: it was given up because nobody could place its message, and that message may be the unaccounted one.
-5. No unaccounted id: **not sent**. The provider holds nothing in the window that is not someone else's, and the window is closed. The intent is claimed again (with the `attempted_at` it read as expectation) and sent; after `MAX_SEND_ATTEMPTS` it is abandoned instead.
+4. Siblings: this tenant's intents with the same `correlation` whose window overlaps this one, this intent included. _Known_ ids are the provider ids of siblings that are sent; _unaccounted_ ids are the listed ids minus the known ones; _unresolved_ siblings are not sent. An abandoned sibling stays unresolved: it was given up because nobody could place its message, and that message may be the unaccounted one. A sibling that waits after a refusal is not unresolved.
+5. No unaccounted id: **not sent**. The provider holds nothing in the window that is not someone else's, and the window is closed. The intent is claimed again (with the `attempted_at` it read as expectation) and sent; after `MAX_SEND_ATTEMPTS` it is abandoned instead. An attempt older than `LISTING_PROOF_MS` stays unknown: nobody documents how long TEM lists a message, so an empty listing proves nothing any more.
 6. Exactly one unaccounted id and exactly one unresolved sibling (this one): that message is ours, recorded as **reconciled** with its id. No resend.
 7. Anything else (two unaccounted ids, two unresolved intents for one message, a message from outside `mail_sends` with the same address and subject): **unknown**.
 
 So intent B never closes on message A: A's id is known once A is sent, and while A is unresolved itself the count is ambiguous and B stays unknown.
 
+## Refused mail that waits
+
+`MailRefusedError` (`packages/core/src/mailing/ports.ts`) says that the provider answered and took nothing, for a reason that concerns the account and not this message: a full quota, too many requests, a key it refuses. That is the one failure with a known outcome, so it has a route of its own:
+
+1. `refused` records the moment (`refused_at`, and `refused_since` for the first one), ends the lease and gives the attempt back: a refusal never counts towards `MAX_SEND_ATTEMPTS`. The next claim clears `refused_at`, so an attempt after it whose answer is lost is unknown again and takes the careful route.
+2. The mail's own `mail.reconcile` job offers it again after as long as it has waited already, at least `RECONCILE_INTERVAL_MS` and at most `REFUSED_MAX_WAIT_MS`, and gives it up after `REFUSED_GIVE_UP_MS`. A mail whose message has lost its purpose (its `MailSource` returns null, as for an expired sign-in link) is given up at the next look.
+3. `PausingMailer`, around the adapter in `compose.ts`, stops asking after `REFUSALS_BEFORE_PAUSE` refusals in a row and answers with the last one, first for `FIRST_PAUSE_MS`, doubling to `LONGEST_PAUSE_MS`; then one call tries again, and a success ends it. In memory, per process.
+4. A newsletter edition stops at the first refusal and goes on from that member after `LONGEST_PAUSE_MS`, so a long list leaves one waiting mail.
+
+**Offering given-up mail again.** `ops.mail.retry` (`tenant:admin`, a button on the status page) opens up to `RETRY_MAILS` abandoned intents, the longest given up first, with their attempts and their wait at zero, and plans their jobs now. The protocol above decides the rest. Mail given up because it provably never left also has `refused_at`, so it is sent; any other is looked up first, and given up again when that settles nothing.
+
+**Signing up again.** The recipient cooldown of `form.submit` answers a second signup within a day with the same thank-you and no mail. When a confirmation is given up that provably never left, `allowNewSignup` lifts that cooldown in the same transaction, so signing up again works. An uncertain one keeps it: the mail may be in the inbox.
+
 ## The `mail.reconcile` job
 
-A tenant job on the jobs table (ADR 011 consequences), payload `{ key, subscriber, eventId }`: ids only. The handler (`packages/api/src/jobs.ts`) reads the event from the outbox as `mycel_worker` (`readOutboxEvent`, the outbox's second reader under ADR 011 rule 1), refuses an event whose tenant is not the job's, plans itself a day later for a suspended tenant (ADR 015 rule 7), rebuilds the message through the subscriber's `MailSource` and runs `reconcileMail`. A terminal outcome finishes the job; `unknown`, `in flight` and `deferred` plan the next look at `RECONCILE_INTERVAL_MS`, until `RECONCILE_GIVE_UP_MS` after the attempt, when the intent is abandoned and stays visible. A missing event or an unknown subscriber is a programming error: the job fails, retries, and once exhausted is findable with its error (`done_at is null and attempts >= max_attempts`). One uncertain message holds up neither the outbox nor any other job: it has its own row and its own `next`.
+A tenant job on the jobs table (ADR 011 consequences), payload `{ key, subscriber, eventId }`: ids only. The handler (`packages/api/src/jobs.ts`) reads the event from the outbox as `mycel_worker` (`readOutboxEvent`, the outbox's second reader under ADR 011 rule 1), refuses an event whose tenant is not the job's, plans itself a day later for a suspended tenant (ADR 015 rule 7), rebuilds the message through the subscriber's `MailSource` and runs `reconcileMail`. A terminal outcome finishes the job; `refused` plans the next offer ([above](#refused-mail-that-waits)); `unknown`, `in flight` and `deferred` plan the next look at `RECONCILE_INTERVAL_MS`, until `RECONCILE_GIVE_UP_MS` after the attempt, when the intent is abandoned and stays visible. A missing event or an unknown subscriber is a programming error: the job fails, retries, and once exhausted is findable with its error (`done_at is null and attempts >= max_attempts`). One uncertain message holds up neither the outbox nor any other job: it has its own row and its own `next`.
 
-Archiving processed outbox rows (ADR 011 rule 5) must keep events younger than `RECONCILE_GIVE_UP_MS` plus the job's retries, or their open reconcile jobs fail.
+Archiving processed outbox rows (ADR 011 rule 5) must keep events younger than `REFUSED_GIVE_UP_MS` plus the job's retries, or their open reconcile jobs fail.
 
 ## Constants
 
-| Constant                  | Value   | Where                                           | Why                                                                                     |
-| ------------------------- | ------- | ----------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `SEND_TIMEOUT_MS`         | 30 s    | `packages/core/src/mailing/send-attempts.ts`    | the provider call is aborted after this                                                 |
-| `CLAIM_SLACK_MS`          | 30 s    | `packages/core/src/mailing/send-attempts.ts`    | time past the call's timeout to commit the outcome                                      |
-| `CLAIM_LEASE_MS`          | 60 s    | `packages/core/src/mailing/send-attempts.ts`    | timeout plus slack; a lease that expires without `sent_at` means the outcome is unknown |
-| `CLOCK_SKEW_MS`           | 60 s    | `packages/core/src/mailing/send-attempts.ts`    | tolerance between our clock and the provider's `created_at`                             |
-| `RECONCILE_LAG_MS`        | 15 min  | `packages/core/src/mailing/send-attempts.ts`    | how long the listing gets to show an attempt; env `MAIL_RECONCILE_LAG_MINUTES`          |
-| `RECONCILE_INTERVAL_MS`   | 10 min  | `packages/core/src/mailing/send-attempts.ts`    | the job's next look while the outcome is unknown                                        |
-| `RECONCILE_GIVE_UP_MS`    | 24 h    | `packages/core/src/mailing/send-attempts.ts`    | after this, an unknown attempt is abandoned and stays visible                           |
-| `MAX_SEND_ATTEMPTS`       | 3       | `packages/core/src/mailing/send-attempts.ts`    | attempts proven not to have arrived before the intent is abandoned                      |
-| `LOOKUP_PAGE_SIZE`        | 100     | `packages/mail-tem/src/tem.ts`                  | one page of the listing; more matches than this is an answer the core cannot count      |
-| `MAIL_OUTCOMES_WINDOW_MS` | 7 days  | `packages/core/src/mailing/outcomes/service.ts` | how far back each hourly reading of bounces and complaints looks                        |
-| `CONFIRM_TTL_MS`          | 14 days | `packages/core/src/mailing/confirmation.ts`     | how long a confirmation link stays valid                                                |
+| Constant                  | Value   | Where                                                 | Why                                                                                     |
+| ------------------------- | ------- | ----------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `SEND_TIMEOUT_MS`         | 30 s    | `packages/core/src/mailing/send-attempts.ts`          | the provider call is aborted after this                                                 |
+| `CLAIM_SLACK_MS`          | 30 s    | `packages/core/src/mailing/send-attempts.ts`          | time past the call's timeout to commit the outcome                                      |
+| `CLAIM_LEASE_MS`          | 60 s    | `packages/core/src/mailing/send-attempts.ts`          | timeout plus slack; a lease that expires without `sent_at` means the outcome is unknown |
+| `CLOCK_SKEW_MS`           | 60 s    | `packages/core/src/mailing/send-attempts.ts`          | tolerance between our clock and the provider's `created_at`                             |
+| `RECONCILE_LAG_MS`        | 15 min  | `packages/core/src/mailing/send-attempts.ts`          | how long the listing gets to show an attempt; env `MAIL_RECONCILE_LAG_MINUTES`          |
+| `RECONCILE_INTERVAL_MS`   | 10 min  | `packages/core/src/mailing/send-attempts.ts`          | the job's next look while the outcome is unknown                                        |
+| `RECONCILE_GIVE_UP_MS`    | 24 h    | `packages/core/src/mailing/send-attempts.ts`          | after this, an unknown attempt is abandoned and stays visible                           |
+| `MAX_SEND_ATTEMPTS`       | 3       | `packages/core/src/mailing/send-attempts.ts`          | attempts proven not to have arrived before the intent is abandoned                      |
+| `REFUSED_GIVE_UP_MS`      | 7 days  | `packages/core/src/mailing/send-attempts.ts`          | how long a refused mail keeps being offered                                             |
+| `REFUSED_MAX_WAIT_MS`     | 2 h     | `packages/core/src/mailing/send-attempts.ts`          | the longest wait between two offers                                                     |
+| `LISTING_PROOF_MS`        | 7 days  | `packages/core/src/mailing/send-attempts.ts`          | how long after an attempt an empty listing still proves that nothing was sent           |
+| `REFUSALS_BEFORE_PAUSE`   | 3       | `packages/core/src/mailing/refused/pausing-mailer.ts` | refusals in a row before calls stop for a while                                         |
+| `FIRST_PAUSE_MS`          | 1 min   | `packages/core/src/mailing/refused/pausing-mailer.ts` | the first pause; each refusal after it doubles the next                                 |
+| `LONGEST_PAUSE_MS`        | 15 min  | `packages/core/src/mailing/refused/pausing-mailer.ts` | the longest pause, and when an edition looks again                                      |
+| `RETRY_MAILS`             | 1000    | `packages/core/src/ops/service.ts`                    | given-up mails per call of `ops.mail.retry`                                             |
+| `LOOKUP_PAGE_SIZE`        | 100     | `packages/mail-tem/src/tem.ts`                        | one page of the listing; more matches than this is an answer the core cannot count      |
+| `MAIL_OUTCOMES_WINDOW_MS` | 7 days  | `packages/core/src/mailing/outcomes/service.ts`       | how far back each hourly reading of bounces and complaints looks                        |
+| `CONFIRM_TTL_MS`          | 14 days | `packages/core/src/mailing/confirmation.ts`           | how long a confirmation link stays valid                                                |
 
 ## Residual risk
 

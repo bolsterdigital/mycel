@@ -5,7 +5,6 @@ import { z } from 'zod';
 import { notFound } from '../errors.js';
 import { requireEntitled, withinLimit } from '../entitlements/guards.js';
 import { defineUseCase } from '../registry.js';
-import { emailKey } from '../supporters/email-key.js';
 import {
   PARTICIPATION_REQUESTED,
   type NewsletterSubscribedProps,
@@ -32,6 +31,7 @@ import { t } from '../i18n/index.js';
 import { ProofChallenge, checkProof, issueProofChallenge } from './proof.js';
 import {
   CONFIRMATION_COOLDOWN_SECONDS,
+  confirmationCooldownKey,
   RATE_LIMITS,
   checkStartedToken,
   issueStartedToken,
@@ -368,13 +368,12 @@ export const submitForm = defineUseCase({
     // Every signup causes a confirmation mail, so every signup passes the recipient cooldown. A
     // gift without consent mails nothing here, and someone may give twice in a day.
     // After the tenant lock, which already serialises submissions; the adapter's own lock makes
-    // the primitive safe without it. Hashed so the table holds no address (the submission row is
-    // the only copy). A refusal writes nothing: no submission, no event, no seat.
-    const recipientKey = await emailKey(principal.tenantId, email, 'rate-limit');
+    // the primitive safe without it. A refusal writes nothing: no submission, no event, no seat.
+    // A confirmation that provably never left lifts it (`allowNewSignup`, mailing/confirmation.ts).
     if (
       (!gift || joins) &&
       !(await ctx.rateLimits.cooldown(
-        `forms.confirm:${form.id}:${recipientKey}`,
+        await confirmationCooldownKey(principal.tenantId, form.id, email),
         CONFIRMATION_COOLDOWN_SECONDS
       ))
     )

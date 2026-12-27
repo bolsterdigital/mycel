@@ -190,7 +190,8 @@ export interface OpsMail {
   key: string;
   subscriber: string;
   eventId: string;
-  state: 'unknown' | 'abandoned';
+  /** `refused`: the provider took nothing; it is offered again by itself. */
+  state: 'unknown' | 'refused' | 'abandoned';
   attempts: number;
   attemptedAt: Date;
   abandonedAt: Date | null;
@@ -206,6 +207,7 @@ export interface OpsTenantSummary {
   exhaustedJobs: number;
   deadEvents: number;
   unknownMail: number;
+  refusedMail: number;
   abandonedMail: number;
 }
 
@@ -269,7 +271,7 @@ export function opsDeadEvents(db: Kysely<Database>, page: OpsPage = {}): Promise
   });
 }
 
-/** Unknown and abandoned mail intents (docs/reference/mail.md), by key. */
+/** Unknown, refused and abandoned mail intents (docs/reference/mail.md), by key. */
 export function opsUnresolvedMail(
   db: Kysely<Database>,
   page: OpsPage = {}
@@ -286,6 +288,7 @@ export function opsUnresolvedMail(
         'attempts',
         'attempted_at',
         'abandoned_at',
+        'refused_at',
         'last_error',
       ])
       .where('attempted_at', 'is not', null)
@@ -309,7 +312,11 @@ export function opsUnresolvedMail(
         key: r.key,
         subscriber: r.subscriber,
         eventId: r.event_id,
-        state: r.abandoned_at ? ('abandoned' as const) : ('unknown' as const),
+        state: r.abandoned_at
+          ? ('abandoned' as const)
+          : r.refused_at
+            ? ('refused' as const)
+            : ('unknown' as const),
         attempts: r.attempts,
         attemptedAt: new Date(r.attempted_at!),
         abandonedAt: r.abandoned_at ? new Date(r.abandoned_at) : null,
@@ -335,6 +342,7 @@ export function opsSummary(db: Kysely<Database>): Promise<OpsTenantSummary[]> {
       exhausted_jobs: string;
       dead_events: string;
       unknown_mail: string;
+      refused_mail: string;
       abandoned_mail: string;
     }>`
       with stuck as (
@@ -344,7 +352,8 @@ export function opsSummary(db: Kysely<Database>): Promise<OpsTenantSummary[]> {
         select tenant_id, 'event' from outbox
         where processed_at is null and attempts >= ${MAX_ATTEMPTS}
         union all
-        select tenant_id, case when abandoned_at is null then 'unknown' else 'abandoned' end
+        select tenant_id, case when abandoned_at is not null then 'abandoned'
+                               when refused_at is not null then 'refused' else 'unknown' end
         from mail_sends
         where attempted_at is not null and sent_at is null
           and (abandoned_at is not null or claimed_until is null or claimed_until <= now()))
@@ -352,6 +361,7 @@ export function opsSummary(db: Kysely<Database>): Promise<OpsTenantSummary[]> {
              count(*) filter (where kind = 'job') as exhausted_jobs,
              count(*) filter (where kind = 'event') as dead_events,
              count(*) filter (where kind = 'unknown') as unknown_mail,
+             count(*) filter (where kind = 'refused') as refused_mail,
              count(*) filter (where kind = 'abandoned') as abandoned_mail
       from stuck s left join tenants t on t.id = s.tenant_id
       group by s.tenant_id, t.slug, t.name, t.status
@@ -364,6 +374,7 @@ export function opsSummary(db: Kysely<Database>): Promise<OpsTenantSummary[]> {
       exhaustedJobs: Number(r.exhausted_jobs),
       deadEvents: Number(r.dead_events),
       unknownMail: Number(r.unknown_mail),
+      refusedMail: Number(r.refused_mail),
       abandonedMail: Number(r.abandoned_mail),
     }));
   });

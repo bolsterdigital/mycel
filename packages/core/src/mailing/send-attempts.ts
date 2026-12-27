@@ -24,7 +24,13 @@ import { systemPrincipal } from '../principal.js';
 import { emailKey } from '../supporters/email-key.js';
 import { errorMessage } from '../util/log.js';
 import { scrubText } from '../util/scrub.js';
-import type { MailMessage, MailSend, MailWindow, Mailer } from './ports.js';
+import {
+  MailRefusedError,
+  type MailMessage,
+  type MailSend,
+  type MailWindow,
+  type Mailer,
+} from './ports.js';
 
 const MINUTE = 60 * 1000;
 
@@ -47,6 +53,18 @@ export const RECONCILE_INTERVAL_MS = 10 * MINUTE;
 export const RECONCILE_GIVE_UP_MS = 24 * 60 * MINUTE;
 /** Attempts proven not to have arrived before the intent is given up. */
 export const MAX_SEND_ATTEMPTS = 3;
+/**
+ * How long after an attempt an empty listing still proves that nothing was sent. Nobody documents
+ * how long TEM lists a message; `mail.outcomes` reads as far back (`MAIL_OUTCOMES_WINDOW_MS`).
+ */
+export const LISTING_PROOF_MS = 7 * 24 * 60 * MINUTE;
+/**
+ * How long a mail the provider refuses keeps being offered. Longer than a quota or a blocked
+ * account takes to mend, shorter than the fourteen days its confirmation link would live.
+ */
+export const REFUSED_GIVE_UP_MS = 7 * 24 * 60 * MINUTE;
+/** The longest wait between two offers of a refused mail. */
+export const REFUSED_MAX_WAIT_MS = 2 * 60 * MINUTE;
 
 export interface DeliveryDeps {
   mailer: Mailer;
@@ -55,6 +73,8 @@ export interface DeliveryDeps {
   uow: UnitOfWork;
   /** `RECONCILE_LAG_MS` unless the configuration says otherwise. */
   reconcileLagMs?: number | undefined;
+  /** Runs with giving up a mail that provably never left; undoes what its sending had blocked. */
+  neverSent?: ((ctx: TransactionContext) => Promise<void>) | undefined;
 }
 
 /**
@@ -67,7 +87,8 @@ export type MailSource = (event: DomainEvent, key?: string) => Promise<MailMessa
 /** Keyed by subscriber name; what `mail.reconcile` looks up. */
 export type MailSources = Readonly<Record<string, MailSource>>;
 
-export type SendOutcome = 'sent' | 'reconciled' | 'skipped' | 'deferred' | 'unknown' | 'abandoned';
+export type SendOutcome =
+  'sent' | 'reconciled' | 'skipped' | 'deferred' | 'refused' | 'unknown' | 'abandoned';
 export type Settlement = 'sent' | 'abandoned' | 'in_flight' | 'unknown' | 'reconciled' | 'not_sent';
 
 /** Where the provider can have recorded an attempt that started at `at`. */
@@ -147,6 +168,8 @@ export async function settleIntent(
   if (!intent.attemptedAt) return 'not_sent';
   // Someone is talking to the provider: an empty listing now would look like "not sent".
   if (intent.claimedUntil && intent.claimedUntil > now) return 'in_flight';
+  // The provider said it took nothing: there is nothing to look for, and no listing to wait for.
+  if (intent.refusedAt) return 'not_sent';
   const attempted = intent.attemptedAt.getTime();
   if (now.getTime() < attempted + (deps.reconcileLagMs ?? RECONCILE_LAG_MS)) return 'unknown';
 
@@ -170,9 +193,12 @@ export async function settleIntent(
   // An abandoned sibling stays unresolved: it was given up because nobody could place its
   // message, and that message may be the one unaccounted id. Adopting it would close this intent
   // on someone else's message; this intent stays unknown and is given up in turn.
-  const unresolved = siblings.filter((s) => !s.sentAt);
+  // One that waits after a refusal has no message at the provider that could be that id.
+  const unresolved = siblings.filter((s) => !s.sentAt && (!s.refusedAt || s.abandonedAt));
 
-  if (unaccounted.length === 0) return 'not_sent';
+  // Only an administrator who offers old mail again gets here this late (`ops.mail.retry`).
+  if (unaccounted.length === 0)
+    return now.getTime() < attempted + LISTING_PROOF_MS ? 'not_sent' : 'unknown';
   if (unaccounted.length === 1 && unresolved.length === 1) {
     await run((ctx) => ctx.mailSends.sent(intent.key, now, unaccounted[0]!));
     return 'reconciled';
@@ -185,7 +211,7 @@ export async function settleIntent(
  * (with its reconcile job) commits before the provider is called, (2) the call runs outside any
  * transaction, (3) the outcome is recorded. Never throws for the provider: a failure is recorded
  * and the job already planned in (1) reconciles it. An existing intent is settled first, and
- * sent again only when the count proves its last attempt never arrived.
+ * sent again only when the provider refused its last attempt or the count proves it never arrived.
  */
 export async function sendOnce(
   deps: DeliveryDeps,
@@ -213,7 +239,7 @@ export async function sendOnce(
     if (settled === 'in_flight') return 'deferred';
     if (settled !== 'not_sent') return settled;
     if (existing.attempts >= MAX_SEND_ATTEMPTS) {
-      await run((ctx) => ctx.mailSends.abandon(key, deps.clock.now()));
+      await giveUp(deps, run, key);
       return 'abandoned';
     }
     expected = existing.attemptedAt;
@@ -237,6 +263,10 @@ export async function sendOnce(
   } catch (e) {
     // Scrubbed: the provider's message may quote the recipient, and #17c shows this column.
     const error = scrubText(errorMessage(e));
+    if (e instanceof MailRefusedError) {
+      await run((ctx) => ctx.mailSends.refused(key, error, deps.clock.now()));
+      return 'refused';
+    }
     await run((ctx) => ctx.mailSends.failed(key, error, deps.clock.now()));
     return 'unknown';
   }
@@ -245,26 +275,66 @@ export async function sendOnce(
   return 'sent';
 }
 
+/** Give up an intent whose mail provably never left. */
+const giveUp = (
+  deps: Pick<DeliveryDeps, 'clock' | 'neverSent'>,
+  run: <T>(fn: (ctx: TransactionContext) => Promise<T>) => Promise<T>,
+  key: string
+): Promise<void> =>
+  run(async (ctx) => {
+    await ctx.mailSends.abandon(key, deps.clock.now(), true);
+    await deps.neverSent?.(ctx);
+  });
+
+/**
+ * When to offer a refused mail again: as long as it has waited already, between
+ * `RECONCILE_INTERVAL_MS` and `REFUSED_MAX_WAIT_MS`, so a short refusal costs minutes and a day of
+ * them costs a dozen calls.
+ */
+export const refusedRetryAt = (since: Date, now: Date): Date =>
+  new Date(
+    now.getTime() +
+      Math.min(
+        REFUSED_MAX_WAIT_MS,
+        Math.max(RECONCILE_INTERVAL_MS, now.getTime() - since.getTime())
+      )
+  );
+
 const TERMINAL: ReadonlySet<SendOutcome> = new Set(['sent', 'reconciled', 'skipped', 'abandoned']);
 
 /**
  * The `mail.reconcile` job for one intent: settle or send, then either finish or look again in
  * `RECONCILE_INTERVAL_MS`, until `RECONCILE_GIVE_UP_MS` after the attempt, when the intent is
- * abandoned. Its own row and its own `next`: one uncertain message holds up no other job and
- * not the outbox.
+ * abandoned. A refused mail is offered again at `refusedRetryAt`, until `REFUSED_GIVE_UP_MS`.
+ * Its own row and its own `next`: one uncertain message holds up no other job and not the outbox.
+ *
+ * `message` is null when its source has nothing to send any more (a sign-in link that expired).
+ * A mail that was waiting is given up then, or it would wait for ever; one with an uncertain
+ * outcome is left as it is, because its reader may well have used it.
  */
 export async function reconcileMail(
   deps: DeliveryDeps,
   event: Pick<DomainEvent, 'id' | 'tenantId'> & Partial<Pick<DomainEvent, 'props'>>,
   subscriber: string,
-  message: MailMessage,
+  message: MailMessage | null,
   key = intentKey(subscriber, event.id)
 ): Promise<JobOutcome> {
+  const run = runAs(deps, event.tenantId, subscriber);
+  if (!message) {
+    const waiting = await run((ctx) => ctx.mailSends.get(key));
+    if (waiting?.refusedAt) await giveUp(deps, run, key);
+    return {};
+  }
   const outcome = await sendOnce(deps, event, subscriber, message, key);
   if (TERMINAL.has(outcome)) return {};
   const now = deps.clock.now();
-  const run = runAs(deps, event.tenantId, subscriber);
   const intent = await run((ctx) => ctx.mailSends.get(key));
+  if (outcome === 'refused' && intent?.refusedSince) {
+    if (now.getTime() < intent.refusedSince.getTime() + REFUSED_GIVE_UP_MS)
+      return { next: refusedRetryAt(intent.refusedSince, now) };
+    await giveUp(deps, run, key);
+    return {};
+  }
   if (intent?.attemptedAt && now.getTime() >= intent.attemptedAt.getTime() + RECONCILE_GIVE_UP_MS) {
     await run((ctx) => ctx.mailSends.abandon(key, now));
     return {};

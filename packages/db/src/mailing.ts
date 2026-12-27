@@ -157,6 +157,8 @@ export function mailSendsRepository(trx: Trx, tenantId: string): MailSendsReposi
     attempts: row.attempts,
     sentAt: row.sent_at ? new Date(row.sent_at) : null,
     abandonedAt: row.abandoned_at ? new Date(row.abandoned_at) : null,
+    refusedAt: row.refused_at ? new Date(row.refused_at) : null,
+    refusedSince: row.refused_since ? new Date(row.refused_since) : null,
     providerId: row.provider_id,
     lastError: row.last_error,
     correlation: row.correlation,
@@ -185,6 +187,7 @@ export function mailSendsRepository(trx: Trx, tenantId: string): MailSendsReposi
           attempted_at = excluded.attempted_at,
           claimed_until = excluded.claimed_until,
           attempts = mail_sends.attempts + 1,
+          refused_at = null,
           correlation = excluded.correlation
         where mail_sends.sent_at is null
           and mail_sends.abandoned_at is null
@@ -207,10 +210,61 @@ export function mailSendsRepository(trx: Trx, tenantId: string): MailSendsReposi
         .where('key', '=', key)
         .execute();
     },
-    async abandon(key, at) {
+    async refused(key, error, at) {
       await trx
         .updateTable('mail_sends')
-        .set({ abandoned_at: at })
+        .set({
+          last_error: error.slice(0, 1000),
+          claimed_until: at,
+          refused_at: at,
+          refused_since: sql`coalesce(refused_since, ${at}::timestamptz)`,
+          attempts: sql`greatest(attempts - 1, 0)`,
+        })
+        .where('key', '=', key)
+        .execute();
+    },
+    // Rows another call is opening are its own: skipped, not waited for. Materialized, because a
+    // subquery in the join may run once per row, and each run would lock `limit` rows more.
+    async reopen(limit, at) {
+      const { rows } = await sql<Selectable<Database['mail_sends']>>`
+        with given_up as materialized (
+          select key from mail_sends
+          where tenant_id = ${tenantId} and abandoned_at is not null and sent_at is null
+          order by abandoned_at limit ${limit} for update skip locked
+        )
+        update mail_sends m set
+          abandoned_at = null,
+          attempts = 0,
+          refused_since = case when m.refused_at is null then null else ${at}::timestamptz end
+        from given_up
+        where m.tenant_id = ${tenantId} and m.key = given_up.key
+        returning m.*`.execute(trx);
+      return rows.map(toMailSend);
+    },
+    async waiting() {
+      const { rows } = await sql<{ n: string; since: Date | null; last_error: string | null }>`
+        select count(*) as n, min(refused_since) as since,
+          (array_agg(last_error order by refused_at desc))[1] as last_error
+        from mail_sends
+        where tenant_id = ${tenantId}
+          and refused_at is not null and sent_at is null and abandoned_at is null`.execute(trx);
+      const row = rows[0]!;
+      return {
+        count: Number(row.n),
+        since: row.since && new Date(row.since),
+        lastError: row.last_error,
+      };
+    },
+    async abandon(key, at, unsent = false) {
+      await trx
+        .updateTable('mail_sends')
+        .set({
+          abandoned_at: at,
+          ...(unsent && {
+            refused_at: sql`coalesce(refused_at, ${at}::timestamptz)`,
+            refused_since: sql`coalesce(refused_since, ${at}::timestamptz)`,
+          }),
+        })
         .where('key', '=', key)
         .where('sent_at', 'is', null)
         .where('abandoned_at', 'is', null)
@@ -235,6 +289,7 @@ export function mailSendsRepository(trx: Trx, tenantId: string): MailSendsReposi
         .where('attempted_at', 'is not', null)
         .where('sent_at', 'is', null)
         .where((eb) => eb.or([eb('claimed_until', 'is', null), eb('claimed_until', '<=', now)]))
+        .where((eb) => eb.or([eb('refused_at', 'is', null), eb('abandoned_at', 'is not', null)]))
         .orderBy('attempted_at')
         .execute();
       return rows.map(toMailSend);
@@ -254,7 +309,7 @@ export function mailSendsRepository(trx: Trx, tenantId: string): MailSendsReposi
           from mail_sends
           where tenant_id = ${tenantId}
             and (sent_at is not null or abandoned_at is not null
-              or (attempted_at is not null
+              or (attempted_at is not null and refused_at is null
                 and (claimed_until is null or claimed_until <= ${now})))
         )
         select

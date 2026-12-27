@@ -111,6 +111,9 @@ export function memoryRateLimits(s: TenantStore, clock: Clock): RateLimiter {
       s.cooldowns.set(key, now);
       return true;
     },
+    async release(key) {
+      s.cooldowns.delete(key);
+    },
   };
 }
 

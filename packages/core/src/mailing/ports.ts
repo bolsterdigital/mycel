@@ -35,10 +35,22 @@ export interface MailWindow {
   until: Date;
 }
 
+/**
+ * The provider answered, and took nothing, for a reason that concerns the account and not this
+ * message: a full quota, too many requests, a key it refuses. The mail waits and is offered again
+ * (`REFUSED_GIVE_UP_MS`). Never for a time-out, a 5xx or an answer an adapter does not recognise:
+ * those may come after acceptance and stay unknown. A message the provider will never take (a
+ * malformed address) is no refusal in this sense either: waiting does not mend it.
+ */
+export class MailRefusedError extends Error {
+  override name = 'MailRefusedError';
+}
+
 export interface Mailer {
   /**
    * Deliver one message; `key` is the intent key (`<subscriber>:<event id>`), unique per message.
-   * Throws on any failure, including one after the provider may have accepted the message.
+   * Throws on any failure, including one after the provider may have accepted the message; only
+   * `MailRefusedError` says that it certainly did not.
    */
   send(message: MailMessage, key: string): Promise<{ providerId: string }>;
   /**
@@ -77,7 +89,8 @@ export interface MailFeedback {
 /**
  * One intent row per message. State is derived (docs/reference/mail.md): no `attemptedAt` means
  * new; `claimedUntil` in the future means in flight; `attemptedAt` without `sentAt` and with the
- * lease expired means unknown until reconciled; `sentAt` means done; `abandonedAt` means given up.
+ * lease expired means unknown until reconciled, or refused when `refusedAt` is set; `sentAt` means
+ * done; `abandonedAt` means given up.
  */
 export interface MailSend {
   key: string;
@@ -89,6 +102,10 @@ export interface MailSend {
   attempts: number;
   sentAt: Date | null;
   abandonedAt: Date | null;
+  /** The last attempt certainly sent nothing (refused, or proven); the next claim clears it. */
+  refusedAt: Date | null;
+  /** Since when that is so, over the refusals of one wait. */
+  refusedSince: Date | null;
   providerId: string | null;
   lastError: string | null;
   /**
@@ -117,15 +134,32 @@ export interface MailSendsRepository {
   sent(key: string, at: Date, providerId: string | null): Promise<void>;
   /** Record a failed call and end its lease at `at`: the outcome is unknown from then on. */
   failed(key: string, error: string, at: Date): Promise<void>;
-  abandon(key: string, at: Date): Promise<void>;
+  /**
+   * Record a certain refusal and end the lease at `at`: nothing was sent, so the claim it took
+   * does not count as an attempt.
+   */
+  refused(key: string, error: string, at: Date): Promise<void>;
+  /** Give up. `unsent`: the last attempt provably sent nothing, so offering it again is safe. */
+  abandon(key: string, at: Date, unsent?: boolean): Promise<void>;
+  /**
+   * Open given-up intents again, the longest given up first, at most `limit`: their attempts and
+   * their wait start over at `at`. What is known about the last attempt stays, so nothing is sent
+   * blind.
+   */
+  reopen(limit: number, at: Date): Promise<MailSend[]>;
   /** This tenant's intents with this correlation whose attempt started within the range. */
   siblings(correlation: string, attemptedWithin: MailWindow): Promise<MailSend[]>;
-  /** Attempted, not sent, lease expired at `now`, abandoned or not: what #17 shows. */
+  /** The mail a refusal keeps waiting: how much, since when, and what the provider said last. */
+  waiting(): Promise<{ count: number; since: Date | null; lastError: string | null }>;
+  /**
+   * Attempted, not sent, lease expired at `now`, abandoned or not: what #17 shows. Without what
+   * `waiting` counts: a full quota can hold thousands, and their outcome is not uncertain.
+   */
   unresolved(now: Date): Promise<MailSend[]>;
   /**
    * Counts per day in `zone` since `since`: sent by `sentAt`, given up by `abandonedAt`, and
-   * attempted without either and with the lease expired at `now` by `attemptedAt`. Only days
-   * with a count; never an address.
+   * attempted without either and with the lease expired at `now` by `attemptedAt`; what a refusal
+   * keeps waiting is on no day yet. Only days with a count; never an address.
    */
   daily(since: Date, now: Date, zone: string): Promise<MailDayCount[]>;
   /** Which of these provider ids are sends of this tenant without an outcome. */

@@ -425,13 +425,13 @@ describe.skipIf(skip)('stuck-work recovery conformance', () => {
       expect(await opsRetryEvent(operatorDb, id, hoster)).toBe('not_exhausted');
     });
 
-    it('lists unknown and abandoned mail without the correlation', async () => {
+    it('lists unknown, refused and abandoned mail without the correlation', async () => {
       const at = new Date(Date.now() - 3600_000);
       await withTenant(appDb, adminOf(tenantId), (trx) =>
         trx
           .insertInto('mail_sends')
           .values(
-            (['unknown', 'abandoned', 'sent'] as const).map((s) => ({
+            (['unknown', 'refused', 'abandoned', 'sent'] as const).map((s) => ({
               tenant_id: tenantId,
               key: `recovery-${run}:${s}`,
               subscriber: `recovery-${run}`,
@@ -441,6 +441,8 @@ describe.skipIf(skip)('stuck-work recovery conformance', () => {
               attempts: 1,
               sent_at: s === 'sent' ? at : null,
               abandoned_at: s === 'abandoned' ? at : null,
+              refused_at: s === 'refused' || s === 'abandoned' ? at : null,
+              refused_since: s === 'refused' || s === 'abandoned' ? at : null,
               last_error: 'refused someone@example.org',
               correlation: 'b'.repeat(64),
             }))
@@ -450,10 +452,17 @@ describe.skipIf(skip)('stuck-work recovery conformance', () => {
       const mail = await opsUnresolvedMail(operatorDb, { tenantId });
       expect(mail.items.map((m) => [m.key, m.state])).toEqual([
         [`recovery-${run}:abandoned`, 'abandoned'],
+        [`recovery-${run}:refused`, 'refused'],
         [`recovery-${run}:unknown`, 'unknown'],
       ]);
       expect(JSON.stringify(mail)).not.toContain('b'.repeat(64));
       expect(JSON.stringify(mail)).not.toContain('@');
+      const summary = await opsSummary(operatorDb);
+      expect(summary.find((row) => row.tenantId === tenantId)).toMatchObject({
+        unknownMail: 1,
+        refusedMail: 1,
+        abandonedMail: 1,
+      });
     });
   });
 });
