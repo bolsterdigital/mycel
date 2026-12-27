@@ -52,7 +52,6 @@
     caption={data.archived ? t('admin.campaign.archivedList') : title}
     hideCaption={!data.archived}
     stack
-    card
     level
     columns={[
       { key: 'title', label: t('admin.campaign.column.title') },

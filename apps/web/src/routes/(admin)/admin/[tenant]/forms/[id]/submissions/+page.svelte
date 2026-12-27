@@ -69,7 +69,6 @@
       caption={t('admin.forms.submissions')}
       hideCaption
       stack
-      card
       columns={[
         { key: 'date', label: t('admin.donations.date') },
         { key: 'email', label: t('admin.supporters.email') },

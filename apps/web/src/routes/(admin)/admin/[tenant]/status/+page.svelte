@@ -343,7 +343,6 @@
           caption={t('admin.status.mailDays.title')}
           hideCaption
           stack
-          card
           columns={[
             { key: 'day', label: t('admin.status.mailDays.day') },
             { key: 'sent', label: t('admin.status.mailDays.sent'), numeric: true },

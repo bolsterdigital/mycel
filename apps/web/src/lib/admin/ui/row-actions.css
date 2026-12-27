@@ -3,10 +3,11 @@
    one, in rem, so the text size counts (`.ui-table-scroll` is the container). A file of its own
    because ui.css is at its ceiling (scripts/gates/file-size); same layer and the same tokens.
 
-   The width where the buttons give way follows how many actions a row holds: four fit from 58rem,
-   a fifth (the content list for someone who publishes) from 62rem, measured on the fonts of CI
-   (Linux, the widest of the three systems: five actions overflowed 58rem by 8 px there) with
-   3.5rem to spare. `:has()` counts the actions, so a route adds one without touching this file.
+   The width where the buttons give way follows how many actions a row holds: one never does,
+   since a menu with one entry is only a step more; four fit from 58rem, a fifth (the content list
+   for someone who publishes) from 62rem, measured on the fonts of CI (Linux, the widest of the
+   three systems: five actions overflowed 58rem by 8 px there) with 3.5rem to spare. `:has()`
+   counts the actions, so a route adds one without touching this file.
    The custom property repeats each breakpoint for the e2e test to read, because a container
    query cannot read one. Rejected: one wide breakpoint for every table (a three-action table
    would show the menu where its buttons fit) and the route naming its count (it would drift from
@@ -53,6 +54,10 @@
   .ui-table .ui-row-actions-cell {
     width: 1%;
   }
+  /* A stacking table is as wide as its content; a percentage would stretch it to the card. */
+  .ui-table.stack .ui-row-actions-cell {
+    width: auto;
+  }
   .ui-row-menu > .ui-row-actions {
     flex-direction: column;
     align-items: start;
@@ -77,14 +82,32 @@
     display: none;
   }
   /* Each pair is exclusive: with `min-width` and `<` at the same value exactly one of the two
-     shows at every width, the breakpoint included. Up to four actions: */
+     shows at every width, the breakpoint included. One action keeps its column, which stacks
+     with the rest of the row and then shows without hover, or the block would end in a gap: */
+  .ui-table-scroll:not(:has(.ui-row-actions.inline > :nth-child(2))) .ui-row-menu {
+    display: none;
+  }
+  @container (max-width: 36rem) {
+    .ui-table.stack .ui-row-actions.inline {
+      justify-content: start;
+      min-width: 0;
+      opacity: 1;
+    }
+  }
+  /* Two to four: */
   @container (min-width: 58rem) {
-    .ui-table-scroll:not(:has(.ui-row-actions.inline > :nth-child(5))) .ui-row-menu {
+    .ui-table-scroll:has(.ui-row-actions.inline > :nth-child(2)):not(
+        :has(.ui-row-actions.inline > :nth-child(5))
+      )
+      .ui-row-menu {
       display: none;
     }
   }
   @container (width < 58rem) {
-    .ui-table-scroll:not(:has(.ui-row-actions.inline > :nth-child(5))) .ui-row-actions-cell {
+    .ui-table-scroll:has(.ui-row-actions.inline > :nth-child(2)):not(
+        :has(.ui-row-actions.inline > :nth-child(5))
+      )
+      .ui-row-actions-cell {
       display: none;
     }
   }

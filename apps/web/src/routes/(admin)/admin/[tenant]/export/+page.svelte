@@ -171,7 +171,6 @@
         caption={t('admin.export.list.title')}
         hideCaption
         stack
-        card
         columns={[
           { key: 'asked', label: t('admin.export.col.asked') },
           { key: 'by', label: t('admin.export.field.by') },

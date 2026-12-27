@@ -63,7 +63,11 @@ export async function exerciseInvitation(page: Page, browser: Browser, project: 
     await page.goto('/admin/probe/leden');
     await page.setViewportSize(NARROW);
     for (const text of TEXT_SIZES) {
+      // One menu under the name holds the row's actions here; reloaded, it is closed again.
+      await page.reload();
       await setTextSize(page, text);
+      await expect(row().getByRole('button', { name: 'Opnieuw sturen' })).toHaveCount(0);
+      await row().locator('.ui-row-menu > summary').click();
       await expect(row().getByRole('button', { name: 'Opnieuw sturen' })).toBeVisible();
       await layoutGate(page, `team with an open invitation at ${text}`, 'main');
     }

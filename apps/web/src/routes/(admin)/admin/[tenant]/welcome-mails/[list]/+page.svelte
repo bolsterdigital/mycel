@@ -118,7 +118,6 @@
         id="welcome-steps"
         caption={t('admin.welcome.steps')}
         stack
-        card
         columns={[
           { key: 'item', label: t('admin.welcome.item') },
           { key: 'days', label: t('admin.welcome.days') },

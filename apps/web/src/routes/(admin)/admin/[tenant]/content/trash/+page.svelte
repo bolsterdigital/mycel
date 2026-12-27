@@ -1,7 +1,7 @@
-<!-- The trash of pages and articles: what can come back, and one button per row, since each
+<!-- The trash of pages and articles: what can come back, and one action per row, since each
      restore is its own decision about an address. The form is native. -->
 <script lang="ts">
-  import { Button, Notice, OverviewPage, Table } from '#lib/admin/ui/index.js';
+  import { Button, Notice, OverviewPage, RowActions, Table } from '#lib/admin/ui/index.js';
   import { formatWhen } from '#lib/admin/format.js';
   import { fill, refusalCopy, ui } from '../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
@@ -23,6 +23,17 @@
   const titleOf = (item: (typeof data.items)[number]) =>
     item.title[item.defaultLocale] ?? item.slug;
 </script>
+
+{#snippet restore(item: (typeof data.items)[number])}
+  <Button
+    variant="link"
+    form="content-trash"
+    name="item"
+    value={item.id}
+    aria-label="{t('admin.content.trash.restore')}: {titleOf(item)}"
+    >{t('admin.content.trash.restore')}</Button
+  >
+{/snippet}
 
 <svelte:head><title>{t('admin.content.trash.title')} · {data.tenant.name}</title></svelte:head>
 
@@ -75,7 +86,11 @@
       { key: 'title', label: t('admin.content.trash.name') },
       { key: 'type', label: t('admin.content.type.legend') },
       { key: 'deleted', label: t('admin.content.trash.deleted') },
-      { key: 'actions', label: t('admin.content.list.column.actions') },
+      {
+        key: 'actions',
+        label: t('admin.content.list.column.actions'),
+        class: 'ui-row-actions-cell',
+      },
     ]}
   >
     {#snippet rows()}
@@ -89,16 +104,7 @@
           <td data-label={t('admin.content.trash.deleted')}
             ><time datetime={deleted.iso} title={deleted.full}>{deleted.text}</time></td
           >
-          <td data-label={t('admin.content.list.column.actions')}>
-            <Button
-              variant="secondary"
-              form="content-trash"
-              name="item"
-              value={item.id}
-              aria-label="{t('admin.content.trash.restore')}: {titleOf(item)}"
-              >{t('admin.content.trash.restore')}</Button
-            >
-          </td>
+          <td class="ui-row-actions-cell"><RowActions>{@render restore(item)}</RowActions></td>
         </tr>
       {/each}
     {/snippet}

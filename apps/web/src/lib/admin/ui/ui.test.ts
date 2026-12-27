@@ -759,10 +759,6 @@ describe('Table', () => {
     expect(out).toContain('<caption id="files-caption" class="ui-visually-hidden">Files</caption>');
     expect(out).toMatch(/role="region" aria-labelledby="files-caption"/);
   });
-  it('sits in the card of an overview section when asked (#116)', () => {
-    expect(html(Table, { ...props, card: true })).toMatch(/^<div class="ui-table-scroll card"/);
-    expect(html(Table, props)).toMatch(/^<div class="ui-table-scroll"/);
-  });
   it('sets the cells of a row on one baseline when asked', () => {
     expect(html(Table, { ...props, level: true })).toContain('<table class="ui-table level"');
     expect(html(Table, props)).toContain('<table class="ui-table"');

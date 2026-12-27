@@ -6,6 +6,35 @@
     white-space: normal;
   }
 
+  /* A caption that shows stands inside the card, in line with the cells. */
+  .ui-table-scroll .ui-table caption:not(.ui-visually-hidden) {
+    padding: 0.75rem min(var(--space-2), 4vw) var(--space-0);
+  }
+  /* One outline deep: the section or the group of fields around the table has the outline, so
+     the table's own card falls away and its cells line up with the text around it. */
+  :is(.ui-settings-section, .ui-fieldset) .ui-table-scroll {
+    background: none;
+    border: 0;
+    border-radius: 0;
+  }
+  :is(.ui-settings-section, .ui-fieldset) .ui-table-scroll .ui-table :is(th, td):first-child,
+  :is(.ui-settings-section, .ui-fieldset) .ui-table-scroll .ui-table caption {
+    padding-inline-start: 0;
+  }
+
+  @container (max-width: 36rem) {
+    :is(.ui-settings-section, .ui-fieldset) .ui-table-scroll .ui-table.stack :is(th, td) {
+      padding-inline: 0;
+    }
+  }
+
+  /* The card's own edge closes its last record. */
+  @container (max-width: 36rem) {
+    .ui-table-scroll .ui-table.stack tbody tr:last-child {
+      border-block-end: 0;
+    }
+  }
+
   /* A stacked record name must fit its cell without inventing hyphens. Keep scrolling tables'
      intrinsic column widths: shrinking their title links also squeezes the row actions. */
   @container (max-width: 36rem) {

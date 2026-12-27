@@ -66,6 +66,7 @@
     id="media-trash-table"
     stack
     caption={t('admin.media.trash.title')}
+    hideCaption
     columns={[
       { key: 'name', label: t('admin.media.filename') },
       { key: 'size', label: t('admin.media.size'), numeric: true },

@@ -34,7 +34,6 @@
     id="arrivals"
     caption={t('admin.campaign.arrival.caption')}
     hideCaption
-    card
     columns={[
       { key: 'class', label: t('admin.campaign.arrival.column') },
       {

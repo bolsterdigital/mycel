@@ -99,7 +99,6 @@
     caption={t('admin.connections.inventory')}
     hideCaption
     stack
-    card
     columns={[
       { key: 'name', label: t('admin.connections.col.name') },
       { key: 'provider', label: t('admin.connections.provider') },

@@ -108,7 +108,6 @@
       id="course"
       caption={t(`admin.campaign.result.table.${course.step}`)}
       hideCaption
-      card
       columns={[
         { key: 'period', label: t('admin.campaign.result.period') },
         ...(course.money

@@ -98,12 +98,12 @@ A thing with a picture or a few facts, one among several.
 
 Equal things, compared on their columns. Chosen: small capitals as column headings, in a white card.
 
-- **Component**: [`Table`](../../apps/web/src/lib/admin/ui/display/Table.svelte) with `card`, and `stack` when its rows are records, so a row becomes a block on a narrow screen.
-- **Tokens**: card on `--color-surface-bg` with `--border-width` in `--color-border` and `--radius`; column headings `--step--1`, capitals, `--color-muted-fg`; cells `--step-0`, 0.75rem by `--space-2`, a hairline between rows and none under the last.
+- **Component**: [`Table`](../../apps/web/src/lib/admin/ui/display/Table.svelte), always in its card, and with `stack` when its rows are records, so a row becomes a block on a narrow screen.
+- **Tokens**: card on `--color-surface-bg` with `--border-width` in `--color-border` and `--radius`; column headings `--step--1`, capitals, `--color-muted-fg`; cells `--step-0`, 0.75rem by `--space-2`, a hairline between rows and none under the last. Inside a settings section or a group of fields the card falls away, because the outline is there already.
 - What it is stands on the left as the row's heading and link. A time stands in the last column of facts, at the end of its cell and in `--color-muted-fg`. Figures use `numeric`.
 - **Do** hide the caption when it repeats the title (`hideCaption`). **Don't** style a heading, a cell or a width in the route.
 - **Catalogue**: `_ui#ui-table`.
-- **In the code: component yes, screens partly.** 30 of 43 tables have `card`. Without it: pages and articles, their trash and bulk result, forms, team, the detail screen of a connection, two tables of the site settings, media with its trash and bulk result, and the chart colours. The catalogue's own example lacks it too. `Table` has no way to mark a time, so times stand left and unmuted.
+- **In the code: partly.** The look is the same on every screen. `Table` has no way to mark a time, so times stand left and unmuted.
 
 ## Rows in a card
 
@@ -131,11 +131,13 @@ What can be done with one row of a table. Chosen: text links at the end of the r
 
 - **Component**: [`RowActions`](../../apps/web/src/lib/admin/ui/display/RowActions.svelte), rendered twice by the route: with `menu` under the title and without it in the last column. The width of the table shows one of the two.
 - **Tokens**: `Button` with `link`; `--space-1` between actions; the column is as wide as its buttons.
+- A single action stays in its column at every width, gets no menu, and shows without hover once the row stacks.
+- A dialog that a row action opens stands once, outside the table: `Dialog` without `trigger`, and a `Button` with `commandfor`.
 - The links appear on hover and on focus, and are always visible on a screen without hover. They keep their place, so a row does not jump.
 - A destructive action is a `ConfirmAction` with `link`, last in the row.
 - **Do** give the menu the name of its row. **Don't** put filled or outlined buttons in a row, or an action behind an icon alone.
 - **Catalogue**: `_ui#ui-row-actions`.
-- **In the code: component yes, screens hardly.** Only pages and articles use it. Team, media's trash and the content trash still have outlined buttons in the row.
+- **In the code: partly.** Pages, articles, their trash and team use it. Forms has a quiet button in the row; the deliveries of a connection have outlined ones.
 
 ## Filter bar
 

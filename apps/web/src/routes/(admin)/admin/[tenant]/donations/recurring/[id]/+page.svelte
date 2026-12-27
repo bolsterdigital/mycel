@@ -164,7 +164,6 @@
       caption={t('admin.giving.payments')}
       hideCaption
       stack
-      card
       level
       columns={[
         { key: 'date', label: t('admin.donations.date') },
@@ -200,7 +199,6 @@
       caption={t('admin.giving.ledger')}
       hideCaption
       stack
-      card
       level
       columns={[
         { key: 'date', label: t('admin.donations.date') },

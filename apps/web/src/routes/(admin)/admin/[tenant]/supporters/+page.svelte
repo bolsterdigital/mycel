@@ -106,7 +106,6 @@
     caption={t('admin.supporters.title')}
     hideCaption
     stack
-    card
     columns={[
       { key: 'email', label: t('admin.supporters.email') },
       { key: 'lists', label: t('admin.supporters.lists') },

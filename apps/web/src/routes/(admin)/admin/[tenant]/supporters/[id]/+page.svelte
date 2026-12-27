@@ -110,7 +110,6 @@
         caption={t('admin.supporter.lists')}
         hideCaption
         stack
-        card
         level
         columns={[
           { key: 'list', label: t('admin.supporters.list') },
@@ -151,7 +150,6 @@
         caption={t('admin.supporter.campaigns')}
         hideCaption
         stack
-        card
         level
         columns={[
           { key: 'campaign', label: t('admin.supporter.campaign') },
@@ -198,7 +196,6 @@
         caption={t('admin.supporter.access')}
         hideCaption
         stack
-        card
         level
         columns={[
           { key: 'tier', label: t('admin.supporter.access.tier') },
@@ -333,7 +330,6 @@
       caption={t('admin.supporter.timeline')}
       hideCaption
       stack
-      card
       columns={[
         { key: 'what', label: t('admin.supporter.timeline.what') },
         { key: 'when', label: t('admin.supporter.timeline.when') },
