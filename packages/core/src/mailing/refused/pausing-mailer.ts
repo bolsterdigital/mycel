@@ -7,9 +7,10 @@
 // A worker sends several mails side by side (MAIL_WORKERS), so calls under way when a pause begins
 // come back refused after it. They say nothing new and do not lengthen it.
 //
-// In memory, per process: a second worker process or a restart costs three calls. Rejected: a pause stored in Postgres (state across tenants, which ADR 002 keeps out of
-// the tenant's tables, for a handful of calls) and pausing after any failure (a time-out may have
-// been accepted and must run its own reconciliation).
+// In memory, per process: a second worker process or a restart costs three calls. Rejected: a pause
+// stored in Postgres (state across tenants, which ADR 002 keeps out of the tenant's tables, for a
+// handful of calls) and pausing after any failure (a time-out may have been accepted and must run
+// its own reconciliation).
 
 import type { Clock } from '../../ports.js';
 import {

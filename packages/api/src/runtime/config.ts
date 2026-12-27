@@ -91,7 +91,7 @@ const Config = z
      * The most connections one pool opens. A web or api process has two pools, a worker three;
      * together they must stay below `max_connections` of Postgres (docs/reference/capacity.md).
      */
-    DB_POOL_MAX: z.coerce.number().int().min(2).max(200).default(10),
+    DB_POOL_MAX: z.coerce.number().int().min(6).max(200).default(10),
     /**
      * Who takes payments (ADR 005, brief MY-252 PR 2). `none`: donation forms answer that no
      * provider is configured. `fake`: a provider that moves no money, with its own payment screen
