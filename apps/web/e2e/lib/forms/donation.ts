@@ -250,7 +250,7 @@ export async function exerciseDonation(page: Page, project: string): Promise<voi
   };
   await expect.poll(giftsNow, { timeout: 15_000 }).toBeGreaterThan(giftsBefore);
   await expect(gifts.getByText('Ontvangen deze maand')).toBeVisible();
-  await expect(gifts.getByRole('link', { name: /betalende? le/ })).toHaveAttribute(
+  await expect(gifts.getByRole('link', { name: /betalend(e leden| lid)/ })).toHaveAttribute(
     'href',
     '/admin/probe/donations/recurring?status=active&kind=membership'
   );
