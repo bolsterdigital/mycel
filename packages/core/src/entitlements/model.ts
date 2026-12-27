@@ -86,7 +86,7 @@ export const DEFAULT_ENTITLEMENTS: Entitlements = Object.freeze({
   remove_branding: false,
   'ai.assist': true,
   blocks: Object.freeze({}) as Record<string, boolean>,
-  'supporters.max': 100_000,
+  'supporters.max': 1_000_000,
   'mail.monthly_max': 1_000_000,
   // Newsletter throughput (ADR 010 rule 8): bulk messages a tenant's editions start per minute.
   'mail.bulk_per_minute': 120,
@@ -101,6 +101,10 @@ export const DEFAULT_ENTITLEMENTS: Entitlements = Object.freeze({
   'ai.pending_max': 3,
   'ai.operator_hourly_max': 30,
 });
+
+/** From this share of a limit the admin warns, so there is time to ask the hoster for more. */
+export const LIMIT_WARN_SHARE = 0.8;
+export const nearLimit = (used: number, max: number): boolean => used >= max * LIMIT_WARN_SHARE;
 
 /**
  * The effective entitlements of a stored document: each known key that is valid wins, anything

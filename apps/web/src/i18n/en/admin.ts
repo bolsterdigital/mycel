@@ -238,6 +238,8 @@ export const admin = {
   'admin.error.forbidden': 'You do not have the capability for this.',
   'admin.usage.of': '{used} of {max}',
   'admin.usage.supporters': 'Supporters',
+  'admin.usage.supporters.near':
+    'This site holds {used} supporters; its limit is {max}. At the limit, new people can no longer sign or subscribe. Ask your host to raise it.',
   'admin.usage.mail': 'E-mails this month',
   'admin.usage.storage': 'Storage',
   'admin.usage.operators': 'Team members and invitations',

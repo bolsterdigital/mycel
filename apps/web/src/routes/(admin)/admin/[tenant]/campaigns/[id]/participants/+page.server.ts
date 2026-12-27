@@ -11,7 +11,7 @@
 // side column (too narrow for an address, and the editor's load would hand addresses to every
 // writer) and a filter on the Supporters list (the date and the withdrawal are the
 // participation's, not the supporter's).
-import { PARTICIPATION_EXPORT_MAX, can, pickAny, useCases } from '@mycel/core';
+import { LIST_EXPORT_MAX, can, pickAny, useCases } from '@mycel/core';
 import { loaded } from '#lib/server/admin/admin-actions.js';
 import { refuse } from '#lib/server/http/refuse.js';
 import { runtime } from '#lib/server/runtime.js';
@@ -56,7 +56,7 @@ export const load: PageServerLoad = async ({ parent, locals, url, params }) => {
     total: page.total,
     active: page.active,
     canExport: can(principal, 'supporters:export'),
-    exportMax: PARTICIPATION_EXPORT_MAX,
+    exportMax: LIST_EXPORT_MAX,
     paging: {
       ...(after ? { previous: href(trail.at(-1) ?? '', trail.slice(0, -1)) } : {}),
       ...(page.next ? { next: href(page.next, [...trail, after].slice(-TRAIL_MAX)) } : {}),

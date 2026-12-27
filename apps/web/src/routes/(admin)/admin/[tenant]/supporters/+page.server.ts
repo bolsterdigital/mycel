@@ -9,7 +9,7 @@
 // so Previous is a link like Next and works without JavaScript; past TRAIL_MAX pages the oldest
 // cursor is dropped and Previous from there leads to the start. Rejected: an offset (a signup
 // while someone reads shifts every page) and Previous through the browser's history only.
-import { can, SUPPORTER_EXPORT_MAX, useCases } from '@mycel/core';
+import { can, LIST_EXPORT_MAX, useCases } from '@mycel/core';
 import { loaded } from '#lib/server/admin/admin-actions.js';
 import { refuse } from '#lib/server/http/refuse.js';
 import { signupLists } from '#lib/server/mail/newsletter.js';
@@ -70,7 +70,7 @@ export const load: PageServerLoad = async ({ parent, locals, url }) => {
     filtered: Boolean(q || list),
     /** The export button (`supporters/export`): only for who may take the list out. */
     canExport: can(principal, 'supporters:export'),
-    exportMax: SUPPORTER_EXPORT_MAX,
+    exportMax: LIST_EXPORT_MAX,
     paging: {
       ...(after ? { previous: href(trail.at(-1) ?? '', trail.slice(0, -1)) } : {}),
       ...(page.next

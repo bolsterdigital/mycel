@@ -317,7 +317,7 @@ describe('tenant.usage.get and tenant.entitlements.get', () => {
 
     const p = limited({ 'operators.max': 5 });
     expect(await all.run(useCases.getUsage, p, {})).toEqual({
-      supporters: { used: 0, max: 100_000 },
+      supporters: { used: 0, max: 1_000_000 },
       mail: { usedThisMonth: 1, max: 1_000_000 },
       storage: { usedBytes: 0, maxBytes: 50 * 1024 ** 3 },
       operators: { used: 1, max: 5 },
