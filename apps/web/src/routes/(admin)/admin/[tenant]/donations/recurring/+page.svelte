@@ -117,7 +117,6 @@
     caption={t('admin.donations.tab.recurring')}
     hideCaption
     stack
-    card
     columns={[
       { key: 'amount', label: t('admin.donations.amount') },
       { key: 'kind', label: t('admin.giving.kind') },

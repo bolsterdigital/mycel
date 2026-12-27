@@ -57,7 +57,6 @@
     caption={title}
     hideCaption
     stack
-    card
     level
     columns={[
       { key: 'when', label: t('admin.navigation.column.when') },

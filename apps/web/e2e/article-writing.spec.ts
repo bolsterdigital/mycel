@@ -2170,12 +2170,17 @@ test.describe('content-trash', () => {
     await expectNoAxeViolations(page);
     await page.setViewportSize(NARROW);
     await setTextSize(page, '200%');
+    // One action per row: no menu around it, and in the stacked row it shows without hover.
+    const restore = row.getByRole('button', { name: `Herstellen: Bron ${word}` });
+    expect(await restore.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+    await expect(row.locator('.ui-row-actions')).toHaveCSS('opacity', '1');
+    await expect(row.locator('.ui-row-menu')).toHaveCount(0);
     await layoutGate(page, 'content trash', 'main');
     await page.screenshot({ path: test.info().outputPath('trash-320-200.png'), fullPage: true });
     await page.setViewportSize({ width: 1280, height: 900 });
     await setTextSize(page, '100%');
 
-    await row.getByRole('button', { name: `Herstellen: Bron ${word}` }).click();
+    await restore.click();
     await expect(page.getByText(`Offline hersteld: Bron ${word}.`)).toBeVisible();
     await page.goto(list);
     await expect(page.locator(`[id="item-${source.id}"]`)).toBeVisible();

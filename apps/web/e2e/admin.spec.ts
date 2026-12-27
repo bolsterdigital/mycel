@@ -1888,7 +1888,8 @@ test.describe('content-list-rows', () => {
 
     // Live with newer changes, so all five actions: they fit just above the width where the menu
     // takes over, no scrolling inside the table. The width follows font and action count, so
-    // read it from the property row-actions.css sets beside each breakpoint.
+    // read it from the property row-actions.css sets beside each breakpoint. A container query
+    // counts the width inside the card's border.
     const region = page.locator('.ui-table-scroll');
     const takeover = await region.evaluate(
       (e) =>
@@ -1896,10 +1897,7 @@ test.describe('content-list-rows', () => {
         parseFloat(getComputedStyle(document.documentElement).fontSize)
     );
     for (let tries = 0; tries < 3; tries++) {
-      const lacking = await region.evaluate(
-        (e, width) => width - e.getBoundingClientRect().width,
-        takeover + 1
-      );
+      const lacking = await region.evaluate((e, width) => width - e.clientWidth, takeover + 1);
       if (lacking >= 0 && lacking < 1) break;
       await page.setViewportSize({
         width: page.viewportSize()!.width + Math.ceil(lacking),
@@ -1923,8 +1921,11 @@ test.describe('content-list-rows', () => {
       [takeover, false],
       [takeover + 1, false],
     ] as const) {
-      await region.evaluate((e, px) => (e.style.width = `${px}px`), width);
-      expect(await region.evaluate((e) => e.getBoundingClientRect().width)).toBe(width);
+      await region.evaluate(
+        (e, px) => (e.style.width = `${px + e.getBoundingClientRect().width - e.clientWidth}px`),
+        width
+      );
+      expect(await region.evaluate((e) => e.clientWidth)).toBe(width);
       await expect(row.locator('.ui-row-menu')).toBeVisible({ visible: inMenu });
       await expect(row.locator('.ui-row-actions-cell')).toBeVisible({ visible: !inMenu });
     }

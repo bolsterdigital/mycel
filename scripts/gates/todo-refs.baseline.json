@@ -91,7 +91,7 @@
   "apps/web/src/lib/admin/ui/display/BlockSummary.svelte": 2,
   "apps/web/src/lib/admin/ui/display/BlockText.svelte": 1,
   "apps/web/src/lib/admin/ui/display/StatusCard.svelte": 2,
-  "apps/web/src/lib/admin/ui/display/Table.svelte": 3,
+  "apps/web/src/lib/admin/ui/display/Table.svelte": 2,
   "apps/web/src/lib/admin/ui/feedback/ConfirmAction.svelte": 2,
   "apps/web/src/lib/admin/ui/feedback/EmptyState.svelte": 1,
   "apps/web/src/lib/admin/ui/feedback/HintButton.svelte": 1,

@@ -141,7 +141,6 @@
     caption={t('admin.audit.list')}
     hideCaption
     stack
-    card
     columns={[
       { key: 'when', label: t('admin.audit.col.when') },
       { key: 'actor', label: t('admin.audit.col.actor') },

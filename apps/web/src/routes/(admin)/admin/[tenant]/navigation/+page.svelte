@@ -68,7 +68,6 @@
           caption={t('admin.navigation.publication')}
           hideCaption
           stack
-          card
           columns={[
             { key: 'language', label: t('admin.navigation.column.language') },
             { key: 'live', label: t('admin.navigation.column.live') },
@@ -130,7 +129,6 @@
     caption={t('admin.navigation.menus')}
     hideCaption
     stack
-    card
     level
     columns={[
       { key: 'name', label: t('admin.navigation.column.name') },

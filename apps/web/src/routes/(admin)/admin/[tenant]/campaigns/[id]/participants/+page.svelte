@@ -73,7 +73,6 @@
     caption={title}
     hideCaption
     stack
-    card
     columns={[
       { key: 'email', label: t('admin.supporters.email') },
       { key: 'confirmed', label: t('admin.campaign.participants.confirmed') },

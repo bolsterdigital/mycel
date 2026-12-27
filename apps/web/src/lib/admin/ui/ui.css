@@ -2877,20 +2877,20 @@
     }
   }
 
-  /* Table.card: the table in the same card as the rows, its column headings small and muted. */
-  .ui-table-scroll.card {
+  /* Table: in the same card as the rows, its column headings small and muted. */
+  .ui-table-scroll {
     color: var(--color-surface-fg);
     background: var(--color-surface-bg);
     border: var(--border-width) solid var(--color-border);
     border-radius: var(--radius);
   }
-  .ui-table-scroll.card .ui-table {
+  .ui-table-scroll .ui-table {
     font-size: var(--step-0);
   }
-  .ui-table-scroll.card .ui-table :is(th, td) {
+  .ui-table-scroll .ui-table :is(th, td) {
     padding: 0.75rem min(var(--space-2), 4vw);
   }
-  .ui-table-scroll.card .ui-table thead th {
+  .ui-table-scroll .ui-table thead th {
     padding-block: 0.625rem;
     font-size: var(--step--1);
     font-weight: 500;
@@ -2898,7 +2898,7 @@
     text-transform: uppercase;
     color: var(--color-muted-fg);
   }
-  .ui-table-scroll.card .ui-table tbody tr:last-child :is(th, td) {
+  .ui-table-scroll .ui-table tbody tr:last-child :is(th, td) {
     border-block-end: 0;
   }
 

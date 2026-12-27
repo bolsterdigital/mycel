@@ -472,7 +472,7 @@ test('a media editor can use the library without tenant administration rights', 
     await context.clearCookies();
     await login(page, '/admin/probe/leden');
     const member = page.getByRole('row', { name: new RegExp(email) });
-    await member.locator('summary', { hasText: 'Verwijderen' }).click();
+    await member.locator('.inline summary', { hasText: 'Verwijderen' }).click();
     await member.getByRole('button', { name: `Ja, verwijderen: ${email}` }).click();
     await expect(page.getByRole('status')).toContainText('Uit het team verwijderd');
   }

@@ -8,10 +8,12 @@
      Every control is a native form post, with or without JavaScript: inviting and changing a
      role happen in a dialog (an invoker button), removing asks in the row. On a narrow screen the
      table stacks its rows (Table `stack`); the UI gate measures this page at 320 CSS px and 200%
-     text (e2e/routes.ts). Rejected: a `⋯` menu for the row actions on a narrow screen (two
-     actions stack as whole buttons, a menu would hide them behind one more step).
+     text (e2e/routes.ts). The actions are the row's own (`RowActions`, docs/architecture/admin-patterns.md),
+     as in every other table: links at its end, one menu under the name where it is narrow. They are
+     drawn twice, so the role dialogs stand once, after the table, and the posts go through one form
+     outside it. Rejected: buttons in the row, a second look for the same thing.
      An invitation mails the person; an open invitation has a third action, "Send again"
-     (three whole buttons that wrap, the same `Actions` row), and "Last active" is the operator's
+     and "Last active" is the operator's
      last login, in the admin's own date format. -->
 <script lang="ts">
   import type { Role } from '@mycel/core';
@@ -26,6 +28,7 @@
     Notice,
     PageHeader,
     RolePicker,
+    RowActions,
     Table,
   } from '#lib/admin/ui/index.js';
   import { formatWhen } from '#lib/admin/format.js';
@@ -47,7 +50,11 @@
     { key: 'name', label: t('admin.members.column.name') },
     { key: 'role', label: t('admin.members.column.role') },
     { key: 'lastActive', label: t('admin.members.column.lastActive') },
-    { key: 'actions', label: t('admin.members.column.actions') },
+    {
+      key: 'actions',
+      label: t('admin.members.column.actions'),
+      class: 'ui-row-actions-cell',
+    },
   ]);
   const now = new Date();
   const when = (iso: string) =>
@@ -65,12 +72,45 @@
   >
 </svelte:head>
 
+{#snippet actions(m: (typeof data.members)[number])}
+  {#if m.pending}
+    <Button
+      variant="link"
+      form="member-actions"
+      formaction="?/resend"
+      name="operatorId"
+      value={m.operatorId}
+      aria-label="{t('admin.members.resend')}: {m.email}">{t('admin.members.resend')}</Button
+    >
+  {/if}
+  <Button
+    variant="link"
+    type="button"
+    commandfor="change-{m.operatorId}"
+    command="show-modal"
+    aria-label="{t('admin.members.changeRole')}: {m.email}">{t('admin.members.changeRole')}</Button
+  >
+  {#if m.email !== data.email}
+    <ConfirmAction
+      variant="link"
+      label={t('admin.members.remove')}
+      question={t('admin.members.removeQuestion')}
+      confirm={t('admin.members.removeConfirm')}
+      name={m.email}
+      form="member-actions"
+      formaction="?/remove"
+      field={{ name: 'operatorId', value: m.operatorId }}
+    />
+  {/if}
+{/snippet}
+
 {#snippet member(m: (typeof data.members)[number])}
-  {@const self = m.email === data.email}
   <tr>
     <th scope="row">
-      {m.name ?? m.email}{#if self}{' '}{t('admin.members.you')}{/if}
+      {m.name ?? m.email}{#if m.email === data.email}{' '}{t('admin.members.you')}{/if}
       {#if m.name}<br /><span class="ui-hint">{m.email}</span>{/if}
+      <RowActions menu={t('admin.content.row.menu')} name={m.email}>{@render actions(m)}</RowActions
+      >
     </th>
     <td data-label={t('admin.members.column.role')}>
       <span id="role-{m.operatorId}">{roleName(m.role)}</span>
@@ -89,47 +129,8 @@
           >{at.text}</time
         >{:else}{t('admin.members.never')}{/if}
     </td>
-    <td>
-      <Actions>
-        {#if m.pending}
-          <form method="post" action="?/resend">
-            <input type="hidden" name="operatorId" value={m.operatorId} />
-            <Button variant="secondary">{t('admin.members.resend')}</Button>
-          </form>
-        {/if}
-        <Dialog
-          id="change-{m.operatorId}"
-          title={fill(t('admin.members.roleOf'), { email: m.email })}
-          trigger={t('admin.members.changeRole')}
-          locale={data.locale}
-        >
-          <form method="post" action="?/update" class="ui-fields">
-            <input type="hidden" name="operatorId" value={m.operatorId} />
-            <RolePicker
-              id="m-{m.operatorId}"
-              locale={data.locale}
-              roles={data.roles}
-              capabilities={m.offered}
-              role={m.role}
-              selected={m.capabilities}
-            />
-            <Actions>
-              <Button>{t('admin.members.save')}</Button>
-            </Actions>
-          </form>
-        </Dialog>
-        {#if !self}
-          <form method="post" action="?/remove">
-            <input type="hidden" name="operatorId" value={m.operatorId} />
-            <ConfirmAction
-              label={t('admin.members.remove')}
-              question={t('admin.members.removeQuestion')}
-              confirm={t('admin.members.removeConfirm')}
-              name={m.email}
-            />
-          </form>
-        {/if}
-      </Actions>
+    <td class="ui-row-actions-cell">
+      <RowActions>{@render actions(m)}</RowActions>
     </td>
   </tr>
 {/snippet}
@@ -188,6 +189,7 @@
     </Dialog>
   </Actions>
 
+  <form id="member-actions" method="post"></form>
   <Table id="members" caption={t('admin.members.title')} hideCaption stack {columns}>
     {#snippet rows()}
       {#each active as m (m.operatorId)}{@render member(m)}{/each}
@@ -199,4 +201,27 @@
       {/if}
     {/snippet}
   </Table>
+
+  {#each data.members as m (m.operatorId)}
+    <Dialog
+      id="change-{m.operatorId}"
+      title={fill(t('admin.members.roleOf'), { email: m.email })}
+      locale={data.locale}
+    >
+      <form method="post" action="?/update" class="ui-fields">
+        <input type="hidden" name="operatorId" value={m.operatorId} />
+        <RolePicker
+          id="m-{m.operatorId}"
+          locale={data.locale}
+          roles={data.roles}
+          capabilities={m.offered}
+          role={m.role}
+          selected={m.capabilities}
+        />
+        <Actions>
+          <Button>{t('admin.members.save')}</Button>
+        </Actions>
+      </form>
+    </Dialog>
+  {/each}
 </main>
