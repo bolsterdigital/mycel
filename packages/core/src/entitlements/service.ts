@@ -9,6 +9,7 @@ import { defineUseCase } from '../registry.js';
 import { Entitlements, TenantStatus } from './model.js';
 import type { TransactionContext } from '../ports.js';
 import { trafficMonth } from './ports.js';
+import { invitationOpen, type Member } from '../operators/model.js';
 
 const Count = z.number().int().nonnegative();
 const Used = z.object({ used: Count, max: Count });
@@ -23,9 +24,31 @@ export const TenantUsage = z.object({
   traffic: z.object({ audioBytesThisMonth: Count, videoBytesThisMonth: Count }),
   operators: Used,
   customDomains: Used,
+  /**
+   * Whether someone invited to administer the site has not come in yet, and the last time an
+   * administrator who did come in logged in. A time and a yes or no, never who.
+   */
+  admins: z.object({ invitationOpen: z.boolean(), lastLoginAt: z.string().datetime().nullable() }),
   status: TenantStatus,
 });
 export type TenantUsage = z.infer<typeof TenantUsage>;
+
+/**
+ * Where the administrators of a site stand: is an invitation unanswered, and when was the last
+ * login of one who answered. An operator's login is counted on the installation, not per site
+ * (`Member.lastLoginAt`), so only a login since the membership was made says they reached this
+ * site. Rejected: the last login of any admin, which would call a site visited because its new
+ * admin once logged in to another one.
+ */
+export function adminStanding(members: Member[]): TenantUsage['admins'] {
+  const admins = members.filter((m) => m.capabilities.includes('tenant:admin'));
+  const arrived = admins.filter((m) => !invitationOpen(m)).map((m) => m.lastLoginAt!);
+  return {
+    invitationOpen: admins.some(invitationOpen),
+    // ISO strings in UTC sort as times.
+    lastLoginAt: arrived.sort().at(-1) ?? null,
+  };
+}
 
 /**
  * The usage of the tenant of `ctx`, against the limits its principal carries. The hoster reads the
@@ -33,15 +56,17 @@ export type TenantUsage = z.infer<typeof TenantUsage>;
  */
 export async function readUsage(ctx: TransactionContext): Promise<TenantUsage> {
   const e = ctx.principal.entitlements;
-  const [supporters, mail, storage, video, traffic, operators, customDomains] = await Promise.all([
-    ctx.usage.supporters(),
-    ctx.usage.mailsThisMonth(),
-    ctx.usage.storageBytes(),
-    ctx.videos.usage(),
-    ctx.traffic.month(trafficMonth(ctx.clock.now())),
-    ctx.usage.operators(),
-    ctx.usage.customHostnames(),
-  ]);
+  const [supporters, mail, storage, video, traffic, operators, customDomains, members] =
+    await Promise.all([
+      ctx.usage.supporters(),
+      ctx.usage.mailsThisMonth(),
+      ctx.usage.storageBytes(),
+      ctx.videos.usage(),
+      ctx.traffic.month(trafficMonth(ctx.clock.now())),
+      ctx.usage.operators(),
+      ctx.usage.customHostnames(),
+      ctx.members.list(),
+    ]);
   return {
     supporters: { used: supporters, max: e['supporters.max'] },
     mail: { usedThisMonth: mail, max: e['mail.monthly_max'] },
@@ -50,6 +75,7 @@ export async function readUsage(ctx: TransactionContext): Promise<TenantUsage> {
     traffic: { audioBytesThisMonth: traffic.audio, videoBytesThisMonth: traffic.video },
     operators: { used: operators, max: e['operators.max'] },
     customDomains: { used: customDomains, max: e['custom_domains.max'] },
+    admins: adminStanding(members),
     status: ctx.principal.tenantStatus,
   };
 }
@@ -58,7 +84,7 @@ export const getUsage = defineUseCase({
   name: 'tenant.usage.get',
   kind: 'query',
   description:
-    'Show how much of each limit this site uses: supporters, mail this month, storage, video, operators and custom domains, and the sound and video sent this month.',
+    'Show how much of each limit this site uses: supporters, mail this month, storage, video, operators and custom domains, the sound and video sent this month, and whether an invited administrator has yet to log in.',
   requires: 'tenant:admin',
   // Strict: an input without fields still refuses what it does not know.
   input: z.object({}).strict(),
