@@ -22,13 +22,14 @@ A signature is stored at once; its confirmation mail follows from the queue. So 
 
 The worker looks every minute at the mail that waits and every hour at the limits. A signal is a `CapacityWarning` to the `ErrorReporter` ([observability.md](observability.md#error-reports)): a log line always, and with `ERROR_REPORTING_DSN` an issue in the tracker, which can mail it. The message has no numbers, so the tracker keeps one issue; the numbers are in the tags.
 
-| Signal                                  | When                                                                                                                                                    |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| mail waits                              | the oldest event in the outbox is five minutes old, or three mails were refused or unanswered for that long                                             |
-| a site is near its supporter limit      | 80% of `supporters.max`                                                                                                                                 |
-| a site is near its mail limit           | 70% of `mail.monthly_max`                                                                                                                               |
-| the installation is near its mail quota | the mail of all sites together reaches 70% of `MAIL_MONTHLY_QUOTA`; mail of an erased person no longer counts                                           |
-| a site sent a terabyte                  | the sound and video of one site reach 1 TB in a calendar month ([entitlements.md](entitlements.md#traffic)); once per month, and nothing is slowed down |
+| Signal                                  | When                                                                                                                                                                   |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| mail waits                              | the oldest event in the outbox is five minutes old, or three mails were refused or unanswered for that long                                                            |
+| a site is near its supporter limit      | 80% of `supporters.max`                                                                                                                                                |
+| a site is near its mail limit           | 70% of `mail.monthly_max`                                                                                                                                              |
+| a site is over a limit                  | more supporters than `supporters.max`, or more mail this month than `mail.monthly_max`; only a soft limit allows it ([entitlements.md](entitlements.md#hard-and-soft)) |
+| the installation is near its mail quota | the mail of all sites together reaches 70% of `MAIL_MONTHLY_QUOTA`; mail of an erased person no longer counts                                                          |
+| a site sent a terabyte                  | the sound and video of one site reach 1 TB in a calendar month ([entitlements.md](entitlements.md#traffic)); once per month, and nothing is slowed down                |
 
 A signal is given once when its condition begins and again only after it ended. The process remembers that, so a restart may repeat one; the terabyte signal alone is remembered on the month's row and is not repeated. Mail of a suspended site waits on purpose and gives none, and mail the worker no longer looks at, such as a sign-in link that expired during an outage, stops counting.
 

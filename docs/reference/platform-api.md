@@ -52,7 +52,7 @@ A **tenant** in an answer:
 
 `storedEntitlements` is exactly what the hoster last sent; `entitlements` is that document merged over the defaults, which is what the tenant gets. `PUT …/entitlements` replaces the stored document: send the whole thing, not a patch.
 
-**Usage** is what `tenant.usage.get` answers the site's own admin, read in the site's own transaction, so a site and its host never see two numbers ([entitlements.md](entitlements.md#usage)): `{ used, max }` per limit, the bytes of sound and video sent this month, where the administrators stand (`admins`), and `status`. It is the one place a hoster reads how a site stands against its limits.
+**Usage** is what `tenant.usage.get` answers the site's own admin, read in the site's own transaction, so a site and its host never see two numbers ([entitlements.md](entitlements.md#usage)): `{ used, max }` per limit, for `supporters` and `mail` also `soft` and `over` (how far past `max`; zero under it) and for `mail` the `ceiling` (null while hard), the bytes of sound and video sent this month, where the administrators stand (`admins`), and `status`. It is the one place a hoster reads how a site stands against its limits.
 
 ```json
 {
@@ -149,6 +149,8 @@ Flat keys, the names of ADR 015 rule 2. Missing keys get the default; an empty d
 | `blocks`                   | `{ type: false }` | `{}` (all on) | (per block type when a tree is saved)                     |
 | `supporters.max`           | limit             | 1 000 000     | `form.submit`, for a new address only                     |
 | `mail.monthly_max`         | limit             | 1 000 000     | form mail and `mailing.edition.send`                      |
+| `mail.monthly_ceiling`     | limit             | 0             | the same two, where a soft `mail.monthly_max` refuses     |
+| `soft_limits`              | list of limits    | `[]` (none)   | `enforcedLimit`: `supporters.max`, `mail.monthly_max`     |
 | `mail.bulk_per_minute`     | limit             | 120           | `mailing.edition.deliver`: newsletter throughput          |
 | `media.storage_max_bytes`  | limit             | 50 GiB        | `media.upload` (original plus every variant)              |
 | `video.storage_max_bytes`  | limit             | 10 GiB        | `media.video.create` (originals and playback versions)    |
@@ -161,6 +163,15 @@ Flat keys, the names of ADR 015 rule 2. Missing keys get the default; an empty d
 | `ai.operator_hourly_max`   | limit             | 30            | the same two, one operator's proposals in the last hour   |
 
 A refused action is `403` with `urn:mycel:problem:limit_exceeded` and an issue naming the key (`entitlements.limit.supporters.max`, `entitlements.feature-off`); the admin and the public pages turn that into "ask your host", never a price. Only growth is blocked: what a tenant already has stays published (ADR 015 rule 7).
+
+**A soft limit** (ADR 015 rule 9, [entitlements.md](entitlements.md#hard-and-soft)) refuses nothing at `max`. `soft_limits` takes `supporters.max` and `mail.monthly_max` and nothing else. A document that softens mail must also set `mail.monthly_ceiling`, at or above `mail.monthly_max`; without it, or with a ceiling and no soft mail, the answer is `400` with an issue on `mail.monthly_ceiling`. For a site that pays by size and one that is on trial:
+
+```json
+{ "supporters.max": 5000, "mail.monthly_max": 20000, "soft_limits": ["supporters.max", "mail.monthly_max"], "mail.monthly_ceiling": 40000 }
+{ "supporters.max": 250, "mail.monthly_max": 1000 }
+```
+
+The numbers are examples; what a tier holds is the hoster's (ADR 015 rule 3).
 
 **Status** is not an entitlement. A `suspended` tenant answers every command with `403 urn:mycel:problem:suspended`, except the two data-subject rights, export and `supporter.erase` (ADR 015 rule 7 as amended); queries keep working, so the public site stays readable and the admin stays open.
 
