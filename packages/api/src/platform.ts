@@ -27,6 +27,8 @@ import {
   type OperatorErasureResult,
   notFound,
   SiteVisibility,
+  TenantRemovalInput,
+  type TenantRemoval,
   TenantStatus,
   type TenantUsage,
   UseCaseError,
@@ -71,6 +73,15 @@ export interface PlatformStore {
   eraseOperator(operatorId: string): Promise<OperatorErasureResult>;
   /** ADR 035 rule 3: `tenant:admin` for an address, only on a tenant without an admin. */
   restoreAdmin(tenantId: string, email: string): Promise<AdminRestoreResult | null>;
+  /**
+   * ADR 015 rule 7: register the removal of a suspended site; null for an unknown tenant. The
+   * worker removes, within the hour.
+   */
+  remove(id: string, input: TenantRemovalInput): Promise<TenantRemoval | null>;
+  /** The register of removed sites, newest first. */
+  removals(): Promise<TenantRemoval[]>;
+  /** Withdraw a registration in force; null when there is none for that id. */
+  revokeRemoval(id: string): Promise<TenantRemoval | null>;
   /** Stuck work across tenants, read as mycel_ops (TODO #17c, migration 0016). */
   ops: PlatformOpsStore;
 }
@@ -230,6 +241,32 @@ export function createPlatformApp({
       kind: restored.kind,
     });
     return c.json(restored);
+  });
+
+  // ADR 015 rule 7: removing a site is asked here and carried out by the worker, under a role no
+  // front can enter (ADR 011 rule 2). Only a suspended site, and not one whose gifts still run.
+  // The answer is the register row; the site is gone when `GET /tenants/:id` answers 404.
+  app.post('/tenants/:id/delete', async (c) => {
+    const id = parse(Id, c.req.param('id'));
+    const input = parse(TenantRemovalInput, await readJson(c.req));
+    const removal = found(await store.remove(id, input));
+    log.info('platform: tenant removal registered', {
+      tenantId: id,
+      slug: removal.slug,
+      eraseOperators: removal.eraseOperators,
+    });
+    return c.json(removal, 202);
+  });
+
+  app.get('/removals', async (c) => c.json({ removals: await store.removals() }));
+
+  // A site removed by mistake and brought back from a backup would be removed again.
+  app.post('/removals/:id/revoke', async (c) => {
+    const id = parse(Id, c.req.param('id'));
+    const removal = await store.revokeRemoval(id);
+    if (!removal) throw notFound('removal in force');
+    log.info('platform: tenant removal revoked', { tenantId: id, slug: removal.slug });
+    return c.json(removal);
   });
 
   // Stuck work (TODO #17c): counts per tenant, then the rows, a page at a time; and the three

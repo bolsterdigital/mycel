@@ -88,6 +88,7 @@ import {
   type JobPool,
   type RecurringJob,
 } from '@mycel/db';
+import { removeRegisteredTenants, type RemovalDeps } from './tenants/removal.js';
 
 /**
  * Job types that run in a pool of their own: an export reads a whole tenant and its
@@ -125,6 +126,7 @@ export const RECURRING_JOBS: readonly RecurringJob[] = [
   { type: 'tenant.export.expire', cadence: 'daily' },
   { type: 'erasures.apply', cadence: 'daily' },
   { type: 'retention.apply', cadence: 'daily' },
+  { type: 'tenants.remove', cadence: 'hourly' },
   { type: 'donations.reconcile', cadence: 'hourly' },
   { type: 'subscriptions.charge', cadence: 'hourly' },
   { type: 'results.mails', cadence: 'hourly' },
@@ -436,6 +438,7 @@ export function jobHandlers({
   editions,
   audio,
   socialConversation,
+  removals,
 }: {
   uow: UnitOfWork;
   operatorDb: ReturnType<typeof createDb>;
@@ -460,6 +463,8 @@ export function jobHandlers({
   /** The codec; without it the audio job fails, which suites that decode nothing allow. */
   audio?: AudioExtractor | undefined;
   socialConversation?: { enabled: boolean; refresh(tenantId: string): Promise<void> };
+  /** Removing registered sites; without it the job fails, which suites that remove none allow. */
+  removals?: Pick<RemovalDeps, 'blobs' | 'by' | 'log'> | undefined;
 }): JobHandlers {
   const exportConfig = (): ExportJobConfig => {
     if (!exports) throw new Error('the export jobs are not configured in this worker');
@@ -735,5 +740,10 @@ export function jobHandlers({
     'retention.apply': platformJob('retention.apply', () =>
       applyAllRetention(uow, operatorDb, tenantIds, mail.clock.now(), errors)
     ),
+    // On the operator connection, which alone may enter mycel_removal (0118).
+    'tenants.remove': platformJob('tenants.remove', () => {
+      if (!removals) throw new Error('removing sites is not configured in this worker');
+      return removeRegisteredTenants({ uow, operatorDb, errors, ...removals });
+    }),
   } satisfies Record<JobType, JobHandler>;
 }

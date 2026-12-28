@@ -41,6 +41,7 @@ Two tables change on the way:
 | `tenant_exports`                                                | Earlier archives of this site (below); an archive in an archive would grow with every export.                                                |
 | `site_passes`                                                   | Codes and passes to view a closed site ([hostnames.md](hostnames.md#a-closed-site)), for this installation's admin and address.              |
 | `operators`, `operator_erasures`                                | Accounts of people who log in here and this installation's register of erased ones; a membership carries the address and source id instead.  |
+| `tenant_removals`                                               | This installation's register of removed sites; an archive with the id of a removed site is refused here.                                     |
 | The `tenants` row                                               | It is in the manifest; import creates the tenant through the platform path, with its audit row.                                              |
 | `api_keys`                                                      | Credentials of this installation. A hash that travels works here; create new keys after an import.                                           |
 | `sending_domains`                                               | A registration at this installation's mail provider ([mail.md](mail.md#sending-domain)); set the domain up again after an import.            |
