@@ -6,11 +6,14 @@
      so a question within a group is one outline deep.
      `searchable` is for a list that can grow past a screen (#133): above eight options the chosen
      ones come first and the rest scrolls inside a box of a fixed height, which is the whole path
-     without JavaScript; the script adds a search and a line naming what is chosen, so a choice made
-     deep in the list stays in view. Only the form changes: what is posted is still the checkboxes,
-     and the order of the list says nothing about the order saved. Rejected: moving a box to the top
-     the moment it is ticked (the row leaves under the pointer and takes focus with it), and a
-     listbox widget (it needs a script to choose at all). -->
+     without JavaScript. With it there is a search, and a line naming what is chosen, so a choice
+     made deep in the list stays in view. Both have their place from the first HTML, the line filled
+     and the search disabled until its script runs, so nothing below them moves; without scripting
+     ui.css leaves them out. Only the form changes: what is posted is still the checkboxes, and the
+     order of the list says nothing about the order saved. Rejected: moving a box to the top the
+     moment it is ticked (the row leaves under the pointer and takes focus with it), a listbox
+     widget (it needs a script to choose at all), and a search that takes text before its script
+     runs (Enter would save the whole form). -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { ui } from '../../../../i18n/index.js';
@@ -72,6 +75,7 @@
         ]
       : options
   );
+  const chosen = $derived(options.filter((o) => selected.includes(o.value)).map((o) => o.label));
 </script>
 
 {#snippet row(option: Option)}
@@ -106,18 +110,17 @@
   {#if error}<p class="ui-error" id="{id}-error">{error}</p>{/if}
   {#if long}
     <div class="ui-choice-picker" data-choice-picker>
-      <div class="ui-choice-tools" data-choice-tools hidden>
-        <p class="ui-choice-chosen" data-choice-chosen hidden>
-          {t('admin.ui.choices.chosen')} <span data-choice-names></span>
+      <div class="ui-choice-tools" data-choice-tools>
+        <p class="ui-choice-chosen" data-choice-chosen hidden={chosen.length === 0}>
+          {t('admin.ui.choices.chosen')} <span data-choice-names>{chosen.join(', ')}</span>
         </p>
-        <Field
-          id="{id}-search"
-          label={t('admin.ui.choices.search')}
-          {locale}
-          type="search"
-          autocomplete="off"
-          data-choice-search
-        />
+        <Field id="{id}-search" label={t('admin.ui.choices.search')} {locale}>
+          {#snippet control({ id })}
+            <!-- Written out: Field spreads its attributes, and a hydrating page sets a spread
+                 again, which would disable the search after its script enabled it. -->
+            <input {id} type="search" autocomplete="off" data-choice-search disabled />
+          {/snippet}
+        </Field>
         <p
           class="ui-hint"
           role="status"

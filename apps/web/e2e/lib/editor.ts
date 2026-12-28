@@ -44,6 +44,26 @@ export async function reloadsEditor(page: Page, submit: () => Promise<void>): Pr
   await editorReady(page);
 }
 
+/**
+ * Open the edit screen as the server sent it: all the HTML is in and no script has moved anything
+ * yet. Returns what lets the scripts go. Both kinds are held: the app's, and the admin modules with
+ * a tag of their own. Those run before `DOMContentLoaded`, so waiting for that event measures a
+ * page they already changed, and right after `commit` the side column may still be coming in.
+ * `nav.js` is not held: it is classic and holds up the HTML itself, to run before the first paint.
+ * A later call holds again, as Playwright asks the newest route first.
+ */
+export async function openUnscripted(page: Page, url: string): Promise<() => void> {
+  let release!: () => void;
+  const released = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/(_app\/immutable\/.+|_admin\/(?!nav\.js)[\w-]+)\.js$/, async (route) => {
+    await released;
+    await route.continue();
+  });
+  await page.goto(url, { waitUntil: 'commit' });
+  await expect.poll(() => page.evaluate(() => document.readyState)).not.toBe('loading');
+  return release;
+}
+
 /** Make a page in nl and en through the "new" form; returns its edit URL. */
 export async function newPage(page: Page, slug: string, title: string, en = `${title} (en)`) {
   await page.goto('/admin/probe/content/new?type=page');

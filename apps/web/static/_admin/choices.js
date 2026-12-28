@@ -1,19 +1,20 @@
 // Progressive enhancement for a long Choices list (#133): a search over the labels and a line naming
-// what is chosen. The checkboxes in their bounded box stay the whole path without this script, and
-// nothing here posts: the search has no name, and a row the search hides still sends its value.
+// what is chosen. The server sends both at their real size, so starting moves nothing: this script
+// enables the search and keeps the line up to date. The checkboxes in their bounded box stay the
+// whole path without it, and nothing here posts: the search has no name, and a row the search hides
+// still sends its value.
 // Rejected: asking the server per keystroke (the whole list is already in the page), and searching
 // exactly (an editor who types "muller" should find Müller).
 const fold = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase();
 const labelOf = (row) => row.querySelector('label')?.textContent.trim() ?? '';
 
 for (const picker of document.querySelectorAll('[data-choice-picker]')) {
-  const tools = picker.querySelector('[data-choice-tools]');
   const search = picker.querySelector('[data-choice-search]');
   const list = picker.querySelector('[data-choice-list]');
   const count = picker.querySelector('[data-choice-count]');
   const chosen = picker.querySelector('[data-choice-chosen]');
   const names = picker.querySelector('[data-choice-names]');
-  if (!tools || !search || !list || !count || !chosen || !names) continue;
+  if (!search || !list || !count || !chosen || !names) continue;
   const rows = () => [...list.querySelectorAll('.ui-choice')];
 
   const filter = (resetScroll) => {
@@ -52,7 +53,7 @@ for (const picker of document.querySelectorAll('[data-choice-picker]')) {
   });
   list.addEventListener('change', showChosen);
 
-  tools.hidden = false;
+  search.disabled = false;
   // A reload can restore what was typed, ticked and scrolled before it. Resetting the scroll
   // after these DOM changes would also force layout during startup.
   filter(false);
