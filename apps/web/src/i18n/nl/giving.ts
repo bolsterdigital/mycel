@@ -6,9 +6,22 @@ export const giving: Partial<Record<UiKey, string>> = {
   'admin.forms.option.signup': 'Nieuwsbriefaanmelding',
   'admin.forms.option.contact': 'Contact',
   'admin.forms.option.petition': 'Petitie',
-  'admin.forms.option.rsvp': 'Inschrijving',
+  'admin.forms.option.rsvp': 'Aanmelding (evenement, training)',
   'admin.forms.option.donation': 'Donatie',
   'admin.forms.option.membership': 'Lidmaatschap',
+  'admin.forms.option.other': 'Ander formulier',
+  'admin.forms.kind.signup.about':
+    'Voor je nieuwsbrief. Wie zich aanmeldt, bevestigt dat eerst via een mail.',
+  'admin.forms.kind.contact.about':
+    'Een vraag of bericht van een bezoeker. De afzender komt niet op de nieuwsbrief.',
+  'admin.forms.kind.petition.about':
+    'Handtekeningen verzamelen. Voor een teller en een eigen pagina start je een campagne.',
+  'admin.forms.kind.rsvp.about':
+    'Om te weten wie er komt. Wie zich aanmeldt, komt niet op de nieuwsbrief.',
+  'admin.forms.kind.donation.about': 'Giften ontvangen, eenmalig of ook per maand of per jaar.',
+  'admin.forms.kind.membership.about': 'Leden werven, die per maand of per jaar betalen.',
+  'admin.forms.kind.other.about':
+    'Voor al het andere, zoals een aanvraag of een enquête. Niemand komt op de nieuwsbrief.',
   'admin.forms.presets': 'Bedragen om uit te kiezen (€)',
   'admin.forms.presets.hint':
     'Drie tot zes bedragen, gescheiden door komma’s, bijvoorbeeld 10, 25, 50. Alleen voor een bedragveld.',

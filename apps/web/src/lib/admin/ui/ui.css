@@ -474,8 +474,8 @@
   .ui-table .numeric {
     text-align: end;
   }
-  /* A role option: its name, then one line of what it may do (RolePicker, #101). */
-  .ui-role {
+  /* An option and one line about it: a role (RolePicker, #101), the kind of a new form. */
+  .ui-choice-about {
     display: grid;
   }
   .ui-table-scroll:has(> .ui-table.stack) {

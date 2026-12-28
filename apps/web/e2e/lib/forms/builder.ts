@@ -1,6 +1,6 @@
-// An operator builds, places and publishes a contact form through native posts, then finds
-// a visitor's real submission through the administration UI.
-import { expect, test, type Page } from '@playwright/test';
+// An operator builds, places and publishes a form through native posts, then finds a visitor's
+// real submission through the administration UI.
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { closeTenantWork, testTenant } from '@mycel/db/testing';
 import { systemPrincipal, useCases } from '@mycel/core';
 import { expectNoAxeViolations } from '../axe';
@@ -12,7 +12,7 @@ import { layoutGate, NARROW, setTextSize } from '../layout';
 import { forwarded, login } from '../login';
 import { authorMail, expectMailDelivery, mailFixture } from './mail';
 
-async function contactFixture(page: Page, locale: string) {
+async function formFixture(page: Page, locale: string, kind: 'contact' | 'other' = 'contact') {
   const slug = `form-builder-${crypto.randomUUID().slice(0, 12)}`;
   const email = `${slug}@probe.test`;
   const tenant = await asOwner((db) =>
@@ -30,7 +30,8 @@ async function contactFixture(page: Page, locale: string) {
   await login(page, inventory, email, { 'accept-language': locale });
   const create = page.locator('form[action="?/create"]');
   await create.locator('[name="name"]').fill('Contact');
-  await create.locator('select').selectOption('contact');
+  await expect(create.locator('[name="kind"][value="contact"]')).toBeChecked();
+  if (kind === 'other') await chooseOther(page, create, locale);
   await create.locator('button').click();
   await expect(page).toHaveURL(/\/forms\/[a-f0-9-]+$/);
   const adminPath = new URL(page.url()).pathname;
@@ -55,8 +56,57 @@ async function contactFixture(page: Page, locale: string) {
   return { slug, email, tenant, principal, adminPath, formId, editor, label, save };
 }
 
+/** The kinds as an operator meets them: a name and a line about each, the whole label a target,
+ *  the arrow keys through all of them in order, and room for it at 320 CSS px and 200% text. */
+async function chooseOther(page: Page, create: Locator, locale: string) {
+  const names =
+    locale === 'nl'
+      ? [
+          'Contact',
+          'Nieuwsbriefaanmelding',
+          'Petitie',
+          'Aanmelding (evenement, training)',
+          'Donatie',
+          'Ander formulier',
+        ]
+      : [
+          'Contact',
+          'Newsletter signup',
+          'Petition',
+          'Registration (event, training)',
+          'Donation',
+          'Other form',
+        ];
+  const kinds = create.getByRole('radio');
+  const about = create.locator('.ui-choice .ui-hint');
+  await expect(create.locator('.ui-choice-about > :first-child')).toHaveText(names);
+  await expect(about).toHaveText(names.map(() => /^\S.+\.$/));
+  await about.nth(2).click();
+  await expect(kinds.nth(2)).toBeChecked();
+  await about.first().click();
+  await kinds.first().focus();
+  for (let i = 1; i < names.length; i++) {
+    await page.keyboard.press('ArrowDown');
+    await expect(kinds.nth(i)).toBeFocused();
+    await expect(kinds.nth(i)).toBeChecked();
+    await expect(kinds.nth(i)).not.toHaveCSS('outline-style', 'none');
+    await expect(kinds.nth(i - 1)).toHaveCSS('outline-style', 'none');
+  }
+  const viewport = page.viewportSize()!;
+  await page.setViewportSize(NARROW);
+  await setTextSize(page, '200%');
+  await layoutGate(page, 'kinds of a new form at 320px / 200%', '#new-form');
+  await expectNoAxeViolations(page);
+  await page
+    .locator('#new-form')
+    .screenshot({ path: test.info().outputPath(`form-kinds-${locale}-320-200.png`) });
+  await setTextSize(page, '100%');
+  await page.setViewportSize(viewport);
+  await expect(kinds.last()).toBeChecked();
+}
+
 export async function recoverField(page: Page, locale: string) {
-  const { tenant, principal, formId, adminPath, editor, label, save } = await contactFixture(
+  const { tenant, principal, formId, adminPath, editor, label, save } = await formFixture(
     page,
     locale
   );
@@ -235,7 +285,7 @@ export async function recoverField(page: Page, locale: string) {
 
 export async function buildAndSubmit(page: Page, locale: string) {
   const { slug, email, tenant, principal, adminPath, formId, editor, label, save } =
-    await contactFixture(page, locale);
+    await formFixture(page, locale, 'other');
   await selectType(page, locale, 'choice');
   await label('Onderwerp', 'Subject');
   const onChoice = editor.locator('[name="optionStep"][value="add"]');
@@ -312,6 +362,12 @@ export async function buildAndSubmit(page: Page, locale: string) {
     });
   }
 
+  // Ticked by the visitor below, and still nobody is on a list: this kind signs no one up.
+  await page.goto(adminPath);
+  await selectType(page, locale, 'consent');
+  await label('Houd me op de hoogte', 'Keep me posted');
+  await save();
+
   const fixture = mailFixture(slug);
   await page.goto(adminPath);
   await page.goto(adminPath + '/settings/notifications');
@@ -326,6 +382,7 @@ export async function buildAndSubmit(page: Page, locale: string) {
   await publicForm.getByLabel('Naam').fill('Ada');
   await publicForm.getByLabel('Onderwerp').selectOption({ label: 'Waarneming' });
   await publicForm.getByLabel('Wat zag je?').fill('Een otter in de stad');
+  await publicForm.getByLabel('Houd me op de hoogte').check();
   await pastMinimumFillTime(visitor);
   await publicForm.locator('button[type="submit"]').click();
   await expect(visitor).toHaveURL(/\/thanks(?:\?|$)/);
@@ -346,6 +403,15 @@ export async function buildAndSubmit(page: Page, locale: string) {
     .locator('a')
     .click();
   await expect(page.locator('main')).toContainText('Een otter in de stad');
+  await page.goto(`/admin/${slug}/forms`);
+  await expect(page.locator(`#form-${formId}`)).toContainText(
+    locale === 'nl' ? 'Ander formulier' : 'Other form'
+  );
+  // The worker has handled both submissions, since their mail went out.
+  const { total } = await withInvoker((invoker) =>
+    invoker.run(useCases.listSupporters, principal, {})
+  );
+  expect(total).toBe(0);
   await asOwner((db) => closeTenantWork(db, [tenant.id]));
 }
 
@@ -485,7 +551,7 @@ async function publishFormPage(page: Page, site: string, formId: string, locale:
 
 // Exercise the stored definition through both projections, including a real two-language page.
 export async function localizedHelp(page: Page, locale: string) {
-  const { slug, tenant, principal, adminPath, formId, editor, label, save } = await contactFixture(
+  const { slug, tenant, principal, adminPath, formId, editor, label, save } = await formFixture(
     page,
     locale
   );

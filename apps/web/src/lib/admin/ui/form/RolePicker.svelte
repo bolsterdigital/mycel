@@ -38,7 +38,7 @@
 </script>
 
 {#snippet roleLabel(option: { value: string; label: string })}
-  <span class="ui-role">
+  <span class="ui-choice-about">
     <span>{option.label}</span>
     <span class="ui-hint">{t(`admin.role.${option.value}.about` as UiKey)}</span>
   </span>
