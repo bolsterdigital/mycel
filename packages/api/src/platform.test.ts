@@ -18,7 +18,7 @@ import { FakeInputHasher, MemoryBlobStore, probeForm, runSuffix } from '@mycel/c
 import { createDb, uuidv7 } from '@mycel/db';
 import { asRole, closeTenantWork, requireDatabase, migrateSchema } from '@mycel/db/testing';
 import { createApp } from './app.js';
-import { removeRegisteredTenants } from './removal.js';
+import { removeRegisteredTenants } from './tenants/removal.js';
 import { createRuntime, loadConfig, tokenFingerprint, type Runtime } from './runtime/compose.js';
 
 const env = process.env;

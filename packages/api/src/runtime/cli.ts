@@ -54,7 +54,7 @@ import {
   s3ConfigOf,
 } from './compose.js';
 import { OPS_REFUSALS } from '../platform.js';
-import { removeRegisteredTenants, type RemovedSite } from '../removal.js';
+import { removeRegisteredTenants, type RemovedSite } from '../tenants/removal.js';
 import { runSetup, type SetupInput } from './setup.js';
 import type { WordpressOptions } from './wordpress.js';
 

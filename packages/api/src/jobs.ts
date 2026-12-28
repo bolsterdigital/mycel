@@ -88,7 +88,7 @@ import {
   type JobPool,
   type RecurringJob,
 } from '@mycel/db';
-import { removeRegisteredTenants, type RemovalDeps } from './removal.js';
+import { removeRegisteredTenants, type RemovalDeps } from './tenants/removal.js';
 
 /**
  * Job types that run in a pool of their own: an export reads a whole tenant and its

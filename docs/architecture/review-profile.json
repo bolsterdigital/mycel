@@ -21,7 +21,7 @@
         "packages/db/src/infra/schema.ts",
         "packages/db/src/erasures*",
         "packages/db/src/operations/removal*",
-        "packages/api/src/removal*",
+        "packages/api/src/tenants/**",
         "packages/core/src/tenants/removal*",
         "packages/db/src/erasure-backups*",
         "packages/db/src/people/erasures*",
