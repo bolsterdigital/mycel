@@ -51,7 +51,8 @@ export const load: PageServerLoad = async ({
           ? { etag, 'cache-control': PUBLIC_CACHE }
           : { 'cache-control': NO_STORE }
   );
-  return { ...view, followed, recovery };
+  // A thank-you asks for nothing else (ADR 045 rule 7).
+  return { ...view, announcement: followed ? null : view.announcement, followed, recovery };
 };
 
 export const actions: Actions = {

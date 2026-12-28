@@ -318,6 +318,33 @@ describe('theme tokens', () => {
     expect(themeCss(old as ResolvedTheme)).toBe(themeCss(DEFAULT_THEME));
   });
 
+  it('gives the announcement bar the highlight pair, turned around on a header of that colour', () => {
+    const pairs = (theme: ResolvedTheme) => {
+      const all = (name: string) =>
+        [...themeCss(theme).matchAll(new RegExp(`--${name}: (#[0-9a-f]{6});`, 'gi'))].map((m) =>
+          m[1]!.toLowerCase()
+        );
+      const [fg, bg, header] = ['announcement-fg', 'announcement-bg', 'chrome-header-bg'].map(all);
+      return ['light', 'dark'].map((_, i) => ({ fg: fg![i], bg: bg![i], header: header![i] }));
+    };
+    for (const theme of themes)
+      for (const role of CHROME_ROLES) {
+        const bars = pairs({ ...theme, chrome: { ...theme.chrome, header: role } });
+        (['light', 'dark'] as const).forEach((mode, i) => {
+          const palette = theme.palettes[mode];
+          const highlight = palette.ctaHighlight ?? palette.primary;
+          const { fg, bg, header } = bars[i]!;
+          // One of the two measured pairs' ways round, and never the header's own background.
+          expect([fg, bg].sort()).toEqual(
+            [highlight.foreground, highlight.background].map((c) => c.toLowerCase()).sort()
+          );
+          expect(bg, `${role} ${mode}`).not.toBe(header);
+          if (role === 'primary' && !palette.ctaHighlight)
+            expect(bg).toBe(highlight.foreground.toLowerCase());
+        });
+      }
+  });
+
   it('adds an article card choice as fixed lines, and nothing for the surface card at 3:2', () => {
     const { cardStyle: _, cardImage: __, ...old } = DEFAULT_THEME;
     const base = themeCss(DEFAULT_THEME);

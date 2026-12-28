@@ -371,6 +371,19 @@ describe('dossiers (MY-260)', () => {
   });
 });
 
+describe('the announcement switch (ADR 045 rule 7)', () => {
+  it('is false or absent on a page and an article, as the pre-footer switch is', () => {
+    const doc = { defaultLocale: 'nl', locales: ['nl'], title: { nl: 'Huur' }, blocks: [] };
+    for (const type of ['page', 'article']) {
+      const parse = (announcement: unknown) =>
+        ContentDocument.safeParse({ ...doc, type, announcement });
+      expect(parse(false).data, type).toMatchObject({ announcement: false });
+      expect(parse(undefined).success, type).toBe(true);
+      expect(parse(true).success, type).toBe(false);
+    }
+  });
+});
+
 describe('routes and tags (brief #8a § 2)', () => {
   it('turns a title into a valid slug, or nothing', () => {
     expect(slugFromTitle('  Wat we doen in 2026 ')).toBe('wat-we-doen-in-2026');

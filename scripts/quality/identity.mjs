@@ -31,6 +31,7 @@ export function validateIdentity(expected, facts) {
     if (facts.images < expected.minImages || facts.brokenImages) reasons.push('images');
     if (!facts.fonts?.includes(expected.font)) reasons.push('font');
     if (!facts.themeStylesheet) reasons.push('theme');
+    if (expected.announcement && !facts.announcement) reasons.push('announcement');
   }
   if (expected.publicNoindex) {
     // A search results page: no content of its own, so it says noindex and points at the empty

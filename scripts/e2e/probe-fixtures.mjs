@@ -197,6 +197,23 @@ export async function openLanding(invoker, admin, useCases, itemId) {
   });
 }
 
+/**
+ * A bar above the header for the page `slug`, on every other page of the site (ADR 045). Reused
+ * when the database has one, like every fixture here.
+ */
+export async function announce(invoker, admin, useCases, slug) {
+  const { announcements } = await invoker.run(useCases.listAnnouncements, admin, { locale: 'nl' });
+  if (announcements.length) return;
+  const { items } = await invoker.run(useCases.listItems, admin, { type: 'page', slug });
+  const bar = await invoker.run(useCases.createAnnouncement, admin, {
+    target: { kind: 'content', itemId: items[0].id },
+  });
+  await invoker.run(useCases.publishAnnouncement, admin, {
+    announcementId: bar.id,
+    baseVersion: bar.version,
+  });
+}
+
 export async function seedSampleArticle(invoker, admin, useCases, uow) {
   // An article with an author and a section, published in nl and en, for public-site.spec.ts
   // for `/articles/<slug>`, its `/en/` twin, and the public metadata of the read route.

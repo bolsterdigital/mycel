@@ -1,0 +1,241 @@
+/* The announcement bar above the site header (ADR 045), rendered by SiteAnnouncement.svelte.
+   One link in the site's highlight pair and at most one object beside its words: a campaign's
+   count as a tally counter, or an event's date as calendar blocks. Both are tiles in that pair
+   inverted, so their contrast is the figure the theme check measured. `--announcement-*` is the
+   pair, turned around where the header has the same background, or the two would read as one
+   (tokens.ts).
+
+   The bar is in the flow and scrolls away with the page. Rejected: a sticky one, which with the
+   header takes a fifth of a phone screen, and an ellipsis on a long text, which hides the reason
+   to follow the link; the text wraps and the bar grows. */
+.site-announcement {
+  /* A tile follows the text size, but seven of them and a currency sign always fit the bar. */
+  --sa-tile: min(1.75rem, 11cqi);
+  --sa-tile-radius: clamp(2px, var(--radius), 5px);
+  container: site-announcement / inline-size;
+  position: relative;
+  background: var(--announcement-bg);
+  color: var(--announcement-fg);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  /* A name of its own, so it stands still with the header while the page under them changes. */
+  view-transition-name: site-announcement;
+}
+
+/* As wide as the header under it, so the label stands above the logo. */
+.sa-inner {
+  display: grid;
+  min-block-size: var(--tap);
+  padding-inline: var(--frame-inset);
+}
+
+.sa-link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  padding-block: 0.625rem;
+  color: inherit;
+  text-decoration: none;
+}
+/* Inside the bar, in its own text colour: a ring around it would fall over the header and off the
+   screen, and the halo of the general ring belongs to a ring outside its element. */
+.sa-link:focus-visible {
+  outline: 0.125rem solid currentColor;
+  outline-offset: -0.3125rem;
+  border-radius: 0.125rem;
+  box-shadow: none;
+}
+
+/* Narrow: the message is running text and the action follows its last word. */
+.sa-message,
+.sa-what {
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  /* Only a word that could fill a line by itself is hyphenated. */
+  hyphenate-limit-chars: 14 5 5;
+}
+.sa-label {
+  font-weight: 700;
+  margin-inline-end: 0.15em;
+}
+/* The room before the action is at the end of the text and not at the start of the action, so an
+   action on a line of its own starts under the label. */
+.sa-what {
+  margin-inline-end: 0.25em;
+}
+/* It moves to the next line as a whole, and still wraps where it is wider than the bar. */
+.sa-action {
+  display: inline-block;
+  font-weight: 600;
+}
+.sa-action-words {
+  text-decoration: underline;
+  text-decoration-thickness: 0.0625rem;
+  text-underline-offset: 0.2em;
+}
+.sa-arrow {
+  display: inline-block;
+  transition: translate 160ms ease-out;
+}
+.sa-link:hover .sa-action-words {
+  text-decoration-thickness: 0.125rem;
+}
+.sa-link:hover .sa-arrow {
+  translate: 0.2em 0;
+}
+
+/* The object and its caption, which wraps under it before it would run out of the bar. */
+.sa-device {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.625rem;
+  min-inline-size: 0;
+  padding-block-start: 0.5rem;
+}
+.sa-caption {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  font-size: 0.875rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+/* The tally counter: one tile per digit. */
+.sa-wheels {
+  display: inline-flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  row-gap: 0.125rem;
+  max-inline-size: 100%;
+  font-family: var(--font-heading);
+  font-weight: var(--heading-weight);
+  font-size: calc(var(--sa-tile) * 0.607);
+  font-variant-numeric: lining-nums;
+  line-height: var(--sa-tile);
+}
+.sa-unit {
+  margin-inline-end: 0.3em;
+}
+.sa-wheel,
+.sa-block {
+  border-radius: var(--sa-tile-radius);
+  background: var(--announcement-fg);
+  color: var(--announcement-bg);
+}
+.sa-wheel {
+  position: relative;
+  flex: none;
+  inline-size: calc(var(--sa-tile) * 0.72);
+  block-size: var(--sa-tile);
+  margin-inline-start: 0.125rem;
+  overflow: clip;
+  text-align: center;
+}
+.sa-wheel:first-child {
+  margin-inline-start: 0;
+}
+/* A new group of three starts a little further away: the thousands, without a point or comma. */
+.sa-wheel[data-group] {
+  margin-inline-start: 0.375rem;
+}
+/* The drum: darker where a wheel turns away from you. Over the edges of the tile only, so the
+   digit in its middle keeps the measured contrast. */
+.sa-wheel::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    rgb(0 0 0 / 0.26),
+    rgb(0 0 0 / 0) 26%,
+    rgb(0 0 0 / 0) 74%,
+    rgb(0 0 0 / 0.26)
+  );
+  pointer-events: none;
+}
+/* The number is rounded down, and there is more: "3 200+". */
+.sa-more {
+  margin-inline-start: 0.2em;
+}
+
+/* The date: weekday, day and month, the day heaviest. */
+.sa-date {
+  display: inline-flex;
+  flex: none;
+  gap: 0.125rem;
+}
+.sa-block {
+  display: grid;
+  place-items: center;
+  block-size: var(--sa-tile);
+  padding-inline: 0.5em;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1;
+}
+.sa-block-day {
+  min-inline-size: var(--sa-tile);
+  padding-inline: 0.3em;
+  font-family: var(--font-heading);
+  font-weight: var(--heading-weight);
+  font-size: calc(var(--sa-tile) * 0.607);
+}
+
+/* Wide: one row. The words, then the object with its caption towards them, then the action. The
+   query is on the bar and not on the screen, so enlarged text turns it back into rows. */
+@container site-announcement (inline-size >= 48rem) {
+  .sa-inner {
+    min-block-size: 3rem;
+  }
+  .sa-link {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    column-gap: 1.25rem;
+    align-items: center;
+    padding-block: 0.5rem;
+  }
+  .sa-message {
+    display: contents;
+  }
+  .sa-what {
+    grid-column: 1;
+    margin-inline-end: 0;
+  }
+  .sa-device {
+    grid-column: 2;
+    grid-row: 1;
+    padding-block-start: 0;
+  }
+  .sa-device[data-device='tally'] {
+    flex-direction: row-reverse;
+  }
+  .sa-caption {
+    flex: 0 1 auto;
+  }
+  .sa-action {
+    grid-column: 3;
+    white-space: nowrap;
+  }
+}
+
+/* What an opening cover leaves above it for the bar (`.page-cover`, base.css), so its arrow stays
+   on the first screen: the bar's usual height, one row on a wide page and two or three on a narrow
+   one. An estimate like the header's own: a longer text pushes the arrow down by the difference. */
+body:has(.site-announcement) {
+  --site-announcement-height: 3rem;
+}
+@media (width < 48rem) {
+  body:has(.site-announcement) {
+    --site-announcement-height: 3.875rem;
+  }
+  body:has(.site-announcement[data-device]) {
+    --site-announcement-height: 6.125rem;
+  }
+}
+
+/* What is going on now is no part of the page someone keeps. */
+@media print {
+  .site-announcement {
+    display: none;
+  }
+}

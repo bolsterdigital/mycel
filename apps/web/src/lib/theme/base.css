@@ -36,6 +36,7 @@
 @import './blocks/media-stage.css' layer(components);
 @import './blocks/chart.css' layer(components);
 @import './site-chrome.css' layer(components);
+@import './chrome/announcement.css' layer(components);
 @import './controls/button.css' layer(components);
 
 /* A content column measured in the page's own `ch`, inherited as a length, so a heading with a
@@ -386,8 +387,8 @@
   /* The cover header (rules 4 to 6), an article's option: the hero fills the screen under the site
      header. The height is a minimum, so a long title at 200% text grows the header instead of
      being clipped. `--site-header-height` is the plain header's height in CSS: a taller logo
-     pushes the arrow down by its difference, it never hides it. Rejected: measuring in a script,
-     which shifts the page after load. */
+     pushes the arrow down by its difference, it never hides it. An announcement bar adds its own
+     (chrome/announcement.css). Rejected: measuring in a script, which shifts the page after load. */
   .page:has(> .page-cover) {
     padding-block-start: 0;
   }
@@ -405,7 +406,7 @@
     align-content: end;
     justify-items: center;
     gap: var(--space-2);
-    min-height: calc(100svh - var(--site-header-height));
+    min-height: calc(100svh - var(--site-header-height) - var(--site-announcement-height, 0px));
     padding: var(--space-4) var(--gutter) var(--space-3);
     overflow: hidden;
   }

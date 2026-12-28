@@ -1,5 +1,6 @@
 <script lang="ts">
   import '#lib/theme/base.css';
+  import SiteAnnouncement from '#lib/components/SiteAnnouncement.svelte';
   import SiteFooter from '#lib/components/SiteFooter.svelte';
   import SiteHeader from '#lib/components/SiteHeader.svelte';
   import { languageLinks } from '#lib/public/language-links.js';
@@ -64,6 +65,11 @@
 
 {#if data.chrome}
   <a class="public-skip" href="#public-main">{t('public.skip')}</a>
+  <!-- From the page and not from this layout, so a page that shows none (a thank-you, a 404) has
+       none, and the page's ETag knows it (ADR 045 rules 7 and 10). -->
+  {#if page.data.announcement}
+    <SiteAnnouncement bar={page.data.announcement} locale={data.locale} />
+  {/if}
   <SiteHeader
     chrome={data.chrome}
     locale={data.locale}
