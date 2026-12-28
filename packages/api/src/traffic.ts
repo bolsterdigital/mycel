@@ -42,6 +42,11 @@ export function trafficMeter(deps: {
   clock: Clock;
   log: Logger;
   intervalMs?: number;
+  /**
+   * Whether the site is still there, asked only after a write failed: the sum of a removed site
+   * (ADR 015 rule 7) is let go instead of tried again every minute until the process restarts.
+   */
+  exists?: ((tenantId: string) => Promise<boolean>) | undefined;
 }): TrafficMeter {
   const counted = new Map<string, number>();
   let timer: NodeJS.Timeout | undefined;
@@ -56,6 +61,11 @@ export function trafficMeter(deps: {
             ctx.traffic.add(month, 'audio', bytes)
           );
         } catch (e) {
+          // Unknown counts as there: a database that is down answers neither question.
+          if ((await deps.exists?.(tenantId).catch(() => true)) === false) {
+            deps.log.info('traffic of a removed site let go', { tenantId });
+            continue;
+          }
           counted.set(tenantId, (counted.get(tenantId) ?? 0) + bytes);
           deps.log.warn('traffic of a site not written', { tenantId, ...errorFields(e) });
         }

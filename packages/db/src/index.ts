@@ -185,6 +185,13 @@ export {
 } from './operations/jobs.js';
 export { createIdentityStore } from './operators.js';
 export { eraseOperator, reapplyOperatorErasures, restoreTenantAdmin } from './operators/erasure.js';
+export {
+  applyTenantRemoval,
+  listTenantRemovals,
+  pendingTenantRemovals,
+  registerTenantRemoval,
+  revokeTenantRemoval,
+} from './operations/removal.js';
 export { mediaRepository } from './media.js';
 export { createSiteDirectory, SITE_CACHE_TTL_MS } from './hostnames.js';
 export {

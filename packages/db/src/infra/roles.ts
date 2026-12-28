@@ -18,6 +18,7 @@ export type DbRole =
   | 'mycel_janitor'
   | 'mycel_ops'
   | 'mycel_platform'
+  | 'mycel_removal'
   | 'mycel_retention'
   | 'mycel_worker';
 
@@ -35,6 +36,15 @@ export async function setRole(trx: Trx, role: DbRole): Promise<void> {
  */
 export async function enterTenant(trx: Trx, tenantId: string): Promise<void> {
   await sql`select set_config('role', 'mycel_app', true),
+                   set_config('app.tenant_id', ${tenantId}, true)`.execute(trx);
+}
+
+/**
+ * Enter `tenantId`'s context as mycel_removal (0118): the role that may delete that tenant's
+ * rows and read none of them. Only a connection of the schema owner can.
+ */
+export async function enterTenantRemoval(trx: Trx, tenantId: string): Promise<void> {
+  await sql`select set_config('role', 'mycel_removal', true),
                    set_config('app.tenant_id', ${tenantId}, true)`.execute(trx);
 }
 

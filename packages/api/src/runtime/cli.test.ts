@@ -206,6 +206,25 @@ describe('parseCommand', () => {
       email: 'a@example.org',
     });
     expect(() => parseCommand(['operators', 'erase'])).toThrow(UsageError);
+    expect(parseCommand(['tenants', 'delete', 'demo'])).toEqual({
+      kind: 'tenants.delete',
+      slug: 'demo',
+      eraseOperators: false,
+    });
+    expect(parseCommand(['tenants', 'delete', '--erase-operators', 'demo'])).toEqual({
+      kind: 'tenants.delete',
+      slug: 'demo',
+      eraseOperators: true,
+    });
+    expect(() => parseCommand(['tenants', 'delete'])).toThrow(UsageError);
+    expect(() => parseCommand(['tenants', 'delete', 'demo', 'other'])).toThrow(UsageError);
+    expect(parseCommand(['tenants', 'removals'])).toEqual({ kind: 'removals.list' });
+    expect(parseCommand(['tenants', 'removals', 'apply'])).toEqual({ kind: 'removals.apply' });
+    expect(parseCommand(['tenants', 'removals', 'revoke', 'demo'])).toEqual({
+      kind: 'removals.revoke',
+      slug: 'demo',
+    });
+    expect(() => parseCommand(['tenants', 'removals', 'revoke'])).toThrow(UsageError);
     expect(parseCommand(['ops', 'summary'])).toEqual({ kind: 'ops.summary' });
     expect(parseCommand(['ops', 'list', 'mail', 'demo'])).toEqual({
       kind: 'ops.list',

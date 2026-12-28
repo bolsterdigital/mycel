@@ -14,7 +14,7 @@ The 37 filters on `main` of 2026-10-29 were checked against this rule: each is e
 
 ## Migrations
 
-A migration is plain forward-only SQL and is never edited once it is on `main` (`schema_migrations.checksum` refuses a changed file). The header is a comment that opens with the number (`-- 0030: …`), says why the change exists with its TODO or brief, and names the rejected alternative (`Rejected: …`). Policies are named after what they allow: `tenant_isolation` for the `mycel_app` policy, `erasure_apply` for the `mycel_erasure` one.
+A migration is plain forward-only SQL and is never edited once it is on `main` (`schema_migrations.checksum` refuses a changed file). The header is a comment that opens with the number (`-- 0030: …`), says why the change exists with its TODO or brief, and names the rejected alternative (`Rejected: …`). Policies are named after what they allow: `tenant_isolation` for the `mycel_app` policy, `erasure_apply` for the `mycel_erasure` one. A migration that adds a table with a `tenant_id` also calls `select tenant_removal_rights('<table>');` (0118): it gives `mycel_removal` the delete grant and the policy `tenant_removal`, without which removing a site stops at that table; the removal conformance test fails until it does.
 
 Known exceptions, left as they are because a migration on `main` is not edited:
 

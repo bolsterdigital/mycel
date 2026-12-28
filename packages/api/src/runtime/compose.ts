@@ -58,6 +58,7 @@ import {
   siteUrl,
   systemPrincipal,
   readUsage,
+  hasRunningGifts,
   paymentWebhookToken,
   supporterIngestSubscriber,
   type BlobStore,
@@ -104,6 +105,7 @@ import {
   getTenant,
   getTenantBySlug,
   listTenants,
+  listTenantRemovals,
   mailWaiting,
   opsCloseJob,
   opsDeadEvents,
@@ -115,6 +117,8 @@ import {
   ping,
   queueLag,
   restoreTenantAdmin,
+  registerTenantRemoval,
+  revokeTenantRemoval,
   setEntitlements,
   setStatus,
   startJobWorker,
@@ -213,6 +217,9 @@ export function platformOperations(
     // ADR 035: erase an operator account by id; repair a tenant left without an admin.
     eraseOperator: (operatorId: string) => eraseOperator(db, operatorId, by()),
     restoreAdmin: (id: string, email: string) => restoreTenantAdmin(db, id, email, by()),
+    // ADR 015 rule 7: the register of removed sites. The worker or `mycel` removes; this asks.
+    removals: () => listTenantRemovals(db),
+    revokeRemoval: (id: string) => revokeTenantRemoval(db, id, by()),
     // Stuck rows without payloads.
     ops: {
       summary: () => opsSummary(db),
@@ -481,6 +488,9 @@ export function createRuntime(
     hasher: inputHasher,
     requestId: currentContext().requestId,
   });
+  // The gifts are the site's own rows: read in its transaction, as its admin would (ADR 011).
+  const runningGifts = (tenantId: string) =>
+    uow.run(systemPrincipal(tenantId, 'platform'), hasRunningGifts);
   const platformApi: PlatformDeps | undefined = platformToken
     ? {
         token: platformToken,
@@ -491,11 +501,17 @@ export function createRuntime(
             (await getTenant(authDb, id))
               ? uow.run(systemPrincipal(id, 'platform', await identity.tenantAccess(id)), readUsage)
               : null,
+          remove: (id, input) => registerTenantRemoval(authDb, id, input, by(), runningGifts),
         },
       }
     : undefined;
 
-  const traffic = trafficMeter({ uow, clock, log });
+  const traffic = trafficMeter({
+    uow,
+    clock,
+    log,
+    exists: async (id) => (await getTenant(authDb, id)) !== null,
+  });
   stops.push(traffic.stop);
 
   const ready = () => ping(appDb);
@@ -622,6 +638,11 @@ export function createRuntime(
           timeoutMs: config.ASSIST_TIMEOUT_MS,
           retentionDays: config.ASSIST_RETENTION_DAYS,
           clock,
+        },
+        removals: {
+          blobs,
+          by: () => ({ actorId: 'worker', hasher: inputHasher }),
+          log,
         },
         exports: {
           blobs,

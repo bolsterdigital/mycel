@@ -7,11 +7,18 @@
 // Skips without the three database URLs; in CI that is a failure.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { DEFAULT_ENTITLEMENTS, systemPrincipal, trafficMonth, useCases } from '@mycel/core';
-import { probeForm, runSuffix } from '@mycel/core/testing';
+import {
+  DEFAULT_ENTITLEMENTS,
+  noopLogger,
+  systemPrincipal,
+  trafficMonth,
+  useCases,
+} from '@mycel/core';
+import { FakeInputHasher, MemoryBlobStore, probeForm, runSuffix } from '@mycel/core/testing';
 import { createDb, uuidv7 } from '@mycel/db';
 import { asRole, closeTenantWork, requireDatabase, migrateSchema } from '@mycel/db/testing';
 import { createApp } from './app.js';
+import { removeRegisteredTenants } from './removal.js';
 import { createRuntime, loadConfig, tokenFingerprint, type Runtime } from './runtime/compose.js';
 
 const env = process.env;
@@ -379,5 +386,74 @@ describe.skipIf(skip)('platform API', () => {
     expect(audit).toMatchObject([
       { actorKind: 'platform', actorId: tokenFingerprint(TOKEN), subjectId: operatorId },
     ]);
+  });
+  it('registers the removal of a suspended site, and only the operator connection removes it (ADR 015 rule 7)', async () => {
+    const rt = runtime(TOKEN);
+    const app = appOf(rt);
+    const call = (method: string, path: string, body?: unknown) =>
+      app.request(`/platform${path}`, {
+        method,
+        headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+    const slug = `plat-gone-${run}`;
+    const tenant = (await (
+      await call('POST', '/tenants', { slug, name: 'Gone', locales: ['nl'] })
+    ).json()) as { id: string };
+    const admin = systemPrincipal(tenant.id, 'platform-test');
+    await rt.uow.run(admin, (ctx) => ctx.forms.insert(probeForm(uuidv7())));
+
+    // An active site is refused, as is an unknown one and a body with anything else in it.
+    expect((await call('POST', `/tenants/${tenant.id}/delete`, {})).status).toBe(409);
+    expect((await call('POST', `/tenants/${uuidv7()}/delete`, {})).status).toBe(404);
+    await call('PUT', `/tenants/${tenant.id}/status`, { status: 'suspended' });
+    expect((await call('POST', `/tenants/${tenant.id}/delete`, { slug })).status).toBe(400);
+
+    const asked = await call('POST', `/tenants/${tenant.id}/delete`, {});
+    expect(asked.status).toBe(202);
+    expect(await asked.json()).toMatchObject({
+      tenantId: tenant.id,
+      slug,
+      requestedBy: tokenFingerprint(TOKEN),
+      eraseOperators: false,
+      appliedAt: null,
+      revokedAt: null,
+    });
+    // Asking removes nothing: the fronts hold no role that deletes.
+    expect((await call('GET', `/tenants/${tenant.id}`)).status).toBe(200);
+    expect(await (await call('GET', '/removals')).json()).toMatchObject({
+      removals: expect.arrayContaining([expect.objectContaining({ tenantId: tenant.id })]),
+    });
+
+    const operatorDb = createDb(env['DATABASE_URL']!);
+    try {
+      const done = await removeRegisteredTenants(
+        {
+          uow: rt.uow,
+          operatorDb,
+          blobs: new MemoryBlobStore(),
+          by: () => ({ actorId: 'worker', hasher: new FakeInputHasher() }),
+          log: noopLogger,
+        },
+        tenant.id
+      );
+      expect(done.removed).toMatchObject([{ tenantId: tenant.id, slug, operators: 0 }]);
+    } finally {
+      await operatorDb.destroy();
+    }
+    expect((await call('GET', `/tenants/${tenant.id}`)).status).toBe(404);
+    // The slug is held, until the removal is revoked.
+    const taken = await call('POST', '/tenants', { slug, name: 'Again', locales: ['nl'] });
+    expect(taken.status).toBe(409);
+    const revoked = await call('POST', `/removals/${tenant.id}/revoke`);
+    expect(revoked.status).toBe(200);
+    expect(await revoked.json()).toMatchObject({
+      tenantId: tenant.id,
+      revokedAt: expect.any(String),
+    });
+    expect((await call('POST', `/removals/${tenant.id}/revoke`)).status).toBe(404);
+    const again = await call('POST', '/tenants', { slug, name: 'Again', locales: ['nl'] });
+    expect(again.status).toBe(201);
+    made.push(((await again.json()) as { id: string }).id);
   });
 });

@@ -164,6 +164,11 @@ export const JobPayloads = {
    * admission seats (`core/ops/retention.ts`, docs/reference/jobs.md § Retention).
    */
   'retention.apply': z.object({}).strict(),
+  /**
+   * Platform job: carry out the register of removed sites (ADR 015 rule 7), also for a site a
+   * restore brought back. Key `YYYY-MM-DDTHH`.
+   */
+  'tenants.remove': z.object({}).strict(),
 } as const;
 
 export type JobType = keyof typeof JobPayloads;
