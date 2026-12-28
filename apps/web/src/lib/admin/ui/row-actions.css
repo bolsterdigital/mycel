@@ -26,6 +26,14 @@
   .ui-table-scroll:has(.ui-row-actions.inline > :nth-child(5)) {
     --ui-row-actions-takeover: 62rem;
   }
+  /* A column of boxes, the count beside the first heading and the status with its languages on
+     one line take their width first: the buttons give way from 74rem, five from 80rem. */
+  .ui-table-scroll:has(.ui-table-select):has(.ui-row-actions) {
+    --ui-row-actions-takeover: 74rem;
+  }
+  .ui-table-scroll:has(.ui-table-select):has(.ui-row-actions.inline > :nth-child(5)) {
+    --ui-row-actions-takeover: 80rem;
+  }
   /* The row's buttons appear on hover and focus; they keep their place, so a row does not jump,
      and the keyboard reaches them while they are out of sight. */
   .ui-row-actions {
@@ -100,7 +108,7 @@
   /* Two to four: */
   @container (min-width: 58rem) {
     .ui-table-scroll:has(.ui-row-actions.inline > :nth-child(2)):not(
-        :has(.ui-row-actions.inline > :nth-child(5))
+        :has(.ui-row-actions.inline > :nth-child(5), .ui-table-select)
       )
       .ui-row-menu {
       display: none;
@@ -108,7 +116,7 @@
   }
   @container (width < 58rem) {
     .ui-table-scroll:has(.ui-row-actions.inline > :nth-child(2)):not(
-        :has(.ui-row-actions.inline > :nth-child(5))
+        :has(.ui-row-actions.inline > :nth-child(5), .ui-table-select)
       )
       .ui-row-actions-cell {
       display: none;
@@ -116,13 +124,64 @@
   }
   /* Five: */
   @container (min-width: 62rem) {
-    .ui-table-scroll:has(.ui-row-actions.inline > :nth-child(5)) .ui-row-menu {
+    .ui-table-scroll:has(.ui-row-actions.inline > :nth-child(5)):not(:has(.ui-table-select))
+      .ui-row-menu {
       display: none;
     }
   }
   @container (width < 62rem) {
-    .ui-table-scroll:has(.ui-row-actions.inline > :nth-child(5)) .ui-row-actions-cell {
+    .ui-table-scroll:has(.ui-row-actions.inline > :nth-child(5)):not(:has(.ui-table-select))
+      .ui-row-actions-cell {
       display: none;
+    }
+  }
+  /* With a column of boxes, two to four: */
+  @container (min-width: 74rem) {
+    .ui-table-scroll:has(.ui-table-select):not(:has(.ui-row-actions.inline > :nth-child(5)))
+      .ui-row-menu {
+      display: none;
+    }
+  }
+  @container (width < 74rem) {
+    .ui-table-scroll:has(.ui-table-select):has(.ui-row-actions.inline > :nth-child(2)):not(
+        :has(.ui-row-actions.inline > :nth-child(5))
+      )
+      .ui-row-actions-cell {
+      display: none;
+    }
+  }
+  /* With a column of boxes, five: */
+  @container (min-width: 80rem) {
+    .ui-table-scroll:has(.ui-table-select):has(.ui-row-actions.inline > :nth-child(5))
+      .ui-row-menu {
+      display: none;
+    }
+  }
+  @container (width < 80rem) {
+    .ui-table-scroll:has(.ui-table-select):has(.ui-row-actions.inline > :nth-child(5))
+      .ui-row-actions-cell {
+      display: none;
+    }
+  }
+  /* A row of work stays one line when the menu holds its actions: the menu's label stands at the
+     end of the title's line, and the open menu under it. The title keeps the room free. Only
+     where the table has the width: on a phone the menu stays under the title, inside the part of
+     a scrolling table that is in sight. Rejected: the menu under the title at every width, which
+     made a row two lines on every screen narrower than the row of buttons. */
+  @container (min-width: 40rem) {
+    .ui-table:not(.stack) tbody th:has(> .ui-row-menu) {
+      position: relative;
+    }
+    .ui-table:not(.stack) tbody th > .ui-row-menu > summary {
+      position: absolute;
+      inset-block-start: 0.125rem;
+      inset-inline-end: min(var(--space-2), 4vw);
+    }
+    .ui-table:not(.stack) tbody th:has(> .ui-row-menu) > a:first-child {
+      padding-inline-end: 5.5rem;
+    }
+    .ui-table:not(.stack) tbody th > .ui-row-menu > .ui-row-actions {
+      align-items: end;
     }
   }
   @media (hover: hover) {

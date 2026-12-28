@@ -10,7 +10,10 @@
      the page. The page title is the one visible heading (#87); "updated" is relative in the
      operator's zone, the full moment in its title. A row carries its item's id, so the way back
      from an item lands on it. A row's actions post through one form outside the table,
-     which no form can wrap; `RowActions` says how they show per width. -->
+     which no form can wrap; `RowActions` says how they show per width. A row is one line: the
+     box that selects it has a column of its own, "all" stands in that column's heading, and the
+     form for several rows stands under the list and shows, with a script, once a row is
+     selected. The count and the choice of columns share the line of the column headings. -->
 <script lang="ts">
   import {
     Actions,
@@ -18,11 +21,14 @@
     Button,
     Choices,
     ConfirmAction,
+    Dialog,
     Field,
+    FilterBar,
     FilterChips,
     Notice,
     OverviewPage,
     RowActions,
+    RowSelect,
     Select,
     Table,
   } from '#lib/admin/ui/index.js';
@@ -165,6 +171,78 @@
   {/if}
 {/snippet}
 
+{#snippet moreFilters()}
+  {#if data.type === 'article'}
+    <Select
+      id="content-author"
+      name="author"
+      size="m"
+      value={data.view.author ?? ''}
+      options={[
+        { value: '', label: t('admin.content.list.author.all') },
+        ...data.authors.map((a) => ({ value: a.id, label: a.name })),
+      ]}
+      label={t('admin.content.list.column.author')}
+      locale={data.locale}
+    />
+    <Select
+      id="content-section"
+      name="section"
+      size="m"
+      value={data.view.section ?? ''}
+      options={[
+        { value: '', label: t('admin.content.list.section.all') },
+        ...data.sections.map((s) => ({ value: s.id, label: s.name })),
+      ]}
+      label={t('admin.content.list.column.section')}
+      locale={data.locale}
+    />
+    <Field
+      id="content-tag"
+      name="tag"
+      size="m"
+      value={data.view.tag}
+      label={t('admin.content.list.tag')}
+      locale={data.locale}
+    />
+  {/if}
+  <Field
+    id="content-from"
+    name="from"
+    type="date"
+    size="m"
+    value={data.view.from}
+    label={t('admin.content.list.from')}
+    locale={data.locale}
+  />
+  <Field
+    id="content-to"
+    name="to"
+    type="date"
+    size="m"
+    value={data.view.to}
+    label={t('admin.content.list.to')}
+    locale={data.locale}
+  />
+  {#if data.multi}
+    <Select
+      id="content-translation"
+      name="translation"
+      size="m"
+      value={data.view.translation ?? ''}
+      options={[
+        { value: '', label: t('admin.content.list.translation.all') },
+        ...data.translations.map((state) => ({
+          value: state,
+          label: t(`admin.content.list.translation.${state}` as const),
+        })),
+      ]}
+      label={t('admin.content.list.translation')}
+      locale={data.locale}
+    />
+  {/if}
+{/snippet}
+
 <svelte:head>
   <title>{kind} · {data.tenant.name} · {t('admin.title')}</title>
 </svelte:head>
@@ -224,13 +302,15 @@
       >{/if}
   {/snippet}
   {#snippet filters()}
-    <form
-      method="get"
-      role="search"
-      class="ui-filter-bar"
-      aria-label={t('admin.content.list.filter')}
+    <FilterBar
+      label={t('admin.content.list.filter')}
+      keep={data.keep}
+      more={{ label: t('admin.content.list.more'), open: moreOn, fields: moreFilters }}
+      submit={t('admin.content.list.submit')}
+      clear={data.filtered
+        ? { href: data.links.clear, label: t('admin.content.list.clear') }
+        : undefined}
     >
-      {#each data.keep as [name, value] (name)}<input type="hidden" {name} {value} />{/each}
       <Field
         id="content-q"
         name="q"
@@ -255,87 +335,7 @@
         label={t('admin.content.state')}
         locale={data.locale}
       />
-      <details class="ui-fold ui-filter-more" open={moreOn}>
-        <summary>{t('admin.content.list.more')}</summary>
-        <div class="ui-filter-more-fields">
-          {#if data.type === 'article'}
-            <Select
-              id="content-author"
-              name="author"
-              size="m"
-              value={data.view.author ?? ''}
-              options={[
-                { value: '', label: t('admin.content.list.author.all') },
-                ...data.authors.map((a) => ({ value: a.id, label: a.name })),
-              ]}
-              label={t('admin.content.list.column.author')}
-              locale={data.locale}
-            />
-            <Select
-              id="content-section"
-              name="section"
-              size="m"
-              value={data.view.section ?? ''}
-              options={[
-                { value: '', label: t('admin.content.list.section.all') },
-                ...data.sections.map((s) => ({ value: s.id, label: s.name })),
-              ]}
-              label={t('admin.content.list.column.section')}
-              locale={data.locale}
-            />
-            <Field
-              id="content-tag"
-              name="tag"
-              size="m"
-              value={data.view.tag}
-              label={t('admin.content.list.tag')}
-              locale={data.locale}
-            />
-          {/if}
-          <Field
-            id="content-from"
-            name="from"
-            type="date"
-            size="m"
-            value={data.view.from}
-            label={t('admin.content.list.from')}
-            locale={data.locale}
-          />
-          <Field
-            id="content-to"
-            name="to"
-            type="date"
-            size="m"
-            value={data.view.to}
-            label={t('admin.content.list.to')}
-            locale={data.locale}
-          />
-          {#if data.multi}
-            <Select
-              id="content-translation"
-              name="translation"
-              size="m"
-              value={data.view.translation ?? ''}
-              options={[
-                { value: '', label: t('admin.content.list.translation.all') },
-                ...data.translations.map((state) => ({
-                  value: state,
-                  label: t(`admin.content.list.translation.${state}` as const),
-                })),
-              ]}
-              label={t('admin.content.list.translation')}
-              locale={data.locale}
-            />
-          {/if}
-        </div>
-      </details>
-      <Actions>
-        <Button variant="secondary">{t('admin.content.list.submit')}</Button>
-        {#if data.filtered}
-          <Button variant="link" href={data.links.clear}>{t('admin.content.list.clear')}</Button>
-        {/if}
-      </Actions>
-    </form>
+    </FilterBar>
     {#if data.chips.length}
       <FilterChips
         label={t('admin.content.list.chips')}
@@ -349,62 +349,173 @@
         })}
       />
     {/if}
-    <div class="ui-list-tools">
-      <!-- A refused filter counted nothing, so it says no number. -->
-      {#if !data.tooBroad}<p class="ui-list-count" id="content-count">{count}</p>{/if}
-      <details class="ui-fold ui-list-display">
-        <summary>{t('admin.content.list.display')}</summary>
-        <form method="POST" action={data.links.display} class="ui-list-display-form">
-          <Choices
-            id="content-columns"
-            name="column"
-            type="checkbox"
-            legend={t('admin.content.list.display.columns')}
-            locale={data.locale}
-            selected={data.display.columns}
-            options={data.columnChoices.map((column) => ({
-              value: column,
-              label: columnLabel(column),
-            }))}
-          />
-          <Select
-            id="content-per"
-            name="per"
-            size="xs"
-            value={String(data.display.per)}
-            options={data.pageSizes.map((size) => ({
-              value: String(size),
-              label: String(size),
-            }))}
-            label={t('admin.content.list.display.per')}
-            locale={data.locale}
-          />
-          <Actions>
-            <Button variant="secondary">{t('admin.content.list.display.save')}</Button>
-          </Actions>
-        </form>
-      </details>
-    </div>
   {/snippet}
 
   <p id="new-tab" class="ui-visually-hidden">{t('admin.content.edit.newTab')}</p>
   <form id="content-row-actions" method="POST">
     <input type="hidden" name="locale" value={data.workLocale} />
   </form>
+  <Dialog id="content-display" title={t('admin.content.list.display')} locale={data.locale}>
+    <form method="POST" action={data.links.display} class="ui-fields">
+      <Choices
+        id="content-columns"
+        name="column"
+        type="checkbox"
+        legend={t('admin.content.list.display.columns')}
+        locale={data.locale}
+        selected={data.display.columns}
+        options={data.columnChoices.map((column) => ({
+          value: column,
+          label: columnLabel(column),
+        }))}
+      />
+      <Select
+        id="content-per"
+        name="per"
+        size="xs"
+        value={String(data.display.per)}
+        options={data.pageSizes.map((size) => ({
+          value: String(size),
+          label: String(size),
+        }))}
+        label={t('admin.content.list.display.per')}
+        locale={data.locale}
+      />
+      <Actions>
+        <Button>{t('admin.content.list.display.save')}</Button>
+      </Actions>
+    </form>
+  </Dialog>
+  <Table
+    id="content-table"
+    caption={kind}
+    hideCaption
+    level
+    select={canBulk
+      ? {
+          id: 'bulk-all',
+          name: 'all',
+          value: 'yes',
+          form: 'content-bulk',
+          label: t('admin.content.bulk.all'),
+        }
+      : undefined}
+    count={data.tooBroad ? undefined : count}
+    columns={[
+      { key: 'title', label: t('admin.content.field.title'), sortable: true },
+      ...data.display.columns.map((column) => ({
+        key: column,
+        label: columnLabel(column),
+        sortable: column === 'updated' || column === 'created',
+        time: column === 'updated' || column === 'created',
+      })),
+      ...(anyActions
+        ? [
+            {
+              key: 'actions',
+              label: t('admin.content.list.column.actions'),
+              class: 'ui-row-actions-cell',
+            },
+          ]
+        : []),
+    ]}
+    sort={{ key: data.view.sort, dir: data.view.dir }}
+    sortHref={(key, dir) => data.links.sort[key]?.[dir] ?? data.links.clear}
+  >
+    {#snippet tools()}
+      <Button variant="link" type="button" commandfor="content-display" command="show-modal"
+        >{t('admin.content.list.display')}</Button
+      >
+    {/snippet}
+    {#snippet rows()}
+      {#each data.items as item (item.id)}
+        <tr id="item-{item.id}">
+          {#if canBulk}
+            <td class="ui-table-select">
+              <RowSelect
+                id="select-{item.id}"
+                name="selected"
+                value={item.id}
+                form="content-bulk"
+                label={fill(t('admin.content.bulk.select'), { title: nameOf(item) })}
+              >
+                <input type="hidden" form="content-bulk" name="visible" value={item.id} />
+                <input
+                  type="hidden"
+                  form="content-bulk"
+                  name="base-{item.id}"
+                  value={item.latestRevisionId}
+                />
+              </RowSelect>
+            </td>
+          {/if}
+          <!-- Named by the title alone: from its content the row header would read the menu along. -->
+          <th scope="row" aria-labelledby="title-{item.id}"
+            ><a
+              id="title-{item.id}"
+              href="{base}/{item.id}"
+              lang={item.titleLocale && item.titleLocale !== data.workLocale
+                ? item.titleLocale
+                : undefined}>{item.title || t('admin.content.untitled')}</a
+            >
+            {#if hasActions(item)}
+              <RowActions
+                menu={t('admin.content.row.menu')}
+                name={item.title || t('admin.content.untitled')}
+                >{@render rowActions(item)}</RowActions
+              >
+            {/if}</th
+          >
+          {#each data.display.columns as column (column)}
+            <td class={[(column === 'updated' || column === 'created') && 'time']}>
+              {#if column === 'status'}
+                <Badge tone={tone(item.status)}>{status(item.status)}</Badge>
+                {#if item.others.length}
+                  <ul class="ui-locale-codes">
+                    {#each item.others as o (o.locale)}
+                      <li>
+                        <a href="{base}/{item.id}?locale={o.locale}">{o.locale}</a
+                        >{#if o.state !== 'ok'}<span
+                            class="ui-locale-dot {o.state}"
+                            aria-hidden="true"
+                          ></span>{t(`admin.content.list.locale.${o.state}` as const)}{/if}
+                      </li>
+                    {/each}
+                  </ul>
+                {/if}
+              {:else if column === 'author'}
+                {item.authors.join(', ')}
+              {:else if column === 'section'}
+                {item.section ?? ''}
+              {:else if column === 'tags'}
+                {item.tags.join(', ')}
+              {:else if column === 'slug'}
+                {item.slug}
+              {:else}
+                {@const moment = when(column === 'created' ? item.created : item.updated)}
+                <time datetime={moment.iso} title={moment.full}>{moment.text}</time>
+              {/if}
+            </td>
+          {/each}
+          {#if anyActions}
+            <td class="ui-row-actions-cell"
+              >{#if hasActions(item)}<RowActions>{@render rowActions(item)}</RowActions>{/if}</td
+            >
+          {/if}
+        </tr>
+      {/each}
+    {/snippet}
+  </Table>
   {#if data.items.length && canBulk}
     <form
       id="content-bulk"
       data-bulk-form
       method="POST"
       action={data.links.bulk}
-      class="ui-list-display-form"
+      class="ui-bulk-bar"
     >
       <h2>{t('admin.content.bulk.title')}</h2>
-      <p>{t('admin.content.bulk.scope')}</p>
-      <div class="ui-choice">
-        <input id="bulk-all" type="checkbox" name="all" value="yes" />
-        <label for="bulk-all">{t('admin.content.bulk.all')}</label>
-      </div>
+      <p class="ui-bulk-scope">{t('admin.content.bulk.scope')}</p>
       <p data-bulk-count data-template={t('admin.content.bulk.count')} aria-live="polite"></p>
       <Select
         id="bulk-operation"
@@ -447,110 +558,4 @@
     </form>
     <AdminScript src="/_admin/content-bulk.js" />
   {/if}
-  <Table
-    id="content-table"
-    caption={kind}
-    hideCaption
-    level
-    columns={[
-      { key: 'title', label: t('admin.content.field.title'), sortable: true },
-      ...data.display.columns.map((column) => ({
-        key: column,
-        label: columnLabel(column),
-        sortable: column === 'updated' || column === 'created',
-      })),
-      ...(anyActions
-        ? [
-            {
-              key: 'actions',
-              label: t('admin.content.list.column.actions'),
-              class: 'ui-row-actions-cell',
-            },
-          ]
-        : []),
-    ]}
-    sort={{ key: data.view.sort, dir: data.view.dir }}
-    sortHref={(key, dir) => data.links.sort[key]?.[dir] ?? data.links.clear}
-  >
-    {#snippet rows()}
-      {#each data.items as item (item.id)}
-        <tr id="item-{item.id}">
-          <!-- Named by the title alone: from its content the row header would read the menu along. -->
-          <th scope="row" aria-labelledby="title-{item.id}"
-            ><a
-              id="title-{item.id}"
-              href="{base}/{item.id}"
-              lang={item.titleLocale && item.titleLocale !== data.workLocale
-                ? item.titleLocale
-                : undefined}>{item.title || t('admin.content.untitled')}</a
-            >
-            {#if canBulk}
-              <div class="ui-choice">
-                <input type="hidden" form="content-bulk" name="visible" value={item.id} />
-                <input
-                  type="hidden"
-                  form="content-bulk"
-                  name="base-{item.id}"
-                  value={item.latestRevisionId}
-                />
-                <input
-                  id="select-{item.id}"
-                  type="checkbox"
-                  form="content-bulk"
-                  name="selected"
-                  value={item.id}
-                />
-                <label for="select-{item.id}"
-                  >{fill(t('admin.content.bulk.select'), { title: nameOf(item) })}</label
-                >
-              </div>
-            {/if}
-            {#if hasActions(item)}
-              <RowActions
-                menu={t('admin.content.row.menu')}
-                name={item.title || t('admin.content.untitled')}
-                >{@render rowActions(item)}</RowActions
-              >
-            {/if}</th
-          >
-          {#each data.display.columns as column (column)}
-            <td>
-              {#if column === 'status'}
-                <Badge tone={tone(item.status)}>{status(item.status)}</Badge>
-                {#if item.others.length}
-                  <ul class="ui-locale-codes">
-                    {#each item.others as o (o.locale)}
-                      <li>
-                        <a href="{base}/{item.id}?locale={o.locale}">{o.locale}</a
-                        >{#if o.state !== 'ok'}<span
-                            class="ui-locale-dot {o.state}"
-                            aria-hidden="true"
-                          ></span>{t(`admin.content.list.locale.${o.state}` as const)}{/if}
-                      </li>
-                    {/each}
-                  </ul>
-                {/if}
-              {:else if column === 'author'}
-                {item.authors.join(', ')}
-              {:else if column === 'section'}
-                {item.section ?? ''}
-              {:else if column === 'tags'}
-                {item.tags.join(', ')}
-              {:else if column === 'slug'}
-                {item.slug}
-              {:else}
-                {@const moment = when(column === 'created' ? item.created : item.updated)}
-                <time datetime={moment.iso} title={moment.full}>{moment.text}</time>
-              {/if}
-            </td>
-          {/each}
-          {#if anyActions}
-            <td class="ui-row-actions-cell"
-              >{#if hasActions(item)}<RowActions>{@render rowActions(item)}</RowActions>{/if}</td
-            >
-          {/if}
-        </tr>
-      {/each}
-    {/snippet}
-  </Table>
 </OverviewPage>

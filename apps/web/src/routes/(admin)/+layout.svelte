@@ -5,6 +5,7 @@
   import '#lib/admin/ui/nav/tabs.css';
   import '#lib/admin/ui/writing-sheet.css';
   import '#lib/admin/ui/row-actions.css';
+  import '#lib/admin/ui/list/list.css';
   import '#lib/admin/ui/row-editor.css';
   import '#lib/admin/ui/block-row.css';
   import '#lib/admin/ui/target-picker.css';
