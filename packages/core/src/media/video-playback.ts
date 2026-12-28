@@ -51,30 +51,40 @@ export async function videoPresentation(ctx: TransactionContext, id: string, loc
   };
 }
 
-async function placedRecording(ctx: TransactionContext, target: VideoPlacement) {
-  if (!entitled(ctx.principal, 'blocks.video')) return null;
+/** Whether this site plays its videos at all: its plan and its own switch (ADR 039 rule 4). */
+export async function sitePlaysVideo(ctx: TransactionContext): Promise<boolean> {
+  if (!entitled(ctx.principal, 'blocks.video')) return false;
   const { embeds } = await getIntegrationPlacement.handler(ctx, {});
-  if (!embeds.includes('bunny-stream')) return null;
+  return embeds.includes('bunny-stream');
+}
+
+/** Where the provider holds a live recording that is ready to play, or null. */
+export async function playableUpload(ctx: TransactionContext, video: VideoRecord) {
+  const upload = await ctx.videos.upload(video.id);
+  const provider = ctx.videoProvider;
+  if (
+    video.trashedAt ||
+    !video.hasSource ||
+    upload?.state !== 'ready' ||
+    !provider ||
+    provider.libraryId !== upload.libraryId ||
+    !upload.providerId ||
+    !upload.mp4Height
+  )
+    return null;
+  return { provider, providerId: upload.providerId, mp4Height: upload.mp4Height };
+}
+
+async function placedRecording(ctx: TransactionContext, target: VideoPlacement) {
+  if (!(await sitePlaysVideo(ctx))) return null;
   try {
     const item = await getPublished.handler(ctx, target);
     if (item.access !== 'public' || item.gate !== null) return null;
     const block = allBlocks(item.blocks).find((candidate) => candidate.id === target.block);
     if (block?.type !== 'video') return null;
     const video = await ctx.videos.get(block.props.videoId);
-    const upload = await ctx.videos.upload(block.props.videoId);
-    const provider = ctx.videoProvider;
-    if (
-      !video ||
-      video.trashedAt ||
-      !video.hasSource ||
-      upload?.state !== 'ready' ||
-      !provider ||
-      provider.libraryId !== upload.libraryId ||
-      !upload.providerId ||
-      !upload.mp4Height
-    )
-      return null;
-    return { video, item, provider, providerId: upload.providerId, mp4Height: upload.mp4Height };
+    const playable = video && (await playableUpload(ctx, video));
+    return playable ? { video, item, ...playable } : null;
   } catch (e) {
     if (e instanceof UseCaseError && e.code === 'not_found') return null;
     throw e;

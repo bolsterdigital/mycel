@@ -20,6 +20,7 @@
 
 import type { z } from 'zod';
 import type { ContentItem, ContentType, SectionInput } from '../../content/model.js';
+import type { PodcastInput } from '../../content/podcast/model.js';
 import type { NavigationDocument } from '../../navigation/model.js';
 import type { Invoker } from '../../invoke.js';
 import type { Principal } from '../../principal.js';
@@ -90,6 +91,8 @@ export interface SectionDef {
   image?: string;
   /** Where to follow it elsewhere, in order (`content.section.create`). */
   links?: z.input<typeof SectionInput>['links'];
+  /** Its podcast (`content.podcast.update`), set when the site first gets the section. */
+  podcast?: PodcastInput;
 }
 
 export interface TierDef {
@@ -516,8 +519,15 @@ async function seedRegister(run: Run) {
     site.sections,
     (d) => sections.find((s) => s.slug === d.slug)?.id,
     async (d) => {
-      const { key: _key, image: _image, links: _links, ...input } = d;
-      return (await invoker.run(useCases.createSection, principal, { ...input, ...cover(d) })).id;
+      const { key: _key, image: _image, links: _links, podcast, ...input } = d;
+      const made = await invoker.run(useCases.createSection, principal, { ...input, ...cover(d) });
+      if (podcast)
+        await invoker.run(useCases.updatePodcast, principal, {
+          sectionId: made.id,
+          baseUpdatedAt: made.updatedAt,
+          podcast,
+        });
+      return made.id;
     }
   );
   for (const d of site.sections) {

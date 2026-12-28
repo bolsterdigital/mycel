@@ -125,6 +125,13 @@ export const JobPayloads = {
    */
   'content.share-cards': z.object({}).strict(),
   /**
+   * Tenant job: draw the square cover of one section's podcast (`renderPodcastCover`). Key
+   * `content.podcast-cover:<sectionId>:<updatedAt>`; the handler reads the section again.
+   */
+  'content.podcast-cover': z.object({ sectionId: z.string().guid() }).strict(),
+  /** Platform job, hourly: per tenant, plan the podcast covers that are still to be drawn. */
+  'content.podcast-cover.plan': z.object({}).strict(),
+  /**
    * Tenant job: build the archive of one `tenant.export` request (TODO #28) and write it to the
    * blob store under `exports/<tenant>/<id>.tar`. Key `tenant.export:<exportId>`.
    */

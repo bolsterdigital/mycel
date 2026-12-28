@@ -20,6 +20,8 @@ import {
   runVideoCreate,
   deriveVideoAudio,
   planMissingAudio,
+  planMissingPodcastCovers,
+  renderPodcastCover,
   type AudioExtractor,
   publishScheduled,
   renderShareCard,
@@ -93,7 +95,10 @@ import {
  * tenant. Everything else (publish, assist, mail, DNS) stays in the default pool behind no such job.
  */
 export const JOB_POOLS: readonly JobPool[] = [
-  { name: 'bulk', types: ['tenant.export', 'media.orphans', 'content.share-cards'] },
+  {
+    name: 'bulk',
+    types: ['tenant.export', 'media.orphans', 'content.share-cards', 'content.podcast-cover'],
+  },
   // A newsletter run talks to the mail provider for up to three minutes (ADR 010 rule 9): in
   // the default pool it would hold up a scheduled publication, behind an export it would wait.
   { name: 'newsletter', types: ['mailing.edition.deliver'] },
@@ -125,6 +130,7 @@ export const RECURRING_JOBS: readonly RecurringJob[] = [
   { type: 'results.mails', cadence: 'hourly' },
   { type: 'mail.outcomes', cadence: 'hourly' },
   { type: 'video.audio.plan', cadence: 'hourly' },
+  { type: 'content.podcast-cover.plan', cadence: 'hourly' },
 ];
 
 /**
@@ -597,6 +603,23 @@ export function jobHandlers({
     'content.share-card': tenantJob({ uow, identity }, 'content.share-card', renderShareCard),
     'content.share-cards': tenantJob({ uow, identity }, 'content.share-cards', (ctx) =>
       renderShareCards(ctx)
+    ),
+    'content.podcast-cover': tenantJob(
+      { uow, identity },
+      'content.podcast-cover',
+      renderPodcastCover
+    ),
+    'content.podcast-cover.plan': platformJob('content.podcast-cover.plan', () =>
+      forEachTenant(
+        'content.podcast-cover.plan',
+        tenantIds,
+        async (id) =>
+          uow.run(
+            systemPrincipal(id, 'jobs:content.podcast-cover.plan', await identity.tenantAccess(id)),
+            planMissingPodcastCovers
+          ),
+        errors
+      )
     ),
     'events.partitions': platformJob('events.partitions', () => createEventPartitions(operatorDb)),
     'donations.refund': async (job) => {

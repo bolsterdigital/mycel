@@ -18,7 +18,7 @@ export async function exerciseSectionArchive(page: Page) {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
     await expect(page.locator('.page-hero img')).toHaveAttribute('fetchpriority', 'high');
     await expect(
-      page.locator('link[type="application/rss+xml"][href*="/sections/e2e-stad/"]')
+      page.locator('link[type="application/rss+xml"][href$="/sections/e2e-stad/feed.xml"]')
     ).toHaveAttribute('href', new RegExp(`/sections/e2e-stad/feed.xml$`));
     await expect(page.locator('.archive-articles .overview-card').first()).toBeVisible();
 
@@ -29,6 +29,7 @@ export async function exerciseSectionArchive(page: Page) {
       locale === 'nl'
         ? 'Luister naar de hele reeks bij onze lokale omroep'
         : 'Find the complete series on our local community radio station',
+      locale === 'nl' ? 'Podcastfeed' : 'Podcast feed',
     ]);
     if (isA11y()) {
       await page.setViewportSize(NARROW);

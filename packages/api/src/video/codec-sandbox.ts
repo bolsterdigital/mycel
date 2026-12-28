@@ -7,7 +7,8 @@
 //   * Landlock (`setpriv --landlock-*`): the process opens its input, its output directory and the
 //     programs under /usr, and nothing else. /proc, /app and the rest of /tmp are refused, and a
 //     process outside its own domain cannot be traced.
-//   * a seccomp filter (`codecFilter`): no sockets, no signals to and no memory of other processes.
+//   * a seccomp filter (`codecFilter`): no sockets, no memory of other processes, and none of the six
+//     calls that send a signal. The kernel can still be made to deliver one (a pipe's owner).
 //   * `prlimit`: processor time, address space, file size and open files; the wall clock is ours.
 //
 // When the kernel or `setpriv` lacks one of them the program does not start and the job fails

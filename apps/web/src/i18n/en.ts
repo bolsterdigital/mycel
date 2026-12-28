@@ -14,15 +14,28 @@ import { blocks } from './en/blocks.js';
 import { content } from './en/content.js';
 import { giving } from './en/giving.js';
 import { media } from './en/media.js';
+import { podcast } from './en/podcast.js';
 import { profile } from './en/profile.js';
 import { publicSite } from './en/public.js';
 import { site } from './en/site.js';
 
 /** The areas in merge order; a key in two of them would be silently overwritten by the spread. */
-export const enAreas = [admin, profile, content, blocks, site, media, audience, giving, publicSite];
+export const enAreas = [
+  admin,
+  podcast,
+  profile,
+  content,
+  blocks,
+  site,
+  media,
+  audience,
+  giving,
+  publicSite,
+];
 
 export const en = {
   ...admin,
+  ...podcast,
   ...profile,
   ...content,
   ...blocks,

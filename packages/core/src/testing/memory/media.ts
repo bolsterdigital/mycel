@@ -135,6 +135,11 @@ export const memoryImageProcessor: ImageProcessor = {
       ...new TextEncoder().encode(JSON.stringify(drawn)),
     ]);
   },
+  /** The same, for a podcast's cover. */
+  async squareCover({ bytes, ...rest }) {
+    const drawn = { ...rest, bytes: bytes.length };
+    return new Uint8Array([0xff, 0xd8, 0xff, ...new TextEncoder().encode(JSON.stringify(drawn))]);
+  },
   /**
    * The same, for a chart. It refuses what the real adapter refuses; `alt` is the title and the
    * source, without the sentence about the chart, which only the drawing core can word.

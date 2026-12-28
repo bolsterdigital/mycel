@@ -1,0 +1,149 @@
+// A section's podcast feed, `/sections/<slug>/podcast.xml` with the locale's prefix, from
+// `content.podcast_feed.get`: RSS 2.0 with Apple's tags and the Podcast Namespace. It stands beside
+// the section's article feeds, which keep listing articles without a recording and teasers.
+//
+// Every address in it is on the site's own primary hostname (`siteUrls`), never the video
+// provider's or the bucket's, and names the article and the locale, so two episodes of one
+// recording have an address each. A podcast app asks again before it uses what it kept
+// (`REVALIDATE`); the ETag is the hash of the body, which moves with every title, cover, track or
+// recording the feed shows.
+//
+// A person is written with the role "author" only: without one a podcast app takes a person for the
+// host. The recording's maker is a line of text without a role, so it stands in `itunes:author`,
+// and only for an episode without authors.
+//
+// Rejected: more tags of the namespace than an editor filled in or the recording has (a value would
+// be a guess), and an owner's address (directories spread it, and none needs it to read a feed).
+
+import { createHash } from 'node:crypto';
+import {
+  anonymousPrincipal,
+  contentPath,
+  useCases,
+  UseCaseError,
+  type PodcastFeed,
+} from '@mycel/core';
+import { sectionPath } from '../../../public/section-path.js';
+import { REVALIDATE } from '../../http/http-cache.js';
+import { refuse } from '../../http/refuse.js';
+import { runtime } from '../../runtime.js';
+import { siteTenant, siteUrls, type Site } from '../../site.js';
+import { localeOf } from '../content-route.js';
+import { xml } from '../text/feed.js';
+
+export const podcastPath = (slug: string, locale: string, defaultLocale: string) =>
+  `${sectionPath(slug, locale, defaultLocale)}/podcast.xml`;
+
+interface Show {
+  slug: string;
+  locale: string;
+  defaultLocale: string;
+  siteName: string;
+  absolute: (path: string) => string;
+}
+
+const tag = (name: string, text: string | number) => `<${name}>${xml(String(text))}</${name}>`;
+const empty = (name: string, attributes: Record<string, string | number>) =>
+  `<${name}${Object.entries(attributes)
+    .map(([key, value]) => ` ${key}="${xml(String(value))}"`)
+    .join('')}/>`;
+
+function episodeXml(episode: PodcastFeed['episodes'][number], show: Show): string {
+  const { locale, defaultLocale, absolute } = show;
+  const page = absolute(
+    contentPath({ type: 'article', slug: episode.slug }, locale, defaultLocale)
+  );
+  const file = (name: string) => absolute(`/_podcast/${episode.itemId}/${locale}/${name}`);
+  const names = episode.authors.map((author) => author.name).join(', ');
+  const people = episode.authors.map((author) => {
+    const person = author.slug && `${sectionPrefix(show)}/people/${author.slug}`;
+    const href = person ? ` href="${xml(absolute(person))}"` : '';
+    return `<podcast:person role="author" group="writing"${href}>${xml(author.name)}</podcast:person>`;
+  });
+  return [
+    '<item>',
+    tag('title', episode.title),
+    tag('link', page),
+    `<guid isPermaLink="false">${xml(episode.guid)}</guid>`,
+    tag('pubDate', new Date(episode.date).toUTCString()),
+    episode.summary ? tag('description', episode.summary) : '',
+    empty('enclosure', { url: file('episode.mp3'), length: episode.bytes, type: 'audio/mpeg' }),
+    tag('itunes:duration', episode.seconds),
+    tag('itunes:author', names || episode.maker),
+    ...people,
+    episode.transcript
+      ? empty('podcast:transcript', {
+          url: file('transcript.vtt'),
+          type: 'text/vtt',
+          language: locale,
+          rel: 'captions',
+        })
+      : '',
+    episode.chapters
+      ? empty('podcast:chapters', {
+          url: file('chapters.json'),
+          type: 'application/json+chapters',
+        })
+      : '',
+    '</item>',
+  ].join('');
+}
+
+const sectionPrefix = ({ locale, defaultLocale }: Show) =>
+  locale === defaultLocale ? '' : `/${locale}`;
+
+export function podcastXml(feed: PodcastFeed, show: Show): string {
+  const { slug, locale, defaultLocale, absolute } = show;
+  const home = absolute(sectionPath(slug, locale, defaultLocale));
+  const cover = feed.cover && absolute(`/_podcast/cover/${slug}/${feed.cover}.jpg`);
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:podcast="https://podcastindex.org/namespace/1.0"><channel>',
+    tag('title', feed.title),
+    tag('link', home),
+    tag('description', feed.description),
+    tag('language', locale),
+    empty('atom:link', {
+      href: absolute(podcastPath(slug, locale, defaultLocale)),
+      rel: 'self',
+      type: 'application/rss+xml',
+    }),
+    tag('itunes:author', show.siteName),
+    empty('itunes:category', { text: feed.category }),
+    tag('itunes:explicit', String(feed.explicit)),
+    cover ? empty('itunes:image', { href: cover }) : '',
+    feed.support
+      ? `<podcast:funding url="${xml(feed.support.url)}">${xml(feed.support.label)}</podcast:funding>`
+      : '',
+    ...feed.episodes.map((episode) => episodeXml(episode, show)),
+    '</channel></rss>',
+  ].join('');
+}
+
+export async function podcastResponse(
+  site: Site,
+  prefix: string | undefined,
+  slug: string
+): Promise<Response> {
+  const locale = localeOf(prefix, site.tenant);
+  if (!locale) refuse(404);
+  const reader = anonymousPrincipal(siteTenant(site), ['content:read']);
+  let feed;
+  try {
+    feed = await runtime().invoker.run(useCases.getPodcastFeed, reader, { section: slug, locale });
+  } catch (e) {
+    if (e instanceof UseCaseError && e.code === 'not_found') refuse(404);
+    throw e;
+  }
+  const { defaultLocale, name: siteName } = site.tenant;
+  const absolute = await siteUrls(site);
+  const body = podcastXml(feed, { slug, locale, defaultLocale, siteName, absolute });
+  return new Response(body, {
+    headers: {
+      'content-type': 'application/rss+xml; charset=utf-8',
+      'cache-control': REVALIDATE,
+      'x-content-type-options': 'nosniff',
+      etag: `"${createHash('sha256').update(body).digest('base64url')}"`,
+    },
+  });
+}

@@ -144,6 +144,14 @@ export interface ChartImage {
   alt: string;
 }
 
+/** A square cut from a picture around its focal point, `size` pixels a side. */
+export interface SquareCover {
+  bytes: Uint8Array;
+  focal: MediaFocal;
+  /** At most the picture's shorter side: it is never enlarged. */
+  size: number;
+}
+
 /**
  * Image processing. `probe` reads the header only (magic bytes and dimensions), so a decompression
  * bomb is caught before anything is decoded; `open` decodes once, applies the EXIF orientation and
@@ -154,6 +162,8 @@ export interface ImageProcessor {
   open(bytes: Uint8Array, options: OpenOptions): Promise<OpenedImage>;
   /** A PNG of `SHARE_CARD_WIDTH` by `SHARE_CARD_HEIGHT`. */
   shareCard(card: ShareCardDrawing): Promise<Uint8Array>;
+  /** An RGB JPEG without transparency or metadata: a podcast's cover. */
+  squareCover(cover: SquareCover): Promise<Uint8Array>;
   /** A chart as a PNG with its alternative text; throws on a chart `checkChart` refuses. */
   chartImage(drawing: ChartImageDrawing): Promise<ChartImage>;
 }

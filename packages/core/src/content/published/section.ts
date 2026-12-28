@@ -39,6 +39,8 @@ export const getPublicSection = defineUseCase({
       ),
       /** The signup form whose list hears of new articles here; null while following is off. */
       follow: z.object({ formId: z.string().guid() }).nullable(),
+      /** Whether the section has a podcast feed (`content.podcast_feed.get`). */
+      podcast: z.boolean(),
     }),
     locale: Locale,
     articles: z.array(OverviewEntry),
@@ -78,6 +80,7 @@ export const getPublicSection = defineUseCase({
           label: kind === 'other' && label ? (pickAny(label, locale) ?? null) : null,
         })),
         follow: follow?.enabled ? { formId: follow.formId } : null,
+        podcast: !!section.podcast?.enabled,
       },
       locale,
       articles: page.map((row) => cardEntry(row, false, locale, images, timeZone, recordings)),
