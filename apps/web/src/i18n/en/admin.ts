@@ -242,6 +242,8 @@ export const admin = {
     'This site holds {used} supporters; its limit is {max}. At the limit, new people can no longer sign or subscribe. Ask your host to raise it.',
   'admin.usage.mail': 'E-mails this month',
   'admin.usage.storage': 'Storage',
+  'admin.usage.video': 'Video',
+  'admin.usage.traffic': 'Audio and video sent this month',
   'admin.usage.operators': 'Team members and invitations',
   'admin.usage.customDomains': 'Custom domains',
   'admin.suspended':

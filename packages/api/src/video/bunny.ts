@@ -25,6 +25,8 @@ const Binding = z
     ]),
     storageZone: z.string().regex(/^[a-z0-9-]+$/),
     storageReadKey: z.string().min(1),
+    /** The pull zone under the library, for its traffic (`bunny-traffic.ts`). */
+    pullZoneId: z.string().regex(/^\d+$/).optional(),
   })
   .strict();
 type Binding = z.infer<typeof Binding>;

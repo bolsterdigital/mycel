@@ -314,12 +314,36 @@ describe('tenant.usage.get and tenant.entitlements.get', () => {
     send('this-month', new Date('2026-10-01T00:00:00.000Z'));
     send('last-month', new Date('2026-09-30T23:59:59.000Z'));
     send('unsent', null);
+    // Two gigabytes of video here and one at the neighbour; sound and video sent in two months.
+    const upload = (tenantId: string, storageBytes: number) =>
+      uow.store.for(tenantId).videoUploads.set(tenantId, {
+        videoId: tenantId,
+        uploadKey: tenantId,
+        libraryId: '1',
+        providerId: null,
+        mp4Height: null,
+        state: 'ready',
+        storageBytes,
+        durationSeconds: 60,
+      });
+    upload(TENANT, 2 * 1024 ** 3);
+    upload(other.tenantId, 1024 ** 3);
+    await uow.run(admin, async (ctx) => {
+      await ctx.traffic.add('2026-10-01', 'audio', 700);
+      await ctx.traffic.add('2026-10-01', 'audio', 300);
+      await ctx.traffic.set('2026-10-01', 'video', 9_000);
+      await ctx.traffic.set('2026-10-01', 'video', 5_000);
+      await ctx.traffic.add('2026-09-01', 'audio', 44);
+    });
+    await uow.run(other, (ctx) => ctx.traffic.add('2026-10-01', 'audio', 1));
 
     const p = limited({ 'operators.max': 5 });
     expect(await all.run(useCases.getUsage, p, {})).toEqual({
       supporters: { used: 0, max: 1_000_000 },
       mail: { usedThisMonth: 1, max: 1_000_000 },
       storage: { usedBytes: 0, maxBytes: 50 * 1024 ** 3 },
+      video: { usedBytes: 2 * 1024 ** 3, maxBytes: 10 * 1024 ** 3 },
+      traffic: { audioBytesThisMonth: 1000, videoBytesThisMonth: 5000 },
       operators: { used: 1, max: 5 },
       customDomains: { used: 1, max: 20 },
       status: 'active',

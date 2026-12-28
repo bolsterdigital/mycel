@@ -105,6 +105,7 @@ import { arrivalRepository } from './supporters/arrivals.js';
 import { supporterRecordReader } from './supporters/records.js';
 import { supporterRepository } from './supporters.js';
 import type { Database } from './infra/schema.js';
+import { trafficLedger } from './operations/traffic.js';
 import { usageReader } from './operations/usage.js';
 import { supporterAdmissions } from './infra/admissions.js';
 
@@ -385,6 +386,7 @@ export function createUnitOfWork(db: Kysely<Database>, deps: UnitOfWorkDeps): Un
           jobs: jobScheduler(trx, tenantId),
           jobRecovery: jobRecoveryRepository(trx, tenantId),
           usage: usageReader(trx, tenantId, deps.clock),
+          traffic: trafficLedger(trx, tenantId),
           media: mediaRepository(trx, tenantId),
           videos: videoRepository(trx, tenantId),
           videoAudio: videoAudioRepository(trx, tenantId),

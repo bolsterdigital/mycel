@@ -7,7 +7,7 @@
 // Skips without the three database URLs; in CI that is a failure.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { DEFAULT_ENTITLEMENTS, systemPrincipal, useCases } from '@mycel/core';
+import { DEFAULT_ENTITLEMENTS, systemPrincipal, trafficMonth, useCases } from '@mycel/core';
 import { probeForm, runSuffix } from '@mycel/core/testing';
 import { createDb, uuidv7 } from '@mycel/db';
 import { asRole, closeTenantWork, requireDatabase, migrateSchema } from '@mycel/db/testing';
@@ -118,6 +118,7 @@ describe.skipIf(skip)('platform API', () => {
     expect(listed.tenants.map((t) => t.id)).toContain(tenant.id);
     expect((await call('GET', `/tenants/${tenant.id}`)).status).toBe(200);
     expect((await call('GET', `/tenants/${uuidv7()}`)).status).toBe(404);
+    expect((await call('GET', `/tenants/${uuidv7()}/usage`)).status).toBe(404);
 
     // A key of the new tenant, and a form for it to post to.
     const admin = systemPrincipal(tenant.id, 'conformance');
@@ -150,6 +151,18 @@ describe.skipIf(skip)('platform API', () => {
       (await call('PUT', `/tenants/${tenant.id}/entitlements`, { 'sites.max': 1 })).status
     ).toBe(400);
 
+    // The hoster reads what the site's own admin reads, against the limits just set.
+    await rt.uow.run(systemPrincipal(tenant.id, 'conformance'), (ctx) =>
+      ctx.traffic.add(trafficMonth(new Date()), 'audio', 2_000)
+    );
+    const usage = await call('GET', `/tenants/${tenant.id}/usage`);
+    expect(usage.status).toBe(200);
+    expect(await usage.json()).toMatchObject({
+      supporters: { max: 0 },
+      video: { usedBytes: 0, maxBytes: DEFAULT_ENTITLEMENTS['video.storage_max_bytes'] },
+      traffic: { audioBytesThisMonth: 2_000, videoBytesThisMonth: 0 },
+      status: 'active',
+    });
     await call('PUT', `/tenants/${tenant.id}/entitlements`, {});
     expect((await call('PUT', `/tenants/${tenant.id}/status`, { status: 'paused' })).status).toBe(
       400

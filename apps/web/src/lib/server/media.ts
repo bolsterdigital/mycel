@@ -37,6 +37,7 @@ import {
   isUuid,
 } from '@mycel/core';
 import { ifNoneMatch as matchesEtag } from '@mycel/api/conditional';
+import type { TrafficCounter } from '@mycel/api/compose';
 import { blobResponse, type AskedBytes } from './http/blob-response.js';
 import { NO_STORE, PRIVATE_NO_STORE } from './http/http-cache.js';
 
@@ -47,6 +48,8 @@ export interface MediaDeliveryDeps {
   clock: Clock;
   /** The runtime's logger; tests leave it out. */
   log?: Logger;
+  /** Counts the sound a site sent (`Runtime.traffic`); tests of other things leave it out. */
+  traffic?: TrafficCounter;
 }
 
 /** What a variant file may be called; `original.*` never matches. */
@@ -119,7 +122,8 @@ export async function serveMedia(
     deps,
     mediaKey(tenant.id, id, file),
     headers,
-    media.kind === 'audio' ? asked : null
+    media.kind === 'audio' ? asked : null,
+    media.kind === 'audio' ? (bytes) => deps.traffic?.count(tenant.id, bytes) : undefined
   );
   if (response) return response;
   deps.log?.error('media: in the register but not in the store', { mediaId: id, file });

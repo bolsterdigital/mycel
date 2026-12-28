@@ -79,7 +79,13 @@ import {
   memorySigninLinks,
   memorySupporters,
 } from './supporters.js';
-import { memoryExports, memoryHostnames, memoryLaunchSteps, memoryUsage } from './tenants.js';
+import {
+  memoryExports,
+  memoryHostnames,
+  memoryLaunchSteps,
+  memoryTraffic,
+  memoryUsage,
+} from './tenants.js';
 
 export interface MemoryDeps {
   store?: MemoryStore;
@@ -252,6 +258,7 @@ export class MemoryUnitOfWork implements UnitOfWork {
         jobs: new MemoryScheduler(store, tenantId, ids, clock),
         jobRecovery: new MemoryJobRecovery(store, tenantId, clock),
         usage: memoryUsage(s, clock),
+        traffic: memoryTraffic(s),
         media: memoryMedia(s, mediaLock.lock),
         videos: memoryVideos(s),
         videoAudio: memoryVideoAudio(s),

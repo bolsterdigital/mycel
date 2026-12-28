@@ -247,6 +247,8 @@ export const admin: Partial<Record<UiKey, string>> = {
     'Deze site heeft {used} supporters; de grens is {max}. Bij de grens kan niemand nieuw meer tekenen of zich aanmelden. Vraag je hoster om de grens te verhogen.',
   'admin.usage.mail': 'E-mails deze maand',
   'admin.usage.storage': 'Opslag',
+  'admin.usage.video': 'Video',
+  'admin.usage.traffic': 'Audio en video verstuurd deze maand',
   'admin.usage.operators': 'Teamleden en uitnodigingen',
   'admin.usage.customDomains': 'Eigen domeinen',
   'admin.suspended':

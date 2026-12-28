@@ -143,6 +143,9 @@ Set `BUNNY_VIDEO_LIBRARIES` to a JSON array of objects with these keys. The serv
 | `apiKey`                                       | Stream API key scoped to this library                                 |
 | `cdnHost`, `cdnKey`                            | Dedicated `b-cdn.net` hostname and its CDN token key                  |
 | `storageHost`, `storageZone`, `storageReadKey` | EU Bunny Storage endpoint, library storage zone and its read-only key |
+| `pullZoneId` (optional)                        | Numeric id of the pull zone under the library, as a string            |
+
+**Video traffic.** The library's own key tells views and watch time, never bytes. To know what a site's videos cost in traffic, name each binding's `pullZoneId` and set `BUNNY_STATISTICS_KEY` to a scoped bunny.net account key with the permission `PullZone.Statistics` on those pull zones and nothing else, never the full account key. The worker then reads the month's total per site once an hour (`packages/api/src/video/bunny-traffic.ts`) and writes it to the site's month of traffic ([entitlements.md](entitlements.md#traffic)). Without the key or the id, video traffic is not known and nothing else changes.
 
 In the site's managed integrations, enable Bunny Stream to permit the explicit play action. The initial HTML uses the site's own poster. The play action rechecks the published placement and scopes the HLS and MP4 grant to its recording for 15 minutes. A visitor can play the MP4 with JavaScript disabled. The reader sees the caption and any external watch link independently of delivery.
 
