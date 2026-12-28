@@ -7,9 +7,9 @@
 // a second line above a list is a failing test and not a remark in a review.
 // Rejected: a screenshot comparison, which fails on a font and says nothing about the budget.
 import { expect, test, type Page } from '@playwright/test';
-import { FIRST_ROW } from './content-admin/page-order';
-import { NARROW, TEXT_SIZES, layoutGate, setTextSize } from './layout';
-import { isA11y } from './project';
+import { FIRST_ROW } from '../content-admin/page-order';
+import { NARROW, TEXT_SIZES, layoutGate, setTextSize } from '../layout';
+import { isA11y } from '../project';
 
 /** The lists of one subject behind tabs spend one more line, the tabs, above their filters. */
 export const TABS = 56;

@@ -22,7 +22,7 @@ import { tenantId, withInvoker, asOwner } from './lib/invoker';
 import { NARROW, TEXT_SIZES, focusObscuredProblems, layoutGate, setTextSize } from './lib/layout';
 import { forwarded, login } from './lib/login';
 import { openPublication } from './lib/publication';
-import { checkListScreens } from './lib/list-order';
+import { checkListScreens } from './lib/lists/list-order';
 import { exerciseAdminIcons } from './lib/navigation/admin-icons';
 import { exerciseSupporterGrants } from './lib/access/grants';
 import { recordBounce } from './lib/supporters/bounce';
