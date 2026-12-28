@@ -73,7 +73,7 @@
 </svelte:head>
 
 {#snippet actions(m: (typeof data.members)[number])}
-  {#if m.pending}
+  {#if m.pending && !data.invitationsHeld}
     <Button
       variant="link"
       form="member-actions"
@@ -181,7 +181,11 @@
           roles={data.roles}
           capabilities={data.offered}
         />
-        <p class="ui-hint">{fill(t('admin.invite.hint'), { url: data.loginUrl })}</p>
+        <p class="ui-hint">
+          {fill(t(data.invitationsHeld ? 'admin.invite.hint.held' : 'admin.invite.hint'), {
+            url: data.loginUrl,
+          })}
+        </p>
         <Actions>
           <Button>{t('admin.invite.submit')}</Button>
         </Actions>

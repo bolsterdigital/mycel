@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   DEFAULT_ENTITLEMENTS,
   noopLogger,
+  operatorPrincipal,
   systemPrincipal,
   trafficMonth,
   useCases,
@@ -28,7 +29,7 @@ const TOKEN = 'platform-conformance-token-0123456789abcdef';
 
 describe.skipIf(skip)('platform API', () => {
   const runtimes: Runtime[] = [];
-  const runtime = (token?: string) => {
+  const runtime = (token?: string, more: Record<string, string> = {}) => {
     const rt = createRuntime(
       loadConfig({
         ...env,
@@ -40,6 +41,7 @@ describe.skipIf(skip)('platform API', () => {
         MAIL_SPOOL_DIR: undefined,
         PLATFORM_DOMAIN: env['PLATFORM_DOMAIN'] ?? 'localhost',
         PLATFORM_API_TOKEN: token,
+        ...more,
       })
     );
     runtimes.push(rt);
@@ -409,6 +411,97 @@ describe.skipIf(skip)('platform API', () => {
     expect(audit).toMatchObject([
       { actorKind: 'platform', actorId: tokenFingerprint(TOKEN), subjectId: operatorId },
     ]);
+  });
+  it('holds an invitation for the hoster, who reads it and sends its one mail', async () => {
+    const rt = runtime(TOKEN, { INVITATIONS_AWAIT_HOSTER: '1' });
+    const app = appOf(rt);
+    const call = (method: string, path: string, body?: unknown) =>
+      app.request(`/platform${path}`, {
+        method,
+        headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+    const tenant = (await (
+      await call('POST', '/tenants', { slug: `held-${run}`, name: 'Held', locales: ['nl'] })
+    ).json()) as { id: string };
+    made.push(tenant.id);
+    const adminEmail = `held-admin-${run}@example.org`;
+    await call('POST', `/tenants/${tenant.id}/admin`, { email: adminEmail });
+    const op = await rt.identity.login({
+      issuer: 'https://idp.test',
+      subject: adminEmail,
+      email: adminEmail,
+      emailVerified: true,
+    });
+    const admin = (await operatorPrincipal(rt.identity, { operatorId: op.id }, tenant.id))!;
+    const operatorDb = createDb(env['DATABASE_URL']!);
+    const events = async () =>
+      (
+        await operatorDb
+          .selectFrom('outbox')
+          .select('id')
+          .where('tenant_id', '=', tenant.id)
+          .where('type', '=', 'tenant.member.invited')
+          .execute()
+      ).length;
+    try {
+      // The site's admin invites and asks again: a membership, and no event for a mail.
+      const email = `held-colleague-${run}@example.org`;
+      const member = await rt.invoker.run(useCases.inviteMember, admin, {
+        email,
+        capabilities: ['content:write'],
+      });
+      expect(member.mail).toBe('held');
+      const again = await rt.invoker.run(useCases.resendInvitation, admin, {
+        operatorId: member.operatorId,
+      });
+      expect(again.mail).toBe('held');
+      expect(await events()).toBe(0);
+
+      // The hoster reads an address and a time, and nothing of the administrator who logged in.
+      const list = await call('GET', `/tenants/${tenant.id}/invitations`);
+      expect(list.status).toBe(200);
+      expect(await list.json()).toEqual({
+        invitations: [{ operatorId: member.operatorId, email, invitedAt: member.invitedAt }],
+      });
+      expect((await call('GET', `/tenants/${uuidv7()}/invitations`)).status).toBe(404);
+
+      // Sending is one event, so one mail; a second call the same day changes nothing.
+      const send = `/tenants/${tenant.id}/invitations/${member.operatorId}/send`;
+      const sent = await call('POST', send);
+      expect(sent.status).toBe(200);
+      expect(await sent.json()).toMatchObject({ operatorId: member.operatorId, email });
+      expect(await events()).toBe(1);
+      expect((await call('POST', send)).status).toBe(409);
+      expect(await events()).toBe(1);
+      expect(
+        (await call('POST', `/tenants/${tenant.id}/invitations/${uuidv7()}/send`)).status
+      ).toBe(404);
+      expect(
+        (await call('POST', `/tenants/${uuidv7()}/invitations/${member.operatorId}/send`)).status
+      ).toBe(404);
+      expect((await call('POST', `/tenants/${tenant.id}/invitations/nope/send`)).status).toBe(400);
+
+      const { items: audit } = await rt.invoker.run(useCases.listAudit, admin, {
+        operation: 'platform.invitation.send',
+        limit: 10,
+      });
+      expect(audit).toMatchObject([
+        {
+          actorKind: 'platform',
+          actorId: tokenFingerprint(TOKEN),
+          result: 'ok',
+          subjectId: member.operatorId,
+        },
+      ]);
+
+      // A suspended site sends no invitation.
+      await call('PUT', `/tenants/${tenant.id}/status`, { status: 'suspended' });
+      expect((await call('POST', send)).status).toBe(403);
+      expect(await events()).toBe(1);
+    } finally {
+      await operatorDb.destroy();
+    }
   });
   it('registers the removal of a suspended site, and only the operator connection removes it (ADR 015 rule 7)', async () => {
     const rt = runtime(TOKEN);

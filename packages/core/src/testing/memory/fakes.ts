@@ -129,6 +129,7 @@ export const memoryPlatform: PlatformConfig = {
   devHosts: ['localhost', '127.0.0.1'],
   platformOrigin: 'http://localhost:5173',
   siteUrlMode: 'path',
+  invitationsAwaitHoster: false,
 };
 
 /**

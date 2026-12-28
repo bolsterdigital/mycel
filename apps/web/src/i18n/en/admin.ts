@@ -188,6 +188,8 @@ export const admin = {
   'admin.invite.submit': 'Invite',
   'admin.invite.hint':
     'An invitation goes to this address by e-mail. They log in with that address, at {url}.',
+  'admin.invite.hint.held':
+    'This address gets an e-mail to log in within one working day. They log in with that address, at {url}.',
   'admin.keys.title': 'API keys',
   'admin.keys.none': 'No API keys yet.',
   'admin.keys.prefix': 'Starts with',
@@ -210,7 +212,10 @@ export const admin = {
   'admin.keys.token.title': 'Your new API key',
   'admin.keys.token.body': 'After this, only its first characters are listed.',
   'admin.done.invited': '{email} is invited.',
+  'admin.done.invitedHeld':
+    '{email} is invited and gets an e-mail to log in within one working day.',
   'admin.done.resent': 'The invitation has been sent again.',
+  'admin.done.resendHeld': 'This person gets an e-mail to log in within one working day.',
   'admin.done.updated': 'Role saved.',
   'admin.done.removed': 'Removed from the team.',
   'admin.done.revokedKeys': 'API keys revoked with it: {n}.',

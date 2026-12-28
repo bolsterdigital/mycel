@@ -34,6 +34,7 @@ export const hostedPlatform: PlatformConfig = {
   devHosts: ['localhost'],
   platformOrigin: 'https://admin.mycel.site',
   siteUrlMode: 'hostnames',
+  invitationsAwaitHoster: false,
 };
 
 /** The system principal that administers `tenantId`, as tests act on a tenant. */

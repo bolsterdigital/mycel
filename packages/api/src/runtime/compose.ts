@@ -32,6 +32,7 @@ import {
   monthMailSubscriber,
   inviteMailSource,
   inviteMailSubscriber,
+  listOpenInvitations,
   signinMailSource,
   signinMailSubscriber,
   GIVING_MAIL_SUBSCRIBER,
@@ -58,6 +59,7 @@ import {
   siteUrl,
   systemPrincipal,
   readUsage,
+  releaseInvitation,
   hasRunningGifts,
   paymentWebhookToken,
   supporterIngestSubscriber,
@@ -501,6 +503,21 @@ export function createRuntime(
             (await getTenant(authDb, id))
               ? uow.run(systemPrincipal(id, 'platform', await identity.tenantAccess(id)), readUsage)
               : null,
+          invitations: async (id) =>
+            (await getTenant(authDb, id))
+              ? uow.run(
+                  systemPrincipal(id, 'platform', await identity.tenantAccess(id)),
+                  listOpenInvitations
+                )
+              : null,
+          sendInvitation: async (id, operatorId) => {
+            if (!(await getTenant(authDb, id))) return null;
+            const { actorId, requestId } = by();
+            return uow.run(
+              systemPrincipal(id, 'platform', await identity.tenantAccess(id)),
+              (ctx) => releaseInvitation(ctx, operatorId, { actorId, requestId: requestId ?? null })
+            );
+          },
           remove: (id, input) => registerTenantRemoval(authDb, id, input, by(), runningGifts),
         },
       }
