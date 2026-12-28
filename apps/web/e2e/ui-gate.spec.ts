@@ -551,8 +551,8 @@ test.describe('admin-ui', () => {
               await route.continue();
             });
             const query = new URLSearchParams({ locale, layoutSample: sample });
-            await page.goto(`${edit}?${query}`, { waitUntil: 'commit' });
-            await expect(page.locator('#insert-end')).toBeAttached();
+            // All the HTML, scripts held: after `commit` the side column could still be coming in.
+            await page.goto(`${edit}?${query}`, { waitUntil: 'domcontentloaded' });
             await expect(page.locator('html')).toHaveAttribute('lang', adminLocale);
             await expect(page.locator('[data-native-article] > summary')).toHaveText(
               adminLocale === 'nl' ? 'Velden bewerken' : 'Edit fields'
