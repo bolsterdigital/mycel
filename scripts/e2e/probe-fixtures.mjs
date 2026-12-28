@@ -334,7 +334,7 @@ export async function seedManagedVideo({
 // real link shapes here keeps the archive's useful state in both the browser and Lighthouse runs.
 export async function seedSectionArchive(invoker, admin, useCases, uow, articleSlug, sectionSlug) {
   const section = await uow.run(admin, (ctx) => ctx.sections.findBySlug(sectionSlug));
-  if (section.imageId && section.links.length) return;
+  if (section.imageId && section.links.length && section.podcast) return;
   const { items } = await invoker.run(useCases.listItems, admin, {
     type: 'article',
     slug: articleSlug,
@@ -342,7 +342,7 @@ export async function seedSectionArchive(invoker, admin, useCases, uow, articleS
   const { revision } = await invoker.run(useCases.getItem, admin, { itemId: items[0].id });
   const imageId = revision.document.featuredImageId;
   if (!imageId) throw new Error('The quality article has no image for the section archive');
-  await invoker.run(useCases.updateSection, admin, {
+  const updated = await invoker.run(useCases.updateSection, admin, {
     sectionId: section.id,
     baseUpdatedAt: section.updatedAt,
     title: section.title,
@@ -361,6 +361,11 @@ export async function seedSectionArchive(invoker, admin, useCases, uow, articleS
         },
       },
     ],
+  });
+  await invoker.run(useCases.updatePodcast, admin, {
+    sectionId: section.id,
+    baseUpdatedAt: updated.updatedAt,
+    podcast: { enabled: true, category: 'Society & Culture' },
   });
 }
 
