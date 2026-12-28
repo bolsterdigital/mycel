@@ -89,6 +89,19 @@ export * from './content/published/event.js';
 export { publishedVacancy } from './content/published/vacancy.js';
 export * from './content/published/dossier.js';
 export * from './content/published/feed.js';
+export * from './content/podcast/model.js';
+export type { PodcastFeed } from './content/podcast/service.js';
+export {
+  PODCAST_COVER_MIN,
+  planMissingPodcastCovers,
+  renderPodcastCover,
+} from './content/podcast/cover.js';
+export {
+  PODCAST_FILES,
+  podcastCoverFile,
+  podcastFile,
+  type PodcastFile,
+} from './content/podcast/episodes.js';
 export * from './content/published/share-card.js';
 export * from './content/blocks/overview.js';
 export * from './content/blocks/stories.js';

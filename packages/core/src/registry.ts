@@ -109,6 +109,9 @@ export const ANONYMOUS_USE_CASES: ReadonlySet<string> = new Set([
   'content.overview.get',
   // A feed and llms.txt: the same public cards, without noindex or canonical-elsewhere items.
   'content.feed.get',
+  // The podcast feed of a section that has one switched on: public, indexable episodes only, without
+  // any address of a file; what is missing from it stays `content.podcast.get`'s.
+  'content.podcast_feed.get',
   // Whether a generated share card exists: a fingerprint of a published, public locale, no text.
   'content.share_card.get',
   // An image a mail shows (ADR 042): checksum, size and alternative text, and only while its item is

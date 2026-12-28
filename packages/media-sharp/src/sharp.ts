@@ -79,6 +79,30 @@ export function createSharpProcessor({
     },
 
     shareCard: renderShareCard,
+
+    async squareCover({ bytes, focal, size }) {
+      const { data, info } = await sharp(bytes, { limitInputPixels: maxPixels })
+        .autoOrient()
+        // A podcast client shows no transparency; white is what the page behind a cover shows.
+        .flatten({ background: '#ffffff' })
+        .toColourspace('srgb')
+        .raw({ depth: 'uchar' })
+        .toBuffer({ resolveWithObject: true });
+      const { width, height, channels } = info;
+      const edge = Math.min(width, height);
+      const from = (at: number, side: number) =>
+        Math.min(Math.max(Math.round(at * side - edge / 2), 0), side - edge);
+      const square = sharp(data, { raw: { width, height, channels } })
+        .extract({
+          left: from(focal.x, width),
+          top: from(focal.y, height),
+          width: edge,
+          height: edge,
+        })
+        .resize({ width: size, height: size, withoutEnlargement: true })
+        .toColourspace('srgb');
+      return (await encode(square, 'jpeg')).bytes;
+    },
     chartImage: renderChartImage,
   };
 }

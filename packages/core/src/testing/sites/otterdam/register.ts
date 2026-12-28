@@ -143,7 +143,12 @@ export const OTTERDAM_SECTIONS: SectionDef[] = [
   },
   { key: 'onderzoek', slug: 'onderzoek', title: { nl: 'Onderzoek', en: 'Research' } },
   { key: 'campagnes', slug: 'campagnes', title: { nl: 'Campagnes', en: 'Campaigns' } },
-  { key: 'achtergrond', slug: 'achtergrond', title: { nl: 'Achtergrond', en: 'Background' } },
+  {
+    key: 'achtergrond',
+    slug: 'achtergrond',
+    title: { nl: 'Achtergrond', en: 'Background' },
+    podcast: { enabled: true, category: 'Science' },
+  },
   { key: 'op-pad', slug: 'op-pad', title: { nl: 'Op pad', en: 'Out and about' } },
   {
     key: 'test',

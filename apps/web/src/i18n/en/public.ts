@@ -12,6 +12,7 @@ export const publicSite = {
   'public.sections.follow': 'Follow by email',
   'public.sections.followed':
     'Thank you. Confirm your signup with the link in the email we just sent you.',
+  'public.sections.podcast': 'Podcast feed',
   'public.sections.kind.apple-podcasts': 'Apple Podcasts',
   'public.sections.kind.spotify': 'Spotify',
   'public.sections.kind.youtube': 'YouTube',

@@ -24,6 +24,7 @@ import { refusalOf, refuse } from '../http/refuse.js';
 import { runtime } from '../runtime.js';
 import { sitePath, siteTenant, siteUrls, type Site } from '../site.js';
 import { withArrival } from './forms/arrival.js';
+import { podcastPath } from './podcast/feed.js';
 import { feedLinks } from './text/feed.js';
 import { hasForm } from './has-form.js';
 import { ogLocales } from './share-locale.js';
@@ -108,6 +109,7 @@ export async function loadSectionPage(
       )
     : null;
   const path = (lang: string) => sectionPath(slug, lang, defaultLocale);
+  const podcast = section.podcast ? sitePath(site, podcastPath(slug, locale, defaultLocale)) : null;
   const pageHref = (start: number) =>
     `${sitePath(site, path(locale))}${start ? `?offset=${start}` : ''}`;
   const view = {
@@ -118,6 +120,7 @@ export async function loadSectionPage(
       }))
     ),
     section,
+    podcast,
     locale,
     cover,
     articles,
@@ -133,7 +136,12 @@ export async function loadSectionPage(
             ...locales.map((lang) => ({ hreflang: lang, href: absolute(path(lang)) })),
             { hreflang: 'x-default', href: absolute(path(defaultLocale)) },
           ],
-      feeds: feedLinks(site, locale, `/sections/${slug}/`, `${name}: ${section.title}`),
+      feeds: [
+        ...(podcast
+          ? [{ type: 'application/rss+xml', href: podcast, title: `${section.title} (podcast)` }]
+          : []),
+        ...feedLinks(site, locale, `/sections/${slug}/`, `${name}: ${section.title}`),
+      ],
     },
     previous: offset ? pageHref(offset - SECTION_PAGE_SIZE) : null,
     next: result.nextOffset === null ? null : pageHref(result.nextOffset),

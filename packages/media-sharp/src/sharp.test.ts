@@ -234,4 +234,41 @@ describe('sharp ImageProcessor', () => {
     expect(fitted).toMatchObject({ width: 100, height: 100 });
     expect((await sharp(fitted.bytes).metadata()).pages).toBe(frames);
   });
+
+  it('cuts a podcast cover square around the focal point: RGB JPEG, opaque, never enlarged', async () => {
+    // Red left, blue right, the right half transparent; orientation 1.
+    const half = (background: string | object) =>
+      sharp({ create: { width: 200, height: 200, channels: 4, background: background as string } })
+        .png()
+        .toBuffer();
+    const source = await sharp(await half('#ff0000'))
+      .extend({ right: 200, background: { r: 0, g: 0, b: 255, alpha: 0 } })
+      .withExif({ IFD0: { Copyright: 'secret' } })
+      .png()
+      .toBuffer();
+    const cover = async (x: number, size: number) => {
+      const jpeg = await processor.squareCover({
+        bytes: new Uint8Array(source),
+        focal: { x, y: 0.5 },
+        size,
+      });
+      const { width, height, format, channels, space, exif } = await sharp(jpeg).metadata();
+      expect({ format, channels, space, exif }).toEqual({
+        format: 'jpeg',
+        channels: 3,
+        space: 'srgb',
+        exif: undefined,
+      });
+      const { data } = await sharp(jpeg).raw().toBuffer({ resolveWithObject: true });
+      return { width, height, first: [...data.subarray(0, 3)] };
+    };
+    const left = await cover(0, 100);
+    expect([left.width, left.height]).toEqual([100, 100]);
+    expect(left.first[0]).toBeGreaterThan(240);
+    expect(left.first[2]).toBeLessThan(20);
+    const right = await cover(1, 900);
+    expect([right.width, right.height]).toEqual([200, 200]);
+    // Transparent became white, not black.
+    for (const channel of right.first) expect(channel).toBeGreaterThan(240);
+  });
 });

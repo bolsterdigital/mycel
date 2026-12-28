@@ -8,6 +8,7 @@
   import { formatWhen } from '#lib/admin/format.js';
   import ImagePlacementFields from '#lib/admin/header-fields/ImagePlacementFields.svelte';
   import { placementValues } from '#lib/admin/header-fields/placement-fields.js';
+  import PodcastSettings from '#lib/admin/sections/PodcastSettings.svelte';
   import AdminScript from '#lib/admin/trusted/AdminScript.svelte';
   import {
     Actions,
@@ -32,7 +33,10 @@
       ? posted
       : null
   );
-  const form = $derived(followPost ? null : posted);
+  const podcastPost = $derived(
+    posted && 'action' in posted && posted.action === 'podcast' ? posted : null
+  );
+  const form = $derived(followPost || podcastPost ? null : posted);
   const follow = $derived(data.follow);
   const followValue = (key: string, initial = '') =>
     (followPost?.values as Record<string, string> | undefined)?.[key] ?? initial;
@@ -98,7 +102,7 @@
           </p>
         {/if}
       </Notice>
-    {:else if page.url.searchParams.has('saved') && !followPost}
+    {:else if page.url.searchParams.has('saved') && !posted}
       <Notice tone="success">{t('admin.sections.saved')}</Notice>
     {/if}
   {/snippet}
@@ -209,7 +213,18 @@
       value={value('order', String(section?.order ?? 0))}
     />
   </details>
-  {#snippet after()}{#if follow}
+  {#snippet after()}
+    {#if section && data.podcast}
+      <PodcastSettings
+        panel={data.podcast}
+        failed={podcastPost}
+        saved={page.url.searchParams.has('podcastSaved') && !posted}
+        base={section.updatedAt}
+        contentLocale={locale}
+        locale={data.locale}
+      />
+    {/if}
+    {#if follow}
       <Section
         id="follow-by-mail"
         title={t('admin.follow.title')}

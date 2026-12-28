@@ -26,6 +26,7 @@ import { arrivesFetchedAhead } from './lib/navigation/speculation';
 import { type LocaleMetadata, localeMetadata, localeMetadataProblems } from './lib/metadata';
 import { login } from './lib/login';
 import { isA11y, onlyA11y } from './lib/project';
+import { exercisePodcast } from './lib/podcast/podcast';
 import { exerciseSectionArchive } from './lib/published/section-archive';
 import { callApi, requireApi } from './lib/api';
 
@@ -752,3 +753,9 @@ test('axe remeasures a scroll-obscured target without exempting undersized contr
 
 test('a public section archive links articles, subscriptions and feeds', async ({ page }) =>
   exerciseSectionArchive(page));
+
+test.describe('a podcast', () => {
+  test.use({ locale: 'nl-NL' });
+  test('a section is a podcast from switching on to withdrawal', async ({ page }) =>
+    exercisePodcast(page));
+});

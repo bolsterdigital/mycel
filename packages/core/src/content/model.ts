@@ -12,6 +12,7 @@ import { ImagePlacement } from '../media/placement.js';
 import { VacancyDetails } from './vacancy/details.js';
 import { ArticlePresentation } from './header/article-profile.js';
 import { z } from 'zod';
+import { SectionPodcast } from './podcast/model.js';
 import { httpUrl } from '../util/http-url.js';
 import { Actor } from '../principal.js';
 import { Locale, localized } from '../i18n/locale.js';
@@ -825,6 +826,8 @@ export const Section = SectionInput.extend({
   imageId: Uuid.optional(),
   imagePlacement: ImagePlacement.optional(),
   links: SectionLinks.default([]),
+  /** Written by `content.podcast.update` alone (ADR 040); absent: never had a podcast. */
+  podcast: SectionPodcast.optional(),
 });
 export type Section = z.infer<typeof Section>;
 

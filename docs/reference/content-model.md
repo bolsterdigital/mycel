@@ -131,6 +131,16 @@ The description chain (`effective`) runs over the teaser document, so a derived 
 
 A restricted item is in the feed as its teaser and links to its address, where a visitor meets the sign-in prompt; `llms.txt` leaves it out. A full-text feed for a paying reader is a per-reader signed feed (ADR 016 rule 5, later).
 
+## The podcast of a section
+
+A section can also be a podcast ([ADR 040](../adr/040-podcast-audio-and-feeds.md); `packages/core/src/content/podcast/`). It is off until somebody with `content:publish` switches it on in the section's Podcast panel (`content.podcast.update`, on the `updatedAt` that was read); the settings are `sections.podcast` (migration 0115): on or off, one of Apple's categories, explicit or not, and a support link. The section's own form neither shows nor changes them. `content.podcast.get` tells an editor per locale how many episodes the feed has, how many recordings wait for their audio, and the state of the cover and the description. What is missing never blocks the feed; only the category is required.
+
+- **An episode** is a public, indexable article of the section with the Video/audio profile whose recording on top has ready audio ([media.md](media.md#the-audio-of-a-video)), newest first publication first, at most `PODCAST_FEED_MAX`. Its GUID is `mycel:<item>:<locale>`: a new slug, title or recording keeps it, and each translation has its own.
+- **Addresses.** `/sections/<slug>/podcast.xml` with the locale's prefix, linked in the head and in the subscription row of the section page. The files are `/_podcast/<item>/<locale>/episode.mp3`, `transcript.vtt` and `chapters.json`, and `/_podcast/cover/<section>/<fingerprint>.jpg`. A renamed section moves its feed address.
+- **One check.** `podcastFile` decides on every request, also a HEAD, a range and a conditional one, by the rules that make the feed. The route compares an ETag only after that, so a kept address is a 404 with `no-store` after a withdrawal. Everything answers `public, no-cache`. The transcript and the chapters also follow the site's playback switch; the audio does not.
+- **The cover** is the section's image cut square around its focal point, 1400 to 3000 pixels, as a JPEG. The job `content.podcast-cover` draws it after a change to the section, and an hourly round finds what it missed; until then the feed has no cover. Raise the version in `cover.ts` when the drawing changes.
+- **What it cannot do**: take back audio an app has already downloaded. The panel says so beside the switch.
+
 ## Share images
 
 What a link preview shows (`og:image` with `og:image:type`, `:width`, `:height` and `:alt`, plus `twitter:card` `summary_large_image`; `summary` without an image). Code: `packages/core/src/content/published/share-card.ts`, `packages/media-sharp/src/share-card.ts`, `apps/web/src/lib/server/public/share-card.ts`.

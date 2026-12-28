@@ -32,6 +32,7 @@ import {
   recordMediaUsages,
   requireBlockTypes,
 } from './service.js';
+import { planPodcastCover } from './podcast/cover.js';
 import './ports.js';
 import { withoutErasedCredits } from './people/erasure.js';
 import { assertOrganisationFields } from './people/model.js';
@@ -276,7 +277,7 @@ export const updateSection = defineUseCase({
   name: 'content.section.update',
   kind: 'command',
   description:
-    'Replace the title, description and order of a section. Omit cover and links to retain them, send null to clear a cover or crop and [] to clear links. The slug stays fixed. baseUpdatedAt must match the current version.',
+    'Replace the title, description and order of a section. Omit cover and links to retain them, send null to clear a cover or crop and [] to clear links. The slug stays fixed, and content.podcast.update holds the podcast. baseUpdatedAt must match the current version.',
   requires: 'content:write',
   input: SectionInput.extend({ sectionId: z.string().guid(), baseUpdatedAt: BaseUpdatedAt }),
   output: Section,
@@ -301,6 +302,7 @@ export const updateSection = defineUseCase({
       async (current, updatedAt) => {
         const next = {
           ...sectionFields(fields, current),
+          ...(current.podcast ? { podcast: current.podcast } : {}),
           id: current.id,
           slug: current.slug,
           createdAt: current.createdAt,
@@ -310,6 +312,7 @@ export const updateSection = defineUseCase({
         return next;
       }
     );
+    if (section.podcast?.enabled) await planPodcastCover(ctx, section);
     return section;
   },
 });

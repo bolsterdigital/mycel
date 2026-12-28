@@ -11,6 +11,7 @@ import type {
 } from '@mycel/core';
 import type { ColumnType, Generated } from 'kysely';
 import type { AnnouncementTable } from '../announcements/table.js';
+import type { SectionTable } from '../content/section-table.js';
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 /** jsonb: pg parses on read; we always JSON.stringify on write (arrays would become pg arrays). */
@@ -539,19 +540,7 @@ export interface Database {
     person_id: string;
     sort_order: number;
   };
-  sections: {
-    id: string;
-    tenant_id: string;
-    slug: string;
-    title: Json<Record<string, string>>;
-    description: Json<Record<string, string>> | null;
-    sort_order: number;
-    image_id: string | null;
-    image_placement: Json<unknown> | null;
-    links: Json<unknown[]>;
-    created_at: Timestamp;
-    updated_at: Timestamp;
-  };
+  sections: SectionTable;
   access_tiers: {
     id: string;
     tenant_id: string;

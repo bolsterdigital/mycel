@@ -18,6 +18,24 @@
   const t = $derived(ui(data.locale));
   const sizes = sizesOf('frame');
   const description = $derived(data.section.description ?? data.section.title);
+  // The site's own podcast feed closes the row: a listener who uses one of the services finds it
+  // first, and the feed is for every other podcast app.
+  const subscriptions = $derived([
+    ...data.section.links.map((link) => ({
+      href: link.url,
+      label: link.label ?? t(`public.sections.kind.${link.kind}`),
+      icon: 'M7 17 17 7M7 7h10v10',
+    })),
+    ...(data.podcast
+      ? [
+          {
+            href: data.podcast,
+            label: t('public.sections.podcast'),
+            icon: 'M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9M5 19h.01',
+          },
+        ]
+      : []),
+  ]);
   const followForm = $derived(
     data.follow?.blocks[0]?.type === 'form' ? data.follow.blocks[0].form : null
   );
@@ -45,10 +63,10 @@
 
 {#snippet introduction()}
   {#if data.section.description}<p class="lead">{data.section.description}</p>{/if}
-  {#if data.section.links.length}
+  {#if subscriptions.length}
     <nav class="actions section-subscribe" aria-label={t('public.sections.subscribe')}>
-      {#each data.section.links as link, i (i)}
-        <a class="button secondary" href={link.url}>
+      {#each subscriptions as link, i (i)}
+        <a class="button secondary" href={link.href}>
           <svg
             width="20"
             height="20"
@@ -59,9 +77,9 @@
             aria-hidden="true"
             focusable="false"
           >
-            <path d="M7 17 17 7M7 7h10v10" />
+            <path d={link.icon} />
           </svg>
-          <span>{link.label ?? t(`public.sections.kind.${link.kind}`)}</span>
+          <span>{link.label}</span>
         </a>
       {/each}
     </nav>
@@ -86,7 +104,7 @@
   {/if}
   <Opening
     title={data.section.title}
-    children={data.section.description || data.section.links.length ? introduction : undefined}
+    children={data.section.description || subscriptions.length ? introduction : undefined}
   />
   {#if data.follow}
     <section class="section-follow" aria-labelledby="follow-by-mail-title">

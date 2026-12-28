@@ -1,0 +1,60 @@
+// The podcast of a section: its panel in the admin, its categories and its line in the audit log.
+
+export const podcast = {
+  'admin.podcast.title': 'Podcast',
+  'admin.podcast.intro':
+    'Podcast-apps kunnen zich op deze rubriek abonneren. Elk openbaar artikel met een opname wordt een aflevering.',
+  'admin.podcast.enabled': 'Deze rubriek als podcast publiceren',
+  'admin.podcast.enabled.hint':
+    'Podcast-apps downloaden de audio en kunnen die bewaren, ook nadat je dit uitzet of een artikel intrekt.',
+  'admin.podcast.category': 'Categorie',
+  'admin.podcast.category.none': 'Kies een categorie',
+  'admin.podcast.explicit': 'Bevat expliciete inhoud',
+  'admin.podcast.explicit.hint':
+    'Grof taalgebruik of onderwerpen die niet voor kinderen zijn. Podcast-apps tonen een markering.',
+  'admin.podcast.supportUrl': 'Steunlink (optioneel)',
+  'admin.podcast.supportUrl.hint':
+    'Een pagina waar luisteraars je kunnen steunen. Begint met https://.',
+  'admin.podcast.supportLabel': 'Tekst van de steunlink',
+  'admin.podcast.save': 'Podcast opslaan',
+  'admin.podcast.saved': 'Podcast opgeslagen.',
+  'admin.podcast.feed': 'Adres van de feed ({language})',
+  'admin.podcast.off': 'Uit.',
+  'admin.podcast.episodes.one': '{n} aflevering in de feed',
+  'admin.podcast.episodes.other': '{n} afleveringen in de feed',
+  'admin.podcast.waiting.one': '{n} opname wacht nog op audio',
+  'admin.podcast.waiting.other': '{n} opnamen wachten nog op audio',
+  'admin.podcast.missing': 'Podcast-apps missen nog iets',
+  'admin.podcast.cover.pending': 'De vierkante omslag wordt gemaakt en staat straks in de feed.',
+  'admin.podcast.cover.missing':
+    'Kies een omslag voor deze rubriek. Podcast-apps hebben die nodig.',
+  'admin.podcast.cover.unavailable':
+    'De omslag is niet bruikbaar. Kies een openbare foto, geen animatie.',
+  'admin.podcast.cover.too-small':
+    'De omslag is te klein. Kies een afbeelding van minstens {n} bij {n} pixels.',
+  'admin.podcast.description': 'Schrijf een beschrijving van deze rubriek in: {languages}.',
+  'admin.podcast.readOnly': 'Iemand die mag publiceren kan dit wijzigen.',
+  'admin.podcast.refused.category': 'Kies een categorie voordat je de podcast publiceert.',
+  'admin.podcast.refused.supportUrl': 'Vul een steunlink in die met https:// begint.',
+  'admin.podcast.refused.supportLabel': 'Vul een tekst in voor de steunlink.',
+  'admin.podcast.category.Arts': 'Kunst',
+  'admin.podcast.category.Business': 'Zakelijk',
+  'admin.podcast.category.Comedy': 'Comedy',
+  'admin.podcast.category.Education': 'Onderwijs',
+  'admin.podcast.category.Fiction': 'Fictie',
+  'admin.podcast.category.Government': 'Overheid',
+  'admin.podcast.category.Health & Fitness': 'Gezondheid en fitness',
+  'admin.podcast.category.History': 'Geschiedenis',
+  'admin.podcast.category.Kids & Family': 'Kinderen en gezin',
+  'admin.podcast.category.Leisure': 'Vrije tijd',
+  'admin.podcast.category.Music': 'Muziek',
+  'admin.podcast.category.News': 'Nieuws',
+  'admin.podcast.category.Religion & Spirituality': 'Religie en spiritualiteit',
+  'admin.podcast.category.Science': 'Wetenschap',
+  'admin.podcast.category.Society & Culture': 'Maatschappij en cultuur',
+  'admin.podcast.category.Sports': 'Sport',
+  'admin.podcast.category.Technology': 'Technologie',
+  'admin.podcast.category.True Crime': 'Waargebeurde misdaad',
+  'admin.podcast.category.TV & Film': 'Tv en film',
+  'admin.audit.op.content.podcast.update': 'Podcastinstellingen gewijzigd',
+};
