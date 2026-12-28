@@ -27,7 +27,12 @@ describe('the system calls of the codec', () => {
   // read, openat, execve and mmap, from asm/unistd_64.h and asm-generic/unistd.h.
   it.each([
     ['x64', 0xc000003e, [41, 53, 101, 310, 425, 438, 62, 200, 234, 129, 297, 424], [0, 257, 59, 9]],
-    ['arm64', 0xc00000b7, [198, 199, 117, 270, 425, 438, 129, 130, 131, 138, 240, 424], [63, 56, 221, 222]],
+    [
+      'arm64',
+      0xc00000b7,
+      [198, 199, 117, 270, 425, 438, 129, 130, 131, 138, 240, 424],
+      [63, 56, 221, 222],
+    ],
   ])('%s: refuses the network and other processes, allows the rest', (arch, audit, no, yes) => {
     const filter = codecFilter(arch);
     for (const call of no) expect(answer(filter, audit, call), String(call)).toBe(EPERM);

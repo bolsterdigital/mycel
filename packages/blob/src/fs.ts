@@ -9,7 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { copyFile, mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, resolve, sep } from 'node:path';
-import type { BlobStore } from '@mycel/core';
+import type { BlobStore, ByteRange } from '@mycel/core';
 
 const TYPES: Record<string, string> = {
   jpg: 'image/jpeg',
@@ -32,6 +32,12 @@ export function assertKey(key: string): void {
     key.split('/').some((s) => s === '' || s === '.' || s === '..')
   )
     throw new Error(`invalid blob key: ${key}`);
+}
+
+/** A range the port allows. S3 answers an unreadable one with the whole file, so it stops here. */
+export function assertRange({ start, end }: ByteRange): void {
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || end < start)
+    throw new Error(`invalid byte range: ${start}-${end}`);
 }
 
 const missing = (e: unknown) => (e as NodeJS.ErrnoException).code === 'ENOENT';
@@ -86,15 +92,17 @@ export function createFsBlobStore(dir: string): BlobStore {
         throw e;
       }
     },
-    async getStream(key) {
+    async getStream(key, range) {
       const full = path(key);
+      if (range) assertRange(range);
       try {
         if (!(await stat(full)).isFile()) return null;
       } catch (e) {
         if (missing(e)) return null;
         throw e;
       }
-      return createReadStream(full);
+      // Node reads both ends included, as the port does.
+      return createReadStream(full, range && { start: range.start, end: range.end });
     },
     async get(key) {
       try {

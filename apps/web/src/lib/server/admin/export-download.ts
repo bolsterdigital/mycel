@@ -13,6 +13,7 @@ import {
   type Principal,
   type UnitOfWork,
 } from '@mycel/core';
+import { streamOf } from '../http/blob-response.js';
 import { PRIVATE_NO_STORE } from '../http/http-cache.js';
 
 export interface ExportDownloadDeps {
@@ -25,21 +26,6 @@ const notFound = () =>
     status: 404,
     headers: { 'cache-control': PRIVATE_NO_STORE, 'content-type': 'text/plain; charset=utf-8' },
   });
-
-/** An async iterable of chunks as a web stream, pulled one chunk at a time. */
-function toStream(chunks: AsyncIterable<Uint8Array>): ReadableStream<Uint8Array> {
-  const iterator = chunks[Symbol.asyncIterator]();
-  return new ReadableStream<Uint8Array>({
-    async pull(controller) {
-      const { value, done } = await iterator.next();
-      if (done) controller.close();
-      else controller.enqueue(value);
-    },
-    async cancel() {
-      await iterator.return?.();
-    },
-  });
-}
 
 export async function serveExportDownload(
   deps: ExportDownloadDeps,
@@ -69,5 +55,8 @@ export async function serveExportDownload(
   };
   if (download.record.sizeBytes !== null)
     headers['content-length'] = String(download.record.sizeBytes);
-  return new Response(toStream(stream), { headers });
+  return new Response(
+    streamOf(async () => stream),
+    { headers }
+  );
 }

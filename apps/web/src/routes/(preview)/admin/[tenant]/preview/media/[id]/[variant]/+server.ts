@@ -22,7 +22,11 @@ export const GET: RequestHandler = async ({ params, locals, url, request }) => {
     params.variant,
     url,
     null,
-    { range: request.headers.get('range'), ifRange: request.headers.get('if-range') }
+    {
+      method: request.method,
+      range: request.headers.get('range'),
+      ifRange: request.headers.get('if-range'),
+    }
   );
   const headers = new Headers(res.headers);
   for (const [k, v] of Object.entries(PREVIEW_HEADERS)) headers.set(k, v);

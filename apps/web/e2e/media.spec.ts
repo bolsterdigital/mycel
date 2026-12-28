@@ -1901,6 +1901,9 @@ test.describe('a sound file on the site', () => {
     expect(part.status()).toBe(206);
     expect(part.headers()['content-range']).toBe(`bytes 0-9/${size}`);
     expect((await part.body()).length).toBe(10);
+    const head = await request.head(src, { headers: { range: 'bytes=0-9' } });
+    expect(head.status()).toBe(200);
+    expect(head.headers()['content-length']).toBe(String(size));
   });
 });
 

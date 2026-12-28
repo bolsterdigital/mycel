@@ -8,6 +8,7 @@ import {
   SHARE_CARD_HEIGHT,
   SHARE_CARD_WIDTH,
   type BlobStore,
+  type ByteRange,
   type ImageProbe,
   type ImageProcessor,
   type MediaRepository,
@@ -66,10 +67,12 @@ export class MemoryBlobStore implements BlobStore {
     const b = this.blobs.get(key);
     return b ? new Uint8Array(b.bytes) : null;
   }
-  async getStream(key: string) {
+  async getStream(key: string, range?: ByteRange) {
+    if (range && !(Number.isSafeInteger(range.end) && range.start >= 0 && range.end >= range.start))
+      throw new Error(`invalid byte range: ${range.start}-${range.end}`);
     const b = this.blobs.get(key);
     if (!b) return null;
-    const bytes = new Uint8Array(b.bytes);
+    const bytes = new Uint8Array(range ? b.bytes.slice(range.start, range.end + 1) : b.bytes);
     // In chunks, as the real stores deliver, so a consumer that assumes one chunk fails here.
     return (async function* () {
       for (let i = 0; i < bytes.length; i += 64 * 1024) yield bytes.subarray(i, i + 64 * 1024);

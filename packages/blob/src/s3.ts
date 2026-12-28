@@ -6,6 +6,7 @@
 // decide cache headers and access, ADR 018 rules 7 and 8).
 
 import { open } from 'node:fs/promises';
+import type { Readable } from 'node:stream';
 import {
   AbortMultipartUploadCommand,
   CompleteMultipartUploadCommand,
@@ -22,7 +23,7 @@ import {
   UploadPartCommand,
 } from '@aws-sdk/client-s3';
 import type { BlobStore } from '@mycel/core';
-import { assertKey } from './fs.js';
+import { assertKey, assertRange } from './fs.js';
 
 export interface S3BlobStoreConfig {
   endpoint?: string | undefined;
@@ -33,10 +34,17 @@ export interface S3BlobStoreConfig {
   forcePathStyle?: boolean | undefined;
 }
 
+const statusOf = (e: unknown) =>
+  (e as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode;
 const notFound = (e: unknown) =>
-  e instanceof NoSuchKey ||
-  e instanceof NotFound ||
-  (e as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode === 404;
+  e instanceof NoSuchKey || e instanceof NotFound || statusOf(e) === 404;
+
+/**
+ * Connections to the bucket at once. A visitor who pauses a recording stops reading, and holds a
+ * connection until they leave; with the client's own limit of 50, fifty of them would keep every
+ * other file of the installation waiting.
+ */
+const CONNECTIONS = 1000;
 
 /** DeleteObjects takes at most a thousand keys per call. */
 const BATCH = 1000;
@@ -54,6 +62,10 @@ function clientOf(config: S3BlobStoreConfig): S3Client {
     ...(config.endpoint ? { endpoint: config.endpoint } : {}),
     forcePathStyle: config.forcePathStyle ?? false,
     credentials: { accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey },
+    requestHandler: {
+      httpAgent: { maxSockets: CONNECTIONS },
+      httpsAgent: { maxSockets: CONNECTIONS },
+    },
   });
 }
 
@@ -138,13 +150,28 @@ export function createS3BlobStore(config: S3BlobStoreConfig): BlobStore {
         await file.close();
       }
     },
-    async getStream(key) {
+    async getStream(key, range) {
       assertKey(key);
+      if (range) assertRange(range);
+      const nothing = async function* () {};
       try {
-        const out = await client.send(new GetObjectCommand({ Bucket, Key: key }));
+        const out = await client.send(
+          new GetObjectCommand({
+            Bucket,
+            Key: key,
+            ...(range ? { Range: `bytes=${range.start}-${range.end}` } : {}),
+          })
+        );
         // In Node the body is a Readable, which is an AsyncIterable of chunks.
-        return (out.Body as AsyncIterable<Uint8Array> | undefined) ?? (async function* () {})();
+        const body = out.Body as Readable | undefined;
+        if (range && !out.ContentRange?.startsWith(`bytes ${range.start}-`)) {
+          // A server may ignore a range and send everything; that is never the part asked for.
+          body?.destroy();
+          throw new Error('the bucket ignored a byte range');
+        }
+        return body ?? nothing();
       } catch (e) {
+        if (range && statusOf(e) === 416) return nothing();
         if (notFound(e)) return null;
         throw e;
       }
