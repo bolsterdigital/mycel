@@ -159,9 +159,24 @@ describe('form use cases', () => {
     expect(rejections()).toEqual(['honeypot', 'too-fast', 'token-invalid']);
   });
 
+  // An office or a school signs behind one address.
+  it('lets fifty people behind one address sign within ten minutes', async () => {
+    const start = clock.now().getTime();
+    for (let i = 0; i < 50; i++)
+      expect(
+        (await submit({ email: `s${i}@example.org`, consent: 'on' }, { ip: 'school' })).status
+      ).toBe('accepted');
+    expect(clock.now().getTime() - start).toBeLessThan(10 * 60 * 1000);
+    expect(uow.store.for(TENANT).submissions.size).toBe(50);
+    expect(rejections()).toEqual([]);
+  });
+
   it('rate-limits per IP, visibly', async () => {
-    for (let i = 0; i < 10; i++)
-      await submit({ email: `p${i}@example.org`, consent: 'on' }, { ip: 'busy' });
+    // Four seconds each: the hundred and one posts fall in one window of ten minutes.
+    for (let i = 0; i < 100; i++)
+      expect(
+        (await submit({ email: `p${i}@example.org`, consent: 'on' }, { ip: 'busy' })).status
+      ).toBe('accepted');
     expect(
       await submit({ email: 'fresh@example.org', consent: 'on' }, { ip: 'busy' })
     ).toMatchObject({ reason: 'rate-limited', message: 'forms.rejected.rate-limited' });
@@ -300,20 +315,20 @@ describe('form use cases', () => {
     });
 
     it('accepts a post without proof on a stricter per-IP bucket, and says so in the log', async () => {
-      for (let i = 0; i < 3; i++)
+      for (let i = 0; i < 10; i++)
         expect((await submit(email(i), { proof: null, ip: 'nojs' })).status).toBe('accepted');
-      expect(await submit(email(3), { proof: null, ip: 'nojs' })).toMatchObject({
+      expect(await submit(email(10), { proof: null, ip: 'nojs' })).toMatchObject({
         status: 'rejected',
         reason: 'rate-limited',
         message: 'forms.rejected.rate-limited',
       });
       // The same address with a proof is on the ordinary bucket.
-      expect((await submit(email(4), { ip: 'nojs' })).status).toBe('accepted');
-      expect(log.lines.filter((l) => l.message === 'form.submit.unproven')).toHaveLength(4);
+      expect((await submit(email(11), { ip: 'nojs' })).status).toBe('accepted');
+      expect(log.lines.filter((l) => l.message === 'form.submit.unproven')).toHaveLength(11);
       expect(rejections()).toEqual(['ip-limited']);
       // An hour later the bucket is open again.
       clock.advance(60 * 60 * 1000);
-      expect((await submit(email(5), { proof: null, ip: 'nojs' })).status).toBe('accepted');
+      expect((await submit(email(12), { proof: null, ip: 'nojs' })).status).toBe('accepted');
     });
   });
 

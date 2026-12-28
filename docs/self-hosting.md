@@ -50,6 +50,35 @@ Set `SECURITY_CONTACT` in `.env` to a `mailto:`, `https:` or `tel:` address you 
 
 The Caddyfile here keeps no access log. If you add one, or put another proxy or load balancer in front, leave the query string and the `Referer` header out of it: a query can hold a token, and Mycel promises visitors that where they came from is not kept ([`docs/reference/analytics.md`](reference/analytics.md#arrivals)).
 
+## A CDN or another proxy in front
+
+Forms count posts per visitor address: 100 in ten minutes, and 10 an hour for a browser that sends no proof of work ([forms.md](reference/forms.md#constants)). As installed, Caddy faces the internet, takes the address of the connection and replaces any `X-Forwarded-For` a visitor sends. Put a CDN, a load balancer or another proxy in front and every connection comes from there: all visitors share a few addresses, and a busy form answers "too many attempts" to people who did nothing wrong.
+
+Tell Caddy which addresses belong to that proxy, and have it pass on the one visitor address it worked out. In `docker/caddy/Caddyfile`, inside the global block at the top:
+
+```
+	servers {
+		trusted_proxies static 192.0.2.0/24 2001:db8::/32
+		trusted_proxies_strict
+	}
+```
+
+and in the `https://` block, in place of `reverse_proxy web:3000`:
+
+```
+	reverse_proxy web:3000 {
+		header_up X-Forwarded-For {client_ip}
+	}
+```
+
+Then `docker compose up -d --force-recreate caddy`.
+
+- **List only the ranges your provider publishes for its proxies**, and keep them up to date. Whoever connects from a listed address decides which visitor address, hostname and scheme Mycel sees; never list a range visitors can come from.
+- **Keep `trusted_proxies_strict`.** A CDN usually appends the address it saw to what the visitor sent. Strict reads that list from the right; without it a visitor can invent an address per post and escape the limit.
+- **Keep the `header_up` line.** With trusted proxies alone, Caddy passes on the whole list with the proxy last, and Mycel reads the last address: again everybody shares one.
+- **The proxy in front must pass on the visitor's hostname**, in `Host` and in `X-Forwarded-Host` if it sends that: the hostname decides which site is served.
+- **Check it** from two networks, a phone off Wi-Fi for one: exceed the hourly limit without JavaScript on the first, and the second can still post.
+
 ## Storage
 
 Media go to the bucket in `BLOB_S3_*`; the database holds only their metadata. For a single box without a provider, the `local-s3` profile runs an S3-compatible store (RustFS) next to the rest:
