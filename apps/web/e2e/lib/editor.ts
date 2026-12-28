@@ -214,6 +214,25 @@ export async function wipeFirstCard(page: Page): Promise<void> {
   await expect(surface.locator('.editor-card')).toHaveCount(0);
 }
 
+/**
+ * Select words in `writer` as a person does: the editor has read the selection before the next key.
+ * Pressed right after `selectText`, a key can come first. The browser then takes out one letter by
+ * itself and reports it, which hides an edit that the editor failed to report.
+ */
+export async function chosen(writer: Locator, select: () => Promise<void>): Promise<void> {
+  await select();
+  await expect
+    .poll(() =>
+      writer.evaluate((node) => {
+        const { editor } = node as HTMLElement & {
+          editor: { state: { selection: { empty: boolean } } };
+        };
+        return editor.state.selection.empty;
+      })
+    )
+    .toBe(false);
+}
+
 // ProseMirror reads the selection a moment later: a Backspace before that takes one letter, and
 // the block keeps its words. Rejected: select all, which takes the cards too.
 export async function emptyProse(page: Page) {

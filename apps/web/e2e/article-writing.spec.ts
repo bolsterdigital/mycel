@@ -13,6 +13,7 @@ import { NARROW, expectOneRow, layoutGate, setTextSize } from './lib/layout';
 import { login } from './lib/login';
 import { closePublication, openPublication } from './lib/publication';
 import { isA11y, onlyA11y } from './lib/project';
+import { writingChanges } from './lib/writing/changes';
 import { writingPaste } from './lib/writing/paste';
 import {
   article,
@@ -933,6 +934,7 @@ test.describe('article-writing', () => {
   });
 
   writingPaste();
+  writingChanges();
 
   // The axe floor is WCAG only and heading-order is a best practice, so Lighthouse alone saw this
   // (#162): the h2s of the prose come between the cards, and a card's title follows them.

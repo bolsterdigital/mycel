@@ -36,9 +36,10 @@ export const SHARDS = [
  * From 815 to 816 for the podcast of a section: one flow, from switching on to withdrawal. From 816
  * to 817 for a closed site: one flow, from the fixed page to opening and closing. From 817 to 818
  * for the announcement bar: one flow, from switching on to off, on a site of its own. From 818 to
- * 819 for the way from the admin to the site: one flow, open and closed, on a site of its own.
+ * 819 for the way from the admin to the site: one flow, open and closed, on a site of its own. From
+ * 819 to 820 for words taken out, cut or formatted: one flow, from the first change to the site.
  */
-export const MAX_RUNS = 819;
+export const MAX_RUNS = 820;
 
 /** The Playwright arguments for shard `plan`, counted from one; null when there is no such shard. */
 export const specsOf = (plan) =>
