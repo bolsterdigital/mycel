@@ -690,8 +690,8 @@ async function publication(
 
 /**
  * One block operation after the save of the form, on the revision that save made; the screen
- * comes back at the block (`#block-<id>`), at the copy a duplicate made, or at the blocks when it
- * is gone.
+ * comes back at the head of a moved block (`#block-<id>-head`), at the copy a duplicate made, or at
+ * the blocks when it is gone.
  */
 async function blockStep(
   saved: Committed,
@@ -701,7 +701,7 @@ async function blockStep(
   run: (blocks: ContentDocument['blocks'], index: number) => Promise<Operated | void>
 ) {
   const { tenant, principal, revisionId, editing } = saved;
-  let landing = blockId;
+  let landing = done === 'blockMoved' ? `${blockId}-head` : blockId;
   // A removed block hands focus to the one that takes its place, else the one before it.
   let neighbour: string | null = null;
   const refused = await blockTry(saved, itemId, async () => {
@@ -779,7 +779,7 @@ const editorActions = {
           ...mergedQuery(saved),
           ...(open.length ? { block: open.join(',') } : {}),
         },
-        open.length ? `block-${open[0]}` : /^[0-9a-f-]{36}$/.test(near) ? `block-${near}` : ''
+        open.length ? `block-${open[0]}` : /^block-[0-9a-f-]{36}(-head)?$/.test(near) ? near : ''
       )
     );
   },
