@@ -308,7 +308,8 @@ async function plant(
       id: uuidv7(),
       supporterId: id,
       createdAt: now,
-      expiresAt: new Date(now.getTime() + 60_000),
+      // Beyond the real clock too: the janitor of another suite sweeps what expired by that one.
+      expiresAt: new Date('2100-01-01T00:00:00.000Z'),
       revokedAt: null,
     });
   });
