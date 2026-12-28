@@ -8,7 +8,7 @@
 
 import { z } from 'zod';
 import { UseCaseError, notFound } from '../../errors.js';
-import { localized } from '../../i18n/locale.js';
+import { localized, pickAny } from '../../i18n/locale.js';
 import type { TransactionContext } from '../../ports.js';
 import { defineUseCase } from '../../registry.js';
 import { exampleId } from '../../util/ids.js';
@@ -19,6 +19,7 @@ import { ContentItem, ContentType, Slug } from '../model.js';
 import type { ItemRecord } from '../ports.js';
 import { lockItem, toContentItem } from '../service.js';
 import { assertEditionWritable } from '../../mailing/edition-guard.js';
+import { holdingAnnouncements } from '../../announcements/hold.js';
 import { placingNavigation } from '../../navigation/prefooter.js';
 import '../../campaigns/ports.js';
 import '../../navigation/ports.js';
@@ -50,7 +51,7 @@ export const deleteItem = defineUseCase({
   name: 'content.item.delete',
   kind: 'command',
   description:
-    'Move an item to the trash: every locale goes offline, its planning and offers end, and it is gone from every other operation until restored. Fails with conflict while another item links to it, naming them.',
+    'Move an item to the trash: every locale goes offline, its planning and offers end, and it is gone from every other operation until restored. Fails with conflict while another item, a menu or an announcement bar that is on leads to it, naming them.',
   requires: 'content:publish',
   input: z.object({ itemId: ItemId }).strict(),
   output: z.object({ id: ItemId, deletedAt: IsoDate }),
@@ -84,6 +85,21 @@ export const deleteItem = defineUseCase({
           path: 'itemId',
           message: 'content.delete.in-navigation',
           params: { count: String(menus.length), menus: menus.map((m) => m.name).join(', ') },
+        },
+      ]);
+    // ADR 045 rule 9: a bar that is on and not over leads here; it needs its page until then.
+    const bars = await holdingAnnouncements(ctx, item);
+    if (bars.length)
+      throw new UseCaseError('conflict', 'an announcement bar leads to this item', [
+        {
+          path: 'itemId',
+          message: 'content.delete.announcement',
+          params: {
+            count: String(bars.length),
+            announcements: bars
+              .map((bar) => pickAny(bar.text, item.defaultLocale) ?? titleOf(item))
+              .join(', '),
+          },
         },
       ]);
     const linking = await referrers(ctx, itemId);

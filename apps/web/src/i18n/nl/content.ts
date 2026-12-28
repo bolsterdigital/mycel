@@ -144,6 +144,8 @@ export const content: Partial<Record<UiKey, string>> = {
     'Dit kan niet weg zolang andere items ernaar linken ({count}: {titles}). Haal die links eerst weg.',
   'admin.content.delete.inNavigation':
     'Dit kan niet weg zolang een menu ernaar linkt ({count}: {menus}). Haal het eerst uit die menu’s.',
+  'admin.content.delete.announcement':
+    'Dit kan niet weg zolang een balk bovenaan de site ernaar leidt ({count}: {announcements}). Zet die balk eerst uit.',
   'admin.content.delete.prefooter':
     'Deze zone kan niet weg zolang de navigatie hem als pre-footer toont. Kies eerst een andere zone of geen, en publiceer de navigatie.',
   'admin.content.delete.campaignLanding':

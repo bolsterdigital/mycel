@@ -379,12 +379,23 @@ function documentSchemas<B extends typeof Block | typeof BlockInput>(block: B) {
   });
 }
 
+/**
+ * The document schemas as types with a name. The declaration of `useCases` writes every schema
+ * without one out in full at each use case that has it, and the compiler stops at a million
+ * characters (TS7056); sixteen use cases carry a document, which was close to half of that.
+ * Rejected: `z.ZodType<ContentDocument>` as for `Block`, which would lose the schema's own methods.
+ */
+type StoredDocument = ReturnType<typeof documentSchemas<typeof Block>>;
+type SentDocument = ReturnType<typeof documentSchemas<typeof BlockInput>>;
+export interface ContentDocumentSchema extends StoredDocument {}
+export interface ContentDocumentInputSchema extends SentDocument {}
+
 /** A stored revision's document: every block has its id. */
-export const ContentDocument = documentSchemas(Block);
+export const ContentDocument: ContentDocumentSchema = documentSchemas(Block);
 export type ContentDocument = z.infer<typeof ContentDocument>;
 
 /** A document as a caller sends it: new blocks may omit their id. */
-export const ContentDocumentInput = documentSchemas(BlockInput);
+export const ContentDocumentInput: ContentDocumentInputSchema = documentSchemas(BlockInput);
 export type ContentDocumentInput = z.infer<typeof ContentDocumentInput>;
 
 type DocumentShape = ContentDocumentInput;

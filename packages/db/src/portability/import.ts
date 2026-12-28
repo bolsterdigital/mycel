@@ -116,6 +116,7 @@ const IMPORT_RULE = {
   site_navigation: 'as-exported',
   site_navigation_locales: 'as-exported',
   site_navigation_refs: 'as-exported',
+  site_announcements: 'as-exported',
   tenant_memberships: 'as-invitation',
   audit_log: 'as-exported',
   erasures: 'as-exported',

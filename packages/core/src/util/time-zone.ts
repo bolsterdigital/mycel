@@ -55,15 +55,21 @@ export const localDate = (instant: Date, zone: string): string =>
   wallClock(instant, zone).slice(0, 10);
 
 /**
- * The instant the local `date` (`YYYY-MM-DD`) starts in `zone`. The offset is read twice, so a
- * day whose midnight sits next to a summer-time change still starts at its own midnight.
+ * The instant the wall clock of `zone` shows `local` (`YYYY-MM-DDTHH:mm`), the reverse of
+ * `wallClock`. The offset is read twice, so a time next to a summer-time change gets the offset of
+ * its own side. An hour the clock shows twice gives one of the two, and one it skips gives the
+ * hour beside it.
  */
-export function startOfLocalDay(date: string, zone: string): Date {
-  const guess = Date.parse(`${date}T00:00:00Z`);
+export function instantOf(local: string, zone: string): Date {
+  const guess = Date.parse(`${local}Z`);
   let at = guess;
   for (let i = 0; i < 2; i++) at = guess - (Date.parse(`${wallClock(new Date(at), zone)}Z`) - at);
   return new Date(at);
 }
+
+/** The instant the local `date` (`YYYY-MM-DD`) starts in `zone`. */
+export const startOfLocalDay = (date: string, zone: string): Date =>
+  instantOf(`${date}T00:00`, zone);
 
 /** The first day (`YYYY-MM-01`) of the month `months` away from the month of `date`. */
 export function monthStart(date: string, months: number): string {

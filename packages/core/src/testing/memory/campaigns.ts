@@ -33,6 +33,12 @@ export function memoryCampaigns(s: TenantStore): CampaignRepository {
     get: async (id) => structuredClone(rows.get(id) ?? null),
     lock: async (id) => structuredClone(rows.get(id) ?? null),
     byLandingItem: async (itemId) => find((c) => c.landingItemId === itemId),
+    byLandingItems: async (itemIds) =>
+      new Map(
+        [...rows.values()]
+          .filter((c) => itemIds.includes(c.landingItemId))
+          .map((c) => [c.landingItemId, structuredClone(c)])
+      ),
     byForm: async (formId) => find((c) => c.formId === formId),
     shareByForm: async (formId) => find((c) => c.formId === formId),
     list: async ({ kind, archived }, offset, limit) =>

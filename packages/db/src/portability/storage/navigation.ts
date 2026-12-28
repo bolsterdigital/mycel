@@ -1,7 +1,7 @@
-// The storage catalog entries of site navigation (ADR 036, migration 0056), spread into
-// `STORAGE` in `../storage.ts`, which holds the rules of the catalog. Apart so that file stays
-// under its size ceiling; the conformance suites read the merged `STORAGE`, so nothing is checked
-// less.
+// The storage catalog entries of site navigation (ADR 036, migration 0056) and of the announcement
+// bar above it (ADR 045, migration 0113), spread into `STORAGE` in `../storage.ts`, which holds the
+// rules of the catalog. Apart so that file stays under its size ceiling; the conformance suites
+// read the merged `STORAGE`, so nothing is checked less.
 
 import type { StorageEntry } from '../storage.js';
 
@@ -42,5 +42,21 @@ export const NAVIGATION_STORAGE = {
     owner: 'tenant',
     copies: [],
     retention: { kind: 'kept', why: 'derived from an immutable revision, kept with it' },
+  },
+  site_announcements: {
+    category: 'site',
+    owner: 'tenant',
+    copies: [
+      {
+        field: 'texts',
+        subject: 'anyone',
+        route: {
+          kind: 'use-case',
+          useCases: ['site.announcement.update', 'site.announcement.delete'],
+          does: 'the tenant edits the words of a bar or deletes it',
+        },
+      },
+    ],
+    retention: KEPT,
   },
 } as const satisfies Record<string, StorageEntry>;

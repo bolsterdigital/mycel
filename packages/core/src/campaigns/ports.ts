@@ -25,6 +25,8 @@ export interface CampaignRepository {
   lock(id: string): Promise<Campaign | null>;
   /** The campaign whose landing page this item is, archived or not. */
   byLandingItem(itemId: string): Promise<Campaign | null>;
+  /** The same for several pages in one read, by landing item id; a page without one is absent. */
+  byLandingItems(itemIds: readonly string[]): Promise<Map<string, Campaign>>;
   /** The campaign this form is bound to, archived or not. */
   byForm(formId: string): Promise<Campaign | null>;
   /**

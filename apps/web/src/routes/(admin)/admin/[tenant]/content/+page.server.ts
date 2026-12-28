@@ -399,15 +399,17 @@ export const actions: Actions = {
       event,
       'delete',
       {
-        // `content.item.delete` has three conflicts: other items link to this one (the params name
-        // them), it is the landing page of a campaign that is not archived (ADR 033 rule 9), or a
-        // menu of the draft or published navigation links to it (ADR 036 rule 9).
+        // Why `content.item.delete` refuses: other items link to this one (the params name them),
+        // it is the landing page of a campaign that is not archived (ADR 033 rule 9), a menu of
+        // the draft or published navigation links to it or places it (ADR 036 rule 9), or an
+        // announcement bar that is on leads to it (ADR 045 rule 9).
         conflict: 'admin.content.delete.referenced',
         notFound: 'admin.content.delete.refused',
         issues: {
           'content.delete.campaign-landing': 'admin.content.delete.campaignLanding',
           'content.delete.in-navigation': 'admin.content.delete.inNavigation',
           'content.delete.prefooter': 'admin.content.delete.prefooter',
+          'content.delete.announcement': 'admin.content.delete.announcement',
         },
       },
       async (principal, form) => {

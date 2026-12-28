@@ -76,6 +76,7 @@ import { jobScheduler } from './operations/jobs.js';
 import { jobRecoveryRepository } from './infra/recovery.js';
 import { mediaRepository } from './media.js';
 import { videoRepository } from './media/video.js';
+import { announcementRepository } from './announcements/repository.js';
 import { navigationRepository } from './navigation/repository.js';
 import {
   apiKeyRepository,
@@ -325,6 +326,7 @@ export function createUnitOfWork(db: Kysely<Database>, deps: UnitOfWorkDeps): Un
           bulkPlans: bulkPlanRepository(trx, tenantId),
           presence: presenceRepository(trx, tenantId),
           navigation: navigationRepository(trx, tenantId),
+          announcements: announcementRepository(trx, tenantId),
           siteSettings: siteSettingsRepository(trx, tenantId),
           analyticsSettings: analyticsSettingsRepository(trx, tenantId),
           integrationSettings: integrationSettingsRepository(trx, tenantId),

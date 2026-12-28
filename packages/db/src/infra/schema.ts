@@ -3,6 +3,7 @@
 
 import type {
   AccessGrant,
+  Announcement,
   ConnectionIntent,
   ConnectionAttempt,
   ConnectionRecord,
@@ -334,6 +335,20 @@ export interface Database {
     revision_id: string;
     menu_id: string;
     item_id: string;
+  };
+  /** Announcement bars (0113, ADR 045). */
+  site_announcements: {
+    tenant_id: string;
+    id: string;
+    target_item_id: string | null;
+    target_href: string | null;
+    texts: Json<Pick<Announcement, 'label' | 'text' | 'action'>>;
+    starts_at: Timestamp | null;
+    ends_at: Timestamp | null;
+    published_at: Timestamp | null;
+    version: number;
+    created_at: Timestamp;
+    updated_at: Timestamp;
   };
   content_search: {
     tenant_id: string;

@@ -23,7 +23,8 @@ import type {
 import type { DnsResolver, PlatformConfig } from '../../tenants/ports.js';
 import { noopLogger } from '../../util/log.js';
 import { memoryAssist } from './assist.js';
-import { memoryNavigation } from './navigation.js';
+import { memoryAnnouncements } from './site/announcements.js';
+import { memoryNavigation } from './site/navigation.js';
 import { memoryAudit } from './audit.js';
 import {
   memoryConnectionIntents,
@@ -183,6 +184,7 @@ export class MemoryUnitOfWork implements UnitOfWork {
         bulkPlans: memoryBulkPlans(s, bulkLock.lock),
         presence: memoryPresence(s),
         navigation: memoryNavigation(s, navigationLock.lock),
+        announcements: memoryAnnouncements(s),
         ...memorySite(s),
         assist: memoryAssist(s),
         mailchimpReceipts: memoryMailchimpReceipts(s),
