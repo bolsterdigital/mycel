@@ -66,6 +66,13 @@
   .ui-table td.time {
     color: var(--color-muted-fg);
   }
+  /* In a stacked record the moment is one of its lines and starts where the others do. */
+  @container (max-width: 36rem) {
+    .ui-table.stack td.time {
+      text-align: start;
+      white-space: normal;
+    }
+  }
   /* The column of boxes: as wide as one target and at the card's edge, with the title close
      beside it. The target is 44 CSS px and does not grow with the text, as the box hardly does:
      at 200% text on a phone the column would take a third of the screen from the row's menu. */

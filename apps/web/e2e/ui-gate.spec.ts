@@ -22,6 +22,7 @@ import { tenantId, withInvoker, asOwner } from './lib/invoker';
 import { NARROW, TEXT_SIZES, focusObscuredProblems, layoutGate, setTextSize } from './lib/layout';
 import { forwarded, login } from './lib/login';
 import { openPublication } from './lib/publication';
+import { checkListScreens } from './lib/list-order';
 import { exerciseAdminIcons } from './lib/navigation/admin-icons';
 import { exerciseSupporterGrants } from './lib/access/grants';
 import { recordBounce } from './lib/supporters/bounce';
@@ -313,6 +314,11 @@ test.describe('admin-ui', () => {
       return;
     }
     await expectNoAxeViolations(page, { dark: true });
+  });
+
+  test('a list screen starts with its list', async ({ page }) => {
+    await login(page, '/admin/probe/people', undefined, { 'accept-language': 'nl' });
+    await checkListScreens(page);
   });
 
   test('sorts the table through links', async ({ page }) => {
@@ -2020,7 +2026,7 @@ test.describe('supporters', () => {
         // The unconfirmed signup says so in words, on its own list only.
         await expect(rows.nth(0).locator('.ui-badge')).toHaveCount(1);
         await expect(rows.nth(1).locator('.ui-badge')).toHaveCount(0);
-        await expect(page.getByRole('status')).toContainText('2');
+        await expect(page.locator('#supporters-count')).toContainText('2');
         await page.getByLabel(words.find, { exact: true }).fill('ZUS-E');
         await page.getByRole('button', { name: words.filter, exact: true }).click();
         await expect(rows.locator('th')).toHaveText(['zus-een@lijst.example']);

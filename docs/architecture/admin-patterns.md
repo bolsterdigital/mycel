@@ -43,21 +43,11 @@ A list screen starts with its work. From top to bottom: one line with the title 
 - The count and the choice of columns share the line of the column headings: `count` and `tools` on `Table` put them at the end of the first heading. Active filters are chips under the filter row and take a line only when there are any.
 - A row that can be selected has its box in a first column of its own ([`RowSelect`](../../apps/web/src/lib/admin/ui/list/RowSelect.svelte), `select` on `Table`), with "all on this page" in the heading of that column. What the box selects is said to a screen reader only.
 - Actions on several rows take no room above the list. Their form stands under the list; with JavaScript it is out of sight until a row is selected and then stays at the bottom of the window.
+- What the list is, in a sentence, waits behind an ⓘ: `listInfo` puts it beside the title of the screen when the list has no heading of its own. Figures about the list and the forms that add to it from outside stand under it (`after`), with the primary action beside the title leading there.
+- Lists that share a subject, such as payments and gifts that recur, are tabs on a line of their own between the title and the filters. Such a screen has that one line more: its first row starts within about 250 px.
 - **Do** put a longer explanation of the list behind the ⓘ of `listInfo`. **Don't** put an introduction, an upload form or a second heading between the title and the list.
 - **Catalogue**: `_ui/overview`.
-- **In the code: on the content list.** Pages and articles start at 198 px, with rows of 49 px. The other screens above the budget, first row below the top of the content at 1280 × 900 in the Dutch admin, measured on 2026-12-28 on the site of the browser tests:
-
-| Screen                 | Now    | What stands above the first row                          |
-| ---------------------- | ------ | -------------------------------------------------------- |
-| Recurring donations    | 825 px | filters stacked in a column, a figure and an explanation |
-| Donations              | 626 px | filters stacked in a column                              |
-| Supporters             | 563 px | filters stacked in a column                              |
-| Newsletter subscribers | 519 px | filters stacked in a column                              |
-| People                 | 458 px | filters stacked in a column                              |
-| Media as a list        | 370 px | filters on two lines, count; a row is 113 px             |
-| Connections            | 302 px | description, section heading and its explanation         |
-| Team                   | 247 px | description, the action under it                         |
-| Log                    | 242 px | description, filters                                     |
+- **In the code: on every list but media.** Pages and articles start at 198 px, with rows of 49 px. Donations, gifts that recur, supporters, subscribers, people, connections, team and the log start within their budget, measured by [`list-order.ts`](../../apps/web/e2e/lib/list-order.ts). Media as a list starts at 370 px, measured on 2026-12-28 at 1280 × 900 in the Dutch admin: its filters take two lines, the count a third and the form for several files a fourth, and a row is 113 px because the box that selects it stands under the name.
 
 Menus, sections, groups, campaigns, access and the trash are within the budget.
 
@@ -73,7 +63,7 @@ Where you are, the one `h1` and the primary action, in the same place on every s
 - The primary action stands at the end of the title's line. Other links beside it are `secondary` or `link`. The dashboard has no action, so its link to the site stands there.
 - **Do** give a screen one filled button. **Don't** place the primary action under the explanation or repeat the title as a section heading.
 - **Catalogue**: the top of `_ui`, and every page of `_ui/<pattern>`.
-- **In the code: partly.** The place of title and action is right wherever `actions` is used. The breadcrumb is missing on most list screens (people, sections, forms, supporters, donations, access, team, domains, the newsletter). Team and domains put their action under the text. People has two filled buttons.
+- **In the code: partly.** The place of title and action is right wherever `actions` is used. The breadcrumb is missing on sections, forms, access, domains, and the editions and lists of the newsletter. Domains puts its action under the text.
 
 ## Edit bar
 
@@ -121,7 +111,7 @@ Equal things, compared on their columns. Chosen: small capitals as column headin
 - What it is stands on the left as the row's heading and link, as wide as its cell. A time stands in the last column of facts, at the end of its cell and in `--color-muted-fg`: `time` on the column and `class="time"` on its cells. Figures use `numeric`.
 - **Do** hide the caption when it repeats the title (`hideCaption`). **Don't** style a heading, a cell or a width in the route.
 - **Catalogue**: `_ui#ui-table`.
-- **In the code: partly.** The look is the same on every screen. Only the content list marks its times; elsewhere they stand left and unmuted.
+- **In the code: partly.** The look is the same on every screen. The list screens under [Page order](#page-order) mark their times; in media, forms, the trash and the tables inside a detail screen they stand left and unmuted.
 
 ## Rows in a card
 
@@ -165,7 +155,7 @@ What can be done with one row of a table. Chosen: text links at the end of the r
 - A `GET` form, so it filters without JavaScript and the filter is in the address. Search first, then the one or two filters used most, the rest behind "More filters", then the button.
 - **Do** make the button `secondary` and show "Clear" as a `link` only when a filter is on. **Don't** stack the fields in a column or give them the width of a form.
 - **Catalogue**: `_ui#ui-filter-chips`, and in place on `_ui/overview`.
-- **In the code: partly.** Pages and articles use the component. Media and the log write the row by hand. People, supporters, donations, recurring donations and subscribers stack their fields and have a filled button.
+- **In the code: yes, except media.** Pages, articles, people, supporters, subscribers, donations, gifts that recur and the log use the component. Media writes the row by hand.
 
 ## Empty state
 
@@ -227,8 +217,8 @@ Facts about one thing. Chosen: two columns, stacked when narrow.
 
 ## Screens without a page pattern
 
-`OverviewPage`, `DetailPage`, `SettingsPage`, `FormPage`, `EditPage` and `SystemState` each own a header and an order. These screens place their parts themselves and move to a pattern when they are next rebuilt: the dashboard, the detail screens of a supporter, a donation, a connection, a form and a submission, the list of forms, the campaign result, status, notifications, launch, export, team, domains, management, the revisions of an item, the send screens of the newsletter and the overview of an edition, `media/video`, `media/create`, the submissions of a form, the preview and a single revision of a menu, and `content/[itemId]/assist` and `content/[itemId]/email`.
+`OverviewPage`, `DetailPage`, `SettingsPage`, `FormPage`, `EditPage` and `SystemState` each own a header and an order. These screens place their parts themselves and move to a pattern when they are next rebuilt: the dashboard, the detail screens of a supporter, a donation, a connection, a form and a submission, the list of forms, the campaign result, status, notifications, launch, export, domains, management, the revisions of an item, the send screens of the newsletter and the overview of an edition, `media/video`, `media/create`, the submissions of a form, the preview and a single revision of a menu, and `content/[itemId]/assist` and `content/[itemId]/email`.
 
 ## What proves it
 
-A change to a component here is checked in the catalogue by the UI gate of [`ui-gate.spec.ts`](../../apps/web/e2e/ui-gate.spec.ts): 320 CSS px and 200% text in both admin locales, whole labels, targets of 44 px, axe in light and dark. The budget under [Page order](#page-order) is measured on the content list by [`page-order.ts`](../../apps/web/e2e/lib/content-admin/page-order.ts): the first row within 200 px, a row of one line within 52 px, the box in its own column, the form for several rows under the list, and a title without a line at rest. A screen that moves to the pattern is added there.
+A change to a component here is checked in the catalogue by the UI gate of [`ui-gate.spec.ts`](../../apps/web/e2e/ui-gate.spec.ts): 320 CSS px and 200% text in both admin locales, whole labels, targets of 44 px, axe in light and dark. The budget under [Page order](#page-order) is measured on the content list by [`page-order.ts`](../../apps/web/e2e/lib/content-admin/page-order.ts): the first row within 200 px, a row of one line within 52 px, the box in its own column, the form for several rows under the list, and a title without a line at rest. The other list screens are held to the first of those by [`list-order.ts`](../../apps/web/e2e/lib/list-order.ts), with the layout gate at 320 CSS px in both text sizes: a screen that moves to the pattern is added to its list.

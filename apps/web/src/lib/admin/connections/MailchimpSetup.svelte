@@ -9,7 +9,7 @@
 </script>
 
 <details open={!!account}>
-  <summary class="ui-button primary">{t('admin.mailchimp.connect')}</summary>
+  <summary class="ui-button secondary">{t('admin.mailchimp.connect')}</summary>
   <p>{t('admin.mailchimp.setupHelp')}</p>
   <form method="post" action="?/inspect" class="ui-fields">
     <Field

@@ -1,5 +1,5 @@
 // Exercise the same native download on both donation lists, in the no-JavaScript project too.
-// Reuse the browser layout gate for all three filter actions in both interface languages.
+// Reuse the browser layout gate for the screen and its actions in both interface languages.
 
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
@@ -28,7 +28,7 @@ export async function donationReportLayout(page: Page, list: 'payments' | 'recur
     await setTextSize(target, '200%');
     await layoutGate(target, `donation export ${list} ${locale} at 320px / 200%`, 'main');
     await expectNoAxeViolations(target, { label: `donation export ${list} ${locale}` });
-    await target.locator('form.ui-fields .ui-actions').screenshot({
+    await target.locator('.ui-page-actions').screenshot({
       path: test.info().outputPath(`donation-export-${list}-${locale}-320-200.png`),
     });
   };

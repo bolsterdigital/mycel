@@ -1,18 +1,12 @@
 <!-- Subscribers: the people on one list, with their state on it in words (not colour
      alone) and when they were first seen, on the shared overview pattern and stacked table, so
-     nothing scrolls sideways at 320 CSS px. The filter is a GET form, paging is links: the page
-     works without JavaScript. The filter's two actions stand in one wrapping group (skill
-     ui-action-layout). An address opens the person in Supporters, where their history is. -->
+     nothing scrolls sideways at 320 CSS px. The filter is the shared bar, a GET form, and paging
+     is links: the page works without JavaScript. The list starts with its work
+     (admin-patterns.md, Page order): what it is waits behind the ⓘ beside the title and the
+     count stands in the heading of the table. An address opens the person in Supporters, where
+     their history is. -->
 <script lang="ts">
-  import {
-    Actions,
-    Badge,
-    Button,
-    Field,
-    OverviewPage,
-    Select,
-    Table,
-  } from '#lib/admin/ui/index.js';
+  import { Badge, Field, FilterBar, OverviewPage, Select, Table } from '#lib/admin/ui/index.js';
   import { formatWhen } from '#lib/admin/format.js';
   import { plural, ui } from '../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
@@ -36,8 +30,12 @@
 <OverviewPage
   title={t('admin.newsletter.nav.subscribers')}
   locale={data.locale}
-  description={t('admin.newsletter.subscribers.intro')}
+  breadcrumb={[
+    { label: data.tenant.name, href: `/admin/${data.tenant.slug}` },
+    { label: t('admin.newsletter.nav.subscribers') },
+  ]}
   listTitle={t('admin.newsletter.nav.subscribers')}
+  listInfo={t('admin.newsletter.subscribers.intro')}
   empty={data.subscribers.length
     ? undefined
     : {
@@ -51,19 +49,32 @@
       }}
   paging={data.paging}
 >
-  {#snippet filters()}{#if data.list}<form method="get" class="ui-fields">
+  {#snippet filters()}{#if data.list}
+      <FilterBar
+        label={t('admin.content.list.filter')}
+        keep={data.lists.length > 1 ? [] : [['list', data.list]]}
+        submit={t('admin.supporters.filter')}
+        clear={data.filtered
+          ? {
+              href: `?${new URLSearchParams({ list: data.list })}`,
+              label: t('admin.supporters.clear'),
+            }
+          : undefined}
+      >
         {#if data.lists.length > 1}<Select
             id="subscribers-list"
             name="list"
+            size="m"
             label={t('admin.supporters.list')}
             locale={data.locale}
             value={data.list}
             options={data.lists.map((l) => ({ value: l.id, label: l.label }))}
-          />{:else}<input type="hidden" name="list" value={data.list} />{/if}
+          />{/if}
         <Field
           id="subscribers-search"
           name="q"
           type="search"
+          size="m"
           label={t('admin.supporters.search')}
           locale={data.locale}
           value={data.q}
@@ -72,6 +83,7 @@
         <Select
           id="subscribers-status"
           name="status"
+          size="m"
           label={t('admin.supporters.status')}
           locale={data.locale}
           value={data.status}
@@ -81,25 +93,18 @@
             { value: 'pending', label: t('admin.supporters.status.pending') },
           ]}
         />
-        <Actions
-          ><Button>{t('admin.supporters.filter')}</Button><Button
-            variant="link"
-            href="?{new URLSearchParams({ list: data.list })}">{t('admin.supporters.clear')}</Button
-          ></Actions
-        >
-      </form>
-      <p class="subscribers-count" role="status">
-        {plural(t, 'admin.newsletter.subscribers.count', data.total)}
-      </p>{/if}{/snippet}
+      </FilterBar>
+    {/if}{/snippet}
   <Table
     id="subscribers"
     caption={t('admin.newsletter.nav.subscribers')}
     hideCaption
     stack
+    count={plural(t, 'admin.newsletter.subscribers.count', data.total)}
     columns={[
       { key: 'email', label: t('admin.supporters.email') },
       { key: 'state', label: t('admin.supporters.status') },
-      { key: 'first', label: t('admin.supporters.firstSeen') },
+      { key: 'first', label: t('admin.supporters.firstSeen'), time: true },
     ]}
   >
     {#snippet rows()}{#each data.subscribers as s (s.id)}
@@ -113,7 +118,7 @@
                 >{t('admin.supporters.pending')}</Badge
               >{/if}</td
           >
-          <td data-label={t('admin.supporters.firstSeen')}
+          <td data-label={t('admin.supporters.firstSeen')} class="time"
             ><time datetime={first.iso} title={first.full}>{first.text}</time></td
           ></tr
         >
@@ -124,8 +129,5 @@
 <style>
   .subscribers-email {
     overflow-wrap: anywhere;
-  }
-  .subscribers-count {
-    margin-block: var(--space-2) 0;
   }
 </style>

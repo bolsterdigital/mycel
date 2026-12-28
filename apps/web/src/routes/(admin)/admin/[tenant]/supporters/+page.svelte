@@ -1,16 +1,17 @@
 <!-- The site's supporters as a list (brief MY-251): address, lists, first seen and last activity,
      on the shared overview pattern and stacked table, so nothing scrolls sideways at 320 CSS px.
-     The filter is a plain GET form and paging is links: the page works without JavaScript. A list
-     someone signed up for but has not confirmed is marked in words, not by colour alone. The
-     filter's two actions stand in one wrapping group (skill ui-action-layout). The export is a
-     form of its own below the count, apart from the filter's actions: it posts the filter in view,
-     so it says what it takes. -->
+     The filter is the shared bar, a GET form, and paging is links: the page works without
+     JavaScript. A list someone signed up for but has not confirmed is marked in words, not by
+     colour alone. The list starts with its work (admin-patterns.md, Page order): what it is
+     waits behind the ⓘ beside the title, the count stands in the heading of the table, and the
+     export beside the title, a form of its own that posts the filter in view. Its limit is said
+     under the filters only when the list is over it. -->
 <script lang="ts">
   import {
-    Actions,
     Badge,
     Button,
     Field,
+    FilterBar,
     OverviewPage,
     Select,
     Table,
@@ -37,8 +38,12 @@
 <OverviewPage
   title={t('admin.supporters.title')}
   locale={data.locale}
-  description={t('admin.supporters.intro')}
+  breadcrumb={[
+    { label: data.tenant.name, href: `/admin/${data.tenant.slug}` },
+    { label: t('admin.supporters.title') },
+  ]}
   listTitle={t('admin.supporters.title')}
+  listInfo={t('admin.supporters.intro')}
   empty={data.supporters.length
     ? undefined
     : {
@@ -47,11 +52,27 @@
       }}
   paging={data.paging}
 >
-  {#snippet filters()}<form method="get" class="ui-fields">
+  {#snippet actions()}
+    {#if data.canExport && data.total}<form method="post" action="{base}/export">
+        <input type="hidden" name="q" value={data.q} />
+        <input type="hidden" name="list" value={data.list} />
+        <input type="hidden" name="status" value={data.status} />
+        <Button variant="secondary">{t('admin.supporters.export')}</Button>
+      </form>{/if}
+  {/snippet}
+  {#snippet filters()}
+    <FilterBar
+      label={t('admin.content.list.filter')}
+      submit={t('admin.supporters.filter')}
+      clear={data.filtered || data.status
+        ? { href: base, label: t('admin.supporters.clear') }
+        : undefined}
+    >
       <Field
         id="supporters-search"
         name="q"
         type="search"
+        size="m"
         label={t('admin.supporters.search')}
         locale={data.locale}
         value={data.q}
@@ -60,6 +81,7 @@
       <Select
         id="supporters-list"
         name="list"
+        size="m"
         label={t('admin.supporters.list')}
         locale={data.locale}
         value={data.list}
@@ -71,6 +93,7 @@
       <Select
         id="supporters-status"
         name="status"
+        size="m"
         label={t('admin.supporters.status')}
         locale={data.locale}
         value={data.status}
@@ -81,36 +104,24 @@
           { value: 'pending', label: t('admin.supporters.status.pending') },
         ]}
       />
-      <Actions
-        ><Button>{t('admin.supporters.filter')}</Button><Button variant="link" href={base}
-          >{t('admin.supporters.clear')}</Button
-        ></Actions
-      >
-    </form>
-    <p class="supporters-count" role="status">
-      {plural(t, 'admin.supporters.count', data.total)}
-    </p>
-    {#if data.canExport && data.total}<form method="post" action="{base}/export">
-        <input type="hidden" name="q" value={data.q} />
-        <input type="hidden" name="list" value={data.list} />
-        <input type="hidden" name="status" value={data.status} />
-        <Button variant="secondary">{t('admin.supporters.export')}</Button>
-        {#if data.total > data.exportMax}<p class="ui-hint">
-            {fill(t('admin.supporters.export.max'), {
-              n: data.exportMax.toLocaleString(data.locale),
-            })}
-          </p>{/if}
-      </form>{/if}{/snippet}
+    </FilterBar>
+    {#if data.canExport && data.total > data.exportMax}<p class="ui-list-count">
+        {fill(t('admin.supporters.export.max'), {
+          n: data.exportMax.toLocaleString(data.locale),
+        })}
+      </p>{/if}
+  {/snippet}
   <Table
     id="supporters"
     caption={t('admin.supporters.title')}
     hideCaption
     stack
+    count={plural(t, 'admin.supporters.count', data.total)}
     columns={[
       { key: 'email', label: t('admin.supporters.email') },
       { key: 'lists', label: t('admin.supporters.lists') },
-      { key: 'first', label: t('admin.supporters.firstSeen') },
-      { key: 'last', label: t('admin.supporters.lastActivity') },
+      { key: 'first', label: t('admin.supporters.firstSeen'), time: true },
+      { key: 'last', label: t('admin.supporters.lastActivity'), time: true },
     ]}
   >
     {#snippet rows()}{#each data.supporters as s (s.id)}
@@ -129,10 +140,10 @@
                   </li>{/each}
               </ul>{:else}{t('admin.supporters.noLists')}{/if}</td
           >
-          <td data-label={t('admin.supporters.firstSeen')}
+          <td data-label={t('admin.supporters.firstSeen')} class="time"
             ><time datetime={first.iso} title={first.full}>{first.text}</time></td
           >
-          <td data-label={t('admin.supporters.lastActivity')}
+          <td data-label={t('admin.supporters.lastActivity')} class="time"
             ><time datetime={last.iso} title={last.full}>{last.text}</time></td
           ></tr
         >
@@ -148,8 +159,5 @@
     list-style: none;
     margin: 0;
     padding: 0;
-  }
-  .supporters-count {
-    margin-block: var(--space-2) 0;
   }
 </style>

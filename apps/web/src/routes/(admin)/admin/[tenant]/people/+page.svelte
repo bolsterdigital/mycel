@@ -1,6 +1,8 @@
-<!-- One register for people and organisations, using the shared stacked table and action groups. -->
+<!-- One register for people and organisations, on the shared overview pattern, filter bar and
+     stacked table. One filled button, for a person; an organisation is the second way in and is
+     outlined (admin-patterns.md, Page header). -->
 <script lang="ts">
-  import { OverviewPage, Actions, Button, Field, Select, Table } from '#lib/admin/ui/index.js';
+  import { OverviewPage, Button, Field, FilterBar, Select, Table } from '#lib/admin/ui/index.js';
   import { ui } from '../../../../../i18n/index.js';
   import type { PageProps } from './$types';
   let { data }: PageProps = $props();
@@ -14,6 +16,10 @@
 <OverviewPage
   title={t('admin.people.title')}
   locale={data.locale}
+  breadcrumb={[
+    { label: data.tenant.name, href: `/admin/${data.tenant.slug}` },
+    { label: t('admin.people.title') },
+  ]}
   listTitle={t('admin.people.title')}
   empty={data.people.length ? undefined : { title: t('admin.people.empty') }}
   paging={{
@@ -23,15 +29,24 @@
 >
   {#snippet actions()}
     {#if data.write}<Button href="{base}/new">{t('admin.people.new')}</Button><Button
+        variant="secondary"
         href="{base}/new?kind=organisation">{t('admin.people.newOrganisation')}</Button
       >{/if}
     <Button variant="secondary" href="{base}/groups">{t('admin.people.groups')}</Button>
   {/snippet}
-  {#snippet filters()}<form method="get" class="ui-fields">
+  {#snippet filters()}
+    <FilterBar
+      label={t('admin.content.list.filter')}
+      submit={t('admin.people.filter')}
+      clear={data.q || data.kind || data.group
+        ? { href: base, label: t('admin.people.clear') }
+        : undefined}
+    >
       <Field
         id="people-search"
         name="q"
         type="search"
+        size="m"
         label={t('admin.people.search')}
         locale={data.locale}
         value={data.q}
@@ -39,6 +54,7 @@
       <Select
         id="people-kind"
         name="kind"
+        size="m"
         label={t('admin.people.type')}
         locale={data.locale}
         value={data.kind}
@@ -51,6 +67,7 @@
       <Select
         id="people-group"
         name="group"
+        size="m"
         label={t('admin.people.groups')}
         locale={data.locale}
         value={data.group}
@@ -59,12 +76,8 @@
           ...data.groups.map((g) => ({ value: g.id, label: g.name })),
         ]}
       />
-      <Actions
-        ><Button>{t('admin.people.filter')}</Button><Button variant="link" href={base}
-          >{t('admin.people.clear')}</Button
-        ></Actions
-      >
-    </form>{/snippet}
+    </FilterBar>
+  {/snippet}
   <Table
     id="people"
     caption={t('admin.people.title')}

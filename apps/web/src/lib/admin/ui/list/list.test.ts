@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRawSnippet, type Component } from 'svelte';
 import { render } from 'svelte/server';
-import { Breadcrumb, FilterBar, PageHeader, RowSelect, Table } from '../index.js';
+import { Breadcrumb, FilterBar, OverviewPage, PageHeader, RowSelect, Table } from '../index.js';
 
 const text = (html: string) => createRawSnippet(() => ({ render: () => `<span>${html}</span>` }));
 const html = <P extends Record<string, unknown>>(component: Component<P>, props: P) =>
@@ -111,7 +111,7 @@ describe('the path on the line of the title', () => {
     expect(out).toContain(
       '<li class="ui-visually-hidden"><span aria-current="page">Pages</span></li>'
     );
-    expect(out).toMatch(/<\/nav>\s*<h1>Pages<\/h1><\/div>/);
+    expect(out).toMatch(/<\/nav>\s*<h1 id="ui-page-title">Pages<\/h1>\s*<\/div>/);
   });
   it('keeps a last item that says something else than the title', () => {
     const out = html(Breadcrumb, { locale: 'en', items, before: 'About us' });
@@ -121,5 +121,38 @@ describe('the path on the line of the title', () => {
     const out = html(Breadcrumb, { locale: 'en', items });
     expect(out).toMatch(/^<nav class="ui-breadcrumb" /);
     expect(out).not.toContain('ui-visually-hidden');
+  });
+});
+
+describe('a list that starts with its work', () => {
+  const props = { title: 'Supporters', locale: 'en', listTitle: 'Supporters' };
+  it('puts what the list is behind an ⓘ beside the title of the screen', () => {
+    const out = html(OverviewPage, { ...props, listInfo: 'Who signed up.' });
+    // In the line of the title, described by it, and the words stay in the document.
+    expect(out).toMatch(
+      /<h1 id="ui-page-title">Supporters<\/h1>\s*<button type="button" class="ui-hint-toggle" popovertarget="ui-overview-info"[^>]*aria-describedby="ui-page-title"/
+    );
+    expect(out).toContain('<p class="ui-hint" id="ui-overview-info" popover="">Who signed up.</p>');
+    expect(out.match(/ui-hint-toggle/g)).toHaveLength(1);
+    expect(html(OverviewPage, props)).not.toContain('ui-hint-toggle');
+  });
+  it('keeps the ⓘ beside a list heading that shows, and hides one a tab already says', () => {
+    const own = html(OverviewPage, { ...props, listTitle: 'Files', listInfo: 'Every upload.' });
+    expect(own).toMatch(
+      /<h2 id="ui-overview-title">Files<\/h2>\s*<button[^>]*aria-describedby="ui-overview-title"/
+    );
+    const tab = html(OverviewPage, {
+      ...props,
+      listTitle: 'Recurring',
+      hideListTitle: true,
+      listInfo: 'Who gives every month.',
+    });
+    expect(tab).toContain('<h2 id="ui-overview-title" class="ui-visually-hidden">Recurring</h2>');
+    expect(tab).toMatch(/<\/h1>\s*<button[^>]*aria-describedby="ui-page-title"/);
+  });
+  it('puts what is not the work of the list under it', () => {
+    const out = html(OverviewPage, { ...props, after: text('figures'), children: text('rows') });
+    expect(out.indexOf('<span>figures</span>')).toBeGreaterThan(out.indexOf('</section>'));
+    expect(out.indexOf('<span>figures</span>')).toBeLessThan(out.indexOf('</main>'));
   });
 });

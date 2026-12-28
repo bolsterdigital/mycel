@@ -5,7 +5,10 @@
      equal to the page title stays for screen readers but is visually hidden, and the table that
      takes `listTitle` as its caption does the same; a different one (Media: "Files") shows.
      `listInfo` puts a longer explanation behind an ⓘ beside that heading (#116), so the empty state
-     keeps one short sentence. -->
+     keeps one short sentence. Where the list title is the page title, that ⓘ stands beside the
+     page title: beside a hidden heading it would take a line of its own above the list. A list
+     behind tabs hides its title too (`hideListTitle`): the open tab says it. `after`
+     is for what belongs to the list but is not its work, such as figures: under it. -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import EmptyState from '../feedback/EmptyState.svelte';
@@ -29,9 +32,11 @@
     filters,
     views,
     listTitle,
+    hideListTitle = false,
     listInfo,
     empty,
     paging,
+    after,
     children,
   }: {
     title: string;
@@ -46,27 +51,40 @@
     views?: { label: string; items: readonly View[] } | undefined;
     /** The list's heading (h2); it also names the list region. */
     listTitle: string;
+    /** The heading is said elsewhere in sight, such as by the tab that is open. */
+    hideListTitle?: boolean;
     /** Longer explanation of the list, behind an ⓘ beside its heading. */
     listInfo?: string | undefined;
     /** Shown instead of the list when it has nothing. */
     empty?:
       { title: string; body?: string | undefined; icon?: IconName; action?: Snippet } | undefined;
     paging?: { previous?: string; next?: string; position?: string } | undefined;
+    /** Under the list and its paging: a summary, figures. */
+    after?: Snippet;
     children?: Snippet;
   } = $props();
+
+  const sameTitle = $derived(hideListTitle || listTitle === title);
 </script>
 
 <main class="page admin ui-overview">
-  <PageHeader {title} {locale} {breadcrumb} {description} {actions} />
+  <PageHeader
+    {title}
+    {locale}
+    {breadcrumb}
+    {description}
+    info={listInfo && sameTitle ? pageInfo : undefined}
+    {actions}
+  />
   {#if notices}{@render notices()}{/if}
   {#if intro}{@render intro()}{/if}
   <section class="ui-overview-list" aria-labelledby="ui-overview-title">
     <div class="ui-overview-bar">
       <div class="ui-overview-head">
-        <h2 id="ui-overview-title" class={[listTitle === title && 'ui-visually-hidden']}>
+        <h2 id="ui-overview-title" class={[sameTitle && 'ui-visually-hidden']}>
           {listTitle}
         </h2>
-        {#if listInfo}<HintButton
+        {#if listInfo && !sameTitle}<HintButton
             target="ui-overview-info"
             labelId="ui-overview-title"
             {locale}
@@ -85,4 +103,11 @@
     {/if}
     {#if paging}<Pagination {locale} {...paging} />{/if}
   </section>
+  {#if after}{@render after()}{/if}
 </main>
+
+{#snippet pageInfo()}<HintButton
+    target="ui-overview-info"
+    labelId="ui-page-title"
+    {locale}
+  />{/snippet}

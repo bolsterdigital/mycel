@@ -338,7 +338,6 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.audit.title': 'Logboek',
   'admin.audit.lead':
     'Elke wijziging aan deze site, wie hem deed en hoe hij afliep. Nieuwste eerst.',
-  'admin.audit.list': 'Acties',
   'admin.audit.none': 'Geen acties die bij deze filters passen.',
   'admin.audit.empty': 'Nog geen acties vastgelegd.',
   'admin.audit.filter.from': 'Vanaf',
@@ -627,13 +626,11 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.audit.op.connection.mailchimp.test': 'Mailchimp-account gecontroleerd',
   'admin.connections.title': 'Externe koppelingen',
   'admin.connections.back': 'Terug naar sitebeheer',
-  'admin.connections.intro':
-    'Waar wat op deze site binnenkomt naartoe gaat, en hoe elke levering afliep.',
+  'admin.connections.add': 'Koppeling toevoegen',
   'admin.connections.create.title': 'Webhook toevoegen',
   'admin.connections.create.help':
     'De bestemming moet uitsluitend naar publieke adressen verwijzen. Voeg een ondertekeningssleutel toe en hervat de koppeling voor de proef.',
   'admin.connections.create.submit': 'Webhook toevoegen',
-  'admin.connections.inventory': 'Geregistreerde koppelingen',
   'admin.connections.none': 'Er zijn nog geen externe koppelingen.',
   'admin.connections.provider': 'Aanbieder',
   'admin.connections.owner': 'Externe eigenaar',

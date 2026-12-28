@@ -332,7 +332,6 @@ export const admin = {
   'admin.status.audit.item': '{time} · {operation} · {actor} · {result}',
   'admin.audit.title': 'Log',
   'admin.audit.lead': 'Every change to this site, who made it and how it ended. Newest first.',
-  'admin.audit.list': 'Actions',
   'admin.audit.none': 'No actions match these filters.',
   'admin.audit.empty': 'No actions recorded yet.',
   'admin.audit.filter.from': 'From',
@@ -621,13 +620,11 @@ export const admin = {
   'admin.audit.op.connection.mailchimp.test': 'Mailchimp account inspected',
   'admin.connections.title': 'External connections',
   'admin.connections.back': 'Back to site administration',
-  'admin.connections.intro':
-    'Where what comes in on this site goes next, and how each delivery went.',
+  'admin.connections.add': 'Add a connection',
   'admin.connections.create.title': 'Add a webhook',
   'admin.connections.create.help':
     'The destination must resolve only to public addresses. Add a signing secret and resume before testing.',
   'admin.connections.create.submit': 'Add webhook',
-  'admin.connections.inventory': 'Registered connections',
   'admin.connections.none': 'No external connections yet.',
   'admin.connections.provider': 'Provider',
   'admin.connections.owner': 'External data owner',

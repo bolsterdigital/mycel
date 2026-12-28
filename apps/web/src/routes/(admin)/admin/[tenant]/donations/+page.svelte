@@ -1,15 +1,16 @@
-<!-- The site's donations as a list (brief MY-252 PR 2): amount, status, date and who gave, on the
-     shared overview pattern and stacked table, so nothing scrolls sideways at 320 CSS px. The
-     filter is a plain GET form and paging is links: the page works without JavaScript. A status
-     is a word, never colour alone. The filter's two actions stand in one wrapping group (skill
-     ui-action-layout). Beside it the second list, the gifts that recur (`recurring/`), behind a
-     SubNav of links. -->
+<!-- The site's donations as a list (brief MY-252 PR 2): amount, status, who gave and the date, on
+     the shared overview pattern and stacked table, so nothing scrolls sideways at 320 CSS px. The
+     filter is the shared bar, a GET form, and paging is links: the page works without JavaScript.
+     A status is a word, never colour alone. The list starts with its work (admin-patterns.md,
+     Page order): what the list is waits behind the ⓘ beside the title, and the export stands
+     beside the title, since it takes the filter in view. Beside
+     it the second list, the gifts that recur (`recurring/`), behind a SubNav of links. -->
 <script lang="ts">
   import {
-    Actions,
     Badge,
     Button,
     Field,
+    FilterBar,
     OverviewPage,
     Select,
     SubNav,
@@ -38,8 +39,12 @@
 <OverviewPage
   title={t('admin.donations.title')}
   locale={data.locale}
-  description={t('admin.donations.intro')}
+  breadcrumb={[
+    { label: data.tenant.name, href: `/admin/${data.tenant.slug}` },
+    { label: t('admin.donations.title') },
+  ]}
   listTitle={t('admin.donations.title')}
+  listInfo={t('admin.donations.intro')}
   empty={data.donations.length
     ? undefined
     : {
@@ -48,14 +53,27 @@
       }}
   paging={data.paging}
 >
+  {#snippet actions()}
+    {#if data.exportUrl}
+      <form method="post" action={data.exportUrl}>
+        <Button variant="secondary">{t('admin.donations.export')}</Button>
+      </form>
+    {/if}
+  {/snippet}
   {#snippet intro()}<SubNav
       label={t('admin.donations.title')}
       items={donationTabs(t, base, 'payments')}
     />{/snippet}
-  {#snippet filters()}<form method="get" class="ui-fields">
+  {#snippet filters()}
+    <FilterBar
+      label={t('admin.content.list.filter')}
+      submit={t('admin.donations.filter')}
+      clear={data.filtered ? { href: base, label: t('admin.donations.clear') } : undefined}
+    >
       <Select
         id="donations-status"
         name="status"
+        size="m"
         label={t('admin.donations.status')}
         locale={data.locale}
         value={data.status}
@@ -67,6 +85,7 @@
       <Select
         id="donations-kind"
         name="givingKind"
+        size="m"
         label={t('admin.giving.kind')}
         locale={data.locale}
         value={data.givingKind}
@@ -82,6 +101,7 @@
         id="donations-from"
         name="dateFrom"
         type="date"
+        size="s"
         label={t('admin.forms.from')}
         locale={data.locale}
         value={data.dateFrom}
@@ -90,21 +110,12 @@
         id="donations-until"
         name="dateUntil"
         type="date"
+        size="s"
         label={t('admin.forms.until')}
         locale={data.locale}
         value={data.dateUntil}
       />
-      <Actions stack>
-        <Button>{t('admin.donations.filter')}</Button>
-        <Button variant="link" href={base}>{t('admin.donations.clear')}</Button>
-        {#if data.exportUrl}
-          <Button variant="secondary" form="donation-export">{t('admin.donations.export')}</Button>
-        {/if}
-      </Actions>
-    </form>
-    {#if data.exportUrl}
-      <form method="post" id="donation-export" action={data.exportUrl}></form>
-    {/if}
+    </FilterBar>
   {/snippet}
   <Table
     id="donations"
@@ -114,8 +125,8 @@
     columns={[
       { key: 'amount', label: t('admin.donations.amount') },
       { key: 'status', label: t('admin.donations.status') },
-      { key: 'date', label: t('admin.donations.date') },
       { key: 'giver', label: t('admin.donations.giver') },
+      { key: 'date', label: t('admin.donations.date'), time: true },
     ]}
   >
     {#snippet rows()}{#each data.donations as d (d.id)}
@@ -127,15 +138,15 @@
           <td data-label={t('admin.donations.status')}
             ><Badge tone={paymentTone(d.status)}>{paymentStatus(t, d.status)}</Badge></td
           >
-          <td data-label={t('admin.donations.date')}
-            ><time datetime={at.iso} title={at.full}>{at.text}</time></td
-          >
           <td data-label={t('admin.donations.giver')} class="donations-giver"
             >{#if d.email && data.linkSupporters}<a
                 href="/admin/{data.tenant.slug}/supporters/{d.supporterId}">{d.email}</a
               >{:else if d.supporterId}{t('admin.donations.knownGiver')}{:else}{t(
                 'admin.donations.noGiver'
               )}{/if}</td
+          >
+          <td data-label={t('admin.donations.date')} class="time"
+            ><time datetime={at.iso} title={at.full}>{at.text}</time></td
           ></tr
         >
       {/each}{/snippet}
