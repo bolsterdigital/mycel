@@ -147,12 +147,19 @@ expect 'script answers a 304 on its ETag' 304 \
 
 # From inside the network: the ask route answers Caddy.
 inside() {
-  dc exec -T caddy wget -q -O /dev/null "http://web:3000/internal/hostnames/allowed?domain=$1" &&
+  dc exec -T caddy wget -q -O /dev/null "http://web:3001/internal/hostnames/allowed?domain=$1" &&
     echo 200 || echo 404
 }
 expect 'ask allows the platform hostname' 200 "$(inside demo.example.test)"
 expect 'ask allows the platform origin' 200 "$(inside admin.example.test)"
 expect 'ask refuses an unknown hostname' 404 "$(inside nope.example.test)"
+
+# The port of `web` is closed on the other two, so a connection that ends up at the wrong container
+# after an update is refused instead of answered with a 404 (compose.yml).
+for svc in api worker; do
+  expect "$svc refuses the port of web" refused "$(dc exec -T caddy sh -c \
+    "wget -q -T 5 -O /dev/null http://$svc:3001/healthz 2>&1 | grep -o refused || echo answered")"
+done
 
 # Credentials per service (ADR 011 rule 1).
 for svc in api web; do
@@ -165,7 +172,7 @@ expect 'schema owner is no superuser' f "$(psql "select rolsuper from pg_roles w
 expect 'every migration applied' "$(ls packages/db/migrations/*.sql | wc -l | tr -d ' ')" \
   "$(psql 'select count(*) from schema_migrations')"
 expect 'worker /readyz' ok "$(dc exec -T worker node -e \
-  "fetch('http://127.0.0.1:3000/readyz').then(async (r) => console.log(r.ok ? 'ok' : r.status + ' ' + (await r.text())))")"
+  "fetch('http://127.0.0.1:3002/readyz').then(async (r) => console.log(r.ok ? 'ok' : r.status + ' ' + (await r.text())))")"
 
 # Self-service export (TODO #28): asked for as a site administrator would, built by the running
 # worker with the image's own `tar`, and written to the bucket outside the media prefix.

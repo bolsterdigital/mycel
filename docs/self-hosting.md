@@ -40,7 +40,7 @@ Each process gets only the database login it needs (ADR 011 rule 1):
 | `worker`   | Delivers outbox events, sends mail, runs scheduled jobs; also where `mycel` and `mcp` run.                   | the owner, plus the two                                                                          |
 | `caddy`    | TLS and routing (`docker/caddy/Caddyfile`).                                                                  | none                                                                                             |
 
-Neither `api` nor `web` has the owner's `DATABASE_URL`; a flaw in either cannot bypass tenant isolation through it. Caddy answers 404 from outside for `/internal/*`, `/readyz` and `/metrics` on every site, and for `/readyz`, `/metrics` and `/platform/*` on the API host; those are for the compose network only.
+Neither `api` nor `web` has the owner's `DATABASE_URL`; a flaw in either cannot bypass tenant isolation through it. Caddy answers 404 from outside for `/internal/*`, `/readyz` and `/metrics` on every site, and for `/readyz`, `/metrics` and `/platform/*` on the API host; those are for the compose network only. There `api` listens on port 3000, `web` on 3001 and `worker` on 3002; `compose.yml` says why they differ.
 
 ## Certificates and custom domains
 
@@ -63,10 +63,10 @@ Tell Caddy which addresses belong to that proxy, and have it pass on the one vis
 	}
 ```
 
-and in the `https://` block, in place of `reverse_proxy web:3000`:
+and in the `https://` block, in place of `reverse_proxy {$WEB_ADDRESS}`:
 
 ```
-	reverse_proxy web:3000 {
+	reverse_proxy {$WEB_ADDRESS} {
 		header_up X-Forwarded-For {client_ip}
 	}
 ```
@@ -114,7 +114,7 @@ Stdio is the transport this release ships; the agent sees exactly the tools and 
 
 ## Upgrading
 
-Pin `MYCEL_IMAGE` to the new release, check out the same release of this repository, then `docker compose pull && docker compose up -d`. `migrate` runs before the other services start; migrations only move forward. Which versions may be skipped and what a rollback can and cannot do: [upgrading.md](upgrading.md).
+Pin `MYCEL_IMAGE` to the new release, check out the same release of this repository, then `docker compose pull && docker compose up -d`. `migrate` runs before the other services start; migrations only move forward. If you changed `docker/caddy/Caddyfile`, write `{$WEB_ADDRESS}` where it says `web:3000`: since the release after 0.1.0 `web` listens on another port. Which versions may be skipped and what a rollback can and cannot do: [upgrading.md](upgrading.md).
 
 The site search finds a page from its publication onwards. After the upgrade that brings it (migration 0055), pages published before it are found only after their next save, unless you index them once: `docker compose run --rm worker mycel search rebuild` (every site, or `--tenant <slug>` for one). Running it again is harmless.
 

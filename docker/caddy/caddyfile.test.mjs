@@ -36,11 +36,23 @@ test('the CI Caddyfile routes exactly like production', () => {
 });
 
 test('production issues on demand after asking the application; CI only adds its own CA', () => {
-  assert.match(production, /^\s*ask http:\/\/web:3000\/internal\/hostnames\/allowed$/m);
+  assert.match(production, /^\s*ask http:\/\/\{\$WEB_ADDRESS\}\/internal\/hostnames\/allowed$/m);
   assert.match(production, /^\s*on_demand$/m);
   assert.doesNotMatch(directives(production).join('\n'), /local_certs|tls internal/);
   assert.match(ci, /^\s*local_certs$/m);
   assert.match(ci, /^\s*on_demand$/m);
+});
+
+test('web, api and worker listen on different ports, and Caddy dials the one of web', () => {
+  const compose = read('../../compose.yml');
+  const service = (name) => compose.match(new RegExp(`^  ${name}:\\n(?:(?:    .*)?\\n)+`, 'm'))[0];
+  const port = (name) => service(name).match(/^ {6}PORT: '(\d+)'$/m)?.[1];
+  const ports = ['web', 'api', 'worker'].map(port);
+  assert.ok(ports.every(Boolean), String(ports));
+  assert.equal(new Set(ports).size, 3, String(ports));
+  assert.match(service('caddy'), new RegExp(`^ {6}WEB_ADDRESS: web:${port('web')}$`, 'm'));
+  assert.ok(directives(production).includes('reverse_proxy {$WEB_ADDRESS}'));
+  assert.ok(directives(production).includes(`reverse_proxy api:${port('api')}`));
 });
 
 test('the paths that must stay closed from outside answer 404', () => {
@@ -73,7 +85,7 @@ test('a routing change in only one file is caught', () => {
     'line 19: @internal path /internal/* /readyz /metrics | @internal path /readyz',
   ]);
   assert.notDeepEqual(
-    routingDiff(production, ci.replace('reverse_proxy web:3000', 'reverse_proxy api:3000')),
+    routingDiff(production, ci.replace('reverse_proxy {$WEB_ADDRESS}', 'reverse_proxy api:3000')),
     []
   );
 });
