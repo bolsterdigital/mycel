@@ -67,19 +67,29 @@ if (form instanceof HTMLFormElement) {
   if (dropped) say('unsaved');
   form.addEventListener('input', mark);
   form.addEventListener('change', mark);
-  /** The id of the block in view, unless the top of the first one still is: then the top is fine. */
-  const blockInView = () => {
-    const cards = [...form.querySelectorAll('[data-block-card]')];
-    // A prose card of the writer has no box, so its bottom never counts as in view.
-    const card = cards.find((c) => c.getBoundingClientRect().bottom > innerHeight / 4);
-    if (!card || (card === cards[0] && card.getBoundingClientRect().top > 0)) return '';
-    return card.dataset.blockCard.replace(/^(?:native-)?block-/, '');
+  /**
+   * Where a save returns to: the head or the fold of a block, whichever moves the page least, or
+   * nowhere if the top of the page is nearer. A landing puts it at the line `scroll-padding` draws
+   * under the item bar (ui.css), so the next save finds the same place and the page stays.
+   * Rejected: the first block that ends below a quarter of the window. A block at rest ends above
+   * that once landed on, so every save went one block further.
+   */
+  const nearestPlace = () => {
+    const line = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+    let near = '';
+    let least = scrollY;
+    for (const place of form.querySelectorAll('.ui-block-card-head, .ui-block-card-fold')) {
+      // A collapsed block shows no fold, and a prose card of the writer has no box at all.
+      const move = shown(place) ? Math.abs(place.getBoundingClientRect().top - line) : Infinity;
+      if (move < least) [near, least] = [place.id, move];
+    }
+    return near;
   };
   form.addEventListener('submit', (event) => {
     submitting = true;
     say('saving');
     const near = form.elements.namedItem('nearBlock');
-    if (near instanceof HTMLInputElement) near.value = blockInView();
+    if (near instanceof HTMLInputElement) near.value = nearestPlace();
     // Another listener (the article writer with an unfinished card) may still stop the submit;
     // then the page stays and its changes are still unsaved.
     setTimeout(() => {
@@ -475,15 +485,13 @@ if (form instanceof HTMLFormElement) {
   };
   /** What a card must show on arrival, whatever was remembered (a block that needs attention). */
   const landingId = decodeURIComponent(location.hash.slice(1));
-  // A block moved up or down stays as it was: it was probably collapsed to be moved around. Its
-  // "More actions" takes the focus (`land`), and that is in the head.
-  const landingMoved = new URLSearchParams(location.search).get('done') === 'blockMoved';
   const needed = (card) => {
     if (card.querySelector('[aria-invalid="true"], .ui-error')) return true;
     if (card.querySelector(':scope > [data-block-content] > details.ui-block-card-fold[open]'))
       return true;
+    // A head shows without opening its block: one that was moved, or saved nearby, stays as it was.
     const target = landingId && document.getElementById(landingId);
-    return !!target && card.contains(target) && !landingMoved;
+    return !!target && !!contentOf(card)?.contains(target);
   };
   const remembered = readCollapsed();
   for (const card of allCards()) {
@@ -598,8 +606,9 @@ if (form instanceof HTMLFormElement) {
     const id = decodeURIComponent(location.hash.slice(1));
     const target = id && document.getElementById(id);
     if (!target) return;
-    // A block lands at rest: open what is around it, not its own fold. Moved, it may stay collapsed.
-    if (target.parentElement && !landingMoved) reveal(target.parentElement);
+    // A block lands at rest: open what is around it, not its own fold. Its head needs no opening.
+    const head = target.matches('.ui-block-card-head');
+    if (target.parentElement && !head) reveal(target.parentElement);
     if (id === 'block-new') {
       // Dropped images have their picture: what they still need is their alt text.
       const alt =
@@ -614,16 +623,14 @@ if (form instanceof HTMLFormElement) {
       target.focus();
       return;
     }
-    // A type without fields is its own card and target; it has only its actions to land on.
-    if (!target.matches('details.ui-block-card-fold, [data-block-card]')) return;
-    const card = target.closest('[data-block-card]');
-    const summary = landingMoved
-      ? card?.querySelector('details.ui-block-card-more > summary')
-      : target.querySelector(':scope > summary');
-    // The browser found no box to scroll to if the moved block stays collapsed.
-    if (landingMoved && card && 'collapsed' in card.dataset)
-      card.scrollIntoView({ block: 'start' });
-    summary?.focus({ preventScroll: true });
+    if (!head && !target.matches('.ui-block-card-fold, [data-block-card]')) return;
+    // Blocks above it may have collapsed again since the browser scrolled here.
+    if (head) target.scrollIntoView({ block: 'start' });
+    // A fold has its "Edit"; a head, or a block without fields, has only its actions to land on.
+    const control =
+      target.querySelector(':scope > summary') ??
+      target.closest('[data-block-card]')?.querySelector('details.ui-block-card-more > summary');
+    control?.focus({ preventScroll: true });
   };
   land();
 

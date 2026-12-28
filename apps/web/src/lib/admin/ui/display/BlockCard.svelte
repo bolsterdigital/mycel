@@ -5,7 +5,9 @@
      whose summary is the named button "Edit" ("Done" while open) over the block's fields. Rest and
      edit are presentation state of the one document form: closing the fold keeps every typed
      value, and "Done" closes it without saving anything; the item bar saves. The fold is the
-     `#block-<id>` target a save, an issue link and the live preview open and scroll to.
+     `#block-<id>` target a save, an issue link and the live preview open and scroll to. The head is
+     `#block-<id>-head`: a move lands there, so the block's name and actions are in view, and so may
+     a save; it shows without opening a collapsed block.
 
      Both disclosures are native `details`, so every field and action works without JavaScript; the
      screen's script adds Escape, a second "Done" under long fields, a click on the rest view, and
@@ -86,7 +88,7 @@
   aria-labelledby="{id}-title"
   data-block-card={id}
 >
-  <div class="ui-block-card-head">
+  <div class="ui-block-card-head" id="{id}-head">
     {#if moveLabel}
       <button
         type="button"

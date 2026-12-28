@@ -20,7 +20,7 @@ A worksheet, not a reading medium. A calm warm-grey ground, white fields with a 
 - **One outline deep.** An outlined group inside an outlined group becomes a subheading, a table row or a tab.
 - **Two corners.** `--radius` for controls and for whatever holds rows or one line; `--radius-lg` for a card or section with content of its own.
 - **Status is a pair**: `--status-*-fg` on `--status-*-bg`, 7:1 or more in both themes. Unknown never looks like healthy.
-- **Controls** have a `--control-border-width` border in `--color-control-border` and are at least `--tap` high, also at 200% text. Focus is always visible in `--color-focus`.
+- **Controls** have a `--control-border-width` border in `--color-control-border` and are at least `--tap` high, also at 200% text. Focus is always visible in `--color-focus`. After an action that reloads the screen, the page stands where the work was and the control with the focus is in sight, not under a bar.
 - **Dark** follows the system setting of the operator. There is no toggle.
 
 **Type.** The system font. `--step-0` for running text, `--step-2` for the one `h1`, `--step-1` for a section heading, `--step--1` for column headings, badges, breadcrumb and counts, never for a sentence someone has to read. `--font-mono` for keys, slugs and hostnames.

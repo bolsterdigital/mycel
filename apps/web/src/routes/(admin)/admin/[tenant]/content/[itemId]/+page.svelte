@@ -539,7 +539,7 @@
 {#snippet contentTab()}
   <input type="hidden" name="baseRevisionId" value={baseRevision} />
   <BlockMoveStatus {t} />
-  <!-- Filled by the screen's script on submit: the card in view, so a save stays there. -->
+  <!-- Filled by the screen's script on submit: the place in view, so a save stays there. -->
   <input type="hidden" name="nearBlock" value="" />
   <input type="hidden" name="editLocale" value={data.translating ? '' : work} />
   {#if data.translating}

@@ -29,7 +29,8 @@
   {#if native}
     {#if block.type === 'rich-text'}
       {@render inserter(block, i)}
-      <fieldset class="native-block" data-native-prose>
+      <!-- Prose has its `#block-<id>` in the writer; without JavaScript a move lands here. -->
+      <fieldset class="native-block" id="block-{block.id}-head" data-native-prose>
         <legend class="ui-visually-hidden">{label(block.type)}</legend>
         {@render card(block, i)}
       </fieldset>
