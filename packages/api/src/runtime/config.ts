@@ -112,6 +112,8 @@ const Config = z
           .max(32)
       ),
     BUNNY_VIDEO_LIBRARIES: z.string().optional(),
+    /** A scoped bunny.net key that reads pull zone statistics only (`video/bunny-traffic.ts`). */
+    BUNNY_STATISTICS_KEY: z.string().min(1).optional(),
     PAYMENT_PROVIDER: z.enum(['none', 'fake', 'mollie']).default('none'),
     /** Mollie's API origin; a recorded-answer server in tests only, refused in production. */
     MOLLIE_API_ORIGIN: z.string().url().optional(),

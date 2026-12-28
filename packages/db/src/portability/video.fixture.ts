@@ -23,7 +23,7 @@ export async function seedVideo(
   await blobs.put(videoAudioKey(principal.tenantId, id, fileId), Uint8Array.of(4, 5), {
     contentType: 'audio/mpeg',
   });
-  await uow.run(principal, async ({ media, videos, videoAudio }) => {
+  await uow.run(principal, async ({ media, videos, videoAudio, traffic }) => {
     await videos.insert({
       id,
       posterId,
@@ -62,6 +62,7 @@ export async function seedVideo(
       durationMs: 10_000,
       updatedAt: new Date(),
     });
+    await traffic.add('2026-12-01', 'audio', 2);
   });
 }
 

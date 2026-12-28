@@ -11,6 +11,7 @@ import type {
 } from '@mycel/core';
 import type { ColumnType, Generated } from 'kysely';
 import type { AnnouncementTable } from '../announcements/table.js';
+import type { TrafficTable } from '../operations/traffic.js';
 import type { SectionTable } from '../content/section-table.js';
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
@@ -338,6 +339,7 @@ export interface Database {
     item_id: string;
   };
   site_announcements: AnnouncementTable;
+  media_traffic: TrafficTable;
   content_search: {
     tenant_id: string;
     item_id: string;

@@ -22,6 +22,7 @@ Every request carries `Authorization: Bearer <PLATFORM_API_TOKEN>`; without it, 
 | `POST /platform/tenants`                 | `{ slug, name, locales, defaultLocale?, entitlements? }` | `201` tenant; `409` on a collision                                            |
 | `GET /platform/tenants`                  |                                                          | `{ tenants: [tenant] }`                                                       |
 | `GET /platform/tenants/:id`              |                                                          | tenant, or `404`                                                              |
+| `GET /platform/tenants/:id/usage`        |                                                          | usage, or `404`                                                               |
 | `PUT /platform/tenants/:id/entitlements` | the full document (any subset of the keys below)         | tenant, `400` on an unknown key                                               |
 | `PUT /platform/tenants/:id/status`       | `{ status: "active" \| "suspended" }`                    | tenant                                                                        |
 | `POST /platform/operators/:id/erase`     |                                                          | erasure result; `404` for an id nobody knows                                  |
@@ -44,6 +45,21 @@ A **tenant** in an answer:
 ```
 
 `storedEntitlements` is exactly what the hoster last sent; `entitlements` is that document merged over the defaults, which is what the tenant gets. `PUT …/entitlements` replaces the stored document: send the whole thing, not a patch.
+
+**Usage** is what `tenant.usage.get` answers the site's own admin, read in the site's own transaction, so a site and its host never see two numbers ([entitlements.md](entitlements.md#usage)): `{ used, max }` per limit, the bytes of sound and video sent this month, and `status`. It is the one place a hoster reads how a site stands against its limits.
+
+```json
+{
+  "supporters": { "used": 212, "max": 250 },
+  "mail": { "usedThisMonth": 940, "max": 5000 },
+  "storage": { "usedBytes": 73400320, "maxBytes": 5368709120 },
+  "video": { "usedBytes": 2147483648, "maxBytes": 42949672960 },
+  "traffic": { "audioBytesThisMonth": 1288490188, "videoBytesThisMonth": 64424509440 },
+  "operators": { "used": 3, "max": 5 },
+  "customDomains": { "used": 1, "max": 1 },
+  "status": "active"
+}
+```
 
 `POST /platform/tenants` refuses an existing slug, a slug whose platform hostname (`<slug>.<PLATFORM_DOMAIN>`) is the host of `PUBLIC_BASE_URL` or a development host, and a slug whose platform hostname some tenant already holds. It creates the platform hostname, verified and primary, in the same transaction.
 
@@ -79,24 +95,26 @@ A site's own administrators see their stuck jobs and mail on `/admin/<slug>/stat
 
 Flat keys, the names of ADR 015 rule 2. Missing keys get the default; an empty document means everything with these limits.
 
-| Key                       | Kind              | Default       | Enforced in                                               |
-| ------------------------- | ----------------- | ------------- | --------------------------------------------------------- |
-| `mailing.enabled`         | switch            | `true`        | planned (`scripts/gates/entitlements-enforced.test.mjs`)  |
-| `donations.enabled`       | switch            | `true`        | `donation.create`                                         |
-| `custom_domain`           | switch            | `true`        | `tenant.hostname.add`                                     |
-| `api_keys`                | switch            | `true`        | `tenant.key.create`                                       |
-| `remove_branding`         | switch            | `false`       | the public layout: `false` shows the credit               |
-| `blocks`                  | `{ type: false }` | `{}` (all on) | (per block type when a tree is saved)                     |
-| `supporters.max`          | limit             | 1 000 000     | `form.submit`, for a new address only                     |
-| `mail.monthly_max`        | limit             | 1 000 000     | form mail and `mailing.edition.send`                      |
-| `mail.bulk_per_minute`    | limit             | 120           | `mailing.edition.deliver`: newsletter throughput          |
-| `media.storage_max_bytes` | limit             | 50 GiB        | `media.upload` (original plus every variant)              |
-| `operators.max`           | limit             | 50            | `tenant.member.invite` (members plus pending invitations) |
-| `custom_domains.max`      | limit             | 20            | `tenant.hostname.add`                                     |
-| `ai.assist`               | switch            | `true`        | `assist.alt.suggest`, `assist.translation.suggest`        |
-| `ai.monthly_max`          | limit             | 2 000         | the same two, proposals this calendar month               |
-| `ai.pending_max`          | limit             | 3             | the same two, proposals pending in the last ten minutes   |
-| `ai.operator_hourly_max`  | limit             | 30            | the same two, one operator's proposals in the last hour   |
+| Key                        | Kind              | Default       | Enforced in                                               |
+| -------------------------- | ----------------- | ------------- | --------------------------------------------------------- |
+| `mailing.enabled`          | switch            | `true`        | planned (`scripts/gates/entitlements-enforced.test.mjs`)  |
+| `donations.enabled`        | switch            | `true`        | `donation.create`                                         |
+| `custom_domain`            | switch            | `true`        | `tenant.hostname.add`                                     |
+| `api_keys`                 | switch            | `true`        | `tenant.key.create`                                       |
+| `remove_branding`          | switch            | `false`       | the public layout: `false` shows the credit               |
+| `blocks`                   | `{ type: false }` | `{}` (all on) | (per block type when a tree is saved)                     |
+| `supporters.max`           | limit             | 1 000 000     | `form.submit`, for a new address only                     |
+| `mail.monthly_max`         | limit             | 1 000 000     | form mail and `mailing.edition.send`                      |
+| `mail.bulk_per_minute`     | limit             | 120           | `mailing.edition.deliver`: newsletter throughput          |
+| `media.storage_max_bytes`  | limit             | 50 GiB        | `media.upload` (original plus every variant)              |
+| `video.storage_max_bytes`  | limit             | 10 GiB        | `media.video.create` (originals and playback versions)    |
+| `video.stored_max_minutes` | limit             | 120           | `media.video.create` (minutes of video kept)              |
+| `operators.max`            | limit             | 50            | `tenant.member.invite` (members plus pending invitations) |
+| `custom_domains.max`       | limit             | 20            | `tenant.hostname.add`                                     |
+| `ai.assist`                | switch            | `true`        | `assist.alt.suggest`, `assist.translation.suggest`        |
+| `ai.monthly_max`           | limit             | 2 000         | the same two, proposals this calendar month               |
+| `ai.pending_max`           | limit             | 3             | the same two, proposals pending in the last ten minutes   |
+| `ai.operator_hourly_max`   | limit             | 30            | the same two, one operator's proposals in the last hour   |
 
 A refused action is `403` with `urn:mycel:problem:limit_exceeded` and an issue naming the key (`entitlements.limit.supporters.max`, `entitlements.feature-off`); the admin and the public pages turn that into "ask your host", never a price. Only growth is blocked: what a tenant already has stays published (ADR 015 rule 7).
 

@@ -82,11 +82,13 @@ describe.each(stores)('a recording over the upload limit from %s', (_, config) =
   })();
   afterAll(async () => store.delete([(await ready).key]));
 
+  /** What the route told the traffic counter: a site and the bytes it sent. */
+  const counted: [string, number][] = [];
   const ask = async (headers: Record<string, string> = {}, method = 'GET') => {
     const { clock, signer, uow, m } = await ready;
     const { blobs, reads, opened } = watched(store);
     const response = await serveMedia(
-      { uow, blobs, signer, clock },
+      { uow, blobs, signer, clock, traffic: { count: (id, n) => counted.push([id, n]) } },
       { id: TENANT, ...DEFAULT_ACCESS },
       m.id,
       'file.mp3',
@@ -121,6 +123,29 @@ describe.each(stores)('a recording over the upload limit from %s', (_, config) =
     expect(response.headers.get('content-range')).toBe(`bytes ${start}-${start + 199_999}/${SIZE}`);
     expect((await bytes(response)).equals(RECORDING.subarray(start, start + 200_000))).toBe(true);
     expect(reads).toEqual([{ start, end: start + 199_999 }]);
+  });
+
+  it('counts a whole and a partial download for the site that sent it, and nothing unsent', async () => {
+    counted.length = 0;
+    await bytes((await ask()).response);
+    await bytes((await ask({ range: 'bytes=100-200099' })).response);
+    expect(counted).toEqual([
+      [TENANT, SIZE],
+      [TENANT, 200_000],
+    ]);
+    // A listener who leaves after the first chunk is counted for what was handed over.
+    const reader = (await ask()).response.body!.getReader();
+    const first = (await reader.read()).value!;
+    await reader.cancel();
+    expect(counted[2]).toEqual([TENANT, first.byteLength]);
+    expect(first.byteLength).toBeLessThan(SIZE);
+    for (const [headers, method] of [
+      [{}, 'HEAD'],
+      [{ range: `bytes=${SIZE}-` }, 'GET'],
+      [{ 'if-none-match': `"${(await ready).m.checksum}:file.mp3"` }, 'GET'],
+    ] as const)
+      await bytes((await ask(headers, method)).response);
+    expect(counted).toHaveLength(3);
   });
 
   it('a HEAD tells the size of the whole file and opens nothing, also with a range', async () => {

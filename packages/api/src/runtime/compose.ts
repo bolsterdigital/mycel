@@ -1,4 +1,6 @@
 import { bunnyLibraries } from '../video/bunny.js';
+import { bunnyTraffic } from '../video/bunny-traffic.js';
+import { siteTraffic, trafficMeter, type TrafficMeter } from '../traffic.js';
 import { ffmpegAudio } from '../video/audio.js';
 import { inspectMailchimp, createMailchimpRequester } from '../mailchimp/client.js';
 import { mailchimpTransport } from '../mailchimp/transport.js';
@@ -54,6 +56,8 @@ import {
   confirmationMailSource,
   confirmationMailSubscriber,
   siteUrl,
+  systemPrincipal,
+  readUsage,
   paymentWebhookToken,
   supporterIngestSubscriber,
   type BlobStore,
@@ -146,6 +150,7 @@ import { blobStoreFor } from './blob-store.js';
 import { inputHasherOf, loadConfig, platformOf, type RuntimeConfig } from './config.js';
 import { webhookTransport } from '../webhook.js';
 
+export type { TrafficCounter } from '../traffic.js';
 export { createAuthenticator, type Authenticator, type AuthenticatorDeps } from '../auth.js';
 // The configuration and the blob store moved out; callers keep importing them here.
 export * from './config.js';
@@ -257,6 +262,8 @@ export interface Runtime {
   mailFrom: { email: string; name?: string };
   /** Media files (TODO #10); the web front's delivery route reads variants from here. */
   blobs: BlobStore;
+  /** Adds up the sound a site sends and writes it to its month once a minute (`traffic.ts`). */
+  traffic: TrafficMeter;
   /** The fake payment provider's payments, for its screen; null unless PAYMENT_PROVIDER=fake. */
   fakePayments: DirectoryPaymentProvider | null;
   subscribers: Subscriber[];
@@ -475,8 +482,21 @@ export function createRuntime(
     requestId: currentContext().requestId,
   });
   const platformApi: PlatformDeps | undefined = platformToken
-    ? { token: platformToken, store: platformOperations(authDb, platform, by) }
+    ? {
+        token: platformToken,
+        store: {
+          ...platformOperations(authDb, platform, by),
+          // In the site's own transaction, so the hoster reads what the site's admin reads.
+          usage: async (id) =>
+            (await getTenant(authDb, id))
+              ? uow.run(systemPrincipal(id, 'platform', await identity.tenantAccess(id)), readUsage)
+              : null,
+        },
+      }
     : undefined;
+
+  const traffic = trafficMeter({ uow, clock, log });
+  stops.push(traffic.stop);
 
   const ready = () => ping(appDb);
   const ticks: { outbox: number | null; jobs: number | null } = { outbox: null, jobs: null };
@@ -540,6 +560,7 @@ export function createRuntime(
     mailer,
     mailFrom: confirmation.from,
     blobs,
+    traffic,
     fakePayments,
     subscribers,
     identity,
@@ -567,6 +588,11 @@ export function createRuntime(
         mailWaiting: () => mailWaiting(operatorDb, MAIL_WAIT_SECONDS),
         sites: async () => (await listTenants(operatorDb)).map((t) => t.id),
         use: siteUse(uow, identity),
+        traffic: siteTraffic({
+          uow,
+          clock,
+          video: bunnyTraffic(config.BUNNY_VIDEO_LIBRARIES, config.BUNNY_STATISTICS_KEY),
+        }),
         mailQuota: config.MAIL_MONTHLY_QUOTA,
         errors,
         log,

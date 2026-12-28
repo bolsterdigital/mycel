@@ -11,13 +11,25 @@
 import { Readable } from 'node:stream';
 import type { BlobStore, Logger } from '@mycel/core';
 
-/** What `open` gives, pulled one chunk at a time and closed as soon as the client leaves. */
+/**
+ * What `open` gives, pulled one chunk at a time and closed as soon as the client leaves. `sent`
+ * hears once how many bytes were handed over, also when the client left halfway or the store
+ * failed: a download that stops at a third counts for a third.
+ */
 export function streamOf(
-  open: () => Promise<AsyncIterable<Uint8Array>>
+  open: () => Promise<AsyncIterable<Uint8Array>>,
+  sent?: (bytes: number) => void
 ): ReadableStream<Uint8Array> {
   let source: AsyncIterable<Uint8Array> | undefined;
   let iterator: AsyncIterator<Uint8Array> | undefined;
   let left = false;
+  let bytes = 0;
+  let told = false;
+  const tell = () => {
+    if (told) return;
+    told = true;
+    if (bytes > 0) sent?.(bytes);
+  };
   const close = async () => {
     // A generator's `return` waits for the read under way, which a silent store never ends.
     if (source instanceof Readable) source.destroy();
@@ -26,18 +38,29 @@ export function streamOf(
   return new ReadableStream<Uint8Array>(
     {
       async pull(controller) {
-        if (!iterator) {
-          source = await open();
-          iterator = source[Symbol.asyncIterator]();
-          if (left) return close();
+        try {
+          if (!iterator) {
+            source = await open();
+            iterator = source[Symbol.asyncIterator]();
+            if (left) return close();
+          }
+          const { value, done } = await iterator.next();
+          if (left) return;
+          if (done) {
+            tell();
+            controller.close();
+          } else {
+            bytes += value.byteLength;
+            controller.enqueue(value);
+          }
+        } catch (e) {
+          tell();
+          throw e;
         }
-        const { value, done } = await iterator.next();
-        if (left) return;
-        if (done) controller.close();
-        else controller.enqueue(value);
       },
       async cancel() {
         left = true;
+        tell();
         await close();
       },
     },
@@ -81,7 +104,9 @@ export async function blobResponse(
   key: string,
   headers: Record<string, string> & { etag: string },
   /** Null for a file that is always sent whole. */
-  asked: AskedBytes | null
+  asked: AskedBytes | null,
+  /** Hears the bytes of the body once it ended; a HEAD, a 304 and a 416 send none. */
+  sent?: (bytes: number) => void
 ): Promise<Response | null> {
   const found = await deps.blobs.head(key);
   if (!found) return null;
@@ -107,7 +132,7 @@ export async function blobResponse(
           if (stream) return stream;
           deps.log?.error('media: gone from the store while it was sent', { key });
           throw new Error('the file is gone from the blob store');
-        });
+        }, sent);
   return range
     ? new Response(body, {
         status: 206,

@@ -1,7 +1,8 @@
 <!-- The site's usage against its limits (ADR 015), as on the dashboard widget and the usage
      section of the settings (brief #81 PR 3): one list, so both places count and format alike.
      From 80% of the supporter limit a standing warning stands above it: past the limit a new
-     signer is refused, and nobody watches a number. Rejected: a generic component in lib/admin/ui (it knows the usage use case's shape). -->
+     signer is refused, and nobody watches a number. Video stands beside storage with its own
+     limit; the sound and video sent this month is a measure without one. Rejected: a generic component in lib/admin/ui (it knows the usage use case's shape). -->
 <script lang="ts">
   import { nearLimit, type TenantUsage } from '@mycel/core';
   import { MetaList, Notice } from '#lib/admin/ui/index.js';
@@ -44,6 +45,14 @@
     {
       term: t('admin.usage.storage'),
       value: of(bytes(usage.storage.usedBytes), bytes(usage.storage.maxBytes)),
+    },
+    {
+      term: t('admin.usage.video'),
+      value: of(bytes(usage.video.usedBytes), bytes(usage.video.maxBytes)),
+    },
+    {
+      term: t('admin.usage.traffic'),
+      value: bytes(usage.traffic.audioBytesThisMonth + usage.traffic.videoBytesThisMonth),
     },
     {
       term: t('admin.usage.operators'),

@@ -27,6 +27,7 @@ import {
   type OperatorErasureResult,
   notFound,
   TenantStatus,
+  type TenantUsage,
   UseCaseError,
   zodIssues,
 } from '@mycel/core';
@@ -61,6 +62,8 @@ export interface PlatformStore {
   get(id: string): Promise<PlatformTenantView | null>;
   setEntitlements(id: string, document: unknown): Promise<PlatformTenantView | null>;
   setStatus(id: string, status: TenantStatus): Promise<PlatformTenantView | null>;
+  /** What `tenant.usage.get` answers the site's own admin; null for an unknown tenant. */
+  usage(id: string): Promise<TenantUsage | null>;
   /** ADR 035 rules 1 to 3: the account, its memberships and keys on every tenant, by id. */
   eraseOperator(operatorId: string): Promise<OperatorErasureResult>;
   /** ADR 035 rule 3: `tenant:admin` for an address, only on a tenant without an admin. */
@@ -175,6 +178,10 @@ export function createPlatformApp({
 
   app.get('/tenants/:id', async (c) =>
     c.json(found(await store.get(parse(Id, c.req.param('id')))))
+  );
+
+  app.get('/tenants/:id/usage', async (c) =>
+    c.json(found(await store.usage(parse(Id, c.req.param('id')))))
   );
 
   app.put('/tenants/:id/entitlements', async (c) => {

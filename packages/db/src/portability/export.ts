@@ -99,6 +99,8 @@ export const TABLES = {
   managed_video_uploads: 'operational',
   // Made again from the retained original, which does travel (0114); so do its files not.
   managed_video_audio: 'operational',
+  // Sums of what was sent, the hoster's measure; a new installation counts from nothing.
+  media_traffic: 'operational',
   social_conversation_counts: 'operational',
   content_items: 'export',
   content_revisions: 'export',

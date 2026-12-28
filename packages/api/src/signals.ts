@@ -1,6 +1,7 @@
 // Tells the hoster before a limit is reached (docs/reference/capacity.md): mail that waits longer
-// than five minutes, a site at 80% of its supporters or 70% of its mail for the month, and the
-// installation at 70% of what the mail provider's account may send. A signal goes where failures
+// than five minutes, a site at 80% of its supporters or 70% of its mail for the month, the
+// installation at 70% of what the mail provider's account may send, and a site that sent a
+// terabyte of sound and video in a month (`traffic.ts`). A signal goes where failures
 // go, the `ErrorReporter`: a log line always, and the tracker when there is one, which mails it.
 //
 // Once per episode: a signal is given when its condition begins and again only after it ended, so
@@ -50,6 +51,11 @@ export interface SignalDeps {
   mailWaiting(): Promise<number>;
   sites(): Promise<string[]>;
   use(tenantId: string): Promise<SiteUse>;
+  /**
+   * Bring one site's month of traffic up to date; the sums when the hoster hears of it now, which
+   * is once a month (`siteTraffic`). Left out, nothing looks at traffic.
+   */
+  traffic?(tenantId: string): Promise<{ audio: number; video: number } | null>;
   /** MAIL_MONTHLY_QUOTA. */
   mailQuota?: number | undefined;
   errors: ErrorReporter;
@@ -131,6 +137,22 @@ export function signals(deps: SignalDeps) {
           );
         } catch (e) {
           deps.log.warn('limits of a site not read', { tenantId: id, ...errorFields(e) });
+        }
+      for (const id of deps.traffic ? await deps.sites() : [])
+        try {
+          const sent = await deps.traffic!(id);
+          // Not through `signal`: the month's row remembers it, so a restart repeats nothing.
+          if (sent)
+            deps.errors.capture(
+              new CapacityWarning(`site ${id} sent more than a terabyte of sound and video`),
+              {
+                job: 'signals',
+                tenantId: id,
+                tags: { audio: String(sent.audio), video: String(sent.video) },
+              }
+            );
+        } catch (e) {
+          deps.log.warn('traffic of a site not read', { tenantId: id, ...errorFields(e) });
         }
       const max = deps.mailQuota;
       if (max)
