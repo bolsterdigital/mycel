@@ -68,7 +68,7 @@ export const createForm = defineUseCase({
   requires: 'content:write',
   consumes: null,
   description:
-    'Create an unplaced form; signup, petition, donation and membership creation also require publishing permission. A donation form starts with an e-mail field, amounts to choose from and an optional consent. A membership form needs `tierId`, a paid access tier: the visitor picks an interval the tier has a price for. A new signup list creates a draft archive; `archiveAddresses` explicitly creates a new list with optional locale addresses. Never create send actions.',
+    'Create an unplaced form; signup, petition, donation and membership creation also require publishing permission. A donation form starts with an e-mail field, amounts to choose from and an optional consent. A membership form needs `tierId`, a paid access tier: the visitor picks an interval the tier has a price for. `other` is for a form no other kind describes; it behaves as `contact`. A new signup list creates a draft archive; `archiveAddresses` explicitly creates a new list with optional locale addresses. Never create send actions.',
   input: z
     .object({
       kind: FormKind,

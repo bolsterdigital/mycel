@@ -12,9 +12,19 @@ export { FormField } from './fields.js';
  * What a form is for. `donation` (MY-252 PR 2) also starts a payment: its one `amount` field is
  * the gift, and an accepted submission returns where the visitor pays. `membership` (MY-254 PR 4)
  * buys the paid tier it names (`tierId`) at the tier's price for the interval the visitor picks;
- * it has no amount field, since nobody types the price of a membership.
+ * it has no amount field, since nobody types the price of a membership. `other` is a form none of
+ * the names describe: it behaves as `contact` in everything, and an editor finds it back by its
+ * own name. Rejected: a free-text kind, since what a form does follows from its kind.
  */
-export const FormKind = z.enum(['signup', 'contact', 'petition', 'rsvp', 'donation', 'membership']);
+export const FormKind = z.enum([
+  'signup',
+  'contact',
+  'petition',
+  'rsvp',
+  'donation',
+  'membership',
+  'other',
+]);
 export type FormKind = z.infer<typeof FormKind>;
 
 /** Kinds whose ticked consent field joins the form's list (a donor may also subscribe). */

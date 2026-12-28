@@ -18,7 +18,7 @@ export function formAuthoring() {
       const { recoverField } = await import('./builder');
       await recoverField(page, flowLanguage());
     });
-    test('builds a contact form and reads the real submission', async ({ page }) => {
+    test('builds a form of the kind "other" and reads the real submission', async ({ page }) => {
       const { buildAndSubmit } = await import('./builder');
       await buildAndSubmit(page, flowLanguage());
     });

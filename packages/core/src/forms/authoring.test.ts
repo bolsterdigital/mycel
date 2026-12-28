@@ -28,7 +28,7 @@ describe('form authoring', () => {
       invoker.run(useCases.createForm, publicWriter, { kind: 'contact' })
     ).rejects.toMatchObject({ code: 'forbidden' });
     const author: Principal = { ...admin, capabilities: ['content:write'] };
-    for (const kind of ['contact', 'rsvp'] as const)
+    for (const kind of ['contact', 'rsvp', 'other'] as const)
       expect((await invoker.run(useCases.createForm, author, { kind })).kind).toBe(kind);
     for (const kind of ['signup', 'petition'] as const)
       await expect(invoker.run(useCases.createForm, author, { kind })).rejects.toMatchObject({
@@ -41,12 +41,17 @@ describe('form authoring', () => {
     const created = await invoker.run(useCases.createForm, admin, { kind: 'signup' });
     expect(created.fields.map((f) => f.id)).toEqual(['email', 'consent']);
     // The button says what the visitor does, per kind and in both languages.
-    const label = async (kind: 'signup' | 'contact' | 'petition' | 'rsvp') =>
-      (await invoker.run(useCases.createForm, admin, { kind })).submitLabel;
+    const create = (kind: 'contact' | 'petition' | 'rsvp' | 'other') =>
+      invoker.run(useCases.createForm, admin, { kind });
+    const label = async (kind: Parameters<typeof create>[0]) => (await create(kind)).submitLabel;
     expect(created.submitLabel).toEqual({ en: 'Sign up', nl: 'Aanmelden' });
     expect(await label('petition')).toEqual({ en: 'Sign the petition', nl: 'Teken de petitie' });
     expect(await label('rsvp')).toEqual({ en: 'Register', nl: 'Aanmelden' });
     expect(await label('contact')).toEqual({ en: 'Send', nl: 'Versturen' });
+    // A form no other kind describes starts as a contact form, apart from its own name.
+    const [contact, other] = [await create('contact'), await create('other')];
+    expect(other).toEqual({ ...contact, id: other.id, kind: 'other' });
+    expect(other.fields.map((f) => f.id)).toEqual(['email']);
   });
   it.each([
     { 'mailing.enabled': false },

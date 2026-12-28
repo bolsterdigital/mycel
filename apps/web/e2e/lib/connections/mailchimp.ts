@@ -40,7 +40,7 @@ export async function mailchimpFlow(page: Page, request: APIRequestContext, loca
     await login(page, `/admin/${slug}/forms`, operator, { 'accept-language': locale });
     const creation = page.locator('form[action="?/create"]');
     await creation.locator('[name="name"]').fill('Mailchimp signup');
-    await creation.locator('select').selectOption('signup');
+    await creation.locator('[name="kind"][value="signup"]').check();
     await creation.locator('button').click();
     await expect(page).toHaveURL(/\/forms\/[a-f0-9-]+$/);
     const formId = page.url().split('/').pop()!;

@@ -20,7 +20,7 @@ export async function authorForm(page: Page, locale: string) {
   await login(page, `/admin/${slug}/forms`, email, { 'accept-language': locale });
   const creation = page.locator('form[action="?/create"]');
   await creation.locator('[name="name"]').fill('Contact met ons');
-  await creation.locator('select').selectOption('signup');
+  await creation.locator('[name="kind"][value="signup"]').check();
   await creation.locator('button').click();
   await expect(page).toHaveURL(/\/forms\/[a-f0-9-]+$/);
   await expect(page.locator('html')).toHaveAttribute('lang', locale);

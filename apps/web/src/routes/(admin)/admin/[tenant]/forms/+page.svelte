@@ -4,6 +4,7 @@
   import {
     Actions,
     Button,
+    Choices,
     Field,
     Icon,
     Notice,
@@ -17,10 +18,19 @@
   import type { PageProps } from './$types';
   let { data, form }: PageProps = $props();
   const t = $derived(ui(data.locale));
+  // Contact first and chosen: the most asked for, and it subscribes nobody. `other` closes the
+  // kinds, read after what it is not; a membership form follows once per paid tier.
   const kinds: FormKind[] = [
     'contact',
     ...FormKind.options.filter((kind) => kind !== 'membership' && kind !== 'contact'),
   ];
+  const kindOptions = $derived([
+    ...kinds.map((kind) => ({ value: kind, label: t(`admin.forms.option.${kind}`) })),
+    ...data.paidTiers.map((tier) => ({
+      value: `membership:${tier.id}`,
+      label: `${t('admin.forms.option.membership')}: ${tier.name}`,
+    })),
+  ]);
   const columns = $derived([
     { key: 'name', label: t('admin.forms.definitionName') },
     { key: 'kind', label: t('admin.forms.kind') },
@@ -31,6 +41,15 @@
     { key: 'actions', label: t('admin.forms.rowActions') },
   ]);
 </script>
+
+{#snippet kindLabel(option: { value: string; label: string })}
+  <span class="ui-choice-about">
+    <span>{option.label}</span>
+    <span class="ui-hint"
+      >{t(`admin.forms.kind.${option.value.split(':')[0] as FormKind}.about`)}</span
+    >
+  </span>
+{/snippet}
 
 <svelte:head><title>{t('admin.forms.title')} · {data.tenant.name}</title></svelte:head>
 <main class="page admin">
@@ -88,14 +107,15 @@
         required
         maxlength={200}
       />
-      <Field id="kind" label={t('admin.forms.kind')} locale={data.locale}
-        >{#snippet control(a)}<select {...a} name="kind"
-            >{#each kinds as kind}<option value={kind}>{t(`admin.forms.option.${kind}`)}</option
-              >{/each}{#each data.paidTiers as tier (tier.id)}<option value="membership:{tier.id}"
-                >{t('admin.forms.option.membership')}: {tier.name}</option
-              >{/each}</select
-          >{/snippet}</Field
-      >
+      <Choices
+        id="kind"
+        name="kind"
+        legend={t('admin.forms.kind')}
+        locale={data.locale}
+        options={kindOptions}
+        selected={['contact']}
+        optionLabel={kindLabel}
+      />
       <Actions><Button>{t('admin.forms.create')}</Button></Actions>
     </form>
   </Section>

@@ -4,9 +4,22 @@ export const giving = {
   'admin.forms.option.signup': 'Newsletter signup',
   'admin.forms.option.contact': 'Contact',
   'admin.forms.option.petition': 'Petition',
-  'admin.forms.option.rsvp': 'Registration',
+  'admin.forms.option.rsvp': 'Registration (event, training)',
   'admin.forms.option.donation': 'Donation',
   'admin.forms.option.membership': 'Membership',
+  'admin.forms.option.other': 'Other form',
+  'admin.forms.kind.signup.about':
+    'For your newsletter. Whoever signs up confirms it by email first.',
+  'admin.forms.kind.contact.about':
+    'A question or message from a visitor. The sender does not join the newsletter.',
+  'admin.forms.kind.petition.about':
+    'Collect signatures. For a counter and a page of its own, start a campaign.',
+  'admin.forms.kind.rsvp.about':
+    'To know who is coming. Whoever registers does not join the newsletter.',
+  'admin.forms.kind.donation.about': 'Receive gifts, once or also monthly or yearly.',
+  'admin.forms.kind.membership.about': 'Gain members, who pay monthly or yearly.',
+  'admin.forms.kind.other.about':
+    'For anything else, such as a request or a survey. Nobody joins the newsletter.',
   'admin.forms.presets': 'Amounts to choose from (€)',
   'admin.forms.presets.hint':
     'Three to six amounts, separated by commas, for example 10, 25, 50. Only for an amount field.',

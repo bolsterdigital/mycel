@@ -183,6 +183,19 @@ describe('form use cases', () => {
     expect(rejections()).toEqual(['ip-limited']);
   });
 
+  // What the admin says of these kinds when an editor picks one: nobody joins the newsletter.
+  it.each(['contact', 'rsvp', 'other'] as const)(
+    'subscribes nobody through a form of the kind %s, whatever they tick',
+    async (kind) => {
+      const id = '01900000-0000-7000-8000-00000000f002';
+      await uow.run(admin, (ctx) => ctx.forms.insert({ ...probeForm(id), kind }));
+      const sent = await submit({ email: 'a@example.org', consent: 'on' }, { form: id });
+      expect(sent.status).toBe('accepted');
+      expect(uow.store.for(TENANT).submissions.size).toBe(1);
+      expect(uow.store.outbox).toEqual([]);
+    }
+  );
+
   // Brief form-intake § 1 and § 6 (a): one confirmation per address per form per 24 hours.
   it('sends one confirmation per address per form a day, silently, on a sliding window', async () => {
     const OTHER_FORM = '01900000-0000-7000-8000-00000000f001';
