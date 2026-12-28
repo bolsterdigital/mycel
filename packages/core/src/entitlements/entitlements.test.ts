@@ -8,6 +8,7 @@ import {
   DEFAULT_ENTITLEMENTS,
   Invoker,
   UseCaseError,
+  adminStanding,
   anonymousPrincipal,
   buildRegistry,
   defineUseCase,
@@ -19,6 +20,7 @@ import {
   useCases,
   withinLimit,
   type Entitlements,
+  type Member,
   type Principal,
 } from '../index.js';
 import { CONFIRMATION_COOLDOWN_SECONDS } from '../forms/spam.js';
@@ -346,11 +348,66 @@ describe('tenant.usage.get and tenant.entitlements.get', () => {
       traffic: { audioBytesThisMonth: 1000, videoBytesThisMonth: 5000 },
       operators: { used: 1, max: 5 },
       customDomains: { used: 1, max: 20 },
+      admins: { invitationOpen: false, lastLoginAt: null },
       status: 'active',
     });
     expect(await all.run(useCases.getEntitlements, p, {})).toEqual({
       ...DEFAULT_ENTITLEMENTS,
       'operators.max': 5,
     });
+  });
+});
+
+describe('adminStanding', () => {
+  const member = (
+    capabilities: Member['capabilities'],
+    invitedAt: string,
+    lastLoginAt: string | null
+  ): Member => ({
+    operatorId: '01900000-0000-7000-8000-000000000001',
+    email: 'a@example.org',
+    name: null,
+    capabilities,
+    pending: lastLoginAt === null,
+    lastLoginAt,
+    invitedAt,
+  });
+  const day = (n: number) => `2026-12-${String(n).padStart(2, '0')}T09:00:00.000Z`;
+
+  it('says nothing is open and nobody came on a site without an admin', () => {
+    expect(adminStanding([])).toEqual({ invitationOpen: false, lastLoginAt: null });
+    // An editor is not an administrator, invited or arrived.
+    expect(
+      adminStanding([
+        member(['content:read'], day(1), null),
+        member(['content:read'], day(1), day(2)),
+      ])
+    ).toEqual({ invitationOpen: false, lastLoginAt: null });
+  });
+
+  it('keeps the invitation open until the admin logs in after it was made', () => {
+    expect(adminStanding([member(['tenant:admin'], day(3), null)])).toEqual({
+      invitationOpen: true,
+      lastLoginAt: null,
+    });
+    // A login on another site before this invitation is not an arrival here.
+    expect(adminStanding([member(['tenant:admin'], day(3), day(2))])).toEqual({
+      invitationOpen: true,
+      lastLoginAt: null,
+    });
+    expect(adminStanding([member(['tenant:admin'], day(3), day(4))])).toEqual({
+      invitationOpen: false,
+      lastLoginAt: day(4),
+    });
+  });
+
+  it('gives the latest login among admins who came, beside one still invited', () => {
+    expect(
+      adminStanding([
+        member(['tenant:admin'], day(1), day(5)),
+        member(['tenant:admin', 'content:read'], day(1), day(7)),
+        member(['tenant:admin'], day(6), null),
+      ])
+    ).toEqual({ invitationOpen: true, lastLoginAt: day(7) });
   });
 });

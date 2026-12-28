@@ -351,6 +351,27 @@ describe.skipIf(skip)('platform API', () => {
     expect(again.status).toBe(409);
     expect((await call(`/tenants/${uuidv7()}/admin`, { email: 'a@example.org' })).status).toBe(404);
 
+    // The hoster reads whether the invited admin came in, and when: a yes or no and a time.
+    const admins = async () => {
+      const res = await app.request(`/platform/tenants/${tenant.id}/usage`, {
+        headers: { authorization: `Bearer ${TOKEN}` },
+      });
+      return ((await res.json()) as { admins: { invitationOpen: boolean; lastLoginAt: string } })
+        .admins;
+    };
+    expect(await admins()).toEqual({ invitationOpen: true, lastLoginAt: null });
+    const email = `successor-${run}@example.org`;
+    await rt.identity.login({
+      issuer: 'https://idp.test',
+      subject: email,
+      email,
+      emailVerified: true,
+    });
+    const after = await admins();
+    expect(after.invitationOpen).toBe(false);
+    expect(Date.parse(after.lastLoginAt)).toBeGreaterThan(Date.now() - 60_000);
+    expect(JSON.stringify(after)).not.toContain('successor');
+
     const { items: audit } = await rt.invoker.run(useCases.listAudit, admin, {
       operation: 'platform.operator.erase',
       limit: 10,

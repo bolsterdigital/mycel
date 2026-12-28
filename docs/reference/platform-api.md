@@ -49,7 +49,7 @@ A **tenant** in an answer:
 
 `storedEntitlements` is exactly what the hoster last sent; `entitlements` is that document merged over the defaults, which is what the tenant gets. `PUT …/entitlements` replaces the stored document: send the whole thing, not a patch.
 
-**Usage** is what `tenant.usage.get` answers the site's own admin, read in the site's own transaction, so a site and its host never see two numbers ([entitlements.md](entitlements.md#usage)): `{ used, max }` per limit, the bytes of sound and video sent this month, and `status`. It is the one place a hoster reads how a site stands against its limits.
+**Usage** is what `tenant.usage.get` answers the site's own admin, read in the site's own transaction, so a site and its host never see two numbers ([entitlements.md](entitlements.md#usage)): `{ used, max }` per limit, the bytes of sound and video sent this month, where the administrators stand (`admins`), and `status`. It is the one place a hoster reads how a site stands against its limits.
 
 ```json
 {
@@ -60,9 +60,12 @@ A **tenant** in an answer:
   "traffic": { "audioBytesThisMonth": 1288490188, "videoBytesThisMonth": 64424509440 },
   "operators": { "used": 3, "max": 5 },
   "customDomains": { "used": 1, "max": 1 },
+  "admins": { "invitationOpen": false, "lastLoginAt": "2026-12-28T09:14:03.000Z" },
   "status": "active"
 }
 ```
+
+`admins` says whether the person the hoster made administrator has come in. `invitationOpen` is true while a member with `tenant:admin` has not logged in since that membership was made; `lastLoginAt` is the latest login of an administrator who has, or `null`. It answers "did they get in" after `POST /platform/tenants/:id/admin` without the hoster reading who the members are: a yes or no and a time, never an address or a name. An operator's login is recorded for the installation, not per site, so the time is their last login anywhere, counted only once it is later than their membership of this site.
 
 `POST /platform/tenants` refuses an existing slug, a slug whose platform hostname (`<slug>.<PLATFORM_DOMAIN>`) is the host of `PUBLIC_BASE_URL` or a development host, and a slug whose platform hostname some tenant already holds. It creates the platform hostname, verified and primary, in the same transaction.
 

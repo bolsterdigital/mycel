@@ -14,6 +14,7 @@ const page = (used: number, max: number, locale = 'en') => {
     traffic: { audioBytesThisMonth: 1024 ** 3, videoBytesThisMonth: 1024 ** 3 / 2 },
     operators: { used: 1, max: 5 },
     customDomains: { used: 0, max: 5 },
+    admins: { invitationOpen: false, lastLoginAt: null },
     status: 'active',
   };
   return render(UsageList, { props: { usage, locale } }).body;
