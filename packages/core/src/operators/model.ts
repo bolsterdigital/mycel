@@ -76,6 +76,24 @@ export interface MemberInvitedProps {
   operatorId: string;
 }
 
+/**
+ * What became of the mail of an invitation: `sent` to the outbox, or `held` because this
+ * installation makes invitations wait for the hoster (`PlatformConfig.invitationsAwaitHoster`).
+ */
+export const InvitationMail = z.enum(['sent', 'held']);
+export type InvitationMail = z.infer<typeof InvitationMail>;
+
+/**
+ * An open invitation as the hoster reads it: who to make an account for and since when, and the
+ * id that lets its mail go. No name, role or capability: the hoster needs none of them.
+ */
+export const OpenInvitation = z.object({
+  operatorId: z.string().guid(),
+  email: z.string().email(),
+  invitedAt: z.string().datetime(),
+});
+export type OpenInvitation = z.infer<typeof OpenInvitation>;
+
 /** One invitation mail per address per day beyond the first, like the reader's sign-in link. */
 export const INVITE_RESEND_COOLDOWN_SECONDS = 24 * 60 * 60;
 

@@ -165,6 +165,12 @@ const Config = z
      * AUTH_DATABASE_URL: the routes enter `mycel_platform` from that login (0010, ADR 011 rule 1).
      */
     PLATFORM_API_TOKEN: z.string().min(32).optional(),
+    /**
+     * `1` when the hoster makes the accounts at the identity provider: an invitation from a
+     * site's admin then sends no mail until the hoster lets it go through the platform API
+     * (docs/reference/platform-api.md § Invitations). `0`: the mail goes at once.
+     */
+    INVITATIONS_AWAIT_HOSTER: z.enum(['0', '1']).default('0'),
     /** Where the "Runs on Mycel" footer credit links (ADR 015 rule 5). */
     PLATFORM_CREDIT_URL: z.string().url().default('https://mycel.dev'),
     /**
@@ -376,5 +382,6 @@ export function platformOf(config: RuntimeConfig): PlatformConfig {
         : list(config.DEV_HOSTS),
     platformOrigin: new URL(config.PUBLIC_BASE_URL).origin,
     siteUrlMode: config.SITE_URL_MODE ?? (production ? 'hostnames' : 'path'),
+    invitationsAwaitHoster: config.INVITATIONS_AWAIT_HOSTER === '1',
   };
 }

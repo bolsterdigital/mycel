@@ -20,6 +20,14 @@
 // so a key is either committed before the change (and revoked by it) or refused. Rejected: a
 // database guard on `api_keys`, which repeats `covers` in SQL and still needs the same lock;
 // `serializable` transactions, which make every front handle retries.
+//
+// An installation can make invitations wait for the hoster (`invitationsAwaitHoster`, for a host
+// whose identity provider has no self-registration: the mail's button only works once the hoster
+// has made the account). Then an operator's invitation and "send again" change what they always
+// changed and publish no event, so no mail leaves; the hoster reads the open invitations and lets
+// a mail go (operators/open-invitations.ts). What the system invites (setup, the command line) is
+// the hoster's own act and is never held. Rejected: publishing the event and holding it in the
+// mail subscriber, which leaves an undelivered event for the outbox to retry and to report as lag.
 
 import { z } from 'zod';
 import { requireEntitled, withinLimit } from '../entitlements/guards.js';
@@ -32,6 +40,7 @@ import {
   Capabilities,
   Email,
   INVITE_RESEND_COOLDOWN_SECONDS,
+  InvitationMail,
   KeyCapabilities,
   MEMBER_INVITED,
   Member,
@@ -90,7 +99,10 @@ async function ensureAdminRemains(ctx: TransactionContext, losing: string): Prom
  * nothing else: the mail subscriber (operators/mail.ts) reads the row, so the address sits in no
  * event, job or log, and an invitation that was used or withdrawn meanwhile sends nothing.
  */
-async function publishInvitation(ctx: TransactionContext, operatorId: string): Promise<void> {
+export async function publishInvitation(
+  ctx: TransactionContext,
+  operatorId: string
+): Promise<void> {
   const props: MemberInvitedProps = { operatorId };
   await ctx.events.publish({
     id: ctx.ids.next(),
@@ -100,6 +112,28 @@ async function publishInvitation(ctx: TransactionContext, operatorId: string): P
     actor: ctx.principal.actor,
     props: { ...props },
   });
+}
+
+/** Whether this actor's invitation mail waits for the hoster; only an operator's ever does. */
+const mailHeld = (ctx: TransactionContext): boolean =>
+  ctx.platform.invitationsAwaitHoster && ctx.principal.actor.kind === 'operator';
+
+/** Publish the invitation unless it waits for the hoster, and say which. */
+async function sendOrHold(ctx: TransactionContext, operatorId: string): Promise<InvitationMail> {
+  if (mailHeld(ctx)) return 'held';
+  await publishInvitation(ctx, operatorId);
+  return 'sent';
+}
+
+/** Refuse a second invitation mail to `email` within a day; the first of an invitation is free. */
+export async function takeInvitationTurn(ctx: TransactionContext, email: string): Promise<void> {
+  const key = await emailKey(ctx.principal.tenantId, email, 'rate-limit');
+  if (
+    !(await ctx.rateLimits.cooldown(`tenant.member.invite:${key}`, INVITE_RESEND_COOLDOWN_SECONDS))
+  )
+    throw new UseCaseError('conflict', 'an invitation went to that address today already', [
+      { path: 'operatorId', message: 'operators.invite.resendLimited' },
+    ]);
 }
 
 /** Revoke the keys `operatorId` made that `remaining` no longer covers; returns how many. */
@@ -165,11 +199,11 @@ export const inviteMember = defineUseCase({
   name: 'tenant.member.invite',
   kind: 'command',
   description:
-    'Give an e-mail address capabilities on this site; the person gets access by logging in with that verified address.',
+    'Give an e-mail address capabilities on this site; the person gets access by logging in with that verified address. `mail` says whether the invitation mail was sent or is held until the hoster has made their account.',
   requires: 'tenant:admin',
   consumes: 'operators.max',
   input: z.object({ email: Email, capabilities: Capabilities }),
-  output: MemberView,
+  output: MemberView.extend({ mail: InvitationMail }),
   examples: [{ input: { email: 'editor@example.org', capabilities: ['content:write'] } }],
   async handler(ctx, { email, capabilities }) {
     await lockAsCurrentActor(ctx);
@@ -186,8 +220,8 @@ export const inviteMember = defineUseCase({
     if (await ctx.members.get(target.id))
       throw new UseCaseError('conflict', 'that operator is already a member of this site');
     await ctx.members.insert(target.id, capabilities, ctx.clock.now());
-    await publishInvitation(ctx, target.id);
-    return withRole(await requireMember(ctx, target.id));
+    const mail = await sendOrHold(ctx, target.id);
+    return { ...withRole(await requireMember(ctx, target.id)), mail };
   },
 });
 
@@ -199,15 +233,17 @@ export const inviteMember = defineUseCase({
  * Rejected: a new token or link per resend (the mail carries no secret; access is the login with
  * the verified address, ADR 002 rule 3) and resending to every member (an active member needs no
  * invitation).
+ * Where invitations wait for the hoster, this waits too: it answers `held`, sends nothing and
+ * leaves the day's one mail for the hoster to let go.
  */
 export const resendInvitation = defineUseCase({
   name: 'tenant.invitation.resend',
   kind: 'command',
   description:
-    'Send the invitation mail to a member who has not logged in since they were invited; at most once per address per day.',
+    'Send the invitation mail to a member who has not logged in since they were invited; at most once per address per day. `mail` is `held` where invitations wait for the hoster: then nothing is sent.',
   requires: 'tenant:admin',
   input: z.object({ operatorId: OperatorId }),
-  output: z.object({ operatorId: OperatorId }),
+  output: z.object({ operatorId: OperatorId, mail: InvitationMail }),
   examples: [{ input: { operatorId: exampleId(0x1) } }],
   async handler(ctx, { operatorId }) {
     await lockAsCurrentActor(ctx);
@@ -216,18 +252,10 @@ export const resendInvitation = defineUseCase({
       throw new UseCaseError('conflict', 'that invitation has been used: they logged in', [
         { path: 'operatorId', message: 'operators.invite.used' },
       ]);
-    const key = await emailKey(ctx.principal.tenantId, member.email, 'rate-limit');
-    if (
-      !(await ctx.rateLimits.cooldown(
-        `tenant.member.invite:${key}`,
-        INVITE_RESEND_COOLDOWN_SECONDS
-      ))
-    )
-      throw new UseCaseError('conflict', 'an invitation went to that address today already', [
-        { path: 'operatorId', message: 'operators.invite.resendLimited' },
-      ]);
+    if (mailHeld(ctx)) return { operatorId, mail: 'held' as const };
+    await takeInvitationTurn(ctx, member.email);
     await publishInvitation(ctx, operatorId);
-    return { operatorId };
+    return { operatorId, mail: 'sent' as const };
   },
 });
 

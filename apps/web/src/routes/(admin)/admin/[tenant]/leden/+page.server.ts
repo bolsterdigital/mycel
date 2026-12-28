@@ -6,6 +6,9 @@
 // that names what, never a price (ADR 015 rule 3); the mapping lives in
 // lib/server/admin/admin-actions.ts. An invitation mails the person; "Send again" mails
 // an open invitation once more, at most once per address per day, and a refusal says which.
+// Where the installation makes invitations wait for the hoster (INVITATIONS_AWAIT_HOSTER), the
+// dialog and the confirmation say the person gets a mail within a working day, and "Send again"
+// is not offered: it would send nothing (the use case answers `held`).
 import { offeredCapabilities, Role, useCases, type Capability } from '@mycel/core';
 import { act, loaded, text } from '#lib/server/admin/admin-actions.js';
 import { postedCapabilities } from '#lib/server/admin/roles.js';
@@ -14,13 +17,14 @@ import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ parent, locals }) => {
   await parent();
-  const { invoker, config } = runtime();
+  const { invoker, config, platform } = runtime();
   const { members } = await loaded(invoker.run(useCases.listMembers, locals.principal!, {}));
   return {
     members: members.map((m) => ({ ...m, offered: offeredCapabilities(m.capabilities) })),
     roles: Role.options,
     offered: offeredCapabilities(),
     loginUrl: `${config.PUBLIC_BASE_URL}/admin`,
+    invitationsHeld: platform.invitationsAwaitHoster,
   };
 };
 
@@ -31,7 +35,8 @@ export const actions: Actions = {
         email: text(data, 'email'),
         capabilities: postedCapabilities(data) as Capability[],
       });
-      return { action: 'invite', done: 'admin.done.invited' as const, email: member.email };
+      const done = member.mail === 'held' ? 'admin.done.invitedHeld' : 'admin.done.invited';
+      return { action: 'invite', done: done as typeof done, email: member.email };
     }),
   resend: (event) =>
     act(
@@ -45,10 +50,11 @@ export const actions: Actions = {
         },
       },
       async (principal, data) => {
-        await runtime().invoker.run(useCases.resendInvitation, principal, {
+        const { mail } = await runtime().invoker.run(useCases.resendInvitation, principal, {
           operatorId: text(data, 'operatorId'),
         });
-        return { action: 'resend', done: 'admin.done.resent' as const };
+        const done = mail === 'held' ? 'admin.done.resendHeld' : 'admin.done.resent';
+        return { action: 'resend', done: done as typeof done };
       }
     ),
   update: (event) =>

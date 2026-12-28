@@ -193,6 +193,8 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.invite.submit': 'Uitnodigen',
   'admin.invite.hint':
     'Er gaat een uitnodiging per mail naar dit adres. Inloggen gaat met dat adres, op {url}.',
+  'admin.invite.hint.held':
+    'Dit adres krijgt binnen een werkdag een mail om in te loggen. Inloggen gaat met dat adres, op {url}.',
   'admin.keys.title': 'API-sleutels',
   'admin.keys.none': 'Nog geen API-sleutels.',
   'admin.keys.prefix': 'Begint met',
@@ -215,7 +217,10 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.keys.token.title': 'Je nieuwe API-sleutel',
   'admin.keys.token.body': 'Daarna staan alleen de eerste tekens in de lijst.',
   'admin.done.invited': '{email} is uitgenodigd.',
+  'admin.done.invitedHeld':
+    '{email} is uitgenodigd en krijgt binnen een werkdag een mail om in te loggen.',
   'admin.done.resent': 'De uitnodiging is opnieuw gestuurd.',
+  'admin.done.resendHeld': 'Deze persoon krijgt binnen een werkdag een mail om in te loggen.',
   'admin.done.updated': 'Rol opgeslagen.',
   'admin.done.removed': 'Uit het team verwijderd.',
   'admin.done.revokedKeys': 'Daarmee ingetrokken API-sleutels: {n}.',

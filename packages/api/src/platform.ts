@@ -24,6 +24,7 @@ import {
   Locale,
   type Logger,
   noopLogger,
+  type OpenInvitation,
   type OperatorErasureResult,
   notFound,
   SiteVisibility,
@@ -69,6 +70,13 @@ export interface PlatformStore {
   setStatus(id: string, status: TenantStatus): Promise<PlatformTenantView | null>;
   /** What `tenant.usage.get` answers the site's own admin; null for an unknown tenant. */
   usage(id: string): Promise<TenantUsage | null>;
+  /**
+   * The site's open invitations, read in its own transaction: who waits for an account. Null for
+   * an unknown tenant.
+   */
+  invitations(id: string): Promise<OpenInvitation[] | null>;
+  /** Send the mail of one open invitation, once a day at most; null for an unknown tenant. */
+  sendInvitation(id: string, operatorId: string): Promise<OpenInvitation | null>;
   /** ADR 035 rules 1 to 3: the account, its memberships and keys on every tenant, by id. */
   eraseOperator(operatorId: string): Promise<OperatorErasureResult>;
   /** ADR 035 rule 3: `tenant:admin` for an address, only on a tenant without an admin. */
@@ -198,6 +206,21 @@ export function createPlatformApp({
   app.get('/tenants/:id/usage', async (c) =>
     c.json(found(await store.usage(parse(Id, c.req.param('id')))))
   );
+
+  // Who was invited to a site and has not logged in since, for the hoster who makes the accounts
+  // (INVITATIONS_AWAIT_HOSTER): an address and a time each, and the id that sends the mail Mycel
+  // held back. The log names the operator id, never the address.
+  app.get('/tenants/:id/invitations', async (c) =>
+    c.json({ invitations: found(await store.invitations(parse(Id, c.req.param('id')))) })
+  );
+
+  app.post('/tenants/:id/invitations/:operatorId/send', async (c) => {
+    const id = parse(Id, c.req.param('id'));
+    const operatorId = parse(Id, c.req.param('operatorId'));
+    const invitation = found(await store.sendInvitation(id, operatorId));
+    log.info('platform: invitation sent', { tenantId: id, operatorId });
+    return c.json(invitation);
+  });
 
   app.put('/tenants/:id/entitlements', async (c) => {
     const id = parse(Id, c.req.param('id'));

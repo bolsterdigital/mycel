@@ -104,6 +104,11 @@ export interface PlatformConfig {
   platformOrigin: string;
   /** `hostnames`: site URLs use the primary hostname; `path`: the path form on platformOrigin. */
   siteUrlMode: SiteUrlMode;
+  /**
+   * INVITATIONS_AWAIT_HOSTER: an invitation a site's own operator makes sends no mail until the
+   * hoster lets it go (operators/open-invitations.ts). Off for a self-hoster.
+   */
+  invitationsAwaitHoster: boolean;
 }
 
 declare module '../ports.js' {
