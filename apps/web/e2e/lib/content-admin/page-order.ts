@@ -7,7 +7,7 @@
 // the first column of facts, as wide as its cell, underlined under the pointer and outlined under
 // the keyboard. In the a11y project, the layout gate at 320 CSS px and 200% text, and axe.
 // Rejected: a screenshot comparison, which fails on a font and says nothing about the budget.
-import { expect, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { expectNoAxeViolations } from '../axe';
 import { NARROW, TEXT_SIZES, layoutGate, setTextSize } from '../layout';
 import { isA11y } from '../project';
@@ -100,11 +100,13 @@ export async function checkPageOrder(page: Page, word: string) {
 
   if (!isA11y()) return;
   await expectNoAxeViolations(page);
+  await page.screenshot({ path: test.info().outputPath('list-1280.png') });
   await page.setViewportSize(NARROW);
   for (const size of TEXT_SIZES) {
     await page.reload();
     await setTextSize(page, size);
     await layoutGate(page, `content list ${size}`);
+    await page.screenshot({ path: test.info().outputPath(`list-320-${size}.png`) });
     // A status keeps its word whole.
     const badge = await rows
       .first()

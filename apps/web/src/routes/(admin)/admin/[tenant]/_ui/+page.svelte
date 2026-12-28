@@ -576,18 +576,6 @@
         label={t('admin.content.list.search')}
         locale={data.locale}
       />
-      <Select
-        id="ui-filter-status"
-        name="status"
-        size="m"
-        value="draft"
-        options={[
-          { value: '', label: t('admin.content.list.status.all') },
-          { value: 'draft', label: t('admin.content.list.status.draft') },
-        ]}
-        label={t('admin.content.state')}
-        locale={data.locale}
-      />
     </FilterBar>
     <FilterChips
       label={t('admin.content.list.chips')}
