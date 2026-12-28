@@ -66,5 +66,6 @@ export { default as UploadDropZone } from './form/UploadDropZone.svelte';
 export { default as BlockInserter } from './form/BlockInserter.svelte';
 export { default as WritingSheet } from './display/WritingSheet.svelte';
 
+export { default as PublicationActions, offerOf } from './feedback/PublicationActions.svelte';
 export { default as PublicationButton } from './feedback/PublicationButton.svelte';
 export { default as PublicationDrawer } from './feedback/PublicationDrawer.svelte';

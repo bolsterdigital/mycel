@@ -38,7 +38,9 @@ import { callApi, postUseCase, requireApi } from './lib/api';
 import { exerciseRestrictedNotice } from './lib/content-admin/restricted-notice';
 import {
   dockIsOneLine,
+  offersTyped,
   publicationButton,
+  publishesTyped,
   typingTurnsTo,
 } from './lib/content-admin/publication-button';
 import {
@@ -1066,11 +1068,11 @@ test.describe('content-admin', () => {
     await expect(page.locator('.preview-banner')).toContainText('De versie die bezoekers nu zien');
     await page.goto(edit);
 
-    // A new revision: the site keeps the old title until it is published.
     await closePublication(page);
-    await typingTurnsTo(page, 'Wijzigingen publiceren…', () =>
-      page.locator('#title\\.nl').fill('Buurtfeest verplaatst')
-    );
+    await publishesTyped(page, request, `${SITE}/${slug}`);
+
+    // A new revision: the site keeps the old title until it is published.
+    await page.locator('#title\\.nl').fill('Buurtfeest verplaatst');
     await save(page);
     await expect(page).toHaveURL(`${edit}?saved`);
     await publicationButton(page, 'Wijzigingen publiceren…', 'action');
@@ -1325,8 +1327,11 @@ test.describe('content-admin', () => {
 
     // Edited after planning: the pin stays on the old revision until the editor moves it.
     await closePublication(page);
-    await typingTurnsTo(page, 'Publiceren…', () =>
-      page.locator('#title\\.nl').fill('Op vrijdagochtend')
+    await typingTurnsTo(
+      page,
+      'Publiceren…',
+      () => page.locator('#title\\.nl').fill('Op vrijdagochtend'),
+      'Deze versie op dat moment publiceren'
     );
     await save(page);
     await expect(page).toHaveURL(`${edit}?saved`);
@@ -1401,15 +1406,17 @@ test.describe('content-admin', () => {
 
       await page.goto(edit);
       await closePublication(page);
+      await editorReady(page);
       await page.locator('#title\\.nl').fill('Updated');
-      await save(page);
-      const newRevisionId = await page.locator('input[name="baseRevisionId"]').inputValue();
-      expect(newRevisionId).not.toBe(oldRevisionId);
+      // With a script the planning takes what was typed along, unsaved as it is.
+      if (!isA11y()) await save(page);
       await openPublication(page);
       await card(page, 'nl')
         .getByRole('button', { name: 'Deze versie op dat moment publiceren', exact: true })
         .click();
       await expect(page).toHaveURL(`${edit}?done=repin&locale=nl`);
+      const newRevisionId = await page.locator('input[name="baseRevisionId"]').inputValue();
+      expect(newRevisionId).not.toBe(oldRevisionId);
       const after = await call('content.item.get', { itemId });
       expect(
         after.item.publication.find((state: { locale: string }) => state.locale === 'nl')
@@ -1699,6 +1706,7 @@ test.describe('content-admin', () => {
       }
       await page.reload();
       await expect(page.locator('input[name="baseRevisionId"]')).toHaveValue(revisionId);
+      await offersTyped(page, edit);
     } finally {
       await context.clearCookies();
       await login(page, '/admin/probe/leden');
@@ -1727,7 +1735,7 @@ test.describe('content-admin', () => {
             locale,
             slugFor(`gate-${locale}-${text.replace('%', '')}`)
           );
-          await fourActions(page, locale);
+          await fourActions(page, locale, text);
           for (const path of [edit, `${edit}/revisions`]) {
             await page.goto(path);
             await setTextSize(page, text);

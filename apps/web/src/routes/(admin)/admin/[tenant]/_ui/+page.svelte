@@ -16,6 +16,7 @@
     Button,
     DocumentOutline,
     ItemBar,
+    PublicationActions,
     PublicationButton,
     PublicationDrawer,
     LocaleSwitch,
@@ -824,8 +825,14 @@
         state={t('admin.content.state.changed')}
         level={3}
       >
-        {#snippet actions()}<Button type="button">{t('admin.content.action.publishChanges')}</Button
-          >{/snippet}
+        {#snippet actions()}
+          <PublicationActions
+            locale={data.locale}
+            state={{ ...draft, live: true, changes: true, locale: 'nl', review: null }}
+            member={{ canWrite: true, canPublish: true }}
+            action={(name) => `?/${name}`}
+          />
+        {/snippet}
       </StatusCard>
     </PublicationDrawer>
   </section>

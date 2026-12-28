@@ -1,6 +1,8 @@
 // Publication browser helpers wait for the native disclosure to become a modal before acting.
 // Rejected: checking visibility, because the SSR fallback is visible before hydration closes it.
 import { expect, test, type Page } from '@playwright/test';
+import { editorReady } from './editor';
+import { layoutGate, setTextSize, type TextSize } from './layout';
 import { isA11y } from './project';
 
 export async function openPublication(page: Page) {
@@ -66,8 +68,11 @@ export async function exercisePublicationDrawer(page: Page, edit: string) {
   await expect(page.locator('html')).toHaveAttribute('data-admin-nav', 'rail');
 }
 
-/** Live, pinned to an older revision: all four actions of the nl card, plus the schedule. */
-export async function fourActions(page: Page, locale: string) {
+/**
+ * Live, pinned to an older revision: all four actions of the nl card, plus the schedule. They are
+ * there as soon as the newer text is typed, so the panel is measured at `text` before the save too.
+ */
+export async function fourActions(page: Page, locale: string, text: TextSize) {
   const nl = locale.startsWith('nl');
   const card = page.locator('#publication-nl');
   await openPublication(page);
@@ -82,7 +87,31 @@ export async function fourActions(page: Page, locale: string) {
   await openPublication(page);
   await card.getByRole('button', { name: nl ? 'Inplannen' : 'Schedule', exact: true }).click();
   await closePublication(page);
+  await editorReady(page);
   await page.locator('#title\\.nl').fill('Poort 2');
+  await openPublication(page);
+  await expect(card.locator('.ui-button:visible')).toHaveText(
+    nl
+      ? [
+          'Wijzigingen publiceren',
+          'Bekijk op de site',
+          'Deze versie op dat moment publiceren',
+          'Planning intrekken',
+        ]
+      : [
+          'Publish changes',
+          'View on the site',
+          'Publish this version at that time',
+          'Cancel schedule',
+        ]
+  );
+  await setTextSize(page, text);
+  await layoutGate(page, 'publication drawer with typed changes', '#publication-panel');
+  await page.screenshot({
+    path: test.info().outputPath(`publication-typed-${locale}-${text}.png`),
+  });
+  await setTextSize(page, '16px');
+  await closePublication(page);
   await page.getByRole('button', { name: nl ? 'Opslaan' : 'Save' }).click();
   await expect(page).toHaveURL(/\?saved$/);
 }
