@@ -243,7 +243,17 @@ export const admin = {
   'admin.usage.supporters': 'Supporters',
   'admin.usage.supporters.near':
     'This site holds {used} supporters; its limit is {max}. At the limit, new people can no longer sign or subscribe. Ask your host to raise it.',
+  'admin.usage.supporters.near.soft':
+    'This site holds {used} supporters; {max} are agreed with your host. Past that number new people can still sign and subscribe. Ask your host about more room.',
+  'admin.usage.supporters.over':
+    'This site holds {used} supporters, more than the {max} agreed with your host. New people can still sign and subscribe. Ask your host about more room.',
   'admin.usage.mail': 'E-mails this month',
+  'admin.usage.mail.near':
+    'This site sent {used} e-mails this month; its limit is {max}. At the limit no more mail goes out until next month. Ask your host to raise it.',
+  'admin.usage.mail.near.soft':
+    'This site sent {used} e-mails this month; {max} are agreed with your host. Past that number mail still goes out, up to {ceiling}. Ask your host about more room.',
+  'admin.usage.mail.over':
+    'This site sent {used} e-mails this month, more than the {max} agreed with your host. Mail still goes out, up to {ceiling}. Ask your host about more room.',
   'admin.usage.storage': 'Storage',
   'admin.usage.video': 'Video',
   'admin.usage.traffic': 'Audio and video sent this month',

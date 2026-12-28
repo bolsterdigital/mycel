@@ -248,7 +248,17 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.usage.supporters': 'Supporters',
   'admin.usage.supporters.near':
     'Deze site heeft {used} supporters; de grens is {max}. Bij de grens kan niemand nieuw meer tekenen of zich aanmelden. Vraag je hoster om de grens te verhogen.',
+  'admin.usage.supporters.near.soft':
+    'Deze site heeft {used} supporters; met je hoster zijn er {max} afgesproken. Daarboven kan iedereen blijven tekenen en zich aanmelden. Vraag je hoster om meer ruimte.',
+  'admin.usage.supporters.over':
+    'Deze site heeft {used} supporters, meer dan de {max} die met je hoster zijn afgesproken. Iedereen kan blijven tekenen en zich aanmelden. Vraag je hoster om meer ruimte.',
   'admin.usage.mail': 'E-mails deze maand',
+  'admin.usage.mail.near':
+    'Deze site verstuurde deze maand {used} e-mails; de grens is {max}. Bij de grens gaat er tot volgende maand geen mail meer uit. Vraag je hoster om de grens te verhogen.',
+  'admin.usage.mail.near.soft':
+    'Deze site verstuurde deze maand {used} e-mails; met je hoster zijn er {max} afgesproken. Daarboven gaat mail gewoon door, tot {ceiling}. Vraag je hoster om meer ruimte.',
+  'admin.usage.mail.over':
+    'Deze site verstuurde deze maand {used} e-mails, meer dan de {max} die met je hoster zijn afgesproken. Mail gaat gewoon door, tot {ceiling}. Vraag je hoster om meer ruimte.',
   'admin.usage.storage': 'Opslag',
   'admin.usage.video': 'Video',
   'admin.usage.traffic': 'Audio en video verstuurd deze maand',

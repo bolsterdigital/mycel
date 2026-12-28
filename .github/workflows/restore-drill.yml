@@ -26,6 +26,9 @@ on:
       - 'packages/db/src/portability/export.ts'
       # The export job and its archives, which a backup leaves out (TODO #28).
       - 'packages/db/src/portability/tenant-exports.ts'
+      # Removing the sites that were gone already (ADR 015 rule 8).
+      - 'packages/db/src/operations/removal.ts'
+      - 'packages/api/src/tenants/removal.ts'
       - 'packages/db/migrations/**'
       - 'packages/api/src/runtime/cli.ts'
 

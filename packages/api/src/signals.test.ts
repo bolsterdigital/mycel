@@ -84,6 +84,22 @@ describe('signals', () => {
     ]);
   });
 
+  it('says once that a site is over a limit, which only a soft limit allows', async () => {
+    state.sites = { a: { supporters: 1001, mail: 1001 }, b: { supporters: 1000, mail: 1000 } };
+    await s.limits();
+    await s.limits();
+    expect(given.filter((g) => g.tenantId === 'a').map((g) => g.message)).toEqual([
+      'site a is near its supporter limit',
+      'site a is over its supporter limit',
+      'site a is over its mail limit for this month',
+      'site a is near its mail limit for this month',
+    ]);
+    expect(given.filter((g) => g.tenantId === 'b').map((g) => g.message)).toEqual([
+      'site b is near its supporter limit',
+      'site b is near its mail limit for this month',
+    ]);
+  });
+
   it('adds up the mail of all sites against the quota of the account', async () => {
     state.sites = {
       a: { supporters: 0, mail: 525 },

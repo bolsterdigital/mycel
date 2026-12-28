@@ -10,11 +10,13 @@ What one tenant may use, as data on the tenant: a flat document of feature switc
 
 `Entitlements` (`model.ts`) is one strict Zod object with three kinds of key:
 
-| Kind             | Keys                                                                                                                                                                                                                                                |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| switch           | `mailing.enabled`, `donations.enabled`, `custom_domain`, `api_keys`, `remove_branding`, `public_site`, `ai.assist` (`FEATURE_SWITCHES`)                                                                                                             |
-| block types      | `blocks`: `{ <type>: boolean }`; a type is on unless the document says `false`                                                                                                                                                                      |
-| limit (`LIMITS`) | `supporters.max`, `mail.monthly_max`, `mail.bulk_per_minute`, `media.storage_max_bytes`, `video.storage_max_bytes`, `video.stored_max_minutes`, `operators.max`, `custom_domains.max`, `ai.monthly_max`, `ai.pending_max`, `ai.operator_hourly_max` |
+| Kind             | Keys                                                                                                                                                                                                                                                                        |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| switch           | `mailing.enabled`, `donations.enabled`, `custom_domain`, `api_keys`, `remove_branding`, `public_site`, `ai.assist` (`FEATURE_SWITCHES`)                                                                                                                                     |
+| block types      | `blocks`: `{ <type>: boolean }`; a type is on unless the document says `false`                                                                                                                                                                                              |
+| limit (`LIMITS`) | `supporters.max`, `mail.monthly_max`, `mail.monthly_ceiling`, `mail.bulk_per_minute`, `media.storage_max_bytes`, `video.storage_max_bytes`, `video.stored_max_minutes`, `operators.max`, `custom_domains.max`, `ai.monthly_max`, `ai.pending_max`, `ai.operator_hourly_max` |
+
+Beside them stands `soft_limits`, a list of limit names (see [Hard and soft](#hard-and-soft)).
 
 A limit is a non-negative integer. `LimitName` is the Zod enum of `LIMITS`; `FeatureName` is a switch or `blocks.<type>`.
 
@@ -49,6 +51,24 @@ The same read brings the site's own `visibility` (`site_visibility`, 0117). It i
 | `requireEntitled(principal, feature)`       | the switch is off, or `blocks.<type>` is `false`             | `entitlements.feature-off`   |
 | `withinLimit(ctx, limit, current, add = 1)` | `current + add > max`; reaching the limit exactly is allowed | `entitlements.limit.<limit>` |
 
+`withinLimit` compares against `enforcedLimit(principal, limit)`, not against the key: for a soft limit that is another number.
+
+## Hard and soft
+
+A limit is hard unless the tenant's document names it in `soft_limits` (ADR 015 rule 9). The default is the empty list, so a self-host and a trial refuse at every limit.
+
+| Limit              | Hard                                           | Soft                                                                      |
+| ------------------ | ---------------------------------------------- | ------------------------------------------------------------------------- |
+| `supporters.max`   | a new address is refused past it               | a new address is taken, with no upper number                              |
+| `mail.monthly_max` | form mail and a newsletter send refuse past it | they run on to `mail.monthly_ceiling` and refuse past that                |
+| every other limit  | refuses                                        | cannot be soft: the document is refused (`SOFTENABLE_LIMITS`, `model.ts`) |
+
+A hoster softens a limit for the tenants it chooses, for example the ones that pay by size; the document never says why. `enforcedLimit` (`guards.ts`) is the one place that reads softness: it gives the limit itself when hard, the ceiling for soft mail and infinity for soft supporters. `withinLimit`, `reserveFormMailBudget` and the follow mail (`mailing/follow.ts`) ask it; `form.submit` and a reader's first sign-in skip the count past a soft supporter limit and still reserve the seat.
+
+Written, a document that softens `mail.monthly_max` must set `mail.monthly_ceiling`, at or above the `mail.monthly_max` it reads to, and a ceiling without soft mail is refused (`parseEntitlementsDocument`): a mail costs money for each one sent, so soft mail always has an end. Read leniently, soft mail without a ceiling above its limit is hard, and a `soft_limits` with a name that cannot be soft softens nothing.
+
+Past a soft limit nothing else changes: the site's administrators see that the site is over, the hoster reads by how much ([Usage](#usage)) and gets a signal ([capacity.md](capacity.md#signals)). Moving a site to a larger limit is the hoster's act, through the document.
+
 The assistance use cases check `ai.assist` and the three `ai.*` limits in their own gate (`packages/core/src/assist/service.ts`), refusing with `limit_exceeded` once a count has reached its maximum.
 
 ## `consumes`
@@ -69,7 +89,9 @@ A use case that grows something countable declares the limit it grows: `consumes
 
 Video is counted by its own repository, not here: `ctx.videos.usage()` sums the bytes and seconds every upload holds at the video provider, uploads under way included, which is also what `media.video.create` checks.
 
-Two queries, both `tenant:admin`: `tenant.usage.get` returns `{ used, max }` per limit (supporters, mail this month, storage in bytes, video in bytes, operators, custom domains), the traffic of this month, `admins` (is an invitation to administer the site unanswered, and the last login of an administrator who came in; `adminStanding`), plus `status`; the hoster reads the same answer for any site with `GET /platform/tenants/:id/usage` ([platform-api.md](platform-api.md#routes)), built by the one function `readUsage`; `tenant.entitlements.get` returns the effective document. Neither shows the stored document or a price. Setting entitlements is not a use case: it runs under no tenant, in `setEntitlements` and `setStatus` (`packages/db/src/platform.ts`, as `mycel_platform`), which validate, replace the stored document and write the audit row in one transaction.
+Two queries, both `tenant:admin`: `tenant.usage.get` returns `{ used, max }` per limit (supporters, mail this month, storage in bytes, video in bytes, operators, custom domains), for supporters and mail also `soft` and `over` (how far past `max`, zero under it) and for mail `ceiling` (null while the limit is hard), the traffic of this month, `admins` (is an invitation to administer the site unanswered, and the last login of an administrator who came in; `adminStanding`), plus `status`; the hoster reads the same answer for any site with `GET /platform/tenants/:id/usage` ([platform-api.md](platform-api.md#routes)), built by the one function `readUsage`; `tenant.entitlements.get` returns the effective document. Neither shows the stored document or a price. Setting entitlements is not a use case: it runs under no tenant, in `setEntitlements` and `setStatus` (`packages/db/src/platform.ts`, as `mycel_platform`), which validate, replace the stored document and write the audit row in one transaction.
+
+The admin warns from 80% of the supporter limit and of the month's mail (`LIMIT_WARN_SHARE`, `UsageList.svelte`, on the dashboard and under the site settings): near a hard limit that growth will be refused, near a soft one that it runs on, and past a soft one that the site is over. The hoster's own signal for mail comes earlier, at 70% (`MAIL_WARN_SHARE`).
 
 ## Traffic
 
@@ -86,6 +108,7 @@ When the two sums of a month together reach `TRAFFIC_SIGNAL_BYTES`, the hoster g
 | -------------------------- | --------- | ----------------------------------------- | -------------------------------------------------------------- |
 | `supporters.max`           | 1 000 000 | `packages/core/src/entitlements/model.ts` | default; generous enough that a self-hoster never meets it     |
 | `mail.monthly_max`         | 1 000 000 | `packages/core/src/entitlements/model.ts` | default; form mail and `mailing.edition.send` refuse past it   |
+| `mail.monthly_ceiling`     | 0         | `packages/core/src/entitlements/model.ts` | default; no room above the limit, so soft mail needs its own   |
 | `mail.bulk_per_minute`     | 120       | `packages/core/src/entitlements/model.ts` | default; newsletter messages a tenant starts per minute        |
 | `media.storage_max_bytes`  | 50 GiB    | `packages/core/src/entitlements/model.ts` | default; originals, every variant and the audio of videos      |
 | `video.storage_max_bytes`  | 10 GiB    | `packages/core/src/entitlements/model.ts` | default; originals and playback versions at the video provider |

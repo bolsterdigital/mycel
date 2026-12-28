@@ -1,5 +1,6 @@
 // Tells the hoster before a limit is reached (docs/reference/capacity.md): mail that waits longer
-// than five minutes, a site at 80% of its supporters or 70% of its mail for the month, the
+// than five minutes, a site at 80% of its supporters or 70% of its mail for the month and again
+// when it is over either, which only a soft limit allows, the
 // installation at 70% of what the mail provider's account may send, and a site that sent a
 // terabyte of sound and video in a month (`traffic.ts`). A signal goes where failures
 // go, the `ErrorReporter`: a log line always, and the tracker when there is one, which mails it.
@@ -104,6 +105,7 @@ export function signals(deps: SignalDeps) {
   };
   /** A limit of 0 is a switch turned off, not a limit that comes near. */
   const near = ({ used, max }: Used, share: number) => max > 0 && nearLimit(used, max, share);
+  const over = ({ used, max }: Used) => max > 0 && used > max;
 
   return {
     async backlog(): Promise<void> {
@@ -126,6 +128,21 @@ export function signals(deps: SignalDeps) {
             near(supporters, LIMIT_WARN_SHARE),
             `site ${id} is near its supporter limit`,
             { ...supporters },
+            id
+          );
+          // Only a soft limit can be passed (ADR 015 rule 9); the hoster moves the site on by hand.
+          signal(
+            `supporters-over:${id}`,
+            over(supporters),
+            `site ${id} is over its supporter limit`,
+            { ...supporters },
+            id
+          );
+          signal(
+            `mail-over:${id}`,
+            over(mail),
+            `site ${id} is over its mail limit for this month`,
+            { ...mail },
             id
           );
           signal(
