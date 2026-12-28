@@ -9,7 +9,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { blobStoreFor, type RuntimeConfig } from '@mycel/api/compose';
+import { blobStoreFor, loadConfig } from '@mycel/api/compose';
 import { AUDIO_PROFILE, EXAMPLE_IDS, systemPrincipal, useCases, videoAudioKey } from '@mycel/core';
 import { expectNoAxeViolations } from '../axe';
 import { tenantId, withInvoker } from '../invoker';
@@ -27,7 +27,7 @@ async function seed(slug: string) {
   const system = systemPrincipal(tenant, 'e2e');
   const videoId = EXAMPLE_IDS.video;
   const bytes = new Uint8Array(await readFile(MP3));
-  const blobs = blobStoreFor(process.env as unknown as RuntimeConfig);
+  const blobs = blobStoreFor(loadConfig());
   return withInvoker(async (invoker, uow) => {
     await uow.run(system, async (ctx) => {
       const video = (await ctx.videos.get(videoId))!;
