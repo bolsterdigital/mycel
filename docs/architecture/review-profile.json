@@ -104,6 +104,7 @@
         "apps/web/src/lib/server/public/share-card.ts",
         "apps/web/src/lib/server/public/mail-image*",
         "apps/web/src/lib/server/media.ts",
+        "apps/web/src/lib/server/http/blob-response.ts",
         "apps/web/src/lib/server/content/preview.ts",
         "apps/web/src/lib/server/mail/email-preview.ts",
         "apps/web/src/lib/server/mail/edition-overview.ts",
