@@ -446,6 +446,7 @@ export const content: Partial<Record<UiKey, string>> = {
     'Deze taalversie verdwijnt van de site. Je opgeslagen inhoud blijft bewaard.',
   'admin.content.publication.chosenLocale': 'Publiceren geldt alleen voor de gekozen taal.',
   'admin.content.action.openPublication': 'Publiceren…',
+  'admin.content.action.openPublicationChanges': 'Wijzigingen publiceren…',
   'admin.content.action.publish': 'Publiceren',
   'admin.content.action.publishChanges': 'Wijzigingen publiceren',
   'admin.content.action.view': 'Bekijk op de site',

@@ -54,6 +54,7 @@ export { default as Section } from './page/Section.svelte';
 export { default as StatusCard } from './display/StatusCard.svelte';
 export { default as StatusSummary } from './feedback/StatusSummary.svelte';
 export { default as StatusLine } from './feedback/StatusLine.svelte';
+export { default as SiteLink } from './nav/SiteLink.svelte';
 export { default as SubNav } from './nav/SubNav.svelte';
 export { default as SystemState } from './feedback/SystemState.svelte';
 export { default as Table } from './display/Table.svelte';
@@ -65,4 +66,6 @@ export { default as UploadDropZone } from './form/UploadDropZone.svelte';
 export { default as BlockInserter } from './form/BlockInserter.svelte';
 export { default as WritingSheet } from './display/WritingSheet.svelte';
 
+export { default as PublicationActions, offerOf } from './feedback/PublicationActions.svelte';
+export { default as PublicationButton } from './feedback/PublicationButton.svelte';
 export { default as PublicationDrawer } from './feedback/PublicationDrawer.svelte';

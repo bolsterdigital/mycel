@@ -27,7 +27,6 @@ import {
   ContentDocumentInput,
   can,
   mergeSave,
-  contentPath,
   documentMedia,
   useCases,
   type BlockInput,
@@ -107,7 +106,7 @@ import {
   noteRebase,
 } from '#lib/server/content/edit-path.js';
 import { insertedBefore } from '#lib/server/content/conflict/merge-conflict.js';
-import { adminSiteUrls } from '#lib/server/site.js';
+import { itemLinks } from '#lib/server/content/address/view-links.js';
 import { langOf, ui, type UiKey } from '../../../../../../i18n/index.js';
 import type { Actions, PageServerLoad } from './$types';
 import { editionEditorTarget } from '#lib/editor/edition/path.js';
@@ -129,7 +128,7 @@ const prefixed = (values: Record<string, string>, prefix: string): Record<string
   Object.fromEntries(Object.entries(values).map(([k, v]) => [`${prefix}${k}`, v]));
 
 export const load: PageServerLoad = async ({ parent, locals, params, url, cookies, request }) => {
-  const { tenant } = await parent();
+  const { tenant, viewClosedSite } = await parent();
   const principal = locals.principal!;
   const { zone, site } = await adminTimeZone(locals);
   const { item, revision, effective } = await latest(principal, params.itemId);
@@ -191,9 +190,7 @@ export const load: PageServerLoad = async ({ parent, locals, params, url, cookie
     headerItems(doc)
   );
   const canWrite = can(principal, 'content:write');
-  const siteUrl = item.publication.some((p) => p.publishedRevisionId)
-    ? await adminSiteUrls(principal, tenant.slug)
-    : null;
+  const viewLink = await itemLinks(principal, tenant, item, viewClosedSite);
   const refs = await editorReferences(principal, doc.blocks, read, tenant.defaultLocale);
   rememberListFromReferer(cookies, request.headers.get('referer'), url, params.tenant, item.type);
   return {
@@ -261,10 +258,7 @@ export const load: PageServerLoad = async ({ parent, locals, params, url, cookie
           status: p.status,
           changes: p.hasUnpublishedChanges,
           publishedAt: p.publishedAt,
-          href:
-            siteUrl && p.publishedRevisionId
-              ? siteUrl(contentPath(item, p.locale, tenant.defaultLocale))
-              : null,
+          href: viewLink(p.locale),
           live: p.publishedRevisionId ? await describe(p.publishedRevisionId) : null,
           pin:
             p.scheduledRevisionId && p.scheduledFor

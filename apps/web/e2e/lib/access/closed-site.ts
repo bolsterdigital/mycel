@@ -18,7 +18,7 @@ import { NARROW, layoutGate, setTextSize } from '../layout';
 import { forwarded, login } from '../login';
 import { flowLanguage, isA11y } from '../project';
 
-const COPY = {
+export const COPY = {
   nl: {
     title: 'Deze site is niet openbaar',
     view: 'Inloggen en bekijken',
