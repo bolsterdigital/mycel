@@ -11,7 +11,7 @@
 // ffmpeg and a util-linux on every machine that runs the tests and would still not test the image.
 
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream, statSync, writeFileSync } from 'node:fs';
 import { copyFile, mkdir, mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
@@ -114,6 +114,34 @@ assert.notEqual(network.code, 0);
 assert.match(network.stderr, /Operation not permitted/);
 assert.equal(requests, 0);
 
+// ffprobe sends no signals, so perl stands in for a decoder that was taken over. The script is the
+// input file: `perl -e` opens /dev/null, which the sandbox refuses.
+const signals = join(made, 'signals.pl');
+writeFileSync(
+  signals,
+  `my ($kind, $pid, $sig) = @ARGV;
+my %calls = (x64 => [129, 297], arm64 => [138, 240]);
+my ($queue, $thread) = @{$calls{'${process.arch}'}};
+my $info = pack('iii', $sig, 0, -1) . ("\\0" x 116);
+my $done = $kind eq 'process'
+  ? syscall($queue, $pid + 0, $sig + 0, $info)
+  : syscall($thread, $pid + 0, $pid + 0, $sig + 0, $info);
+print $done == 0 ? 'sent' : "refused: $!";
+`
+);
+const TERM = '15';
+for (const kind of ['process', 'thread']) {
+  const target = spawn('sleep', ['60']);
+  const ended = new Promise((resolve) => target.once('exit', (_, by) => resolve(by)));
+  const ask = (run) =>
+    run('perl', [signals, kind, String(target.pid), TERM], { input: signals, output }, signal);
+  const kept = await ask(inside);
+  assert.equal(kept.stdout, 'refused: Operation not permitted', `${kind}: ${kept.stderr}`);
+  assert.equal(target.exitCode ?? target.signalCode, null, `${kind}: the target still runs`);
+  assert.equal((await ask(outside)).stdout, 'sent', `counterproof: ${kind}`);
+  assert.equal(await ended, 'SIGTERM', `counterproof: ${kind}`);
+}
+
 const tone = ['-v', 'error', '-f', 'lavfi', '-i', 'anullsrc', '-t', '60', '-f', 'wav'];
 const elsewhere = await inside('ffmpeg', [...tone, join(made, 'x.wav')], files, signal);
 assert.match(elsewhere.stderr, /Permission denied/);
@@ -125,4 +153,4 @@ await assert.rejects(async () => {
 assert.ok(statSync(join(output, 'x.wav')).size <= limits.outputBytes);
 server.close();
 await rm(made, { recursive: true, force: true });
-console.log('sandbox: no secrets, no other files, no network, no more output than allowed');
+console.log('sandbox: no secrets, files, network, signals, or more output than allowed');
