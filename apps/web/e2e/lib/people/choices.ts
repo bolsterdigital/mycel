@@ -40,7 +40,9 @@ export async function exerciseAuthorChoices(
       }, !restored);
       expect(
         await list.evaluate((element) => {
-          element.scrollTop = 300;
+          // To the end. The browser keeps the row in view in its place when the search hides rows
+          // above it; near the top, seven authors of other tests there are enough to end at 0.
+          element.scrollTop = element.scrollHeight;
           return element.scrollTop;
         })
       ).toBeGreaterThan(0);
