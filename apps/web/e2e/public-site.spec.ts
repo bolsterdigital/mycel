@@ -12,6 +12,7 @@ import { exerciseOverview } from './lib/blocks/overview';
 import { exerciseEventPage } from './lib/events/event-page';
 import { exerciseAgenda } from './lib/events/agenda';
 import { exercisePrefooter } from './lib/prefooter/zone';
+import { exerciseAnnouncementBar } from './lib/announcement/bar';
 import { exerciseDossierBox } from './lib/dossiers/dossiers';
 import { exercisePeopleGrid } from './lib/people/grid';
 import { exercisePublicPeople } from './lib/people/public';
@@ -2093,6 +2094,9 @@ test('a page opens with a split header: panel, button, image (MY-287)', async ({
 test('a zone stands above the footer, except where a page switches it off', async ({ page }) => {
   await exercisePrefooter(page);
 });
+
+test('a bar above the header announces one thing, except where it is in the way', ({ page }) =>
+  exerciseAnnouncementBar(page));
 
 test('an article ends with its dossier box and read more', ({ page, request }) =>
   exerciseDossierBox(page, request));

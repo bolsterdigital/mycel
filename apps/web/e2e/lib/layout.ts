@@ -125,7 +125,9 @@ export function layoutProblems(page: Page, within = 'body'): Promise<string[]> {
       '.ui-picker-option',
       '.admin-sidebar a',
       '.admin-sidebar summary',
-      // The site chrome (ADR 036 rule 12, 44 px targets): Menu, the menu's links and groups.
+      // The site chrome (ADR 036 rule 12, 44 px targets): the announcement bar, Menu, the menu's
+      // links and groups.
+      '.sa-link',
       '.site-identity',
       '.site-menu-toggle',
       '.site-search-link',

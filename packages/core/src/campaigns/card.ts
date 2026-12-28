@@ -199,6 +199,18 @@ export async function formCampaignCard(
   return campaign ? campaignCardOf(ctx, campaign, campaign.id, locale) : null;
 }
 
+/**
+ * What one campaign counts now, as its card shows it, or null where the site hides the counter
+ * (ADR 033 rule 8) or has no such campaign: the number in the announcement bar (ADR 045 rule 11).
+ */
+export async function publicTally(
+  ctx: TransactionContext,
+  campaignId: string
+): Promise<Tally | null> {
+  const campaign = await ctx.campaigns.get(campaignId);
+  return campaign?.counterVisible ? tallyOf(ctx, campaign) : null;
+}
+
 /** The public count and the goal shown now, the same on the card and the landing page (MY-288). */
 async function counterOf(ctx: TransactionContext, campaign: Campaign) {
   return withTarget(campaign, await tallyOf(ctx, campaign));

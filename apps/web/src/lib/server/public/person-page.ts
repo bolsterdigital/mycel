@@ -1,5 +1,6 @@
 // The registry owns visibility and the safe locale projection. This adapter only resolves public
 // image variants and URLs; rejected: reading editorial Person records into Svelte page data.
+import { siteBar } from './announcement/site-bar.js';
 import { cardPlaceholder } from './chrome.js';
 import { languageLinks } from '../../public/language-links.js';
 import { createHash } from 'node:crypto';
@@ -79,6 +80,8 @@ export async function loadPersonPage(site: Site, slug: string, locale: string, o
     placeholder: await cardPlaceholder(site, sitePath(site, '')),
     articles,
     base: sitePath(site, ''),
+    // In the view, so its ETag knows the bar this page shows, or its absence (ADR 045 rule 10).
+    announcement: await siteBar(site, locale, { path }),
     locale,
     head: {
       canonical: canonical + suffix,

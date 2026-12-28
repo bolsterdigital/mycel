@@ -1,12 +1,17 @@
 // Public appearance is read through the registry under the site's tenant context (ADR 002, 013).
 // A request may ask for the theme and chrome from both page and layout loads: keep one promise
 // per Site object so those loads cannot disagree or duplicate transactions. Rejected: process-
-// global caching of tenant values, which could outlive an edit without a reliable invalidation.
+// global caching of tenant values, which could outlive an edit without a reliable invalidation. The
+// one exception is the public count in the announcement bar, for fifteen seconds (ADR 045 rule 11,
+// `announcement/tally-memory.ts`).
 import {
   anonymousPrincipal,
+  publishedNavigation,
   resolveTheme,
+  shownAnnouncement,
   useCases,
   type DropCap,
+  type ResolvedAnnouncement,
   type ResolvedTheme,
   type SiteChrome,
   type SiteGeneral,
@@ -33,7 +38,12 @@ const chromeBySite = new WeakMap<Site, Promise<SiteChrome>>();
 const generalBySite = new WeakMap<Site, Promise<SiteGeneral>>();
 /** What `site.navigation.resolve` returns: the published navigation of one locale. */
 export type SiteNavigation = Awaited<ReturnType<(typeof useCases.resolveNavigation)['handler']>>;
-const navigationBySite = new WeakMap<Site, Map<string, Promise<SiteNavigation>>>();
+/** What every page of a site shows in its locale besides its own content. */
+interface SiteSurroundings {
+  navigation: SiteNavigation;
+  announcement: ResolvedAnnouncement | null;
+}
+const surroundingsBySite = new WeakMap<Site, Map<string, Promise<SiteSurroundings>>>();
 const brandBySite = new WeakMap<
   Site,
   Promise<{
@@ -176,27 +186,42 @@ export function siteChrome(site: Site): Promise<SiteChrome> {
 }
 
 /**
- * The published navigation of `site` in `locale` as visitors see it (ADR 036 rules 5 and 8), read
- * once per request like the chrome. The public layout renders it and the ETags hash it (rule 11),
- * so a republished target title or slug changes both.
+ * The menus and the announcement of a locale, read once per request and in one transaction, since
+ * every page needs both. They are what `site.navigation.resolve` and `site.announcement.resolve`
+ * answer, read through the functions behind those as the blocks' own reads are (`runtimeSource`):
+ * two runs of the Invoker are two transactions, on every page of every site.
  */
-export function siteNavigation(site: Site, locale: string): Promise<SiteNavigation> {
-  let perLocale = navigationBySite.get(site);
+function siteSurroundings(site: Site, locale: string): Promise<SiteSurroundings> {
+  let perLocale = surroundingsBySite.get(site);
   if (!perLocale) {
     perLocale = new Map();
-    navigationBySite.set(site, perLocale);
+    surroundingsBySite.set(site, perLocale);
   }
   let found = perLocale.get(locale);
   if (!found) {
-    found = runtime().invoker.run(
-      useCases.resolveNavigation,
-      anonymousPrincipal(siteTenant(site), ['content:read']),
-      { locale }
-    );
+    const visitor = anonymousPrincipal(siteTenant(site), ['content:read']);
+    found = runtime().uow.run(visitor, async (ctx) => ({
+      navigation: await publishedNavigation(ctx, locale),
+      announcement: await shownAnnouncement(ctx, locale),
+    }));
     perLocale.set(locale, found);
   }
   return found;
 }
+
+/**
+ * The published navigation of `site` in `locale` as visitors see it (ADR 036 rules 5 and 8). The
+ * public layout renders it and the ETags hash it (rule 11), so a republished target title or slug
+ * changes both.
+ */
+export const siteNavigation = async (site: Site, locale: string): Promise<SiteNavigation> =>
+  (await siteSurroundings(site, locale)).navigation;
+
+/** The bar visitors of `site` see now in `locale`, or null (ADR 045); a page may leave it out. */
+export const siteAnnouncement = async (
+  site: Site,
+  locale: string
+): Promise<ResolvedAnnouncement | null> => (await siteSurroundings(site, locale)).announcement;
 
 /** The site-root path of the theme stylesheet; `_theme` can never be a page slug. */
 export const themePath = (hash: string): string => `/_theme/${hash}.css`;

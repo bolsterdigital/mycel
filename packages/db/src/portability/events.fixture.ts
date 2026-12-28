@@ -5,8 +5,9 @@
 // navigation fixture's zone put in: the profiles on the items, the event's details and
 // `prefooter: false` in the revisions, and the placement in the navigation revision. A dossier
 // (MY-260) and an article that names it travel the same way: the profile on the item, the
-// membership in the article's revision. So does a newsletter edition (ADR 042): the article's
-// profile on the item, its stories in the revision.
+// membership in the article's revision, beside its two switches (no dossier box, no announcement
+// bar). So does a newsletter edition (ADR 042): the article's profile on the item, its stories in
+// the revision.
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect } from 'vitest';
@@ -23,6 +24,7 @@ export async function checkProfilesCarried(tables: string) {
   expect(revisions).toContain('"closesOn": "2027-01-04"');
   expect(revisions).toContain('"dossiers": [');
   expect(revisions).toContain('"showDossier": false');
+  expect(revisions).toContain('"announcement": false');
   expect(revisions).toContain('"type": "stories"');
   expect(await read('site_navigation_revisions')).toContain('"prefooter": {');
 }
@@ -79,6 +81,7 @@ async function seedDossier(invoker: Invoker, admin: Principal) {
       title: { nl: 'Huur' },
       dossiers: [{ itemId: dossier.id }],
       showDossier: false,
+      announcement: false,
     },
   });
   await invoker.run(useCases.createItem, admin, {

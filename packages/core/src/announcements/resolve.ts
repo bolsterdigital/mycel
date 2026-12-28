@@ -71,7 +71,10 @@ export const ResolvedAnnouncement = z.object({
   ]),
   /** The campaign it asks people to take part in, for its public count (rule 11). */
   campaignId: z.string().guid().nullable(),
-  /** When the event starts, on the site's clock; null for a restricted event (rule 6). */
+  /**
+   * When the event starts, on the site's clock, also while people can sign up for it; null for a
+   * restricted event (rule 6).
+   */
   eventStartsAt: LocalDateTime.nullable(),
 });
 export type ResolvedAnnouncement = z.infer<typeof ResolvedAnnouncement>;
@@ -134,7 +137,7 @@ function shown(
     text,
     target: { kind: 'content', itemId: found.itemId, type: found.type, slug: found.slug, locale },
     campaignId: open?.id ?? null,
-    eventStartsAt: kind === 'event' && found.access === 'public' ? found.startsAt : null,
+    eventStartsAt: found.access === 'public' ? found.startsAt : null,
   };
 }
 
