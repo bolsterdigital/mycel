@@ -232,6 +232,26 @@ export async function reapplyOperatorErasures(
   return results;
 }
 
+/**
+ * ADR 035 for an operator a removed site leaves behind (ADR 015 rule 7): erased when no site
+ * holds a membership or an active key of theirs any more, inside a transaction that runs as
+ * mycel_platform. An operator of another site too is left alone.
+ */
+export async function eraseOperatorWithoutSite(
+  trx: Trx,
+  operatorId: string,
+  by: PlatformActor
+): Promise<boolean> {
+  const account = await trx
+    .selectFrom('operators')
+    .select('id')
+    .where('id', '=', operatorId)
+    .executeTakeFirst();
+  if (!account || (await tenantsOf(trx, operatorId)).length > 0) return false;
+  await eraseIn(trx, operatorId, by, 'erase');
+  return true;
+}
+
 /** The registered operator ids, for an import that must not bring one back (rule 5). */
 export async function erasedOperatorIds(trx: Trx): Promise<Set<string>> {
   return new Set(

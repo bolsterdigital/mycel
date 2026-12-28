@@ -69,6 +69,8 @@ export const TABLES = {
   // The installation register of erased operators (0054): not a tenant's rows; an import reads it
   // to skip a registered id (ADR 035 rule 5).
   operator_erasures: 'platform',
+  // The installation register of removed sites (0118): it outlives the tenant it names.
+  tenant_removals: 'platform',
   tenant_hostnames: 'export',
   form_feed_settings: 'export',
   form_mail_settings: 'export',

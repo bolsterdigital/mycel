@@ -27,6 +27,9 @@ Every request carries `Authorization: Bearer <PLATFORM_API_TOKEN>`; without it, 
 | `PUT /platform/tenants/:id/status`       | `{ status: "active" \| "suspended" }`                                 | tenant                                                                        |
 | `POST /platform/operators/:id/erase`     |                                                                       | erasure result; `404` for an id nobody knows                                  |
 | `POST /platform/tenants/:id/admin`       | `{ email }`                                                           | restore result; `409` when the site has an admin, `404` for an unknown tenant |
+| `POST /platform/tenants/:id/delete`      | `{ eraseOperators? }`                                                 | `202` removal; `409` for a site that is active or has gifts that run, `404`   |
+| `GET /platform/removals`                 |                                                                       | `{ removals: [removal] }`, newest first                                       |
+| `POST /platform/removals/:id/revoke`     |                                                                       | removal; `404` when no removal is in force for that tenant id                 |
 
 A **tenant** in an answer:
 
@@ -76,6 +79,40 @@ Every mutation writes one row to the tenant's audit log in the same transaction 
 ADR 035. An operator account belongs to the installation, not to a site, so only the installation erases it: a person asks the maintainer, who runs the operation with the **operator id**; nothing derives an operator from an address, a name or an identity-provider subject. `POST /platform/operators/:id/erase` (or `mycel operators erase <id>`) removes, in one transaction, the account row (address, name, issuer and subject, a pending invitation included, and the preferences), every membership of that id and every API key it made on every site, and appends the id to the installation register `operator_erasures` (an id and a time, never an address). The answer lists per site whether a membership went, how many keys were revoked, how many archives expired, and `withoutAdmin` when no member holds `tenant:admin` any more; `changed: false` with `alreadyRegistered: true` means a repeated request found nothing left. Ids in revisions, plans, audit rows and keys stay; every screen shows them as a former team member. Names in free text (prose, key labels, connection purposes) are not found from an id, and the answer says so. Each affected site gets one audit row `platform.operator.erase` with effect `erase` and the operator id as subject; the number of revoked keys is in the hashed input and the revoked keys stay listed on the site. A live session of the erased operator reaches no site at once, and the admin clears its cookie on the next request. A later login with the same identity-provider account is a new account without memberships.
 
 `POST /platform/tenants/:id/admin` with `{ "email": … }` (or `mycel tenants admin-restore <slug> <e-mail>`) repairs a site without an admin: only while no member holds `tenant:admin`, checked under the site's membership lock, it gives that address `tenant:admin` through the same path as `tenant.member.invite` (a member with that address gets the capability added; otherwise a pending invitation, within `operators.max`), audited as `platform.tenant.admin_restore`. On a site that has an admin it is refused with `409`: it is no way to add an admin beside existing ones.
+
+## Removing a site
+
+ADR 015 rule 8. A site is removed in two steps by two parties, so that no front ever holds a role that deletes (ADR 011): the platform API or the command line **registers** the removal, and the worker or the command line **carries it out**.
+
+**Asking.** `POST /platform/tenants/:id/delete` registers a removal and answers `202` with the register row:
+
+```json
+{
+  "tenantId": "018f…",
+  "slug": "demo",
+  "requestedAt": "2026-12-28T10:00:00.000Z",
+  "requestedBy": "a1b2c3d4",
+  "eraseOperators": false,
+  "appliedAt": null,
+  "revokedAt": null
+}
+```
+
+It is refused with `409` for a site that is not suspended (suspend first: a wrong id then never costs a living site) and for a site with a recurring gift or membership that has not ended. Mycel charges mandates itself, so those gifts would stop without a word to their givers; the site's administrator cancels them on the site, which tells the giver, and a suspended site is switched on for that and suspended again. `eraseOperators: true` also erases, as `POST /platform/operators/:id/erase` does, every operator account this removal leaves without a membership or an active key on any site; without it accounts stay, because an account is a person's and not a site's.
+
+**Removing.** The worker's hourly job `tenants.remove` carries out every registration in force; `mycel tenants delete <slug> [--erase-operators]` registers and removes at once. In order: the mail provider is told to forget the site's sending domain; one transaction as `mycel_removal` deletes every row that carries the tenant's id, table by table with children first, and the tenant row last; then every file under `tenants/<id>/` and `exports/<id>/` goes from the store; then the register row gets `appliedAt`. A run that is cut short is finished by the next one. The site is gone when `GET /platform/tenants/:id` answers `404`.
+
+What a removal does not reach:
+
+- **The video library.** A site's videos live in a library at the video provider that the hoster bound to that site (`BUNNY_VIDEO_LIBRARIES`, ADR 039). Delete the library there and take its binding out of the configuration. The run logs how many videos the site had (`videosLeft`), and `mycel tenants delete` prints it.
+- **Backups.** The site is in the installation's snapshots until their rotation drops it.
+- **A site that was switched on again** after it was registered. The run leaves it alone and logs a warning every hour; suspend it again or revoke the registration.
+
+**The register** (`tenant_removals`, `GET /platform/removals`, `mycel tenants removals`) keeps one row per removed site: its id and slug, when, and which platform actor asked (a token fingerprint, `cli`). No person is in it. It is the lasting record of a removal, because the audit log of a removed site goes with the site; the audit rows `platform.tenant.remove` and `platform.tenant.remove.revoke` carry no tenant and name the site as their subject. The slug stays taken for ninety days after the request: `POST /platform/tenants` and `mycel tenants create` answer a conflict until then. An archive with the id of a removed site is refused by `mycel import`.
+
+**Revoking.** `POST /platform/removals/:id/revoke` (`mycel tenants removals revoke <slug>`) withdraws a registration: before the worker ran, the site simply stays; after it, the slug and the id are free again, so the site can be brought back from an archive or a backup without being removed at the next run. Revoking brings nothing back by itself.
+
+**After a restore.** A registered site that exists is removed whenever a run finds it, also when a restore brought it back in whatever state the snapshot had. A snapshot from before the removal holds a register that does not know it: until the backup carries the register across a restore, run `mycel tenants delete <slug>` again for the sites removed since that snapshot, before the sites open ([`../self-hosting.md`](../self-hosting.md#restore)). `mycel tenants removals apply` carries out the register as the worker would.
 
 ## Stuck work
 
@@ -138,6 +175,10 @@ mycel entitlements set <slug> '{"supporters.max": 250}'
 mycel status set <slug> suspended
 mycel operators erase <operator-id>
 mycel tenants admin-restore <slug> <e-mail>
+mycel tenants delete <slug> [--erase-operators]
+mycel tenants removals
+mycel tenants removals apply
+mycel tenants removals revoke <slug>
 mycel ops summary
 mycel ops list jobs|outbox|mail [<slug>]
 mycel ops retry jobs|outbox <id>

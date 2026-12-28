@@ -55,6 +55,32 @@ describe('the traffic meter', () => {
     await meter.stop();
     expect(await month(A, '2026-12-01')).toEqual({ audio: 11, video: 0 });
   });
+
+  it('lets go of the sum of a site that was removed, and keeps one it cannot ask about', async () => {
+    const { clock, uow } = setup();
+    let runs = 0;
+    const failing = {
+      run: (() => {
+        runs += 1;
+        return Promise.reject(new Error('no such tenant'));
+      }) as typeof uow.run,
+    };
+    const B = '00000000-0000-7000-8000-0000000000b2';
+    const meter = trafficMeter({
+      uow: failing,
+      clock,
+      log: noopLogger,
+      intervalMs: 3_600_000,
+      exists: (id) => (id === A ? Promise.resolve(false) : Promise.reject(new Error('down'))),
+    });
+    meter.count(A, 10);
+    meter.count(B, 10);
+    await meter.flush();
+    expect(runs).toBe(2);
+    // A is gone and is not tried again; B could not be asked about and is.
+    await meter.stop();
+    expect(runs).toBe(3);
+  });
 });
 
 describe('one look at a site’s traffic', () => {
