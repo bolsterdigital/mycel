@@ -11,6 +11,7 @@ import type {
 } from '@mycel/core';
 import type { ColumnType, Generated } from 'kysely';
 import type { AnnouncementTable } from '../announcements/table.js';
+import type { SitePassTable, SiteVisibilityTable } from '../visibility/table.js';
 import type { TrafficTable } from '../operations/traffic.js';
 import type { SectionTable } from '../content/section-table.js';
 
@@ -339,6 +340,8 @@ export interface Database {
     item_id: string;
   };
   site_announcements: AnnouncementTable;
+  site_visibility: SiteVisibilityTable;
+  site_passes: SitePassTable;
   media_traffic: TrafficTable;
   content_search: {
     tenant_id: string;

@@ -179,7 +179,13 @@ describe('parseCommand', () => {
       slug: 'demo',
       name: 'Demo',
       locales: ['nl', 'en'],
+      visibility: 'public',
     });
+    expect(parseCommand(['tenants', 'create', 'demo', 'Demo', '--closed'])).toMatchObject({
+      locales: ['nl'],
+      visibility: 'closed',
+    });
+    expect(() => parseCommand(['tenants', 'create', 'demo', 'Demo', '--close'])).toThrow();
     expect(parseCommand(['entitlements', 'set', 'demo', '{"supporters.max": 250}'])).toEqual({
       kind: 'entitlements.set',
       slug: 'demo',

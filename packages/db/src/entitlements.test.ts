@@ -232,10 +232,12 @@ describe.skipIf(skip)('entitlements conformance', () => {
     expect(await identity.tenantAccess(empty.id)).toEqual({
       entitlements: DEFAULT_ENTITLEMENTS,
       status: 'active',
+      visibility: 'public',
     });
     const expected = {
       entitlements: { ...DEFAULT_ENTITLEMENTS, remove_branding: false, 'supporters.max': 250 },
       status: 'active',
+      visibility: 'public',
     };
     expect(await identity.tenantAccess(partial.id)).toEqual(expected);
     expect((await sites.resolve(`ent-part-${run}.${DOMAIN}`))?.access).toEqual(expected);

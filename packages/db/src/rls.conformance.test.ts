@@ -13,6 +13,7 @@ import {
   Invoker,
   buildRegistry,
   confirmationMailSubscriber,
+  issueSitePassCode,
   supporterIngestSubscriber,
   systemPrincipal,
   useCases,
@@ -59,7 +60,8 @@ const APP_ROLE = 'mycel_app';
 // plus the one exception, the identity tables read at authentication time (mycel_auth, 0007)
 // and the hostnames read to resolve the site being visited (mycel_auth, 0008); and the jobs
 // queue the worker claims from (mycel_worker, 0009); and the login-limit windows counted before
-// any tenant exists (mycel_auth, 0018); and who has an item open, swept by the janitor (0038).
+// any tenant exists (mycel_auth, 0018); who has an item open, swept by the janitor (0038); and
+// whether a site is closed, read with its hostname (mycel_auth, 0117).
 const CROSS_TENANT_TABLES = [
   'outbox',
   'rate_limits',
@@ -70,6 +72,7 @@ const CROSS_TENANT_TABLES = [
   'jobs',
   'login_attempts',
   'content_presence',
+  'site_visibility',
 ];
 const ISOLATION = '(tenant_id = current_tenant_id())';
 
@@ -213,6 +216,7 @@ describe.skipIf(skip)('row level security conformance', () => {
         now
       );
     });
+    await invoker.run(useCases.updateSiteVisibility, admin, { visibility: 'closed' });
     await invoker.run(useCases.updateSiteTheme, admin, {
       baseVersion: 0,
       theme: useCases.updateSiteTheme.examples[0].input.theme,
@@ -376,10 +380,9 @@ describe.skipIf(skip)('row level security conformance', () => {
     // An export request (TODO #28, 0022): the row only, no job is run here.
     await invoker.run(useCases.requestExport, admin, {});
     // Memberships and keys through their use cases (TODO #7).
-    await invoker.run(useCases.inviteMember, admin, {
-      email: `member-${run}@example.org`,
-      capabilities: ['content:write'],
-    });
+    const invite = { email: `member-${run}@example.org`, capabilities: ['content:write' as const] };
+    const member = await invoker.run(useCases.inviteMember, admin, invite);
+    await uow.run(admin, (ctx) => issueSitePassCode(ctx, member.operatorId, 'a'.repeat(64)));
     await invoker.run(useCases.createKey, admin, {
       name: 'rls',
       capabilities: ['content:read'],

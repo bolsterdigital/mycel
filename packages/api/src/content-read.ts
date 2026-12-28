@@ -16,7 +16,7 @@
 // Caching matches the HTML of the site (brief § 9): `public` with a strong ETag of revision,
 // locale and a digest of the body (authors' names and the section live outside the revision),
 // and a 304 on If-None-Match; a teaser's tag says `teaser`, so it is never taken for the item.
-// Unknown tenant, unknown item and unpublished locale are one indistinguishable 404, `no-store`,
+// Unknown or closed tenant, unknown item and unpublished locale are one indistinguishable 404, `no-store`,
 // so a later publication is not hidden behind a cached miss. Rejected: an API key per reader
 // (a key in an app leaks, and it would be a second reader identity beside the session), and the
 // use-case route `GET /v1/content.published.get` with its `private` cache (it answers per
@@ -26,10 +26,13 @@ import { Hono } from 'hono';
 import {
   UseCaseError,
   anonymousPrincipal,
+  siteIsOpen,
   useCases,
   type Invoker,
+  type Principal,
   type TenantAccess,
   type TenantDirectory,
+  type TenantInfo,
 } from '@mycel/core';
 import { conditionalJson, etag } from './http-shape.js';
 import { problem } from './problem.js';
@@ -54,14 +57,23 @@ export function createContentReadApp({ invoker, tenants, access }: ContentReadDe
       'cache-control': NO_STORE,
     });
 
+  /**
+   * The site's anonymous visitor, or null for a tenant that does not exist or is closed (ADR 047
+   * rule 3): both read as nothing here, so an address does not say which it is.
+   */
+  async function visitorOf(tenant: TenantInfo | null): Promise<Principal | null> {
+    if (!tenant) return null;
+    const known = await access(tenant.id);
+    return siteIsOpen(known)
+      ? anonymousPrincipal({ id: tenant.id, ...known }, ['content:read'])
+      : null;
+  }
+
   app.get('/:tenant/content/:type/:slug', async (c) => {
     const { type, slug } = c.req.param();
     if (type !== 'page' && type !== 'article') return missing();
-    const tenant = await tenants.findBySlug(c.req.param('tenant'));
-    if (!tenant) return missing();
-    const visitor = anonymousPrincipal({ id: tenant.id, ...(await access(tenant.id)) }, [
-      'content:read',
-    ]);
+    const visitor = await visitorOf(await tenants.findBySlug(c.req.param('tenant')));
+    if (!visitor) return missing();
     const locale = c.req.query('locale');
     let body: string;
     let key: string;
@@ -101,9 +113,8 @@ export function createContentReadApp({ invoker, tenants, access }: ContentReadDe
     if (!tenant) return missing();
     const locale = c.req.query('locale') ?? tenant.defaultLocale;
     if (!tenant.locales.includes(locale)) return missing();
-    const visitor = anonymousPrincipal({ id: tenant.id, ...(await access(tenant.id)) }, [
-      'content:read',
-    ]);
+    const visitor = await visitorOf(tenant);
+    if (!visitor) return missing();
     const offset = Number(c.req.query('offset') ?? '0');
     try {
       const section = await invoker.run(useCases.getPublicSection, visitor, {

@@ -12,7 +12,7 @@ What one tenant may use, as data on the tenant: a flat document of feature switc
 
 | Kind             | Keys                                                                                                                                                                                                                                                |
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| switch           | `mailing.enabled`, `donations.enabled`, `custom_domain`, `api_keys`, `remove_branding`, `ai.assist` (`FEATURE_SWITCHES`)                                                                                                                            |
+| switch           | `mailing.enabled`, `donations.enabled`, `custom_domain`, `api_keys`, `remove_branding`, `public_site`, `ai.assist` (`FEATURE_SWITCHES`)                                                                                                             |
 | block types      | `blocks`: `{ <type>: boolean }`; a type is on unless the document says `false`                                                                                                                                                                      |
 | limit (`LIMITS`) | `supporters.max`, `mail.monthly_max`, `mail.bulk_per_minute`, `media.storage_max_bytes`, `video.storage_max_bytes`, `video.stored_max_minutes`, `operators.max`, `custom_domains.max`, `ai.monthly_max`, `ai.pending_max`, `ai.operator_hourly_max` |
 
@@ -37,6 +37,8 @@ The document has two readings:
 - `SiteDirectory.resolve(hostname)` (`packages/db/src/hostnames.ts`, as `mycel_auth`) for a public page: the resolved site carries the tenant's access, cached per hostname for `SITE_CACHE_TTL_MS`, so a platform change reaches the public site within that window. `invalidate(hostname?)` clears it.
 
 `mycel_app` never reads `tenants.entitlements` or `tenants.status`: it reads the `tenant_directory` view (migration 0008), which leaves both out (0010).
+
+The same read brings the site's own `visibility` (`site_visibility`, 0117). It is no entitlement, but a front needs both before a tenant context exists: `siteIsOpen(access)` is the one place that combines them (ADR 047 rule 1). Without `public_site` a site is closed to visitors whatever its own setting says.
 
 **Carried** on the `Principal` (`packages/core/src/principal.ts`) as `entitlements` and `tenantStatus`. `systemPrincipal(tenantId, job, access?)` without `access` carries the defaults and `active`; outbox subscribers use it that way, because ingest is not growth (the seat was reserved at the signup) and a confirmation mail belongs to a signup accepted before any suspension.
 

@@ -122,6 +122,10 @@ export const TABLES = {
   site_navigation_locales: 'export',
   site_navigation_refs: 'export',
   site_announcements: 'export',
+  // Whether visitors may see the site (0117): a closed site arrives closed.
+  site_visibility: 'export',
+  // Codes and passes of this installation's admin for this address, gone within twelve hours.
+  site_passes: 'operational',
   tenant_memberships: 'export',
   // Credentials of this installation: a key's hash is all a request needs to match, so a key that
   // travelled would work on the importing side, for whoever wrote or kept the archive. The operator
@@ -218,6 +222,7 @@ export const EXPORT_ORDER: readonly ExportTable[] = [
   'site_navigation_locales',
   'site_navigation_refs',
   'site_announcements',
+  'site_visibility',
   'campaigns',
   'campaign_participations',
   'mandates',

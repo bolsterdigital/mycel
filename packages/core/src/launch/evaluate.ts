@@ -3,7 +3,7 @@
 // read costs a fixed number of queries whatever the outcome. A check says `warn` where a site may
 // deliberately differ (no statistics, an unverified second domain) and `fail` only where going
 // live would visibly break something: no home page, nobody to run the site, payments that cannot
-// be taken, a domain that does not serve.
+// be taken, a domain that does not serve, a site still closed to visitors.
 
 import type { CheckOutcome } from './model.js';
 import type { LaunchCheck } from './steps.js';
@@ -27,6 +27,8 @@ export interface LaunchFacts {
     primary: boolean;
     verified: boolean;
   }[];
+  /** The site's own setting, and whether its host allows it to be public (ADR 047). */
+  site: { visibility: 'public' | 'closed'; allowed: boolean };
   /** What the status page counts as asking for an administrator (`judgeOps`). */
   ops: { jobs: number; mails: number; erasures: number };
 }
@@ -128,6 +130,13 @@ function customDomain({ hostnames }: LaunchFacts): CheckOutcome {
       };
 }
 
+function sitePublic({ site }: LaunchFacts): CheckOutcome {
+  if (!site.allowed) return { result: 'fail', detail: { code: 'site-public.not-allowed' } };
+  return site.visibility === 'public'
+    ? ok('site-public.ok')
+    : { result: 'fail', detail: { code: 'site-public.closed' } };
+}
+
 function opsHealthy({ ops }: LaunchFacts): CheckOutcome {
   const params = Object.fromEntries(
     Object.entries(ops)
@@ -147,5 +156,6 @@ export const LAUNCH_CHECKS: Readonly<Record<LaunchCheck, (facts: LaunchFacts) =>
   'mollie-live': mollieLive,
   analytics,
   'custom-domain': customDomain,
+  'site-public': sitePublic,
   'ops-healthy': opsHealthy,
 };

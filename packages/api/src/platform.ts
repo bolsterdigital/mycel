@@ -26,6 +26,7 @@ import {
   noopLogger,
   type OperatorErasureResult,
   notFound,
+  SiteVisibility,
   TenantStatus,
   type TenantUsage,
   UseCaseError,
@@ -44,6 +45,7 @@ export interface PlatformTenantView {
   defaultLocale: string;
   locales: string[];
   status: TenantStatus;
+  visibility: SiteVisibility;
   primaryHostname: string | null;
   storedEntitlements: EntitlementsDocument;
   entitlements: Entitlements;
@@ -57,6 +59,7 @@ export interface PlatformStore {
     locales: string[];
     defaultLocale?: string | undefined;
     entitlements?: EntitlementsDocument | undefined;
+    visibility?: SiteVisibility | undefined;
   }): Promise<PlatformTenantView>;
   list(): Promise<PlatformTenantView[]>;
   get(id: string): Promise<PlatformTenantView | null>;
@@ -121,6 +124,7 @@ const CreateTenant = z
     locales: z.array(Locale).min(1),
     defaultLocale: Locale.optional(),
     entitlements: EntitlementsDocument.optional(),
+    visibility: SiteVisibility.optional(),
   })
   .strict();
 const SetStatus = z.object({ status: TenantStatus }).strict();

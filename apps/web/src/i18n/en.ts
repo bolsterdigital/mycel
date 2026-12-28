@@ -13,6 +13,7 @@ import { audience } from './en/audience.js';
 import { blocks } from './en/blocks.js';
 import { content } from './en/content.js';
 import { giving } from './en/giving.js';
+import { launch } from './en/launch.js';
 import { media } from './en/media.js';
 import { podcast } from './en/podcast.js';
 import { profile } from './en/profile.js';
@@ -22,6 +23,7 @@ import { site } from './en/site.js';
 /** The areas in merge order; a key in two of them would be silently overwritten by the spread. */
 export const enAreas = [
   admin,
+  launch,
   podcast,
   profile,
   content,
@@ -35,6 +37,7 @@ export const enAreas = [
 
 export const en = {
   ...admin,
+  ...launch,
   ...podcast,
   ...profile,
   ...content,

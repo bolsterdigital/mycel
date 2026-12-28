@@ -14,6 +14,7 @@
 import { EntitlementsDocument, TenantStatus } from '../entitlements/model.js';
 import { UseCaseError } from '../errors.js';
 import { Locale } from '../i18n/locale.js';
+import { SiteVisibility } from '../visibility/model.js';
 import { platformHostname, platformOriginHost } from './model.js';
 import type { PlatformConfig } from './ports.js';
 
@@ -30,6 +31,8 @@ export interface TenantDraft {
   /** Defaults to the first locale. */
   defaultLocale?: string | undefined;
   entitlements?: unknown;
+  /** Defaults to `public`; `closed` starts a site only its team can see (ADR 047 rule 2). */
+  visibility?: unknown;
 }
 
 /** A tenant as it will be written: every default filled in, its platform hostname derived. */
@@ -39,6 +42,7 @@ export interface PlannedTenant {
   locales: string[];
   defaultLocale: string;
   entitlements: EntitlementsDocument;
+  visibility: SiteVisibility;
   hostname: string;
 }
 
@@ -63,6 +67,15 @@ export function parseTenantStatus(status: unknown): TenantStatus {
   return parsed.data;
 }
 
+export function parseSiteVisibility(visibility: unknown): SiteVisibility {
+  const parsed = SiteVisibility.safeParse(visibility);
+  if (!parsed.success)
+    throw new UseCaseError('invalid_input', 'visibility must be public or closed', [
+      { path: 'visibility', message: 'invalid' },
+    ]);
+  return parsed.data;
+}
+
 /**
  * Check a new tenant and fill in its defaults. Refuses a slug that is no DNS label, entitlements
  * outside the schema, a locale that is no `Locale` (ADR 007; the API schema checks the same
@@ -78,6 +91,7 @@ export function planTenant(
       { path: 'slug', message: 'invalid' },
     ]);
   const entitlements = parseEntitlementsDocument(draft.entitlements ?? {});
+  const visibility = parseSiteVisibility(draft.visibility ?? 'public');
   const hostname = platformHostname(draft.slug, platform.domain);
   if (
     hostname === platformOriginHost(platform.platformOrigin) ||
@@ -101,5 +115,13 @@ export function planTenant(
     throw new UseCaseError('invalid_input', 'defaultLocale must be one of locales', [
       { path: 'defaultLocale', message: 'invalid' },
     ]);
-  return { slug: draft.slug, name: draft.name, locales, defaultLocale, entitlements, hostname };
+  return {
+    slug: draft.slug,
+    name: draft.name,
+    locales,
+    defaultLocale,
+    entitlements,
+    visibility,
+    hostname,
+  };
 }

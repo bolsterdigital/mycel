@@ -33,6 +33,7 @@ export const LaunchCheck = z.enum([
   'mollie-live',
   'analytics',
   'custom-domain',
+  'site-public',
   'ops-healthy',
 ]);
 export type LaunchCheck = z.infer<typeof LaunchCheck>;
@@ -80,6 +81,7 @@ export const LAUNCH_STEPS: readonly LaunchStepDefinition[] = [
   step('custom-domain', 'launch', 'shared', { group: 'domain', check: 'custom-domain' }),
   step('mollie-live', 'launch', 'organisation', { group: 'giving', check: 'mollie-live' }),
   step('live-test-payment', 'launch', 'shared', { group: 'giving' }),
+  step('site-public', 'launch', 'organisation', { check: 'site-public' }),
   step('ops-healthy', 'launch', 'platform', { check: 'ops-healthy' }),
 
   step('smoke-test', 'after', 'shared'),

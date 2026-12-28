@@ -23,6 +23,7 @@ const facts = (over: Partial<LaunchFacts> = {}): LaunchFacts => ({
     { hostname: 'site.mycel.test', kind: 'platform', primary: false, verified: true },
     { hostname: 'example.org', kind: 'custom', primary: true, verified: true },
   ],
+  site: { visibility: 'public', allowed: true },
   ops: { jobs: 0, mails: 0, erasures: 0 },
   ...over,
 });
@@ -108,6 +109,18 @@ describe('launch checks', () => {
       { hostnames: [{ hostname: 'example.org', kind: 'custom', primary: false, verified: true }] },
       'warn',
       'custom-domain.not-primary',
+    ],
+    [
+      'site-public',
+      { site: { visibility: 'closed', allowed: true } },
+      'fail',
+      'site-public.closed',
+    ],
+    [
+      'site-public',
+      { site: { visibility: 'public', allowed: false } },
+      'fail',
+      'site-public.not-allowed',
     ],
     ['ops-healthy', { ops: { jobs: 2, mails: 0, erasures: 1 } }, 'warn', 'ops-healthy.attention'],
   ] as const)('%s: %o gives %s', (check, over, result, code) => {

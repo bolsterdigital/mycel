@@ -13,6 +13,7 @@
 // `npm run platform`).
 
 import { z } from 'zod';
+import type { SiteVisibility } from '../visibility/model.js';
 
 const Switch = z.boolean();
 const Limit = z.number().int().nonnegative();
@@ -21,6 +22,7 @@ export const FEATURE_SWITCHES = [
   'mailing.enabled',
   'donations.enabled',
   'custom_domain',
+  'public_site',
   'api_keys',
   'remove_branding',
   'ai.assist',
@@ -51,6 +53,8 @@ export const Entitlements = z
     'mailing.enabled': Switch,
     'donations.enabled': Switch,
     custom_domain: Switch,
+    /** Off, the site is closed whatever its own setting says (ADR 047 rule 1). */
+    public_site: Switch,
     api_keys: Switch,
     remove_branding: Switch,
     'ai.assist': Switch,
@@ -82,6 +86,7 @@ export const DEFAULT_ENTITLEMENTS: Entitlements = Object.freeze({
   'mailing.enabled': true,
   'donations.enabled': true,
   custom_domain: true,
+  public_site: true,
   api_keys: true,
   remove_branding: false,
   'ai.assist': true,
@@ -134,13 +139,18 @@ export function effectiveEntitlements(stored: unknown): Entitlements {
 export const TenantStatus = z.enum(['active', 'suspended']);
 export type TenantStatus = z.infer<typeof TenantStatus>;
 
-/** What a front loads with the tenant before a tenant context exists, and puts on the Principal. */
+/**
+ * What a front loads with the tenant before a tenant context exists. Entitlements and status go on
+ * the Principal; `visibility` is the front's own question (`siteIsOpen`), asked before there is one.
+ */
 export interface TenantAccess {
   entitlements: Entitlements;
   status: TenantStatus;
+  visibility: SiteVisibility;
 }
 
 export const DEFAULT_ACCESS: TenantAccess = Object.freeze({
   entitlements: DEFAULT_ENTITLEMENTS,
   status: 'active' as const,
+  visibility: 'public' as const,
 });

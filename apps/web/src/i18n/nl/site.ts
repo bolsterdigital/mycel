@@ -355,6 +355,19 @@ export const site: Partial<Record<UiKey, string>> = {
     "De menu's in deze taal offline halen? Bezoekers zien daar dan geen menu's tot je opnieuw publiceert.",
   'admin.navigation.unpublish.confirm': 'Ja, offline halen',
   'admin.domains.title': 'Domeinen',
+  'admin.domains.visibility.title': 'Wie de site ziet',
+  'admin.domains.visibility.public': 'De site is openbaar: iedereen kan hem bekijken.',
+  'admin.domains.visibility.closed':
+    'De site is niet openbaar: alleen jij en je team zien hem. Bezoekers krijgen op elk adres een vaste pagina zonder jullie naam of inhoud.',
+  'admin.domains.visibility.notAllowed':
+    'Openbaar zetten kan nu niet: dat staat voor deze site uit. Vraag je hoster om het aan te zetten.',
+  'admin.domains.visibility.open': 'Zet de site openbaar',
+  'admin.domains.visibility.close': 'Sluit de site',
+  'admin.domains.visibility.closeQuestion':
+    'Bezoekers zien dan niets meer van de site en kunnen geen formulier meer insturen. Links om te bevestigen of af te melden blijven werken.',
+  'admin.domains.visibility.closeConfirm': 'Ja, sluit de site',
+  'admin.domains.visibility.done.public': 'De site is openbaar.',
+  'admin.domains.visibility.done.closed': 'De site is niet meer openbaar.',
   'admin.domains.addresses': 'Adressen van de site',
   'admin.domains.intro':
     'De site wordt geserveerd op de primaire hostnaam, het adres van de site; elke andere hostnaam verwijst daarheen door. Voeg je eigen domein toe, zet de DNS-records, controleer ze en kies het adres.',

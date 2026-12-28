@@ -209,6 +209,7 @@ describe.skipIf(skip)('tenant export and import', () => {
       name: 'export',
       capabilities: ['content:read'],
     });
+    await invoker.run(useCases.updateSiteVisibility, admin, { visibility: 'closed' });
     await invoker.run(useCases.addHostname, admin, { hostname: `www.${t.slug}.example` });
     const media = await invoker.run(
       useCases.uploadMedia,

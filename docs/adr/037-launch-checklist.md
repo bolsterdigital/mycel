@@ -4,6 +4,7 @@
 - **Date**: 2026-11-20
 - **Builds on**: ADR 002 (RLS), ADR 007 (localisation), ADR 009 (MCP, same authorization), ADR 011 (outbox and background work), ADR 014 (hostnames), ADR 015 (entitlements), ADR 035 (operator erasure)
 - **Supersedes**: nothing
+- **Amended**: 2026-12-28 by [ADR 047](047-closed-site.md) (rule 6: a site can be closed, and opening it does not consult the list either)
 
 ## Context
 
@@ -21,7 +22,7 @@ Taking a site live, or moving a Dreamkit site to Mycel, takes a few dozen steps 
 
 5. **The verdict.** A step is complete when it is ticked, when its check passes, or when its check warns and someone accepted the warning. A failing check cannot be accepted, only fixed or switched off. The site is ready to go live when every applicable step of `prepare` and `launch` is complete; `after` counts for progress, not for the verdict.
 
-6. **The list advises; it never blocks.** Publishing, adding a domain, taking payments and sending mail do not consult the checklist. A site in Mycel is reachable as soon as it has a hostname, so there is no single "go live" act to gate, and a gate would turn a forgotten tick into an outage.
+6. **The list advises; it never blocks.** Publishing, adding a domain, taking payments and sending mail do not consult the checklist. A site in Mycel is reachable as soon as it has a hostname, unless it was closed (ADR 047); opening it is one act, and the list does not gate that either, because a gate would turn a forgotten tick into an outage.
 
 7. **Reading and changing the list need `tenant:admin`,** the capability of the domains and members screens; the facts are read through ports, not through the other modules' use cases, so no further capability is needed and nothing more is disclosed than an administrator already sees. `launch.checklist.get` and `launch.step.update` are MCP tools with the same authorization (ADR 009). The use cases run in the tenant's transaction under RLS (ADR 002); there is no cross-tenant view.
 

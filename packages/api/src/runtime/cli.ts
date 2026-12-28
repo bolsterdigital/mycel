@@ -20,6 +20,7 @@ import {
   SiteFontRole,
   SiteFontStyle,
   SiteFontWeight,
+  type SiteVisibility,
   type TenantStatus,
 } from '@mycel/core';
 import {
@@ -55,7 +56,7 @@ import type { WordpressOptions } from './wordpress.js';
 export const USAGE = `usage:
   mycel setup --tenant <slug> --name <name> --operator <e-mail> [--locales nl,en] [--hostname <domain>]
   mycel tenants list
-  mycel tenants create <slug> <name> [locales, comma-separated]
+  mycel tenants create <slug> <name> [locales, comma-separated] [--closed]
   mycel entitlements set <slug> <json document>
   mycel status set <slug> active|suspended
   mycel operators erase <operator-id>
@@ -80,7 +81,13 @@ export const USAGE = `usage:
 export type Command =
   | { kind: 'setup'; input: SetupInput }
   | { kind: 'tenants.list' }
-  | { kind: 'tenants.create'; slug: string; name: string; locales: string[] }
+  | {
+      kind: 'tenants.create';
+      slug: string;
+      name: string;
+      locales: string[];
+      visibility: SiteVisibility;
+    }
   | { kind: 'entitlements.set'; slug: string; document: unknown }
   | { kind: 'status.set'; slug: string; status: TenantStatus }
   | { kind: 'operators.erase'; operatorId: string }
@@ -364,8 +371,17 @@ export function parseCommand(argv: readonly string[]): Command {
   }
   if (noun === 'blob' && verb === 'init' && rest.length === 0) return { kind: 'blob.init' };
   if (noun === 'tenants' && verb === 'list' && rest.length === 0) return { kind: 'tenants.list' };
-  if (noun === 'tenants' && verb === 'create' && rest[0] && rest[1] && rest.length <= 3)
-    return { kind: 'tenants.create', slug: rest[0], name: rest[1], locales: localesOf(rest[2]) };
+  if (noun === 'tenants' && verb === 'create') {
+    const [slug, name, locales, ...more] = rest.filter((a) => a !== '--closed');
+    if (slug && name && !more.length && !locales?.startsWith('--'))
+      return {
+        kind: 'tenants.create',
+        slug,
+        name,
+        locales: localesOf(locales),
+        visibility: rest.includes('--closed') ? 'closed' : 'public',
+      };
+  }
   if (noun === 'entitlements' && verb === 'set' && rest[0] && rest[1] && rest.length === 2) {
     let document: unknown;
     try {
@@ -404,7 +420,7 @@ export const version = (): string => buildVersion();
 const iso = (d: Date | string | null | undefined) => (d ? new Date(d).toISOString() : '-');
 
 const show = (t: PlatformTenant) =>
-  `${t.slug}\t${t.status}\t${t.primaryHostname ?? '-'}\t${t.id}\t${JSON.stringify(t.storedEntitlements)}`;
+  `${t.slug}\t${t.status}\t${t.primaryHostname ?? '-'}\t${t.id}\t${JSON.stringify(t.storedEntitlements)}\t${t.visibility}`;
 
 async function main(argv: string[]): Promise<number> {
   let command: Command;
@@ -664,8 +680,8 @@ async function main(argv: string[]): Promise<number> {
         break;
       }
       case 'tenants.create': {
-        const { slug, name, locales } = command;
-        const t = await store.create({ slug, name, locales });
+        const { slug, name, locales, visibility } = command;
+        const t = await store.create({ slug, name, locales, visibility });
         console.log(`platform: created tenant ${t.id} (${t.slug})`);
         console.log(show(t));
         break;

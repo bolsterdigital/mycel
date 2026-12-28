@@ -47,6 +47,7 @@
     OperatorAvatar,
     type IconName,
   } from '#lib/admin/ui/index.js';
+  import { Button, Notice } from '#lib/admin/ui/index.js';
   import { inNewsletter, navEntries, newsletterEntries } from '#lib/admin/nav.js';
   import { MANAGE_SOURCES } from '#lib/admin/attention/words.js';
   import '#lib/admin/attention/attention.css';
@@ -302,6 +303,16 @@
     </details>
   </aside>
   <div class="admin-workspace" id="admin-main" tabindex="-1">
+    {#if data.viewClosedSite}
+      <section class="admin-closed-site" aria-label={t('admin.closed.label')}>
+        <Notice live={false}>
+          <p>{t('admin.closed.line')}</p>
+          <p>
+            <Button variant="secondary" href={data.viewClosedSite}>{t('admin.closed.view')}</Button>
+          </p>
+        </Notice>
+      </section>
+    {/if}
     {@render children()}
   </div>
 </div>

@@ -17,16 +17,16 @@ The token is compared in constant time. It grants everything this page describes
 
 Every request carries `Authorization: Bearer <PLATFORM_API_TOKEN>`; without it, or with a wrong one, the answer is `401` Problem Details. Errors are Problem Details (`urn:mycel:problem:<code>`) like the tenant API.
 
-| Method and path                          | Body                                                     | Answer                                                                        |
-| ---------------------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `POST /platform/tenants`                 | `{ slug, name, locales, defaultLocale?, entitlements? }` | `201` tenant; `409` on a collision                                            |
-| `GET /platform/tenants`                  |                                                          | `{ tenants: [tenant] }`                                                       |
-| `GET /platform/tenants/:id`              |                                                          | tenant, or `404`                                                              |
-| `GET /platform/tenants/:id/usage`        |                                                          | usage, or `404`                                                               |
-| `PUT /platform/tenants/:id/entitlements` | the full document (any subset of the keys below)         | tenant, `400` on an unknown key                                               |
-| `PUT /platform/tenants/:id/status`       | `{ status: "active" \| "suspended" }`                    | tenant                                                                        |
-| `POST /platform/operators/:id/erase`     |                                                          | erasure result; `404` for an id nobody knows                                  |
-| `POST /platform/tenants/:id/admin`       | `{ email }`                                              | restore result; `409` when the site has an admin, `404` for an unknown tenant |
+| Method and path                          | Body                                                                  | Answer                                                                        |
+| ---------------------------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `POST /platform/tenants`                 | `{ slug, name, locales, defaultLocale?, entitlements?, visibility? }` | `201` tenant; `409` on a collision                                            |
+| `GET /platform/tenants`                  |                                                                       | `{ tenants: [tenant] }`                                                       |
+| `GET /platform/tenants/:id`              |                                                                       | tenant, or `404`                                                              |
+| `GET /platform/tenants/:id/usage`        |                                                                       | usage, or `404`                                                               |
+| `PUT /platform/tenants/:id/entitlements` | the full document (any subset of the keys below)                      | tenant, `400` on an unknown key                                               |
+| `PUT /platform/tenants/:id/status`       | `{ status: "active" \| "suspended" }`                                 | tenant                                                                        |
+| `POST /platform/operators/:id/erase`     |                                                                       | erasure result; `404` for an id nobody knows                                  |
+| `POST /platform/tenants/:id/admin`       | `{ email }`                                                           | restore result; `409` when the site has an admin, `404` for an unknown tenant |
 
 A **tenant** in an answer:
 
@@ -38,11 +38,14 @@ A **tenant** in an answer:
   "defaultLocale": "nl",
   "locales": ["nl", "en"],
   "status": "active",
+  "visibility": "public",
   "primaryHostname": "example.mycel.site",
   "storedEntitlements": { "remove_branding": false, "supporters.max": 250 },
   "entitlements": { "mailing.enabled": true, "…": "…", "supporters.max": 250 }
 }
 ```
+
+`visibility` is the site's own setting, `public` or `closed` (ADR 047). Creation takes the first value, `public` when left out; after that only the site's administrator changes it. What the hoster decides is the entitlement `public_site`: with it off, visitors get the fixed page of a closed site and "make public" is refused.
 
 `storedEntitlements` is exactly what the hoster last sent; `entitlements` is that document merged over the defaults, which is what the tenant gets. `PUT …/entitlements` replaces the stored document: send the whole thing, not a patch.
 
@@ -102,6 +105,7 @@ Flat keys, the names of ADR 015 rule 2. Missing keys get the default; an empty d
 | `custom_domain`            | switch            | `true`        | `tenant.hostname.add`                                     |
 | `api_keys`                 | switch            | `true`        | `tenant.key.create`                                       |
 | `remove_branding`          | switch            | `false`       | the public layout: `false` shows the credit               |
+| `public_site`              | switch            | `true`        | `tenant.visibility.update` and the gate of a closed site  |
 | `blocks`                   | `{ type: false }` | `{}` (all on) | (per block type when a tree is saved)                     |
 | `supporters.max`           | limit             | 1 000 000     | `form.submit`, for a new address only                     |
 | `mail.monthly_max`         | limit             | 1 000 000     | form mail and `mailing.edition.send`                      |
@@ -126,7 +130,7 @@ When a change shows: the API and the admin read entitlements and status with the
 
 ```sh
 mycel tenants list
-mycel tenants create <slug> <name> nl,en
+mycel tenants create <slug> <name> nl,en [--closed]
 mycel entitlements set <slug> '{"supporters.max": 250}'
 mycel status set <slug> suspended
 mycel operators erase <operator-id>

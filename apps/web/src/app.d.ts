@@ -10,6 +10,11 @@ declare global {
       lang?: string;
       /** The site a public request is for, from the hostname or the dev path (hooks.server.ts). */
       site?: Site;
+      /**
+       * How this request got past the gate of a closed site: with a view pass, or on a route that
+       * stays open. Unset on an open site (lib/server/public/closed/gate.ts).
+       */
+      closed?: 'viewing' | 'open-route';
       /** `site.tenant`, for handlers that only need the tenant (ADR 002 rule 3). */
       tenant?: TenantInfo;
       /** The logged-in operator on /admin/*, from the signed session cookie (hooks.server.ts). */

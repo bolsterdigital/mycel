@@ -69,6 +69,7 @@ import { personErasureRepository } from './people/erasures.js';
 import { tenantExportRepository } from './portability/tenant-exports.js';
 import { hostnameRepository } from './hostnames.js';
 import { sendingDomainRepository } from './mailing/sending-domains.js';
+import { sitePassRepository, siteVisibilityRepository } from './visibility/repository.js';
 import { launchStepRepository } from './launch/repository.js';
 import { resultMailsRepository } from './results/repository.js';
 import { enterTenant } from './infra/roles.js';
@@ -379,6 +380,8 @@ export function createUnitOfWork(db: Kysely<Database>, deps: UnitOfWorkDeps): Un
           operators: operatorRepository(trx),
           members: membershipRepository(trx, tenantId),
           attentionReads: attentionReadsRepository(trx),
+          siteVisibility: siteVisibilityRepository(trx, tenantId),
+          sitePasses: sitePassRepository(trx, tenantId),
           launchSteps: launchStepRepository(trx, tenantId),
           resultMails: resultMailsRepository(trx, tenantId),
           apiKeys: apiKeyRepository(trx, tenantId),

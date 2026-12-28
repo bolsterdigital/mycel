@@ -205,6 +205,11 @@ export const publicSite: Partial<Record<UiKey, string>> = {
   'public.navigation.home': 'Home',
   'public.navigation.search': 'Zoeken',
   'credit.runsOnMycel': 'Draait op Mycel',
+  'site.closed.title': 'Deze site is niet openbaar',
+  'site.closed.body': 'Hoor je bij het team? Log dan in om de site te bekijken.',
+  'site.closed.retry':
+    'Inloggen om de site te bekijken is niet gelukt. Probeer het opnieuw in deze browser.',
+  'site.closed.view': 'Inloggen en bekijken',
   'site.suspended.title': 'Deze site staat stil',
   'site.suspended.body': 'Je kunt deze site nog lezen, maar hij neemt voorlopig niets nieuws aan.',
   'block.callout.info': 'Informatie',

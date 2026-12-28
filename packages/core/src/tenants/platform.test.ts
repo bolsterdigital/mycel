@@ -26,6 +26,7 @@ describe('planTenant', () => {
       locales: ['nl'],
       defaultLocale: 'nl',
       entitlements: {},
+      visibility: 'public',
       hostname: 'bij1.mycel.test',
     });
     expect(

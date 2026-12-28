@@ -40,6 +40,8 @@ Login starts and callbacks are rate limited together per client, keyed by `Signe
 
 For development and the end-to-end tests, `scripts/e2e/mock-oidc.mjs` is a minimal OpenID provider: discovery, a "sign in as" form that works without JavaScript (untick "verified" for an unverified address), a token endpoint that checks the PKCE verifier and a JWKS. The subject is derived from the address, so the same address is the same operator across restarts. It refuses to start with `NODE_ENV=production`.
 
+A member can also hold a **view pass** for a closed site (ADR 047 rules 5 to 7). It lives on the site's own address, names nobody there and carries no capability, so it is not a session and opens nothing in the admin; [hostnames.md](hostnames.md#a-closed-site) has the steps.
+
 ## Database roles
 
 | Role                  | What it does                                                                                                                                                                                            |

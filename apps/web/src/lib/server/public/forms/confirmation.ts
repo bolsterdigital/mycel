@@ -8,7 +8,7 @@ import {
   formConfirmationFlow,
   useCases,
 } from '@mycel/core';
-import type { TenantAccess } from '@mycel/core';
+import type { TenantRef } from '@mycel/core';
 import type { RenderBlock } from '#lib/blocks/model.js';
 import { parseContentPath, plainSitePath, thanksPath } from '../content-route.js';
 import { runtime } from '../../runtime.js';
@@ -27,7 +27,7 @@ export function confirmationBack(back: string | null, locale: string, fallback: 
 }
 
 export function readConfirmation(
-  tenant: TenantAccess & { id: string },
+  tenant: Exclude<TenantRef, string>,
   id: string,
   locale: string,
   preferred?: ReturnType<typeof confirmationBack>
