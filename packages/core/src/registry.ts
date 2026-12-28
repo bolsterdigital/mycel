@@ -145,6 +145,9 @@ export const ANONYMOUS_USE_CASES: ReadonlySet<string> = new Set([
   'reader.session.get',
   'reader.signin.complete',
   'reader.signin.request',
+  // The one bar above the header (ADR 045 rule 5): its words and its address, as every page shows
+  // them; drafts, planned bars and the ones waiting behind it stay `site.announcement.list`'s.
+  'site.announcement.resolve',
   'site.brand.get',
   'site.chrome.get',
   // MY-302: the renderer declares the uploaded faces; the licence is the platform's statement.

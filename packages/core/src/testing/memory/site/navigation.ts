@@ -3,10 +3,10 @@
 // shared mode queues as well, which only makes two memory deletes wait for each other, never the
 // order of a lock that matters.
 
-import { navigationReferences } from '../../navigation/model.js';
-import type { NavigationRepository, PublishedTarget } from '../../navigation/ports.js';
-import { anchorBlockIds } from '../../navigation/resolve.js';
-import type { TenantStore } from './store.js';
+import { navigationReferences } from '../../../navigation/model.js';
+import type { NavigationRepository, PublishedTarget } from '../../../navigation/ports.js';
+import { anchorBlockIds } from '../../../navigation/resolve.js';
+import type { TenantStore } from '../store.js';
 
 export function memoryNavigation(s: TenantStore, lock: () => Promise<void>): NavigationRepository {
   const nav = s.navigation;
@@ -61,7 +61,7 @@ export function memoryNavigation(s: TenantStore, lock: () => Promise<void>): Nav
       return [...found].map(([menuId, name]) => ({ menuId, name }));
     },
     existingItems: async (ids) => new Set(ids.filter((id) => live(id))),
-    async publishedTargets(ids, locale) {
+    async publishedTargets(ids, locale, { anchors = true } = {}) {
       const out = new Map<string, PublishedTarget>();
       for (const id of ids) {
         const item = live(id);
@@ -78,7 +78,8 @@ export function memoryNavigation(s: TenantStore, lock: () => Promise<void>): Nav
           title: doc.title[locale] ?? null,
           featuredTitle: doc.featured?.title?.[locale] ?? null,
           access: doc.access.level,
-          blockIds: anchorBlockIds(doc),
+          startsAt: (doc.type === 'page' && doc.event?.startsAt) || null,
+          blockIds: anchors ? anchorBlockIds(doc) : [],
         });
       }
       return out;

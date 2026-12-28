@@ -15,7 +15,7 @@ Short map; the reasoning is in [`../adr/`](../adr/).
                  │ campaigns · results · media · forms · supporters · mailing │
                  │ connections · navigation · readers · money · analytics     │
                  │ integrations · assist · attention · audit · launch · jobs  │
-                 │ ops · use-case registry                                    │
+                 │ ops · announcements · use-case registry                    │
                  │ ports: UnitOfWork, Clock, Ids, Signer, EventBus, Scheduler,│
                  │        Mailer, EmailRenderer, BlobStore, ImageProcessor,   │
                  │        MediaDelivery, PaymentProvider, TextModel,          │

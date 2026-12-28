@@ -50,6 +50,12 @@ export interface PublishedTarget {
   featuredTitle: string | null;
   access: 'public' | 'members' | 'tier';
   /**
+   * When an event page starts, on the site's wall clock (`LocalDateTime`); null for anything
+   * else. Given for a restricted event too, whose date is not part of its teaser (ADR 016): a
+   * caller may count with it and shows it only when `access` is `public` (ADR 045 rule 6).
+   */
+  startsAt: string | null;
+  /**
    * The top-level block ids of the published revision a visitor sees, for an anchor
    * (`anchorBlockIds`): all but `paywall`, which is only the teaser boundary, and of a restricted
    * item only those of its teaser.
@@ -78,10 +84,15 @@ export interface NavigationRepository {
   referencingMenus(itemId: string): Promise<{ menuId: string; name: string }[]>;
   /** Of these ids, the pages and articles that exist outside the trash. */
   existingItems(itemIds: readonly string[]): Promise<Set<string>>;
-  /** One batched read of the published targets in a locale, by item id; others are absent. */
+  /**
+   * One batched read of the published targets in a locale, by item id; others are absent. With
+   * `anchors: false` the blocks are not read and every `blockIds` is empty: they are most of the
+   * cost, and only a menu links to one.
+   */
   publishedTargets(
     itemIds: readonly string[],
-    locale: string
+    locale: string,
+    options?: { anchors?: boolean }
   ): Promise<Map<string, PublishedTarget>>;
 }
 

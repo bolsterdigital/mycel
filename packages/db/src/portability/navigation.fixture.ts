@@ -3,7 +3,7 @@
 // and reference. Rejected: a URL-only menu, which would leave `site_navigation_refs` empty.
 // The target page switches the pre-footer off, and a zone is placed, so the export carries
 // both. The target is renamed after its publication, so `content_redirects` (0062) has a row: its
-// old address forwards to it.
+// old address forwards to it. An announcement bar leads to the same page and is on (0113).
 import { useCases, type Invoker, type Principal } from '@mycel/core';
 
 export async function seedNavigation(invoker: Invoker, admin: Principal) {
@@ -57,5 +57,13 @@ export async function seedNavigation(invoker: Invoker, admin: Principal) {
   await invoker.run(useCases.publishNavigation, admin, {
     revisionId: saved.revisionId!,
     locale: 'nl',
+  });
+  const bar = await invoker.run(useCases.createAnnouncement, admin, {
+    target: { kind: 'content', itemId: item.id },
+    text: { nl: 'Kom ook naar het menudoel' },
+  });
+  await invoker.run(useCases.publishAnnouncement, admin, {
+    announcementId: bar.id,
+    baseVersion: bar.version,
   });
 }

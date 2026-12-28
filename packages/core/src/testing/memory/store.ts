@@ -10,6 +10,7 @@ import type { BulkPlan, BulkResult } from '../../content/bulk/model.js';
 import type { PresenceEntry } from '../../content/presence/model.js';
 
 import type { AuditEntry } from '../../audit/model.js';
+import type { Announcement } from '../../announcements/model.js';
 import type { NavigationRevision } from '../../navigation/ports.js';
 import type { AssistSettings, AssistSuggestion } from '../../assist/ports.js';
 import type { ConnectionAttempt, ConnectionIntent } from '../../connections/intents.js';
@@ -100,6 +101,8 @@ export interface TenantStore {
     revisions: Map<string, NavigationRevision>;
     locales: Map<string, { revisionId: string; publishedAt: Date }>;
   };
+  /** `site_announcements` (0113), keyed by id. */
+  announcements: Map<string, Announcement>;
   /** `content_block_refs`, keyed by revision id. */
   blockRefs: Map<string, DocumentReference[]>;
   personGroups: Map<string, PersonGroup>;
@@ -248,6 +251,7 @@ const emptyTenant = (): TenantStore => ({
   redirects: new Map(),
   revisions: new Map(),
   navigation: { head: null, revisions: new Map(), locales: new Map() },
+  announcements: new Map(),
   blockRefs: new Map(),
   personGroups: new Map(),
   campaigns: new Map(),

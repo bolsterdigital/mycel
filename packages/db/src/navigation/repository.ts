@@ -6,9 +6,10 @@
 // update` on the head row, which locks nothing before the tenant's first save.
 //
 // `publishedTargets` reads the publication pointer and the few values a menu needs from the
-// published revision (title, featured title, access, the teaser and the top-level block ids and
-// types, from which core's `anchorBlockIds` keeps what a visitor sees) in one statement, never a
-// draft and never a whole document per row.
+// published revision (title, featured title, access, an event's start, the teaser and the top-level
+// block ids and types, from which core's `anchorBlockIds` keeps what a visitor sees) in one
+// statement, never a draft and never a whole document per row. `jsonb_to_record` takes them out in
+// one pass; a `->` per value unpacks the stored document again each time, three times the work.
 
 import { sql, type Kysely } from 'kysely';
 import {
@@ -179,7 +180,7 @@ export function navigationRepository(trx: Trx, tenantId: string): NavigationRepo
         .execute();
       return new Set(rows.map((r) => r.id));
     },
-    async publishedTargets(ids, locale) {
+    async publishedTargets(ids, locale, { anchors = true } = {}) {
       const out = new Map<string, PublishedTarget>();
       if (!ids.length) return out;
       const { rows } = await sql<{
@@ -191,20 +192,25 @@ export function navigationRepository(trx: Trx, tenantId: string): NavigationRepo
         title: string | null;
         featured_title: string | null;
         access: PublishedTarget['access'];
+        starts_at: string | null;
         teaser: unknown;
-        blocks: { id: string; type: string }[];
+        blocks: { id: string; type: string }[] | null;
       }>`
         select i.id, i.type, i.profile, r.id as revision_id, i.slug,
-               r.document->'title'->>${locale} as title,
-               r.document->'featured'->'title'->>${locale} as featured_title,
-               coalesce(r.document->'access'->>'level', 'public') as access,
-               r.document->'access'->'teaser' as teaser,
-               coalesce((select jsonb_agg(jsonb_build_object('id', b->>'id', 'type', b->>'type'))
-                         from jsonb_array_elements(r.document->'blocks') b), '[]') as blocks
+               d.title->>${locale} as title,
+               d.featured->'title'->>${locale} as featured_title,
+               coalesce(d.access->>'level', 'public') as access,
+               d.event->>'startsAt' as starts_at,
+               d.access->'teaser' as teaser,
+               case when ${anchors} then
+                 (select jsonb_agg(jsonb_build_object('id', b->>'id', 'type', b->>'type'))
+                  from jsonb_array_elements(d.blocks) b) end as blocks
         from content_items i
         join content_item_locales l
           on l.item_id = i.id and l.locale = ${locale} and l.published_revision_id is not null
         join content_revisions r on r.id = l.published_revision_id
+        cross join lateral jsonb_to_record(r.document)
+          as d(title jsonb, featured jsonb, access jsonb, event jsonb, blocks jsonb)
         where i.deleted_at is null and i.id = any(${[...ids]}::uuid[])
       `.execute(trx);
       for (const r of rows)
@@ -217,9 +223,10 @@ export function navigationRepository(trx: Trx, tenantId: string): NavigationRepo
           title: r.title,
           featuredTitle: r.featured_title,
           access: r.access,
+          startsAt: r.starts_at,
           blockIds: anchorBlockIds({
             access: { level: r.access, teaser: r.teaser ?? 'lead' },
-            blocks: r.blocks,
+            blocks: r.blocks ?? [],
           } as Pick<ContentDocument, 'access' | 'blocks'>),
         });
       return out;

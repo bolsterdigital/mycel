@@ -54,6 +54,13 @@ export function campaignRepository(trx: Kysely<Database>, tenantId: string): Cam
     get: (id) => one(rows().where('id', '=', id)),
     lock: (id) => one(rows().where('id', '=', id).forUpdate()),
     byLandingItem: (itemId) => one(rows().where('landing_item_id', '=', itemId)),
+    async byLandingItems(itemIds) {
+      if (!itemIds.length) return new Map();
+      const found = await rows()
+        .where('landing_item_id', 'in', [...itemIds])
+        .execute();
+      return new Map(found.map((r) => [r.landing_item_id, read(r)]));
+    },
     byForm: (formId) => one(rows().where('form_id', '=', formId)),
     shareByForm: (formId) => one(rows().where('form_id', '=', formId).forShare()),
     async list({ kind, archived }, offset, limit) {

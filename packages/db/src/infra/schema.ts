@@ -10,10 +10,11 @@ import type {
   MailOutcomeKind,
 } from '@mycel/core';
 import type { ColumnType, Generated } from 'kysely';
+import type { AnnouncementTable } from '../announcements/table.js';
 
-type Timestamp = ColumnType<Date, Date | string, Date | string>;
+export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 /** jsonb: pg parses on read; we always JSON.stringify on write (arrays would become pg arrays). */
-type Json<T> = ColumnType<T, string, string>;
+export type Json<T> = ColumnType<T, string, string>;
 /** 0109: how the visitor reached the page; read through `supporters/arrivals.ts` alone. */
 type StoredArrival = ColumnType<unknown, string | null | undefined, string | null>;
 
@@ -335,6 +336,7 @@ export interface Database {
     menu_id: string;
     item_id: string;
   };
+  site_announcements: AnnouncementTable;
   content_search: {
     tenant_id: string;
     item_id: string;

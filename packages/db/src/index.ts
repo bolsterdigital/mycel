@@ -78,6 +78,7 @@ import { mediaRepository } from './media.js';
 import { videoRepository } from './media/video.js';
 import { videoAudioRepository } from './media/video-audio.js';
 import { navigationRepository } from './navigation/repository.js';
+import { announcementRepository } from './announcements/repository.js';
 import {
   apiKeyRepository,
   attentionReadsRepository,
@@ -327,6 +328,7 @@ export function createUnitOfWork(db: Kysely<Database>, deps: UnitOfWorkDeps): Un
           bulkPlans: bulkPlanRepository(trx, tenantId),
           presence: presenceRepository(trx, tenantId),
           navigation: navigationRepository(trx, tenantId),
+          announcements: announcementRepository(trx, tenantId),
           siteSettings: siteSettingsRepository(trx, tenantId),
           analyticsSettings: analyticsSettingsRepository(trx, tenantId),
           integrationSettings: integrationSettingsRepository(trx, tenantId),

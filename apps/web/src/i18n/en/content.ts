@@ -141,6 +141,8 @@ export const content = {
     'This cannot be deleted while other items link to it ({count}: {titles}). Remove those links first.',
   'admin.content.delete.inNavigation':
     'This cannot be deleted while a menu links to it ({count}: {menus}). Remove it from those menus first.',
+  'admin.content.delete.announcement':
+    'This cannot be deleted while an announcement bar leads to it ({count}: {announcements}). Switch that bar off first.',
   'admin.content.delete.prefooter':
     'This zone cannot be deleted while the navigation shows it as pre-footer. Choose another zone or none first, and publish the navigation.',
   'admin.content.delete.campaignLanding':

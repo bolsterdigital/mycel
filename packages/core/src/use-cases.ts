@@ -265,7 +265,20 @@ import {
   updateNavigation,
 } from './navigation/service.js';
 import { getPrefooter } from './navigation/prefooter.js';
+import {
+  createAnnouncement,
+  deleteAnnouncement,
+  getAnnouncement,
+  listAnnouncements,
+  publishAnnouncement,
+  resolveAnnouncement,
+  unpublishAnnouncement,
+  updateAnnouncement,
+} from './announcements/service.js';
 
+// The declaration of this list writes out every schema in it, up to a million characters. Over that
+// the build stops with TS7056: give the largest schema that many use cases share a type with a
+// name, as `ContentDocumentSchema` has.
 export const useCases = {
   getMailchimpCallback,
   inspectMailchimpAccount,
@@ -530,6 +543,14 @@ export const useCases = {
   updateLaunchStep,
   getResultMails,
   updateResultMails,
+  listAnnouncements,
+  getAnnouncement,
+  createAnnouncement,
+  updateAnnouncement,
+  publishAnnouncement,
+  unpublishAnnouncement,
+  deleteAnnouncement,
+  resolveAnnouncement,
 } as const;
 
 export function buildRegistry(): UseCaseRegistry {
