@@ -2,7 +2,7 @@
 # One backup run (TODO #18c, ADR 008, ADR 019 rule 8), in one of two modes:
 #
 #   backup.sh            # the database and the media files in one restic snapshot, once a day
-#   backup.sh erasures   # only the erasure register, every 15 minutes (TODO #29B)
+#   backup.sh erasures   # only the registers a restore re-applies, every 15 minutes (TODO #29B)
 #
 # The full run writes the snapshot, then the retention policy, and once a week a check that reads
 # back part of the data. Run both on a schedule (docs/self-hosting.md § Backups); each exits
@@ -20,7 +20,8 @@
 # The erasures run exists because the daily snapshot is a day apart: someone erased after it and
 # lost with the server would come back with the restore, and the register that says to erase
 # them again would be lost too. It copies the register (a hash per address, never the address)
-# into a small snapshot of its own, in seconds. After either run's `restic backup` succeeded, the
+# into a small snapshot of its own, in seconds, with the registers of erased persons, erased
+# operators and removed sites beside it. After either run's `restic backup` succeeded, the
 # script records every registration that snapshot holds in `erasure_backups` (0021), the one
 # table this login may write: what was in its copy is in the snapshot, without comparing clocks.
 # Rejected: dumping as the image's superuser (write access to everything for a job that reads),
@@ -100,6 +101,10 @@ if [ "$mode" = erasures ]; then
   # The operator register (ADR 035 rule 2, 0054): installation-wide, an id and a time per row.
   psql --no-psqlrc --quiet --set=ON_ERROR_STOP=1 --command="\\copy (select operator_id, erased_at from operator_erasures order by operator_id) to '${erasures_path}/operator-erasures.copy'"
   say "operator register: $(wc -l <"${erasures_path}/operator-erasures.copy" | tr -d ' ') registrations"
+  # The register of removed sites (ADR 015 rule 8, 0118): a site removed after the last full
+  # snapshot would come back with it. Every row, a revoked one too: that is what keeps a site.
+  psql --no-psqlrc --quiet --set=ON_ERROR_STOP=1 --command="\\copy (select id, slug, requested_at, requested_by, erase_operators, applied_at, revoked_at from tenant_removals order by id) to '${erasures_path}/tenant-removals.copy'"
+  say "site register: $(wc -l <"${erasures_path}/tenant-removals.copy" | tr -d ' ') registrations"
   id=$(snapshot --tag mycel --tag erasures "$erasures_path")
   secure "${erasures_path}/erasures.copy" "$id"
   # Cumulative: the newest snapshot holds every registration; the rest is margin.

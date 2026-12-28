@@ -5,10 +5,12 @@
 // every row and file. The catalog half holds every table with a tenant_id to the removal policy,
 // so a table a later migration adds fails here until `tenant_removal_rights` names it. Then the
 // refusals (active, gifts that run, a held slug, a removed id), the revocation, a site a restore
-// brought back, and a site that was switched on again.
+// brought back, a site that was switched on again, and the merge of a snapshot's register into a
+// restored database (docker/backup/merge-removals.sql).
 //
 // Skips without DATABASE_URL and APP_DATABASE_URL; in CI that is a failure.
 
+import { readFile } from 'node:fs/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sql, type Kysely } from 'kysely';
 import {
@@ -395,6 +397,69 @@ describe.skipIf(skip)('removing a site (ADR 015 rule 7)', () => {
       expect(await apply(again.id, again.slug)).toBeNull();
       expect(await getTenant(operatorDb, again.id)).toMatchObject({ status: 'active' });
       await revokeTenantRemoval(operatorDb, again.id, by);
+    });
+
+    // The restore runs this file on what a snapshot holds (docker/backup/restore-erasures.sh).
+    it('takes the newest state of a site from a snapshot, in whatever order snapshots load', async () => {
+      const merge = await readFile(
+        new URL('../../../../docker/backup/merge-removals.sql', import.meta.url),
+        'utf8'
+      );
+      const id = uuidv7();
+      const T1 = '2026-01-01T00:00:00.000Z';
+      const T2 = '2026-02-01T00:00:00.000Z';
+      const T3 = '2026-03-01T00:00:00.000Z';
+      type State = [requested: string, applied: string | null, revoked: string | null];
+      /** The states one registration goes through, oldest first. */
+      const states: State[] = [
+        [T1, null, null],
+        [T1, T2, null],
+        [T1, T2, T2],
+        [T3, null, null],
+        [T3, T3, null],
+      ];
+      const load = async (trx: Kysely<Database>, [requested, applied, revoked]: State) => {
+        await sql`create temp table tenant_removals_incoming
+                    (like tenant_removals including defaults)`.execute(trx);
+        await sql`insert into pg_temp.tenant_removals_incoming
+                    (id, slug, requested_at, requested_by, applied_at, revoked_at)
+                  values (${id}, ${`merge-${run}`}, ${requested}, 'cli', ${applied}, ${revoked})`.execute(
+          trx
+        );
+        const { rows } = await sql<{
+          registered: number;
+          added: number;
+          renewed: number;
+        }>`${sql.raw(merge)}`.execute(trx);
+        await sql`drop table pg_temp.tenant_removals_incoming`.execute(trx);
+        return rows[0]!;
+      };
+      const undo = new Error('rolled back');
+      for (const [i, first] of states.entries())
+        for (const [j, second] of states.entries()) {
+          const pair = `state ${i}, then ${j}`;
+          const merging = operatorDb.transaction().execute(async (trx) => {
+            expect(await load(trx, first), pair).toEqual({ registered: 1, added: 1, renewed: 0 });
+            expect(await load(trx, second), pair).toEqual({
+              registered: 1,
+              added: 0,
+              renewed: j > i ? 1 : 0,
+            });
+            const row = await trx
+              .selectFrom('tenant_removals')
+              .select(['requested_at', 'applied_at', 'revoked_at'])
+              .where('id', '=', id)
+              .executeTakeFirstOrThrow();
+            expect(
+              [row.requested_at, row.applied_at, row.revoked_at].map(
+                (d) => d?.toISOString() ?? null
+              ),
+              pair
+            ).toEqual(states[Math.max(i, j)]);
+            throw undo;
+          });
+          await expect(merging).rejects.toBe(undo);
+        }
     });
   });
 });
