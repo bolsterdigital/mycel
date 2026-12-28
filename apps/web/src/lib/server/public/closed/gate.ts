@@ -8,6 +8,7 @@ import { siteIsOpen } from '@mycel/core';
 import type { RequestEvent } from '@sveltejs/kit';
 import { PRIVATE_NO_STORE } from '../../http/http-cache.js';
 import type { Site } from '../../site.js';
+import { wantsMarkdown } from '../text/markdown-page.js';
 import { closedPage } from './page.js';
 import { holdsPass, passStart } from './pass.js';
 import { openOnClosedSite } from './routes.js';
@@ -19,7 +20,9 @@ export async function closedSite(event: RequestEvent, site: Site): Promise<Respo
     event.locals.closed = 'viewing';
     return null;
   }
-  if (openOnClosedSite(event.route.id)) {
+  // Never as Markdown: that answer is read by address, not by route, so a published page whose
+  // address is also an open route (`/unsubscribe`) would come out whole.
+  if (openOnClosedSite(event.route.id) && !wantsMarkdown(event.request, event.url)) {
     event.locals.closed = 'open-route';
     return null;
   }

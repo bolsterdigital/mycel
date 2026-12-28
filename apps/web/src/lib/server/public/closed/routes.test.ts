@@ -46,8 +46,13 @@ const site = (over: Partial<Site['access']>): Site => ({
   access: { ...DEFAULT_ACCESS, ...over },
 });
 
-function visit(id: string | null, method = 'GET', headers: Record<string, string> = {}) {
-  const url = new URL('https://dicht.example/een/pad?q=1');
+function visit(
+  id: string | null,
+  method = 'GET',
+  headers: Record<string, string> = {},
+  query = 'q=1'
+) {
+  const url = new URL(`https://dicht.example/een/pad?${query}`);
   const locals: App.Locals = {};
   const event = {
     url,
@@ -78,6 +83,16 @@ describe('a closed site, for a visitor', () => {
       } else expect([id, answer.status]).toEqual([id, 403]);
     }
     expect(passed).toEqual(OPEN);
+  });
+
+  // The hook answers Markdown from the address, whatever the route: a page may be called
+  // `unsubscribe`.
+  it.each(['GET', 'HEAD'])('answers %s for Markdown on no route at all', async (method) => {
+    for (const id of ids) {
+      const { event, locals } = visit(id, method, {}, 'format=md');
+      expect([id, (await closedSite(event, closed))?.status]).toEqual([id, 403]);
+      expect(locals.closed).toBeUndefined();
+    }
   });
 
   it('answers an address without a route the same way', async () => {

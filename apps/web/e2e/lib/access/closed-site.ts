@@ -58,6 +58,8 @@ const COPY = {
 /** What the site filled in and nobody outside the team may read. */
 const NAME = 'Actiecomité Stille Straat';
 const TITLE = { nl: 'Geef de straat terug', en: 'Give the street back' };
+/** A page whose address is also a route that stays open for mail. */
+const SHADOWED = 'Stille pagina';
 
 /** A closed site with one administrator and an open petition. */
 async function closedSite(project: string) {
@@ -90,6 +92,21 @@ async function closedSite(project: string) {
         revisionId: item.latestRevisionId,
         locale,
       });
+    const shadowed = await invoker.run(useCases.createItem, system, {
+      slug: 'unsubscribe',
+      document: {
+        type: 'page',
+        defaultLocale: 'nl',
+        locales: ['nl'],
+        title: { nl: SHADOWED },
+        blocks: [],
+      },
+    });
+    await invoker.run(useCases.publishItem, system, {
+      itemId: shadowed.item.id,
+      revisionId: shadowed.revision.id,
+      locale: 'nl',
+    });
     const { updatedAt } = await invoker.run(useCases.getCampaign, system, {
       campaignId: campaign.id,
     });
@@ -159,7 +176,8 @@ export async function exerciseClosedSite(page: Page, browser: Browser, project: 
   });
   const visitor = await outside.newPage();
 
-  // A visitor: the same page for the petition, its Markdown, the site map and a form post.
+  // A visitor: the same page for the petition, its Markdown, the Markdown of a page that shares
+  // its address with an open route, the site map and a form post.
   const met = await visitor.goto(petition);
   expect(met!.status()).toBe(403);
   await expect(visitor.getByRole('heading', { level: 1, name: copy.title })).toBeVisible();
@@ -168,6 +186,7 @@ export async function exerciseClosedSite(page: Page, browser: Browser, project: 
   for (const answer of [
     met!,
     await outside.request.get(`${petition}?format=md`),
+    await outside.request.get(`${site.origin}/unsubscribe?format=md`),
     await outside.request.get(`${site.origin}/sitemap.xml`),
     await outside.request.post(petition, {
       headers: { origin: site.origin },
@@ -179,6 +198,7 @@ export async function exerciseClosedSite(page: Page, browser: Browser, project: 
     const body = await answer.text();
     expect(body).not.toContain(NAME);
     expect(body).not.toContain(TITLE[lang]);
+    expect(body).not.toContain(SHADOWED);
   }
 
   // The team: the button leads through the login back to the page that was asked for.
