@@ -21,6 +21,8 @@ export interface VideoRecord {
   metadata: VideoMetadata;
   durationSeconds: number | null;
   hasSource: boolean;
+  /** Which original is retained: whatever replaces it raises the number (ADR 040 rule 2). */
+  sourceVersion: number;
   draftTracks?: Partial<Record<string, string>>;
   publishedTracks: Partial<Record<string, string>>;
   /** Chapters per locale (MY-305), a WebVTT chapters track beside the transcript of that locale. */
@@ -54,5 +56,8 @@ export interface VideoUpload {
   durationSeconds: number;
 }
 
+/** Everything the site keeps of its videos: the retained originals and their audio. */
+export const videoPrefix = (tenantId: string) => `tenants/${tenantId}/video/`;
+
 export const videoSourceKey = (tenantId: string, videoId: string) =>
-  `tenants/${tenantId}/video/${videoId}/original`;
+  `${videoPrefix(tenantId)}${videoId}/original`;

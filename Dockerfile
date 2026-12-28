@@ -4,6 +4,7 @@
 # can never run different versions of the core. Each of the three answers GET /healthz on $PORT,
 # which the HEALTHCHECK below probes.
 # Rejected: one image per front, which triples build time and lets versions drift between them.
+# Debian 13 (trixie), because its `setpriv` knows Landlock, which the codec sandbox needs.
 #
 #   docker build -t mycel .
 #   docker run --env-file .env -p 3000:3000 mycel web     # or: api | worker | migrate | mycel | mcp
@@ -11,7 +12,7 @@
 ARG NODE_VERSION=22.22.0
 
 # --- build: full install, compile the workspaces and the SvelteKit app ----------------------------
-FROM node:${NODE_VERSION}-bookworm-slim AS build
+FROM node:${NODE_VERSION}-trixie-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY packages/core/package.json packages/core/
@@ -33,13 +34,20 @@ COPY . .
 RUN npm run build
 
 # --- runtime: production dependencies plus the compiled output only -------------------------------
-FROM node:${NODE_VERSION}-bookworm-slim AS runtime
+FROM node:${NODE_VERSION}-trixie-slim AS runtime
 # Set by the release workflow from the tag (TODO #18b); read by `mycel version` and the gauge
 # mycel_build_info. Empty in a local build, which then reports the root package.json.
 ARG MYCEL_VERSION=
 ENV NODE_ENV=production \
     PORT=3000 \
     MYCEL_VERSION=${MYCEL_VERSION}
+# The worker makes audio from uploaded video with the distribution's ffmpeg (GPL, a program of its
+# own beside ours), in the sandbox of packages/api/src/video/codec-sandbox.ts. About 450 MB, nearly
+# all of it libraries ffmpeg links to. Rejected: a static build from elsewhere, smaller and patched
+# by nobody here.
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends ffmpeg \
+  && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /app/package.json /app/package-lock.json ./
 COPY --from=build /app/packages/core/package.json packages/core/

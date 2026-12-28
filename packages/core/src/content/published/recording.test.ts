@@ -34,6 +34,7 @@ describe('the recording on a card (MY-304)', () => {
       metadata: { title: { nl: `Video ${n}` } } as never,
       durationSeconds: seconds,
       hasSource: true,
+      sourceVersion: 1,
       publishedTracks: {},
       createdAt: clock.now(),
       trashedAt: null,

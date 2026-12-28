@@ -42,7 +42,7 @@
         "packages/core/src/util/scrub*",
         "packages/api/src/video/**",
         "packages/api/fixtures/bunny/**",
-        "packages/db/src/media/video.ts",
+        "packages/db/src/media/video*.ts",
         "packages/core/src/media/video*.ts",
         "apps/web/src/routes/(public)/[tenant]/_video/**",
         "apps/web/src/routes/(admin)/admin/[tenant]/media/video/**",

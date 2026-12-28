@@ -244,6 +244,64 @@ export interface VideoRepository {
   used(id: string): Promise<boolean>;
 }
 
+/** What became of the audio of one retained original in one encoding (`video-audio.ts`). */
+export interface VideoAudio {
+  videoId: string;
+  sourceVersion: number;
+  profile: string;
+  state: 'ready' | 'over-limit' | 'no-audio' | 'failed';
+  /** Names the blob (`videoAudioKey`); like the digest and the duration, only when ready. */
+  fileId: string | null;
+  /** The size of the file, or for `over-limit` what it needs. */
+  bytes: number | null;
+  sha256: string | null;
+  durationMs: number | null;
+  updatedAt: Date;
+}
+
+export interface VideoAudioRepository {
+  of(videoId: string): Promise<VideoAudio[]>;
+  /** Insert, or replace the row of the same original and profile. */
+  save(audio: VideoAudio): Promise<void>;
+  /** Drop every other row of the video; the file ids they named. */
+  removeOthers(
+    videoId: string,
+    keep: Pick<VideoAudio, 'sourceVersion' | 'profile'>
+  ): Promise<string[]>;
+  /**
+   * Live, ready videos whose current original has no row in `profile`, oldest first, then those
+   * that did not fit, with the bytes they need.
+   */
+  owed(
+    profile: string
+  ): Promise<{ videoId: string; sourceVersion: number; bytes: number | null }[]>;
+  fileIds(): Promise<string[]>;
+}
+
+export interface ExtractedAudio {
+  bytes: number;
+  sha256: string;
+  durationMs: number;
+}
+
+/**
+ * Decodes a recording and encodes its first audio track in `AUDIO_PROFILE`, on the timeline of the
+ * picture and without any metadata of the original. The bytes are untrusted: an implementation
+ * keeps the codec away from the network, the configuration and every file but its own.
+ */
+export interface AudioExtractor {
+  /**
+   * `store` gets the finished file, which is gone once it returns. `refused` is an answer about
+   * the recording; a fault of the machine throws, as does `signal`.
+   */
+  extract(
+    source: { bytes: AsyncIterable<Uint8Array>; size: number; signal: AbortSignal },
+    store: (file: { path: string }) => Promise<void>
+  ): Promise<
+    { kind: 'done'; audio: ExtractedAudio } | { kind: 'refused'; reason: 'no-audio' | 'failed' }
+  >;
+}
+
 export interface VideoProviderStatus {
   state: 'upload' | 'encoding' | 'failed' | 'complete';
   durationSeconds: number;
@@ -267,6 +325,7 @@ declare module '../ports.js' {
   interface TransactionContext {
     media: MediaRepository;
     videos: VideoRepository;
+    videoAudio: VideoAudioRepository;
     videoProvider: VideoProvider | null;
     blobs: BlobStore;
     images: ImageProcessor;

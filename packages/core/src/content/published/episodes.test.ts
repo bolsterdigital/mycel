@@ -38,6 +38,7 @@ describe('previous and next episode (MY-306)', () => {
       metadata: { title: { nl: `Video ${n}` } } as never,
       durationSeconds: 754,
       hasSource: true,
+      sourceVersion: 1,
       publishedTracks: {},
       createdAt: clock.now(),
       trashedAt: null,

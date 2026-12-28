@@ -76,6 +76,7 @@ import { jobScheduler } from './operations/jobs.js';
 import { jobRecoveryRepository } from './infra/recovery.js';
 import { mediaRepository } from './media.js';
 import { videoRepository } from './media/video.js';
+import { videoAudioRepository } from './media/video-audio.js';
 import { navigationRepository } from './navigation/repository.js';
 import {
   apiKeyRepository,
@@ -164,6 +165,7 @@ export {
   createEventPartitions,
   ensureRecurring,
   failJob,
+  holdLease,
   nextPeriod,
   touchJob,
   runJobs,
@@ -383,6 +385,7 @@ export function createUnitOfWork(db: Kysely<Database>, deps: UnitOfWorkDeps): Un
           usage: usageReader(trx, tenantId, deps.clock),
           media: mediaRepository(trx, tenantId),
           videos: videoRepository(trx, tenantId),
+          videoAudio: videoAudioRepository(trx, tenantId),
           videoProvider: deps.videoProviderFor?.(tenantId) ?? null,
           blobs: deps.media?.blobs ?? (unconfigured('BlobStore') as BlobStore),
           images: deps.media?.images ?? (unconfigured('ImageProcessor') as ImageProcessor),

@@ -53,6 +53,7 @@ import {
   type StoredVariant,
 } from './model.js';
 import './ports.js';
+import { orphanedAudio } from './video-audio.js';
 import { knownPerson, withoutErasedCredits } from '../content/people/erasure.js';
 import { exampleId } from '../util/ids.js';
 
@@ -713,7 +714,7 @@ async function removeExpiredTrashRows(ctx: TransactionContext): Promise<string[]
  * The daily media sweep for one tenant (`media.orphans`, ADR 011 rule 1), in two transactions:
  * first the rows of expired trash, then, with the media lock released, their files and every
  * other key under the tenant's media prefix whose media id has no row and which is older than
- * `ORPHAN_AGE_MS`. Younger files may belong to an upload that has not committed yet. Returns the
+ * `ORPHAN_AGE_MS`, and the audio no video names (`orphanedAudio`). Younger files may belong to an upload that has not committed yet. Returns the
  * deleted keys.
  *
  * A file whose delete fails or never runs has no row any more, so it is an orphan and a later
@@ -732,6 +733,7 @@ export async function sweepMediaOrphans(uow: UnitOfWork, principal: Principal): 
       const id = key.slice(prefix.length).split('/')[0] ?? '';
       if (!known.has(id) && modifiedAt.getTime() < cutoff) stale.push(key);
     }
+    stale.push(...(await orphanedAudio(ctx, cutoff)));
     if (stale.length) await ctx.blobs.delete(stale);
     return [...expired, ...stale];
   });

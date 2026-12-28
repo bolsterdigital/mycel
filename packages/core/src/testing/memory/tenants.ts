@@ -74,7 +74,11 @@ export function memoryUsage(s: TenantStore, clock: Clock): UsageReader {
       ).length;
     },
     storageBytes: async () =>
-      [...s.media.values()].reduce((n, m) => n + (m.deletedAt ? 0 : m.totalBytes), 0),
+      [...s.media.values()].reduce((n, m) => n + (m.deletedAt ? 0 : m.totalBytes), 0) +
+      s.videoAudio.reduce(
+        (n, a) => n + (a.state === 'ready' && !s.videos.get(a.videoId)?.trashedAt ? a.bytes! : 0),
+        0
+      ),
     customHostnames: async () =>
       [...s.hostnames.values()].filter((h) => h.kind === 'custom').length,
     operators: async () => s.members.size,

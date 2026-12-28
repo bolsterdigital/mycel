@@ -14,6 +14,7 @@ import {
   type VideoRecord,
 } from './video-model.js';
 import type { VideoProvider, VideoProviderStatus } from './ports.js';
+import { planAudio } from './video-audio.js';
 
 const Id = z.string().guid();
 const Amount = z.number().int().positive();
@@ -111,6 +112,7 @@ export const createVideo = defineUseCase({
       metadata,
       durationSeconds: null,
       hasSource: false,
+      sourceVersion: 1,
       publishedTracks: {},
       createdAt: now,
       trashedAt: null,
@@ -219,6 +221,7 @@ export const checkVideo = defineUseCase({
       durationSeconds: status.durationSeconds,
       mp4Height: status.mp4Height,
     });
+    if (state === 'ready' && hasSource) await planAudio(ctx, video);
     return view({ ...video, durationSeconds, hasSource }, state);
   },
 });

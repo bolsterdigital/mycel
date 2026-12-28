@@ -18,6 +18,9 @@ import {
   parseJobPayload,
   jobKey,
   runVideoCreate,
+  deriveVideoAudio,
+  planMissingAudio,
+  type AudioExtractor,
   publishScheduled,
   renderShareCard,
   renderShareCards,
@@ -73,6 +76,7 @@ import {
   deleteExpiredAudit,
   deleteFinishedJobs,
   expireExports,
+  holdLease,
   listTenants,
   readOutboxEvent,
   runExportJob,
@@ -97,7 +101,13 @@ export const JOB_POOLS: readonly JobPool[] = [
   // half a minute: a publication must not wait behind them. MAIL_WORKERS loops run this pool.
   { name: 'mail', types: ['mail.reconcile'] },
   { name: 'conversation', types: ['social-conversation.refresh'] },
+  // Decoding an hour of video keeps a processor busy for minutes: one at a time per worker, one per
+  // site over all workers, and a queue of them is no sign of trouble.
+  { name: 'audio', types: ['video.audio'], onePerTenant: true, patient: true },
 ];
+
+/** Job types whose wait `queueLag` leaves out. */
+export const PATIENT_JOBS = JOB_POOLS.flatMap((pool) => (pool.patient ? pool.types : []));
 
 /** Platform jobs the worker plans for itself (brief #15 decision 6). */
 export const RECURRING_JOBS: readonly RecurringJob[] = [
@@ -114,6 +124,7 @@ export const RECURRING_JOBS: readonly RecurringJob[] = [
   { type: 'subscriptions.charge', cadence: 'hourly' },
   { type: 'results.mails', cadence: 'hourly' },
   { type: 'mail.outcomes', cadence: 'hourly' },
+  { type: 'video.audio.plan', cadence: 'hourly' },
 ];
 
 /**
@@ -417,6 +428,7 @@ export function jobHandlers({
   exports,
   connections,
   editions,
+  audio,
   socialConversation,
 }: {
   uow: UnitOfWork;
@@ -439,6 +451,8 @@ export function jobHandlers({
   };
   /** Newsletter delivery; without it the job fails, which suites that send no edition allow. */
   editions?: EditionMailDeps | undefined;
+  /** The codec; without it the audio job fails, which suites that decode nothing allow. */
+  audio?: AudioExtractor | undefined;
   socialConversation?: { enabled: boolean; refresh(tenantId: string): Promise<void> };
 }): JobHandlers {
   const exportConfig = (): ExportJobConfig => {
@@ -499,6 +513,30 @@ export function jobHandlers({
       );
       return {};
     },
+    // Not a `tenantJob`: decoding takes minutes, between two short units of work. It runs whatever
+    // the tenant's status: it publishes nothing, and what it stores counts towards the site's limit.
+    'video.audio': async (job) => {
+      if (!job.tenantId) throw new Error('video.audio needs a tenant');
+      if (!audio) throw new Error('the audio job is not configured in this worker');
+      const payload = parseJobPayload('video.audio', job.payload);
+      const access = await identity.tenantAccess(job.tenantId);
+      const principal = systemPrincipal(job.tenantId, 'jobs:video.audio', access);
+      return holdLease(operatorDb, job, (signal) =>
+        deriveVideoAudio({ uow, principal, extractor: audio, signal }, payload)
+      );
+    },
+    'video.audio.plan': platformJob('video.audio.plan', () =>
+      forEachTenant(
+        'video.audio.plan',
+        tenantIds,
+        async (id) =>
+          uow.run(
+            systemPrincipal(id, 'jobs:video.audio.plan', await identity.tenantAccess(id)),
+            planMissingAudio
+          ),
+        errors
+      )
+    ),
     'assist.run': async (job) => {
       if (!job.tenantId) throw new Error('assist.run needs a tenant');
       const { suggestionId } = parseJobPayload('assist.run', job.payload);

@@ -1,4 +1,5 @@
 import { bunnyLibraries } from '../video/bunny.js';
+import { ffmpegAudio } from '../video/audio.js';
 import { inspectMailchimp, createMailchimpRequester } from '../mailchimp/client.js';
 import { mailchimpTransport } from '../mailchimp/transport.js';
 // Composition root (docs/architecture/overview.md): the one place that turns configuration into
@@ -138,7 +139,7 @@ export { FAKE_CHOICES, type FakeChoice } from './fake-payments.js';
 import type { HttpObservability } from '../app.js';
 import { assessWorker, type WorkerReadiness } from '../health.js';
 import type { PlatformDeps } from '../platform.js';
-import { JOB_POOLS, RECURRING_JOBS, jobHandlers } from '../jobs.js';
+import { JOB_POOLS, PATIENT_JOBS, RECURRING_JOBS, jobHandlers } from '../jobs.js';
 import { MAIL_WAIT_SECONDS, siteUse, startSignals } from '../signals.js';
 import { HmacSigner } from './signer.js';
 import { blobStoreFor } from './blob-store.js';
@@ -515,7 +516,7 @@ export function createRuntime(
     ready,
     async workerReadiness() {
       if (!operatorDb) throw new Error('the worker needs DATABASE_URL (operator role)');
-      const lag = await queueLag(operatorDb).catch(() => null);
+      const lag = await queueLag(operatorDb, PATIENT_JOBS).catch(() => null);
       if (lag)
         for (const [name, gauge] of Object.entries(series().lag))
           gauge.set(lag[name as keyof typeof lag]);
@@ -562,7 +563,7 @@ export function createRuntime(
         })
       );
       const stopSignals = startSignals({
-        lag: () => queueLag(operatorDb),
+        lag: () => queueLag(operatorDb, PATIENT_JOBS),
         mailWaiting: () => mailWaiting(operatorDb, MAIL_WAIT_SECONDS),
         sites: async () => (await listTenants(operatorDb)).map((t) => t.id),
         use: siteUse(uow, identity),
@@ -585,6 +586,7 @@ export function createRuntime(
         identity,
         mail,
         editions: confirmation,
+        audio: ffmpegAudio({ confined: config.NODE_ENV === 'production' }),
         socialConversation,
         retentionDays: config.JOBS_RETENTION_DAYS,
         auditRetentionDays: config.AUDIT_RETENTION_DAYS,

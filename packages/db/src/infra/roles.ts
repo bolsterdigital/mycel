@@ -66,6 +66,7 @@ export type LockScope =
   | 'admissions'
   | 'mail-archives'
   | 'assist'
+  | 'jobs'
   | 'media'
   | 'members'
   | 'navigation'

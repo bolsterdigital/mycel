@@ -36,6 +36,7 @@ import {
   exportSource,
   mailImageKey,
   mediaKeys,
+  videoAudioFile,
   videoSourceKey,
   type BlobStore,
   type ExportManifest,
@@ -96,6 +97,8 @@ export const TABLES = {
   media_usages: 'export',
   managed_videos: 'export',
   managed_video_uploads: 'operational',
+  // Made again from the retained original, which does travel (0114); so do its files not.
+  managed_video_audio: 'operational',
   social_conversation_counts: 'operational',
   content_items: 'export',
   content_revisions: 'export',
@@ -440,11 +443,13 @@ export async function exportTenant(options: ExportOptions): Promise<ExportManife
     await options.afterSnapshot?.();
 
     // The tenant's files: everything under `tenants/<id>/`, whatever the media register says, so
-    // a variant the register lost still travels. A file that vanished between `list` and `get`
+    // a variant the register lost still travels. The audio of a video does not: the importing side
+    // makes it from the original. A file that vanished between `list` and `get`
     // is skipped here and caught below if a live row needs it.
     const keys: string[] = [];
     for await (const { key } of options.blobs.list(`tenants/${tenant.id}/`)) keys.push(key);
     for (const key of keys.sort()) {
+      if (videoAudioFile(key)) continue;
       const bytes = await options.blobs.get(key);
       if (!bytes) continue;
       const head = await options.blobs.head(key);

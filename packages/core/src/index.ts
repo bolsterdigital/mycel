@@ -286,6 +286,20 @@ export { VideoMetadata, videoSourceKey, type VideoUploadState } from './media/vi
 export type { VideoRecord, VideoUpload } from './media/video-model.js';
 export type { VideoRepository, VideoProvider, VideoProviderStatus } from './media/ports.js';
 export { runVideoCreate } from './media/video-service.js';
+export type {
+  AudioExtractor,
+  ExtractedAudio,
+  VideoAudio,
+  VideoAudioRepository,
+} from './media/ports.js';
+export {
+  AUDIO_PROFILE,
+  deriveVideoAudio,
+  planMissingAudio,
+  readyAudio,
+  videoAudioFile,
+  videoAudioKey,
+} from './media/video-audio.js';
 export {
   VideoPlacement,
   TrackKind,

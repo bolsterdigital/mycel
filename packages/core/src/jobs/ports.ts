@@ -40,9 +40,13 @@ export interface JobRecord {
  * What a handler tells the worker. `next`: plan the same job (type, key, payload, tenant) again
  * at this time, in the transaction that marks this run done; the open-key index would refuse a
  * re-plan from inside the handler, because the running job still holds its key.
+ * `refused`: running again cannot help, for this reason. The job is exhausted at once, so it shows
+ * on the status page like any stuck job, where an administrator retries or closes it; it is no
+ * error of the installation and none is reported.
  */
 export interface JobOutcome {
   next?: Date;
+  refused?: string;
 }
 
 declare module '../ports.js' {

@@ -61,7 +61,7 @@ import {
 } from './mailing.js';
 import type { EmailRenderer } from '../../mailing/ports.js';
 import type { BulkMailPolicy } from '../../mailing/domain/ports.js';
-import { memoryVideos } from './media/video.js';
+import { memoryVideoAudio, memoryVideos } from './media/video.js';
 import type { VideoProvider } from '../../media/ports.js';
 import { MemoryBlobStore, memoryImageProcessor, memoryMedia } from './media.js';
 import {
@@ -252,6 +252,7 @@ export class MemoryUnitOfWork implements UnitOfWork {
         usage: memoryUsage(s, clock),
         media: memoryMedia(s, mediaLock.lock),
         videos: memoryVideos(s),
+        videoAudio: memoryVideoAudio(s),
         videoProvider: this.videoProvider,
         blobs: this.blobs,
         images: this.images,

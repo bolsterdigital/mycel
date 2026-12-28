@@ -33,7 +33,7 @@ import {
   type Scheduler,
 } from '@mycel/core';
 import { uuidv7 } from '../infra/ids.js';
-import { asRole } from '../infra/roles.js';
+import { advisoryLock, asRole } from '../infra/roles.js';
 import type { Database } from '../infra/schema.js';
 
 /** A claim older than this is free again: the worker that held it is presumed dead. */
@@ -100,7 +100,8 @@ export function jobScheduler(trx: Kysely<Database>, tenantId: string): Scheduler
 /**
  * Claim up to `batchSize` due jobs: open, due, not exhausted, and unclaimed or with an expired
  * lease. `types` narrows the claim (tests use their own type so they never take real work);
- * `excludeTypes` leaves the types another pool claims.
+ * `excludeTypes` leaves the types another pool claims. `onePerTenant` passes over a tenant of which
+ * a job of the same type is running, whichever worker runs it.
  */
 export async function claimJobs(
   operatorDb: Kysely<Database>,
@@ -109,16 +110,20 @@ export async function claimJobs(
     types,
     excludeTypes,
     tenantId,
+    onePerTenant = false,
   }: {
     batchSize?: number | undefined;
     types?: readonly string[] | undefined;
     excludeTypes?: readonly string[] | undefined;
     tenantId?: string | undefined;
+    onePerTenant?: boolean | undefined;
   } = {}
 ): Promise<JobRecord[]> {
   const only = types ? [...types] : null;
   const except = excludeTypes?.length ? [...excludeTypes] : null;
   return asRole(operatorDb, 'mycel_worker', async (trx) => {
+    // Two claims at the same moment would each see the other's tenant as free.
+    if (onePerTenant) await advisoryLock(trx, 'jobs');
     const { rows } = await sql<JobRow>`
       update jobs set claimed_at = now(), attempts = attempts + 1
       where id in (
@@ -129,6 +134,11 @@ export async function claimJobs(
           and (${only}::text[] is null or type = any(${only}::text[]))
           and (${except}::text[] is null or type <> all(${except}::text[]))
           and (${tenantId ?? null}::uuid is null or tenant_id = ${tenantId ?? null}::uuid)
+          and (not ${onePerTenant}::boolean or not exists (
+            select 1 from jobs busy
+            where busy.tenant_id = jobs.tenant_id and busy.type = jobs.type
+              and busy.id <> jobs.id and busy.done_at is null
+              and busy.claimed_at >= now() - make_interval(secs => ${JOB_LEASE_SECONDS})))
         order by run_at, id
         limit ${batchSize}
         for update skip locked)
@@ -194,12 +204,14 @@ export async function touchJob(operatorDb: Kysely<Database>, job: JobRecord): Pr
 
 /**
  * Record a failed run: release the lease and retry after the backoff, until `max_attempts`. The
- * error text is scrubbed: an exception may quote an address, and #17c shows this column.
+ * error text is scrubbed: an exception may quote an address, and #17c shows this column. `final`
+ * makes this run the job's last (`JobOutcome.refused`), so the count an administrator sees is true.
  */
 export async function failJob(
   operatorDb: Kysely<Database>,
   job: JobRecord,
-  error: string
+  error: string,
+  { final = false }: { final?: boolean } = {}
 ): Promise<boolean> {
   return asRole(operatorDb, 'mycel_worker', async (trx) => {
     const r = await trx
@@ -208,6 +220,7 @@ export async function failJob(
         last_error: scrubText(error),
         failed_at: sql`now()`,
         claimed_at: null,
+        ...(final ? { max_attempts: job.attempts } : {}),
         run_at: sql`now() + make_interval(secs => ${backoffSeconds(job.attempts)})`,
       })
       .where('id', '=', job.id)
@@ -216,6 +229,35 @@ export async function failJob(
       .executeTakeFirst();
     return r.numUpdatedRows > 0n;
   });
+}
+
+/**
+ * Run `work` while renewing the job's lease (`touchJob`). `signal` aborts when another run turns
+ * out to own the job, so this one stops instead of finishing work nobody will count. A renewal that
+ * fails is tried again at the next beat; the lease outlasts four of them.
+ */
+export async function holdLease<T>(
+  operatorDb: Kysely<Database>,
+  job: JobRecord,
+  work: (signal: AbortSignal) => Promise<T>,
+  { heartbeatMs = 60_000, log = noopLogger }: { heartbeatMs?: number; log?: Logger } = {}
+): Promise<T> {
+  const lost = new AbortController();
+  let beating = Promise.resolve();
+  const timer = setInterval(() => {
+    beating = beating
+      .then(async () => {
+        if (!(await touchJob(operatorDb, job)))
+          lost.abort(new Error('another run owns this job now'));
+      })
+      .catch((e) => log.warn('renewing a job lease failed', { job: job.type, ...errorFields(e) }));
+  }, heartbeatMs);
+  try {
+    return await work(lost.signal);
+  } finally {
+    clearInterval(timer);
+    await beating;
+  }
 }
 
 export type Cadence = 'hourly' | 'daily' | 'monthly';
@@ -300,6 +342,7 @@ export async function runJobs(
     types,
     excludeTypes,
     tenantId,
+    onePerTenant,
     onError,
     onRun,
     log = noopLogger,
@@ -309,21 +352,31 @@ export async function runJobs(
     excludeTypes?: readonly string[];
     /** Narrow a test run to its own tenant; production workers leave this unset. */
     tenantId?: string;
+    onePerTenant?: boolean;
     onError?: (e: unknown, job: JobRecord) => void;
     /** Each job's result, for the `mycel_jobs_runs_total` counter. */
     onRun?: ((job: JobRecord, outcome: JobRunOutcome) => void) | undefined;
     log?: Logger;
   } = {}
 ): Promise<JobRunResult> {
-  const jobs = await claimJobs(operatorDb, { batchSize, types, excludeTypes, tenantId });
+  const jobs = await claimJobs(operatorDb, {
+    batchSize,
+    types,
+    excludeTypes,
+    tenantId,
+    onePerTenant,
+  });
   const result: JobRunResult = { claimed: jobs.length, completed: 0, failed: 0, superseded: 0 };
   for (const job of jobs) {
     const handler = Object.hasOwn(handlers, job.type) ? handlers[job.type] : undefined;
     let outcome: JobRunOutcome;
     try {
       if (!handler) throw new Error(`no handler for ${job.type}`);
-      const done = await completeJob(operatorDb, job, (await handler(job)) ?? {});
-      outcome = done ? 'completed' : 'superseded';
+      const answer = (await handler(job)) ?? {};
+      const done = answer.refused
+        ? await failJob(operatorDb, job, answer.refused, { final: true })
+        : await completeJob(operatorDb, job, answer);
+      outcome = !done ? 'superseded' : answer.refused ? 'failed' : 'completed';
       if (!done)
         log.warn('job finished after its lease expired; another run owns it', {
           job: job.type,
@@ -386,6 +439,13 @@ export interface JobPool {
   name: string;
   types: readonly string[];
   batchSize?: number;
+  /** At most one running job per tenant over all workers; for a pool that claims one at a time. */
+  onePerTenant?: boolean;
+  /**
+   * Its jobs may wait for hours without anything being wrong, so `queueLag` leaves them out: the
+   * worker would otherwise read as unhealthy, and be restarted in the middle of the work.
+   */
+  patient?: boolean;
 }
 
 /**
@@ -417,7 +477,9 @@ export function startJobWorker(
   let stopped = false;
   const pooled = pools.flatMap((l) => l.types);
   const loop = (
-    claim: { types?: readonly string[]; excludeTypes?: readonly string[]; batchSize?: number },
+    claim: Pick<Partial<JobPool>, 'types' | 'batchSize' | 'onePerTenant'> & {
+      excludeTypes?: readonly string[];
+    },
     { plan, tick: onPass }: { plan: boolean; tick?: (() => void) | undefined }
   ) => {
     let timer: NodeJS.Timeout | undefined;
@@ -457,7 +519,12 @@ export function startJobWorker(
   };
   const stops = [
     loop({ excludeTypes: pooled }, { plan: true, tick: onTick }),
-    ...pools.map((l) => loop({ types: l.types, batchSize: l.batchSize ?? 1 }, { plan: false })),
+    ...pools.map((l) =>
+      loop(
+        { types: l.types, batchSize: l.batchSize ?? 1, onePerTenant: l.onePerTenant ?? false },
+        { plan: false }
+      )
+    ),
   ];
   return async () => {
     stopped = true;

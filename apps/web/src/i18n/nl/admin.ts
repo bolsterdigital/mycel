@@ -562,6 +562,7 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.status.kind.hostnames.reverify': 'Domeincontroles',
   'admin.status.kind.connections.run': 'Leveringen aan koppelingen',
   'admin.status.kind.assist.run': 'Schrijfvoorstellen',
+  'admin.status.kind.video.audio': 'Audio uit video’s',
   'admin.status.kind.other': 'Andere taken',
   'admin.status.task.content.publish': 'Ingeplande publicatie',
   'admin.status.task.mail.reconcile': 'Mailcontrole',
@@ -570,6 +571,7 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.status.task.hostnames.reverify': 'Domeincontrole',
   'admin.status.task.connections.run': 'Levering aan een koppeling',
   'admin.status.task.assist.run': 'Schrijfvoorstel',
+  'admin.status.task.video.audio': 'Audio uit een video',
   'admin.status.task.other': 'Andere taak',
   'admin.status.job.summary':
     '{attempts} keer mislukt. Je kunt hem opnieuw laten proberen of afsluiten.',
