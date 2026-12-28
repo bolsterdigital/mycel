@@ -143,7 +143,8 @@ export async function exerciseSiteLinks(page: Page) {
   await expect(toSite).toHaveCount(1);
   await expect(page.locator('.admin-closed-site').getByRole('link')).toHaveText(copy.look);
   await page.goto(`${admin}/content?type=page&q=over`);
-  await expect(page.getByRole('link', { name: item.row }).first()).toHaveAttribute(
+  // In the row's menu at this width, which is closed: found by its name, not by its role.
+  await expect(page.locator(`a[aria-label="${item.row}"]`).first()).toHaveAttribute(
     'href',
     `${site.origin}/_pass?return=%2Fover-ons`
   );

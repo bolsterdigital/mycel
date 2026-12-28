@@ -35,6 +35,107 @@
     }
   }
 
+  /* A row of one line is 3rem high, whatever it holds: a target of 44 CSS px (a title, a box, a
+     row action) takes the height the padding would, and every cell centres on that line. A row
+     whose title wraps grows. Rejected: the padding of a plain table around a target, which made a
+     row 68 px and showed three pages of twenty. */
+  .ui-table-scroll .ui-table:is(.level, .stack) tbody :is(th, td) {
+    height: 3rem;
+    padding-block: 0.125rem;
+    vertical-align: middle;
+  }
+  @container (max-width: 36rem) {
+    .ui-table-scroll .ui-table.stack tbody :is(th, td) {
+      height: auto;
+      padding-block: var(--space-0);
+    }
+  }
+  /* What a row is: bold, first among the facts, a link as wide as its cell with no line under it
+     at rest. Its place says it opens; the pointer and the keyboard each get their own sign. Only
+     where the link is all the cell shows on a wide table: beside a badge it stays in the line. */
+  .ui-table tbody th > a:first-child:is(:only-child, :has(+ .ui-row-menu)) {
+    display: flex;
+    justify-content: start;
+    font-weight: 600;
+  }
+  /* A moment stands at the end of its cell, muted: the eye finds the column by its edge. */
+  .ui-table :is(th, td).time {
+    text-align: end;
+    white-space: nowrap;
+  }
+  .ui-table td.time {
+    color: var(--color-muted-fg);
+  }
+  /* The column of boxes: as wide as one target and at the card's edge, with the title close
+     beside it. The target is 44 CSS px and does not grow with the text, as the box hardly does:
+     at 200% text on a phone the column would take a third of the screen from the row's menu. */
+  .ui-table-scroll .ui-table :is(th, td).ui-table-select {
+    width: 1%;
+    padding-inline: 0;
+  }
+  .ui-table-scroll .ui-table .ui-table-select + th {
+    padding-inline-start: var(--space-0);
+  }
+  .ui-choice.ui-row-select {
+    position: relative;
+    grid-template-columns: minmax(44px, 1fr);
+    justify-items: center;
+    min-height: 44px;
+  }
+  /* The label lies under the box and around it: the whole cell is the target. */
+  .ui-choice.ui-row-select > input {
+    position: relative;
+    z-index: 1;
+  }
+  .ui-choice.ui-row-select > label {
+    position: absolute;
+    inset: 0;
+    cursor: pointer;
+  }
+  /* The count and the tools of the list, in the first heading: words, not a column heading. */
+  .ui-table-tools {
+    margin-inline-start: var(--space-1);
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .ui-table-tools > * {
+    display: inline-flex;
+    margin-inline-start: var(--space-1);
+    vertical-align: middle;
+    white-space: nowrap;
+  }
+  .ui-table-tools > .ui-button {
+    padding-block: 0;
+  }
+  /* On a phone the count and the tools go under the heading, each whole: on one line they would
+     make the column of titles wider than the screen, and the row's menu with it. */
+  .ui-table-scroll:has(.ui-table-tools) {
+    container-type: inline-size;
+  }
+  @container (width < 40rem) {
+    .ui-table thead th.ui-table-lead {
+      white-space: normal;
+    }
+    .ui-table-tools,
+    .ui-table-tools > * {
+      display: flex;
+      margin-inline-start: 0;
+    }
+    .ui-table-tools {
+      flex-direction: column;
+      align-items: start;
+    }
+  }
+  /* The status and the other languages of a row share its one line. */
+  .ui-table td:has(> .ui-badge + .ui-locale-codes) {
+    white-space: nowrap;
+  }
+  .ui-table td > .ui-badge + .ui-locale-codes {
+    margin-inline-start: var(--space-1);
+    vertical-align: middle;
+  }
+
   /* A stacked record name must fit its cell without inventing hyphens. Keep scrolling tables'
      intrinsic column widths: shrinking their title links also squeezes the row actions. */
   @container (max-width: 36rem) {

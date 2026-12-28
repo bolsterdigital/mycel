@@ -1,0 +1,129 @@
+/* The top of a screen and the bar for several rows (admin-patterns.md, Page order and Page
+   header): the path on the line of the title, a list that starts one gap under it, and the form
+   that acts on selected rows as a bar that takes no room until a row is selected. A file of its
+   own because ui.css is at its ceiling (scripts/gates/file-size); same layer, same tokens, and
+   only selectors ui.css does not have, so the order of the two files never decides. */
+@layer tokens, base, components;
+
+@layer components {
+  /* One line: the path, small, then the title it leads to. As high as a button, so the title
+     stands where it stands on a screen with an action, with or without a path. */
+  .ui-page-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    align-content: center;
+    gap: 0 var(--space-1);
+    min-block-size: var(--tap);
+  }
+  /* A title of one long word gives way before the page does, and the last step of the path, kept
+     for a screen reader, takes no width of its own wherever the line breaks. */
+  .ui-page-heading > * {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .ui-breadcrumb.lead li.ui-visually-hidden {
+    inset-inline-start: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .ui-breadcrumb.lead li + li::before {
+    content: none;
+  }
+  .ui-breadcrumb.lead li::after {
+    content: '/';
+    padding-inline-start: var(--space-0);
+    color: var(--color-muted-fg);
+  }
+  /* Navigation by its place: a path, the way back from an item, a title or a heading that sorts
+     in a table and the language of a row have no line at rest and one under the pointer. */
+  :is(.ui-breadcrumb, .ui-table th, .ui-locale-codes) a,
+  .ui-item-bar-back {
+    text-decoration: none;
+  }
+  :is(.ui-breadcrumb, .ui-table th, .ui-locale-codes) a:hover,
+  .ui-item-bar-back:hover {
+    text-decoration: underline;
+  }
+  /* A `link` button is underlined where it stands alone. Beside the title, in a row, in the
+     heading of a table and in a group of buttons its place says what it is. */
+  :is(.ui-page-actions, .ui-row-actions, .ui-row-menu, .ui-table-tools, .ui-actions)
+    .ui-button.link {
+    text-decoration: none;
+  }
+  :is(.ui-page-actions, .ui-row-actions, .ui-row-menu, .ui-table-tools, .ui-actions)
+    .ui-button.link:not(:disabled):hover {
+    text-decoration: underline;
+  }
+  /* The one sentence of an empty list: muted, and no wider than a line reads. */
+  .ui-empty > p {
+    max-inline-size: var(--measure);
+    color: var(--color-muted-fg);
+  }
+  /* A list starts with its work: 0.75rem between the title, the filters and the list, and a
+     filter's label close above its field. With a looser rhythm the first row falls outside the
+     budget of 200 px. */
+  .ui-overview > .ui-page-header,
+  .ui-overview .ui-overview-filters {
+    margin-block-end: 0.75rem;
+  }
+  .ui-overview-list > :is(.ui-table-scroll, .ui-empty) {
+    margin-block-start: 0;
+  }
+  .ui-overview .ui-filter-bar .ui-field-head > label {
+    line-height: 1.25;
+  }
+
+  /* The form for several rows. Without a script it stands under the list, whole. With one it is
+     out of sight until a row is selected and then stays at the bottom of the window, on a
+     screen with the room for it: at 200% text or on a phone it would cover the rows. */
+  .ui-bulk-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-1) var(--space-2);
+    margin-block: var(--space-2);
+    padding: var(--space-1) min(var(--space-2), 4vw) var(--space-2);
+    color: var(--color-surface-fg);
+    background: var(--color-surface-bg);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius);
+  }
+  .ui-bulk-bar[hidden] {
+    display: none;
+  }
+  /* What it is and how many rows it holds lead the line of fields, level with their controls. */
+  .ui-bulk-bar > :is(h2, p) {
+    margin: 0;
+    padding-block-end: 0.625rem;
+  }
+  .ui-bulk-bar > h2 {
+    font-size: var(--step-0);
+  }
+  .ui-bulk-bar > .ui-bulk-scope {
+    flex-basis: 100%;
+    padding-block-end: 0;
+  }
+  .ui-bulk-bar > p:empty {
+    display: none;
+  }
+  .ui-bulk-bar > .ui-field {
+    flex: 0 1 12rem;
+    min-inline-size: 0;
+  }
+  .ui-bulk-bar > .ui-actions-host {
+    flex: 1 1 12rem;
+    margin-block: 0;
+  }
+  .ui-bulk-bar[data-enhanced] > .ui-bulk-scope {
+    display: none;
+  }
+  @media (min-width: 48rem) and (min-height: 40rem) {
+    .ui-bulk-bar[data-enhanced] {
+      position: sticky;
+      inset-block-end: var(--space-1);
+      z-index: 1;
+      box-shadow: var(--shadow-2);
+    }
+  }
+}

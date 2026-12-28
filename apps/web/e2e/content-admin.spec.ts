@@ -36,6 +36,7 @@ import { freshContext, stranger } from './lib/content-admin/fresh-context';
 import { isA11y, onlyA11y, NAVIGATION_SCRIPT } from './lib/project';
 import { callApi, postUseCase, requireApi } from './lib/api';
 import { exerciseRestrictedNotice } from './lib/content-admin/restricted-notice';
+import { checkPageOrder } from './lib/content-admin/page-order';
 import {
   dockIsOneLine,
   offersTyped,
@@ -1205,7 +1206,7 @@ test.describe('content-admin', () => {
     const titles = page.locator('#content-table tbody th > a');
     // Last saved first, and how many the search found.
     await expect(titles).toHaveText([`Één ${word}`, `appel ${word}`, `Brood ${word}`]);
-    await expect(page.locator('#content-count')).toHaveText('3 gevonden');
+    await expect(page.locator('#content-table-count')).toHaveText('3 gevonden');
     await expect(page.getByRole('columnheader', { name: 'Laatst opgeslagen' })).toHaveAttribute(
       'aria-sort',
       'descending'
@@ -1221,7 +1222,7 @@ test.describe('content-admin', () => {
     await page.getByRole('search').getByLabel('Status').selectOption({ label: 'Gepubliceerd' });
     await page.getByRole('button', { name: 'Filteren' }).click();
     await expect(titles).toHaveText([`appel ${word}`]);
-    await expect(page.locator('#content-count')).toHaveText('1 gevonden');
+    await expect(page.locator('#content-table-count')).toHaveText('1 gevonden');
     await expect(page.getByLabel('Zoek op titel of adres')).toHaveValue(word);
     await expect(heading).toHaveAttribute('aria-sort', 'ascending');
     await expectNoAxeViolations(page);
@@ -1258,6 +1259,7 @@ test.describe('content-admin', () => {
       'href',
       `/admin/probe/content?type=page#item-${first.id}`
     );
+    await checkPageOrder(page, word);
   });
 
   test('a locale the item lacks starts as a copy of another; the other stays as it is', async ({
