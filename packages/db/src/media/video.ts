@@ -25,6 +25,7 @@ function record(row: Selectable<Database['managed_videos']>): VideoRecord {
     metadata: VideoMetadata.parse(row.metadata),
     durationSeconds: row.duration_seconds,
     hasSource: row.has_source,
+    sourceVersion: row.source_version,
     draftTracks: row.draft_tracks,
     publishedTracks: row.published_tracks,
     draftChapters: row.draft_chapters,
@@ -82,6 +83,7 @@ export function videoRepository(db: Kysely<Database>, tenantId: string): VideoRe
           watch_pages: JSON.stringify(video.watchPages ?? {}),
           duration_seconds: video.durationSeconds,
           has_source: video.hasSource,
+          source_version: video.sourceVersion,
           created_at: video.createdAt,
           trashed_at: video.trashedAt,
         })

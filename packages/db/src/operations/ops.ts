@@ -22,8 +22,14 @@ export interface QueueLag {
   jobsExhausted: number;
 }
 
-/** The four queue numbers, in one transaction as mycel_worker. */
-export async function queueLag(operatorDb: Kysely<Database>): Promise<QueueLag> {
+/**
+ * The four queue numbers, in one transaction as mycel_worker. `patient` names job types whose wait
+ * says nothing about the worker (`JobPool.patient`); they count when exhausted, not as lag.
+ */
+export async function queueLag(
+  operatorDb: Kysely<Database>,
+  patient: readonly string[] = []
+): Promise<QueueLag> {
   return asRole(operatorDb, 'mycel_worker', async (trx) => {
     // Both scans stay inside the partial indexes `outbox_pending` and `jobs_due`.
     const { rows } = await sql<{
@@ -39,6 +45,7 @@ export async function queueLag(operatorDb: Kysely<Database>): Promise<QueueLag> 
          where processed_at is null and attempts >= ${MAX_ATTEMPTS}) as outbox_dead,
         coalesce((select extract(epoch from now() - min(run_at)) from jobs
                   where done_at is null and run_at <= now() and attempts < max_attempts
+                    and type <> all(${[...patient]}::text[])
                     and (claimed_at is null
                          or claimed_at < now() - make_interval(secs => ${JOB_LEASE_SECONDS}))),
                  0) as jobs_lag,

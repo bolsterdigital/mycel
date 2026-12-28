@@ -384,6 +384,14 @@ jobs:
       - name: Build image (no push)
         run: docker build -t mycel:ci .
 
+      # The codec only exists in the image, and its sandbox needs the kernel and the runtime's own
+      # profile: both are proven here, as the image's user and without extra privileges.
+      - name: Audio from a video, inside the sandbox
+        run: >-
+          docker run --rm -e PROOF_SECRET=not-for-the-codec
+          -v "$PWD/scripts/audio-proof.mjs:/audio-proof.mjs:ro"
+          --entrypoint node mycel:ci /audio-proof.mjs
+
       - name: Each entrypoint becomes healthy
         run: |
           # Dummy configuration: /healthz touches no adapter and the pools connect lazily, so no

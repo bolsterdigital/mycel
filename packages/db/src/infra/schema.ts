@@ -899,8 +899,21 @@ export interface Database {
     watch_pages: ColumnType<Record<string, string>, string | undefined, string>;
     duration_seconds: number | null;
     has_source: boolean;
+    source_version: Generated<number>;
     created_at: Timestamp;
     trashed_at: Timestamp | null;
+  };
+  managed_video_audio: {
+    tenant_id: string;
+    video_id: string;
+    source_version: number;
+    profile: string;
+    state: import('@mycel/core').VideoAudio['state'];
+    file_id: string | null;
+    bytes: ColumnType<string | null, number | null, number | null>;
+    sha256: string | null;
+    duration_ms: number | null;
+    updated_at: Timestamp;
   };
   managed_video_uploads: {
     tenant_id: string;

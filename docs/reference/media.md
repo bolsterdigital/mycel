@@ -148,7 +148,18 @@ With JavaScript the recording plays in the page itself (`static/_site/managed-vi
 
 Pending uploads reserve declared bytes and seconds. The server reconciles duration, storage and required outputs before a recording becomes playable. The entitlement keys are `video.storage_max_bytes` and `video.stored_max_minutes`. An uncertain create remains in the job queue for reconciliation under the intent marker.
 
-Tenant archives include video records, published tracks, poster assets and retained source bytes. Bunny library bindings are installation data. Import requires a new verified binding or upload before a restored record can play. Mycel refuses trash while a retained revision or pattern refers to a video. Trashing a local record leaves provider removal for a separate operation.
+### The audio of a video
+
+The worker makes one MP3 from every ready video whose original is retained ([ADR 040](../adr/040-podcast-audio-and-feeds.md) rule 2; `packages/core/src/media/video-audio.ts`). It is private: nothing serves it yet, and nothing may without the checks of that ADR. The table `managed_video_audio` (migration 0114) holds one row per `source_version` of the original and encoding profile (`AUDIO_PROFILE`), with the size, SHA-256 and duration of the file itself. `readyAudio` reads the one of the current original.
+
+- **When.** `media.video.check` plans the job `video.audio` in the transaction that finds the video ready. The hourly `video.audio.plan` plans at most `AUDIO_ROUND` videos per site that still have none: from before this existed, or restored from an archive and bound to a library again.
+- **Which attempt wins.** An attempt writes a file of its own (`tenants/<tenant>/video/<video>/audio/<file>.mp3`) and then, under the media lock, reads the video, the storage and the other attempts again. The first to commit is the audio; every other removes its file. `media.orphans` removes what a crash left after a day, and the file of a video that is purged. The audio of a video in the trash stays.
+- **Storage.** Ready audio counts towards `media.storage_max_bytes`, except of a video in the trash. The expected size is checked before decoding, the real one before the commit.
+- **What cannot be made.** A recording without sound, one that cannot be read and one that does not fit leave a row that says so, and an exhausted job on the site's status page ([ops.md](ops.md)), where an administrator retries or closes it. Only "does not fit" is planned again by itself, once the job is closed and there is room.
+- **The codec** is the ffmpeg of the image's distribution, run by `packages/api/src/video/audio.ts` in the sandbox of `codec-sandbox.ts`. An uploaded file is untrusted, and a process of the worker's user could otherwise read the worker's credentials in `/proc`. Landlock leaves it its input, its output directory and `/usr`; a seccomp filter takes sockets and other processes away; `prlimit` bounds time, memory and output. In production it does not run without them, so the host needs a kernel with Landlock (5.13 or newer, and enabled, as Debian 12 and Ubuntu 22.04 have it). `scripts/audio-proof.mjs` proves this in the built image, in the `image` job of CI. Outside production ffmpeg comes from the `PATH`, without the sandbox.
+- **Disk.** The original is written to the worker's temporary directory while it is decoded. A job waits, and is retried, while there is less room than the original plus 1 GiB.
+
+Tenant archives include video records, published tracks, poster assets and retained source bytes, without the audio, which is made again from them. Bunny library bindings are installation data. Import requires a new verified binding or upload before a restored record can play. Mycel refuses trash while a retained revision or pattern refers to a video. Trashing a local record leaves provider removal for a separate operation.
 
 ## Making an image
 
@@ -178,17 +189,19 @@ A CDN or an image service (ImageKit) is another `MediaDelivery`: `variantPath` r
 
 ## Constants
 
-| Constant               | Value                                              | Where                                | Why                                                                                       |
-| ---------------------- | -------------------------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------- |
-| `MAX_UPLOAD_BYTES`     | 25 MiB                                             | `packages/core/src/media/model.ts`   | decoded upload size; the base64 body is a third larger                                    |
-| `MAX_PIXELS`           | 50,000,000                                         | `packages/core/src/media/model.ts`   | refuses decompression bombs                                                               |
-| `MAX_STORED_EDGE`      | 4096 px                                            | `packages/core/src/media/model.ts`   | longest side of a stored image; full-resolution originals belong in a DAM                 |
-| `VARIANT_WIDTHS`       | 320, 480, 640, 800, 960, 1080, 1280, 1600, 1920 px | `packages/core/src/media/model.ts`   | fixed variant widths, never upscaled; from 640 up no step above 1.25 (`VARIANT_MAX_STEP`) |
-| `VARIANT_FORMATS`      | `avif`, `webp`                                     | `packages/core/src/media/model.ts`   | one `<source>` per format in `<picture>`                                                  |
-| `THUMB_WIDTH`          | 160 px                                             | `packages/core/src/media/model.ts`   | the `thumb.webp` the admin and picker show                                                |
-| `MEDIA_PURGE_DELAY_MS` | 24 h                                               | `packages/core/src/media/model.ts`   | a backup or export that began before a delete still finds the files                       |
-| `ORPHAN_AGE_MS`        | 24 h                                               | `packages/core/src/media/service.ts` | younger orphans may belong to an upload that has not committed                            |
-| `ORIGINAL_TTL_MS`      | 10 min                                             | `apps/web/src/lib/server/media.ts`   | how long a signed download link for an original works                                     |
-| `media.list` `limit`   | default 50, at most 100                            | `packages/core/src/media/service.ts` | bounds one page of the library                                                            |
-| `PART_BYTES`           | 16 MiB                                             | `packages/blob/src/s3.ts`            | one part in memory at a time, and 10,000 parts reach 160 GiB                              |
-| `BATCH`                | 1,000 keys                                         | `packages/blob/src/s3.ts`            | DeleteObjects takes at most a thousand keys per call                                      |
+| Constant               | Value                                              | Where                                    | Why                                                                                       |
+| ---------------------- | -------------------------------------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `MAX_UPLOAD_BYTES`     | 25 MiB                                             | `packages/core/src/media/model.ts`       | decoded upload size; the base64 body is a third larger                                    |
+| `MAX_PIXELS`           | 50,000,000                                         | `packages/core/src/media/model.ts`       | refuses decompression bombs                                                               |
+| `MAX_STORED_EDGE`      | 4096 px                                            | `packages/core/src/media/model.ts`       | longest side of a stored image; full-resolution originals belong in a DAM                 |
+| `VARIANT_WIDTHS`       | 320, 480, 640, 800, 960, 1080, 1280, 1600, 1920 px | `packages/core/src/media/model.ts`       | fixed variant widths, never upscaled; from 640 up no step above 1.25 (`VARIANT_MAX_STEP`) |
+| `VARIANT_FORMATS`      | `avif`, `webp`                                     | `packages/core/src/media/model.ts`       | one `<source>` per format in `<picture>`                                                  |
+| `THUMB_WIDTH`          | 160 px                                             | `packages/core/src/media/model.ts`       | the `thumb.webp` the admin and picker show                                                |
+| `MEDIA_PURGE_DELAY_MS` | 24 h                                               | `packages/core/src/media/model.ts`       | a backup or export that began before a delete still finds the files                       |
+| `ORPHAN_AGE_MS`        | 24 h                                               | `packages/core/src/media/service.ts`     | younger orphans may belong to an upload that has not committed                            |
+| `ORIGINAL_TTL_MS`      | 10 min                                             | `apps/web/src/lib/server/media.ts`       | how long a signed download link for an original works                                     |
+| `media.list` `limit`   | default 50, at most 100                            | `packages/core/src/media/service.ts`     | bounds one page of the library                                                            |
+| `PART_BYTES`           | 16 MiB                                             | `packages/blob/src/s3.ts`                | one part in memory at a time, and 10,000 parts reach 160 GiB                              |
+| `BATCH`                | 1,000 keys                                         | `packages/blob/src/s3.ts`                | DeleteObjects takes at most a thousand keys per call                                      |
+| `AUDIO_PROFILE`        | MP3, 128 kbit/s, 44.1 kHz, stereo                  | `packages/core/src/media/video-audio.ts` | constant bit rate, so a player finds a moment by its byte                                 |
+| `AUDIO_ROUND`          | 5 videos                                           | `packages/core/src/media/video-audio.ts` | per site per hour, so an archive never fills the queue                                    |

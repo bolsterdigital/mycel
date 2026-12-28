@@ -42,6 +42,7 @@ import {
   createUnitOfWork,
   ensureRecurring,
   failJob,
+  holdLease,
   queueLag,
   runJobs,
   startJobWorker,
@@ -707,6 +708,87 @@ describe.skipIf(skip)('jobs conformance', () => {
     expect(outcomes).toEqual(['superseded']);
     // The other run owns it: still open, not marked done by the late one.
     expect((await byKey(key))[0]).toMatchObject({ doneAt: null, attempts: 2 });
+  });
+
+  it('ends a job whose handler says running again cannot help, and reports no error', async () => {
+    const t = type('refused');
+    const key = await due(t);
+    const errors: unknown[] = [];
+    const result = await runJobs(
+      operatorDb,
+      { [t]: async () => ({ refused: 'this recording has no sound' }) },
+      { types: [t], onError: (e) => errors.push(e) }
+    );
+    expect(result).toMatchObject({ claimed: 1, completed: 0, failed: 1 });
+    expect(errors).toEqual([]);
+    // Exhausted after the one run it had, so the status page lists it and tells the truth.
+    expect((await byKey(key))[0]).toMatchObject({
+      doneAt: null,
+      attempts: 1,
+      maxAttempts: 1,
+      lastError: 'this recording has no sound',
+    });
+    expect(await claimJobs(operatorDb, { types: [t] })).toEqual([]);
+  });
+
+  it('claims one job per tenant at a time for a pool that asks for it', async () => {
+    const t = type('one-per-tenant');
+    const { id: other } = await testTenant(operatorDb, `jobs-other-${run}`);
+    await asWorker((trx) =>
+      trx
+        .insertInto('jobs')
+        .values(
+          [tenantId, tenantId, other].map((tenant, i) => ({
+            id: uuidv7(),
+            tenant_id: tenant,
+            type: t,
+            key: `${t}:${i}`,
+            run_at: new Date(Date.now() - 60_000 + i),
+            payload: '{}',
+          }))
+        )
+        .execute()
+    );
+    const claim = () => claimJobs(operatorDb, { types: [t], batchSize: 1, onePerTenant: true });
+    // Two workers at the same moment take one of each tenant; the third finds nobody free.
+    const [first, second] = await Promise.all([claim(), claim()]);
+    expect([first![0]!.tenantId, second![0]!.tenantId].sort()).toEqual([tenantId, other].sort());
+    expect(await claim()).toEqual([]);
+    // The queue behind them is no lag of the worker.
+    const waiting = await queueLag(operatorDb, [t]);
+    expect(waiting.jobsLagSeconds).toBeLessThanOrEqual((await queueLag(operatorDb)).jobsLagSeconds);
+    const own = [first![0]!, second![0]!].find((job) => job.tenantId === tenantId)!;
+    await completeJob(operatorDb, own);
+    expect(await claim()).toMatchObject([{ tenantId, key: `${t}:1` }]);
+  });
+
+  it('renews the lease of a long job, and stops it once another run owns the job', async () => {
+    const t = type('lease');
+    await due(t);
+    const [job] = await claimJobs(operatorDb, { types: [t] });
+    const age = (seconds: number) =>
+      asWorker((trx) =>
+        sql`update jobs set claimed_at = now() - make_interval(secs => ${seconds})
+            where id = ${job!.id}`.execute(trx)
+      );
+    const stopped = holdLease(
+      operatorDb,
+      job!,
+      async (signal) => {
+        await age(JOB_LEASE_SECONDS + 1);
+        await expect
+          .poll(async () => (await byKey(job!.key))[0]!.claimedAt!.getTime())
+          .toBeGreaterThan(Date.now() - 60_000);
+        await age(JOB_LEASE_SECONDS + 1);
+        await asWorker((trx) =>
+          sql`update jobs set attempts = attempts + 1 where id = ${job!.id}`.execute(trx)
+        );
+        await expect.poll(() => signal.aborted).toBe(true);
+        signal.throwIfAborted();
+      },
+      { heartbeatMs: 20 }
+    );
+    await expect(stopped).rejects.toThrow('another run owns this job');
   });
 
   it('deletes finished jobs past retention, never an open or exhausted one', async () => {

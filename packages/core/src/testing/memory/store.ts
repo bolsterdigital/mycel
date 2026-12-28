@@ -185,6 +185,8 @@ export interface TenantStore {
   media: Map<string, StoredMedia>;
   videos: Map<string, import('../../media/video-model.js').VideoRecord>;
   videoUploads: Map<string, import('../../media/video-model.js').VideoUpload>;
+  /** `managed_video_audio` (0114). */
+  videoAudio: import('../../media/ports.js').VideoAudio[];
   /** `media_usages` (0012), keyed by `<media id> <ref> <block id>`. */
   mediaUsages: Map<string, { mediaId: string; ref: string; blockId: string }>;
   /** `audit_log` (0015), in insertion order. */
@@ -302,6 +304,7 @@ const emptyTenant = (): TenantStore => ({
   media: new Map(),
   videos: new Map(),
   videoUploads: new Map(),
+  videoAudio: [],
   mediaUsages: new Map(),
   audit: [],
   supporterLifecycles: new Map(),

@@ -55,6 +55,26 @@ export const OFF_TABLE_STORAGE = {
     ],
     retention: { kind: 'term', term: 'with the original', by: 'media.orphans' },
   },
+  'video audio': {
+    where: 'the blob store, made from each retained video (managed_video_audio rows)',
+    owner: 'tenant',
+    copies: [
+      {
+        field: 'voice',
+        subject: 'person',
+        route: {
+          kind: 'excluded',
+          reason:
+            'the sound of a video the site keeps, private like its original, and never longer than that',
+        },
+      },
+    ],
+    retention: {
+      kind: 'term',
+      term: 'with the video; a file without a row after a day',
+      by: 'media.orphans',
+    },
+  },
   'export archives': {
     where: 'the blob store, exports/<tenant>/<id>.tar per tenant_exports row',
     owner: 'tenant',

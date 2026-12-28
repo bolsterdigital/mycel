@@ -74,7 +74,7 @@ Two queries, both `tenant:admin`: `tenant.usage.get` returns `{ used, max }` per
 | `supporters.max`          | 1 000 000 | `packages/core/src/entitlements/model.ts` | default; generous enough that a self-hoster never meets it     |
 | `mail.monthly_max`        | 1 000 000 | `packages/core/src/entitlements/model.ts` | default; form mail and `mailing.edition.send` refuse past it   |
 | `mail.bulk_per_minute`    | 120       | `packages/core/src/entitlements/model.ts` | default; newsletter messages a tenant starts per minute        |
-| `media.storage_max_bytes` | 50 GiB    | `packages/core/src/entitlements/model.ts` | default; originals plus every variant                          |
+| `media.storage_max_bytes` | 50 GiB    | `packages/core/src/entitlements/model.ts` | default; originals, every variant and the audio of videos      |
 | `operators.max`           | 50        | `packages/core/src/entitlements/model.ts` | default; members plus pending invitations                      |
 | `custom_domains.max`      | 20        | `packages/core/src/entitlements/model.ts` | default                                                        |
 | `ai.monthly_max`          | 2 000     | `packages/core/src/entitlements/model.ts` | default; proposals per calendar month                          |

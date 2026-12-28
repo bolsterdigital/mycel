@@ -15,6 +15,19 @@ export const JobPayloads = {
   'connections.run': z.object({ intentId: z.string().guid() }).strict(),
   /** Tenant job: evaluate one pending proposal outside the request transaction. */
   'video.create': z.object({ videoId: z.string().guid() }).strict(),
+  /**
+   * Tenant job: make the audio of one retained original (`deriveVideoAudio`, ADR 040 rule 2). Key
+   * `video.audio:<videoId>:<sourceVersion>:<profile>`.
+   */
+  'video.audio': z
+    .object({
+      videoId: z.string().guid(),
+      sourceVersion: z.number().int().positive(),
+      profile: z.string().min(1),
+    })
+    .strict(),
+  /** Platform job, hourly: per tenant, plan the audio that is still owed (`planMissingAudio`). */
+  'video.audio.plan': z.object({}).strict(),
   'assist.run': z.object({ suggestionId: z.string().guid() }).strict(),
   /** Platform job: visit each tenant separately to remove expired proposals. */
   'assist.retention': z.object({}).strict(),

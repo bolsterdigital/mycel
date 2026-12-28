@@ -19,6 +19,7 @@ import { ACCESS_STORAGE } from './storage/access.js';
 import { ASSIST_STORAGE } from './storage/assist.js';
 import { ARRIVAL, MONEY_STORAGE } from './storage/money.js';
 import { NAVIGATION_STORAGE } from './storage/navigation.js';
+import { VIDEO_STORAGE } from './storage/video.js';
 
 export { OFF_TABLE_STORAGE } from './storage/off-table.js';
 
@@ -528,19 +529,7 @@ export const STORAGE = {
       by: 'media.orphans',
     },
   },
-  managed_videos: {
-    category: 'media',
-    owner: 'tenant',
-    copies: [
-      FREE_TEXT('metadata', ['media.video.delete']),
-      FREE_TEXT('draft_tracks', ['media.video.delete']),
-      FREE_TEXT('transcript_lexemes', ['media.video.delete']),
-      FREE_TEXT('published_tracks', ['media.video.delete']),
-      FREE_TEXT('draft_chapters', ['media.video.delete']),
-      FREE_TEXT('published_chapters', ['media.video.delete']),
-    ],
-    retention: SITE_KEPT,
-  },
+  ...VIDEO_STORAGE,
   social_conversation_counts: {
     category: 'content',
     owner: 'tenant',
@@ -550,12 +539,6 @@ export const STORAGE = {
       term: 'Visible for at most two hours; inactive cache entries pruned after one day',
       by: 'social-conversation.refresh',
     },
-  },
-  managed_video_uploads: {
-    category: 'media',
-    owner: 'tenant',
-    copies: IDS_ONLY,
-    retention: SITE_KEPT,
   },
   media_usages: {
     category: 'media',
