@@ -58,7 +58,7 @@ import { testTenant } from '@mycel/db/testing';
 import { WIDE_REM, railPx } from '../src/lib/theme/layout/rails';
 import { callApi, longArticle, requireApi } from './lib/api';
 import { ask, armRenderer, rendererStack } from './lib/evidence/renderer';
-import { block, editorReady, reloadsEditor } from './lib/editor';
+import { block, editorReady, openUnscripted, reloadsEditor } from './lib/editor';
 import { exerciseAdminHeader } from './lib/navigation/admin-header';
 
 // The generic gate over routes.ts: every route at 320 CSS px in default and 200% text passes
@@ -532,7 +532,8 @@ test.describe('admin-ui', () => {
       // Each browser owns its article: a closed context's presence remains alive for 70s
       // (ADR 029), and a new context is correctly shown as a second tab of the same editor.
       // That live collaboration notice is not a change of the editor's hydration geometry.
-      const edit = await longArticle(request);
+      // One has an author and one has none: the line that names the chosen is a size of its own.
+      const edit = await longArticle(request, locale === 'nl');
       const adminLocale = locale === 'nl' ? 'en' : 'nl';
       const context = await browser.newContext({ locale: adminLocale, viewport: NARROW });
       try {
@@ -542,17 +543,8 @@ test.describe('admin-ui', () => {
           for (const text of TEXT_SIZES) {
             const sample = `${locale}-${width}-${text}`;
             await page.setViewportSize({ width, height: 900 });
-            let release!: () => void;
-            const ready = new Promise<void>((resolve) => {
-              release = resolve;
-            });
-            await page.route('**/_app/immutable/**/*.js', async (route) => {
-              await ready;
-              await route.continue();
-            });
             const query = new URLSearchParams({ locale, layoutSample: sample });
-            await page.goto(`${edit}?${query}`, { waitUntil: 'commit' });
-            await expect(page.locator('#insert-end')).toBeAttached();
+            const release = await openUnscripted(page, `${edit}?${query}`);
             await expect(page.locator('html')).toHaveAttribute('lang', adminLocale);
             await expect(page.locator('[data-native-article] > summary')).toHaveText(
               adminLocale === 'nl' ? 'Velden bewerken' : 'Edit fields'
@@ -616,7 +608,6 @@ test.describe('admin-ui', () => {
             await test
               .info()
               .attach(`geometry-${sample}`, { path: measurement, contentType: 'application/json' });
-            await page.unroute('**/_app/immutable/**/*.js');
             // Independent rectangles prevent a shrinking writer and growing sidebar cancelling out.
             for (const [selector, rect] of Object.entries(before))
               for (const dimension of ['top', 'height'] as const)
@@ -679,19 +670,14 @@ test.describe('admin-ui', () => {
       await page.evaluate(() => window.scrollTo(0, 0));
       await expect(bar).toHaveCSS('position', 'static');
       await expect(dock).toHaveCSS('position', 'fixed');
-      // Scroll and measure as one retried step: hydration shrinks the page and then grows the side
-      // column by 65 px, so a scroll to the end made before it no longer is the end. Rejected:
-      // waiting for hydration first, as no signal says when the last enhancement has run.
-      await expect(async () => {
-        await scrollDown();
-        const box = await measure();
-        expect(box.bottom, `dock at the window's edge at ${size.width}`).toBe(box.window);
-        expect(box.height / box.window, `dock cost at ${size.width}`).toBeLessThan(0.2);
-        await expect(save).toBeInViewport({ timeout: 1000 });
-        // The end of the document can be read above the dock.
-        const end = await page.locator('.ui-edit-side').evaluate((e) => e.getBoundingClientRect());
-        expect(end.bottom, `end of the document at ${size.width}`).toBeLessThanOrEqual(box.top);
-      }).toPass({ timeout: 15_000 });
+      await scrollDown();
+      const box = await measure();
+      expect(box.bottom, `dock at the window's edge at ${size.width}`).toBe(box.window);
+      expect(box.height / box.window, `dock cost at ${size.width}`).toBeLessThan(0.2);
+      await expect(save).toBeInViewport();
+      // The end of the document can be read above the dock.
+      const end = await page.locator('.ui-edit-side').evaluate((e) => e.getBoundingClientRect());
+      expect(end.bottom, `end of the document at ${size.width}`).toBeLessThanOrEqual(box.top);
       await layoutGate(page, `editor dock at ${size.width}`, '.ui-item-bar');
       await expectNoAxeViolations(page);
     }

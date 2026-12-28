@@ -314,7 +314,6 @@
     display: grid;
     gap: var(--space-1);
   }
-  .ui-choice-tools[hidden],
   .ui-choice[hidden] {
     display: none;
   }
@@ -2408,6 +2407,7 @@
     [data-block-move],
     [data-block-bar],
     [data-type-search],
+    [data-choice-tools],
     [data-shortcuts] {
       display: none;
     }

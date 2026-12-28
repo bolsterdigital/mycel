@@ -29,6 +29,9 @@ export async function exerciseAuthorChoices(
     try {
       await page.reload({ waitUntil: 'commit' });
       await expect.poll(() => authors.locator('.ui-choice').count()).toBeGreaterThan(100);
+      // The search and the line have their place before the script, so nothing moves when it runs.
+      await expect(search).toBeDisabled();
+      await expect(authors.getByText('Gekozen: Ver Weg')).toBeVisible();
       await authors.locator('[data-choice-search]').evaluate((input: HTMLInputElement, value) => {
         input.value = value;
       }, restored);
@@ -45,7 +48,7 @@ export async function exerciseAuthorChoices(
       resume();
     }
     await page.waitForLoadState('load');
-    await expect(search).toBeVisible();
+    await expect(search).toBeEnabled();
     await page.unroute('**/_admin/choices.js');
     await expect(search).toHaveValue(restored);
     await expect(authors.getByText('Gekozen: Ver Weg')).toBeVisible();

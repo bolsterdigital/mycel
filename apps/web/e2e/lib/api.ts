@@ -213,8 +213,12 @@ export async function articleWithPaywall(request: APIRequestContext) {
   return { edit: `/admin/probe/content/${item.id}`, document };
 }
 
-/** Long formatted article and a native card, shared by the editor's initial-layout proof. */
-export async function longArticle(request: APIRequestContext): Promise<string> {
+/** Long formatted article and a native card, shared by the editor's initial-layout proof; with
+ *  `signed` it has an author, so the list of authors names who is chosen. */
+export async function longArticle(request: APIRequestContext, signed = false): Promise<string> {
+  const { people } = signed
+    ? await callApi<{ people: { id: string }[] }>(request, 'content.person.list', { limit: 1 })
+    : { people: [] };
   const paragraphs = Array.from({ length: 24 }, (_, i) => ({
     type: 'paragraph',
     content: [
@@ -269,6 +273,7 @@ export async function longArticle(request: APIRequestContext): Promise<string> {
       defaultLocale: 'nl',
       locales: ['nl', 'en'],
       title: { nl: 'Een lang artikel', en: 'A long article' },
+      authorIds: people.map(({ id }) => id),
       blocks: [
         { type: 'rich-text', version: 1, props: { content: { nl: prose, en: prose } } },
         {
