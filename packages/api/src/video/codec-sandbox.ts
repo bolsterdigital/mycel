@@ -25,12 +25,13 @@ import { join } from 'node:path';
 const SYSCALLS = {
   x64: {
     audit: 0xc000003e,
-    // socket, socketpair, kill, ptrace, tkill, tgkill, process_vm_readv, process_vm_writev
-    refused: [41, 53, 62, 101, 200, 234, 310, 311],
+    // socket, socketpair, kill, ptrace, tkill, tgkill, process_vm_readv, process_vm_writev,
+    // rt_sigqueueinfo, rt_tgsigqueueinfo
+    refused: [41, 53, 62, 101, 200, 234, 310, 311, 129, 297],
   },
   arm64: {
     audit: 0xc00000b7,
-    refused: [198, 199, 129, 117, 130, 131, 270, 271],
+    refused: [198, 199, 129, 117, 130, 131, 270, 271, 138, 240],
   },
 } as const;
 /** The same number on both: pidfd_send_signal, io_uring_setup, pidfd_open, pidfd_getfd. */

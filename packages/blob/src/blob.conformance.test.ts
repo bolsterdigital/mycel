@@ -135,6 +135,57 @@ function contract(
       }
     });
 
+    // A player asks for parts of a recording, and the store reads no more than those.
+    it('streams one range, both ends included, and stops at the end of the file', async () => {
+      const s = await store();
+      const data = new Uint8Array(randomBytes(200_000));
+      await s.put(k('f/a.mp3'), data, { contentType: 'audio/mpeg' });
+      const part = async (start: number, end: number) => {
+        const chunks = [];
+        for await (const chunk of (await s.getStream(k('f/a.mp3'), { start, end }))!)
+          chunks.push(chunk);
+        return Buffer.concat(chunks);
+      };
+      const last = data.length - 1;
+      for (const [start, end] of [
+        [0, 0],
+        [0, last],
+        [70_000, 140_001],
+        [last, last],
+        [last - 4, last + 1000],
+      ] as const)
+        expect((await part(start, end)).equals(data.subarray(start, end + 1)), `${start}`).toBe(
+          true
+        );
+      expect(await part(data.length, data.length + 5)).toHaveLength(0);
+      expect(await s.getStream(k('f/missing.mp3'), { start: 0, end: 1 })).toBeNull();
+      for (const [start, end] of [
+        [2, 1],
+        [-1, 1],
+        [0, 1.5],
+        [0, NaN],
+      ] as const)
+        await expect(s.getStream(k('f/a.mp3'), { start, end })).rejects.toThrow(
+          'invalid byte range'
+        );
+    });
+
+    it('answers while a hundred readers have stopped reading, and lets them go', async () => {
+      const s = await store();
+      const size = 1024 * 1024;
+      await s.put(k('g/a.mp3'), new Uint8Array(size), { contentType: 'audio/mpeg' });
+      const paused = await Promise.all(
+        Array.from({ length: 100 }, async () => {
+          const stream = await s.getStream(k('g/a.mp3'), { start: 0, end: size - 1 });
+          const reader = stream![Symbol.asyncIterator]();
+          await reader.next();
+          return reader;
+        })
+      );
+      expect(await s.head(k('g/a.mp3'))).toMatchObject({ size });
+      for (const reader of paused) await reader.return?.();
+    });
+
     it('refuses a key that could escape the store', async () => {
       const s = await store();
       for (const key of ['../x.png', '/abs.png', 'a//b.png', 'a/./b.png', ''])

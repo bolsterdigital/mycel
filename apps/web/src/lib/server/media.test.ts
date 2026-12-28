@@ -164,7 +164,7 @@ describe('media delivery route', () => {
           'file.mp3',
           new URL(`https://probe.example/media/${m.id}/file.mp3${query}`),
           null,
-          { range, ifRange }
+          { method: 'GET', range, ifRange }
         );
       return { m, asked };
     };
@@ -236,7 +236,7 @@ describe('media delivery route', () => {
         'file.mp3',
         new URL(`https://probe.example/media/${m.id}/file.mp3`),
         null,
-        { range: 'bytes=0-3', ifRange: null }
+        { method: 'GET', range: 'bytes=0-3', ifRange: null }
       );
       expect(res.status).toBe(403);
       expect(res.headers.get('content-range')).toBeNull();
@@ -257,7 +257,7 @@ describe('media delivery route', () => {
         'file.pdf',
         new URL(`https://probe.example/media/${m.id}/file.pdf`),
         null,
-        { range: 'bytes=0-3', ifRange: null }
+        { method: 'GET', range: 'bytes=0-3', ifRange: null }
       );
       expect(res.status).toBe(200);
       expect(res.headers.get('accept-ranges')).toBeNull();

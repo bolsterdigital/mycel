@@ -14,6 +14,12 @@ import type { FontKey } from '../theme/fonts.js';
 import type { ChartImageColours } from '../theme/chart-image.js';
 import type { ChartLanguage, ChartSpec } from '@mycel/chart/check';
 
+/** Part of a file, both ends included, as HTTP counts them: `{ start: 0, end: 9 }` is ten bytes. */
+export interface ByteRange {
+  start: number;
+  end: number;
+}
+
 /**
  * Bytes under keys. Keys are paths (`tenants/<id>/media/<id>/w960.avif`); `put` is idempotent on
  * the key (the same key gets the same bytes). No URLs come out of this port: a bucket is never
@@ -27,8 +33,13 @@ export interface BlobStore {
    */
   putFile(key: string, path: string, options: { contentType: string }): Promise<void>;
   get(key: string): Promise<Uint8Array | null>;
-  /** The bytes under `key` in chunks, never all at once; null for a missing key. */
-  getStream(key: string): Promise<AsyncIterable<Uint8Array> | null>;
+  /**
+   * The bytes under `key` in chunks, never all at once; null for a missing key. With a `range`
+   * the store reads only those: an end past the file stops at the file's own, a start past it
+   * gives nothing, and a range that is none (`end` before `start`, a fraction) throws. A reader
+   * that stops early ends the iteration, which closes the file or the connection behind it.
+   */
+  getStream(key: string, range?: ByteRange): Promise<AsyncIterable<Uint8Array> | null>;
   head(key: string): Promise<{ size: number; contentType: string } | null>;
   /** A missing key is not an error. */
   delete(keys: readonly string[]): Promise<void>;
