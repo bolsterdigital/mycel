@@ -31,6 +31,7 @@ import { mockOidcTls } from './mock-oidc-tls.mjs';
 import { overBudget, readPlan, specsOf } from './shards.mjs';
 import { blockExamples, everyBlockType, missingBlockTypes } from './e2e-block-examples.mjs';
 import {
+  announce,
   landingPage,
   openLanding,
   probeFixtures,
@@ -835,6 +836,9 @@ run('npm', ['run', '-s', 'seed', '-w', '@mycel/db'], root, {
       formId,
       load: async (image) => new Uint8Array(readFileSync(new URL(image.filename, photos))),
     });
+    // Every measured page but the petition itself carries the bar, as on a site with something
+    // going on. Only here: on probe it would stand on every page the other specs measure.
+    await announce(invoker, admin, useCases, qualityCorpus.public.campaign.slug);
   }
   // An author and a section beyond the first page of the admin's pickers (a hundred, newest
   // first), with 101 newer ones after them, for content-admin.spec.ts. Seeded

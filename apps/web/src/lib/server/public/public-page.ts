@@ -46,6 +46,9 @@
 // (`site.prefooter.get`), resolved like the page's own blocks, unless the item switches it off.
 // Its model is in the digest, and a form in it makes the page an item with a form, as above: a
 // newsletter zone makes every page it stands on `no-store`, which is the price of a timing token.
+//
+// The announcement bar above the header is in the digest as this page shows it, or its absence
+// (ADR 045 rule 10): one that begins, ends or changes gives every page of the site another tag.
 
 import { hidesTitle, type VacancyFilterSelection } from '@mycel/core';
 import { createHash } from 'node:crypto';
@@ -66,6 +69,7 @@ import { altText } from '@mycel/chart';
 import { chartLanguage } from '@mycel/chart/check';
 import type { Cookies } from '@sveltejs/kit';
 import type { RenderCorrections, RenderIntro, RenderModel } from '../../blocks/model.js';
+import type { AnnouncementBar } from '../../public/announcement.js';
 import { hasForm } from './has-form.js';
 import { placeRecording } from '../../blocks/recording.js';
 import {
@@ -89,6 +93,7 @@ import { ogLocales } from './share-locale.js';
 import { sitePath, siteTenant, siteUrls, type Site } from '../site.js';
 import { brandPath, siteBrand, siteChrome, siteNavigation, siteTheme } from './theme.js';
 import { cardPlaceholder } from './chrome.js';
+import { siteBar } from './announcement/site-bar.js';
 import { siteTracker } from './scripts/analytics.js';
 import { sitePlacement } from './scripts/integrations.js';
 import { refuse } from '#lib/server/http/refuse.js';
@@ -161,6 +166,8 @@ export interface PublicItem {
   episodes: RenderEpisodes | null;
   /** The zone between the content and the footer, or null. */
   prefooter: PublicZone | null;
+  /** The site's announcement bar as this page shows it, or null. */
+  announcement: AnnouncementBar | null;
   /** Set when the body was left out for this request; the page shows it after the teaser. */
   gate: PublicGate | null;
   /** The item is restricted: every answer at this address varies on the cookie. */
@@ -406,6 +413,14 @@ export async function loadPublicItem(
           path: contentPath(item, locale, tenant.defaultLocale),
           timeZone,
         });
+  // Not on a campaign's own page, nor where the item keeps it off (ADR 045 rule 7).
+  const announcement =
+    item.announcement === false || model.campaign
+      ? null
+      : await siteBar(site, locale, {
+          path: contentPath(item, locale, tenant.defaultLocale),
+          itemId: item.id,
+        });
   const gate = item.gate ? gateOf(site, item, locale) : null;
   const dossiers = renderDossiers(item, locale, tenant.defaultLocale, timeZone);
   const readMore = await renderReadMore(item, source, locale, tenant.defaultLocale, timeZone);
@@ -425,6 +440,7 @@ export async function loadPublicItem(
     readMore,
     episodes,
     prefooter,
+    announcement,
     gate,
     restricted,
     personal,
@@ -459,6 +475,7 @@ export async function loadPublicItem(
         readMore,
         episodes,
         prefooter,
+        announcement,
         gate,
         tracker,
         integrations,

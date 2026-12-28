@@ -106,6 +106,7 @@
         "apps/web/static/_site/consent.js",
         "apps/web/src/lib/server/public/forms/**",
         "apps/web/src/lib/server/public/campaigns/**",
+        "apps/web/src/lib/server/public/announcement/**",
         "apps/web/src/lib/server/public/giving/**",
         "apps/web/src/lib/server/public/has-form*",
         "apps/web/src/lib/server/public/old-address*",
@@ -202,7 +203,8 @@
         "apps/web/src/lib/public/navigation-href.ts",
         "apps/web/src/lib/public/language-links.ts",
         "apps/web/src/lib/money.ts",
-        "apps/web/src/lib/campaign-count.ts"
+        "apps/web/src/lib/campaign-count.ts",
+        "apps/web/src/lib/public/announcement*"
       ],
       "adrs": ["004", "012", "017", "020"],
       "gates": [
@@ -305,6 +307,7 @@
         "packages/core/src/i18n/**",
         "apps/web/src/lib/server/http/http-cache*",
         "apps/web/src/lib/server/public/public-page.ts",
+        "apps/web/src/lib/server/public/announcement/**",
         "apps/web/src/lib/server/public/has-form*",
         "apps/web/src/lib/server/admin/time-zones*",
         "apps/web/src/lib/server/content/content-locale*",

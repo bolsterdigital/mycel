@@ -155,6 +155,18 @@ async function placedIn(
   });
 }
 
+/**
+ * The bar visitors see now in a locale, or null. Apart from its use case, so a page reads it in the
+ * transaction that reads its menus: every page of a site asks for both.
+ */
+export async function shownAnnouncement(
+  ctx: TransactionContext,
+  locale: string
+): Promise<ResolvedAnnouncement | null> {
+  const placed = [...(await placedIn(ctx, locale)).values()];
+  return placed.find((p) => p.standing.state === 'showing')?.resolved ?? null;
+}
+
 async function views(ctx: TransactionContext, bars: readonly Announcement[], locale: string) {
   const placed = await placedIn(ctx, locale, bars);
   return bars.map((bar) => ({ ...bar, standing: placed.get(bar.id)!.standing }));
@@ -212,11 +224,7 @@ export const resolveAnnouncement = defineUseCase({
   input: z.object({ locale: Locale }).strict(),
   output: z.object({ announcement: ResolvedAnnouncement.nullable() }),
   examples: [{ input: { locale: 'nl' } }],
-  async handler(ctx, { locale }) {
-    const placed = [...(await placedIn(ctx, locale)).values()];
-    const showing = placed.find((p) => p.standing.state === 'showing');
-    return { announcement: showing?.resolved ?? null };
-  },
+  handler: async (ctx, { locale }) => ({ announcement: await shownAnnouncement(ctx, locale) }),
 });
 
 export const createAnnouncement = defineUseCase({

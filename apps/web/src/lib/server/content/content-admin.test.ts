@@ -125,6 +125,15 @@ describe('the pre-footer switch in the form', () => {
   });
 });
 
+describe('the announcement switch in the form (ADR 045 rule 7)', () => {
+  it('keeps the choice on a save, since the form has no box for it yet', () => {
+    const quiet = ContentDocument.parse({ ...page, announcement: false });
+    const saved = documentFrom(quiet, { ...valuesOf(quiet), 'title.nl': 'Anders' }, '2026-12-28');
+    expect(saved).toHaveProperty('announcement', false);
+    expect(documentFrom(page, valuesOf(page), '2026-12-28')).not.toHaveProperty('announcement');
+  });
+});
+
 describe('the dossiers in the form (MY-260)', () => {
   const [a, b, c] = ['a', 'b', 'c'].map((n) => `00000000-0000-4000-8000-00000000000${n}`) as [
     string,

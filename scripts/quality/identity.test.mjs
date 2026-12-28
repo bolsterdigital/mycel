@@ -65,6 +65,9 @@ test('complete measured document passes and every required identity dimension re
 });
 test('form and enabled integration are part of identity, not optional score improvements', () => {
   assert.equal(validateIdentity({ ...expected, form: true }, good).valid, false);
+  const withBar = { ...expected, announcement: true };
+  assert.deepEqual(validateIdentity(withBar, good).reasons, ['announcement']);
+  assert.equal(validateIdentity(withBar, { ...good, announcement: true }).valid, true);
   assert.equal(
     validateIdentity({ ...expected, requiredRequests: ['/embed.js'] }, good).valid,
     false

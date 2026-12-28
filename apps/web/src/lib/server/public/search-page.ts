@@ -67,6 +67,7 @@ import { searchPath } from '../../public/search-path.js';
 import { refuse } from '../http/refuse.js';
 import { runtime } from '../runtime.js';
 import { sitePath, siteTenant, siteUrls, type Site } from '../site.js';
+import { siteBar } from './announcement/site-bar.js';
 import { cardPlaceholder } from './chrome.js';
 import { READER_COOKIE, readerOfRequest } from './reader.js';
 import { siteBrand, siteChrome, siteNavigation, siteTheme } from './theme.js';
@@ -278,6 +279,8 @@ export async function loadSearchPage(site: Site, locale: string, url: URL, cooki
     locale,
     results: await Promise.all(result.items.map(card)),
     base: sitePath(site, ''),
+    // In the view, so its ETag knows the bar this page shows, or its absence (ADR 045 rule 10).
+    announcement: await siteBar(site, locale, { path: searchPath(locale, defaultLocale) }),
     placeholder: await cardPlaceholder(site, sitePath(site, '')),
     previous: page > 1 ? pageHref(page - 1) : null,
     next: result.next ? pageHref(result.next) : null,

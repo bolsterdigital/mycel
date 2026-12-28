@@ -944,7 +944,7 @@ test('gate CLI retains full reports and fails for absent downloads instead of pa
   }
 });
 test('information, the section archive and opening cover both profiles and locales while historical v3 keeps its own coverage', () => {
-  assert.equal(contract.fixtureVersion, '43a-v17');
+  assert.equal(contract.fixtureVersion, '43a-v18');
   for (const locale of ['nl', 'en'])
     for (const profile of ['mobile', 'desktop']) {
       const shard = expectedShards(contract, 'local', {

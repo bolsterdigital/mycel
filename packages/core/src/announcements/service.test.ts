@@ -315,6 +315,28 @@ describe('when a bar ends (rule 4)', () => {
     });
     expect((await t.standing(bar)).endsAt).toBe('2027-01-12T00:00:00.000Z');
   });
+
+  it('keeps the date of an event while people can sign up for it', async () => {
+    const t = setup();
+    const debate = await t.event('debat', '2027-01-14T20:00');
+    const form = await t.invoker.run(useCases.createForm, t.editor, {
+      kind: 'signup',
+      name: { nl: 'Aanmelden' },
+    });
+    const made = await t.invoker.run(useCases.createCampaign, t.editor, {
+      kind: 'signup',
+      landingItemId: debate,
+      formId: form.id,
+    });
+    const opened = { campaignId: made.id, baseUpdatedAt: made.updatedAt };
+    await t.invoker.run(useCases.openCampaign, t.editor, opened);
+    await t.bar(debate);
+    expect(await t.showing()).toMatchObject({
+      kind: 'signup',
+      campaignId: made.id,
+      eventStartsAt: '2027-01-14T20:00',
+    });
+  });
 });
 
 describe('what a bar says (rule 3)', () => {
@@ -473,6 +495,20 @@ describe('who may do what (rule 8)', () => {
     const get = { announcementId: bar.id, locale: 'nl' };
     await expectCode(t.invoker.run(listAnnouncements, t.visitor, { locale: 'nl' }), 'forbidden');
     await expectCode(t.invoker.run(getAnnouncement, t.visitor, get), 'forbidden');
+  });
+});
+
+describe('a page without the bar (rule 7)', () => {
+  it('says so on the published item, and leaves the bar of the site alone', async () => {
+    const t = setup();
+    await t.item('petitie', { announcement: false });
+    await t.item('gewoon');
+    const bar = await t.bar('/steun-ons', { text: { nl: 'Steun ons' } });
+    const read = (slug: string) =>
+      t.invoker.run(useCases.getPublished, t.visitor, { type: 'page', slug, locale: 'nl' });
+    expect(await read('petitie')).toHaveProperty('announcement', false);
+    expect(await read('gewoon')).not.toHaveProperty('announcement');
+    expect((await t.showing())?.id).toBe(bar.id);
   });
 });
 
