@@ -37,6 +37,11 @@ import { isA11y, onlyA11y, NAVIGATION_SCRIPT } from './lib/project';
 import { callApi, postUseCase, requireApi } from './lib/api';
 import { exerciseRestrictedNotice } from './lib/content-admin/restricted-notice';
 import {
+  dockIsOneLine,
+  publicationButton,
+  typingTurnsTo,
+} from './lib/content-admin/publication-button';
+import {
   openPublication,
   takeOffline,
   closePublication,
@@ -1036,12 +1041,14 @@ test.describe('content-admin', () => {
     await login(page, '/admin/probe');
     const slug = slugFor('publish');
     const edit = await newPage(page, slug, 'Buurtfeest');
+    await publicationButton(page, 'Publiceren…', 'action');
     await openPublication(page);
     await expect(card(page, 'nl')).toContainText('Concept');
     await expect(card(page, 'nl').getByRole('list')).toHaveCount(0);
     await card(page, 'nl').getByRole('button', { name: 'Publiceren', exact: true }).click();
     await expect(page).toHaveURL(`${edit}?done=publish&locale=nl`);
     await expect(page.getByRole('status')).toContainText('Gepubliceerd in nl.');
+    await publicationButton(page, 'Gepubliceerd', 'rest');
     await openPublication(page);
     await expect(card(page, 'nl')).toContainText(/Gepubliceerd op \d+ \w+ \d{4}/);
     await expect(card(page, 'nl').getByRole('button', { name: /publiceren/i })).toHaveCount(0);
@@ -1061,9 +1068,12 @@ test.describe('content-admin', () => {
 
     // A new revision: the site keeps the old title until it is published.
     await closePublication(page);
-    await page.locator('#title\\.nl').fill('Buurtfeest verplaatst');
+    await typingTurnsTo(page, 'Wijzigingen publiceren…', () =>
+      page.locator('#title\\.nl').fill('Buurtfeest verplaatst')
+    );
     await save(page);
     await expect(page).toHaveURL(`${edit}?saved`);
+    await publicationButton(page, 'Wijzigingen publiceren…', 'action');
     await openPublication(page);
     await expect(card(page, 'nl')).toContainText('Gepubliceerd, sindsdien gewijzigd');
     await expect(
@@ -1080,6 +1090,7 @@ test.describe('content-admin', () => {
     await openPublication(page);
     await takeOffline(page, 'nl', 'Offline halen');
     await expect(page.getByRole('status')).toContainText('Offline gehaald in nl.');
+    await publicationButton(page, 'Publiceren…', 'action');
     await openPublication(page);
     await expect(card(page, 'nl')).toContainText('Offline gehaald');
     expect((await request.get(`${SITE}/${slug}`)).status()).toBe(404);
@@ -1262,6 +1273,7 @@ test.describe('content-admin', () => {
     await page.goto(`${edit}?locale=en`);
     await expect(page.getByRole('heading', { name: 'Nog geen versie in en' })).toBeVisible();
     await expect(page.locator('[name^="title."]')).toHaveCount(0);
+    await publicationButton(page, 'Publicatie', 'rest');
     await expectNoAxeViolations(page);
     // The new action group and the bar's switch whole at 320 CSS px and 200% text (UI gate).
     await page.setViewportSize(NARROW);
@@ -1307,14 +1319,18 @@ test.describe('content-admin', () => {
     await openPublication(page);
     await nl.getByRole('button', { name: 'Inplannen', exact: true }).click();
     await expect(page).toHaveURL(`${edit}?done=schedule&locale=nl`);
+    await publicationButton(page, 'Ingepland', 'rest');
     await openPublication(page);
     await expect(nl).toContainText('Ingepland voor 2030-01-04 09:00');
 
     // Edited after planning: the pin stays on the old revision until the editor moves it.
     await closePublication(page);
-    await page.locator('#title\\.nl').fill('Op vrijdagochtend');
+    await typingTurnsTo(page, 'Publiceren…', () =>
+      page.locator('#title\\.nl').fill('Op vrijdagochtend')
+    );
     await save(page);
     await expect(page).toHaveURL(`${edit}?saved`);
+    await publicationButton(page, 'Publiceren…', 'action');
     await openPublication(page);
     await expect(nl).toContainText('Ingepland voor 2030-01-04 09:00');
     await openPublication(page);
@@ -1717,6 +1733,7 @@ test.describe('content-admin', () => {
             await setTextSize(page, text);
             await layoutGate(page, path);
             if (path === edit) {
+              if (text === '100%') await dockIsOneLine(page);
               await page.screenshot({
                 path: test.info().outputPath(`editor-${locale}-${text}.png`),
                 fullPage: true,

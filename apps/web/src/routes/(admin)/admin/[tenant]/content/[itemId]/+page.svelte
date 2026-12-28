@@ -10,7 +10,6 @@
   import { onMount } from 'svelte';
   import { earlyInput } from '#lib/editor/early-input.js';
   import { editorFieldIssues, typedOver } from '#lib/editor/block-form.js';
-  import PublicationDrawer from '#lib/admin/ui/feedback/PublicationDrawer.svelte';
   import WritingSurface from '#lib/editor/WritingSurface.svelte';
   import ItemTitleField from '#lib/editor/ItemTitleField.svelte';
   import { languageName } from '#lib/admin/format.js';
@@ -59,7 +58,10 @@
     MediaPicker,
     MetaList,
     Notice,
+    PublicationButton,
+    PublicationDrawer,
     Select,
+    SiteLink,
     StatusCard,
     Tabs,
   } from '#lib/admin/ui/index.js';
@@ -898,11 +900,7 @@
           )}</Button
         >
       {/if}
-      {#if p.href}
-        <Button variant="link" href={p.href} aria-describedby="new-tab" target="_blank"
-          ><Icon name="external-link" />{t('admin.content.action.view')}</Button
-        >
-      {/if}
+      <SiteLink href={p.href} locale={data.locale} />
       {#if data.canPublish && p.pin && !p.pin.revision.latest}
         <Button variant="secondary" formaction={action('repin')} name="locale" value={p.locale}
           >{t('admin.content.action.repin')}</Button
@@ -1024,9 +1022,9 @@
       <Button variant="secondary" form="item-edit" formaction={action('save')}
         >{t('admin.content.edit.save')}</Button
       >
-      {#if mainPublication || others.length}<Button href="#publication-panel"
-          >{t('admin.content.action.openPublication')}</Button
-        >{/if}
+      {#if mainPublication || others.length}
+        <PublicationButton panel="publication-panel" locale={data.locale} state={mainPublication} />
+      {/if}
     {/snippet}
     <ItemBar
       dock={workspace ? undefined : editorDock}
@@ -1106,6 +1104,7 @@
             data-preview-link={work}
             ><Icon name="external-link" />{t('admin.content.edit.previewShort')}</Button
           >
+          <SiteLink href={mainPublication?.href} locale={data.locale} />
         {/if}
       {/snippet}
     </ItemBar>
