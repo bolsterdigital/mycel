@@ -1,6 +1,7 @@
 <!-- The actions of one table row: a row of whole buttons in a column of their
-     own where the table has room, one menu under the title where it has not, the one cell a phone
-     shows without scrolling the table. The route renders both and the table's width picks one in CSS
+     own where the table has room, one menu in the cell of the title where it has not, the one
+     cell a phone shows without scrolling the table. In a list of work the menu's label stands at
+     the end of the title's line, so a row stays one line (row-actions.css). The route renders both and the table's width picks one in CSS
      (row-actions.css; `.ui-table-scroll` is the container, and the width follows how many actions
      a row holds), so it works without JavaScript and follows the text size: at 200% the menu takes
      over. The row of buttons shows on hover and focus and always

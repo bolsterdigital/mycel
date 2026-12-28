@@ -14,6 +14,7 @@
     Dialog,
     EditPage,
     Field,
+    FilterBar,
     Fieldset,
     FormPage,
     MetaList,
@@ -83,22 +84,22 @@
       <Button href="{base}/media">{t('admin.media.upload.title')}</Button>
     {/snippet}
     {#snippet filters()}
-      <form method="get" action={here}>
+      <FilterBar label={t('admin.ui.pattern.filter')} submit={t('admin.ui.pattern.filter.submit')}>
         <Field
           id="ui-filter"
           name="q"
           type="search"
+          size="m"
           label={t('admin.ui.pattern.filter')}
           locale={data.locale}
         />
-        <Actions><Button variant="secondary">{t('admin.ui.pattern.filter.submit')}</Button></Actions
-        >
-      </form>
+      </FilterBar>
     {/snippet}
     {#if data.view === 'list'}
       <Table
         id="ui-pattern-table"
         caption={t('admin.media.library')}
+        level
         columns={[
           { key: 'name', label: t('admin.media.filename') },
           { key: 'access', label: t('admin.media.access') },

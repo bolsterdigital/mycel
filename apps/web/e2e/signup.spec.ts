@@ -664,6 +664,8 @@ test('a landing page is refused the trash with its own reason while its campaign
       goal: { target: 100, milestones: [] },
     })
   );
+  // Wide enough for a row's buttons beside the column of boxes (row-actions.css).
+  await page.setViewportSize({ width: 1600, height: 900 });
   await login(page, `/admin/probe/content?type=page&q=${slug}`);
   const row = page.locator(`[id="item-${campaign.landingItemId}"]`);
   await row.hover();
