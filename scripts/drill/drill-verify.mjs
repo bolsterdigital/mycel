@@ -5,6 +5,7 @@
 //   node scripts/drill/drill-verify.mjs fingerprint > before.json
 //   node scripts/drill/drill-verify.mjs compare before.json after.json   # exit 1 on any difference
 //   node scripts/drill/drill-verify.mjs absent <address> before.json      # exit 1 if any copy is left
+//   node scripts/drill/drill-verify.mjs site gone|kept <tenant-id> before.json after.json
 //
 // Per table in `public` (from the catalog, so a new table is covered without a list), and within
 // a tenant table per tenant: the number of rows and a sha256 over the rows' text, sorted. Whole rows
@@ -21,6 +22,9 @@
 // still held a person, the newer register and `mycel erasures apply`, the address is in no row of
 // any table and no object key, and every tenant has as many events as before (tombstones keep the
 // counts, ADR 003 rule 5).
+// `site` is the removal step (ADR 015 rule 8): a site removed after the restored snapshot has no row
+// and no file left (`gone`), and one whose removal was revoked has every row and file it had
+// (`kept`). Both first need the site in before.json, so a wrong id proves nothing.
 // Rejected: comparing two pg_dump files, which differ in timestamps and object order between runs
 // and say nothing about the media files.
 
@@ -171,6 +175,16 @@ async function absent(address, before) {
   return lines;
 }
 
+/** The part of a fingerprint that is one site's: its rows per table and its files. */
+function siteOf(print, tenantId) {
+  return Object.fromEntries([
+    ...Object.entries(print.tables)
+      .filter(([, byTenant]) => byTenant[tenantId])
+      .map(([table, byTenant]) => [table, byTenant[tenantId].sha256]),
+    ...Object.entries(print.blobs).filter(([key]) => key.startsWith(`tenants/${tenantId}/`)),
+  ]);
+}
+
 const [command, ...rest] = process.argv.slice(2);
 if (command === 'absent' && rest.length === 2) {
   const lines = await absent(rest[0], JSON.parse(readFileSync(rest[1], 'utf8')));
@@ -180,6 +194,26 @@ if (command === 'absent' && rest.length === 2) {
     process.exit(1);
   }
   console.log('erasure applied: the address is in no table and no object key; event counts equal');
+} else if (command === 'site' && ['gone', 'kept'].includes(rest[0]) && rest.length === 4) {
+  const [expected, tenantId, ...files] = rest;
+  const [had, has] = files.map((file) => siteOf(JSON.parse(readFileSync(file, 'utf8')), tenantId));
+  const places = Object.keys(had);
+  if (!places.length) {
+    console.error(`the site ${tenantId} is not in ${files[0]}: nothing to compare`);
+    process.exit(1);
+  }
+  const wrong =
+    expected === 'gone'
+      ? Object.keys(has)
+      : [...new Set([...places, ...Object.keys(has)])].filter((p) => had[p] !== has[p]);
+  if (wrong.length) {
+    console.error(
+      `the site ${tenantId} is ${expected === 'gone' ? 'still there' : 'not as it was'} in ` +
+        `${wrong.length} place(s): ${wrong.join(', ')}`
+    );
+    process.exit(1);
+  }
+  console.log(`site ${expected}: ${places.length} tables and files checked`);
 } else if (command === 'fingerprint') {
   console.log(JSON.stringify(await fingerprint(), null, 2));
 } else if (command === 'compare' && rest.length === 2) {
@@ -200,7 +234,7 @@ if (command === 'absent' && rest.length === 2) {
   );
 } else {
   console.error(
-    'usage: drill-verify.mjs fingerprint | compare <before.json> <after.json> | absent <address> <before.json>'
+    'usage: drill-verify.mjs fingerprint | compare <before.json> <after.json> | absent <address> <before.json> | site gone|kept <tenant-id> <before.json> <after.json>'
   );
   process.exit(64);
 }

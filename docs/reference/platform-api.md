@@ -112,7 +112,7 @@ What a removal does not reach:
 
 **Revoking.** `POST /platform/removals/:id/revoke` (`mycel tenants removals revoke <slug>`) withdraws a registration: before the worker ran, the site simply stays; after it, the slug and the id are free again, so the site can be brought back from an archive or a backup without being removed at the next run. Revoking brings nothing back by itself.
 
-**After a restore.** A registered site that exists is removed whenever a run finds it, also when a restore brought it back in whatever state the snapshot had. A snapshot from before the removal holds a register that does not know it: until the backup carries the register across a restore, run `mycel tenants delete <slug>` again for the sites removed since that snapshot, before the sites open ([`../self-hosting.md`](../self-hosting.md#restore)). `mycel tenants removals apply` carries out the register as the worker would.
+**After a restore.** A registered site that exists is removed whenever a run finds it, also when a restore brought it back in whatever state the snapshot had. A snapshot from before the removal holds a register that does not know it, so the register travels with the erasure registers in the 15-minute backup. The restore loads the newest one and `mycel tenants removals apply` then carries it out as the worker would, before the sites open ([`../self-hosting.md`](../self-hosting.md#restore), step 4). Per site the newest state wins: a revoked removal leaves the restored site alone.
 
 ## Stuck work
 

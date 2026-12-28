@@ -1,5 +1,6 @@
 #!/bin/sh
-# Carry the newest erasure register into a restored database (TODO #18d and #29B, ADR 019 rule 8,
+# Carry the newest erasure registers, and the one of removed sites, into a restored database
+# (TODO #18d and #29B, ADR 019 rule 8, ADR 015 rule 8,
 # docs/self-hosting.md § Restore):
 #
 #   restore-erasures.sh latest        # via `run --rm restore erasures latest`; always, after migrate
@@ -9,11 +10,12 @@
 # Their registrations are in a newer snapshot: the erasures run (backup.sh erasures) writes one
 # every 15 minutes, the full run once a day, and each holds the `erasures` table, a hash of the
 # address and never the address; since 0050 also the person register (ADR 034), person ids only;
-# since 0054 the operator register (ADR 035 rule 2), operator ids only. `latest` loads both the newest erasures snapshot and the newest
-# full one (whichever exists), so nothing depends on which of the two ran last; a given snapshot
-# loads that one alone. It touches nothing else; `mycel erasures apply` (the worker image) then
-# erases them again. Run it after `migrate`, so the table exists even when the restored snapshot
-# is older than migration 0019.
+# since 0054 the operator register (ADR 035 rule 2), operator ids only; since 0118 the register of
+# removed sites (ADR 015 rule 8), a site's id and slug. `latest` loads both the newest erasures snapshot and
+# the newest full one (whichever exists), so nothing depends on which of the two ran last; a given snapshot
+# loads that one alone. It touches nothing else; `mycel erasures apply` and `mycel tenants removals
+# apply` (the worker image) then erase and remove them again. Run it after `migrate`, so the tables
+# exist even when the restored snapshot is older than their migrations.
 #
 # The rows go in as mycel_app, one tenant context at a time, because forced RLS binds the table to
 # that role (0018, 0019); a tenant the restored database does not have is skipped (it was created
@@ -29,8 +31,8 @@ snapshot="${1:?name the snapshot whose register to load, usually latest}"
 target=/restore-erasures
 
 q() { psql --no-psqlrc --tuples-only --no-align --command="$1"; }
-[ "$(q "select to_regclass('public.erasures') is not null and to_regclass('public.person_erasures') is not null and to_regclass('public.operator_erasures') is not null")" = t ] ||
-  die "the database has no erasure registers; restore and migrate first (docs/self-hosting.md § Restore)"
+[ "$(q "select to_regclass('public.erasures') is not null and to_regclass('public.person_erasures') is not null and to_regclass('public.operator_erasures') is not null and to_regclass('public.tenant_removals') is not null")" = t ] ||
+  die "the database lacks a register this script loads; restore and migrate first (docs/self-hosting.md § Restore)"
 
 # The newest snapshot with these tags, as a full id; empty only when restic answered with an empty
 # list. Any other outcome stops the restore: a register restic could not list is not a register
@@ -110,9 +112,31 @@ commit;
 SQL
 }
 
-# Load the registers of snapshot $1 into the database; $2 names the source in the report. Both
-# registers: the supporter one (0019) and the person one (0050, ADR 034); a snapshot made before
-# the person register existed holds none, which loads nothing for it.
+# Merge the rows of COPY script $1 into the register of removed sites (0118); $2 names the source.
+# Installation data without RLS, so the owner writes directly. The newest state of a site wins,
+# which merge-removals.sql decides. In $( ), so a psql that fails stops the restore here.
+merge_removals() {
+  merged=$(
+    psql --no-psqlrc --quiet --tuples-only --no-align --field-separator=' ' --set=ON_ERROR_STOP=1 <<SQL
+begin;
+create temp table tenant_removals_incoming (like public.tenant_removals including defaults) on commit drop;
+\\o /dev/null
+\\i ${1}
+\\o
+reset search_path;
+\\i /usr/local/lib/mycel-backup/merge-removals.sql
+commit;
+SQL
+  ) || die "could not load the register of removed sites from the ${2} snapshot"
+  # shellcheck disable=SC2086 # three numbers, split on purpose
+  set -- "$2" $merged
+  [ "$#" -eq 4 ] || die "unreadable result of the register of removed sites: ${merged}"
+  say "${1} site register: ${2} registration(s) in the snapshot, ${3} new here, ${4} newer than here"
+}
+
+# Load the registers of snapshot $1 into the database; $2 names the source in the report. All
+# four: supporters (0019), persons (0050, ADR 034), operators (0054) and removed sites (0118); a
+# snapshot made before a register existed holds none, which loads nothing for it.
 load() {
   rm -rf "$target"
   mkdir -p "$target"
@@ -120,7 +144,8 @@ load() {
   restic restore "$1" --host "$restic_host" --tag mycel --target "$target" \
     --include "${snapshot_path}/db/mycel.dump" --include "${erasures_path}/erasures.copy" \
     --include "${erasures_path}/person-erasures.copy" \
-    --include "${erasures_path}/operator-erasures.copy"
+    --include "${erasures_path}/operator-erasures.copy" \
+    --include "${erasures_path}/tenant-removals.copy"
   if [ -f "${target}${erasures_path}/erasures.copy" ]; then
     # Written by backup.sh erasures with these columns, in this order.
     {
@@ -144,10 +169,18 @@ load() {
         echo '\.'
       } >"$target/operator_erasures.sql"
     fi
+    : >"$target/tenant_removals.sql"
+    if [ -f "${target}${erasures_path}/tenant-removals.copy" ]; then
+      {
+        echo 'COPY pg_temp.tenant_removals_incoming (id, slug, requested_at, requested_by, erase_operators, applied_at, revoked_at) FROM stdin;'
+        cat "${target}${erasures_path}/tenant-removals.copy"
+        echo '\.'
+      } >"$target/tenant_removals.sql"
+    fi
   elif [ -f "${target}${snapshot_path}/db/mycel.dump" ]; then
     # The COPY block of each table, aimed at a temporary table of the same shape.
     # Two steps, not a pipe: a dump pg_restore cannot read has to stop the restore, not load nothing.
-    for table in erasures person_erasures operator_erasures; do
+    for table in erasures person_erasures operator_erasures tenant_removals; do
       pg_restore --data-only --table="$table" --file="$target/${table}.dump.sql" \
         "${target}${snapshot_path}/db/mycel.dump" ||
         die "could not read the ${table} register from ${2} snapshot ${1}; nothing loaded from it"
@@ -160,6 +193,7 @@ load() {
   insert_register erasures "$target/erasures.sql" "$2"
   insert_register person_erasures "$target/person_erasures.sql" "$2 person register"
   insert_operators "$target/operator_erasures.sql" "$2"
+  merge_removals "$target/tenant_removals.sql" "$2"
   rm -rf "$target"
 }
 
@@ -173,4 +207,5 @@ if [ "$snapshot" = latest ]; then
 else
   load "$snapshot" given
 fi
-say "done; now erase them again: docker compose run --rm worker mycel erasures apply"
+say "done; now apply them again: docker compose run --rm worker mycel erasures apply,"
+say "then: docker compose run --rm worker mycel tenants removals apply"
