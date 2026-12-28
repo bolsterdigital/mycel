@@ -7,8 +7,9 @@ import type { Kysely, Selectable } from 'kysely';
 import { Announcement, type AnnouncementRepository } from '@mycel/core';
 import { toIso } from '../infra/dates.js';
 import type { Database } from '../infra/schema.js';
+import type { AnnouncementTable } from './table.js';
 
-type Row = Selectable<Database['site_announcements']>;
+type Row = Selectable<AnnouncementTable>;
 
 const read = (row: Row): Announcement =>
   Announcement.parse({

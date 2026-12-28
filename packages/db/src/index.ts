@@ -76,8 +76,8 @@ import { jobScheduler } from './operations/jobs.js';
 import { jobRecoveryRepository } from './infra/recovery.js';
 import { mediaRepository } from './media.js';
 import { videoRepository } from './media/video.js';
-import { announcementRepository } from './announcements/repository.js';
 import { navigationRepository } from './navigation/repository.js';
+import { announcementRepository } from './announcements/repository.js';
 import {
   apiKeyRepository,
   attentionReadsRepository,
