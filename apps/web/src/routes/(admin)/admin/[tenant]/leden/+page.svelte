@@ -14,7 +14,9 @@
      outside it. Rejected: buttons in the row, a second look for the same thing.
      An invitation mails the person; an open invitation has a third action, "Send again"
      and "Last active" is the operator's
-     last login, in the admin's own date format. -->
+     last login, in the admin's own date format. The screen is a list and starts with it
+     (admin-patterns.md, Page order): inviting stands beside the title and what a team member
+     is waits behind the ⓘ there. -->
 <script lang="ts">
   import type { Role } from '@mycel/core';
   import {
@@ -26,7 +28,7 @@
     Field,
     HintButton,
     Notice,
-    PageHeader,
+    OverviewPage,
     RolePicker,
     RowActions,
     Table,
@@ -49,7 +51,7 @@
   const columns = $derived([
     { key: 'name', label: t('admin.members.column.name') },
     { key: 'role', label: t('admin.members.column.role') },
-    { key: 'lastActive', label: t('admin.members.column.lastActive') },
+    { key: 'lastActive', label: t('admin.members.column.lastActive'), time: true },
     {
       key: 'actions',
       label: t('admin.members.column.actions'),
@@ -124,7 +126,7 @@
       {/if}
       {#if m.pending}<Badge tone="warning">{t('admin.members.pending')}</Badge>{/if}
     </td>
-    <td data-label={t('admin.members.column.lastActive')}>
+    <td data-label={t('admin.members.column.lastActive')} class="time">
       {#if m.lastLoginAt}{@const at = when(m.lastLoginAt)}<time datetime={at.iso} title={at.full}
           >{at.text}</time
         >{:else}{t('admin.members.never')}{/if}
@@ -135,27 +137,35 @@
   </tr>
 {/snippet}
 
-<main class="page admin">
-  <PageHeader title={t('admin.members.title')} locale={data.locale} />
+<OverviewPage
+  title={t('admin.members.title')}
+  locale={data.locale}
+  breadcrumb={[
+    { label: data.tenant.name, href: `/admin/${data.tenant.slug}` },
+    { label: t('admin.members.title') },
+  ]}
+  listTitle={t('admin.members.title')}
+  listInfo={t('admin.members.note')}
+>
+  {#snippet notices()}
+    {#if failed}
+      <Notice tone="error" title={t('error.summary.title')}>
+        <p>
+          {refusalCopy(t, failed)}
+        </p>
+      </Notice>
+    {/if}
+    {#if done}
+      <Notice tone="success">
+        <p>{fill(t(done.done), vars(done))}</p>
+        {#if 'revokedKeys' in done && Number(done.revokedKeys) > 0}
+          <p>{fill(t('admin.done.revokedKeys'), { n: Number(done.revokedKeys) })}</p>
+        {/if}
+      </Notice>
+    {/if}
+  {/snippet}
 
-  {#if failed}
-    <Notice tone="error" title={t('error.summary.title')}>
-      <p>
-        {refusalCopy(t, failed)}
-      </p>
-    </Notice>
-  {/if}
-  {#if done}
-    <Notice tone="success">
-      <p>{fill(t(done.done), vars(done))}</p>
-      {#if 'revokedKeys' in done && Number(done.revokedKeys) > 0}
-        <p>{fill(t('admin.done.revokedKeys'), { n: Number(done.revokedKeys) })}</p>
-      {/if}
-    </Notice>
-  {/if}
-
-  <p>{t('admin.members.note')}</p>
-  <Actions>
+  {#snippet actions()}
     <Dialog
       id="invite"
       title={t('admin.invite.title')}
@@ -191,7 +201,7 @@
         </Actions>
       </form>
     </Dialog>
-  </Actions>
+  {/snippet}
 
   <form id="member-actions" method="post"></form>
   <Table id="members" caption={t('admin.members.title')} hideCaption stack {columns}>
@@ -228,4 +238,4 @@
       </form>
     </Dialog>
   {/each}
-</main>
+</OverviewPage>

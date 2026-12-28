@@ -1,14 +1,18 @@
 <!-- The site's monthly and yearly gifts and memberships (MY-254 PR 2 and 4): who gives, how much
      per interval, a gift or which membership, the status, the next charge and failed charges, on the shared overview pattern and stacked table,
      so nothing scrolls sideways at 320 CSS px. The amount is the link to the gift's page. The
-     filter is a plain GET form and paging is links: the page works without JavaScript. A status
-     is a word, never colour alone. The filter's two actions stand in one wrapping group (skill
-     ui-action-layout); the two lists of Donations are links (SubNav), not ARIA tabs. -->
+     filter is the shared bar, a GET form, and paging is links: the page works without JavaScript.
+     A status is a word, never colour alone. The two lists of Donations are links (SubNav), not
+     ARIA tabs. The list starts with its work (admin-patterns.md, Page order): what it is waits
+     behind the ⓘ beside the title, the export and the gifts that need attention stand beside the
+     title, the second only when there are any, and the figures of the month
+     stand under the list. Rejected: the figures above it, which put the first gift below the
+     fold on a laptop. -->
 <script lang="ts">
   import {
-    Actions,
     Badge,
     Button,
+    FilterBar,
     OverviewPage,
     Select,
     SubNav,
@@ -43,8 +47,13 @@
 <OverviewPage
   title={t('admin.donations.title')}
   locale={data.locale}
-  description={t('admin.giving.intro')}
+  breadcrumb={[
+    { label: data.tenant.name, href: `/admin/${data.tenant.slug}` },
+    { label: t('admin.donations.title') },
+  ]}
   listTitle={t('admin.donations.tab.recurring')}
+  hideListTitle
+  listInfo={t('admin.giving.intro')}
   empty={data.subscriptions.length
     ? undefined
     : {
@@ -53,22 +62,32 @@
       }}
   paging={data.paging}
 >
+  {#snippet actions()}
+    {#if data.failedCount > 0}
+      <Button variant="link" href="?attention=failed"
+        >{plural(t, 'admin.giving.attention.total', data.failedCount)}</Button
+      >
+    {/if}
+    {#if data.exportUrl}
+      <form method="post" action={data.exportUrl}>
+        <Button variant="secondary">{t('admin.donations.export')}</Button>
+      </form>
+    {/if}
+  {/snippet}
   {#snippet intro()}<SubNav
       label={t('admin.donations.title')}
       items={donationTabs(t, donations, 'recurring')}
-    />
-    <GivingFigures summary={data.summary} locale={data.locale} />
-    {#if data.failedCount > 0}
-      <p>
-        <a href="?attention=failed">{plural(t, 'admin.giving.attention.total', data.failedCount)}</a
-        >
-      </p>
-    {/if}
-  {/snippet}
-  {#snippet filters()}<form method="get" class="ui-fields">
+    />{/snippet}
+  {#snippet filters()}
+    <FilterBar
+      label={t('admin.content.list.filter')}
+      submit={t('admin.donations.filter')}
+      clear={data.filtered ? { href: base, label: t('admin.donations.clear') } : undefined}
+    >
       <Select
         id="giving-status"
         name="status"
+        size="m"
         label={t('admin.donations.status')}
         locale={data.locale}
         value={data.status}
@@ -80,6 +99,7 @@
       <Select
         id="giving-kind"
         name="kind"
+        size="m"
         label={t('admin.giving.kind')}
         locale={data.locale}
         value={data.kind}
@@ -91,6 +111,7 @@
       <Select
         id="giving-attention"
         name="attention"
+        size="m"
         label={t('admin.giving.attention')}
         locale={data.locale}
         value={data.attention}
@@ -100,18 +121,9 @@
           { value: 'ended', label: t('admin.giving.attention.ended') },
         ]}
       />
-      <Actions stack>
-        <Button>{t('admin.donations.filter')}</Button>
-        <Button variant="link" href={base}>{t('admin.donations.clear')}</Button>
-        {#if data.exportUrl}
-          <Button variant="secondary" form="donation-export">{t('admin.donations.export')}</Button>
-        {/if}
-      </Actions>
-    </form>
-    {#if data.exportUrl}
-      <form method="post" id="donation-export" action={data.exportUrl}></form>
-    {/if}
+    </FilterBar>
   {/snippet}
+  {#snippet after()}<GivingFigures summary={data.summary} locale={data.locale} />{/snippet}
   <Table
     id="giving"
     caption={t('admin.donations.tab.recurring')}
@@ -121,9 +133,9 @@
       { key: 'amount', label: t('admin.donations.amount') },
       { key: 'kind', label: t('admin.giving.kind') },
       { key: 'status', label: t('admin.donations.status') },
-      { key: 'next', label: t('admin.giving.next') },
-      { key: 'failed', label: t('admin.giving.failed') },
       { key: 'giver', label: t('admin.donations.giver') },
+      { key: 'failed', label: t('admin.giving.failed'), numeric: true },
+      { key: 'next', label: t('admin.giving.next'), time: true },
     ]}
   >
     {#snippet rows()}{#each data.subscriptions as s (s.id)}
@@ -141,19 +153,19 @@
           <td data-label={t('admin.donations.status')}
             ><Badge tone={givingTone(s.status)}>{givingStatus(t, s.status)}</Badge></td
           >
-          <td data-label={t('admin.giving.next')}
-            >{#if s.nextChargeAt}{@const at = when(s.nextChargeAt)}<time
-                datetime={at.iso}
-                title={at.full}>{at.text}</time
-              >{:else}{t('admin.giving.noNext')}{/if}</td
-          >
-          <td data-label={t('admin.giving.failed')}>{s.failedAttempts}</td>
           <td data-label={t('admin.donations.giver')} class="giving-giver"
             >{#if s.email && data.linkSupporters}<a
                 href="/admin/{data.tenant.slug}/supporters/{s.supporterId}">{s.email}</a
               >{:else if s.supporterId}{t('admin.donations.knownGiver')}{:else}{t(
                 'admin.donations.noGiver'
               )}{/if}</td
+          >
+          <td data-label={t('admin.giving.failed')} class="numeric">{s.failedAttempts}</td>
+          <td data-label={t('admin.giving.next')} class="time"
+            >{#if s.nextChargeAt}{@const at = when(s.nextChargeAt)}<time
+                datetime={at.iso}
+                title={at.full}>{at.text}</time
+              >{:else}{t('admin.giving.noNext')}{/if}</td
           ></tr
         >
       {/each}{/snippet}
