@@ -347,7 +347,7 @@ step 'worker'
 worker_started=$(now)
 dc up -d --wait --wait-timeout 120 worker
 ready=$(dc exec -T worker node -e \
-  "fetch('http://127.0.0.1:3000/readyz').then(async (r) => console.log(r.ok ? 'ok' : r.status + ' ' + (await r.text())))")
+  "fetch('http://127.0.0.1:3002/readyz').then(async (r) => console.log(r.ok ? 'ok' : r.status + ' ' + (await r.text())))")
 [ "$ready" = ok ] || { echo "worker /readyz: $ready" >&2; exit 1; }
 worker_ready=$(now)
 
