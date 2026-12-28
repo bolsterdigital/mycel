@@ -64,7 +64,7 @@ Every use case below needs `tenant:admin`. Each write takes the tenant's members
 | `tenant.key.create`    | command | needs the `api_keys` entitlement; a key gets only capabilities the creator holds now; the token is returned once                                  |
 | `tenant.key.revoke`    | command | sets `revoked_at`; the key stays listed                                                                                                           |
 
-An invitation is a membership of a pending operator row (no subject yet); it does not expire and gives access once someone logs in with that address verified. Keys made by `system` (the seed) are never revoked by a membership change. A token is `mycel_` plus 32 random bytes in base64url; only its SHA-256 is stored, and the first characters are kept as the display prefix. `last_used_at` is updated after the request, in its own transaction, at most once a minute per key.
+An invitation is a membership of a pending operator row (no subject yet); it does not expire and gives access once someone logs in with that address verified. Its mail goes at once, unless the installation makes invitations wait for the hoster (`INVITATIONS_AWAIT_HOSTER`, [platform-api.md](platform-api.md#invitations-that-wait-for-the-hoster)): then `tenant.member.invite` and `tenant.invitation.resend` answer `mail: "held"` and the hoster sends it. Keys made by `system` (the seed) are never revoked by a membership change. A token is `mycel_` plus 32 random bytes in base64url; only its SHA-256 is stored, and the first characters are kept as the display prefix. `last_used_at` is updated after the request, in its own transaction, at most once a minute per key.
 
 ## Constants
 

@@ -311,6 +311,7 @@ describe('runSetup', () => {
     devHosts: [],
     platformOrigin: 'https://admin.mycel.test',
     siteUrlMode: 'hostnames' as const,
+    invitationsAwaitHoster: false,
   };
   const TENANT = '01900000-0000-7000-8000-00000000cccc';
 
