@@ -8,7 +8,10 @@
 //      browser's `Accept-Language`.
 //   3. Everything else is a site: resolved from the hostname (`SiteDirectory`), or, on a
 //      development host, from the first path segment. The decision table is `decideSite`
-//      (lib/server/site.ts); here it only becomes `locals.site`, a 301 or a 404.
+//      (lib/server/site.ts); here it only becomes `locals.site`, a 301 or a 404. A site that is
+//      not open then answers with its fixed page, before anything of it is read, unless the
+//      visitor holds a view pass or the route is one of the few that stay open
+//      (lib/server/public/closed/gate.ts, ADR 047).
 //
 // Before all that, a request body above 512K is a 413 unless it is a bounded media or brand upload
 // (TODO #10b, #11 F): BODY_SIZE_LIMIT is 26M for media (docker/entrypoint.sh), and a public
@@ -56,6 +59,7 @@ import type { Handle, HandleServerError, ServerInit } from '@sveltejs/kit/hooks'
 import {
   API_CATALOG_LINK,
   readSession,
+  siteIsOpen,
   textDirection,
   WELL_KNOWN_API_CATALOG,
   WELL_KNOWN_SECURITY_TXT,
@@ -75,6 +79,7 @@ import {
 } from '#lib/server/http/security-headers.js';
 import { PRIVATE_NO_STORE, conditional } from '#lib/server/http/http-cache.js';
 import { SPECULATION_RULES_PATH, applySpeculationRules } from '#lib/server/http/speculation.js';
+import { closedSite, privateView } from '#lib/server/public/closed/gate.js';
 import { markdownResponse, wantsMarkdown } from '#lib/server/public/text/markdown-page.js';
 import { withItalicPreload } from '#lib/theme/tokens.js';
 
@@ -115,11 +120,13 @@ export const handle: Handle = async (input) => {
       response.headers.set('cache-control', PRIVATE_NO_STORE);
       response.headers.delete('etag');
     }
-    if (kind === 'public' && event.locals.site) applySpeculationRules(response);
+    const open = !!event.locals.site && siteIsOpen(event.locals.site.access);
+    if (kind === 'public' && open) applySpeculationRules(response);
+    if (event.locals.closed === 'viewing') privateView(response);
     // A site's page only: the catalog is about what a visitor of that page could read by machine.
     if (
       kind === 'public' &&
-      event.locals.site &&
+      open &&
       rt.config.PUBLIC_API_URL &&
       response.status === 200 &&
       response.headers.get('content-type')?.startsWith('text/html')
@@ -210,13 +217,16 @@ const route: Handle = async ({ event, resolve }) => {
     platform: rt.platform,
   });
   switch (decision.kind) {
-    case 'serve':
+    case 'serve': {
       event.locals.site = decision.site;
       event.locals.tenant = decision.site.tenant;
       setContext({ tenantId: decision.site.tenant.id });
+      const refused = await closedSite(event, decision.site);
+      if (refused) return refused;
       if (wantsMarkdown(event.request, event.url))
         return markdownResponse(decision.site, path, event.cookies);
       return render();
+    }
     case 'redirect':
       return new Response(null, { status: 301, headers: { location: decision.location } });
     case 'path': {
@@ -230,6 +240,8 @@ const route: Handle = async ({ event, resolve }) => {
       };
       event.locals.tenant = tenant;
       setContext({ tenantId: tenant.id });
+      const refused = await closedSite(event, event.locals.site);
+      if (refused) return refused;
       if (wantsMarkdown(event.request, event.url))
         return markdownResponse(
           event.locals.site,

@@ -105,6 +105,19 @@ describe.skipIf(skip)('platform API', () => {
       storedEntitlements: { remove_branding: false },
       entitlements: { ...DEFAULT_ENTITLEMENTS, remove_branding: false },
     });
+    // A site can start closed (ADR 047 rule 2); without the field it starts public.
+    expect(tenant).toMatchObject({ visibility: 'public' });
+    const proof = await call('POST', '/tenants', {
+      slug: `${slug}-dicht`,
+      name: 'x',
+      locales: ['nl'],
+      visibility: 'closed',
+    });
+    const closed = (await proof.json()) as { id: string };
+    made.push(closed.id);
+    expect(await (await call('GET', `/tenants/${closed.id}`)).json()).toMatchObject({
+      visibility: 'closed',
+    });
     expect((await call('POST', '/tenants', { slug, name: 'x', locales: ['nl'] })).status).toBe(409);
     expect((await call('POST', '/tenants', { slug: 'x', name: 'x', locales: [] })).status).toBe(
       400

@@ -50,6 +50,7 @@ The contract the code is built against. How a decision gets here, and when one i
 | 043 | [An edition shows the site's own content, lives under the newsletter's address and can be scheduled](043-newsletter-site-content-web-version-and-scheduling.md) | accepted |
 | 044 | [Results come from Mycel's own data; an outside counter measures anonymous visits only](044-results-from-own-data-and-arrival.md)                               | accepted |
 | 045 | [One announcement bar at a time, which ends with what it points at](045-announcement-bar.md)                                                                    | accepted |
+| 047 | [A site can be closed: visitors get one fixed page, its team views it with a pass](047-closed-site.md)                                                          | accepted |
 
 ## Summary of the frozen decisions
 
@@ -75,6 +76,7 @@ One line per decision, for orientation before a change; the ADR itself wins wher
 - **An edition resolves the site's automatic lists when it is sent and its web version keeps those items; the web version lives at `<archive address>/<slug>` of its list, beside an archive page Mycel creates and the site owns; a scheduled edition sends its latest saved revision under the scheduler's `mailing:send`, checked at that moment; the preview line is `delivery.email.preheader`** (ADR 043).
 - **Results come from Mycel's own records, one definition per figure in core; an outside counter receives anonymous pageviews and at most a class of arrival, never an act; a completed act can carry `arrival` (`{ class, editionId? }`), derived by the server, off until an administrator switches it on, and read only by the result use cases, the access export and the tenant export** (ADR 044).
 - **An announcement bar is a row with one target (a content item or an address), words per locale and an end, its own or its target's; of the bars that are on, the one that began last shows, evaluated at read; switching on or off needs `content:publish`; a bar that is on holds its target out of the trash; the resolved bar is part of the ETag** (ADR 045).
+- **A site is open only when its own setting (`visibility`) and the hoster's right (`public_site`) both say so; a closed site answers every address with one fixed page that shows nothing of the site, except a short list of signed links in code; a member views it with a pass tied to the browser that began, which carries no right and falls outside the Invoker** (ADR 047).
 - **Tenants resolve from the hostname; custom domains are tenant data with on-demand TLS; admin never runs on tenant domains** (ADR 014).
 - **One edition; features and limits are an `entitlements` document per tenant, enforced in core; prices never in this repo** (ADR 015).
 - **Readers are supporters with a magic-link session; content access is enforced server-side, teaser plus prompt for everyone else** (ADR 016).

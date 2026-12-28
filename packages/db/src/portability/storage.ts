@@ -858,6 +858,7 @@ export const STORAGE = {
     copies: [],
     retention: SITE_KEPT,
   },
+  site_visibility: { category: 'site', owner: 'tenant', copies: [], retention: SITE_KEPT },
   // What a person decided per launch step (0085); the note is free text an administrator writes.
   launch_steps: {
     category: 'site',

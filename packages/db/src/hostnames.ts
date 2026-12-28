@@ -7,7 +7,7 @@
 //   pattern of `createIdentityStore`. Its answers are cached in this process for thirty seconds
 //   per hostname (at most ten thousand entries, oldest out), so a busy site does not hit the
 //   database on every request; a change in the admin is live within that window. The answer
-//   carries the tenant's entitlements and status (0010, TODO #16), so a platform API change
+//   carries the tenant's entitlements, status and visibility (0010, 0117), so a platform API change
 //   reaches the public site within the same window. Rejected: a
 //   cache keyed by request (no reuse), and no cache (one query per page view and per asset).
 
@@ -148,6 +148,7 @@ export function createSiteDirectory(
       return trx
         .selectFrom('tenant_hostnames as h')
         .innerJoin('tenants as t', 't.id', 'h.tenant_id')
+        .leftJoin('site_visibility as v', 'v.tenant_id', 'h.tenant_id')
         .select([
           'h.hostname',
           'h.kind',
@@ -160,6 +161,7 @@ export function createSiteDirectory(
           't.locales',
           't.entitlements',
           't.status',
+          'v.visibility',
         ])
         .select((eb) =>
           eb
@@ -192,6 +194,7 @@ export function createSiteDirectory(
       access: {
         entitlements: effectiveEntitlements(r.entitlements),
         status: TenantStatus.parse(r.status),
+        visibility: r.visibility ?? 'public',
       },
     };
   }

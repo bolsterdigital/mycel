@@ -63,6 +63,7 @@ const LIMIT_WHAT: Record<string, UiKey> = {
 const FEATURE_WHAT: Record<string, UiKey> = {
   createKey: 'admin.limit.what.apiKeys',
   addHostname: 'admin.limit.what.customDomains',
+  updateVisibility: 'admin.limit.what.publicSite',
 };
 
 /**

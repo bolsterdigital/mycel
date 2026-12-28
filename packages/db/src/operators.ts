@@ -423,14 +423,16 @@ export function createIdentityStore(
     tenantAccess(tenantId) {
       return asRole(authDb, 'mycel_auth', async (trx) => {
         const r = await trx
-          .selectFrom('tenants')
-          .select(['entitlements', 'status'])
-          .where('id', '=', tenantId)
+          .selectFrom('tenants as t')
+          .leftJoin('site_visibility as v', 'v.tenant_id', 't.id')
+          .select(['t.entitlements', 't.status', 'v.visibility'])
+          .where('t.id', '=', tenantId)
           .executeTakeFirst();
         return r
           ? {
               entitlements: effectiveEntitlements(r.entitlements),
               status: TenantStatus.parse(r.status),
+              visibility: r.visibility ?? 'public',
             }
           : DEFAULT_ACCESS;
       });

@@ -6,6 +6,7 @@ import { audience } from './nl/audience.js';
 import { blocks } from './nl/blocks.js';
 import { content } from './nl/content.js';
 import { giving } from './nl/giving.js';
+import { launch } from './nl/launch.js';
 import { media } from './nl/media.js';
 import { podcast } from './nl/podcast.js';
 import { profile } from './nl/profile.js';
@@ -15,6 +16,7 @@ import { site } from './nl/site.js';
 /** The areas in merge order; a key in two of them would be silently overwritten by the spread. */
 export const nlAreas = [
   admin,
+  launch,
   podcast,
   profile,
   content,
@@ -28,6 +30,7 @@ export const nlAreas = [
 
 export const nl: Partial<Record<UiKey, string>> = {
   ...admin,
+  ...launch,
   ...podcast,
   ...profile,
   ...content,

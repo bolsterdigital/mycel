@@ -97,7 +97,12 @@ export function memoryMembers(
       m.capabilities = [...capabilities];
       return true;
     },
-    remove: async (operatorId) => s.members.delete(operatorId),
+    async remove(operatorId) {
+      // The foreign key of `site_passes` (0117): a member's view passes go with the membership.
+      for (const [id, pass] of s.sitePasses)
+        if (pass.operatorId === operatorId) s.sitePasses.delete(id);
+      return s.members.delete(operatorId);
+    },
   };
 }
 

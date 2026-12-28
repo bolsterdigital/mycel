@@ -48,7 +48,7 @@ async function setup() {
   };
   const read = (path: string, headers: Record<string, string> = {}) =>
     app.request(`/v1/sites/${path}`, { headers });
-  return { invoker, publish, read };
+  return { uow, invoker, publish, read };
 }
 
 describe('GET /v1/sites/{tenant}/content/{type}/{slug}', () => {
@@ -200,6 +200,35 @@ describe('GET /v1/sites/{tenant}/content/{type}/{slug}', () => {
     });
     expect(body).not.toContain('sam@example.org');
     expect((await read('probe/content/page/story')).status).toBe(404);
+  });
+});
+
+describe('a closed site', () => {
+  it('answers every read as if nothing were there, and opens again', async () => {
+    const { uow, invoker, publish, read } = await setup();
+    const { admin } = await publish(A, 'dicht', doc('Dicht'));
+    await invoker.run(useCases.createSection, admin, { slug: 'nieuws', title: { nl: 'Nieuws' } });
+    const paths = ['probe/content/page/dicht', 'probe/sections/nieuws'];
+    const missing = await (await read('nobody/content/page/dicht')).text();
+    for (const path of paths) expect((await read(path)).status, path).toBe(200);
+    const closed = [
+      () => uow.store.setAccess(A, { entitlements: { public_site: false } }),
+      () => {
+        uow.store.setAccess(A, { entitlements: {} });
+        uow.store.for(A).visibility = 'closed';
+      },
+    ];
+    for (const close of closed) {
+      close();
+      for (const path of paths) {
+        const response = await read(path);
+        expect(response.status, path).toBe(404);
+        expect(response.headers.get('cache-control')).toBe('no-store');
+        expect(await response.text()).toBe(missing);
+      }
+    }
+    uow.store.for(A).visibility = 'public';
+    for (const path of paths) expect((await read(path)).status, path).toBe(200);
   });
 });
 

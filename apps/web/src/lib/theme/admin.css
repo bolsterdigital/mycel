@@ -343,6 +343,10 @@
        labels at 320 CSS px and 200% text. */
     padding: var(--inset);
   }
+  /* The standing line of a closed site lines up with the page under it. */
+  .admin-closed-site {
+    padding: var(--inset) var(--inset) 0;
+  }
   .admin-workspace .page.admin > p,
   .admin-workspace .page.admin > h1 {
     max-width: 48rem;
@@ -384,6 +388,9 @@
     }
     .admin-workspace .page.admin {
       padding: var(--space-3);
+    }
+    .admin-closed-site {
+      padding: var(--space-3) var(--space-3) 0;
     }
     :root[data-admin-nav] .admin-collapse {
       display: flex;

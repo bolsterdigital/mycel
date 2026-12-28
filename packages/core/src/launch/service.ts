@@ -24,6 +24,7 @@ import type { TransactionContext } from '../ports.js';
 import { defineUseCase } from '../registry.js';
 import { ERASURE_UNSECURED_WARN_MS } from '../supporters/erasure.js';
 import '../tenants/ports.js';
+import '../visibility/ports.js';
 import { LAUNCH_CHECKS, type LaunchFacts } from './evaluate.js';
 import {
   LaunchChecklist,
@@ -54,19 +55,31 @@ const GROUP_FEATURE: Readonly<Record<LaunchGroup, FeatureName>> = {
 
 async function facts(ctx: TransactionContext): Promise<LaunchFacts> {
   const now = ctx.clock.now();
-  const [home, members, forms, formMail, connections, analytics, hostnames, jobs, mails, erasures] =
-    await Promise.all([
-      ctx.content.findBySlug('page', 'index'),
-      ctx.members.list(),
-      ctx.forms.list(),
-      ctx.formMail.get(),
-      ctx.connections.list(),
-      ctx.analyticsSettings.get(),
-      ctx.hostnames.list(),
-      ctx.jobRecovery.exhausted(OPS_JOBS),
-      ctx.mailSends.unresolved(now),
-      ctx.erasures.status(),
-    ]);
+  const [
+    home,
+    members,
+    forms,
+    formMail,
+    connections,
+    analytics,
+    hostnames,
+    visibility,
+    jobs,
+    mails,
+    erasures,
+  ] = await Promise.all([
+    ctx.content.findBySlug('page', 'index'),
+    ctx.members.list(),
+    ctx.forms.list(),
+    ctx.formMail.get(),
+    ctx.connections.list(),
+    ctx.analyticsSettings.get(),
+    ctx.hostnames.list(),
+    ctx.siteVisibility.get(),
+    ctx.jobRecovery.exhausted(OPS_JOBS),
+    ctx.mailSends.unresolved(now),
+    ctx.erasures.status(),
+  ]);
   const mailOf = new Map(formMail.value.forms.map((f) => [f.formId, f]));
   const mollie = connections.find((c) => c.provider === 'mollie' && c.state !== 'disconnected');
   const primary = hostnames.find((h) => h.primary);
@@ -111,6 +124,7 @@ async function facts(ctx: TransactionContext): Promise<LaunchFacts> {
       primary: h.primary,
       verified: h.verifiedAt !== null,
     })),
+    site: { visibility, allowed: entitled(ctx.principal, 'public_site') },
     ops: {
       jobs: jobs.length,
       mails: mails.filter((m) => m.abandonedAt !== null).length,

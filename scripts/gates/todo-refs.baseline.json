@@ -630,7 +630,7 @@
   "packages/db/src/erasures.conformance.test.ts": 1,
   "packages/db/src/erasures.ts": 1,
   "packages/db/src/hostnames.test.ts": 1,
-  "packages/db/src/hostnames.ts": 2,
+  "packages/db/src/hostnames.ts": 1,
   "packages/db/src/index.ts": 3,
   "packages/db/src/infra/admissions.ts": 1,
   "packages/db/src/infra/janitor.ts": 2,

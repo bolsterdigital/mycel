@@ -10,6 +10,8 @@
 // Below the hostnames: the site's sending domain for newsletters (ADR 010 rule 8), on this screen
 // because it is the same job with the same DNS provider open. Shown only where the installation's
 // mailer sets sending domains up and the site has mailing; elsewhere there is nothing to decide.
+// Above them all: whether visitors may see the site at all (ADR 047), because it is the first thing
+// an address is about. The site directory forgets its answers after a change, as for a hostname.
 // Rejected: a screen of its own under the newsletter (an administrator sets DNS, an editor sends).
 import { domainToUnicode } from 'node:url';
 import { entitled, useCases, type Principal, type VerifyResult } from '@mycel/core';
@@ -25,8 +27,10 @@ export const load: PageServerLoad = async ({ parent, locals }) => {
   const principal = locals.principal!;
   const { invoker } = runtime();
   const { hostnames } = await invoker.run(useCases.listHostnames, principal, {});
+  const visibility = await invoker.run(useCases.getSiteVisibility, principal, {});
   const sending = entitled(principal, 'mailing.enabled') ? await sendingDomainOf(principal) : null;
   return {
+    visibility,
     entries: domainEntries(hostnames.map((h) => ({ ...h, display: domainToUnicode(h.hostname) }))),
     sending: sending?.managed ? sending : null,
   };
@@ -47,6 +51,26 @@ const sendingCopy = {
 } as const;
 
 export const actions: Actions = {
+  updateVisibility: (event) =>
+    act(
+      event,
+      'updateVisibility',
+      { conflict: 'admin.error.notFound' },
+      async (principal, data) => {
+        const rt = runtime();
+        const { visibility } = await rt.invoker.run(useCases.updateSiteVisibility, principal, {
+          visibility: text(data, 'visibility') === 'public' ? 'public' : 'closed',
+        });
+        rt.sites.invalidate();
+        return {
+          action: 'updateVisibility',
+          done:
+            visibility === 'public'
+              ? ('admin.domains.visibility.done.public' as const)
+              : ('admin.domains.visibility.done.closed' as const),
+        };
+      }
+    ),
   addSendingDomain: (event) =>
     act(event, 'addSendingDomain', sendingCopy, async (principal, data) => {
       const added = await runtime().invoker.run(useCases.addSendingDomain, principal, {

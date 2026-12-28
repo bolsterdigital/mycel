@@ -347,6 +347,19 @@ export const site = {
     'Take the menus offline in this language? Visitors then see no menus there until you publish again.',
   'admin.navigation.unpublish.confirm': 'Yes, take offline',
   'admin.domains.title': 'Domains',
+  'admin.domains.visibility.title': 'Who sees the site',
+  'admin.domains.visibility.public': 'The site is public: anyone can view it.',
+  'admin.domains.visibility.closed':
+    'The site is not public: only you and your team see it. Visitors get one fixed page at every address, without your name or content.',
+  'admin.domains.visibility.notAllowed':
+    'You cannot make it public now: that is switched off for this site. Ask your host to switch it on.',
+  'admin.domains.visibility.open': 'Make the site public',
+  'admin.domains.visibility.close': 'Close the site',
+  'admin.domains.visibility.closeQuestion':
+    'Visitors then see nothing of the site and can no longer send a form. Links to confirm or unsubscribe keep working.',
+  'admin.domains.visibility.closeConfirm': 'Yes, close the site',
+  'admin.domains.visibility.done.public': 'The site is public.',
+  'admin.domains.visibility.done.closed': 'The site is no longer public.',
   'admin.domains.addresses': 'Site addresses',
   'admin.domains.intro':
     'The site is served on its primary hostname, its address; every other hostname redirects there. Add your own domain, set its DNS records, check them, and choose the address.',

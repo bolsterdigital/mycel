@@ -13,6 +13,7 @@ import {
   CONNECTION_DIRECTIONS,
   CONNECTION_PROVIDERS,
   CREDENTIAL_MODES,
+  DEFAULT_ACCESS,
   ConnectionFailure,
   ConnectionIntentState,
 } from '@mycel/core';
@@ -401,7 +402,7 @@ describe.skipIf(skip)('managed connection storage', () => {
       clock,
       transport,
       identity: {
-        tenantAccess: async () => ({ status: 'active' as const, entitlements: p.entitlements }),
+        tenantAccess: async () => ({ ...DEFAULT_ACCESS, entitlements: p.entitlements }),
       },
       sources: {
         fixture: { prepare: async () => ({ ready: true as const, payload: { synthetic: true } }) },

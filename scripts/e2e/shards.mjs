@@ -33,9 +33,10 @@ export const SHARDS = [
  * examples in two languages, and one run for its measures. From 810 to 811 for the sending domain
  * of a site's newsletters: one flow, in one language per project. From 811 to 815 for the carousel: two
  * more examples of the gallery in two languages; its flow replaced the one of the scrolling row.
- * From 815 to 816 for the podcast of a section: one flow, from switching on to withdrawal.
+ * From 815 to 816 for the podcast of a section: one flow, from switching on to withdrawal. From 816
+ * to 817 for a closed site: one flow, from the fixed page to opening and closing.
  */
-export const MAX_RUNS = 816;
+export const MAX_RUNS = 817;
 
 /** The Playwright arguments for shard `plan`, counted from one; null when there is no such shard. */
 export const specsOf = (plan) =>
