@@ -113,6 +113,14 @@ export const pasteText = (writer: Locator, text: string, type = 'text/plain') =>
     { source: text, type }
   );
 
+/** The control with the focus shows at its middle: neither off screen nor under the item bar. */
+export const focusInSight = (page: Page): Promise<boolean> =>
+  page.evaluate(() => {
+    const focus = document.activeElement!;
+    const { x, y, width, height } = focus.getBoundingClientRect();
+    return focus.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+  });
+
 /** Opens "More actions" of block `n` (MY-110 A) and returns its card. */
 export async function more(page: Page, n: number): Promise<Locator> {
   const menu = card(page, n).locator('details.ui-block-card-more');
@@ -204,6 +212,25 @@ export async function wipeFirstCard(page: Page): Promise<void> {
   });
   await surface.press('Backspace');
   await expect(surface.locator('.editor-card')).toHaveCount(0);
+}
+
+/**
+ * Select words in `writer` as a person does: the editor has read the selection before the next key.
+ * Pressed right after `selectText`, a key can come first. The browser then takes out one letter by
+ * itself and reports it, which hides an edit that the editor failed to report.
+ */
+export async function chosen(writer: Locator, select: () => Promise<void>): Promise<void> {
+  await select();
+  await expect
+    .poll(() =>
+      writer.evaluate((node) => {
+        const { editor } = node as HTMLElement & {
+          editor: { state: { selection: { empty: boolean } } };
+        };
+        return editor.state.selection.empty;
+      })
+    )
+    .toBe(false);
 }
 
 // ProseMirror reads the selection a moment later: a Backspace before that takes one letter, and

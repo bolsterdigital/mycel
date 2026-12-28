@@ -5,7 +5,7 @@
 #
 #   docker build -t mycel:ci . && tsc -b packages/api && scripts/drill/drill-run.sh
 #
-# 1. compose.yml as in production (non-superuser owner, migrate, RustFS), `mycel setup` for two
+# 1. compose.yml as in production (non-superuser owner, migrate, RustFS), `mycel setup` for four
 #    tenants, scripts/drill/drill-fixture.mjs for their data, the fingerprint (scripts/drill/drill-verify.mjs).
 # 2. The backup service into a restic repository on the host (an export archive in the bucket
 #    stays out of it, TODO #28): the older snapshot, held after its
@@ -18,7 +18,9 @@
 #    newer snapshot. Then a second supporter is erased and only the erasures backup runs (TODO
 #    #29B): first with a wrong repository password (fails, nothing recorded, `mycel erasures
 #    status` shows it unsecured), then twice for real (both secured, the second adds nothing, its
-#    retention keeps the full snapshots). No full backup after that. Then `down --volumes`.
+#    retention keeps the full snapshots). No full backup after that. Two sites are removed as well
+#    (ADR 015 rule 8): drill-d before the newer full snapshot, its removal revoked after it, and
+#    drill-c after it, so that only the erasures snapshot knows both. Then `down --volumes`.
 # 3. A fresh Postgres and bucket, the restore service as the owner with the older snapshot,
 #    `migrate`; the clock runs from here. The fingerprint again, equal to the first.
 # 4. The erasures again (TODO #18d and #29B, ADR 019 rule 8): `restore erasures latest` loads the
@@ -26,7 +28,9 @@
 #    then neither address is in a table or an object key, `pg_dump --data-only` does not contain
 #    them, and the event counts are unchanged. The operator erased in the same window (ADR 035
 #    rule 2) is gone again, and drill-b, left without an admin, gets one through
-#    `mycel tenants admin-restore`, which then refuses a second. First the same command with a restic that cannot
+#    `mycel tenants admin-restore`, which then refuses a second. `mycel tenants removals apply`
+#    removes drill-c again, rows and files, and leaves drill-d as it was: the revocation wins over
+#    the full snapshot that still says it has to go. First the same command with a restic that cannot
 #    list the erasures snapshots (scripts/drill/drill-restic-fault.sh): it has to fail and load nothing.
 # 5. rls and hostnames conformance against the restored database; then the worker, which has to
 #    report ready. Restore, migrate, the erasure and the worker start are the measured RTO,
@@ -115,6 +119,18 @@ secured() {
   dc run --rm -T backup psql --no-psqlrc -Atc 'select count(*) from erasure_backups' | tail -n 1
 }
 
+# The id of the site with slug $1, or `none`: always a row, because without one the last line is
+# what `run` printed about the image. Then its removal as a hoster does it: suspend, then delete.
+tenant_id() {
+  dc run --rm -T backup psql --no-psqlrc -Atc \
+    "select coalesce((select id::text from tenants where slug = '$1'), 'none')" | tail -n 1
+}
+remove_site() {
+  dc run --rm -T worker mycel status set "$1" suspended
+  dc run --rm -T worker mycel tenants delete "$1"
+  [ "$(tenant_id "$1")" = none ] || { echo "$1 is still there after mycel tenants delete" >&2; exit 1; }
+}
+
 # The host side reaches the stack on the drill's loopback ports, with the CI placeholders. Only
 # through `host`: compose lets the shell environment win over --env-file, so an exported override
 # would reach the containers too (a console mailer in production, which loadConfig refuses).
@@ -172,7 +188,14 @@ dc run --rm -T worker mycel setup --tenant drill-a --name 'Drill A' --locales nl
   --operator admin@example.test --hostname www.drill-a.test
 dc run --rm -T worker mycel setup --tenant drill-b --name 'Drill B' --locales nl \
   --operator editor@example.test
-host node scripts/drill/drill-fixture.mjs drill-a drill-b
+# Two sites the removal steps below take away (ADR 015 rule 8): drill-c for good, drill-d by mistake.
+for slug in drill-c drill-d; do
+  dc run --rm -T worker mycel setup --tenant "$slug" --name "$slug" --locales nl \
+    --operator admin@example.test
+done
+host node scripts/drill/drill-fixture.mjs drill-a drill-b drill-c drill-d
+removed=$(tenant_id drill-c)
+revoked=$(tenant_id drill-d)
 # Three unused images for the media steps below; part of the fingerprint, as the older snapshot
 # holds all three.
 deleted=$(host node scripts/drill/drill-media.mjs upload drill-a | tail -n 1)
@@ -235,6 +258,8 @@ host node scripts/drill/drill-erase.mjs drill-a "$erased"
 dc run --rm -T worker mycel erasures apply
 # The archive of drill-a held that supporter: the apply took it out of the bucket.
 host node scripts/drill/drill-export.mjs absent "$archive"
+# Removed by mistake: this full snapshot says drill-d has to go, and the revocation comes after it.
+remove_site drill-d
 dc run --rm -T backup
 dc run --rm -T backup restic snapshots --host mycel
 [ "$(tagged mycel,erasures)" = 3 ] ||
@@ -255,6 +280,10 @@ dc run --rm -T worker mycel erasures apply
 logged "$work/apply-again.log" dc run --rm -T worker mycel erasures apply
 grep -q '^erasures: 0 rows changed' "$work/apply-again.log" ||
   { echo 'a second erasures apply changed rows' >&2; exit 1; }
+# drill-c goes after the newest full snapshot, and the removal of drill-d is revoked: only the
+# erasures backup below holds either.
+remove_site drill-c
+dc run --rm -T worker mycel tenants removals revoke drill-d
 # A failed run: restic refuses the password, nothing is recorded, the status says so.
 if dc run --rm -T -e RESTIC_PASSWORD=wrong backup erasures >"$work/wrong.log" 2>&1; then
   cat "$work/wrong.log"; echo 'the erasures backup passed with a wrong repository password' >&2; exit 1
@@ -339,6 +368,22 @@ for address in "$erased" "$late"; do
   [ "$left" = 0 ] || { echo "pg_dump --data-only still holds $address $left time(s)" >&2; exit 1; }
 done
 
+step 'removed sites after the restore'
+removal_started=$(now)
+logged "$work/removals.log" dc run --rm -T worker mycel tenants removals apply
+removal_done=$(now)
+host node scripts/drill/drill-verify.mjs fingerprint >"$work/removed.json"
+logged "$work/site.txt" host node scripts/drill/drill-verify.mjs site gone "$removed" "$work/before.json" "$work/removed.json"
+logged "$work/site.txt" host node scripts/drill/drill-verify.mjs site kept "$revoked" "$work/before.json" "$work/removed.json"
+[ "$(tenant_id drill-c)" = none ] || { echo 'the removed site is back after the restore' >&2; exit 1; }
+[ "$(tenant_id drill-d)" = "$revoked" ] ||
+  { echo 'the site whose removal was revoked did not stay' >&2; exit 1; }
+# The erasures snapshot was loaded first; the older row in the full one changed nothing after it.
+grep -q 'erasures site register: 2 registration(s) in the snapshot, 2 new here' "$work/restore-erasures.log" &&
+  grep -q 'full site register: 1 registration(s) in the snapshot, 0 new here, 0 newer than here' \
+    "$work/restore-erasures.log" ||
+  { echo 'restore erasures latest did not merge the register of removed sites' >&2; exit 1; }
+
 step 'conformance'
 host npx vitest run --project packages packages/db/src/rls.conformance.test.ts \
   packages/db/src/hostnames.test.ts
@@ -347,12 +392,12 @@ step 'worker'
 worker_started=$(now)
 dc up -d --wait --wait-timeout 120 worker
 ready=$(dc exec -T worker node -e \
-  "fetch('http://127.0.0.1:3000/readyz').then(async (r) => console.log(r.ok ? 'ok' : r.status + ' ' + (await r.text())))")
+  "fetch('http://127.0.0.1:3002/readyz').then(async (r) => console.log(r.ok ? 'ok' : r.status + ' ' + (await r.text())))")
 [ "$ready" = ok ] || { echo "worker /readyz: $ready" >&2; exit 1; }
 worker_ready=$(now)
 
-rto=$((restored - started + erase_done - erase_started + worker_ready - worker_started))
-echo "restore drill passed: RTO ${rto}s (restore and migrate $((restored - started))s, erasure $((erase_done - erase_started))s, worker $((worker_ready - worker_started))s)"
+rto=$((restored - started + erase_done - erase_started + removal_done - removal_started + worker_ready - worker_started))
+echo "restore drill passed: RTO ${rto}s (restore and migrate $((restored - started))s, erasure $((erase_done - erase_started))s, removed sites $((removal_done - removal_started))s, worker $((worker_ready - worker_started))s)"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   {
     echo '## Restore drill'
@@ -361,6 +406,7 @@ if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
     echo "| --- | --- |"
     echo "| Empty box to restored and migrated | $((restored - started)) |"
     echo "| Erasure register carried over and applied | $((erase_done - erase_started)) |"
+    echo "| Removed sites removed again | $((removal_done - removal_started)) |"
     echo "| Worker start to ready | $((worker_ready - worker_started)) |"
     echo "| **RTO** | **${rto}** |"
     echo

@@ -7,11 +7,19 @@
 // Skips without the three database URLs; in CI that is a failure.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { DEFAULT_ENTITLEMENTS, systemPrincipal, useCases } from '@mycel/core';
-import { probeForm, runSuffix } from '@mycel/core/testing';
+import {
+  DEFAULT_ENTITLEMENTS,
+  noopLogger,
+  operatorPrincipal,
+  systemPrincipal,
+  trafficMonth,
+  useCases,
+} from '@mycel/core';
+import { FakeInputHasher, MemoryBlobStore, probeForm, runSuffix } from '@mycel/core/testing';
 import { createDb, uuidv7 } from '@mycel/db';
 import { asRole, closeTenantWork, requireDatabase, migrateSchema } from '@mycel/db/testing';
 import { createApp } from './app.js';
+import { removeRegisteredTenants } from './tenants/removal.js';
 import { createRuntime, loadConfig, tokenFingerprint, type Runtime } from './runtime/compose.js';
 
 const env = process.env;
@@ -21,7 +29,7 @@ const TOKEN = 'platform-conformance-token-0123456789abcdef';
 
 describe.skipIf(skip)('platform API', () => {
   const runtimes: Runtime[] = [];
-  const runtime = (token?: string) => {
+  const runtime = (token?: string, more: Record<string, string> = {}) => {
     const rt = createRuntime(
       loadConfig({
         ...env,
@@ -33,6 +41,7 @@ describe.skipIf(skip)('platform API', () => {
         MAIL_SPOOL_DIR: undefined,
         PLATFORM_DOMAIN: env['PLATFORM_DOMAIN'] ?? 'localhost',
         PLATFORM_API_TOKEN: token,
+        ...more,
       })
     );
     runtimes.push(rt);
@@ -105,6 +114,19 @@ describe.skipIf(skip)('platform API', () => {
       storedEntitlements: { remove_branding: false },
       entitlements: { ...DEFAULT_ENTITLEMENTS, remove_branding: false },
     });
+    // A site can start closed (ADR 047 rule 2); without the field it starts public.
+    expect(tenant).toMatchObject({ visibility: 'public' });
+    const proof = await call('POST', '/tenants', {
+      slug: `${slug}-dicht`,
+      name: 'x',
+      locales: ['nl'],
+      visibility: 'closed',
+    });
+    const closed = (await proof.json()) as { id: string };
+    made.push(closed.id);
+    expect(await (await call('GET', `/tenants/${closed.id}`)).json()).toMatchObject({
+      visibility: 'closed',
+    });
     expect((await call('POST', '/tenants', { slug, name: 'x', locales: ['nl'] })).status).toBe(409);
     expect((await call('POST', '/tenants', { slug: 'x', name: 'x', locales: [] })).status).toBe(
       400
@@ -118,6 +140,7 @@ describe.skipIf(skip)('platform API', () => {
     expect(listed.tenants.map((t) => t.id)).toContain(tenant.id);
     expect((await call('GET', `/tenants/${tenant.id}`)).status).toBe(200);
     expect((await call('GET', `/tenants/${uuidv7()}`)).status).toBe(404);
+    expect((await call('GET', `/tenants/${uuidv7()}/usage`)).status).toBe(404);
 
     // A key of the new tenant, and a form for it to post to.
     const admin = systemPrincipal(tenant.id, 'conformance');
@@ -127,13 +150,13 @@ describe.skipIf(skip)('platform API', () => {
       name: 'conformance',
       capabilities: ['forms:write', 'content:read'],
     });
-    const submit = () =>
+    const submit = (email = `${run}@example.org`) =>
       app.request('/v1/form.submit', {
         method: 'POST',
         headers: { authorization: `Bearer ${key.token}`, 'content-type': 'application/json' },
         body: JSON.stringify({
           formId,
-          values: { email: `${run}@example.org`, consent: true },
+          values: { email, consent: true },
           locale: 'nl',
         }),
       });
@@ -150,6 +173,38 @@ describe.skipIf(skip)('platform API', () => {
       (await call('PUT', `/tenants/${tenant.id}/entitlements`, { 'sites.max': 1 })).status
     ).toBe(400);
 
+    // The same limit made soft takes the signer, and the hoster reads that it is soft (ADR 015
+    // rule 9). Soft mail without its ceiling, and a limit that cannot be soft, are refused.
+    const softened = { 'supporters.max': 0, soft_limits: ['supporters.max'] };
+    expect((await call('PUT', `/tenants/${tenant.id}/entitlements`, softened)).status).toBe(200);
+    const taken = await submit(`${run}-soft@example.org`);
+    expect(taken.status).toBe(200);
+    expect(await taken.json()).toMatchObject({ status: 'accepted' });
+    expect(await (await call('GET', `/tenants/${tenant.id}/usage`)).json()).toMatchObject({
+      supporters: { max: 0, soft: true },
+      mail: { soft: false, ceiling: null },
+    });
+    for (const refusedDocument of [
+      { soft_limits: ['mail.monthly_max'] },
+      { soft_limits: ['operators.max'] },
+    ])
+      expect(
+        (await call('PUT', `/tenants/${tenant.id}/entitlements`, refusedDocument)).status
+      ).toBe(400);
+    await call('PUT', `/tenants/${tenant.id}/entitlements`, { 'supporters.max': 0 });
+
+    // The hoster reads what the site's own admin reads, against the limits just set.
+    await rt.uow.run(systemPrincipal(tenant.id, 'conformance'), (ctx) =>
+      ctx.traffic.add(trafficMonth(new Date()), 'audio', 2_000)
+    );
+    const usage = await call('GET', `/tenants/${tenant.id}/usage`);
+    expect(usage.status).toBe(200);
+    expect(await usage.json()).toMatchObject({
+      supporters: { max: 0 },
+      video: { usedBytes: 0, maxBytes: DEFAULT_ENTITLEMENTS['video.storage_max_bytes'] },
+      traffic: { audioBytesThisMonth: 2_000, videoBytesThisMonth: 0 },
+      status: 'active',
+    });
     await call('PUT', `/tenants/${tenant.id}/entitlements`, {});
     expect((await call('PUT', `/tenants/${tenant.id}/status`, { status: 'paused' })).status).toBe(
       400
@@ -174,6 +229,9 @@ describe.skipIf(skip)('platform API', () => {
         ['tenant.key.create', 'system', 'ok'],
         ['platform.set_entitlements', 'platform', 'ok'],
         ['form.submit', 'api-key', 'limit_exceeded'],
+        ['platform.set_entitlements', 'platform', 'ok'],
+        ['form.submit', 'api-key', 'ok'],
+        ['platform.set_entitlements', 'platform', 'ok'],
         ['platform.set_entitlements', 'platform', 'ok'],
         ['platform.set_status', 'platform', 'ok'],
         ['form.submit', 'api-key', 'suspended'],
@@ -325,6 +383,27 @@ describe.skipIf(skip)('platform API', () => {
     expect(again.status).toBe(409);
     expect((await call(`/tenants/${uuidv7()}/admin`, { email: 'a@example.org' })).status).toBe(404);
 
+    // The hoster reads whether the invited admin came in, and when: a yes or no and a time.
+    const admins = async () => {
+      const res = await app.request(`/platform/tenants/${tenant.id}/usage`, {
+        headers: { authorization: `Bearer ${TOKEN}` },
+      });
+      return ((await res.json()) as { admins: { invitationOpen: boolean; lastLoginAt: string } })
+        .admins;
+    };
+    expect(await admins()).toEqual({ invitationOpen: true, lastLoginAt: null });
+    const email = `successor-${run}@example.org`;
+    await rt.identity.login({
+      issuer: 'https://idp.test',
+      subject: email,
+      email,
+      emailVerified: true,
+    });
+    const after = await admins();
+    expect(after.invitationOpen).toBe(false);
+    expect(Date.parse(after.lastLoginAt)).toBeGreaterThan(Date.now() - 60_000);
+    expect(JSON.stringify(after)).not.toContain('successor');
+
     const { items: audit } = await rt.invoker.run(useCases.listAudit, admin, {
       operation: 'platform.operator.erase',
       limit: 10,
@@ -332,5 +411,165 @@ describe.skipIf(skip)('platform API', () => {
     expect(audit).toMatchObject([
       { actorKind: 'platform', actorId: tokenFingerprint(TOKEN), subjectId: operatorId },
     ]);
+  });
+  it('holds an invitation for the hoster, who reads it and sends its one mail', async () => {
+    const rt = runtime(TOKEN, { INVITATIONS_AWAIT_HOSTER: '1' });
+    const app = appOf(rt);
+    const call = (method: string, path: string, body?: unknown) =>
+      app.request(`/platform${path}`, {
+        method,
+        headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+    const tenant = (await (
+      await call('POST', '/tenants', { slug: `held-${run}`, name: 'Held', locales: ['nl'] })
+    ).json()) as { id: string };
+    made.push(tenant.id);
+    const adminEmail = `held-admin-${run}@example.org`;
+    await call('POST', `/tenants/${tenant.id}/admin`, { email: adminEmail });
+    const op = await rt.identity.login({
+      issuer: 'https://idp.test',
+      subject: adminEmail,
+      email: adminEmail,
+      emailVerified: true,
+    });
+    const admin = (await operatorPrincipal(rt.identity, { operatorId: op.id }, tenant.id))!;
+    const operatorDb = createDb(env['DATABASE_URL']!);
+    const events = async () =>
+      (
+        await operatorDb
+          .selectFrom('outbox')
+          .select('id')
+          .where('tenant_id', '=', tenant.id)
+          .where('type', '=', 'tenant.member.invited')
+          .execute()
+      ).length;
+    try {
+      // The site's admin invites and asks again: a membership, and no event for a mail.
+      const email = `held-colleague-${run}@example.org`;
+      const member = await rt.invoker.run(useCases.inviteMember, admin, {
+        email,
+        capabilities: ['content:write'],
+      });
+      expect(member.mail).toBe('held');
+      const again = await rt.invoker.run(useCases.resendInvitation, admin, {
+        operatorId: member.operatorId,
+      });
+      expect(again.mail).toBe('held');
+      expect(await events()).toBe(0);
+
+      // The hoster reads an address and a time, and nothing of the administrator who logged in.
+      const list = await call('GET', `/tenants/${tenant.id}/invitations`);
+      expect(list.status).toBe(200);
+      expect(await list.json()).toEqual({
+        invitations: [{ operatorId: member.operatorId, email, invitedAt: member.invitedAt }],
+      });
+      expect((await call('GET', `/tenants/${uuidv7()}/invitations`)).status).toBe(404);
+
+      // Sending is one event, so one mail; a second call the same day changes nothing.
+      const send = `/tenants/${tenant.id}/invitations/${member.operatorId}/send`;
+      const sent = await call('POST', send);
+      expect(sent.status).toBe(200);
+      expect(await sent.json()).toMatchObject({ operatorId: member.operatorId, email });
+      expect(await events()).toBe(1);
+      expect((await call('POST', send)).status).toBe(409);
+      expect(await events()).toBe(1);
+      expect(
+        (await call('POST', `/tenants/${tenant.id}/invitations/${uuidv7()}/send`)).status
+      ).toBe(404);
+      expect(
+        (await call('POST', `/tenants/${uuidv7()}/invitations/${member.operatorId}/send`)).status
+      ).toBe(404);
+      expect((await call('POST', `/tenants/${tenant.id}/invitations/nope/send`)).status).toBe(400);
+
+      const { items: audit } = await rt.invoker.run(useCases.listAudit, admin, {
+        operation: 'platform.invitation.send',
+        limit: 10,
+      });
+      expect(audit).toMatchObject([
+        {
+          actorKind: 'platform',
+          actorId: tokenFingerprint(TOKEN),
+          result: 'ok',
+          subjectId: member.operatorId,
+        },
+      ]);
+
+      // A suspended site sends no invitation.
+      await call('PUT', `/tenants/${tenant.id}/status`, { status: 'suspended' });
+      expect((await call('POST', send)).status).toBe(403);
+      expect(await events()).toBe(1);
+    } finally {
+      await operatorDb.destroy();
+    }
+  });
+  it('registers the removal of a suspended site, and only the operator connection removes it (ADR 015 rule 7)', async () => {
+    const rt = runtime(TOKEN);
+    const app = appOf(rt);
+    const call = (method: string, path: string, body?: unknown) =>
+      app.request(`/platform${path}`, {
+        method,
+        headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+    const slug = `plat-gone-${run}`;
+    const tenant = (await (
+      await call('POST', '/tenants', { slug, name: 'Gone', locales: ['nl'] })
+    ).json()) as { id: string };
+    const admin = systemPrincipal(tenant.id, 'platform-test');
+    await rt.uow.run(admin, (ctx) => ctx.forms.insert(probeForm(uuidv7())));
+
+    // An active site is refused, as is an unknown one and a body with anything else in it.
+    expect((await call('POST', `/tenants/${tenant.id}/delete`, {})).status).toBe(409);
+    expect((await call('POST', `/tenants/${uuidv7()}/delete`, {})).status).toBe(404);
+    await call('PUT', `/tenants/${tenant.id}/status`, { status: 'suspended' });
+    expect((await call('POST', `/tenants/${tenant.id}/delete`, { slug })).status).toBe(400);
+
+    const asked = await call('POST', `/tenants/${tenant.id}/delete`, {});
+    expect(asked.status).toBe(202);
+    expect(await asked.json()).toMatchObject({
+      tenantId: tenant.id,
+      slug,
+      requestedBy: tokenFingerprint(TOKEN),
+      eraseOperators: false,
+      appliedAt: null,
+      revokedAt: null,
+    });
+    // Asking removes nothing: the fronts hold no role that deletes.
+    expect((await call('GET', `/tenants/${tenant.id}`)).status).toBe(200);
+    expect(await (await call('GET', '/removals')).json()).toMatchObject({
+      removals: expect.arrayContaining([expect.objectContaining({ tenantId: tenant.id })]),
+    });
+
+    const operatorDb = createDb(env['DATABASE_URL']!);
+    try {
+      const done = await removeRegisteredTenants(
+        {
+          uow: rt.uow,
+          operatorDb,
+          blobs: new MemoryBlobStore(),
+          by: () => ({ actorId: 'worker', hasher: new FakeInputHasher() }),
+          log: noopLogger,
+        },
+        tenant.id
+      );
+      expect(done.removed).toMatchObject([{ tenantId: tenant.id, slug, operators: 0 }]);
+    } finally {
+      await operatorDb.destroy();
+    }
+    expect((await call('GET', `/tenants/${tenant.id}`)).status).toBe(404);
+    // The slug is held, until the removal is revoked.
+    const taken = await call('POST', '/tenants', { slug, name: 'Again', locales: ['nl'] });
+    expect(taken.status).toBe(409);
+    const revoked = await call('POST', `/removals/${tenant.id}/revoke`);
+    expect(revoked.status).toBe(200);
+    expect(await revoked.json()).toMatchObject({
+      tenantId: tenant.id,
+      revokedAt: expect.any(String),
+    });
+    expect((await call('POST', `/removals/${tenant.id}/revoke`)).status).toBe(404);
+    const again = await call('POST', '/tenants', { slug, name: 'Again', locales: ['nl'] });
+    expect(again.status).toBe(201);
+    made.push(((await again.json()) as { id: string }).id);
   });
 });

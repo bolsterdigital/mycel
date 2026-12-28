@@ -29,7 +29,7 @@ export interface ResolvedSite {
   hostname: { hostname: string; kind: HostnameKind; primary: boolean; verifiedAt: Date | null };
   /** The tenant's primary hostname, where a non-primary one redirects to (ADR 014 rule 1). */
   primaryHostname: string | null;
-  /** Effective entitlements and status, for the visitor's Principal (ADR 015 rule 3). */
+  /** Effective entitlements and status, for the visitor's Principal (ADR 015 rule 3), and visibility. */
   access: TenantAccess;
 }
 
@@ -104,6 +104,11 @@ export interface PlatformConfig {
   platformOrigin: string;
   /** `hostnames`: site URLs use the primary hostname; `path`: the path form on platformOrigin. */
   siteUrlMode: SiteUrlMode;
+  /**
+   * INVITATIONS_AWAIT_HOSTER: an invitation a site's own operator makes sends no mail until the
+   * hoster lets it go (operators/open-invitations.ts). Off for a self-hoster.
+   */
+  invitationsAwaitHoster: boolean;
 }
 
 declare module '../ports.js' {

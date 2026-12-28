@@ -29,6 +29,7 @@ import {
   type UnitOfWork,
 } from '@mycel/core';
 import { ifNoneMatch } from '@mycel/api/conditional';
+import type { TrafficCounter } from '@mycel/api/compose';
 import { blobResponse } from '../../http/blob-response.js';
 import { NO_STORE, REVALIDATE } from '../../http/http-cache.js';
 
@@ -36,6 +37,8 @@ export interface PodcastFileDeps {
   uow: UnitOfWork;
   blobs: BlobStore;
   log?: Logger;
+  /** Counts the sound a site sent (`Runtime.traffic`). */
+  traffic?: TrafficCounter;
 }
 
 const TYPES = {
@@ -54,7 +57,9 @@ async function send(
   deps: PodcastFileDeps,
   file: PodcastFile | null,
   type: string,
-  request: Request
+  request: Request,
+  /** Set for an episode: the site whose month the bytes of its sound count in. */
+  countFor?: string
 ): Promise<Response> {
   if (!file) return missing();
   const version =
@@ -77,11 +82,17 @@ async function send(
       headers: { ...headers, 'content-length': String(body.length) },
     });
   }
-  const response = await blobResponse(deps, file.key, headers, {
-    method: request.method,
-    range: request.headers.get('range'),
-    ifRange: request.headers.get('if-range'),
-  });
+  const response = await blobResponse(
+    deps,
+    file.key,
+    headers,
+    {
+      method: request.method,
+      range: request.headers.get('range'),
+      ifRange: request.headers.get('if-range'),
+    },
+    countFor ? (bytes) => deps.traffic?.count(countFor, bytes) : undefined
+  );
   if (response) return response;
   deps.log?.error('podcast: a file the feed names is not in the store', { key: file.key });
   return missing();
@@ -103,7 +114,7 @@ export async function serveEpisodeFile(
   const file = await deps.uow.run(visitor(tenant), (ctx) =>
     podcastFile(ctx, { itemId, locale, file: name })
   );
-  return send(deps, file, TYPES[name], request);
+  return send(deps, file, TYPES[name], request, name === 'episode.mp3' ? tenant.id : undefined);
 }
 
 export async function servePodcastCover(

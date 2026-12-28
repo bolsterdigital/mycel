@@ -15,9 +15,13 @@ import { emailKey } from '../supporters/email-key.js';
 // A post without a proof (no JavaScript, or a client that gave up) is not refused, ADR 009 wins:
 // it takes the stricter `perIpUnproven` bucket on top of `perIp` (brief form-intake § D2.2,
 // decisions.md 2026-10-23). The recipient cooldown protects a victim on either route.
+//
+// `perIp` is sized for an office or a school that signs together behind one address: each
+// of those posts paid for its own proof of work, so the bucket only bounds a machine that pays too.
+// Rejected: one number for both routes, which either stops the school or opens the free route.
 export const RATE_LIMITS = {
-  perIp: { max: 10, windowSeconds: 10 * 60 },
-  perIpUnproven: { max: 3, windowSeconds: 60 * 60 },
+  perIp: { max: 100, windowSeconds: 10 * 60 },
+  perIpUnproven: { max: 10, windowSeconds: 60 * 60 },
 } as const;
 
 /** One confirmation mail per address per form within this many seconds (sliding). */

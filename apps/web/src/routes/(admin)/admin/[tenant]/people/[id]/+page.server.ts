@@ -11,10 +11,11 @@ import { mediaChoices } from '#lib/server/content/content-blocks.js';
 import { fields, personFields, personSlug } from '#lib/server/people/form.js';
 import { personSitePath } from '#lib/server/people/directory.js';
 import { adminSiteUrls } from '#lib/server/site.js';
+import { throughPass } from '#lib/server/content/address/view-links.js';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ parent, locals, params, url }) => {
-  const { tenant, contentLocale } = await parent();
+  const { tenant, contentLocale, viewClosedSite } = await parent();
   const principal = locals.principal!;
   if (!can(principal, 'content:write')) refuse(403);
   const person =
@@ -27,7 +28,9 @@ export const load: PageServerLoad = async ({ parent, locals, params, url }) => {
     : null;
   return {
     person,
-    siteHref: sitePath ? (await adminSiteUrls(principal, tenant.slug))(sitePath) : null,
+    siteHref: sitePath
+      ? throughPass((await adminSiteUrls(principal, tenant.slug))(sitePath), viewClosedSite)
+      : null,
     kind:
       person?.kind ?? (url.searchParams.get('kind') === 'organisation' ? 'organisation' : 'person'),
     media: can(principal, 'media:read')

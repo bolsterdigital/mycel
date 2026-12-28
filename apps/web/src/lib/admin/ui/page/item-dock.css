@@ -1,0 +1,91 @@
+/* The dock of an item's bar (ItemBar.svelte): Save, the main action and the save state, in the bar
+   while it stays in view and one line at the bottom of the window where it scrolls away. */
+@layer tokens, base, components;
+@layer components {
+  /* The dock's parts stand in the bar's own line until the window has no room for the bar. Its
+     host would have no intrinsic width here, and a container would capture the fixed line. The
+     bar is one line while everything fits, then the actions take a line of their own: what stays
+     in view covers the text under it. */
+  .ui-item-bar-main:has(> .docked) {
+    display: contents;
+  }
+  .ui-item-bar.compact .ui-item-bar-tools.docked {
+    display: flex;
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-1);
+    margin-inline-start: auto;
+  }
+  .ui-item-bar-dock {
+    display: contents;
+  }
+  /* The save state keeps its room at rest, so it is two small lines rather than one long one. */
+  .ui-item-bar-dock > .ui-item-bar-save {
+    order: -1;
+    justify-content: flex-end;
+    max-inline-size: 7rem;
+    margin-inline-end: var(--space-0);
+    font-size: var(--step--1);
+    text-align: end;
+    hyphens: manual;
+  }
+  .ui-item-bar-dock .ui-item-bar-save-words {
+    align-items: center;
+  }
+  /* Where the bar scrolls away, Save, the main action and the save state stay at the bottom of the
+     window, as a long settings section's save does: in reach of a thumb, and clear of where a
+     fragment lands. It stays one line: below 20rem wide or 24rem high (400% zoom, a phone at 200%
+     text) it would wrap or take too much of the window, so it scrolls with the bar there.
+     Rejected: the line at the top, out of reach and in the way of every landing, and the bar
+     returning on scrolling up, up to a third of the window with no way to foresee it. */
+  @media screen and (min-width: 20rem) and (max-width: 47.99rem) and (min-height: 24rem),
+    screen and (min-width: 48rem) and (max-width: 59.99rem) and (min-height: 24rem) and (max-height: 35.99rem) {
+    :root:has(.ui-item-bar-dock) {
+      /* The dock with the main action's words on two lines, the tallest it gets on one line. */
+      --item-dock-block-size: calc(3.75rem + 2 * var(--space-1) + var(--border-width));
+      scroll-padding-block-end: calc(var(--item-dock-block-size) + var(--space-2));
+    }
+    .admin-workspace .page.admin.ui-edit-page:has(.ui-item-bar-dock) {
+      padding-block-end: calc(var(--item-dock-block-size) + var(--space-2));
+    }
+    .ui-item-bar-dock {
+      position: fixed;
+      inset-block-end: 0;
+      inset-inline: 0;
+      z-index: 4;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: stretch;
+      justify-content: flex-end;
+      gap: var(--space-0) var(--space-1);
+      padding: var(--space-1) var(--inset);
+      background: var(--color-surface-bg);
+      border-block-start: var(--border-width) solid var(--color-border);
+    }
+    .ui-item-bar-dock > .ui-item-bar-save {
+      order: 0;
+      flex: 1 1 0;
+      justify-content: flex-start;
+      min-width: 4rem;
+      max-inline-size: none;
+      margin: 0;
+      text-align: start;
+    }
+    /* Two buttons and the save state are wider than a phone. The main action gives way first: its
+       words take a second line inside the button before the dock takes one, and it is one line
+       again as soon as there is room. */
+    .ui-item-bar-dock > .ui-actions {
+      display: contents;
+    }
+    .ui-item-bar-dock .ui-button {
+      padding-inline: min(0.875rem, 3vw);
+    }
+    .ui-item-bar-dock .ui-publication-button {
+      flex: 100 0 auto;
+      inline-size: min-content;
+      max-inline-size: max-content;
+    }
+  }
+}

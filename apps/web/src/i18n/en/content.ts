@@ -442,6 +442,7 @@ export const content = {
     'This language version disappears from the site. Your saved content is kept.',
   'admin.content.publication.chosenLocale': 'Publishing applies only to the chosen language.',
   'admin.content.action.openPublication': 'Publish…',
+  'admin.content.action.openPublicationChanges': 'Publish changes…',
   'admin.content.action.publish': 'Publish',
   'admin.content.action.publishChanges': 'Publish changes',
   'admin.content.action.view': 'View on the site',

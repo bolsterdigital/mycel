@@ -3,7 +3,7 @@
 
 import { z } from 'zod';
 import { notFound } from '../errors.js';
-import { requireEntitled, limitOf, withinLimit } from '../entitlements/guards.js';
+import { requireEntitled, enforcedLimit, withinLimit } from '../entitlements/guards.js';
 import { defineUseCase } from '../registry.js';
 import {
   PARTICIPATION_REQUESTED,
@@ -413,8 +413,10 @@ export const submitForm = defineUseCase({
     const holder = await ctx.supporters.getProjection(email);
     const liveHolder = holder && (await ctx.erasures.allows(email, holder.id));
     if (!liveHolder && !(await ctx.admissions.pending(email))) {
-      const max = limitOf(ctx.principal, 'supporters.max');
-      withinLimit(ctx, 'supporters.max', await ctx.admissions.count(max));
+      // Above a soft limit nothing is counted, since nothing is refused; the seat is still
+      // reserved, so the count is right the day the limit is hard again.
+      const max = enforcedLimit(ctx.principal, 'supporters.max');
+      if (Number.isFinite(max)) withinLimit(ctx, 'supporters.max', await ctx.admissions.count(max));
       await ctx.admissions.reserve(email);
     }
 

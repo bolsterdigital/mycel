@@ -13,6 +13,7 @@
 // `npm run platform`).
 
 import { z } from 'zod';
+import type { SiteVisibility } from '../visibility/model.js';
 
 const Switch = z.boolean();
 const Limit = z.number().int().nonnegative();
@@ -21,6 +22,7 @@ export const FEATURE_SWITCHES = [
   'mailing.enabled',
   'donations.enabled',
   'custom_domain',
+  'public_site',
   'api_keys',
   'remove_branding',
   'ai.assist',
@@ -30,6 +32,7 @@ export type FeatureSwitch = (typeof FEATURE_SWITCHES)[number];
 export const LIMITS = [
   'supporters.max',
   'mail.monthly_max',
+  'mail.monthly_ceiling',
   'mail.bulk_per_minute',
   'media.storage_max_bytes',
   'video.storage_max_bytes',
@@ -43,6 +46,14 @@ export const LIMITS = [
 export const LimitName = z.enum(LIMITS);
 export type LimitName = z.infer<typeof LimitName>;
 
+/**
+ * The limits a hoster can make soft for one tenant (ADR 015 rule 9): growth runs on past them
+ * and the hoster reads by how much. Only what a healthy site outgrows; storage, operators,
+ * domains and assistance are nets against abuse and stay hard, so their names are refused here.
+ */
+export const SOFTENABLE_LIMITS = ['supporters.max', 'mail.monthly_max'] as const;
+export type SoftenableLimit = (typeof SOFTENABLE_LIMITS)[number];
+
 /** A switch, or one block type: `blocks.hero` is on unless the document says `false`. */
 export type FeatureName = FeatureSwitch | `blocks.${string}`;
 
@@ -51,12 +62,18 @@ export const Entitlements = z
     'mailing.enabled': Switch,
     'donations.enabled': Switch,
     custom_domain: Switch,
+    /** Off, the site is closed whatever its own setting says (ADR 047 rule 1). */
+    public_site: Switch,
     api_keys: Switch,
     remove_branding: Switch,
     'ai.assist': Switch,
     blocks: z.record(z.string(), Switch),
+    /** The limits that do not refuse for this tenant; empty, every limit is hard. */
+    soft_limits: z.array(z.enum(SOFTENABLE_LIMITS)),
     'supporters.max': Limit,
     'mail.monthly_max': Limit,
+    /** Where a soft `mail.monthly_max` refuses after all: a mail costs money, a supporter none. */
+    'mail.monthly_ceiling': Limit,
     'mail.bulk_per_minute': Limit,
     'media.storage_max_bytes': Limit,
     'video.storage_max_bytes': Limit,
@@ -82,12 +99,17 @@ export const DEFAULT_ENTITLEMENTS: Entitlements = Object.freeze({
   'mailing.enabled': true,
   'donations.enabled': true,
   custom_domain: true,
+  public_site: true,
   api_keys: true,
   remove_branding: false,
   'ai.assist': true,
   blocks: Object.freeze({}) as Record<string, boolean>,
+  // Every limit is hard unless the hoster says otherwise: a trial and a self-host refuse as before.
+  soft_limits: Object.freeze([]) as unknown as SoftenableLimit[],
   'supporters.max': 1_000_000,
   'mail.monthly_max': 1_000_000,
+  // No room above the limit: a soft mail limit without a ceiling of its own stays hard.
+  'mail.monthly_ceiling': 0,
   // Newsletter throughput (ADR 010 rule 8): bulk messages a tenant's editions start per minute.
   'mail.bulk_per_minute': 120,
   'media.storage_max_bytes': 50 * 1024 ** 3,
@@ -134,13 +156,18 @@ export function effectiveEntitlements(stored: unknown): Entitlements {
 export const TenantStatus = z.enum(['active', 'suspended']);
 export type TenantStatus = z.infer<typeof TenantStatus>;
 
-/** What a front loads with the tenant before a tenant context exists, and puts on the Principal. */
+/**
+ * What a front loads with the tenant before a tenant context exists. Entitlements and status go on
+ * the Principal; `visibility` is the front's own question (`siteIsOpen`), asked before there is one.
+ */
 export interface TenantAccess {
   entitlements: Entitlements;
   status: TenantStatus;
+  visibility: SiteVisibility;
 }
 
 export const DEFAULT_ACCESS: TenantAccess = Object.freeze({
   entitlements: DEFAULT_ENTITLEMENTS,
   status: 'active' as const,
+  visibility: 'public' as const,
 });

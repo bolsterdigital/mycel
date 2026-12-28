@@ -211,6 +211,9 @@ function cardSlots(p: Palette): string[] {
  * like every public button (controls/button.css, MY-279). Rejected: a CSS rule that swaps the
  * button per header role (the stylesheet would have to know which roles look alike) and
  * `color-mix` towards a header colour (no contrast check can see it).
+ *
+ * `--announcement-*` is the bar above that header (ADR 045): the highlighted call to action's
+ * pair, or that pair inverted where the header has the same background, for the same reason.
  */
 function chromeTokens(p: Palette, chrome: ResolvedTheme['chrome']): string[] {
   const header = p[chrome.header];
@@ -219,7 +222,14 @@ function chromeTokens(p: Palette, chrome: ResolvedTheme['chrome']): string[] {
     chrome.header === 'primary'
       ? { foreground: p.primary.background, background: p.primary.foreground }
       : p.primary;
+  const highlight = p.ctaHighlight ?? p.primary;
+  const bar =
+    highlight.background.toLowerCase() === header.background.toLowerCase()
+      ? { foreground: highlight.background, background: highlight.foreground }
+      : highlight;
   return [
+    `--announcement-fg: ${bar.foreground};`,
+    `--announcement-bg: ${bar.background};`,
     `--chrome-header-fg: ${header.foreground};`,
     `--chrome-header-bg: ${header.background};`,
     `--chrome-footer-fg: ${footer.foreground};`,

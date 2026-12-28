@@ -12,12 +12,13 @@
      one grid cell, so a change of state never moves the Save button under a pointer, and a
      polite live line (not a second `status` role beside the screen's notice) reads them.
      `dock` (#160) holds the actions that must stay in reach where the bar itself scrolls away:
-     with the save state they become one line at the bottom of the window there (ui.css), and sit
-     in the bar everywhere else. They are the same elements, fixed rather than repeated, so there
-     is one Save, one live line and one publication trigger. Rejected: a second copy at the end
-     of the form, which the save state, the shortcut and the drawer's focus return would each
-     have to know about. -->
+     with the save state they become one line at the bottom of the window there (item-dock.css),
+     and sit in the bar everywhere else. They are the same elements, fixed rather than repeated,
+     so there is one Save, one live line and one publication trigger. Rejected: a second copy at
+     the end of the form, which the save state, the shortcut and the drawer's focus return would
+     each have to know about. -->
 <script lang="ts">
+  import './item-dock.css';
   import type { Snippet } from 'svelte';
   import Badge from '../feedback/Badge.svelte';
   import Icon from '../Icon.svelte';

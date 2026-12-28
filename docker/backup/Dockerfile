@@ -38,7 +38,8 @@ RUN apk add --no-cache \
 ENV RESTIC_CACHE_DIR=/cache \
     STAGING_DIR=/staging
 
-COPY backup.sh media-expected.sql restore.sh restore-erasures.sh common.sh entrypoint.sh \
+COPY backup.sh media-expected.sql restore.sh restore-erasures.sh merge-removals.sql common.sh \
+     entrypoint.sh \
      /usr/local/lib/mycel-backup/
 WORKDIR /staging
 ENTRYPOINT ["/usr/local/lib/mycel-backup/entrypoint.sh"]

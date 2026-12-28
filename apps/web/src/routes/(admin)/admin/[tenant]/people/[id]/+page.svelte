@@ -14,8 +14,7 @@
     Select,
     MediaPicker,
     Notice,
-    Button,
-    Icon,
+    SiteLink,
   } from '#lib/admin/ui/index.js';
   import { ui } from '../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
@@ -86,12 +85,8 @@
   cancel={{ href: `${base}/people`, label: t('admin.people.cancel') }}
 >
   {#snippet actions()}
-    {#if data.siteHref}
-      <Button variant="link" href={data.siteHref} aria-describedby="new-tab" target="_blank"
-        ><Icon name="external-link" />{t('admin.content.action.view')}</Button
-      >
-      <p id="new-tab" class="ui-visually-hidden">{t('admin.content.edit.newTab')}</p>
-    {/if}
+    <SiteLink href={data.siteHref} locale={data.locale} />
+    <p id="new-tab" class="ui-visually-hidden">{t('admin.content.edit.newTab')}</p>
   {/snippet}
   {#snippet notices()}
     {#if form?.error}<Notice tone="error">{t(form.error)}</Notice

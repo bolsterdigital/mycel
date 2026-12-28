@@ -13,6 +13,10 @@
 // which would show a mark the site never chose. The touch icon is that same logo, squared on the
 // light background, and the manifest names it; a site that reserves text and data mining
 // says so in a TDMRep meta, beside the same choice in its robots.txt.
+//
+// A route that stays open on a closed site (a confirmation, leaving a newsletter) has none of
+// this: no name, menu, logo or colours, because those are what the site filled in (ADR 047
+// rule 4). It keeps the page's own words in the visitor's language.
 import { aiPolicy, negotiateLocale } from '@mycel/core';
 import { chromeModel } from '#lib/server/public/chrome.js';
 import { localeOf } from '#lib/server/public/content-route.js';
@@ -38,6 +42,16 @@ export const load: LayoutServerLoad = async ({ locals, request, params, route, s
   const site = locals.site;
   if (!site)
     return { credit: null, theme: null, chrome: null, locale: 'en', feeds: [], siteHead: null };
+  if (locals.closed === 'open-route') {
+    setHeaders({ vary: 'accept-language' });
+    const locale = negotiateLocale(
+      request.headers.get('accept-language'),
+      site.tenant.locales,
+      site.tenant.defaultLocale
+    );
+    locals.lang ??= locale;
+    return { credit: null, theme: null, chrome: null, locale, feeds: [], siteHead: null };
+  }
   const [{ hash, preload, colors, transitions }, { logo }, general] = await Promise.all([
     siteTheme(site),
     siteBrand(site),

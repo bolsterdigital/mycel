@@ -713,7 +713,7 @@ describe('Table', () => {
       /<th scope="col" aria-sort="ascending"[^>]*><a href="\?sort=name&amp;dir=desc"/
     );
     // A column that does not sort has no link and no aria-sort.
-    expect(out).toMatch(/<th scope="col" class="numeric">Size<\/th>/);
+    expect(out).toMatch(/<th scope="col" class="numeric">Size\s*<\/th>/);
   });
   it('hides a caption that repeats the heading above, and keeps it as the name (#87)', () => {
     const out = html(Table, { ...props, hideCaption: true });
@@ -831,7 +831,7 @@ describe('page patterns', () => {
       children: text('the table'),
     });
     expect(same).toMatch(/<h2 id="ui-overview-title" class="ui-visually-hidden">\s*Pages/);
-    expect(full).not.toContain('ui-visually-hidden');
+    expect(full).not.toContain('id="ui-overview-title" class="ui-visually-hidden"');
   });
 
   it('DetailPage: a named preview region before the facts, the actions at the end', () => {

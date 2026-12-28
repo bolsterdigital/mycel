@@ -179,7 +179,13 @@ describe('parseCommand', () => {
       slug: 'demo',
       name: 'Demo',
       locales: ['nl', 'en'],
+      visibility: 'public',
     });
+    expect(parseCommand(['tenants', 'create', 'demo', 'Demo', '--closed'])).toMatchObject({
+      locales: ['nl'],
+      visibility: 'closed',
+    });
+    expect(() => parseCommand(['tenants', 'create', 'demo', 'Demo', '--close'])).toThrow();
     expect(parseCommand(['entitlements', 'set', 'demo', '{"supporters.max": 250}'])).toEqual({
       kind: 'entitlements.set',
       slug: 'demo',
@@ -200,6 +206,25 @@ describe('parseCommand', () => {
       email: 'a@example.org',
     });
     expect(() => parseCommand(['operators', 'erase'])).toThrow(UsageError);
+    expect(parseCommand(['tenants', 'delete', 'demo'])).toEqual({
+      kind: 'tenants.delete',
+      slug: 'demo',
+      eraseOperators: false,
+    });
+    expect(parseCommand(['tenants', 'delete', '--erase-operators', 'demo'])).toEqual({
+      kind: 'tenants.delete',
+      slug: 'demo',
+      eraseOperators: true,
+    });
+    expect(() => parseCommand(['tenants', 'delete'])).toThrow(UsageError);
+    expect(() => parseCommand(['tenants', 'delete', 'demo', 'other'])).toThrow(UsageError);
+    expect(parseCommand(['tenants', 'removals'])).toEqual({ kind: 'removals.list' });
+    expect(parseCommand(['tenants', 'removals', 'apply'])).toEqual({ kind: 'removals.apply' });
+    expect(parseCommand(['tenants', 'removals', 'revoke', 'demo'])).toEqual({
+      kind: 'removals.revoke',
+      slug: 'demo',
+    });
+    expect(() => parseCommand(['tenants', 'removals', 'revoke'])).toThrow(UsageError);
     expect(parseCommand(['ops', 'summary'])).toEqual({ kind: 'ops.summary' });
     expect(parseCommand(['ops', 'list', 'mail', 'demo'])).toEqual({
       kind: 'ops.list',
@@ -286,6 +311,7 @@ describe('runSetup', () => {
     devHosts: [],
     platformOrigin: 'https://admin.mycel.test',
     siteUrlMode: 'hostnames' as const,
+    invitationsAwaitHoster: false,
   };
   const TENANT = '01900000-0000-7000-8000-00000000cccc';
 

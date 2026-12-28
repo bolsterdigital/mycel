@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "fixtureVersion": "43a-v17",
+  "fixtureVersion": "43a-v18",
   "tenant": "probe",
   "themeProfiles": {
     "default": {
@@ -58,7 +58,8 @@
         "font": "Inter",
         "headings": [1, 2],
         "lists": ["ul", "ol"],
-        "quote": true
+        "quote": true,
+        "announcement": true
       }
     },
     "wideArticle": {
@@ -82,7 +83,8 @@
         "minWords": 2000,
         "minImages": 5,
         "font": "Inter",
-        "wideHeader": true
+        "wideHeader": true,
+        "announcement": true
       }
     },
     "information": {
@@ -108,7 +110,8 @@
         "closingProse": true,
         "minImages": 1,
         "font": "Inter",
-        "headings": [1]
+        "headings": [1],
+        "announcement": true
       }
     },
     "opening": {
@@ -124,7 +127,8 @@
         "status": 200,
         "minImages": 1,
         "font": "Inter",
-        "headings": [1, 2]
+        "headings": [1, 2],
+        "announcement": true
       }
     },
     "demo-page": {
@@ -149,7 +153,8 @@
         "hero": true,
         "minImages": 3,
         "font": "Inter",
-        "headings": [1]
+        "headings": [1],
+        "announcement": true
       }
     },
     "demo-article": {
@@ -175,7 +180,8 @@
         "font": "Inter",
         "headings": [1, 2],
         "lists": ["ul", "ol"],
-        "quote": true
+        "quote": true,
+        "announcement": true
       }
     },
     "person": {
@@ -199,7 +205,8 @@
         "status": 200,
         "minImages": 2,
         "font": "Inter",
-        "headings": [1, 2]
+        "headings": [1, 2],
+        "announcement": true
       }
     },
     "section": {
@@ -222,7 +229,8 @@
         "status": 200,
         "minImages": 2,
         "font": "Inter",
-        "headings": [1, 2, 3]
+        "headings": [1, 2, 3],
+        "announcement": true
       }
     },
     "search": {
@@ -244,7 +252,8 @@
         "minResults": 2,
         "minImages": 0,
         "font": "Inter",
-        "headings": [1, 2]
+        "headings": [1, 2],
+        "announcement": true
       }
     }
   },

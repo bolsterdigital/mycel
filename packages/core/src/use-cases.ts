@@ -255,6 +255,7 @@ import {
   setPrimaryHostname,
   verifyHostnameUseCase,
 } from './tenants/service.js';
+import { getSiteVisibility, updateSiteVisibility } from './visibility/service.js';
 import { listExports, requestExport } from './tenants/exports.js';
 import {
   checkNavigationUseCase,
@@ -481,6 +482,8 @@ export const useCases = {
   verifyHostname: verifyHostnameUseCase,
   setPrimaryHostname,
   removeHostname,
+  getSiteVisibility,
+  updateSiteVisibility,
   requestExport,
   listExports,
   getUsage,

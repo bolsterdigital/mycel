@@ -54,6 +54,7 @@
     'mollie-live': 'connections',
     analytics: 'site#site-analytics',
     'custom-domain': 'domeinen',
+    'site-public': 'domeinen#visibility',
     'ops-healthy': 'status',
   };
   const fix = (step: LaunchStepView) => (step.check ? `${base}/${FIX[step.check]}` : null);

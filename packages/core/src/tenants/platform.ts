@@ -11,9 +11,10 @@
 // and ADR 002 rule 4 keeps platform operations on their own code path and role, which a
 // `platform:admin` capability on a tenant's API key would undo.
 
-import { EntitlementsDocument, TenantStatus } from '../entitlements/model.js';
+import { DEFAULT_ENTITLEMENTS, EntitlementsDocument, TenantStatus } from '../entitlements/model.js';
 import { UseCaseError } from '../errors.js';
 import { Locale } from '../i18n/locale.js';
+import { SiteVisibility } from '../visibility/model.js';
 import { platformHostname, platformOriginHost } from './model.js';
 import type { PlatformConfig } from './ports.js';
 
@@ -30,6 +31,8 @@ export interface TenantDraft {
   /** Defaults to the first locale. */
   defaultLocale?: string | undefined;
   entitlements?: unknown;
+  /** Defaults to `public`; `closed` starts a site only its team can see (ADR 047 rule 2). */
+  visibility?: unknown;
 }
 
 /** A tenant as it will be written: every default filled in, its platform hostname derived. */
@@ -39,6 +42,7 @@ export interface PlannedTenant {
   locales: string[];
   defaultLocale: string;
   entitlements: EntitlementsDocument;
+  visibility: SiteVisibility;
   hostname: string;
 }
 
@@ -51,7 +55,28 @@ export function parseEntitlementsDocument(document: unknown): EntitlementsDocume
       'entitlements do not match the schema',
       parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message }))
     );
+  softMailHasCeiling(parsed.data);
   return parsed.data;
+}
+
+/**
+ * A soft mail limit names its ceiling, at or above the limit the same document reads to, and a
+ * ceiling stands above a soft limit only (ADR 015 rule 9). Refused when written, so a hoster
+ * never stores a document that reads as something else: read, soft mail without a ceiling is hard.
+ */
+function softMailHasCeiling(document: EntitlementsDocument): void {
+  const ceiling = document['mail.monthly_ceiling'];
+  const refuse = (message: string) =>
+    new UseCaseError('invalid_input', `mail.monthly_ceiling: ${message}`, [
+      { path: 'mail.monthly_ceiling', message },
+    ]);
+  if (!document.soft_limits?.includes('mail.monthly_max')) {
+    if (ceiling !== undefined) throw refuse('only above a soft mail.monthly_max');
+    return;
+  }
+  if (ceiling === undefined) throw refuse('required when mail.monthly_max is soft');
+  if (ceiling < (document['mail.monthly_max'] ?? DEFAULT_ENTITLEMENTS['mail.monthly_max']))
+    throw refuse('must not be under mail.monthly_max');
 }
 
 export function parseTenantStatus(status: unknown): TenantStatus {
@@ -59,6 +84,15 @@ export function parseTenantStatus(status: unknown): TenantStatus {
   if (!parsed.success)
     throw new UseCaseError('invalid_input', 'status must be active or suspended', [
       { path: 'status', message: 'invalid' },
+    ]);
+  return parsed.data;
+}
+
+export function parseSiteVisibility(visibility: unknown): SiteVisibility {
+  const parsed = SiteVisibility.safeParse(visibility);
+  if (!parsed.success)
+    throw new UseCaseError('invalid_input', 'visibility must be public or closed', [
+      { path: 'visibility', message: 'invalid' },
     ]);
   return parsed.data;
 }
@@ -78,6 +112,7 @@ export function planTenant(
       { path: 'slug', message: 'invalid' },
     ]);
   const entitlements = parseEntitlementsDocument(draft.entitlements ?? {});
+  const visibility = parseSiteVisibility(draft.visibility ?? 'public');
   const hostname = platformHostname(draft.slug, platform.domain);
   if (
     hostname === platformOriginHost(platform.platformOrigin) ||
@@ -101,5 +136,13 @@ export function planTenant(
     throw new UseCaseError('invalid_input', 'defaultLocale must be one of locales', [
       { path: 'defaultLocale', message: 'invalid' },
     ]);
-  return { slug: draft.slug, name: draft.name, locales, defaultLocale, entitlements, hostname };
+  return {
+    slug: draft.slug,
+    name: draft.name,
+    locales,
+    defaultLocale,
+    entitlements,
+    visibility,
+    hostname,
+  };
 }

@@ -10,7 +10,8 @@
 // `asRole`. The connection `db` is the authentication login (the API) or the operator
 // (the CLI, the seed); both are members of mycel_platform, and what a function can do is what
 // that role can do, not what the connection can: read and insert tenants, update their
-// entitlements and status, read and insert platform hostnames (policy `platform_hostnames`), and
+// entitlements and status, read and insert platform hostnames (policy `platform_hostnames`) and a new
+// tenant's visibility (0117), register and revoke a removal (0118, operations/removal.ts), and
 // nothing else (ADR 011 rule 1). Rejected: the operator connection in the API process (owner
 // credentials in a front), a `platform:admin` capability on `api_keys` (tenant data under RLS;
 // a key without a tenant would weaken it) and these operations as use cases (they have no tenant
@@ -35,11 +36,13 @@ import {
   type Entitlements,
   type InputHasher,
   type PlatformConfig,
+  type SiteVisibility,
 } from '@mycel/core';
 import { recordPlatformAudit } from './audit.js';
 import { uuidv7 } from './infra/ids.js';
 import type { Database } from './infra/schema.js';
 import { asRole } from './infra/roles.js';
+import { refuseRemovedTenant } from './operations/removal.js';
 
 type Trx = Kysely<Database>;
 
@@ -50,6 +53,8 @@ export interface PlatformTenant {
   defaultLocale: string;
   locales: string[];
   status: TenantStatus;
+  /** The site's own setting; closed too without the right `public_site` (ADR 047). */
+  visibility: SiteVisibility;
   primaryHostname: string | null;
   /** The document as the hoster wrote it. */
   storedEntitlements: EntitlementsDocument;
@@ -65,6 +70,8 @@ export interface NewTenant {
   /** Defaults to the first locale. */
   defaultLocale?: string | undefined;
   entitlements?: EntitlementsDocument | undefined;
+  /** Defaults to `public`. After creation the setting is the site's own. */
+  visibility?: SiteVisibility | undefined;
 }
 
 type Platform = Pick<PlatformConfig, 'domain' | 'devHosts' | 'platformOrigin'>;
@@ -171,13 +178,18 @@ export async function createTenantIn(
   by: PlatformActor,
   action: 'tenant.create' | 'tenant.import' = 'tenant.create'
 ): Promise<PlatformTenant> {
-  const { hostname, locales, defaultLocale, entitlements } = planTenant(tenant, platform);
+  const { hostname, locales, defaultLocale, entitlements, visibility } = planTenant(
+    tenant,
+    platform
+  );
   const taken = await trx
     .selectFrom('tenant_hostnames')
     .select('hostname')
     .where('hostname', '=', hostname)
     .executeTakeFirst();
   if (taken) throw new UseCaseError('conflict', `the hostname ${hostname} is already in use`);
+  // A removed site's id would be removed again, and its slug is held for a while (0118).
+  await refuseRemovedTenant(trx, tenant);
   const row = await trx
     .insertInto('tenants')
     .values({
@@ -194,12 +206,19 @@ export async function createTenantIn(
     .executeTakeFirst();
   if (!row) throw new UseCaseError('conflict', `a tenant with slug "${tenant.slug}" exists`);
   await insertPlatformHostname(trx, row, platform.domain);
+  // No row means public, so only a site that starts closed gets one.
+  if (visibility === 'closed')
+    await trx
+      .insertInto('site_visibility')
+      .values({ tenant_id: row.id, visibility, updated_at: new Date() })
+      .execute();
   await audit(trx, by, row.id, action, {
     slug: tenant.slug,
     name: tenant.name,
     locales,
     defaultLocale,
     entitlements,
+    ...(visibility === 'closed' ? { visibility } : {}),
     ...(tenant.status ? { status: tenant.status } : {}),
   });
   return (await readTenant(trx, tenant.id))!;
@@ -208,6 +227,7 @@ export async function createTenantIn(
 function tenantQuery(trx: Trx) {
   return trx
     .selectFrom('tenants as t')
+    .leftJoin('site_visibility as v', 'v.tenant_id', 't.id')
     .select([
       't.id',
       't.slug',
@@ -216,6 +236,7 @@ function tenantQuery(trx: Trx) {
       't.locales',
       't.entitlements',
       't.status',
+      'v.visibility',
     ])
     .select((eb) =>
       eb
@@ -238,6 +259,7 @@ const toTenant = (r: TenantRow): PlatformTenant => {
     defaultLocale: r.default_locale,
     locales: r.locales,
     status: TenantStatus.parse(r.status),
+    visibility: r.visibility ?? 'public',
     primaryHostname: r.primary_hostname ?? null,
     storedEntitlements: stored.success ? stored.data : {},
     entitlements: effectiveEntitlements(r.entitlements),

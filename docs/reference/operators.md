@@ -40,6 +40,8 @@ Login starts and callbacks are rate limited together per client, keyed by `Signe
 
 For development and the end-to-end tests, `scripts/e2e/mock-oidc.mjs` is a minimal OpenID provider: discovery, a "sign in as" form that works without JavaScript (untick "verified" for an unverified address), a token endpoint that checks the PKCE verifier and a JWKS. The subject is derived from the address, so the same address is the same operator across restarts. It refuses to start with `NODE_ENV=production`.
 
+A member can also hold a **view pass** for a closed site (ADR 047 rules 5 to 7). It lives on the site's own address, names nobody there and carries no capability, so it is not a session and opens nothing in the admin; [hostnames.md](hostnames.md#a-closed-site) has the steps.
+
 ## Database roles
 
 | Role                  | What it does                                                                                                                                                                                            |
@@ -62,7 +64,7 @@ Every use case below needs `tenant:admin`. Each write takes the tenant's members
 | `tenant.key.create`    | command | needs the `api_keys` entitlement; a key gets only capabilities the creator holds now; the token is returned once                                  |
 | `tenant.key.revoke`    | command | sets `revoked_at`; the key stays listed                                                                                                           |
 
-An invitation is a membership of a pending operator row (no subject yet); it does not expire and gives access once someone logs in with that address verified. Keys made by `system` (the seed) are never revoked by a membership change. A token is `mycel_` plus 32 random bytes in base64url; only its SHA-256 is stored, and the first characters are kept as the display prefix. `last_used_at` is updated after the request, in its own transaction, at most once a minute per key.
+An invitation is a membership of a pending operator row (no subject yet); it does not expire and gives access once someone logs in with that address verified. Its mail goes at once, unless the installation makes invitations wait for the hoster (`INVITATIONS_AWAIT_HOSTER`, [platform-api.md](platform-api.md#invitations-that-wait-for-the-hoster)): then `tenant.member.invite` and `tenant.invitation.resend` answer `mail: "held"` and the hoster sends it. Keys made by `system` (the seed) are never revoked by a membership change. A token is `mycel_` plus 32 random bytes in base64url; only its SHA-256 is stored, and the first characters are kept as the display prefix. `last_used_at` is updated after the request, in its own transaction, at most once a minute per key.
 
 ## Constants
 

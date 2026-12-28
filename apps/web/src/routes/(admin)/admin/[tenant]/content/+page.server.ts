@@ -54,6 +54,7 @@ import {
 } from '#lib/server/content/content-list.js';
 import { withAssigned } from '#lib/server/content/content-admin.js';
 import { adminSiteUrls } from '#lib/server/site.js';
+import { throughPass } from '#lib/server/content/address/view-links.js';
 import { runtime } from '#lib/server/runtime.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -135,7 +136,7 @@ async function listRows(
 }
 
 export const load: PageServerLoad = async ({ parent, locals, url, params, cookies }) => {
-  const { tenant, contentLocale: work, timeZone } = await parent();
+  const { tenant, contentLocale: work, timeZone, viewClosedSite } = await parent();
   const principal = locals.principal!;
   const multi = tenant.locales.length > 1;
   const others = tenant.locales.filter((l) => l !== work);
@@ -263,7 +264,7 @@ export const load: PageServerLoad = async ({ parent, locals, url, params, cookie
         tags: i.tags,
         live:
           siteUrl && p?.publishedRevisionId
-            ? siteUrl(contentPath(i, work, tenant.defaultLocale))
+            ? throughPass(siteUrl(contentPath(i, work, tenant.defaultLocale)), viewClosedSite)
             : null,
         // What the live page does not show yet, or there is no live page: the latest revision.
         preview:

@@ -33,6 +33,7 @@ import {
   save,
 } from './lib/editor';
 import { exerciseChartEditor } from './lib/blocks/chart';
+import { exerciseLongPage } from './lib/blocks/long-page';
 
 // Keep the unfinished locale-edit action on timeout without tracing every content flow.
 // Rejected: a guessed readiness wait, which would change the timing being investigated.
@@ -315,6 +316,7 @@ test.describe('content-blocks', () => {
     await (await more(page, 2)).getByRole('button', { name: 'Omhoog' }).click();
     await expect(page.getByRole('status')).toContainText('Blok verplaatst.');
     await expect(summaries).toHaveText(['Blok 01 Kop', 'Blok 02 Tekst']);
+    await expect(page.locator(new URL(page.url()).hash)).toContainText('Blok 01 Kop');
     await expect(page.locator('#title\\.nl')).toHaveValue('Blokkenproef bewaard');
     await expectNoAxeViolations(page);
 
@@ -1048,98 +1050,10 @@ test.describe('content-blocks', () => {
     await expect(rest.locator('.ui-block-text-heading')).toHaveText('Frisse lucht');
   });
 
-  test('on a long page a change, a closed fold, a move and a save stay where the editor is', async ({
+  test('on a long page a change, a closed fold, a move and a save stay where the editor is', ({
     page,
     request,
-  }) => {
-    onlyA11y();
-    requireApi();
-    const { itemId, edit } = await pictureAtBothEnds(page, request, 'c-long');
-    await page.goto(edit);
-    await expect(page.locator('form#item-edit')).toHaveAttribute('data-edit-screen', '');
-    const titles = page.locator('.ui-block-card-title');
-    const inView = async (at: Locator) => {
-      await expect
-        .poll(() => page.evaluate(() => scrollY), 'not at the page top')
-        .toBeGreaterThan(400);
-      await expect(at).toBeInViewport();
-    };
-
-    // The picture on top is closed and shows itself and its caption.
-    await expect(page.locator('details.block[open]')).toHaveCount(0);
-    await expectPixels(
-      card(page, 1).locator('[data-block-rest] img[data-block-image]'),
-      'the top image at rest'
-    );
-    await expect(card(page, 1).locator('[data-block-rest]')).toContainText('Bovenaan');
-    const geometry = await page.evaluate(() => ({
-      viewport: { width: innerWidth, height: innerHeight },
-      scrollHeight: document.documentElement.scrollHeight,
-      cards: [...document.querySelectorAll('.ui-block-card:has(figure.ui-block-image)')].map(
-        (card) => {
-          const image = card.querySelector('img[data-block-image]')!;
-          const figure = card.querySelector('figure.ui-block-image')!;
-          return {
-            cardHeight: card.getBoundingClientRect().height,
-            figureHeight: figure.getBoundingClientRect().height,
-            thumbnail: {
-              width: image.getBoundingClientRect().width,
-              height: image.getBoundingClientRect().height,
-            },
-          };
-        }
-      ),
-    }));
-    expect(geometry.cards).toHaveLength(2);
-    expect(geometry.cards.every((entry) => entry.thumbnail.height <= 72)).toBe(true);
-    await test.info().attach('compact-long-page-geometry.json', {
-      body: JSON.stringify({ ...geometry, browser: page.context().browser()?.version() }),
-      contentType: 'application/json',
-    });
-
-    // A text halfway, closed again: its rest follows, the page does not move.
-    const middle = card(page, 8);
-    await middle.locator('details.block > summary').click();
-    await middle.getByLabel('Tekst', { exact: true }).fill('Gewijzigd halverwege');
-    await page.keyboard.press('Escape');
-    await expect(middle.locator('[data-block-rest]')).toHaveText('Gewijzigd halverwege');
-    await inView(middle);
-
-    // Another picture, opened and closed: its rest shows the caption the save will keep.
-    const last = card(page, 14);
-    await last.locator('details.block > summary').click();
-    await last
-      .locator('input[name$=".p.caption.nl"], textarea[name$=".p.caption.nl"]')
-      .fill('Onderaan gewijzigd');
-    await page.keyboard.press('Escape');
-    await expect(last.locator('[data-block-rest] figcaption')).toContainText('Onderaan gewijzigd');
-    await inView(last);
-
-    // A move saves what was typed and lands at the block.
-    await middle.locator('details.ui-block-card-more > summary').click();
-    await middle.getByRole('button', { name: 'Omhoog', exact: true }).click();
-    await expect(page.getByRole('status')).toContainText('Blok verplaatst.');
-    await expect(titles.nth(6)).toHaveText('Blok 07 Kop');
-    await expect(card(page, 7).locator('[data-block-rest]')).toHaveText('Gewijzigd halverwege');
-    await inView(card(page, 7));
-
-    // A save with nothing left to land at stays at the card in view, not at the page top.
-    await page.getByRole('button', { name: 'Opslaan', exact: true }).click();
-    await expect(page).toHaveURL(/\?saved/);
-    await expect(page.locator('form#item-edit')).toHaveAttribute('data-edit-screen', '');
-    await inView(card(page, 7));
-    await expect(page.locator('details.block[open]')).toHaveCount(0);
-
-    const { revision } = await callApi<{
-      revision: {
-        document: { blocks: { props: { text?: { nl: string }; caption?: { nl: string } } }[] };
-      };
-    }>(request, 'content.item.get', { itemId });
-    const saved = revision.document.blocks;
-    expect(saved[6]?.props.text?.nl).toBe('Gewijzigd halverwege');
-    expect(saved[13]?.props.caption?.nl).toBe('Onderaan gewijzigd');
-    expect(saved[0]?.props.caption?.nl).toBe('Bovenaan');
-  });
+  }) => exerciseLongPage(page, request));
 
   test('a refused save opens the closed block, keeps the rest and leads to the field', async ({
     page,
@@ -1888,6 +1802,11 @@ test.describe('block cards', () => {
     await expect(page.locator('[data-save-state]')).not.toHaveAttribute('data-current', 'unsaved');
     await page.reload();
     await expect(page.locator('form#item-edit')).toHaveAttribute('data-edit-screen', '');
+    await expect(page.locator('[data-block-content]:visible')).toHaveCount(0);
+    // A save near a collapsed block lands at its head and leaves it collapsed.
+    await card(page, 3).evaluate((element) => element.scrollIntoView());
+    await reloadsEditor(page, () => page.keyboard.press('Control+s'));
+    await expect(page).toHaveURL(/\?saved#block-/);
     await expect(page.locator('[data-block-content]:visible')).toHaveCount(0);
     await page.getByRole('button', { name: 'Alles uitklappen' }).click();
     await expect(page.locator('[data-block-content]:visible')).toHaveCount(3);

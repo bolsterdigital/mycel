@@ -24,18 +24,16 @@ const before = {
   },
 };
 
-function compare(after) {
+const compare = (after) => verify(['compare'], after);
+
+function verify(args, after, from = before) {
   const dir = mkdtempSync(join(tmpdir(), 'drill-verify-'));
   try {
-    writeFileSync(join(dir, 'before.json'), JSON.stringify(before));
+    writeFileSync(join(dir, 'before.json'), JSON.stringify(from));
     writeFileSync(join(dir, 'after.json'), JSON.stringify(after));
-    return spawnSync(
-      'node',
-      [script, 'compare', join(dir, 'before.json'), join(dir, 'after.json')],
-      {
-        encoding: 'utf8',
-      }
-    );
+    return spawnSync('node', [script, ...args, join(dir, 'before.json'), join(dir, 'after.json')], {
+      encoding: 'utf8',
+    });
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -73,6 +71,25 @@ test('a lost tenant, a changed row, a lost or extra object, a role and a migrati
     'blob t1/y.jpg: appeared',
   ])
     assert.ok(r.stderr.includes(line), `${line}\n${r.stderr}`);
+});
+
+test('a removed site counts as gone only without a row or a file, a kept one only unchanged', () => {
+  const from = { ...before, blobs: { 'tenants/t1/x.jpg': 'd', 'tenants/t2/y.jpg': 'e' } };
+  const without = {
+    ...from,
+    tables: { ...from.tables, supporters: { t2: from.tables.supporters.t2 } },
+    blobs: { 'tenants/t2/y.jpg': 'e' },
+  };
+  const site = (expected, id, after) => verify(['site', expected, id], after, from);
+  assert.equal(site('gone', 't1', without).status, 0);
+  assert.equal(site('kept', 't2', without).status, 0);
+  // Rows gone and a file left, rows left, a changed row, and an id that never was a site.
+  const left = site('gone', 't1', { ...without, blobs: from.blobs });
+  assert.equal(left.status, 1);
+  assert.match(left.stderr, /still there in 1 place\(s\): tenants\/t1\/x\.jpg/);
+  assert.equal(site('gone', 't2', without).status, 1);
+  assert.equal(site('kept', 't1', without).status, 1);
+  assert.equal(site('gone', 'nobody', without).status, 1);
 });
 
 test("the drill pipes no check into tee, whose status would replace the check's", () => {

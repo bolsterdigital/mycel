@@ -32,7 +32,31 @@ export function requireEntitled(
     ]);
 }
 
-/** Refuses when `add` more would take `current` past the tenant's limit; at the limit is fine. */
+/** Whether this tenant's document makes `limit` soft (ADR 015 rule 9). */
+export const softLimit = (principal: Pick<Principal, 'entitlements'>, limit: LimitName): boolean =>
+  (principal.entitlements.soft_limits as readonly LimitName[]).includes(limit);
+
+/**
+ * The number at which growth is refused: the limit itself when it is hard, the ceiling above a
+ * soft mail limit, and no number at all above a soft supporter limit. The one place that reads
+ * softness, so every check of a limit that can be soft asks here and never reads the key itself.
+ * A ceiling under its limit means nothing and is the limit: soft mail without a ceiling is hard.
+ */
+export function enforcedLimit(
+  principal: Pick<Principal, 'entitlements'>,
+  limit: LimitName
+): number {
+  const e = principal.entitlements;
+  if (!softLimit(principal, limit)) return e[limit];
+  return limit === 'mail.monthly_max'
+    ? Math.max(e['mail.monthly_max'], e['mail.monthly_ceiling'])
+    : Number.POSITIVE_INFINITY;
+}
+
+/**
+ * Refuses when `add` more would take `current` past what the tenant may grow to
+ * (`enforcedLimit`); at the limit is fine.
+ */
 export function withinLimit(
   // The entitlements alone, so a platform operation without a principal counts the same way
   // (the admin restore of ADR 035 rule 3).
@@ -42,7 +66,7 @@ export function withinLimit(
   add = 1,
   issue = `entitlements.limit.${limit}`
 ): void {
-  const max = ctx.principal.entitlements[limit];
+  const max = enforcedLimit(ctx.principal, limit);
   if (current + add > max)
     throw new UseCaseError('limit_exceeded', `this site has reached ${limit} (${max})`, [
       { path: '', message: issue },
@@ -78,7 +102,7 @@ export async function reserveFormMailBudget(
   month: string,
   count: number
 ): Promise<void> {
-  const max = ctx.principal.entitlements['mail.monthly_max'];
+  const max = enforcedLimit(ctx.principal, 'mail.monthly_max');
   if (!(await ctx.formMail.reserveBudget(month, count, max)))
     throw new UseCaseError('limit_exceeded', 'entitlements.limit.mail.monthly_max', [
       { path: '', message: 'entitlements.limit.mail.monthly_max' },

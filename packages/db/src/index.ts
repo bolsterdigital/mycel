@@ -69,6 +69,7 @@ import { personErasureRepository } from './people/erasures.js';
 import { tenantExportRepository } from './portability/tenant-exports.js';
 import { hostnameRepository } from './hostnames.js';
 import { sendingDomainRepository } from './mailing/sending-domains.js';
+import { sitePassRepository, siteVisibilityRepository } from './visibility/repository.js';
 import { launchStepRepository } from './launch/repository.js';
 import { resultMailsRepository } from './results/repository.js';
 import { enterTenant } from './infra/roles.js';
@@ -105,6 +106,7 @@ import { arrivalRepository } from './supporters/arrivals.js';
 import { supporterRecordReader } from './supporters/records.js';
 import { supporterRepository } from './supporters.js';
 import type { Database } from './infra/schema.js';
+import { trafficLedger } from './operations/traffic.js';
 import { usageReader } from './operations/usage.js';
 import { supporterAdmissions } from './infra/admissions.js';
 
@@ -183,6 +185,13 @@ export {
 } from './operations/jobs.js';
 export { createIdentityStore } from './operators.js';
 export { eraseOperator, reapplyOperatorErasures, restoreTenantAdmin } from './operators/erasure.js';
+export {
+  applyTenantRemoval,
+  listTenantRemovals,
+  pendingTenantRemovals,
+  registerTenantRemoval,
+  revokeTenantRemoval,
+} from './operations/removal.js';
 export { mediaRepository } from './media.js';
 export { createSiteDirectory, SITE_CACHE_TTL_MS } from './hostnames.js';
 export {
@@ -378,6 +387,8 @@ export function createUnitOfWork(db: Kysely<Database>, deps: UnitOfWorkDeps): Un
           operators: operatorRepository(trx),
           members: membershipRepository(trx, tenantId),
           attentionReads: attentionReadsRepository(trx),
+          siteVisibility: siteVisibilityRepository(trx, tenantId),
+          sitePasses: sitePassRepository(trx, tenantId),
           launchSteps: launchStepRepository(trx, tenantId),
           resultMails: resultMailsRepository(trx, tenantId),
           apiKeys: apiKeyRepository(trx, tenantId),
@@ -385,6 +396,7 @@ export function createUnitOfWork(db: Kysely<Database>, deps: UnitOfWorkDeps): Un
           jobs: jobScheduler(trx, tenantId),
           jobRecovery: jobRecoveryRepository(trx, tenantId),
           usage: usageReader(trx, tenantId, deps.clock),
+          traffic: trafficLedger(trx, tenantId),
           media: mediaRepository(trx, tenantId),
           videos: videoRepository(trx, tenantId),
           videoAudio: videoAudioRepository(trx, tenantId),

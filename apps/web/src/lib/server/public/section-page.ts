@@ -23,6 +23,7 @@ import { sectionPath } from '../../public/section-path.js';
 import { refusalOf, refuse } from '../http/refuse.js';
 import { runtime } from '../runtime.js';
 import { sitePath, siteTenant, siteUrls, type Site } from '../site.js';
+import { siteBar } from './announcement/site-bar.js';
 import { withArrival } from './forms/arrival.js';
 import { podcastPath } from './podcast/feed.js';
 import { feedLinks } from './text/feed.js';
@@ -127,6 +128,8 @@ export async function loadSectionPage(
     follow: follow && hasForm(follow) ? follow : null,
     placeholder,
     base,
+    // In the view, so its ETag knows the bar this page shows, or its absence (ADR 045 rule 10).
+    announcement: await siteBar(site, locale, { path: path(locale) }),
     head: {
       share: ogLocales(locale, locales),
       canonical: absolute(path(locale)) + (offset ? `?offset=${offset}` : ''),

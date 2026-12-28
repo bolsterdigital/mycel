@@ -7,7 +7,7 @@
      link to the items in the content locale. "Usage and limits" shows the usage the
      tenant home showed, with its suspended notice; the settings show the same list. -->
 <script lang="ts">
-  import { DashboardWidget, Notice, PageHeader } from '#lib/admin/ui/index.js';
+  import { DashboardWidget, Notice, PageHeader, SiteLink } from '#lib/admin/ui/index.js';
   import UsageList from '#lib/admin/UsageList.svelte';
   import AttentionList from '#lib/admin/attention/AttentionList.svelte';
   import SignupActivity from '#lib/admin/dashboard/SignupActivity.svelte';
@@ -56,7 +56,14 @@
 </svelte:head>
 
 <main class="page admin">
-  <PageHeader title={data.tenant.name} locale={data.locale} />
+  <PageHeader title={data.tenant.name} locale={data.locale}>
+    {#snippet actions()}
+      {#if data.siteHref}
+        <SiteLink href={data.siteHref} locale={data.locale} front />
+        <p id="new-tab" class="ui-visually-hidden">{t('admin.content.edit.newTab')}</p>
+      {/if}
+    {/snippet}
+  </PageHeader>
 
   {#if data.usage?.status === 'suspended'}
     <Notice tone="warning">

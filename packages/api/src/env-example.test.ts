@@ -95,6 +95,7 @@ const NOT_IN_EXAMPLE: Record<string, string> = {
   PGUSER: 'set by compose.yml per backup service (backup: mycel_backup, restore: the owner)',
   PGPASSWORD: 'built by compose.yml from MYCEL_BACKUP_PASSWORD or MYCEL_DB_PASSWORD',
   PGDATABASE: 'set by compose.yml for the backup services',
+  WEB_ADDRESS: 'set by compose.yml for Caddy, next to the port it gives web',
   DRILL_BACKUP_DATABASE_URL: 'restore drill harness, set by scripts/drill/drill-run.sh',
   BACKUP_HOLD_AFTER_DUMP: 'restore drill harness, passed by scripts/drill/drill-run.sh (TODO #29A)',
 };

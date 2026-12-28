@@ -21,7 +21,7 @@
 	on_demand_tls {
 		# Caddy asks before it issues, so a scan of random hostnames cannot turn into a flood of
 		# certificate requests: only names the application knows get one.
-		ask http://web:3000/internal/hostnames/allowed
+		ask http://{$WEB_ADDRESS}/internal/hostnames/allowed
 	}
 }
 
@@ -61,7 +61,8 @@ https:// {
 	respond @internal 404
 
 	# Caddy sets X-Forwarded-For, -Proto and -Host itself; a client's own values are replaced.
-	reverse_proxy web:3000
+	# The address comes from compose.yml, which says why each service has its own port.
+	reverse_proxy {$WEB_ADDRESS}
 }
 
 # The HTTP API on its own hostname with an ordinary (not on-demand) certificate. /readyz and

@@ -196,7 +196,7 @@ export const heldCapabilities = (capabilities: readonly Capability[]): Capabilit
 export function systemPrincipal(
   tenantId: string,
   job: string,
-  access: TenantAccess = DEFAULT_ACCESS
+  access: PrincipalAccess = DEFAULT_ACCESS
 ): Principal {
   return {
     tenantId,
@@ -207,8 +207,11 @@ export function systemPrincipal(
   };
 }
 
+/** The part of a tenant's access a principal carries; whether the site is open is the front's. */
+export type PrincipalAccess = Pick<TenantAccess, 'entitlements' | 'status'>;
+
 /** A tenant id and what the front loaded with it; a bare id means the defaults (tests only). */
-export type TenantRef = string | ({ id: string } & TenantAccess);
+export type TenantRef = string | ({ id: string } & PrincipalAccess);
 
 /**
  * A public visitor. Fronts give it exactly the capabilities the page needs: `content:read` and

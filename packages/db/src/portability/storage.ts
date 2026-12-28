@@ -274,6 +274,15 @@ export const STORAGE = {
     ],
     retention: { kind: 'kept', why: 'permanent: it outlives every backup (ADR 035 rule 2)' },
   },
+  tenant_removals: {
+    category: 'erasure',
+    owner: 'installation',
+    copies: IDS_ONLY,
+    retention: {
+      kind: 'kept',
+      why: 'permanent: it outlives every backup, so a restore removes the site again (ADR 015 rule 7)',
+    },
+  },
   tenant_hostnames: {
     category: 'site',
     owner: 'tenant',
@@ -858,6 +867,7 @@ export const STORAGE = {
     copies: [],
     retention: SITE_KEPT,
   },
+  site_visibility: { category: 'site', owner: 'tenant', copies: [], retention: SITE_KEPT },
   // What a person decided per launch step (0085); the note is free text an administrator writes.
   launch_steps: {
     category: 'site',

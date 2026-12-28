@@ -11,7 +11,14 @@ import { exerciseForeignSite, exercisePageviews } from './lib/analytics/pageview
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expectNoAxeViolations } from './lib/axe';
-import { isA11y, onlyA11y, onlyNoJs, NAVIGATION_SCRIPT, TRANSITIONS_SCRIPT } from './lib/project';
+import {
+  flowLocale,
+  isA11y,
+  onlyA11y,
+  onlyNoJs,
+  NAVIGATION_SCRIPT,
+  TRANSITIONS_SCRIPT,
+} from './lib/project';
 import { callApi, postUseCase } from './lib/api';
 import { pastMinimumFillTime } from './lib/form';
 import { ADMIN, forwarded, login } from './lib/login';
@@ -45,6 +52,7 @@ import { exerciseCompactLabels } from './lib/campaigns/labels';
 import { exerciseCampaignLanding, headingOutlineProblems } from './lib/campaigns/landing';
 import { exerciseRestrictedArticle } from './lib/published/restricted';
 import { exerciseReadingSupport } from './lib/access/reading-support';
+import { exerciseClosedSite } from './lib/access/closed-site';
 import { exerciseDonation } from './lib/forms/donation';
 import { exerciseRecurring } from './lib/forms/recurring';
 import { exerciseOwnGifts } from './lib/forms/own-gifts';
@@ -656,6 +664,8 @@ test('a landing page is refused the trash with its own reason while its campaign
       goal: { target: 100, milestones: [] },
     })
   );
+  // Wide enough for a row's buttons beside the column of boxes (row-actions.css).
+  await page.setViewportSize({ width: 1600, height: 900 });
   await login(page, `/admin/probe/content?type=page&q=${slug}`);
   const row = page.locator(`[id="item-${campaign.landingItemId}"]`);
   await row.hover();
@@ -974,6 +984,19 @@ test('follow a section by mail: switch on, sign up, confirm, one announcement, n
 test('a sending domain for newsletters: set up, records, check, the own sender, remove', async ({
   page,
 }, testInfo) => exerciseSendingDomain(page, testInfo.project.name));
+
+// ADR 047: a closed site: the fixed page, the view pass, signing with it, confirming without it,
+// the refusal without the host's right, opening and closing.
+test.describe('a site that is not public', () => {
+  test.use({ locale: flowLocale });
+  test('a closed site: visitors get one page, the team views and signs, opening asks the right', async ({
+    page,
+    browser,
+  }, testInfo) => {
+    test.setTimeout(60_000);
+    await exerciseClosedSite(page, browser, testInfo.project.name);
+  });
+});
 
 // MY-262 PR 2: the launch checklist: tick with a note, switch off and on, a colleague's save stands.
 test('the launch checklist: tick a step with a note, switch it off and on, keep a later save', async ({

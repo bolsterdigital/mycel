@@ -320,6 +320,8 @@ function documentSchemas<B extends typeof Block | typeof BlockInput>(block: B) {
      * stored default, which every revision would carry for nothing.
      */
     prefooter: z.literal(false).optional(),
+    /** `false` keeps the announcement bar off this item (ADR 045 rule 7), as `prefooter`. */
+    announcement: z.literal(false).optional(),
     /** Absent: the item belongs to no dossier. Never on a dossier page itself. */
     dossiers: Dossiers.optional(),
     /** `false` hides the dossier box under this item; absent shows it, as `prefooter`. */

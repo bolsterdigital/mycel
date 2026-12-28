@@ -36,6 +36,14 @@ import { freshContext, stranger } from './lib/content-admin/fresh-context';
 import { isA11y, onlyA11y, NAVIGATION_SCRIPT } from './lib/project';
 import { callApi, postUseCase, requireApi } from './lib/api';
 import { exerciseRestrictedNotice } from './lib/content-admin/restricted-notice';
+import { checkPageOrder } from './lib/content-admin/page-order';
+import {
+  dockIsOneLine,
+  offersTyped,
+  publicationButton,
+  publishesTyped,
+  typingTurnsTo,
+} from './lib/content-admin/publication-button';
 import {
   openPublication,
   takeOffline,
@@ -1036,12 +1044,14 @@ test.describe('content-admin', () => {
     await login(page, '/admin/probe');
     const slug = slugFor('publish');
     const edit = await newPage(page, slug, 'Buurtfeest');
+    await publicationButton(page, 'Publiceren…', 'action');
     await openPublication(page);
     await expect(card(page, 'nl')).toContainText('Concept');
     await expect(card(page, 'nl').getByRole('list')).toHaveCount(0);
     await card(page, 'nl').getByRole('button', { name: 'Publiceren', exact: true }).click();
     await expect(page).toHaveURL(`${edit}?done=publish&locale=nl`);
     await expect(page.getByRole('status')).toContainText('Gepubliceerd in nl.');
+    await publicationButton(page, 'Gepubliceerd', 'rest');
     await openPublication(page);
     await expect(card(page, 'nl')).toContainText(/Gepubliceerd op \d+ \w+ \d{4}/);
     await expect(card(page, 'nl').getByRole('button', { name: /publiceren/i })).toHaveCount(0);
@@ -1059,11 +1069,14 @@ test.describe('content-admin', () => {
     await expect(page.locator('.preview-banner')).toContainText('De versie die bezoekers nu zien');
     await page.goto(edit);
 
-    // A new revision: the site keeps the old title until it is published.
     await closePublication(page);
+    await publishesTyped(page, request, `${SITE}/${slug}`);
+
+    // A new revision: the site keeps the old title until it is published.
     await page.locator('#title\\.nl').fill('Buurtfeest verplaatst');
     await save(page);
     await expect(page).toHaveURL(`${edit}?saved`);
+    await publicationButton(page, 'Wijzigingen publiceren…', 'action');
     await openPublication(page);
     await expect(card(page, 'nl')).toContainText('Gepubliceerd, sindsdien gewijzigd');
     await expect(
@@ -1080,6 +1093,7 @@ test.describe('content-admin', () => {
     await openPublication(page);
     await takeOffline(page, 'nl', 'Offline halen');
     await expect(page.getByRole('status')).toContainText('Offline gehaald in nl.');
+    await publicationButton(page, 'Publiceren…', 'action');
     await openPublication(page);
     await expect(card(page, 'nl')).toContainText('Offline gehaald');
     expect((await request.get(`${SITE}/${slug}`)).status()).toBe(404);
@@ -1192,7 +1206,7 @@ test.describe('content-admin', () => {
     const titles = page.locator('#content-table tbody th > a');
     // Last saved first, and how many the search found.
     await expect(titles).toHaveText([`Één ${word}`, `appel ${word}`, `Brood ${word}`]);
-    await expect(page.locator('#content-count')).toHaveText('3 gevonden');
+    await expect(page.locator('#content-table-count')).toHaveText('3 gevonden');
     await expect(page.getByRole('columnheader', { name: 'Laatst opgeslagen' })).toHaveAttribute(
       'aria-sort',
       'descending'
@@ -1208,7 +1222,7 @@ test.describe('content-admin', () => {
     await page.getByRole('search').getByLabel('Status').selectOption({ label: 'Gepubliceerd' });
     await page.getByRole('button', { name: 'Filteren' }).click();
     await expect(titles).toHaveText([`appel ${word}`]);
-    await expect(page.locator('#content-count')).toHaveText('1 gevonden');
+    await expect(page.locator('#content-table-count')).toHaveText('1 gevonden');
     await expect(page.getByLabel('Zoek op titel of adres')).toHaveValue(word);
     await expect(heading).toHaveAttribute('aria-sort', 'ascending');
     await expectNoAxeViolations(page);
@@ -1245,6 +1259,7 @@ test.describe('content-admin', () => {
       'href',
       `/admin/probe/content?type=page#item-${first.id}`
     );
+    await checkPageOrder(page, word);
   });
 
   test('a locale the item lacks starts as a copy of another; the other stays as it is', async ({
@@ -1262,6 +1277,7 @@ test.describe('content-admin', () => {
     await page.goto(`${edit}?locale=en`);
     await expect(page.getByRole('heading', { name: 'Nog geen versie in en' })).toBeVisible();
     await expect(page.locator('[name^="title."]')).toHaveCount(0);
+    await publicationButton(page, 'Publicatie', 'rest');
     await expectNoAxeViolations(page);
     // The new action group and the bar's switch whole at 320 CSS px and 200% text (UI gate).
     await page.setViewportSize(NARROW);
@@ -1307,14 +1323,21 @@ test.describe('content-admin', () => {
     await openPublication(page);
     await nl.getByRole('button', { name: 'Inplannen', exact: true }).click();
     await expect(page).toHaveURL(`${edit}?done=schedule&locale=nl`);
+    await publicationButton(page, 'Ingepland', 'rest');
     await openPublication(page);
     await expect(nl).toContainText('Ingepland voor 2030-01-04 09:00');
 
     // Edited after planning: the pin stays on the old revision until the editor moves it.
     await closePublication(page);
-    await page.locator('#title\\.nl').fill('Op vrijdagochtend');
+    await typingTurnsTo(
+      page,
+      'Publiceren…',
+      () => page.locator('#title\\.nl').fill('Op vrijdagochtend'),
+      'Deze versie op dat moment publiceren'
+    );
     await save(page);
     await expect(page).toHaveURL(`${edit}?saved`);
+    await publicationButton(page, 'Publiceren…', 'action');
     await openPublication(page);
     await expect(nl).toContainText('Ingepland voor 2030-01-04 09:00');
     await openPublication(page);
@@ -1385,15 +1408,17 @@ test.describe('content-admin', () => {
 
       await page.goto(edit);
       await closePublication(page);
+      await editorReady(page);
       await page.locator('#title\\.nl').fill('Updated');
-      await save(page);
-      const newRevisionId = await page.locator('input[name="baseRevisionId"]').inputValue();
-      expect(newRevisionId).not.toBe(oldRevisionId);
+      // With a script the planning takes what was typed along, unsaved as it is.
+      if (!isA11y()) await save(page);
       await openPublication(page);
       await card(page, 'nl')
         .getByRole('button', { name: 'Deze versie op dat moment publiceren', exact: true })
         .click();
       await expect(page).toHaveURL(`${edit}?done=repin&locale=nl`);
+      const newRevisionId = await page.locator('input[name="baseRevisionId"]').inputValue();
+      expect(newRevisionId).not.toBe(oldRevisionId);
       const after = await call('content.item.get', { itemId });
       expect(
         after.item.publication.find((state: { locale: string }) => state.locale === 'nl')
@@ -1683,6 +1708,7 @@ test.describe('content-admin', () => {
       }
       await page.reload();
       await expect(page.locator('input[name="baseRevisionId"]')).toHaveValue(revisionId);
+      await offersTyped(page, edit);
     } finally {
       await context.clearCookies();
       await login(page, '/admin/probe/leden');
@@ -1711,12 +1737,13 @@ test.describe('content-admin', () => {
             locale,
             slugFor(`gate-${locale}-${text.replace('%', '')}`)
           );
-          await fourActions(page, locale);
+          await fourActions(page, locale, text);
           for (const path of [edit, `${edit}/revisions`]) {
             await page.goto(path);
             await setTextSize(page, text);
             await layoutGate(page, path);
             if (path === edit) {
+              if (text === '100%') await dockIsOneLine(page);
               await page.screenshot({
                 path: test.info().outputPath(`editor-${locale}-${text}.png`),
                 fullPage: true,

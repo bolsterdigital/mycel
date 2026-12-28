@@ -4,6 +4,8 @@
 - **Date**: 2026-12-28
 - **Builds on**: [ADR 036](036-site-navigation.md) (targets, visibility, the resolved answer in the ETag), [ADR 030](030-content-deletion-is-a-trash.md) rule 4 (a reference holds an item), [ADR 033](033-campaign-identity-and-participation.md) rules 2 and 8 (campaign phase, public count), [ADR 018](018-precise-editorial-operations.md) rule 5 (writing and publishing are separate), [ADR 016](016-readers-access-and-paywall.md) rule 3 (the teaser), [ADR 019](019-supporter-consistency-identity-and-retention.md) rule 4 (time is evaluated at read), [ADR 007](007-i18n-from-day-one.md)
 - **Supersedes**: nothing. ADR 036 left an announcement bar as a later decision; this is that decision.
+- **Rule 3 refined**: 2026-12-28, with the bar on the site. The label of an event is the word for an event, like the label of every other kind, and the date it starts stands beside the words, on the site's clock. The design the maintainer approved shows that date as three calendar blocks; a date in the label as well would say it twice. The date also stands there while people can sign up for the event, instead of the count of rule 11: a bar has one object beside its words, and when an event is tells a visitor more than how many come. The original wording is retained below.
+- **Rule 11 refined**: 2026-12-28, with the bar on the site. "More than" is said only when the real count is higher than the rounded one, so 3,200 signatures are "3,200 signatures". A count of zero is not shown. Money counts in whole units of the currency; cents above it are "more than". A count that cannot be read leaves the bar without one for the same fifteen seconds and is reported once, so a page never fails over a number beside it. The original wording is retained below.
 
 ## Context
 
@@ -54,4 +56,4 @@ A campaign shows on its own page, on the cards an editor places and as a button 
 
 - Migration 0113 adds one table, `site_announcements`, with forced RLS. The target is a column with a foreign key and the period is columns, so the database refuses an address without an end and an end before its begin.
 - `publishedTargets` (ADR 036) also returns when an event starts, and campaigns can be read by several landing pages at once, so resolving takes a fixed number of queries.
-- The bar on the site with rules 7, 10 and 11, and the admin screen, follow in changes of their own.
+- The bar on the site, with rules 7, 10 and 11, came in a change of its own; the admin screen and the switch per page in the editor follow.

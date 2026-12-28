@@ -69,6 +69,8 @@ export const TABLES = {
   // The installation register of erased operators (0054): not a tenant's rows; an import reads it
   // to skip a registered id (ADR 035 rule 5).
   operator_erasures: 'platform',
+  // The installation register of removed sites (0118): it outlives the tenant it names.
+  tenant_removals: 'platform',
   tenant_hostnames: 'export',
   form_feed_settings: 'export',
   form_mail_settings: 'export',
@@ -99,6 +101,8 @@ export const TABLES = {
   managed_video_uploads: 'operational',
   // Made again from the retained original, which does travel (0114); so do its files not.
   managed_video_audio: 'operational',
+  // Sums of what was sent, the hoster's measure; a new installation counts from nothing.
+  media_traffic: 'operational',
   social_conversation_counts: 'operational',
   content_items: 'export',
   content_revisions: 'export',
@@ -120,6 +124,10 @@ export const TABLES = {
   site_navigation_locales: 'export',
   site_navigation_refs: 'export',
   site_announcements: 'export',
+  // Whether visitors may see the site (0117): a closed site arrives closed.
+  site_visibility: 'export',
+  // Codes and passes of this installation's admin for this address, gone within twelve hours.
+  site_passes: 'operational',
   tenant_memberships: 'export',
   // Credentials of this installation: a key's hash is all a request needs to match, so a key that
   // travelled would work on the importing side, for whoever wrote or kept the archive. The operator
@@ -216,6 +224,7 @@ export const EXPORT_ORDER: readonly ExportTable[] = [
   'site_navigation_locales',
   'site_navigation_refs',
   'site_announcements',
+  'site_visibility',
   'campaigns',
   'campaign_participations',
   'mandates',

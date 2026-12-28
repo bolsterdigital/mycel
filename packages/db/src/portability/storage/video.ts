@@ -33,5 +33,6 @@ export const VIDEO_STORAGE = {
     retention: KEPT,
   },
   managed_video_audio: { category: 'media', owner: 'tenant', copies: [], retention: KEPT },
+  media_traffic: { category: 'media', owner: 'tenant', copies: [], retention: KEPT },
   managed_video_uploads: { category: 'media', owner: 'tenant', copies: [], retention: KEPT },
 } as const satisfies Record<string, StorageEntry>;

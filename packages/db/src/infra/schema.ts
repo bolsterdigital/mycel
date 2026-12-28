@@ -11,6 +11,9 @@ import type {
 } from '@mycel/core';
 import type { ColumnType, Generated } from 'kysely';
 import type { AnnouncementTable } from '../announcements/table.js';
+import type { SitePassTable, SiteVisibilityTable } from '../visibility/table.js';
+import type { TenantRemovalTable } from '../operations/removal.js';
+import type { TrafficTable } from '../operations/traffic.js';
 import type { SectionTable } from '../content/section-table.js';
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
@@ -338,6 +341,9 @@ export interface Database {
     item_id: string;
   };
   site_announcements: AnnouncementTable;
+  site_visibility: SiteVisibilityTable;
+  site_passes: SitePassTable;
+  media_traffic: TrafficTable;
   content_search: {
     tenant_id: string;
     item_id: string;
@@ -785,6 +791,7 @@ export interface Database {
     operator_id: string;
     erased_at: Generated<Date>;
   };
+  tenant_removals: TenantRemovalTable;
   tenant_memberships: {
     tenant_id: string;
     operator_id: string;

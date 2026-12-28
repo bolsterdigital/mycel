@@ -1,4 +1,6 @@
 import { bunnyLibraries } from '../video/bunny.js';
+import { bunnyTraffic } from '../video/bunny-traffic.js';
+import { siteTraffic, trafficMeter, type TrafficMeter } from '../traffic.js';
 import { ffmpegAudio } from '../video/audio.js';
 import { inspectMailchimp, createMailchimpRequester } from '../mailchimp/client.js';
 import { mailchimpTransport } from '../mailchimp/transport.js';
@@ -30,6 +32,7 @@ import {
   monthMailSubscriber,
   inviteMailSource,
   inviteMailSubscriber,
+  listOpenInvitations,
   signinMailSource,
   signinMailSubscriber,
   GIVING_MAIL_SUBSCRIBER,
@@ -54,6 +57,10 @@ import {
   confirmationMailSource,
   confirmationMailSubscriber,
   siteUrl,
+  systemPrincipal,
+  readUsage,
+  releaseInvitation,
+  hasRunningGifts,
   paymentWebhookToken,
   supporterIngestSubscriber,
   type BlobStore,
@@ -100,6 +107,7 @@ import {
   getTenant,
   getTenantBySlug,
   listTenants,
+  listTenantRemovals,
   mailWaiting,
   opsCloseJob,
   opsDeadEvents,
@@ -111,6 +119,8 @@ import {
   ping,
   queueLag,
   restoreTenantAdmin,
+  registerTenantRemoval,
+  revokeTenantRemoval,
   setEntitlements,
   setStatus,
   startJobWorker,
@@ -146,6 +156,7 @@ import { blobStoreFor } from './blob-store.js';
 import { inputHasherOf, loadConfig, platformOf, type RuntimeConfig } from './config.js';
 import { webhookTransport } from '../webhook.js';
 
+export type { TrafficCounter } from '../traffic.js';
 export { createAuthenticator, type Authenticator, type AuthenticatorDeps } from '../auth.js';
 // The configuration and the blob store moved out; callers keep importing them here.
 export * from './config.js';
@@ -208,6 +219,9 @@ export function platformOperations(
     // ADR 035: erase an operator account by id; repair a tenant left without an admin.
     eraseOperator: (operatorId: string) => eraseOperator(db, operatorId, by()),
     restoreAdmin: (id: string, email: string) => restoreTenantAdmin(db, id, email, by()),
+    // ADR 015 rule 7: the register of removed sites. The worker or `mycel` removes; this asks.
+    removals: () => listTenantRemovals(db),
+    revokeRemoval: (id: string) => revokeTenantRemoval(db, id, by()),
     // Stuck rows without payloads.
     ops: {
       summary: () => opsSummary(db),
@@ -257,6 +271,8 @@ export interface Runtime {
   mailFrom: { email: string; name?: string };
   /** Media files (TODO #10); the web front's delivery route reads variants from here. */
   blobs: BlobStore;
+  /** Adds up the sound a site sends and writes it to its month once a minute (`traffic.ts`). */
+  traffic: TrafficMeter;
   /** The fake payment provider's payments, for its screen; null unless PAYMENT_PROVIDER=fake. */
   fakePayments: DirectoryPaymentProvider | null;
   subscribers: Subscriber[];
@@ -474,9 +490,46 @@ export function createRuntime(
     hasher: inputHasher,
     requestId: currentContext().requestId,
   });
+  // The gifts are the site's own rows: read in its transaction, as its admin would (ADR 011).
+  const runningGifts = (tenantId: string) =>
+    uow.run(systemPrincipal(tenantId, 'platform'), hasRunningGifts);
   const platformApi: PlatformDeps | undefined = platformToken
-    ? { token: platformToken, store: platformOperations(authDb, platform, by) }
+    ? {
+        token: platformToken,
+        store: {
+          ...platformOperations(authDb, platform, by),
+          // In the site's own transaction, so the hoster reads what the site's admin reads.
+          usage: async (id) =>
+            (await getTenant(authDb, id))
+              ? uow.run(systemPrincipal(id, 'platform', await identity.tenantAccess(id)), readUsage)
+              : null,
+          invitations: async (id) =>
+            (await getTenant(authDb, id))
+              ? uow.run(
+                  systemPrincipal(id, 'platform', await identity.tenantAccess(id)),
+                  listOpenInvitations
+                )
+              : null,
+          sendInvitation: async (id, operatorId) => {
+            if (!(await getTenant(authDb, id))) return null;
+            const { actorId, requestId } = by();
+            return uow.run(
+              systemPrincipal(id, 'platform', await identity.tenantAccess(id)),
+              (ctx) => releaseInvitation(ctx, operatorId, { actorId, requestId: requestId ?? null })
+            );
+          },
+          remove: (id, input) => registerTenantRemoval(authDb, id, input, by(), runningGifts),
+        },
+      }
     : undefined;
+
+  const traffic = trafficMeter({
+    uow,
+    clock,
+    log,
+    exists: async (id) => (await getTenant(authDb, id)) !== null,
+  });
+  stops.push(traffic.stop);
 
   const ready = () => ping(appDb);
   const ticks: { outbox: number | null; jobs: number | null } = { outbox: null, jobs: null };
@@ -540,6 +593,7 @@ export function createRuntime(
     mailer,
     mailFrom: confirmation.from,
     blobs,
+    traffic,
     fakePayments,
     subscribers,
     identity,
@@ -567,6 +621,11 @@ export function createRuntime(
         mailWaiting: () => mailWaiting(operatorDb, MAIL_WAIT_SECONDS),
         sites: async () => (await listTenants(operatorDb)).map((t) => t.id),
         use: siteUse(uow, identity),
+        traffic: siteTraffic({
+          uow,
+          clock,
+          video: bunnyTraffic(config.BUNNY_VIDEO_LIBRARIES, config.BUNNY_STATISTICS_KEY),
+        }),
         mailQuota: config.MAIL_MONTHLY_QUOTA,
         errors,
         log,
@@ -596,6 +655,11 @@ export function createRuntime(
           timeoutMs: config.ASSIST_TIMEOUT_MS,
           retentionDays: config.ASSIST_RETENTION_DAYS,
           clock,
+        },
+        removals: {
+          blobs,
+          by: () => ({ actorId: 'worker', hasher: inputHasher }),
+          log,
         },
         exports: {
           blobs,

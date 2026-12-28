@@ -72,6 +72,18 @@ Two documents answer on every host of an installation, and only when the operato
 
 The slug in a site's catalog is no secret: the platform hostname `<slug>.<domain>` already redirects to the custom domain. An unset value makes its document a 404 and, for the catalog, removes the `Link` header too. The contact is the operator's, one per installation; `SECURITY.md` is the project's own address for vulnerabilities in the code.
 
+## A closed site
+
+ADR 047. A site is open when its own setting (`tenant.visibility.get` and `.update`, on the Domains screen) is `public` and the hoster's entitlement `public_site` is on; both come with the hostname lookup above, so a change reaches another web process within its thirty seconds. On a site that is not open, `closedSite` (`apps/web/src/lib/server/public/closed/gate.ts`) answers every request on the site's address with one fixed page: `403`, `no-store`, `noindex`, nothing of the site in it. What stays open is the list in `closed/routes.ts`, held against the routes on disk by `routes.test.ts`. The public read API answers `404`.
+
+A member of the team views the site with a pass:
+
+1. `/_pass` on the site sets a cookie with a secret (30 minutes) and redirects to `/admin/<slug>/pass?state=<hash of the secret>`.
+2. The admin requires the ordinary login and membership and redirects to `/_pass/enter?code=…` on the site's primary hostname. The code works once, for one minute.
+3. The site exchanges code and secret for the pass cookie (`__Host-mycel_view`, 12 hours) and returns to the page the member asked for.
+
+Answers to a pass holder are `private, no-store`. A pass ends with the membership and with the operator's erasure; five per operator and site, the oldest goes first. Over plain HTTP, in development, the cookies have no `__Host-` prefix, and in the path form they are limited to the site's own path. A check that watches a closed site from outside should expect `403`.
+
 ## The API over HTTP and MCP
 
 The same four use cases are available to an API key or an agent with `tenant:admin` (which a key never has, so in practice: the admin UI): `tenant.hostname.list`, `tenant.hostname.add`, `tenant.hostname.verify`, `tenant.hostname.set_primary`, `tenant.hostname.remove`. The number of custom domains is an entitlement, `custom_domains.max` (ADR 015 rule 2).

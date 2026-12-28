@@ -13,6 +13,7 @@ import { NARROW, expectOneRow, layoutGate, setTextSize } from './lib/layout';
 import { login } from './lib/login';
 import { closePublication, openPublication } from './lib/publication';
 import { isA11y, onlyA11y } from './lib/project';
+import { writingChanges } from './lib/writing/changes';
 import { writingPaste } from './lib/writing/paste';
 import {
   article,
@@ -933,6 +934,7 @@ test.describe('article-writing', () => {
   });
 
   writingPaste();
+  writingChanges();
 
   // The axe floor is WCAG only and heading-order is a best practice, so Lighthouse alone saw this
   // (#162): the h2s of the prose come between the cards, and a card's title follows them.
@@ -2090,7 +2092,8 @@ test.describe('bulk section', () => {
 
 // The trash (ADR 030): the row asks first, a link from elsewhere refuses, and it comes back offline.
 test.describe('content-trash', () => {
-  test.use({ locale: 'nl-NL' });
+  // Wide enough for a row's buttons beside the column of boxes (row-actions.css).
+  test.use({ locale: 'nl-NL', viewport: { width: 1600, height: 900 } });
 
   test('a row goes to the trash after a question, is refused while linked, and comes back', async ({
     page,

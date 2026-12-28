@@ -16,10 +16,14 @@ import {
   AdminRestoreInput,
   ERASURE_UNSECURED_WARN_MS,
   OperatorErasureInput,
+  REMOVED_SLUG_HOLD_DAYS,
+  hasRunningGifts,
+  systemPrincipal,
   SiteFontFamilyInput,
   SiteFontRole,
   SiteFontStyle,
   SiteFontWeight,
+  type SiteVisibility,
   type TenantStatus,
 } from '@mycel/core';
 import {
@@ -31,6 +35,7 @@ import {
   importTenant,
   reapplyOperatorErasures,
   listSiteFontsOf,
+  registerTenantRemoval,
   reindexSearch,
   removeSiteFont,
   uploadSiteFontFace,
@@ -49,17 +54,22 @@ import {
   s3ConfigOf,
 } from './compose.js';
 import { OPS_REFUSALS } from '../platform.js';
+import { removeRegisteredTenants, type RemovedSite } from '../tenants/removal.js';
 import { runSetup, type SetupInput } from './setup.js';
 import type { WordpressOptions } from './wordpress.js';
 
 export const USAGE = `usage:
   mycel setup --tenant <slug> --name <name> --operator <e-mail> [--locales nl,en] [--hostname <domain>]
   mycel tenants list
-  mycel tenants create <slug> <name> [locales, comma-separated]
+  mycel tenants create <slug> <name> [locales, comma-separated] [--closed]
   mycel entitlements set <slug> <json document>
   mycel status set <slug> active|suspended
   mycel operators erase <operator-id>
   mycel tenants admin-restore <slug> <e-mail>
+  mycel tenants delete <slug> [--erase-operators]
+  mycel tenants removals
+  mycel tenants removals apply
+  mycel tenants removals revoke <slug>
   mycel ops summary
   mycel ops list jobs|outbox|mail [<slug>]
   mycel ops retry jobs|outbox <id>
@@ -80,11 +90,21 @@ export const USAGE = `usage:
 export type Command =
   | { kind: 'setup'; input: SetupInput }
   | { kind: 'tenants.list' }
-  | { kind: 'tenants.create'; slug: string; name: string; locales: string[] }
+  | {
+      kind: 'tenants.create';
+      slug: string;
+      name: string;
+      locales: string[];
+      visibility: SiteVisibility;
+    }
   | { kind: 'entitlements.set'; slug: string; document: unknown }
   | { kind: 'status.set'; slug: string; status: TenantStatus }
   | { kind: 'operators.erase'; operatorId: string }
   | { kind: 'tenants.admin-restore'; slug: string; email: string }
+  | { kind: 'tenants.delete'; slug: string; eraseOperators: boolean }
+  | { kind: 'removals.list' }
+  | { kind: 'removals.apply' }
+  | { kind: 'removals.revoke'; slug: string }
   | { kind: 'ops.summary' }
   | { kind: 'ops.list'; list: 'jobs' | 'outbox' | 'mail'; slug?: string }
   | { kind: 'ops.recover'; action: 'retry' | 'close'; queue: 'jobs' | 'outbox'; id: string }
@@ -364,8 +384,17 @@ export function parseCommand(argv: readonly string[]): Command {
   }
   if (noun === 'blob' && verb === 'init' && rest.length === 0) return { kind: 'blob.init' };
   if (noun === 'tenants' && verb === 'list' && rest.length === 0) return { kind: 'tenants.list' };
-  if (noun === 'tenants' && verb === 'create' && rest[0] && rest[1] && rest.length <= 3)
-    return { kind: 'tenants.create', slug: rest[0], name: rest[1], locales: localesOf(rest[2]) };
+  if (noun === 'tenants' && verb === 'create') {
+    const [slug, name, locales, ...more] = rest.filter((a) => a !== '--closed');
+    if (slug && name && !more.length && !locales?.startsWith('--'))
+      return {
+        kind: 'tenants.create',
+        slug,
+        name,
+        locales: localesOf(locales),
+        visibility: rest.includes('--closed') ? 'closed' : 'public',
+      };
+  }
   if (noun === 'entitlements' && verb === 'set' && rest[0] && rest[1] && rest.length === 2) {
     let document: unknown;
     try {
@@ -385,6 +414,17 @@ export function parseCommand(argv: readonly string[]): Command {
     return { kind: 'operators.erase', operatorId: rest[0] };
   if (noun === 'tenants' && verb === 'admin-restore' && rest[0] && rest[1] && rest.length === 2)
     return { kind: 'tenants.admin-restore', slug: rest[0], email: rest[1] };
+  if (noun === 'tenants' && verb === 'delete') {
+    const [slug, ...more] = rest.filter((arg) => arg !== '--erase-operators');
+    if (slug && !slug.startsWith('--') && !more.length)
+      return { kind: 'tenants.delete', slug, eraseOperators: rest.includes('--erase-operators') };
+  }
+  if (noun === 'tenants' && verb === 'removals') {
+    if (rest.length === 0) return { kind: 'removals.list' };
+    if (rest[0] === 'apply' && rest.length === 1) return { kind: 'removals.apply' };
+    if (rest[0] === 'revoke' && rest[1] && rest.length === 2)
+      return { kind: 'removals.revoke', slug: rest[1] };
+  }
   if (noun === 'ops' && verb === 'summary' && rest.length === 0) return { kind: 'ops.summary' };
   if (noun === 'ops' && verb === 'list' && rest.length <= 2) {
     const list = rest[0];
@@ -404,7 +444,7 @@ export const version = (): string => buildVersion();
 const iso = (d: Date | string | null | undefined) => (d ? new Date(d).toISOString() : '-');
 
 const show = (t: PlatformTenant) =>
-  `${t.slug}\t${t.status}\t${t.primaryHostname ?? '-'}\t${t.id}\t${JSON.stringify(t.storedEntitlements)}`;
+  `${t.slug}\t${t.status}\t${t.primaryHostname ?? '-'}\t${t.id}\t${JSON.stringify(t.storedEntitlements)}\t${t.visibility}`;
 
 async function main(argv: string[]): Promise<number> {
   let command: Command;
@@ -453,7 +493,10 @@ async function main(argv: string[]): Promise<number> {
     slug ? [await bySlug(slug)] : await store.list();
   // Log lines to stderr, so stdout stays the command's output.
   const runtime =
-    command.kind === 'setup' || command.kind === 'wordpress.import'
+    command.kind === 'setup' ||
+    command.kind === 'wordpress.import' ||
+    command.kind === 'tenants.delete' ||
+    command.kind === 'removals.apply'
       ? createRuntime(config, {
           service: 'cli',
           writeLog: (line) => void process.stderr.write(line + '\n'),
@@ -663,9 +706,75 @@ async function main(argv: string[]): Promise<number> {
         );
         break;
       }
+      // ADR 015 rule 7: register, then remove at once; this connection may enter mycel_removal.
+      case 'tenants.delete': {
+        const t = await bySlug(command.slug);
+        const { uow, log, errors } = runtime!;
+        const removal = await registerTenantRemoval(
+          db,
+          t.id,
+          { eraseOperators: command.eraseOperators },
+          by,
+          (id) => uow.run(systemPrincipal(id, 'cli'), hasRunningGifts)
+        );
+        if (!removal) throw new Error(`no tenant with slug "${t.slug}"`);
+        const run = await removeRegisteredTenants(
+          { uow, operatorDb: db, blobs: blobStoreFor(config), by: () => by, log, errors },
+          t.id
+        );
+        for (const r of run.removed) console.log(removed(r));
+        console.log(
+          `platform: the slug "${t.slug}" stays taken for ${REMOVED_SLUG_HOLD_DAYS} days; ` +
+            'backups hold the site until they rotate, and a restore removes it again ' +
+            `(undo: mycel tenants removals revoke ${t.slug})`
+        );
+        break;
+      }
+      case 'removals.list':
+        for (const r of await store.removals())
+          console.log(
+            `${r.slug}\t${r.tenantId}\tasked ${iso(r.requestedAt)} by ${r.requestedBy}\t` +
+              (r.revokedAt
+                ? `revoked ${iso(r.revokedAt)}`
+                : r.appliedAt
+                  ? `removed ${iso(r.appliedAt)}`
+                  : 'waiting for the worker')
+          );
+        break;
+      // After a restore, before the sites open: every registered site the snapshot brought back.
+      case 'removals.apply': {
+        const { uow, log, errors } = runtime!;
+        const run = await removeRegisteredTenants({
+          uow,
+          operatorDb: db,
+          blobs: blobStoreFor(config),
+          by: () => by,
+          log,
+          errors,
+        });
+        for (const r of run.removed) console.log(removed(r));
+        for (const slug of run.blocked)
+          console.log(
+            `${slug}\tactive again: suspend it, or mycel tenants removals revoke ${slug}`
+          );
+        console.log(`removals: ${run.removed.length} site(s) removed`);
+        break;
+      }
+      case 'removals.revoke': {
+        const row = (await store.removals()).find((r) => r.slug === command.slug && !r.revokedAt);
+        const revoked = row ? await store.revokeRemoval(row.tenantId) : null;
+        if (!revoked) throw new Error(`no removal in force for the slug "${command.slug}"`);
+        console.log(
+          `platform: the removal of ${revoked.slug} (${revoked.tenantId}) is revoked` +
+            (revoked.appliedAt
+              ? '; the site itself is gone: bring it back from a backup or an archive'
+              : '; the site was not removed yet and stays')
+        );
+        break;
+      }
       case 'tenants.create': {
-        const { slug, name, locales } = command;
-        const t = await store.create({ slug, name, locales });
+        const { slug, name, locales, visibility } = command;
+        const t = await store.create({ slug, name, locales, visibility });
         console.log(`platform: created tenant ${t.id} (${t.slug})`);
         console.log(show(t));
         break;
@@ -760,6 +869,12 @@ async function main(argv: string[]): Promise<number> {
     await db.destroy();
   }
 }
+
+const removed = (r: RemovedSite): string =>
+  `${r.slug}\t${r.tenantId}\t${r.rows} rows\t${r.files} files\t${r.operators} operator account(s) erased` +
+  (r.videosLeft
+    ? `\n  ${r.videosLeft} video(s) are still in the site's library at the video provider: delete the library there and take its binding out of BUNNY_VIDEO_LIBRARIES`
+    : '');
 
 const isMain = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
 if (isMain) process.exitCode = await main(process.argv.slice(2));

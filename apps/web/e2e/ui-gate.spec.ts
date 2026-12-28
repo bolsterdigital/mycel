@@ -21,6 +21,7 @@ import { expectNoAxeViolations } from './lib/axe';
 import { tenantId, withInvoker, asOwner } from './lib/invoker';
 import { NARROW, TEXT_SIZES, focusObscuredProblems, layoutGate, setTextSize } from './lib/layout';
 import { forwarded, login } from './lib/login';
+import { openPublication } from './lib/publication';
 import { exerciseAdminIcons } from './lib/navigation/admin-icons';
 import { exerciseSupporterGrants } from './lib/access/grants';
 import { recordBounce } from './lib/supporters/bounce';
@@ -643,6 +644,10 @@ test.describe('admin-ui', () => {
       .fill(`Actiebalk ${test.info().project.name} ${crypto.randomUUID()}`);
     await page.getByRole('button', { name: /^(Concept maken|Create draft)$/ }).click();
     await expect(page).toHaveURL(/\/admin\/probe\/content\/[0-9a-f-]{36}$/);
+    // Online, so the publication button is as wide as its longest words.
+    await openPublication(page);
+    await page.getByRole('button', { name: /^(Publiceren|Publish)$/ }).click();
+    await expect(page).toHaveURL(/done=publish/);
     // As long as a real article, without a dozen blocks to make first.
     await page
       .locator('.ui-edit-main')
@@ -695,6 +700,8 @@ test.describe('admin-ui', () => {
       await page.setViewportSize(size);
       await expect(dock).toHaveCSS('display', 'contents');
       await expect(bar).toHaveCSS('position', 'sticky');
+      // One line where it stays in view: a tap target, its padding and the border.
+      if (size.width === 1280) expect((await bar.boundingBox())!.height).toBeLessThan(64);
       await scrollDown();
       await expect(save).toBeInViewport();
     }

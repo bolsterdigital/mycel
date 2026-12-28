@@ -6,10 +6,11 @@ These routes are **not** use cases: they run under no tenant (ADR 002 rule 4), s
 
 ## Enabling it
 
-| Variable              | Meaning                                                                                                                                                                                                             |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PLATFORM_API_TOKEN`  | Bearer token, at least 32 characters. Unset: `/platform/*` does not exist (404). Needs nothing but `AUTH_DATABASE_URL`: the routes run as `mycel_platform`, entered from the authentication login (ADR 011 rule 1). |
-| `PLATFORM_CREDIT_URL` | Where the "Runs on Mycel" footer credit links (ADR 015 rule 5). Default `https://mycel.dev`.                                                                                                                        |
+| Variable                   | Meaning                                                                                                                                                                                                             |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PLATFORM_API_TOKEN`       | Bearer token, at least 32 characters. Unset: `/platform/*` does not exist (404). Needs nothing but `AUTH_DATABASE_URL`: the routes run as `mycel_platform`, entered from the authentication login (ADR 011 rule 1). |
+| `INVITATIONS_AWAIT_HOSTER` | `1`: an invitation from a site's admin sends no mail until the hoster lets it go ([Invitations that wait](#invitations-that-wait-for-the-hoster)). Default `0`.                                                     |
+| `PLATFORM_CREDIT_URL`      | Where the "Runs on Mycel" footer credit links (ADR 015 rule 5). Default `https://mycel.dev`.                                                                                                                        |
 
 The token is compared in constant time. It grants everything this page describes for every tenant, so it lives in the hoster's secret store and nowhere else, and the routes should not be reachable from the public internet ([`docker/caddy/Caddyfile`](../../docker/caddy/Caddyfile) answers 404 for `/platform/*` on the API host; a portal calls it over a private network).
 
@@ -17,15 +18,21 @@ The token is compared in constant time. It grants everything this page describes
 
 Every request carries `Authorization: Bearer <PLATFORM_API_TOKEN>`; without it, or with a wrong one, the answer is `401` Problem Details. Errors are Problem Details (`urn:mycel:problem:<code>`) like the tenant API.
 
-| Method and path                          | Body                                                     | Answer                                                                        |
-| ---------------------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `POST /platform/tenants`                 | `{ slug, name, locales, defaultLocale?, entitlements? }` | `201` tenant; `409` on a collision                                            |
-| `GET /platform/tenants`                  |                                                          | `{ tenants: [tenant] }`                                                       |
-| `GET /platform/tenants/:id`              |                                                          | tenant, or `404`                                                              |
-| `PUT /platform/tenants/:id/entitlements` | the full document (any subset of the keys below)         | tenant, `400` on an unknown key                                               |
-| `PUT /platform/tenants/:id/status`       | `{ status: "active" \| "suspended" }`                    | tenant                                                                        |
-| `POST /platform/operators/:id/erase`     |                                                          | erasure result; `404` for an id nobody knows                                  |
-| `POST /platform/tenants/:id/admin`       | `{ email }`                                              | restore result; `409` when the site has an admin, `404` for an unknown tenant |
+| Method and path                                           | Body                                                                  | Answer                                                                                         |
+| --------------------------------------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `POST /platform/tenants`                                  | `{ slug, name, locales, defaultLocale?, entitlements?, visibility? }` | `201` tenant; `409` on a collision                                                             |
+| `GET /platform/tenants`                                   |                                                                       | `{ tenants: [tenant] }`                                                                        |
+| `GET /platform/tenants/:id`                               |                                                                       | tenant, or `404`                                                                               |
+| `GET /platform/tenants/:id/usage`                         |                                                                       | usage, or `404`                                                                                |
+| `GET /platform/tenants/:id/invitations`                   |                                                                       | `{ invitations: [{ operatorId, email, invitedAt }] }`, or `404`                                |
+| `POST /platform/tenants/:id/invitations/:operatorId/send` |                                                                       | the invitation; `409` when it was used or a mail went today, `403` for a suspended site, `404` |
+| `PUT /platform/tenants/:id/entitlements`                  | the full document (any subset of the keys below)                      | tenant, `400` on an unknown key                                                                |
+| `PUT /platform/tenants/:id/status`                        | `{ status: "active" \| "suspended" }`                                 | tenant                                                                                         |
+| `POST /platform/operators/:id/erase`                      |                                                                       | erasure result; `404` for an id nobody knows                                                   |
+| `POST /platform/tenants/:id/admin`                        | `{ email }`                                                           | restore result; `409` when the site has an admin, `404` for an unknown tenant                  |
+| `POST /platform/tenants/:id/delete`                       | `{ eraseOperators? }`                                                 | `202` removal; `409` for a site that is active or has gifts that run, `404`                    |
+| `GET /platform/removals`                                  |                                                                       | `{ removals: [removal] }`, newest first                                                        |
+| `POST /platform/removals/:id/revoke`                      |                                                                       | removal; `404` when no removal is in force for that tenant id                                  |
 
 A **tenant** in an answer:
 
@@ -37,13 +44,34 @@ A **tenant** in an answer:
   "defaultLocale": "nl",
   "locales": ["nl", "en"],
   "status": "active",
+  "visibility": "public",
   "primaryHostname": "example.mycel.site",
   "storedEntitlements": { "remove_branding": false, "supporters.max": 250 },
   "entitlements": { "mailing.enabled": true, "…": "…", "supporters.max": 250 }
 }
 ```
 
+`visibility` is the site's own setting, `public` or `closed` (ADR 047). Creation takes the first value, `public` when left out; after that only the site's administrator changes it. What the hoster decides is the entitlement `public_site`: with it off, visitors get the fixed page of a closed site and "make public" is refused.
+
 `storedEntitlements` is exactly what the hoster last sent; `entitlements` is that document merged over the defaults, which is what the tenant gets. `PUT …/entitlements` replaces the stored document: send the whole thing, not a patch.
+
+**Usage** is what `tenant.usage.get` answers the site's own admin, read in the site's own transaction, so a site and its host never see two numbers ([entitlements.md](entitlements.md#usage)): `{ used, max }` per limit, for `supporters` and `mail` also `soft` and `over` (how far past `max`; zero under it) and for `mail` the `ceiling` (null while hard), the bytes of sound and video sent this month, where the administrators stand (`admins`), and `status`. It is the one place a hoster reads how a site stands against its limits.
+
+```json
+{
+  "supporters": { "used": 212, "max": 250 },
+  "mail": { "usedThisMonth": 940, "max": 5000 },
+  "storage": { "usedBytes": 73400320, "maxBytes": 5368709120 },
+  "video": { "usedBytes": 2147483648, "maxBytes": 42949672960 },
+  "traffic": { "audioBytesThisMonth": 1288490188, "videoBytesThisMonth": 64424509440 },
+  "operators": { "used": 3, "max": 5 },
+  "customDomains": { "used": 1, "max": 1 },
+  "admins": { "invitationOpen": false, "lastLoginAt": "2026-12-28T09:14:03.000Z" },
+  "status": "active"
+}
+```
+
+`admins` says whether the person the hoster made administrator has come in. `invitationOpen` is true while a member with `tenant:admin` has not logged in since that membership was made; `lastLoginAt` is the latest login of an administrator who has, or `null`. It answers "did they get in" after `POST /platform/tenants/:id/admin` without the hoster reading who the members are: a yes or no and a time, never an address or a name. An operator's login is recorded for the installation, not per site, so the time is their last login anywhere, counted only once it is later than their membership of this site.
 
 `POST /platform/tenants` refuses an existing slug, a slug whose platform hostname (`<slug>.<PLATFORM_DOMAIN>`) is the host of `PUBLIC_BASE_URL` or a development host, and a slug whose platform hostname some tenant already holds. It creates the platform hostname, verified and primary, in the same transaction.
 
@@ -54,6 +82,48 @@ Every mutation writes one row to the tenant's audit log in the same transaction 
 ADR 035. An operator account belongs to the installation, not to a site, so only the installation erases it: a person asks the maintainer, who runs the operation with the **operator id**; nothing derives an operator from an address, a name or an identity-provider subject. `POST /platform/operators/:id/erase` (or `mycel operators erase <id>`) removes, in one transaction, the account row (address, name, issuer and subject, a pending invitation included, and the preferences), every membership of that id and every API key it made on every site, and appends the id to the installation register `operator_erasures` (an id and a time, never an address). The answer lists per site whether a membership went, how many keys were revoked, how many archives expired, and `withoutAdmin` when no member holds `tenant:admin` any more; `changed: false` with `alreadyRegistered: true` means a repeated request found nothing left. Ids in revisions, plans, audit rows and keys stay; every screen shows them as a former team member. Names in free text (prose, key labels, connection purposes) are not found from an id, and the answer says so. Each affected site gets one audit row `platform.operator.erase` with effect `erase` and the operator id as subject; the number of revoked keys is in the hashed input and the revoked keys stay listed on the site. A live session of the erased operator reaches no site at once, and the admin clears its cookie on the next request. A later login with the same identity-provider account is a new account without memberships.
 
 `POST /platform/tenants/:id/admin` with `{ "email": … }` (or `mycel tenants admin-restore <slug> <e-mail>`) repairs a site without an admin: only while no member holds `tenant:admin`, checked under the site's membership lock, it gives that address `tenant:admin` through the same path as `tenant.member.invite` (a member with that address gets the capability added; otherwise a pending invitation, within `operators.max`), audited as `platform.tenant.admin_restore`. On a site that has an admin it is refused with `409`: it is no way to add an admin beside existing ones.
+
+## Invitations that wait for the hoster
+
+For a hoster whose identity provider has no self-registration: the button in Mycel's invitation mail only works once the hoster has made the person's account. With `INVITATIONS_AWAIT_HOSTER=1` on every process, an invitation a site's administrator makes (`tenant.member.invite`) gives the address its membership as always and sends no mail; `tenant.invitation.resend` sends none either. Both answer `mail: "held"` (`"sent"` otherwise), and the team screen says the person gets a mail to log in within one working day and does not offer "Send again". It is a setting of the installation, not an entitlement: it follows from how accounts are made, which is the same for every site. An invitation by the system (setup, the command line) is the hoster's own act and is never held; `POST /platform/tenants/:id/admin` never sent a mail.
+
+`GET /platform/tenants/:id/invitations` lists the members of the site who have not logged in since they were invited, oldest first: the operator id, the address and the time of the invitation, nothing else. It is read in the site's own transaction, like the usage, so the platform role has no grant on members. The hoster makes the account from it; a new account gets the provider's activation mail, and the login with that verified address claims the invitation.
+
+`POST /platform/tenants/:id/invitations/:operatorId/send` sends Mycel's invitation mail for one of them, for the person who had an account already and so gets no activation mail. It is the mail of "Send again", without an inviter's name, under the same limit of one per address per day: a repeated call answers `409` and sends nothing. Refused with `409` too once the person has logged in, and with `403` for a suspended site. Audited in the site's log as `platform.invitation.send`, with the operator id as subject; the address is in no log line. Both routes work without the setting as well; then the first mail went with the invitation.
+
+## Removing a site
+
+ADR 015 rule 8. A site is removed in two steps by two parties, so that no front ever holds a role that deletes (ADR 011): the platform API or the command line **registers** the removal, and the worker or the command line **carries it out**.
+
+**Asking.** `POST /platform/tenants/:id/delete` registers a removal and answers `202` with the register row:
+
+```json
+{
+  "tenantId": "018f…",
+  "slug": "demo",
+  "requestedAt": "2026-12-28T10:00:00.000Z",
+  "requestedBy": "a1b2c3d4",
+  "eraseOperators": false,
+  "appliedAt": null,
+  "revokedAt": null
+}
+```
+
+It is refused with `409` for a site that is not suspended (suspend first: a wrong id then never costs a living site) and for a site with a recurring gift or membership that has not ended. Mycel charges mandates itself, so those gifts would stop without a word to their givers; the site's administrator cancels them on the site, which tells the giver, and a suspended site is switched on for that and suspended again. `eraseOperators: true` also erases, as `POST /platform/operators/:id/erase` does, every operator account this removal leaves without a membership or an active key on any site; without it accounts stay, because an account is a person's and not a site's.
+
+**Removing.** The worker's hourly job `tenants.remove` carries out every registration in force; `mycel tenants delete <slug> [--erase-operators]` registers and removes at once. In order: the mail provider is told to forget the site's sending domain; one transaction as `mycel_removal` deletes every row that carries the tenant's id, table by table with children first, and the tenant row last; then every file under `tenants/<id>/` and `exports/<id>/` goes from the store; then the register row gets `appliedAt`. A run that is cut short is finished by the next one. The site is gone when `GET /platform/tenants/:id` answers `404`.
+
+What a removal does not reach:
+
+- **The video library.** A site's videos live in a library at the video provider that the hoster bound to that site (`BUNNY_VIDEO_LIBRARIES`, ADR 039). Delete the library there and take its binding out of the configuration. The run logs how many videos the site had (`videosLeft`), and `mycel tenants delete` prints it.
+- **Backups.** The site is in the installation's snapshots until their rotation drops it.
+- **A site that was switched on again** after it was registered. The run leaves it alone and logs a warning every hour; suspend it again or revoke the registration.
+
+**The register** (`tenant_removals`, `GET /platform/removals`, `mycel tenants removals`) keeps one row per removed site: its id and slug, when, and which platform actor asked (a token fingerprint, `cli`). No person is in it. It is the lasting record of a removal, because the audit log of a removed site goes with the site; the audit rows `platform.tenant.remove` and `platform.tenant.remove.revoke` carry no tenant and name the site as their subject. The slug stays taken for ninety days after the request: `POST /platform/tenants` and `mycel tenants create` answer a conflict until then. An archive with the id of a removed site is refused by `mycel import`.
+
+**Revoking.** `POST /platform/removals/:id/revoke` (`mycel tenants removals revoke <slug>`) withdraws a registration: before the worker ran, the site simply stays; after it, the slug and the id are free again, so the site can be brought back from an archive or a backup without being removed at the next run. Revoking brings nothing back by itself.
+
+**After a restore.** A registered site that exists is removed whenever a run finds it, also when a restore brought it back in whatever state the snapshot had. A snapshot from before the removal holds a register that does not know it, so the register travels with the erasure registers in the 15-minute backup. The restore loads the newest one and `mycel tenants removals apply` then carries it out as the worker would, before the sites open ([`../self-hosting.md`](../self-hosting.md#restore), step 4). Per site the newest state wins: a revoked removal leaves the restored site alone.
 
 ## Stuck work
 
@@ -79,26 +149,40 @@ A site's own administrators see their stuck jobs and mail on `/admin/<slug>/stat
 
 Flat keys, the names of ADR 015 rule 2. Missing keys get the default; an empty document means everything with these limits.
 
-| Key                       | Kind              | Default       | Enforced in                                               |
-| ------------------------- | ----------------- | ------------- | --------------------------------------------------------- |
-| `mailing.enabled`         | switch            | `true`        | planned (`scripts/gates/entitlements-enforced.test.mjs`)  |
-| `donations.enabled`       | switch            | `true`        | `donation.create`                                         |
-| `custom_domain`           | switch            | `true`        | `tenant.hostname.add`                                     |
-| `api_keys`                | switch            | `true`        | `tenant.key.create`                                       |
-| `remove_branding`         | switch            | `false`       | the public layout: `false` shows the credit               |
-| `blocks`                  | `{ type: false }` | `{}` (all on) | (per block type when a tree is saved)                     |
-| `supporters.max`          | limit             | 1 000 000     | `form.submit`, for a new address only                     |
-| `mail.monthly_max`        | limit             | 1 000 000     | form mail and `mailing.edition.send`                      |
-| `mail.bulk_per_minute`    | limit             | 120           | `mailing.edition.deliver`: newsletter throughput          |
-| `media.storage_max_bytes` | limit             | 50 GiB        | `media.upload` (original plus every variant)              |
-| `operators.max`           | limit             | 50            | `tenant.member.invite` (members plus pending invitations) |
-| `custom_domains.max`      | limit             | 20            | `tenant.hostname.add`                                     |
-| `ai.assist`               | switch            | `true`        | `assist.alt.suggest`, `assist.translation.suggest`        |
-| `ai.monthly_max`          | limit             | 2 000         | the same two, proposals this calendar month               |
-| `ai.pending_max`          | limit             | 3             | the same two, proposals pending in the last ten minutes   |
-| `ai.operator_hourly_max`  | limit             | 30            | the same two, one operator's proposals in the last hour   |
+| Key                        | Kind              | Default       | Enforced in                                               |
+| -------------------------- | ----------------- | ------------- | --------------------------------------------------------- |
+| `mailing.enabled`          | switch            | `true`        | planned (`scripts/gates/entitlements-enforced.test.mjs`)  |
+| `donations.enabled`        | switch            | `true`        | `donation.create`                                         |
+| `custom_domain`            | switch            | `true`        | `tenant.hostname.add`                                     |
+| `api_keys`                 | switch            | `true`        | `tenant.key.create`                                       |
+| `remove_branding`          | switch            | `false`       | the public layout: `false` shows the credit               |
+| `public_site`              | switch            | `true`        | `tenant.visibility.update` and the gate of a closed site  |
+| `blocks`                   | `{ type: false }` | `{}` (all on) | (per block type when a tree is saved)                     |
+| `supporters.max`           | limit             | 1 000 000     | `form.submit`, for a new address only                     |
+| `mail.monthly_max`         | limit             | 1 000 000     | form mail and `mailing.edition.send`                      |
+| `mail.monthly_ceiling`     | limit             | 0             | the same two, where a soft `mail.monthly_max` refuses     |
+| `soft_limits`              | list of limits    | `[]` (none)   | `enforcedLimit`: `supporters.max`, `mail.monthly_max`     |
+| `mail.bulk_per_minute`     | limit             | 120           | `mailing.edition.deliver`: newsletter throughput          |
+| `media.storage_max_bytes`  | limit             | 50 GiB        | `media.upload` (original plus every variant)              |
+| `video.storage_max_bytes`  | limit             | 10 GiB        | `media.video.create` (originals and playback versions)    |
+| `video.stored_max_minutes` | limit             | 120           | `media.video.create` (minutes of video kept)              |
+| `operators.max`            | limit             | 50            | `tenant.member.invite` (members plus pending invitations) |
+| `custom_domains.max`       | limit             | 20            | `tenant.hostname.add`                                     |
+| `ai.assist`                | switch            | `true`        | `assist.alt.suggest`, `assist.translation.suggest`        |
+| `ai.monthly_max`           | limit             | 2 000         | the same two, proposals this calendar month               |
+| `ai.pending_max`           | limit             | 3             | the same two, proposals pending in the last ten minutes   |
+| `ai.operator_hourly_max`   | limit             | 30            | the same two, one operator's proposals in the last hour   |
 
 A refused action is `403` with `urn:mycel:problem:limit_exceeded` and an issue naming the key (`entitlements.limit.supporters.max`, `entitlements.feature-off`); the admin and the public pages turn that into "ask your host", never a price. Only growth is blocked: what a tenant already has stays published (ADR 015 rule 7).
+
+**A soft limit** (ADR 015 rule 9, [entitlements.md](entitlements.md#hard-and-soft)) refuses nothing at `max`. `soft_limits` takes `supporters.max` and `mail.monthly_max` and nothing else. A document that softens mail must also set `mail.monthly_ceiling`, at or above `mail.monthly_max`; without it, or with a ceiling and no soft mail, the answer is `400` with an issue on `mail.monthly_ceiling`. For a site that pays by size and one that is on trial:
+
+```json
+{ "supporters.max": 5000, "mail.monthly_max": 20000, "soft_limits": ["supporters.max", "mail.monthly_max"], "mail.monthly_ceiling": 40000 }
+{ "supporters.max": 250, "mail.monthly_max": 1000 }
+```
+
+The numbers are examples; what a tier holds is the hoster's (ADR 015 rule 3).
 
 **Status** is not an entitlement. A `suspended` tenant answers every command with `403 urn:mycel:problem:suspended`, except the two data-subject rights, export and `supporter.erase` (ADR 015 rule 7 as amended); queries keep working, so the public site stays readable and the admin stays open.
 
@@ -108,11 +192,15 @@ When a change shows: the API and the admin read entitlements and status with the
 
 ```sh
 mycel tenants list
-mycel tenants create <slug> <name> nl,en
+mycel tenants create <slug> <name> nl,en [--closed]
 mycel entitlements set <slug> '{"supporters.max": 250}'
 mycel status set <slug> suspended
 mycel operators erase <operator-id>
 mycel tenants admin-restore <slug> <e-mail>
+mycel tenants delete <slug> [--erase-operators]
+mycel tenants removals
+mycel tenants removals apply
+mycel tenants removals revoke <slug>
 mycel ops summary
 mycel ops list jobs|outbox|mail [<slug>]
 mycel ops retry jobs|outbox <id>

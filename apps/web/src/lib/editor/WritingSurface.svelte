@@ -191,21 +191,17 @@
         }
       }
       pending = [...pending, ...waiting];
-      editor.chain().setContent({ type: 'doc', content }).setMeta('paste', true).run();
+      editor.commands.setContent({ type: 'doc', content });
       reason = t('admin.editor.completeCards');
       return true;
     }
     // TipTap parses only our configured schema; unsupported formatting has no storage route.
     // Parsed here, not by TipTap: a string would reach its own DOMParser, a Trusted Types sink.
-    editor
-      .chain()
-      .insertContent(
-        PMDOMParser.fromSchema(editor.schema).parseSlice(withoutLineBreakNodes(parsed.body), {
-          preserveWhitespace: 'full',
-        }).content
-      )
-      .setMeta('paste', true)
-      .run();
+    editor.commands.insertContent(
+      PMDOMParser.fromSchema(editor.schema).parseSlice(withoutLineBreakNodes(parsed.body), {
+        preserveWhitespace: 'full',
+      }).content
+    );
     return true;
   }
 
@@ -293,8 +289,6 @@
     } else content.splice(at.index, 0, ...nodes);
     editor.commands.setContent({ type: 'doc', content });
     sync();
-    // The screen counts this as a change: leaving now asks, as after typing.
-    host.dispatchEvent(new Event('change', { bubbles: true }));
     const { send, isImage } = await import(/* @vite-ignore */ UPLOAD);
     let focused = false;
     for (const [i, file] of files.entries()) {
@@ -511,10 +505,12 @@
         payload = JSON.stringify(
           article ? { ...json, content: json.content ?? [], removedCardIds } : json
         );
-        // Paste commands bypass the browser's input event. Use ProseMirror's paste metadata
-        // on actual document updates to notify the same form that tracks native edits.
-        if (transaction.getMeta('paste'))
-          host.dispatchEvent(new Event('change', { bubbles: true }));
+        // The form counts what is unsaved by the browser's own events, and most edits fire none:
+        // the editor itself takes out a selection, cuts, pastes, formats and undoes. So every
+        // change of the document is reported here. Not when only a plugin added something, such
+        // as a block's id: nobody changed the text then. Rejected: naming the edits that count,
+        // which knew pasting and lost a sentence someone took out.
+        if (transaction.docChanged) host.dispatchEvent(new Event('change', { bubbles: true }));
       },
     });
     // TipTap installs extension node views at creation; set the native form portals afterwards.

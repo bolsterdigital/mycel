@@ -51,6 +51,7 @@ The contract the code is built against. How a decision gets here, and when one i
 | 044 | [Results come from Mycel's own data; an outside counter measures anonymous visits only](044-results-from-own-data-and-arrival.md)                               | accepted |
 | 045 | [One announcement bar at a time, which ends with what it points at](045-announcement-bar.md)                                                                    | accepted |
 | 046 | [A podcast is its own entity, and an episode is an article in it](046-podcasts-are-their-own-entity.md)                                                         | accepted |
+| 047 | [A site can be closed: visitors get one fixed page, its team views it with a pass](047-closed-site.md)                                                          | accepted |
 
 ## Summary of the frozen decisions
 
@@ -77,8 +78,9 @@ One line per decision, for orientation before a change; the ADR itself wins wher
 - **Results come from Mycel's own records, one definition per figure in core; an outside counter receives anonymous pageviews and at most a class of arrival, never an act; a completed act can carry `arrival` (`{ class, editionId? }`), derived by the server, off until an administrator switches it on, and read only by the result use cases, the access export and the tenant export** (ADR 044).
 - **An announcement bar is a row with one target (a content item or an address), words per locale and an end, its own or its target's; of the bars that are on, the one that began last shows, evaluated at read; switching on or off needs `content:publish`; a bar that is on holds its target out of the trash; the resolved bar is part of the ETag** (ADR 045).
 - **A podcast is an entity with its own page and feed; an article joins at most one, as an episode (needs audio or video, gets the episode layout) or as news; an article has up to five sections, because only what decides the form is exclusive; one check decides for the feed and every file; public and exclusive episodes share one podcast** (ADR 046, ADR 012).
+- **A site is open only when its own setting (`visibility`) and the hoster's right (`public_site`) both say so; a closed site answers every address with one fixed page that shows nothing of the site, except a short list of signed links in code; a member views it with a pass tied to the browser that began, which carries no right and falls outside the Invoker** (ADR 047).
 - **Tenants resolve from the hostname; custom domains are tenant data with on-demand TLS; admin never runs on tenant domains** (ADR 014).
-- **One edition; features and limits are an `entitlements` document per tenant, enforced in core; prices never in this repo** (ADR 015).
+- **One edition; features and limits are an `entitlements` document per tenant, enforced in core; prices never in this repo.** A limit is hard unless the document names it in `soft_limits`, which only supporters and monthly mail can be, mail with a ceiling (ADR 015).
 - **Readers are supporters with a magic-link session; content access is enforced server-side, teaser plus prompt for everyone else** (ADR 016).
 - **A tenant is one site; an organisation with several sites has several tenants; nothing is shared across tenants by default** (ADR 017).
 - **Scheduled publish pins a revision; saves carry `baseRevisionId`; a sent newsletter is an immutable edition; write, publish, send and export are separate capabilities; the teaser is explicit; access and caching apply to every representation; readiness is per locale** (ADR 018).

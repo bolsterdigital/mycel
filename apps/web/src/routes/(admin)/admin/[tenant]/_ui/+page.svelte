@@ -16,6 +16,8 @@
     Button,
     DocumentOutline,
     ItemBar,
+    PublicationActions,
+    PublicationButton,
     PublicationDrawer,
     LocaleSwitch,
     StatusCard,
@@ -32,6 +34,7 @@
     Section,
     StatusLine,
     Field,
+    FilterBar,
     FilterChips,
     Fieldset,
     FileDrop,
@@ -47,7 +50,9 @@
     Panel,
     RowAction,
     RowActions,
+    RowSelect,
     Select,
+    SiteLink,
     SubNav,
     Table,
     Tabs,
@@ -68,6 +73,14 @@
   const base = $derived(`/admin/${data.tenant.slug}`);
   const here = $derived(`${base}/_ui`);
   const sample = '/_admin/ui-sample.svg';
+  /** The publication button beside the one in the bar: a draft, online, planned, no version yet. */
+  const draft = { live: null, changes: false, pin: null };
+  const publicationStates = [
+    draft,
+    { ...draft, live: true },
+    { ...draft, pin: { revision: { latest: true } } },
+    undefined,
+  ];
   /** The formatting bar at rest: no text to act on, so nothing is on and history is empty. */
   const sampleFormatting = new Formatting(
     () => false,
@@ -493,21 +506,49 @@
     <Table
       id="ui-files"
       caption={t('admin.ui.catalogue.table.caption')}
+      level
+      select={{
+        id: 'ui-files-all',
+        name: 'all',
+        value: 'yes',
+        form: 'ui-row-actions-form',
+        label: t('admin.content.bulk.all'),
+      }}
+      count={plural(t, 'admin.content.list.found', data.rows.length, { n: data.rows.length })}
       columns={[
         { key: 'name', label: t('admin.ui.catalogue.table.name'), sortable: true },
-        { key: 'changed', label: t('admin.ui.catalogue.table.changed'), sortable: true },
         { key: 'size', label: t('admin.media.size'), numeric: true },
+        {
+          key: 'changed',
+          label: t('admin.ui.catalogue.table.changed'),
+          sortable: true,
+          time: true,
+        },
       ]}
       sort={data.sort}
       sortHref={(key, dir) => `${here}?sort=${key}&dir=${dir}#ui-table`}
     >
+      {#snippet tools()}
+        <Button variant="link" type="button">{t('admin.content.list.display')}</Button>
+      {/snippet}
       {#snippet rows()}
-        {#each data.rows as row (row.name)}
+        {#each data.rows as row, i (row.name)}
           {@const changed = date(row.changed)}
           <tr>
-            <td>{row.name}</td>
-            <td><time datetime={changed.iso} title={changed.full}>{changed.text}</time></td>
+            <td class="ui-table-select"
+              ><RowSelect
+                id="ui-files-{i}"
+                name="selected"
+                value={row.name}
+                form="ui-row-actions-form"
+                label={fill(t('admin.content.bulk.select'), { title: row.name })}
+              /></td
+            >
+            <th scope="row"><a href="#ui-table">{row.name}</a></th>
             <td class="numeric">{size(row.size)}</td>
+            <td class="time"
+              ><time datetime={changed.iso} title={changed.full}>{changed.text}</time></td
+            >
           </tr>
         {/each}
       {/snippet}
@@ -522,6 +563,20 @@
 
   <section aria-labelledby="ui-filter-chips">
     <h2 id="ui-filter-chips">{t('admin.content.list.chips')}</h2>
+    <FilterBar
+      label={t('admin.content.list.filter')}
+      submit={t('admin.content.list.submit')}
+      clear={{ href: '#ui-filter-chips', label: t('admin.content.list.clear') }}
+    >
+      <Field
+        id="ui-filter-q"
+        name="q"
+        type="search"
+        size="m"
+        label={t('admin.content.list.search')}
+        locale={data.locale}
+      />
+    </FilterBar>
     <FilterChips
       label={t('admin.content.list.chips')}
       items={[
@@ -580,7 +635,7 @@
         </Card>
       {/snippet}
     </CardGrid>
-    <EmptyState title={t('admin.ui.catalogue.empty.title')} level={3}>
+    <EmptyState title={t('admin.ui.catalogue.empty.title')} level={3} icon="file-text">
       <p>{t('admin.ui.catalogue.empty.body')}</p>
       {#snippet action()}
         <Button href="{base}/content/new">{t('admin.ui.catalogue.empty.action')}</Button>
@@ -787,10 +842,21 @@
       {/snippet}
       {#snippet actions()}
         <Button variant="secondary" type="button">{t('admin.content.edit.previewShort')}</Button>
+        <SiteLink href="/{data.tenant.slug}" locale={data.locale} />
         <Button variant="secondary" type="button">{t('admin.content.edit.save')}</Button>
-        <Button href="#catalogue-publication">{t('admin.content.action.openPublication')}</Button>
+        <PublicationButton
+          panel="catalogue-publication"
+          locale={data.locale}
+          state={{ live: true, changes: true, pin: null }}
+        />
       {/snippet}
     </ItemBar>
+    <p id="new-tab" class="ui-visually-hidden">{t('admin.content.edit.newTab')}</p>
+    <Actions>
+      {#each publicationStates as state, i (i)}
+        <PublicationButton panel="catalogue-publication" locale={data.locale} {state} />
+      {/each}
+    </Actions>
     <PublicationDrawer
       id="catalogue-publication"
       title={t('admin.content.publication.title')}
@@ -803,8 +869,14 @@
         state={t('admin.content.state.changed')}
         level={3}
       >
-        {#snippet actions()}<Button type="button">{t('admin.content.action.publishChanges')}</Button
-          >{/snippet}
+        {#snippet actions()}
+          <PublicationActions
+            locale={data.locale}
+            state={{ ...draft, live: true, changes: true, locale: 'nl', review: null }}
+            member={{ canWrite: true, canPublish: true }}
+            action={(name) => `?/${name}`}
+          />
+        {/snippet}
       </StatusCard>
     </PublicationDrawer>
   </section>

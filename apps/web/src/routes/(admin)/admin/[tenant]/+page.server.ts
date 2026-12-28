@@ -12,13 +12,16 @@
 // the operator may read them; it has no contour, since without either there is nothing to show.
 // "Visits" reads `analytics.settings.get`, a site administrator's read, so the widget is filled
 // for them and stays a contour for everyone else.
+// "View the site" beside the site's name opens the front page; a closed site has that link in the
+// line above every screen already (`+layout.svelte`), so it is not repeated here.
 // Rejected: a dashboard use case now (nothing to aggregate that the list cannot answer).
 import { can, entitled, pickAny, useCases, type ContentItem } from '@mycel/core';
+import { frontPageLink } from '#lib/server/content/address/view-links.js';
 import { runtime } from '#lib/server/runtime.js';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ parent, locals }) => {
-  const { capabilities, contentLocale: work, timeZone } = await parent();
+  const { tenant, capabilities, contentLocale: work, timeZone, viewClosedSite } = await parent();
   const { invoker } = runtime();
   const principal = locals.principal!;
   const row = (i: ContentItem) => ({
@@ -58,5 +61,6 @@ export const load: PageServerLoad = async ({ parent, locals }) => {
   const visits = capabilities.includes('tenant:admin')
     ? await invoker.run(useCases.getAnalyticsSettings, principal, {})
     : null;
-  return { usage, content, activity, gifts, visits };
+  const siteHref = viewClosedSite ? null : await frontPageLink(principal, tenant, work);
+  return { siteHref, usage, content, activity, gifts, visits };
 };

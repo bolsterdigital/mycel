@@ -27,7 +27,7 @@
 // list is a consent scope with a text the editors write, ADR 010 rule 6).
 
 import { z } from 'zod';
-import { entitled, limitOf, requireEntitled } from '../entitlements/guards.js';
+import { entitled, enforcedLimit, requireEntitled } from '../entitlements/guards.js';
 import { UseCaseError } from '../errors.js';
 import { t } from '../i18n/index.js';
 import type { DomainEvent, Subscriber, TransactionContext } from '../ports.js';
@@ -327,7 +327,7 @@ async function announce(
       ? 'no_sending_domain'
       : !recipients
         ? 'no_recipients'
-        : used + recipients > limitOf(ctx.principal, 'mail.monthly_max')
+        : used + recipients > enforcedLimit(ctx.principal, 'mail.monthly_max')
           ? 'monthly_limit'
           : null;
   const editionId = skipped ? null : ctx.ids.next();

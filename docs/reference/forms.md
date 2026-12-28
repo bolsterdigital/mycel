@@ -91,8 +91,8 @@ A submission is kept for 24 calendar months, or the fewer months the site set wi
 
 | Constant                        | Value             | Where                                       | Why                                                                  |
 | ------------------------------- | ----------------- | ------------------------------------------- | -------------------------------------------------------------------- |
-| `RATE_LIMITS.perIp`             | 10 per 10 min     | `packages/core/src/forms/spam.ts`           | visible 429 for a flood from one address                             |
-| `RATE_LIMITS.perIpUnproven`     | 3 per hour        | `packages/core/src/forms/spam.ts`           | stricter bucket for posts without a proof, on top of `perIp`         |
+| `RATE_LIMITS.perIp`             | 100 per 10 min    | `packages/core/src/forms/spam.ts`           | visible 429 for a flood; an office or school shares one address      |
+| `RATE_LIMITS.perIpUnproven`     | 10 per hour       | `packages/core/src/forms/spam.ts`           | stricter bucket for posts without a proof, on top of `perIp`         |
 | `CONFIRMATION_COOLDOWN_SECONDS` | 24 h              | `packages/core/src/forms/spam.ts`           | one confirmation mail per address per form, silently                 |
 | `MAX_TOKEN_AGE_MS`              | 24 h              | `packages/core/src/forms/spam.ts`           | an older timing token is invalid                                     |
 | `minFillSeconds`                | default 3, max 60 | `packages/core/src/forms/model.ts`          | faster than this is treated as a bot                                 |

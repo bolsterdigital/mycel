@@ -40,7 +40,7 @@ Each process gets only the database login it needs (ADR 011 rule 1):
 | `worker`   | Delivers outbox events, sends mail, runs scheduled jobs; also where `mycel` and `mcp` run.                   | the owner, plus the two                                                                          |
 | `caddy`    | TLS and routing (`docker/caddy/Caddyfile`).                                                                  | none                                                                                             |
 
-Neither `api` nor `web` has the owner's `DATABASE_URL`; a flaw in either cannot bypass tenant isolation through it. Caddy answers 404 from outside for `/internal/*`, `/readyz` and `/metrics` on every site, and for `/readyz`, `/metrics` and `/platform/*` on the API host; those are for the compose network only.
+Neither `api` nor `web` has the owner's `DATABASE_URL`; a flaw in either cannot bypass tenant isolation through it. Caddy answers 404 from outside for `/internal/*`, `/readyz` and `/metrics` on every site, and for `/readyz`, `/metrics` and `/platform/*` on the API host; those are for the compose network only. There `api` listens on port 3000, `web` on 3001 and `worker` on 3002; `compose.yml` says why they differ.
 
 ## Certificates and custom domains
 
@@ -49,6 +49,35 @@ Caddy gets a certificate the first time a name is requested, after asking `web` 
 Set `SECURITY_CONTACT` in `.env` to a `mailto:`, `https:` or `tel:` address you read: it becomes `/.well-known/security.txt` on every host, and without it that address is a 404. `docs/reference/hostnames.md` has the table per host.
 
 The Caddyfile here keeps no access log. If you add one, or put another proxy or load balancer in front, leave the query string and the `Referer` header out of it: a query can hold a token, and Mycel promises visitors that where they came from is not kept ([`docs/reference/analytics.md`](reference/analytics.md#arrivals)).
+
+## A CDN or another proxy in front
+
+Forms count posts per visitor address: 100 in ten minutes, and 10 an hour for a browser that sends no proof of work ([forms.md](reference/forms.md#constants)). As installed, Caddy faces the internet, takes the address of the connection and replaces any `X-Forwarded-For` a visitor sends. Put a CDN, a load balancer or another proxy in front and every connection comes from there: all visitors share a few addresses, and a busy form answers "too many attempts" to people who did nothing wrong.
+
+Tell Caddy which addresses belong to that proxy, and have it pass on the one visitor address it worked out. In `docker/caddy/Caddyfile`, inside the global block at the top:
+
+```
+	servers {
+		trusted_proxies static 192.0.2.0/24 2001:db8::/32
+		trusted_proxies_strict
+	}
+```
+
+and in the `https://` block, in place of `reverse_proxy {$WEB_ADDRESS}`:
+
+```
+	reverse_proxy {$WEB_ADDRESS} {
+		header_up X-Forwarded-For {client_ip}
+	}
+```
+
+Then `docker compose up -d --force-recreate caddy`.
+
+- **List only the ranges your provider publishes for its proxies**, and keep them up to date. Whoever connects from a listed address decides which visitor address, hostname and scheme Mycel sees; never list a range visitors can come from.
+- **Keep `trusted_proxies_strict`.** A CDN usually appends the address it saw to what the visitor sent. Strict reads that list from the right; without it a visitor can invent an address per post and escape the limit.
+- **Keep the `header_up` line.** With trusted proxies alone, Caddy passes on the whole list with the proxy last, and Mycel reads the last address: again everybody shares one.
+- **The proxy in front must pass on the visitor's hostname**, in `Host` and in `X-Forwarded-Host` if it sends that: the hostname decides which site is served.
+- **Check it** from two networks, a phone off Wi-Fi for one: exceed the hourly limit without JavaScript on the first, and the second can still post.
 
 ## Storage
 
@@ -65,7 +94,7 @@ The bucket then lives on the same disk as the database: a lost disk loses both, 
 
 ## The command line
 
-`docker compose run --rm worker mycel <command>`; `mycel` without arguments prints the list. Besides `setup` and `blob init` it creates tenants, sets their entitlements and status, and lists and recovers stuck work: [`docs/reference/platform-api.md`](reference/platform-api.md) § The CLI. `mycel version` prints the version of the image.
+`docker compose run --rm worker mycel <command>`; `mycel` without arguments prints the list. Besides `setup` and `blob init` it creates tenants, sets their entitlements and status, removes a suspended site, and lists and recovers stuck work: [`docs/reference/platform-api.md`](reference/platform-api.md) § The CLI. `mycel version` prints the version of the image.
 
 **Moving a WordPress site in.** `mycel wordpress plan --file <export.xml>` reads an export from Tools → Export, All content (or `wp export` without `--post_type`: the people grids of a Dreamkit site name their categories by term id, and only a full export carries those terms) and prints what would come over: pages, articles, files, authors, Wings people and organisations with their categories as person groups, sections, and every block, shortcode or image without alt text that does not. `mycel wordpress import --tenant <slug> --file <export.xml>` then fills an empty site through the same use cases an editor uses, with slugs, languages (Polylang) and publication dates kept. Files come from `--media-dir` (a copy of `wp-content/uploads`) or are downloaded over https from the export's own site. A site that already has content is refused unless `--into-existing`; the old ids and the new ones are written to `<export.xml>.mycel-ids.json`.
 
@@ -85,7 +114,7 @@ Stdio is the transport this release ships; the agent sees exactly the tools and 
 
 ## Upgrading
 
-Pin `MYCEL_IMAGE` to the new release, check out the same release of this repository, then `docker compose pull && docker compose up -d`. `migrate` runs before the other services start; migrations only move forward. Which versions may be skipped and what a rollback can and cannot do: [upgrading.md](upgrading.md).
+Pin `MYCEL_IMAGE` to the new release, check out the same release of this repository, then `docker compose pull && docker compose up -d`. `migrate` runs before the other services start; migrations only move forward. If you changed `docker/caddy/Caddyfile`, write `{$WEB_ADDRESS}` where it says `web:3000`: since the release after 0.1.0 `web` listens on another port. Which versions may be skipped and what a rollback can and cannot do: [upgrading.md](upgrading.md).
 
 The site search finds a page from its publication onwards. After the upgrade that brings it (migration 0055), pages published before it are found only after their next save, unless you index them once: `docker compose run --rm worker mycel search rebuild` (every site, or `--tenant <slug>` for one). Running it again is harmless.
 
@@ -95,7 +124,7 @@ As installed, one worker sends three or four mails a second, which is enough for
 
 ## Backups
 
-The `backup` service takes the database and the media files into one encrypted [restic](https://restic.net) snapshot, applies the retention policy and exits ([`docker/backup/backup.sh`](../docker/backup/backup.sh)). Run as `backup erasures`, it takes only the register of erased supporters, in seconds, so that an erasure is in a backup within 15 minutes rather than a day. It has no schedule of its own: the host runs both, so a failed run is a failed cron job or timer that you see, not a container that quietly restarts.
+The `backup` service takes the database and the media files into one encrypted [restic](https://restic.net) snapshot, applies the retention policy and exits ([`docker/backup/backup.sh`](../docker/backup/backup.sh)). Run as `backup erasures`, it takes only the registers of what was erased (supporters, persons, operators) and of removed sites, in seconds, so that an erasure is in a backup within 15 minutes rather than a day. It has no schedule of its own: the host runs both, so a failed run is a failed cron job or timer that you see, not a container that quietly restarts.
 
 **What it needs.** In `.env` (section "Backups" of `.env.example`):
 
@@ -145,7 +174,7 @@ WantedBy=timers.target
 
 Then `systemctl enable --now mycel-backup.timer`.
 
-**Schedule the erasure register** every 15 minutes as well. Without it, a supporter erased after last night's snapshot comes back when you restore that snapshot after losing the server, and nothing remembers the erasure. The run copies the register (a hash per address, never the address) into a small snapshot of its own and then records, per registration, that a backup holds it; until then the registration counts as not yet secured (`mycel erasures status`, and a warning on the site's status page after an hour). The full run records the same for what its dump holds. With cron:
+**Schedule the erasure register** every 15 minutes as well. Without it, a supporter erased after last night's snapshot comes back when you restore that snapshot after losing the server, and nothing remembers the erasure. The run copies the register (a hash per address, never the address) into a small snapshot of its own and then records, per registration, that a backup holds it; until then the registration counts as not yet secured (`mycel erasures status`, and a warning on the site's status page after an hour). The full run records the same for what its dump holds. The register of removed sites ([`reference/platform-api.md`](reference/platform-api.md#removing-a-site)) travels in the same snapshot, for the same reason. With cron:
 
 ```sh
 */15 * * * * cd /srv/mycel && docker compose --profile backup run --rm -T backup erasures >>/var/log/mycel-backup-erasures.log 2>&1
@@ -207,7 +236,7 @@ The newest line should be from last night. A monitoring check can run the same c
 
 ## Restore
 
-A restore puts a snapshot back on a box with an empty database ([`docker/backup/restore.sh`](../docker/backup/restore.sh)). It runs as the schema owner, an ordinary role: it first creates the database roles the snapshot names, then loads the dump in one transaction (any error rolls it back) and copies the media files into the bucket. It refuses a database that already has tables. CI rehearses exactly this every month on an empty runner and on every change to the backup ([`restore-drill.yml`](../.github/workflows/restore-drill.yml), [`scripts/drill/drill-run.sh`](../scripts/drill/drill-run.sh)): it compares every table and every media file before and after, restores an older snapshot and proves that erasures registered after it are applied again, also one that only the 15-minute register backup held (the addresses in no table, the event counts unchanged), runs the tenant-isolation and hostname conformance suites against the restored database and waits for a ready worker; the job summary shows the measured RTO. It starts by building the backup image on its own: the image pins Alpine by digest and restic, rclone and the Postgres client by a floor, and the drill prints the versions that release actually ships and names a tool above its floor as pin drift, apart from a build that fails for another reason.
+A restore puts a snapshot back on a box with an empty database ([`docker/backup/restore.sh`](../docker/backup/restore.sh)). It runs as the schema owner, an ordinary role: it first creates the database roles the snapshot names, then loads the dump in one transaction (any error rolls it back) and copies the media files into the bucket. It refuses a database that already has tables. CI rehearses exactly this every month on an empty runner and on every change to the backup ([`restore-drill.yml`](../.github/workflows/restore-drill.yml), [`scripts/drill/drill-run.sh`](../scripts/drill/drill-run.sh)): it compares every table and every media file before and after, restores an older snapshot and proves that erasures registered after it are applied again, also one that only the 15-minute register backup held (the addresses in no table, the event counts unchanged), proves that a site removed since is gone again and one whose removal was revoked stays, runs the tenant-isolation and hostname conformance suites against the restored database and waits for a ready worker; the job summary shows the measured RTO. It starts by building the backup image on its own: the image pins Alpine by digest and restic, rclone and the Postgres client by a floor, and the drill prints the versions that release actually ships and names a tool above its floor as pin drift, apart from a build that fails for another reason.
 
 On a new server, with this repository at the same release and the same `.env` (the restic and database passwords above all):
 
@@ -219,14 +248,17 @@ On a new server, with this repository at the same release and the same `.env` (t
    ```
 
 3. Migrate, without starting the sites yet: `docker compose run --rm migrate`. It brings a snapshot from an older release up to this one and turns the two runtime roles into logins again.
-4. Apply the erasures, always and before the sites open again, so that everybody erased since the restored snapshot was taken is erased again:
+4. Apply the erasures and the removed sites, always and before the sites open again, so that everybody erased and every site removed since the restored snapshot was taken goes again:
 
    ```sh
    docker compose --profile restore run --rm restore erasures latest
    docker compose run --rm worker mycel erasures apply
+   docker compose run --rm worker mycel tenants removals apply
    ```
 
-   The first loads into the restored database the erasure register of the newest erasures snapshot (at most 15 minutes old) and of the newest full snapshot, and prints per source how many registrations were new ([`docker/backup/restore-erasures.sh`](../docker/backup/restore-erasures.sh)); the second erases every registered operator account the restored database holds again (ADR 035 rule 2; the operator register travels in the same snapshots) and makes every registered supporter anonymous again in every table, and prints how many operators and rows it changed. A second run changes nothing. If restic cannot list or read the snapshots of either source, the first command stops with an error and loads nothing: do not open the sites, fix access to the repository and run it again. Only an empty list counts as "no erasures snapshot yet". Full snapshots also retain `supporter_lifecycles` (migration 0046, ADR 032). The register-only snapshot keeps its existing five-column format and never creates readmission evidence. Apply preserves proven explicit readmission strictly after the latest registration, erases restored old submissions even without their projection, and lets a newer second request invalidate that readmission too. An old archive without lifecycle evidence is not treated as a new signup. Keep every front and worker stopped until both commands succeed. The database backup conformance suite rehearses this overlay and repeated apply; the full restic drill remains the proof of snapshot transport. The contract is in [`reference/export.md`](reference/export.md#erasure-register).
+   The first loads into the restored database the erasure register of the newest erasures snapshot (at most 15 minutes old) and of the newest full snapshot, and prints per source how many registrations were new ([`docker/backup/restore-erasures.sh`](../docker/backup/restore-erasures.sh)); the second erases every registered operator account the restored database holds again (ADR 035 rule 2; the operator register travels in the same snapshots) and makes every registered supporter anonymous again in every table, and prints how many operators and rows it changed. A second run changes nothing. If restic cannot list or read the snapshots of either source, the first command stops with an error and loads nothing: do not open the sites, fix access to the repository and run it again. Only an empty list counts as "no erasures snapshot yet". Full snapshots also retain `supporter_lifecycles` (migration 0046, ADR 032). The register-only snapshot keeps its existing five-column format and never creates readmission evidence. Apply preserves proven explicit readmission strictly after the latest registration, erases restored old submissions even without their projection, and lets a newer second request invalidate that readmission too. An old archive without lifecycle evidence is not treated as a new signup. Keep every front and worker stopped until all three commands succeed. The database backup conformance suite rehearses this overlay and repeated apply; the full restic drill remains the proof of snapshot transport. The contract is in [`reference/export.md`](reference/export.md#erasure-register).
+
+   The third removes every site in the register of removed sites that the snapshot brought back, rows and files, and prints one line per site ([`reference/platform-api.md`](reference/platform-api.md#removing-a-site)). The first command loaded that register too; per site its newest state wins, so a site whose removal was revoked stays. Two cases ask something of you. Restoring to get a removed site back: run `docker compose run --rm worker mycel tenants removals revoke <slug>` between the first command and the third. And a site printed as `active again` was registered but, as far as the register knows, not removed yet, while the snapshot has it switched on: suspend it (`mycel status set <slug> suspended`) and run the third command again, or revoke the removal.
 
 5. Start the stack: `docker compose up -d`. Check: `docker compose ps` shows every service healthy, and the sites answer.
 

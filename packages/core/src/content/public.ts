@@ -161,6 +161,8 @@ export const PublishedItem = z.object({
   vacancy: PublishedVacancy.optional(),
   /** `false` where the item hides the site's pre-footer zone; absent shows it. */
   prefooter: z.literal(false).optional(),
+  /** `false` where the item keeps the site's announcement bar off (ADR 045 rule 7). */
+  announcement: z.literal(false).optional(),
   /**
    * The dossier boxes under the item (MY-260), in the order of its document; absent when it
    * shows none. Only dossiers published in this locale, each with its public members.
@@ -191,7 +193,7 @@ export type PublishedItem = z.infer<typeof PublishedItem>;
 export type HeaderAction = NonNullable<NonNullable<PublishedItem['presentation']>['action']>;
 
 /** The slug of the page at the site's root. */
-const FRONT_PAGE = 'index';
+export const FRONT_PAGE = 'index';
 
 /**
  * The site-root path of an item in a locale (brief #8c § 8): `/<slug>` for a page, `/` for the
@@ -334,6 +336,7 @@ export const getPublished = defineUseCase({
       lead: doc.lead?.[chosen] ?? null,
       effective,
       ...(doc.prefooter === false ? { prefooter: false as const } : {}),
+      ...(doc.announcement === false ? { announcement: false as const } : {}),
       ...(dossiers.length ? { dossiers } : {}),
       ...(more.length ? { readMore: more } : {}),
       ...(episodes ? { episodes } : {}),

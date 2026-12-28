@@ -73,6 +73,7 @@ A tenant handler throws when the job has no tenant, a platform handler when it h
 | `tenant.export.expire`       | daily   | `YYYY-MM-DD`    | `mycel_app` per tenant ([export.md](export.md))                                                                           |
 | `erasures.apply`             | daily   | `YYYY-MM-DD`    | `mycel_erasure` per tenant: the register again, as `mycel erasures apply`                                                 |
 | `retention.apply`            | daily   | `YYYY-MM-DD`    | `mycel_retention` per tenant: what passed its term (§ Retention)                                                          |
+| `tenants.remove`             | hourly  | `YYYY-MM-DDTHH` | `mycel_removal` per registered site: rows, then files ([platform-api.md](platform-api.md#removing-a-site))                |
 | `donations.reconcile`        | hourly  | `YYYY-MM-DDTHH` | `mycel_app` per tenant: payments left open ([donations.md](donations.md))                                                 |
 | `subscriptions.charge`       | hourly  | `YYYY-MM-DDTHH` | `mycel_app` per tenant: due gifts charged ([donations.md](donations.md))                                                  |
 | `results.mails`              | hourly  | `YYYY-MM-DDTHH` | `mycel_app` per tenant: closed campaigns, milestones and the past month reported ([mail.md](mail.md#mails-about-results)) |

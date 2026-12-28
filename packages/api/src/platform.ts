@@ -24,9 +24,14 @@ import {
   Locale,
   type Logger,
   noopLogger,
+  type OpenInvitation,
   type OperatorErasureResult,
   notFound,
+  SiteVisibility,
+  TenantRemovalInput,
+  type TenantRemoval,
   TenantStatus,
+  type TenantUsage,
   UseCaseError,
   zodIssues,
 } from '@mycel/core';
@@ -43,6 +48,7 @@ export interface PlatformTenantView {
   defaultLocale: string;
   locales: string[];
   status: TenantStatus;
+  visibility: SiteVisibility;
   primaryHostname: string | null;
   storedEntitlements: EntitlementsDocument;
   entitlements: Entitlements;
@@ -56,15 +62,34 @@ export interface PlatformStore {
     locales: string[];
     defaultLocale?: string | undefined;
     entitlements?: EntitlementsDocument | undefined;
+    visibility?: SiteVisibility | undefined;
   }): Promise<PlatformTenantView>;
   list(): Promise<PlatformTenantView[]>;
   get(id: string): Promise<PlatformTenantView | null>;
   setEntitlements(id: string, document: unknown): Promise<PlatformTenantView | null>;
   setStatus(id: string, status: TenantStatus): Promise<PlatformTenantView | null>;
+  /** What `tenant.usage.get` answers the site's own admin; null for an unknown tenant. */
+  usage(id: string): Promise<TenantUsage | null>;
+  /**
+   * The site's open invitations, read in its own transaction: who waits for an account. Null for
+   * an unknown tenant.
+   */
+  invitations(id: string): Promise<OpenInvitation[] | null>;
+  /** Send the mail of one open invitation, once a day at most; null for an unknown tenant. */
+  sendInvitation(id: string, operatorId: string): Promise<OpenInvitation | null>;
   /** ADR 035 rules 1 to 3: the account, its memberships and keys on every tenant, by id. */
   eraseOperator(operatorId: string): Promise<OperatorErasureResult>;
   /** ADR 035 rule 3: `tenant:admin` for an address, only on a tenant without an admin. */
   restoreAdmin(tenantId: string, email: string): Promise<AdminRestoreResult | null>;
+  /**
+   * ADR 015 rule 7: register the removal of a suspended site; null for an unknown tenant. The
+   * worker removes, within the hour.
+   */
+  remove(id: string, input: TenantRemovalInput): Promise<TenantRemoval | null>;
+  /** The register of removed sites, newest first. */
+  removals(): Promise<TenantRemoval[]>;
+  /** Withdraw a registration in force; null when there is none for that id. */
+  revokeRemoval(id: string): Promise<TenantRemoval | null>;
   /** Stuck work across tenants, read as mycel_ops (TODO #17c, migration 0016). */
   ops: PlatformOpsStore;
 }
@@ -118,6 +143,7 @@ const CreateTenant = z
     locales: z.array(Locale).min(1),
     defaultLocale: Locale.optional(),
     entitlements: EntitlementsDocument.optional(),
+    visibility: SiteVisibility.optional(),
   })
   .strict();
 const SetStatus = z.object({ status: TenantStatus }).strict();
@@ -177,6 +203,25 @@ export function createPlatformApp({
     c.json(found(await store.get(parse(Id, c.req.param('id')))))
   );
 
+  app.get('/tenants/:id/usage', async (c) =>
+    c.json(found(await store.usage(parse(Id, c.req.param('id')))))
+  );
+
+  // Who was invited to a site and has not logged in since, for the hoster who makes the accounts
+  // (INVITATIONS_AWAIT_HOSTER): an address and a time each, and the id that sends the mail Mycel
+  // held back. The log names the operator id, never the address.
+  app.get('/tenants/:id/invitations', async (c) =>
+    c.json({ invitations: found(await store.invitations(parse(Id, c.req.param('id')))) })
+  );
+
+  app.post('/tenants/:id/invitations/:operatorId/send', async (c) => {
+    const id = parse(Id, c.req.param('id'));
+    const operatorId = parse(Id, c.req.param('operatorId'));
+    const invitation = found(await store.sendInvitation(id, operatorId));
+    log.info('platform: invitation sent', { tenantId: id, operatorId });
+    return c.json(invitation);
+  });
+
   app.put('/tenants/:id/entitlements', async (c) => {
     const id = parse(Id, c.req.param('id'));
     const tenant = found(await store.setEntitlements(id, await readJson(c.req)));
@@ -219,6 +264,32 @@ export function createPlatformApp({
       kind: restored.kind,
     });
     return c.json(restored);
+  });
+
+  // ADR 015 rule 7: removing a site is asked here and carried out by the worker, under a role no
+  // front can enter (ADR 011 rule 2). Only a suspended site, and not one whose gifts still run.
+  // The answer is the register row; the site is gone when `GET /tenants/:id` answers 404.
+  app.post('/tenants/:id/delete', async (c) => {
+    const id = parse(Id, c.req.param('id'));
+    const input = parse(TenantRemovalInput, await readJson(c.req));
+    const removal = found(await store.remove(id, input));
+    log.info('platform: tenant removal registered', {
+      tenantId: id,
+      slug: removal.slug,
+      eraseOperators: removal.eraseOperators,
+    });
+    return c.json(removal, 202);
+  });
+
+  app.get('/removals', async (c) => c.json({ removals: await store.removals() }));
+
+  // A site removed by mistake and brought back from a backup would be removed again.
+  app.post('/removals/:id/revoke', async (c) => {
+    const id = parse(Id, c.req.param('id'));
+    const removal = await store.revokeRemoval(id);
+    if (!removal) throw notFound('removal in force');
+    log.info('platform: tenant removal revoked', { tenantId: id, slug: removal.slug });
+    return c.json(removal);
   });
 
   // Stuck work (TODO #17c): counts per tenant, then the rows, a page at a time; and the three

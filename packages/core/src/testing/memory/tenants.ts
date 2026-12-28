@@ -1,7 +1,7 @@
 // A tenant's own platform rows in memory: hostnames, usage counts, export requests, the launch
 // checklist's state, and the cross-tenant hostname resolution of `SiteDirectory`.
 
-import type { UsageReader } from '../../entitlements/ports.js';
+import type { TrafficLedger, UsageReader } from '../../entitlements/ports.js';
 import type { LaunchStepRepository } from '../../launch/ports.js';
 import type { Clock } from '../../ports.js';
 import { isActiveExport, type TenantExportRecord } from '../../tenants/exports.js';
@@ -82,6 +82,28 @@ export function memoryUsage(s: TenantStore, clock: Clock): UsageReader {
     customHostnames: async () =>
       [...s.hostnames.values()].filter((h) => h.kind === 'custom').length,
     operators: async () => s.members.size,
+  };
+}
+
+/** `ctx.traffic`: the sums of `media_traffic`, a row per month. */
+export function memoryTraffic(s: TenantStore): TrafficLedger {
+  const row = (month: string) => {
+    if (!s.traffic.has(month)) s.traffic.set(month, { audio: 0, video: 0, signalledAt: null });
+    return s.traffic.get(month)!;
+  };
+  return {
+    add: async (month, kind, bytes) => void (row(month)[kind] += bytes),
+    set: async (month, kind, bytes) => void (row(month)[kind] = bytes),
+    async month(month) {
+      const { audio, video } = s.traffic.get(month) ?? { audio: 0, video: 0 };
+      return { audio, video };
+    },
+    async claimSignal(month, threshold, at) {
+      const found = s.traffic.get(month);
+      if (!found || found.signalledAt || found.audio + found.video < threshold) return false;
+      found.signalledAt = at;
+      return true;
+    },
   };
 }
 

@@ -13,6 +13,15 @@
 # DATABASE_URL; `api` and `web` get the application and authentication logins.
 # Rejected: one `env_file` for every service, which gives api and web the owner's credentials.
 
+# `web`, `api` and `worker` each listen on a port of their own. An update gives containers new
+# addresses, and a proxy that still dials the old one can reach another service there. On a shared
+# port that service answers: every site is a 404 for as long as traffic keeps the connection open,
+# while every health check is green. On its own port the connection is refused and the next request
+# looks the name up again.
+# Rejected: fixed addresses, which can clash with a network the server already has; and Caddy
+# without connection reuse, which still let single requests through to the wrong service and cost
+# about 40% of the requests a second.
+
 x-image: &image ${MYCEL_IMAGE:-ghcr.io/bolsterdigital/mycel:latest}
 
 # What every process of the image reads (packages/api/src/runtime/config.ts, `loadConfig`).
@@ -47,6 +56,7 @@ x-runtime-env: &runtime-env
   SOCIAL_CONVERSATION_BLUESKY: ${SOCIAL_CONVERSATION_BLUESKY:-0}
   SOCIAL_CONVERSATION_MASTODON_ORIGINS:
   BUNNY_VIDEO_LIBRARIES:
+  BUNNY_STATISTICS_KEY:
   PAYMENT_PROVIDER:
   ASSIST_PROVIDER:
   ASSIST_PROVIDER_LABEL:
@@ -62,6 +72,7 @@ x-runtime-env: &runtime-env
   OIDC_CLIENT_SECRET:
   OIDC_SCOPES:
   PLATFORM_API_TOKEN:
+  INVITATIONS_AWAIT_HOSTER:
   PLATFORM_CREDIT_URL:
   LOG_LEVEL:
   ERROR_REPORTING_DSN:
@@ -128,6 +139,7 @@ services:
     environment:
       <<: *runtime-env
       MYCEL_WORKER: 'off'
+      PORT: '3000'
     depends_on: *after-migrate
 
   # Public sites and the admin, behind Caddy.
@@ -137,6 +149,7 @@ services:
     restart: unless-stopped
     environment:
       <<: *runtime-env
+      PORT: '3001'
     depends_on: *after-migrate
 
   # Outbox, jobs and the CLI: `docker compose run --rm worker mycel <command>` and
@@ -148,6 +161,7 @@ services:
     environment:
       <<: *runtime-env
       DATABASE_URL: *owner-url
+      PORT: '3002'
       # The API key the MCP entrypoint acts with (docs/self-hosting.md § MCP).
       MYCEL_API_KEY:
     depends_on: *after-migrate
@@ -162,6 +176,9 @@ services:
     environment:
       ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL}
       API_HOST: ${API_HOST:?set API_HOST}
+      # Here and not in the Caddyfile: a changed value makes `up -d` replace Caddy, a changed
+      # mounted file does not, and then Caddy would keep dialling the port of the last release.
+      WEB_ADDRESS: web:3001
     volumes:
       - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data

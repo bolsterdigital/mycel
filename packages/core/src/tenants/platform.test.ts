@@ -26,6 +26,7 @@ describe('planTenant', () => {
       locales: ['nl'],
       defaultLocale: 'nl',
       entitlements: {},
+      visibility: 'public',
       hostname: 'bij1.mycel.test',
     });
     expect(
@@ -80,6 +81,31 @@ describe('parseEntitlementsDocument and parseTenantStatus', () => {
   it('accept what the schema accepts', () => {
     expect(parseEntitlementsDocument({ api_keys: false })).toEqual({ api_keys: false });
     expect(parseTenantStatus('suspended')).toBe('suspended');
+  });
+
+  it('take a soft limit only where one can be soft, and soft mail only with its ceiling', () => {
+    const soft = { soft_limits: ['supporters.max', 'mail.monthly_max'] };
+    const ok = { ...soft, 'mail.monthly_max': 10, 'mail.monthly_ceiling': 10 };
+    expect(parseEntitlementsDocument(ok)).toEqual(ok);
+    expect(parseEntitlementsDocument({ soft_limits: ['supporters.max'] })).toEqual({
+      soft_limits: ['supporters.max'],
+    });
+    expect(refusal(() => parseEntitlementsDocument({ soft_limits: ['operators.max'] })).code).toBe(
+      'invalid_input'
+    );
+    const ceiling = (document: unknown) =>
+      refusal(() => parseEntitlementsDocument(document)).issues;
+    expect(ceiling(soft)).toEqual([
+      { path: 'mail.monthly_ceiling', message: 'required when mail.monthly_max is soft' },
+    ]);
+    expect(ceiling({ ...soft, 'mail.monthly_max': 10, 'mail.monthly_ceiling': 9 })).toEqual([
+      { path: 'mail.monthly_ceiling', message: 'must not be under mail.monthly_max' },
+    ]);
+    // Without a limit of its own the document reads to the default limit.
+    expect(ceiling({ ...soft, 'mail.monthly_ceiling': 9 })).toHaveLength(1);
+    expect(ceiling({ 'mail.monthly_ceiling': 9 })).toEqual([
+      { path: 'mail.monthly_ceiling', message: 'only above a soft mail.monthly_max' },
+    ]);
   });
 
   it('refuse anything else as invalid input', () => {

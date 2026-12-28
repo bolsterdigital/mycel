@@ -12,12 +12,13 @@ describe('signals', () => {
     lag: number;
     waiting: number;
     sites: Record<string, { supporters: number; mail: number } | Error>;
+    traffic: Record<string, { audio: number; video: number } | Error | null>;
   };
   let s: ReturnType<typeof signals>;
 
   beforeEach(() => {
     given = [];
-    state = { lag: 0, waiting: 0, sites: {} };
+    state = { lag: 0, waiting: 0, sites: {}, traffic: {} };
     s = signals({
       lag: async () => ({ outboxLagSeconds: state.lag }),
       mailWaiting: async () => state.waiting,
@@ -29,6 +30,11 @@ describe('signals', () => {
           supporters: { used: site.supporters, max: 1000 },
           mail: { used: site.mail, max: 1000 },
         };
+      },
+      traffic: async (id) => {
+        const sent = state.traffic[id] ?? null;
+        if (sent instanceof Error) throw sent;
+        return sent;
       },
       mailQuota: 1500,
       errors: {
@@ -78,6 +84,22 @@ describe('signals', () => {
     ]);
   });
 
+  it('says once that a site is over a limit, which only a soft limit allows', async () => {
+    state.sites = { a: { supporters: 1001, mail: 1001 }, b: { supporters: 1000, mail: 1000 } };
+    await s.limits();
+    await s.limits();
+    expect(given.filter((g) => g.tenantId === 'a').map((g) => g.message)).toEqual([
+      'site a is near its supporter limit',
+      'site a is over its supporter limit',
+      'site a is over its mail limit for this month',
+      'site a is near its mail limit for this month',
+    ]);
+    expect(given.filter((g) => g.tenantId === 'b').map((g) => g.message)).toEqual([
+      'site b is near its supporter limit',
+      'site b is near its mail limit for this month',
+    ]);
+  });
+
   it('adds up the mail of all sites against the quota of the account', async () => {
     state.sites = {
       a: { supporters: 0, mail: 525 },
@@ -91,5 +113,23 @@ describe('signals', () => {
         tags: { used: '1050', max: '1500' },
       }),
     ]);
+  });
+
+  it('passes on that a site sent a terabyte, and a site that cannot be read silences no other', async () => {
+    state.sites = { a: { supporters: 0, mail: 0 }, b: { supporters: 0, mail: 0 } };
+    state.traffic = { a: new Error('provider down'), b: { audio: 4, video: 6 } };
+    await s.limits();
+    expect(given).toEqual([
+      {
+        message: 'site b sent more than a terabyte of sound and video',
+        job: 'signals',
+        tenantId: 'b',
+        tags: { audio: '4', video: '6' },
+      },
+    ]);
+    // The month's row remembers the signal: the next look is told nothing.
+    state.traffic = {};
+    await s.limits();
+    expect(given).toHaveLength(1);
   });
 });

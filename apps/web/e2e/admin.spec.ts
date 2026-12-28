@@ -6,6 +6,7 @@
 
 import { formAuthoring } from './lib/forms/admin';
 import { openPublication } from './lib/publication';
+import { exerciseSiteLinks } from './lib/content-admin/site-links';
 import { connectionFixture } from './lib/connections/fixture';
 import { capabilitiesFor, UseCaseError, systemPrincipal, useCases } from '@mycel/core';
 import { createServer } from 'node:http';
@@ -1516,7 +1517,8 @@ test.describe('export', () => {
 
 // The actions of one row of the content list, and the dashboard's content widgets.
 test.describe('content-list-rows', () => {
-  test.use({ locale: 'nl-NL' });
+  // Wide enough for a row's buttons beside the column of boxes (row-actions.css).
+  test.use({ locale: 'nl-NL', viewport: { width: 1600, height: 900 } });
 
   test('a row opens the site and the preview, copies and takes offline', async ({
     page,
@@ -1787,7 +1789,7 @@ test.describe('content-list-rows', () => {
       .selectOption({ label: 'Vertaling ontbreekt' });
     await filter.click();
     await expect(titles).toHaveText([`Alleen ${word}`]);
-    await expect(page.locator('#content-count')).toHaveText('1 gevonden');
+    await expect(page.locator('#content-table-count')).toHaveText('1 gevonden');
 
     // The period is the last save, both days whole; what falls outside says so.
     await page.goto(`${list}&from=2000-01-01`);
@@ -1803,8 +1805,8 @@ test.describe('content-list-rows', () => {
     const table = page.locator('#content-table');
     await expect(table.getByRole('columnheader', { name: 'Status' })).toBeVisible();
     await expect(table.getByRole('columnheader', { name: 'Adres' })).toHaveCount(0);
-    const display = page.locator('.ui-list-display');
-    await display.locator('summary').click();
+    const display = page.locator('#content-display');
+    await page.getByRole('button', { name: 'Kolommen' }).click();
     await display.getByLabel('Status').uncheck();
     for (const column of ['Auteur', 'Rubriek', 'Tags', 'Adres', 'Aangemaakt'])
       await display.getByLabel(column).check();
@@ -1812,7 +1814,7 @@ test.describe('content-list-rows', () => {
     await display.getByRole('button', { name: 'Toepassen' }).click();
     await expect(page).toHaveURL(`${list}&sort=title`);
     await expect(table.getByRole('columnheader', { name: 'Status' })).toHaveCount(0);
-    const row = table.getByRole('row', { name: new RegExp(`^Volledig ${word}`) });
+    const row = table.getByRole('row', { name: new RegExp(`Volledig ${word}`) });
     await expect(row).toContainText(`Sam ${word}`);
     await expect(row).toContainText(`Buurt ${word}`);
     await expect(row).toContainText(word);
@@ -1822,7 +1824,7 @@ test.describe('content-list-rows', () => {
     await expect(table.getByRole('columnheader', { name: 'Adres' })).toBeVisible();
     await page.goto('/admin/probe/content?type=page');
     await expect(table.getByRole('columnheader', { name: 'Adres' })).toHaveCount(0);
-    await expect(page.locator('.ui-list-display').getByLabel('Auteur')).toHaveCount(0);
+    await expect(page.locator('#content-display').getByLabel('Auteur')).toHaveCount(0);
     // A query may name it for one link, and the links of that view keep it.
     await page.goto(`${list}&columns=slug&per=20`);
     await expect(table.getByRole('columnheader', { name: 'Rubriek' })).toHaveCount(0);
@@ -1833,9 +1835,9 @@ test.describe('content-list-rows', () => {
 
     // Every field and every column at 320 CSS px and 200% text: the table scrolls in its region.
     await page.goto(
-      `${list}&tag=${word}&from=2000-01-01&to=2100-01-01&translation=behind&columns=status,author,section,tags,slug,created,updated`
+      `${list}&tag=${word}&from=2000-01-01&to=2100-01-01&columns=status,author,section,tags,slug,created,updated`
     );
-    await page.locator('.ui-list-display > summary').click();
+    await page.getByRole('button', { name: 'Kolommen' }).click();
     await page.setViewportSize(NARROW);
     await setTextSize(page, '200%');
     await layoutGate(page, 'content list with every filter and the columns open', 'main');
@@ -1926,7 +1928,7 @@ test.describe('content-list-rows', () => {
         width
       );
       expect(await region.evaluate((e) => e.clientWidth)).toBe(width);
-      await expect(row.locator('.ui-row-menu')).toBeVisible({ visible: inMenu });
+      await expect(row.locator('.ui-row-menu > summary')).toBeVisible({ visible: inMenu });
       await expect(row.locator('.ui-row-actions-cell')).toBeVisible({ visible: !inMenu });
     }
     await region.evaluate((e) => e.style.removeProperty('width'));
@@ -2123,3 +2125,6 @@ test('a writer saves the navigation but cannot publish it', ({ page, request }) 
   menus.writer(page, request));
 
 test('erasure ends a session', ({ page }) => erased(page));
+
+test('the dashboard and every edit screen lead to the site in one click', ({ page }) =>
+  exerciseSiteLinks(page));

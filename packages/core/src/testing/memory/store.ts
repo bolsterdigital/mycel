@@ -10,6 +10,8 @@ import type { BulkPlan, BulkResult } from '../../content/bulk/model.js';
 import type { PresenceEntry } from '../../content/presence/model.js';
 
 import type { AuditEntry } from '../../audit/model.js';
+import type { SiteVisibility } from '../../visibility/model.js';
+import type { NewSitePass } from '../../visibility/ports.js';
 import type { Announcement } from '../../announcements/model.js';
 import type { NavigationRevision } from '../../navigation/ports.js';
 import type { AssistSettings, AssistSuggestion } from '../../assist/ports.js';
@@ -162,6 +164,10 @@ export interface TenantStore {
   sendingDomain: import('../../mailing/domain/ports.js').SendingDomainRow | null;
   /** `mail_follow_announcements` (0097), keyed by item id. */
   mailFollowAnnouncements: Map<string, MailFollowAnnouncement>;
+  /** `site_visibility` (0117). */
+  visibility: SiteVisibility;
+  /** `site_passes` (0117), keyed by id. */
+  sitePasses: Map<string, NewSitePass & { tokenHash: string | null }>;
   /** `launch_steps` (0085), keyed by step id. */
   launchSteps: Map<string, import('../../launch/ports.js').LaunchStepRecord>;
   /** `<mail>:<subject>` of every result mail made (0108). */
@@ -190,6 +196,8 @@ export interface TenantStore {
   videoUploads: Map<string, import('../../media/video-model.js').VideoUpload>;
   /** `managed_video_audio` (0114). */
   videoAudio: import('../../media/ports.js').VideoAudio[];
+  /** `media_traffic` (0116), keyed by month. */
+  traffic: Map<string, { audio: number; video: number; signalledAt: Date | null }>;
   /** `media_usages` (0012), keyed by `<media id> <ref> <block id>`. */
   mediaUsages: Map<string, { mediaId: string; ref: string; blockId: string }>;
   /** `audit_log` (0015), in insertion order. */
@@ -297,6 +305,8 @@ const emptyTenant = (): TenantStore => ({
   mailFollows: new Map(),
   sendingDomain: null,
   mailFollowAnnouncements: new Map(),
+  visibility: 'public',
+  sitePasses: new Map(),
   launchSteps: new Map(),
   resultMails: new Set(),
   signinLinks: new Map(),
@@ -309,6 +319,7 @@ const emptyTenant = (): TenantStore => ({
   videos: new Map(),
   videoUploads: new Map(),
   videoAudio: [],
+  traffic: new Map(),
   mediaUsages: new Map(),
   audit: [],
   supporterLifecycles: new Map(),
@@ -367,12 +378,13 @@ export class MemoryStore {
     this.access.set(tenantId, { ...current, ...access });
   }
 
-  /** The effective entitlements and status, like `tenantAccess` over Postgres. */
+  /** The effective entitlements, status and visibility, like `tenantAccess` over Postgres. */
   accessOf(tenantId: string): TenantAccess {
     const row = this.access.get(tenantId);
+    const visibility = this.tenants.get(tenantId)?.visibility ?? 'public';
     return row
-      ? { entitlements: effectiveEntitlements(row.entitlements), status: row.status }
-      : DEFAULT_ACCESS;
+      ? { entitlements: effectiveEntitlements(row.entitlements), status: row.status, visibility }
+      : { ...DEFAULT_ACCESS, visibility };
   }
 
   for(tenantId: string): TenantStore {
