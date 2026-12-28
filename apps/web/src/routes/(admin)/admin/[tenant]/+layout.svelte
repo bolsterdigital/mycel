@@ -308,7 +308,9 @@
         <Notice live={false}>
           <p>{t('admin.closed.line')}</p>
           <p>
-            <Button variant="secondary" href={data.viewClosedSite}>{t('admin.closed.view')}</Button>
+            <Button variant="secondary" href={data.viewClosedSite}
+              >{t('admin.shell.viewSite')}</Button
+            >
           </p>
         </Notice>
       </section>

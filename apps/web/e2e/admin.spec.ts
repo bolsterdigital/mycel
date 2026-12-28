@@ -6,6 +6,7 @@
 
 import { formAuthoring } from './lib/forms/admin';
 import { openPublication } from './lib/publication';
+import { exerciseSiteLinks } from './lib/content-admin/site-links';
 import { connectionFixture } from './lib/connections/fixture';
 import { capabilitiesFor, UseCaseError, systemPrincipal, useCases } from '@mycel/core';
 import { createServer } from 'node:http';
@@ -2124,3 +2125,6 @@ test('a writer saves the navigation but cannot publish it', ({ page, request }) 
   menus.writer(page, request));
 
 test('erasure ends a session', ({ page }) => erased(page));
+
+test('the dashboard and every edit screen lead to the site in one click', ({ page }) =>
+  exerciseSiteLinks(page));

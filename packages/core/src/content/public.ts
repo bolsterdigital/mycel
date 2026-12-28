@@ -193,7 +193,7 @@ export type PublishedItem = z.infer<typeof PublishedItem>;
 export type HeaderAction = NonNullable<NonNullable<PublishedItem['presentation']>['action']>;
 
 /** The slug of the page at the site's root. */
-const FRONT_PAGE = 'index';
+export const FRONT_PAGE = 'index';
 
 /**
  * The site-root path of an item in a locale (brief #8c § 8): `/<slug>` for a page, `/` for the

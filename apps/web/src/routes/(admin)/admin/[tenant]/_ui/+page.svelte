@@ -16,6 +16,8 @@
     Button,
     DocumentOutline,
     ItemBar,
+    PublicationActions,
+    PublicationButton,
     PublicationDrawer,
     LocaleSwitch,
     StatusCard,
@@ -50,6 +52,7 @@
     RowActions,
     RowSelect,
     Select,
+    SiteLink,
     SubNav,
     Table,
     Tabs,
@@ -70,6 +73,14 @@
   const base = $derived(`/admin/${data.tenant.slug}`);
   const here = $derived(`${base}/_ui`);
   const sample = '/_admin/ui-sample.svg';
+  /** The publication button beside the one in the bar: a draft, online, planned, no version yet. */
+  const draft = { live: null, changes: false, pin: null };
+  const publicationStates = [
+    draft,
+    { ...draft, live: true },
+    { ...draft, pin: { revision: { latest: true } } },
+    undefined,
+  ];
   /** The formatting bar at rest: no text to act on, so nothing is on and history is empty. */
   const sampleFormatting = new Formatting(
     () => false,
@@ -843,10 +854,21 @@
       {/snippet}
       {#snippet actions()}
         <Button variant="secondary" type="button">{t('admin.content.edit.previewShort')}</Button>
+        <SiteLink href="/{data.tenant.slug}" locale={data.locale} />
         <Button variant="secondary" type="button">{t('admin.content.edit.save')}</Button>
-        <Button href="#catalogue-publication">{t('admin.content.action.openPublication')}</Button>
+        <PublicationButton
+          panel="catalogue-publication"
+          locale={data.locale}
+          state={{ live: true, changes: true, pin: null }}
+        />
       {/snippet}
     </ItemBar>
+    <p id="new-tab" class="ui-visually-hidden">{t('admin.content.edit.newTab')}</p>
+    <Actions>
+      {#each publicationStates as state, i (i)}
+        <PublicationButton panel="catalogue-publication" locale={data.locale} {state} />
+      {/each}
+    </Actions>
     <PublicationDrawer
       id="catalogue-publication"
       title={t('admin.content.publication.title')}
@@ -859,8 +881,14 @@
         state={t('admin.content.state.changed')}
         level={3}
       >
-        {#snippet actions()}<Button type="button">{t('admin.content.action.publishChanges')}</Button
-          >{/snippet}
+        {#snippet actions()}
+          <PublicationActions
+            locale={data.locale}
+            state={{ ...draft, live: true, changes: true, locale: 'nl', review: null }}
+            member={{ canWrite: true, canPublish: true }}
+            action={(name) => `?/${name}`}
+          />
+        {/snippet}
       </StatusCard>
     </PublicationDrawer>
   </section>

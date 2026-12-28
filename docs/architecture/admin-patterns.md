@@ -70,10 +70,24 @@ Where you are, the one `h1` and the primary action, in the same place on every s
 - **Component**: [`PageHeader`](../../apps/web/src/lib/admin/ui/page/PageHeader.svelte), which holds `Breadcrumb`. A page pattern renders it; only a screen without a pattern calls it.
 - **Tokens**: `h1` at `--step-2`; breadcrumb at `--step--1`; the line of the title `--tap` high; an optional line under the title in `--color-muted-fg`, at most `--measure` wide; 0.75rem to what follows on a list, `--space-3` elsewhere.
 - The breadcrumb stands on every screen except the dashboard, on the line of the title and before it: the path ends at the `h1`, and its last item is not drawn a second time. The title stands at the same height with and without a path.
-- The primary action stands at the end of the title's line. Other links beside it are `secondary` or `link`.
+- The primary action stands at the end of the title's line. Other links beside it are `secondary` or `link`. The dashboard has no action, so its link to the site stands there.
 - **Do** give a screen one filled button. **Don't** place the primary action under the explanation or repeat the title as a section heading.
 - **Catalogue**: the top of `_ui`, and every page of `_ui/<pattern>`.
 - **In the code: partly.** The place of title and action is right wherever `actions` is used. The breadcrumb is missing on most list screens (people, sections, forms, supporters, donations, access, team, domains, the newsletter). Team and domains put their action under the text. People has two filled buttons.
+
+## Edit bar
+
+The top of an item's edit screen: where you are, how the item stands and what can be done with it.
+
+- **Component**: [`ItemBar`](../../apps/web/src/lib/admin/ui/page/ItemBar.svelte) with `compact` and `dock`, holding a [`SiteLink`](../../apps/web/src/lib/admin/ui/nav/SiteLink.svelte) and a [`PublicationButton`](../../apps/web/src/lib/admin/ui/feedback/PublicationButton.svelte).
+- **Tokens**: one line of `--tap` high while everything fits, then the actions on a line of their own; the save state at `--step--1` in `--color-muted-fg`, on two lines at most in the bar.
+- The order is preview, view on the site, save, publish. Where the bar scrolls away, save, publish and the save state are one line at the bottom of the window. On a phone the words of the publication button take a second line inside the button before the dock does.
+- The publication button opens the publication panel in every state and says what is left to do there: "Publish…" for a draft, "Publish changes…" for changes, saved or just typed, and otherwise a quiet "Published" or "Scheduled". The server knows every state but the typed one, which the script adds. The two sets of words share one place, so nothing moves while someone types. Save is always available: a change the script misses must not cost work.
+- What the button names, the panel can do ([`PublicationActions`](../../apps/web/src/lib/admin/ui/feedback/PublicationActions.svelte)). Publishing, planning and offering save the form first, so with something typed, or after a refused save, the panel has the actions it would have after a save: nobody has to save before publishing.
+- The site link opens what is live, in the language being edited, in a new tab. Where nothing is live there is no link. On a closed site it leads through the view pass.
+- **Do** make the button filled only while something is left to publish. **Don't** repeat the link to the site on the dashboard of a closed site, where the line above every screen has it.
+- **Catalogue**: `_ui#ui-item-bar`.
+- **In the code: yes.** An edition of the newsletter has a row of its own.
 
 ## Section
 
