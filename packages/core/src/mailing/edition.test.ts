@@ -761,6 +761,23 @@ describe('mailing.edition', () => {
     expect(uow.store.for(TENANT).mailEditions.size).toBe(0);
   });
 
+  it('sends past a soft monthly mail limit, up to its ceiling', async () => {
+    await signup('ada@example.org');
+    await signup('bob@example.org');
+    const soft = (ceiling: number) =>
+      principal({
+        entitlements: {
+          'mail.monthly_max': 1,
+          soft_limits: ['mail.monthly_max'],
+          'mail.monthly_ceiling': ceiling,
+        },
+      });
+    await expectCode(send(['nl'], soft(1)), 'limit_exceeded');
+    expect(uow.store.for(TENANT).mailEditions.size).toBe(0);
+    await send(['nl'], soft(2));
+    expect(uow.store.for(TENANT).mailEditions.size).toBe(1);
+  });
+
   it('starts at most the tenant throughput per minute, over all its editions', async () => {
     for (const name of ['a', 'b', 'c', 'd', 'e']) await signup(`${name}@example.org`);
     access = {

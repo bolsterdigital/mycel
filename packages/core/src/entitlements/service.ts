@@ -6,6 +6,7 @@
 
 import { z } from 'zod';
 import { defineUseCase } from '../registry.js';
+import { enforcedLimit, softLimit } from './guards.js';
 import { Entitlements, TenantStatus } from './model.js';
 import type { TransactionContext } from '../ports.js';
 import { trafficMonth } from './ports.js';
@@ -14,9 +15,21 @@ import { invitationOpen, type Member } from '../operators/model.js';
 const Count = z.number().int().nonnegative();
 const Used = z.object({ used: Count, max: Count });
 
+/**
+ * A limit that can be soft (ADR 015 rule 9): `over` is how far the site is past `max`, zero under
+ * it, so a hoster reads an overrun without doing the sum.
+ */
+const Soft = { soft: z.boolean(), over: Count };
+
 export const TenantUsage = z.object({
-  supporters: Used,
-  mail: z.object({ usedThisMonth: Count, max: Count }),
+  supporters: Used.extend(Soft),
+  mail: z.object({
+    usedThisMonth: Count,
+    max: Count,
+    ...Soft,
+    /** Where a soft limit refuses after all; null while the limit is hard. */
+    ceiling: Count.nullable(),
+  }),
   storage: z.object({ usedBytes: Count, maxBytes: Count }),
   /** Originals and playback versions at the video provider, uploads under way included. */
   video: z.object({ usedBytes: Count, maxBytes: Count }),
@@ -67,9 +80,23 @@ export async function readUsage(ctx: TransactionContext): Promise<TenantUsage> {
       ctx.usage.customHostnames(),
       ctx.members.list(),
     ]);
+  const mailCeiling = enforcedLimit(ctx.principal, 'mail.monthly_max');
+  const softMail = mailCeiling > e['mail.monthly_max'];
   return {
-    supporters: { used: supporters, max: e['supporters.max'] },
-    mail: { usedThisMonth: mail, max: e['mail.monthly_max'] },
+    supporters: {
+      used: supporters,
+      max: e['supporters.max'],
+      soft: softLimit(ctx.principal, 'supporters.max'),
+      over: Math.max(0, supporters - e['supporters.max']),
+    },
+    mail: {
+      usedThisMonth: mail,
+      max: e['mail.monthly_max'],
+      // Soft without a ceiling above the limit refuses at the limit, which is hard.
+      soft: softMail,
+      over: Math.max(0, mail - e['mail.monthly_max']),
+      ceiling: softMail ? mailCeiling : null,
+    },
     storage: { usedBytes: storage, maxBytes: e['media.storage_max_bytes'] },
     video: { usedBytes: video.storageBytes, maxBytes: e['video.storage_max_bytes'] },
     traffic: { audioBytesThisMonth: traffic.audio, videoBytesThisMonth: traffic.video },

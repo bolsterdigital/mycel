@@ -93,7 +93,7 @@ Look at every mention by hand before the answer goes out: open the submission in
 
 ## Admission seats
 
-`supporters.max` must hold before the worker has folded a signup, so `form.submit` reserves a seat in `supporter_admissions` (a hash of tenant and address, not the address) under the tenant's admission lock, and ingest releases it in the transaction that creates the projection. A reservation that never got its event stops counting after the admission window and is swept by the next reservation of that tenant. Counting reads every supporter of the tenant, so from 10,000 on a count is reused for at most a minute while more than 60,000 seats are free; nearer the limit it is always exact (`packages/db/src/infra/admissions.ts`). From 80% of the limit (`LIMIT_WARN_SHARE`) the dashboard and the usage settings warn a tenant administrator.
+`supporters.max` must hold before the worker has folded a signup, so `form.submit` reserves a seat in `supporter_admissions` (a hash of tenant and address, not the address) under the tenant's admission lock, and ingest releases it in the transaction that creates the projection. A reservation that never got its event stops counting after the admission window and is swept by the next reservation of that tenant. Counting reads every supporter of the tenant, so from 10,000 on a count is reused for at most a minute while more than 60,000 seats are free; nearer the limit it is always exact (`packages/db/src/infra/admissions.ts`). From 80% of the limit (`LIMIT_WARN_SHARE`) the dashboard and the usage settings warn a tenant administrator. Where the tenant's document makes `supporters.max` soft, nothing is counted or refused and the seat is still reserved ([entitlements.md](entitlements.md#hard-and-soft)).
 
 ## Partitions
 

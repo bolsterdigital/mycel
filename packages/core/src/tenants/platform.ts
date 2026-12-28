@@ -11,7 +11,7 @@
 // and ADR 002 rule 4 keeps platform operations on their own code path and role, which a
 // `platform:admin` capability on a tenant's API key would undo.
 
-import { EntitlementsDocument, TenantStatus } from '../entitlements/model.js';
+import { DEFAULT_ENTITLEMENTS, EntitlementsDocument, TenantStatus } from '../entitlements/model.js';
 import { UseCaseError } from '../errors.js';
 import { Locale } from '../i18n/locale.js';
 import { SiteVisibility } from '../visibility/model.js';
@@ -55,7 +55,28 @@ export function parseEntitlementsDocument(document: unknown): EntitlementsDocume
       'entitlements do not match the schema',
       parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message }))
     );
+  softMailHasCeiling(parsed.data);
   return parsed.data;
+}
+
+/**
+ * A soft mail limit names its ceiling, at or above the limit the same document reads to, and a
+ * ceiling stands above a soft limit only (ADR 015 rule 9). Refused when written, so a hoster
+ * never stores a document that reads as something else: read, soft mail without a ceiling is hard.
+ */
+function softMailHasCeiling(document: EntitlementsDocument): void {
+  const ceiling = document['mail.monthly_ceiling'];
+  const refuse = (message: string) =>
+    new UseCaseError('invalid_input', `mail.monthly_ceiling: ${message}`, [
+      { path: 'mail.monthly_ceiling', message },
+    ]);
+  if (!document.soft_limits?.includes('mail.monthly_max')) {
+    if (ceiling !== undefined) throw refuse('only above a soft mail.monthly_max');
+    return;
+  }
+  if (ceiling === undefined) throw refuse('required when mail.monthly_max is soft');
+  if (ceiling < (document['mail.monthly_max'] ?? DEFAULT_ENTITLEMENTS['mail.monthly_max']))
+    throw refuse('must not be under mail.monthly_max');
 }
 
 export function parseTenantStatus(status: unknown): TenantStatus {

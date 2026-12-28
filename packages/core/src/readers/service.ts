@@ -15,7 +15,7 @@
 // would become a supporter without ever proving anything).
 
 import { z } from 'zod';
-import { limitOf, withinLimit } from '../entitlements/guards.js';
+import { enforcedLimit, withinLimit } from '../entitlements/guards.js';
 import { Locale } from '../i18n/locale.js';
 import type { TransactionContext } from '../ports.js';
 import { defineUseCase } from '../registry.js';
@@ -186,8 +186,8 @@ async function signedInSupporter(
     // (ADR 015 rule 3); a seat a pending signup already holds for the address is that same seat.
     await ctx.admissions.lock();
     if (!(await ctx.admissions.pending(email))) {
-      const max = limitOf(ctx.principal, 'supporters.max');
-      withinLimit(ctx, 'supporters.max', await ctx.admissions.count(max));
+      const max = enforcedLimit(ctx.principal, 'supporters.max');
+      if (Number.isFinite(max)) withinLimit(ctx, 'supporters.max', await ctx.admissions.count(max));
     }
     supporterId = (await ctx.supporters.resolve(email)).id;
   }

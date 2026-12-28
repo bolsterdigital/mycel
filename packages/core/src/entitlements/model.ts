@@ -32,6 +32,7 @@ export type FeatureSwitch = (typeof FEATURE_SWITCHES)[number];
 export const LIMITS = [
   'supporters.max',
   'mail.monthly_max',
+  'mail.monthly_ceiling',
   'mail.bulk_per_minute',
   'media.storage_max_bytes',
   'video.storage_max_bytes',
@@ -44,6 +45,14 @@ export const LIMITS = [
 ] as const;
 export const LimitName = z.enum(LIMITS);
 export type LimitName = z.infer<typeof LimitName>;
+
+/**
+ * The limits a hoster can make soft for one tenant (ADR 015 rule 9): growth runs on past them
+ * and the hoster reads by how much. Only what a healthy site outgrows; storage, operators,
+ * domains and assistance are nets against abuse and stay hard, so their names are refused here.
+ */
+export const SOFTENABLE_LIMITS = ['supporters.max', 'mail.monthly_max'] as const;
+export type SoftenableLimit = (typeof SOFTENABLE_LIMITS)[number];
 
 /** A switch, or one block type: `blocks.hero` is on unless the document says `false`. */
 export type FeatureName = FeatureSwitch | `blocks.${string}`;
@@ -59,8 +68,12 @@ export const Entitlements = z
     remove_branding: Switch,
     'ai.assist': Switch,
     blocks: z.record(z.string(), Switch),
+    /** The limits that do not refuse for this tenant; empty, every limit is hard. */
+    soft_limits: z.array(z.enum(SOFTENABLE_LIMITS)),
     'supporters.max': Limit,
     'mail.monthly_max': Limit,
+    /** Where a soft `mail.monthly_max` refuses after all: a mail costs money, a supporter none. */
+    'mail.monthly_ceiling': Limit,
     'mail.bulk_per_minute': Limit,
     'media.storage_max_bytes': Limit,
     'video.storage_max_bytes': Limit,
@@ -91,8 +104,12 @@ export const DEFAULT_ENTITLEMENTS: Entitlements = Object.freeze({
   remove_branding: false,
   'ai.assist': true,
   blocks: Object.freeze({}) as Record<string, boolean>,
+  // Every limit is hard unless the hoster says otherwise: a trial and a self-host refuse as before.
+  soft_limits: Object.freeze([]) as unknown as SoftenableLimit[],
   'supporters.max': 1_000_000,
   'mail.monthly_max': 1_000_000,
+  // No room above the limit: a soft mail limit without a ceiling of its own stays hard.
+  'mail.monthly_ceiling': 0,
   // Newsletter throughput (ADR 010 rule 8): bulk messages a tenant's editions start per minute.
   'mail.bulk_per_minute': 120,
   'media.storage_max_bytes': 50 * 1024 ** 3,

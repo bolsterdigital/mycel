@@ -597,6 +597,21 @@ describe('form mail actions', () => {
     await expect(
       invoker.run(useCases.submitForm, limited, input('second@example.org'))
     ).rejects.toMatchObject({ code: 'limit_exceeded' });
+    // A soft limit lets form mail run on to its ceiling and refuses there.
+    const soft = {
+      ...admin,
+      entitlements: {
+        ...limited.entitlements,
+        soft_limits: ['mail.monthly_max' as const],
+        'mail.monthly_ceiling': 2,
+      },
+    };
+    expect(await invoker.run(useCases.submitForm, soft, input('soft@example.org'))).toMatchObject({
+      status: 'accepted',
+    });
+    await expect(
+      invoker.run(useCases.submitForm, soft, input('fourth@example.org'))
+    ).rejects.toMatchObject({ code: 'limit_exceeded' });
     clock.advance(32 * 24 * 3600 * 1000);
     expect(
       await invoker.run(useCases.submitForm, limited, input('third@example.org'))

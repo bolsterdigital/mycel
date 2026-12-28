@@ -148,13 +148,13 @@ describe.skipIf(skip)('platform API', () => {
       name: 'conformance',
       capabilities: ['forms:write', 'content:read'],
     });
-    const submit = () =>
+    const submit = (email = `${run}@example.org`) =>
       app.request('/v1/form.submit', {
         method: 'POST',
         headers: { authorization: `Bearer ${key.token}`, 'content-type': 'application/json' },
         body: JSON.stringify({
           formId,
-          values: { email: `${run}@example.org`, consent: true },
+          values: { email, consent: true },
           locale: 'nl',
         }),
       });
@@ -170,6 +170,26 @@ describe.skipIf(skip)('platform API', () => {
     expect(
       (await call('PUT', `/tenants/${tenant.id}/entitlements`, { 'sites.max': 1 })).status
     ).toBe(400);
+
+    // The same limit made soft takes the signer, and the hoster reads that it is soft (ADR 015
+    // rule 9). Soft mail without its ceiling, and a limit that cannot be soft, are refused.
+    const softened = { 'supporters.max': 0, soft_limits: ['supporters.max'] };
+    expect((await call('PUT', `/tenants/${tenant.id}/entitlements`, softened)).status).toBe(200);
+    const taken = await submit(`${run}-soft@example.org`);
+    expect(taken.status).toBe(200);
+    expect(await taken.json()).toMatchObject({ status: 'accepted' });
+    expect(await (await call('GET', `/tenants/${tenant.id}/usage`)).json()).toMatchObject({
+      supporters: { max: 0, soft: true },
+      mail: { soft: false, ceiling: null },
+    });
+    for (const refusedDocument of [
+      { soft_limits: ['mail.monthly_max'] },
+      { soft_limits: ['operators.max'] },
+    ])
+      expect(
+        (await call('PUT', `/tenants/${tenant.id}/entitlements`, refusedDocument)).status
+      ).toBe(400);
+    await call('PUT', `/tenants/${tenant.id}/entitlements`, { 'supporters.max': 0 });
 
     // The hoster reads what the site's own admin reads, against the limits just set.
     await rt.uow.run(systemPrincipal(tenant.id, 'conformance'), (ctx) =>
@@ -207,6 +227,9 @@ describe.skipIf(skip)('platform API', () => {
         ['tenant.key.create', 'system', 'ok'],
         ['platform.set_entitlements', 'platform', 'ok'],
         ['form.submit', 'api-key', 'limit_exceeded'],
+        ['platform.set_entitlements', 'platform', 'ok'],
+        ['form.submit', 'api-key', 'ok'],
+        ['platform.set_entitlements', 'platform', 'ok'],
         ['platform.set_entitlements', 'platform', 'ok'],
         ['platform.set_status', 'platform', 'ok'],
         ['form.submit', 'api-key', 'suspended'],

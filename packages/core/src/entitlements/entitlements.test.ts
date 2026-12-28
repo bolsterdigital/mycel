@@ -13,6 +13,7 @@ import {
   buildRegistry,
   defineUseCase,
   effectiveEntitlements,
+  enforcedLimit,
   entitled,
   requireEntitled,
   supporterIngestSubscriber,
@@ -187,6 +188,73 @@ describe('use cases that consume', () => {
     expect(await seats()).toEqual({ admissions: supporters, supporters });
   });
 
+  it('form.submit takes a new address past a soft supporter cap and refuses it past a hard one', async () => {
+    const hard = limited({ 'supporters.max': 1 });
+    const soft = limited({ 'supporters.max': 1, soft_limits: ['supporters.max'] });
+    expect((await submit('a@example.org', hard)).status).toBe('accepted');
+    await uow.drain([supporterIngestSubscriber(uow)]);
+    await expectCode(submit('b@example.org', hard), 'limit_exceeded');
+    // Another address: the refused one is inside its recipient cooldown.
+    expect((await submit('c@example.org', soft)).status).toBe('accepted');
+    // The seat is still reserved, so the count is right when the limit is hard again.
+    expect(await uow.run(admin, (ctx) => ctx.admissions.pending('c@example.org'))).toBe(true);
+    await uow.drain([supporterIngestSubscriber(uow)]);
+    const usage = await invoker.run(useCases.getUsage, soft, {});
+    expect(usage.supporters).toEqual({ used: 2, max: 1, soft: true, over: 1 });
+    expect((await invoker.run(useCases.getUsage, hard, {})).supporters).toMatchObject({
+      soft: false,
+      over: 1,
+    });
+    // Softening one limit softens no other: the same site still refuses past its operators.
+    await expectCode(
+      invoker.run(useCases.inviteMember, limited({ ...soft.entitlements, 'operators.max': 0 }), {
+        email: 'x@example.org',
+        capabilities: ['content:read'],
+      }),
+      'limit_exceeded'
+    );
+  });
+
+  it('a soft mail limit refuses at its ceiling, and without a ceiling at the limit', () => {
+    const at = (overrides: Partial<Entitlements>) =>
+      enforcedLimit(limited(overrides), 'mail.monthly_max');
+    expect(at({ 'mail.monthly_max': 10 })).toBe(10);
+    expect(
+      at({ 'mail.monthly_max': 10, soft_limits: ['mail.monthly_max'], 'mail.monthly_ceiling': 25 })
+    ).toBe(25);
+    expect(at({ 'mail.monthly_max': 10, soft_limits: ['mail.monthly_max'] })).toBe(10);
+    // A ceiling means nothing while the limit is hard.
+    expect(at({ 'mail.monthly_max': 10, 'mail.monthly_ceiling': 25 })).toBe(10);
+    expect(enforcedLimit(limited({ soft_limits: ['supporters.max'] }), 'supporters.max')).toBe(
+      Number.POSITIVE_INFINITY
+    );
+    // Read leniently, a list with a limit that cannot be soft softens nothing.
+    expect(effectiveEntitlements({ soft_limits: ['operators.max'] }).soft_limits).toEqual([]);
+    expect(effectiveEntitlements({ soft_limits: ['supporters.max'] }).soft_limits).toEqual([
+      'supporters.max',
+    ]);
+  });
+
+  it('usage shows a soft mail limit with its ceiling, and a hard one without', async () => {
+    const soft = limited({
+      'mail.monthly_max': 10,
+      soft_limits: ['mail.monthly_max'],
+      'mail.monthly_ceiling': 25,
+    });
+    expect((await invoker.run(useCases.getUsage, soft, {})).mail).toEqual({
+      usedThisMonth: 0,
+      max: 10,
+      soft: true,
+      over: 0,
+      ceiling: 25,
+    });
+    const bare = limited({ 'mail.monthly_max': 10, soft_limits: ['mail.monthly_max'] });
+    expect((await invoker.run(useCases.getUsage, bare, {})).mail).toMatchObject({
+      soft: false,
+      ceiling: null,
+    });
+  });
+
   it('tenant.member.invite counts members and pending invitations against operators.max', async () => {
     const two = limited({ 'operators.max': 2 });
     const invite = (email: string) =>
@@ -341,8 +409,8 @@ describe('tenant.usage.get and tenant.entitlements.get', () => {
 
     const p = limited({ 'operators.max': 5 });
     expect(await all.run(useCases.getUsage, p, {})).toEqual({
-      supporters: { used: 0, max: 1_000_000 },
-      mail: { usedThisMonth: 1, max: 1_000_000 },
+      supporters: { used: 0, max: 1_000_000, soft: false, over: 0 },
+      mail: { usedThisMonth: 1, max: 1_000_000, soft: false, over: 0, ceiling: null },
       storage: { usedBytes: 0, maxBytes: 50 * 1024 ** 3 },
       video: { usedBytes: 2 * 1024 ** 3, maxBytes: 10 * 1024 ** 3 },
       traffic: { audioBytesThisMonth: 1000, videoBytesThisMonth: 5000 },
