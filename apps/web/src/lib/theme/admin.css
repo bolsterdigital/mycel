@@ -469,12 +469,14 @@
         .admin-account > summary,
         .admin-bell,
         .admin-collapse
-      ):is(:hover, :focus-visible)
+      ):is(:hover, :focus-visible):not([data-label-off])
       span:not(:has(svg), .operator-avatar) {
+      /* The middle of the row, in px of the window: nav.js sets it. */
+      inset-block-start: var(--rail-label-at);
+      translate: 0 -50%;
       width: auto;
       height: auto;
       margin-inline-start: calc(var(--rail-width) - 1.5rem);
-      translate: 0 calc(-1 * var(--rail-scrolled, 0px));
       padding: var(--space-0) var(--space-1);
       overflow: visible;
       clip-path: none;
