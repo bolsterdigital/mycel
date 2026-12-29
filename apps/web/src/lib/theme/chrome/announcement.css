@@ -30,10 +30,14 @@
 }
 
 .sa-link {
+  /* Room for the focus ring beside the words, taken from the gutter: the label stays above the
+     logo. */
+  --sa-ring-room: min(0.5rem, var(--gutter));
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: center;
-  padding-block: 0.625rem;
+  margin-inline: calc(-1 * var(--sa-ring-room));
+  padding: 0.625rem var(--sa-ring-room);
   color: inherit;
   text-decoration: none;
 }

@@ -5,7 +5,8 @@ import { expect, type Page, type TestInfo } from '@playwright/test';
 import sharp from 'sharp';
 import { expectNoAxeViolations } from '../axe';
 import { asOwner, tenantId, withInvoker } from '../invoker';
-import { NARROW, TEXT_SIZES, layoutGate, setTextSize, tabStops } from '../layout';
+import { tabStops } from '../focus/tab-stops';
+import { NARROW, TEXT_SIZES, layoutGate, setTextSize } from '../layout';
 import { login } from '../login';
 
 export async function operatorProfile(page: Page, info: TestInfo) {
@@ -103,6 +104,7 @@ export async function operatorProfile(page: Page, info: TestInfo) {
       name,
       ring: true,
       hidden: false,
+      struck: false,
     }))
   );
   expect(stops[0]).toMatchObject({ ring: true, hidden: false });

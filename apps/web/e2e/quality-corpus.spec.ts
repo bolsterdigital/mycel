@@ -12,14 +12,13 @@ import { themeCss } from '../src/lib/theme/tokens.js';
 import { WCAG, expectNoAxeViolations, nativeSemanticsProblems } from './lib/axe';
 import { mobileInputProblems } from './lib/form';
 import { tenantId, withInvoker } from './lib/invoker';
+import { focusObscuredProblems, tabStops } from './lib/focus/tab-stops';
 import {
   NARROW,
-  focusObscuredProblems,
   forcedColorsProblems,
   layoutGate,
   setTextSize,
   setTextSpacing,
-  tabStops,
 } from './lib/layout';
 import { bfcacheBrowser, bfcacheRestore } from './lib/navigation/bfcache';
 import { arrivesFetchedAhead } from './lib/navigation/speculation';
