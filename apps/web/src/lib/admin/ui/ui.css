@@ -1092,8 +1092,8 @@
 
   .ui-table img.ui-thumb {
     display: block;
-    width: 3rem;
-    height: 3rem;
+    width: var(--tap);
+    height: var(--tap);
     object-fit: cover;
     border-radius: var(--radius);
     background: var(--color-body-bg);
