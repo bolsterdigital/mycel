@@ -21,15 +21,23 @@ export async function checkMediaList(page: Page, q: string) {
   await expect(rows.first()).toBeVisible();
   const y = (selector: string) =>
     page.evaluate((s) => document.querySelector(s)!.getBoundingClientRect().top, selector);
-  const top = (await y('#media-table tbody tr')) - (await y('main'));
+  const start = async () => (await y('#media-table tbody tr')) - (await y('main'));
+  const top = await start();
+  // An order chosen on a column heading shows there, so it opens no fold and moves no row.
+  await page.locator('#media-table thead').getByRole('link', { name: 'Bestandsnaam' }).click();
+  await expect(page).toHaveURL(/sort=name-/);
+  await expect(rows.first()).toBeVisible();
+  const sorted = await start();
   await page.goto(`/admin/probe/media?view=list&q=${encodeURIComponent(q)}`);
   await expect(rows.first()).toBeVisible();
   const measured = {
     top,
+    sorted,
     rows: await rows.evaluateAll((all) => all.map((row) => row.getBoundingClientRect().height)),
   };
   test.info().annotations.push({ type: 'media list', description: JSON.stringify(measured) });
   expect(measured.top, 'first row below the top of the content').toBeLessThanOrEqual(FIRST_ROW);
+  expect(measured.sorted, 'first row after sorting on a heading').toBeLessThanOrEqual(FIRST_ROW);
   for (const height of measured.rows) expect(height, 'a row of one line').toBeLessThanOrEqual(ROW);
 
   // The box of a row: the first cell, and nothing to read beside it.

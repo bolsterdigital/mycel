@@ -4,7 +4,7 @@
      filters (admin-patterns.md, Page order): a search and a type in sight, what needs attention
      and an order behind "More filters", in one GET form, each filter that is on a chip that takes
      it off. An order sits in the form because a grid has no column headings to click; the table
-     has both. As a list a file is one line: its box in a column of its own, the count in the line
+     has both, and there an order of one's own leaves the fold closed: its heading shows it. As a list a file is one line: its box in a column of its own, the count in the line
      of the column headings and the moment last. The form for several files stands under the
      assets in both views; the grid has no heading for "all on this page", so there that box is
      the first control of the form. Everything remains usable without JavaScript; media.spec.ts
@@ -87,9 +87,10 @@
   const usage = (n: number) => plural(t, 'admin.media.usage', n, { n: number(n) });
   const access = (a: string) =>
     t(a === 'restricted' ? 'admin.media.access.restricted' : 'admin.media.access.public');
-  // The fold stays open while what it holds is in use: a filter on use, or an order of one's own.
-  const moreOn = $derived(!!data.view.show || data.view.order !== 'created-desc');
   const asList = $derived(data.view.layout === 'list');
+  // The fold stays open while what it holds is in use: a filter on use, or in the grid an order
+  // of one's own. In the list the column heading shows the order, so sorting moves no row down.
+  const moreOn = $derived(!!data.view.show || (!asList && data.view.order !== 'created-desc'));
   const dimensions = (m: { width: number | null; height: number | null }) =>
     m.width && m.height ? `${m.width} × ${m.height} px` : '';
 </script>
