@@ -53,7 +53,7 @@ const runBlock = (step) => {
 const stepsOf = (job) => job.split(/(?=^      - (?:name|uses|run):)/m).slice(1);
 
 test('only explicitly allowed non-production jobs select the fake assist provider', () => {
-  const allowed = ['checks', 'browsers'];
+  const allowed = ['unit', 'browsers'];
   for (const { path, text } of workflows()) {
     let outsideFixtures = text;
     for (const [name, job] of Object.entries(jobsOf(text))) {
@@ -85,17 +85,32 @@ test('local verify and CI cover every original command and both existing browser
   assert.equal(scripts.verify, 'npm run verify:checks && npm run test:e2e');
   assert.equal(scripts['test:e2e'], 'node scripts/e2e/e2e.mjs');
   const jobs = jobsOf(verifyWorkflow());
-  const checks = runBlock(stepsOf(jobs.checks).find((s) => /Static, adapter/.test(s)));
-  assert.deepEqual(
-    checks.split('\n').filter((line) => /^(npm|npx) /.test(line)),
-    [
-      'npm ci',
-      'npx playwright install --with-deps chromium',
-      'npm run migrate -w @mycel/db',
-      'npm run verify:checks',
-    ]
+  // CI splits `verify:checks` over two runners: `unit` runs the tests, `checks` every other
+  // command in the same order. Both lists follow the script, so a command added to it lands in
+  // `checks` or fails here.
+  const invoked = (job) =>
+    runBlock(stepsOf(job).find((s) => /timeout-minutes: 12/.test(s)))
+      .split('\n')
+      .filter((line) => /^(npm|npx) /.test(line));
+  assert.deepEqual(invoked(jobs.checks), [
+    'npm ci',
+    'npx playwright install --with-deps chromium',
+    ...commands.filter((name) => name !== 'test').map((name) => `npm run ${name}`),
+  ]);
+  // The packages are built first: workspaces import each other through `dist`.
+  assert.equal(
+    scripts['build:packages'],
+    'tsc -b packages/api packages/mcp packages/import-wordpress packages/chart'
   );
-  assert.doesNotMatch(jobs.checks, /npm run test:e2e/);
+  for (const name of ['typecheck', 'build'])
+    assert.match(scripts[name], /^npm run build:packages && /, name);
+  assert.deepEqual(invoked(jobs.unit), [
+    'npm ci',
+    'npm run migrate -w @mycel/db',
+    'npm run build:packages',
+    'npm run test',
+  ]);
+  for (const name of ['checks', 'unit']) assert.doesNotMatch(jobs[name], /npm run test:e2e/);
   assert.match(jobs.checks, /Signed-off-by on every commit/);
   assert.match(jobs.checks, /Merged migrations are unchanged/);
   const projects = /project: \[([^\]]+)\]/.exec(jobs.browsers)[1].split(', ');
@@ -156,8 +171,8 @@ test('checks install their measured-DOM runtime before running infrastructure ga
     npm() {
       case "$*" in
         ci) rm -f chromium-ready ;;
-        'run migrate -w @mycel/db') : ;;
-        'run verify:checks') touch verify-ran; test -f chromium-ready || return 42 ;;
+        'run lint:infra') touch verify-ran; test -f chromium-ready || return 42 ;;
+        run*) : ;;
         *) return 43 ;;
       esac
     }
@@ -191,7 +206,7 @@ test('checks install their measured-DOM runtime before running infrastructure ga
 
 test('protected verify rejects failure, cancellation, skipping and missing dependency results', () => {
   const jobs = jobsOf(verifyWorkflow());
-  const required = ['reuse', 'checks', 'browsers', 'security', 'image', 'compose'];
+  const required = ['reuse', 'checks', 'unit', 'browsers', 'security', 'image', 'compose'];
   assert.match(jobs.verify, /^    if: always\(\)$/m);
   const needs = /needs: \[([^\]]+)\]/.exec(jobs.verify)[1].split(', ');
   assert.deepEqual(needs.sort(), [...required].sort());
@@ -228,7 +243,8 @@ test('protected verify rejects failure, cancellation, skipping and missing depen
 test('in verify.yml every layer runs unless reuse answered true, and only reuse reads runs', () => {
   const jobs = jobsOf(verifyWorkflow());
   const gated = /^    needs: reuse\n    if: needs\.reuse\.outputs\.reused != 'true'\n/m;
-  for (const name of ['checks', 'browsers', 'security', 'image']) assert.match(jobs[name], gated);
+  for (const name of ['checks', 'unit', 'browsers', 'security', 'image'])
+    assert.match(jobs[name], gated);
   assert.match(jobs.compose, /^    needs: image$/m);
   assert.doesNotMatch(jobs.reuse, /^    (needs|if):/m);
   assert.match(jobs.reuse, /run: node scripts\/queue-reuse\.mjs verify\.yml$/m);
@@ -238,8 +254,10 @@ test('in verify.yml every layer runs unless reuse answered true, and only reuse 
 
 test('layer jobs own services and reserve time for unconditional, distinct retained evidence', () => {
   const jobs = jobsOf(verifyWorkflow());
-  assert.match(jobs.checks, /image: rustfs\/rustfs:1\.0\.1/);
+  assert.match(jobs.unit, /image: rustfs\/rustfs:1\.0\.1/);
   assert.doesNotMatch(jobs.browsers, /rustfs|BLOB_S3/);
+  // No test runs in `checks`, so a database there could only hide one that does.
+  assert.doesNotMatch(jobs.checks, /services:|rustfs|BLOB_S3|DATABASE_URL|^    env:/m);
   for (const key of [
     'ENDPOINT',
     'REGION',
@@ -248,8 +266,8 @@ test('layer jobs own services and reserve time for unconditional, distinct retai
     'SECRET_ACCESS_KEY',
     'FORCE_PATH_STYLE',
   ])
-    assert.match(jobs.checks, new RegExp(`^      BLOB_S3_${key}: .+$`, 'm'));
-  for (const name of ['checks', 'browsers']) {
+    assert.match(jobs.unit, new RegExp(`^      BLOB_S3_${key}: .+$`, 'm'));
+  for (const name of ['unit', 'browsers']) {
     assert.match(
       jobs[name],
       /^      DATABASE_URL: postgres:\/\/mycel:mycel@localhost:5432\/mycel$/m
@@ -258,11 +276,12 @@ test('layer jobs own services and reserve time for unconditional, distinct retai
     assert.match(jobs[name], /^      AUTH_DATABASE_URL: postgres:\/\/mycel_authenticator:/m);
   }
   const names = [];
-  for (const name of ['checks', 'browsers']) {
+  for (const name of ['checks', 'unit', 'browsers']) {
     const job = jobs[name];
     assert.match(job, /^    runs-on: ubuntu-24\.04$/m);
     assert.match(job, /^    timeout-minutes: 15$/m);
-    assert.match(job, /^    services:\n      postgres:\n        image: postgres:16\.15-alpine/m);
+    if (name !== 'checks')
+      assert.match(job, /^    services:\n      postgres:\n        image: postgres:16\.15-alpine/m);
     // Only the reuse gate may precede a layer: no shared services, database or evidence.
     assert.doesNotMatch(
       job.replace(/^    needs: reuse\n    if: .+\n/m, ''),
@@ -311,7 +330,7 @@ test('layer jobs own services and reserve time for unconditional, distinct retai
         );
         assert.equal(result.status, status, `${name}: ${failure || 'success'}`);
         const log = readFileSync(
-          join(dir, '.scratch/ci', name === 'checks' ? 'checks.log' : 'browser-a11y-1.log'),
+          join(dir, '.scratch/ci', name === 'browsers' ? 'browser-a11y-1.log' : `${name}.log`),
           'utf8'
         );
         assert.equal(log, result.stdout, 'uploader retains the exact complete execution output');
@@ -320,7 +339,7 @@ test('layer jobs own services and reserve time for unconditional, distinct retai
         for (const command of status === 0 ? commands : commands.slice(0, 1))
           assert.ok(log.includes(`\n${command}\n`), `${name}: retained command ${command}`);
         if (status !== 0) assert.match(log, /controlled dependency failure/);
-        const label = name === 'checks' ? 'checks' : 'browser';
+        const label = name === 'browsers' ? 'browser' : name;
         assert.match(
           log,
           new RegExp(`\\n\\d{4}-\\d{2}-\\d{2}T[^\\n]+ ${label} exit=${status}\\n$`)
@@ -330,7 +349,7 @@ test('layer jobs own services and reserve time for unconditional, distinct retai
       }
     }
   }
-  assert.equal(new Set(names).size, 2);
+  assert.equal(new Set(names).size, 3);
   assert.ok(names.some((name) => name.includes('${{ matrix.project }}-${{ matrix.shard }}')));
 });
 
