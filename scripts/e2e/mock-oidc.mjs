@@ -3,7 +3,8 @@
 // an HTML "sign in as" form that works without JavaScript, a token endpoint that checks the PKCE
 // verifier, and a JWKS. One RSA key pair per start; ID tokens are RS256 JWTs assembled by hand.
 // Only node:http and node:crypto. The subject is derived from the address, so the same address
-// is the same operator across restarts; untick "verified" to log in with an unverified address.
+// is the same operator across restarts; untick "verified" to log in with an unverified address, tick
+// "second step" for a login with two factors (`amr`, ADR 015 rule 10).
 //
 // Never for production: it signs whatever address you type. It refuses to start with
 // NODE_ENV=production, and the app's Config refuses an http issuer there.
@@ -87,6 +88,7 @@ function signInPage(params) {
 <p><label for="name">Name</label><br><input id="name" name="name" type="text"></p>
 <p><label for="picture">Picture</label><br><input id="picture" name="picture" type="url"></p>
 <p><input id="verified" name="verified" type="checkbox" value="1" checked> <label for="verified">Address verified</label></p>
+<p><input id="mfa" name="mfa" type="checkbox" value="1"> <label for="mfa">Second step used</label></p>
 <p><button type="submit">Sign in</button></p></form></main></body></html>`;
 }
 
@@ -106,7 +108,7 @@ const handler = async (req, res) => {
         code_challenge_methods_supported: ['S256'],
         token_endpoint_auth_methods_supported: ['none', 'client_secret_post'],
         scopes_supported: ['openid', 'profile', 'email'],
-        claims_supported: ['sub', 'email', 'email_verified', 'name', 'picture'],
+        claims_supported: ['sub', 'email', 'email_verified', 'name', 'picture', 'amr'],
       });
     if (req.method === 'GET' && url.pathname === '/jwks') return send(res, 200, { keys: [jwk] });
 
@@ -151,6 +153,7 @@ const handler = async (req, res) => {
         verified: params.get('verified') === '1',
         name: params.get('name') || null,
         picture: params.get('picture') || null,
+        amr: params.get('mfa') === '1' ? ['pwd', 'otp', 'mfa'] : ['pwd'],
         profile: params.get('scope')?.split(/\s+/).includes('profile'),
         expires: Date.now() + 60_000,
       });
@@ -199,6 +202,7 @@ const handler = async (req, res) => {
           nonce: grant.nonce,
           email: grant.email,
           email_verified: grant.verified,
+          amr: grant.amr,
           ...(grant.name ? { name: grant.name } : {}),
         }),
       });

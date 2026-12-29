@@ -151,6 +151,11 @@ export const admin: Partial<Record<UiKey, string>> = {
     'Je bent niet ingelogd, of je sessie is verlopen. Na het inloggen kom je terug op de pagina waar je was.',
   'admin.login.how': 'Je logt in met je account bij {idp} en komt daarna hier terug.',
   'admin.login.submit': 'Inloggen',
+  'admin.login.secondStep.title': 'Deze site vraagt een tweede inlogstap',
+  'admin.login.secondStep.body':
+    'Je bent met één stap ingelogd. Log opnieuw in met een tweede stap, zoals een passkey of een code uit een app. Daarna kom je terug op de pagina waar je was.',
+  'admin.login.secondStep.help':
+    'Je logt in met je account bij {idp}. Word je daar niet om een tweede stap gevraagd? Vraag je hoster om die voor je account aan te zetten.',
   'admin.login.retry': 'Opnieuw proberen',
   'admin.login.notConfigured':
     'Inloggen op het beheer is op deze installatie niet ingesteld. Vraag het aan wie hem beheert.',
