@@ -160,6 +160,32 @@ test('browser system packages reach apt from a cache before the install, in ever
   }
 });
 
+// Other refs read only what a run on main saved, so a main that reuses the queue's run still has
+// to fill both caches, under the keys the other jobs restore, without running a package script.
+test('a reused main keeps the shared caches filled, and runs no package script for it', () => {
+  const jobs = jobsOf(verifyWorkflow());
+  const job = jobs['main-caches'];
+  assert.match(
+    job,
+    /^    needs: reuse\n    if: github\.event_name == 'push' && needs\.reuse\.outputs\.reused == 'true'\n/m
+  );
+  const key = /^          key: (.+)$/m;
+  assert.equal(key.exec(job)[1], key.exec(jobs.checks)[1]);
+  assert.match(job, /^          node-version-file: \.nvmrc\n          cache: npm$/m);
+  const installs = [...job.matchAll(/npm ci.*$/gm)].map(([line]) => line);
+  assert.deepEqual(installs, ['npm ci --ignore-scripts']);
+  const steps = stepsOf(job);
+  for (const [name, pattern] of [
+    ['npm', /npm ci/],
+    ['debs', /install-deps chromium/],
+  ])
+    assert.match(
+      steps.find((s) => pattern.test(s)),
+      /if: .*steps\.browser-debs\.outputs\.cache-hit != 'true'/,
+      name
+    );
+});
+
 test('checks install their measured-DOM runtime before running infrastructure gates', () => {
   const job = jobsOf(verifyWorkflow()).checks;
   const execution = stepsOf(job).find((s) => /timeout-minutes: 12/.test(s));
@@ -210,7 +236,8 @@ test('protected verify rejects failure, cancellation, skipping and missing depen
   assert.match(jobs.verify, /^    if: always\(\)$/m);
   const needs = /needs: \[([^\]]+)\]/.exec(jobs.verify)[1].split(', ');
   assert.deepEqual(needs.sort(), [...required].sort());
-  assert.deepEqual(Object.keys(jobs).sort(), [...required, 'verify'].sort());
+  // `main-caches` proves nothing, so it is the one job the gate does not wait for.
+  assert.deepEqual(Object.keys(jobs).sort(), [...required, 'main-caches', 'verify'].sort());
   const shell = runBlock(jobs.verify);
   const execute = (results, reused = 'false') =>
     spawnSync('bash', [
@@ -231,7 +258,7 @@ test('protected verify rejects failure, cancellation, skipping and missing depen
       assert.notEqual(execute({ ...green, [name]: result }), 0, `${name}: ${result}`);
     }
   }
-  // A reused queue run: the layer jobs skip, and only a green `reuse` that answered true passes.
+  // A reused run: the layer jobs skip, and only a green `reuse` that answered true passes.
   const skipped = Object.fromEntries(required.map((name) => [name, 'skipped']));
   assert.equal(execute({ ...skipped, reuse: 'success' }, 'true'), 0);
   for (const result of ['failure', 'cancelled', 'skipped', ''])

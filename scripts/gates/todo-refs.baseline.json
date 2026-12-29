@@ -725,7 +725,6 @@
   "scripts/gates/workflows.test.mjs": 1,
   "scripts/lib/repo.mjs": 1,
   "scripts/lib/repo.test.mjs": 1,
-  "scripts/queue-reuse.mjs": 1,
   "scripts/release.mjs": 1,
   "scripts/release.test.mjs": 4,
   "scripts/test-db-preflight.mjs": 1
