@@ -43,6 +43,7 @@ import { exerciseMediaProfile } from './lib/published/media-profile';
 import { exerciseWatchPage } from './lib/integrations/watch-page';
 import { exerciseImageEditor, exerciseImageEditorFailures } from './lib/media/image-editor';
 import { exerciseBrowserScale } from './lib/media/browser-scale';
+import { checkMediaList } from './lib/media/list-order';
 import { exerciseKeyboardLightbox, exerciseLoadingLightbox, swipe } from './lib/media/lightbox';
 
 const SITE = 'http://probe.localhost:4173';
@@ -630,6 +631,7 @@ test('the library narrows to what needs attention, in any order, and an asset go
   await expect(page.locator('#media-count')).toHaveText('3 gevonden');
 
   // Alt text missing: only the file a use lacks a locale for, and it says what is on.
+  await page.getByText('Meer filters').click();
   await page.getByLabel('Gebruik').selectOption('no-alt');
   await page.getByRole('button', { name: 'Filteren' }).click();
   await expect(page).toHaveURL(/show=no-alt/);
@@ -646,6 +648,7 @@ test('the library narrows to what needs attention, in any order, and an asset go
   await expect(page.locator('#media-count')).toHaveText('3 gevonden');
 
   // Unused: what can go, and the delete on its page agrees.
+  await page.getByText('Meer filters').click();
   await page.getByLabel('Gebruik').selectOption('unused');
   await page.getByRole('button', { name: 'Filteren' }).click();
   await expect(item(page, names.unused)).toBeVisible();
@@ -660,6 +663,7 @@ test('the library narrows to what needs attention, in any order, and an asset go
 
   // An order in the form works in the grid; in the table the headings say and change the same.
   await page.goto(`/admin/probe/media?q=${stamp}`);
+  await page.getByText('Meer filters').click();
   await page.getByLabel('Volgorde').selectOption('name-desc');
   await page.getByRole('button', { name: 'Filteren' }).click();
   await expect(page.locator('article h3').first()).toHaveText(names.unused);
@@ -812,6 +816,7 @@ test('a selection goes to the trash with a result per file, and comes back', asy
     await setTextSize(page, '100%');
   };
   try {
+    await checkMediaList(page, stamp);
     await page.goto(`/admin/probe/media?q=${stamp}`);
     await gate('list');
     await page.goto(`/admin/probe/media?q=${stamp}`);
