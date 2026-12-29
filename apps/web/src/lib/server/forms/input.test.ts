@@ -196,6 +196,9 @@ it('keeps refused controls independent of validation and never redirects to post
   expect(fieldDestination('https://outside.test', '/forms/id', 'naam', 'nl')).toBe(
     '/forms/id?previewLocale=nl#form-fields'
   );
+  expect(fieldDestination('preview:en', '/forms/id', 'naam', 'nl')).toBe(
+    '/forms/id?field=naam&previewLocale=en#public-form-preview'
+  );
 });
 
 it('leaves unoffered help intact and distinguishes suppression from inheritance', () => {

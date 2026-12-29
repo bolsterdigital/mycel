@@ -268,7 +268,7 @@ test.describe('admin-ui', () => {
   test('renders every component once', async ({ page }) => {
     await open(page);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Interface components');
-    const rowAction = page.locator('a[href="#ui-navigation-row"]');
+    const rowAction = page.locator('a[href="#ui-navigation-row"]').first();
     await expect(rowAction).toHaveCSS('text-decoration-line', 'none');
     await rowAction.focus();
     await expect(rowAction).toHaveCSS('outline-style', 'solid');

@@ -6,15 +6,13 @@
   import {
     Actions,
     Button,
-    Field,
+    LocaleSwitch,
     Notice,
     PageHeader,
     Section,
     SubNav,
   } from '#lib/admin/ui/index.js';
-  import Form from '#lib/blocks/Form.svelte';
-  import { toRenderForm } from '#lib/blocks/render-form.js';
-  import { blockCopy } from '#lib/blocks/copy.js';
+  import AdminScript from '#lib/admin/trusted/AdminScript.svelte';
   import Definition from '#lib/admin/forms/Definition.svelte';
   import FieldEditor from '#lib/admin/forms/FieldEditor.svelte';
   import { fieldTypes } from '#lib/admin/forms/field-types.js';
@@ -30,18 +28,12 @@
     data.capabilities.includes(c as (typeof data.capabilities)[number]) ||
     data.capabilities.includes('tenant:admin');
   const selected = $derived(page.url.searchParams.get('field'));
-  const previewLocale = $derived(
-    data.tenant.locales.find((locale) => locale === page.url.searchParams.get('previewLocale')) ??
-      data.contentLocale
-  );
-  const rendered = $derived(
-    toRenderForm(
-      { form: definition, membership: data.membership },
-      previewLocale,
-      data.tenant.defaultLocale
-    )
-  );
   const draft = $derived(form && 'draft' in form ? form.draft : undefined);
+  // An open field posts the language it was previewed in, also after a switch without a reload.
+  const previewLocale = $derived.by(() => {
+    const shown = draft?.values.currentPreview ?? page.url.searchParams.get('previewLocale');
+    return data.tenant.locales.find((locale) => locale === shown) ?? data.contentLocale;
+  });
   const removed = $derived(
     draft?.values.fieldId &&
       !definition.fields.some((field) => (field.id ?? field.name) === draft.values.fieldId)
@@ -64,7 +56,7 @@
       data.locale,
       data.tenant.defaultLocale
     )}</title
-  ></svelte:head
+  ><AdminScript src="/_admin/form-preview.js" /></svelte:head
 >
 <main class="page admin form-workspace">
   {#if editing && !removed}<button
@@ -175,54 +167,35 @@
             editable={allowed('content:publish')}
           />
         </div>{/if}
-      {#if rendered && !removed}
+      {#if !removed}
         <section class="builder-preview" aria-labelledby="public-form-preview">
-          <h3 id="public-form-preview">{t('admin.forms.publicPreview')}</h3>
-          {#if data.tenant.locales.length > 1}
-            <form method="get" action="#public-form-preview" class="ui-fields">
-              {#if selected}<input type="hidden" name="field" value={selected} />{/if}
-              {#if reorder}<input type="hidden" name="reorder" value="1" />{/if}
-              <Field
-                id="form-preview-language"
-                label={t('admin.forms.previewLanguage')}
-                locale={data.locale}
-              >
-                {#snippet control(attrs)}
-                  <select
-                    {...attrs}
-                    name="previewLocale"
-                    form={editing ? 'field-editor' : undefined}
-                  >
-                    {#each data.tenant.locales as locale (locale)}
-                      <option
-                        value={locale}
-                        selected={locale === (draft?.values.previewLocale ?? previewLocale)}
-                        >{locale}</option
-                      >
-                    {/each}
-                  </select>
-                {/snippet}
-              </Field>
-              <Actions
-                ><Button
-                  variant="secondary"
+          <div class="builder-preview-head">
+            <h3 id="public-form-preview">{t('admin.forms.publicPreview')}</h3>
+            {#if data.tenant.locales.length > 1}
+              <!-- With a field open the choice is one of its destinations, so the draft comes first. -->
+              <form method="get" action="#public-form-preview">
+                {#if reorder}<input type="hidden" name="reorder" value="1" />{/if}
+                <LocaleSwitch
+                  label={t('admin.forms.previewLanguage')}
+                  locale={data.locale}
+                  locales={data.tenant.locales.map((locale) => ({
+                    locale,
+                    state: 'ok',
+                    current: locale === previewLocale,
+                  }))}
+                  name={editing ? 'leave' : 'previewLocale'}
+                  prefix={editing ? 'preview:' : ''}
                   form={editing ? 'field-editor' : undefined}
-                  name={editing ? 'leave' : undefined}
-                  value={editing ? 'preview' : undefined}>{t('admin.forms.showPreview')}</Button
-                ></Actions
-              >
-            </form>
-          {/if}
-          <div lang={previewLocale}>
-            <Form
-              form={rendered}
-              variant="default"
-              width="content"
-              model={{ locale: previewLocale, copy: blockCopy(previewLocale) }}
-              state={null}
-              preview={ui(previewLocale)('admin.forms.previewOnly')}
-            />
+                />
+              </form>
+            {/if}
           </div>
+          <p class="ui-hint">{t('admin.forms.previewOnly')}</p>
+          <iframe
+            src="/admin/{data.tenant.slug}/preview/form/{definition.id}?locale={previewLocale}"
+            title={t('admin.forms.publicPreview')}
+            data-form-preview
+          ></iframe>
         </section>
       {/if}
     </div>
@@ -258,7 +231,24 @@
   .builder-preview {
     display: grid;
     align-content: start;
-    gap: var(--space-4);
+    gap: var(--space-1);
+  }
+  .builder-preview-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 var(--space-2);
+  }
+  .builder-preview-head > h3 {
+    margin: 0;
+  }
+  /* As tall as the form with form-preview.js; without it the form scrolls in here. */
+  .builder-preview > iframe {
+    inline-size: 100%;
+    block-size: 32rem;
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius);
   }
   @media (min-width: 76rem) {
     .builder {

@@ -29,7 +29,7 @@
 // After `route`, every response gets the security headers of its kind (TODO #20c,
 // lib/server/http/security-headers.ts): HSTS only when the request came over HTTPS, which with
 // MYCEL_TRUST_PROXY=1 follows Caddy's X-Forwarded-Proto. The CSP is SvelteKit's (vite.config.ts);
-// on the admin its frame-ancestors is tightened to 'none', except the live draft route ('self').
+// on the admin its frame-ancestors is tightened to 'none', except the framed previews ('self').
 //
 // A request to the admin that another site made is refused before the session is read
 // (security-headers.ts).
@@ -133,9 +133,11 @@ export const handle: Handle = async (input) => {
     )
       response.headers.append('link', API_CATALOG_LINK);
     if (kind === 'public') response = conditional(event.request, response);
-    // The live draft and the e-mail preview are the admin documents its own pages frame.
-    const liveDraft = /^\/admin\/[^/]+\/preview\/(draft|email\/[^/]+)$/.test(event.url.pathname);
-    if (liveDraft) {
+    // The previews its own pages frame: the live draft, an e-mail and a form.
+    const framed = /^\/admin\/[^/]+\/preview\/(draft|(email|form)\/[^/]+)$/.test(
+      event.url.pathname
+    );
+    if (framed) {
       response.headers.set('cache-control', PRIVATE_NO_STORE);
       response.headers.set('x-robots-tag', 'noindex');
     }
@@ -143,7 +145,7 @@ export const handle: Handle = async (input) => {
       response.headers,
       kind,
       event.url.protocol === 'https:',
-      liveDraft,
+      framed,
       event.locals.pageSources ?? null,
       event.locals.videoUploadPage
     );

@@ -1,10 +1,13 @@
 <!-- Native links open the field editor. While a draft is open the same row posts through the
-     draft decision flow. Reordering has its own native form so each move uses the latest version. -->
+     draft decision flow. Reordering has its own native form so each move uses the latest version.
+     Adding a field is the main thing to do here: a button above the list and one under it open the
+     same dialog of field types, and a form that only asks for an e-mail address shows them at once.
+     Rejected: a disclosure under the list, two screens down on a form of nine fields. -->
 <script lang="ts">
   import '../ui/form/picker.css';
   import '#lib/admin/navigation/menu-list.css';
   import { pickAny, type FormDefinition } from '@mycel/core';
-  import { Actions, Button, ConfirmAction, Icon, RowAction } from '../ui/index.js';
+  import { Actions, Button, ConfirmAction, Dialog, Icon, RowAction, Section } from '../ui/index.js';
   import { fill, ui } from '../../../i18n/index.js';
   import FieldEditor from './FieldEditor.svelte';
   import FieldFacts from './FieldFacts.svelte';
@@ -60,6 +63,9 @@
   const type = $derived(available.find((option) => option === newType));
   const editing = $derived(!!type || form.fields.some((field) => fieldKey(field) === selected));
   const owner = $derived(editing ? 'field-editor' : 'field-list-steps');
+  const canAdd = $derived(editable && !reorder && form.fields.length < 64);
+  /** Nothing but the e-mail field yet, so choosing a type is the next step. */
+  const first = $derived(canAdd && !editing && form.fields.length === 1);
   const labelLocale = $derived(locales.includes(locale) ? locale : fallback);
   const editAnchor = $derived('#edit-label-' + labelLocale);
   const label = (field: FormDefinition['fields'][number]) =>
@@ -82,7 +88,7 @@
   <input type="hidden" name="version" value={version} />
 </form>
 
-{#if editable && (reorder || form.fields.length > 1)}
+{#if editable && !first}
   <Actions>
     {#if reorder}
       <Button
@@ -91,17 +97,22 @@
         href={fieldListHref('', previewLocale) + '#form-reorder'}
         >{t('admin.forms.reorderDone')}</Button
       >
-    {:else if editing}
-      <Button variant="secondary" form={owner} name="leave" value="reorder" formnovalidate
-        >{t('admin.forms.reorder')}</Button
-      >
     {:else}
-      <Button
-        id="form-reorder"
-        variant="secondary"
-        href={fieldListHref('', previewLocale, true) + '#form-reorder-done'}
-        >{t('admin.forms.reorder')}</Button
-      >
+      {#if canAdd}{@render add(editing ? 'secondary' : 'primary')}{/if}
+      {#if form.fields.length > 1}
+        {#if editing}
+          <Button variant="secondary" form={owner} name="leave" value="reorder" formnovalidate
+            >{t('admin.forms.reorder')}</Button
+          >
+        {:else}
+          <Button
+            id="form-reorder"
+            variant="secondary"
+            href={fieldListHref('', previewLocale, true) + '#form-reorder-done'}
+            >{t('admin.forms.reorder')}</Button
+          >
+        {/if}
+      {/if}
     {/if}
   </Actions>
 {/if}
@@ -149,7 +160,7 @@
           />
         </div>
       {:else}
-        <div class="ui-menu-item form-field-row">
+        <div class="ui-menu-item form-field-row" class:navigation={editable && !reorder}>
           {#snippet facts()}
             <FieldFacts
               {field}
@@ -162,8 +173,35 @@
                 : undefined}
             />
           {/snippet}
+          {#snippet actions()}
+            {#if canCopy}
+              <Button
+                variant="link"
+                form={owner}
+                name="step"
+                value="duplicate:{key}"
+                aria-label="{t('admin.forms.duplicate')}, {title}, {position(index)}"
+                >{t('admin.forms.duplicate')}</Button
+              >
+            {/if}
+            {#if canRemove}
+              <ConfirmAction
+                variant="link"
+                label={t('admin.forms.remove')}
+                question={t('admin.forms.removeField.question')}
+                confirm={t('admin.forms.removeField.confirm')}
+                name={title}
+                form={owner}
+                field={{ name: 'step', value: `remove:${key}` }}
+              />
+            {/if}
+          {/snippet}
           {#if editable && !reorder}
-            {@const identity = { id: fieldRowId(key), title }}
+            {@const identity = {
+              id: fieldRowId(key),
+              title,
+              actions: canCopy || canRemove ? actions : undefined,
+            }}
             {#if editing}
               <RowAction {...identity} form={owner} name="leave" value="field:{key}" formnovalidate>
                 {@render facts()}
@@ -203,37 +241,13 @@
                 </p>
               {/if}
             {/each}
-          {:else if editable && (canCopy || canRemove)}
-            <Actions>
-              {#if canCopy}<details class="field-more">
-                  <summary
-                    >{t('admin.forms.moreActions')}<span class="ui-visually-hidden"
-                      >, {title}, {position(index)}</span
-                    ></summary
-                  >
-                  <Button variant="secondary" form={owner} name="step" value="duplicate:{key}"
-                    >{t('admin.forms.duplicate')}</Button
-                  >
-                </details>{/if}
-              {#if canRemove}
-                <ConfirmAction
-                  variant="link"
-                  label={t('admin.forms.remove')}
-                  question={t('admin.forms.removeField.question')}
-                  confirm={t('admin.forms.removeField.confirm')}
-                  name={title}
-                  form={owner}
-                  field={{ name: 'step', value: `remove:${key}` }}
-                />
-              {/if}
-            </Actions>
           {/if}
         </div>
       {/if}
     </li>
   {/each}
 </ol>
-{#if editable && !reorder && form.fields.length < 64}
+{#if canAdd}
   {#if type}
     <div id="edit-field" class="ui-menu-item">
       <h3>{t(`admin.forms.option.${type}`)}</h3>
@@ -250,37 +264,46 @@
       />
     </div>
   {/if}
-  <details>
-    <summary id="form-add-field">{t('admin.forms.newField')}</summary>
-    <div
-      id="field-type-picker"
-      class="ui-picker-grid compact"
-      role="group"
-      aria-label={t('admin.forms.chooseType')}
-    >
-      {#each available as option (option)}
-        {#snippet tile()}
-          <Icon name={fieldIcons[option]} />
-          <span>{t(`admin.forms.option.${option}`)}</span>
-        {/snippet}
-        {#if editing}
-          <button
-            class="ui-picker-option"
-            type="submit"
-            form={owner}
-            name="leave"
-            value="new:{option}"
-            formnovalidate>{@render tile()}</button
-          >
-        {:else}
-          <a class="ui-picker-option" href="?newField={option}{previewQuery}{editAnchor}"
-            >{@render tile()}</a
-          >
-        {/if}
-      {/each}
-    </div>
-  </details>
+  {#if first}
+    <Section id="form-add-field" title={t('admin.forms.newField')} level={3} {locale}>
+      {@render types()}
+    </Section>
+  {:else}
+    <Actions>{@render add('secondary', 'form-add-field')}</Actions>
+    <Dialog id="field-types" title={t('admin.forms.chooseType')} {locale}>{@render types()}</Dialog>
+  {/if}
 {/if}
+
+{#snippet add(variant: 'primary' | 'secondary', id?: string)}
+  <Button {id} {variant} type="button" commandfor="field-types" command="show-modal"
+    ><Icon name="plus" />{t('admin.forms.newField')}</Button
+  >
+{/snippet}
+
+{#snippet types()}
+  <div id="field-type-picker" class="ui-picker-grid compact">
+    {#each available as option (option)}
+      {#snippet tile()}
+        <Icon name={fieldIcons[option]} />
+        <span>{t(`admin.forms.option.${option}`)}</span>
+      {/snippet}
+      {#if editing}
+        <button
+          class="ui-picker-option"
+          type="submit"
+          form={owner}
+          name="leave"
+          value="new:{option}"
+          formnovalidate>{@render tile()}</button
+        >
+      {:else}
+        <a class="ui-picker-option" href="?newField={option}{previewQuery}{editAnchor}"
+          >{@render tile()}</a
+        >
+      {/if}
+    {/each}
+  </div>
+{/snippet}
 
 {#snippet move(direction: Direction, index: number, key: string, title: string)}
   {@const adjacent = fieldMove(form.fields, index, direction)}
@@ -306,16 +329,16 @@
   .form-field-row :global(button[name='step']:active:not(:disabled)) {
     background: var(--color-muted-bg);
   }
-  .field-more > summary,
-  #form-add-field {
-    align-content: center;
-    min-block-size: var(--tap);
-    cursor: pointer;
+  /* On one line with the heading of the preview beside it. */
+  #field-list-steps + :global(.ui-actions-host) {
+    margin-block-start: 0;
   }
-  .field-more {
-    min-inline-size: 0;
+  /* A field that was just added leads here: the list above stays in sight, with that field last. */
+  :global(#form-add-field) {
+    scroll-margin-block-start: 50dvh;
   }
-  .field-more[open] {
-    flex-basis: 100%;
+  /* The link and its actions fill the card, so the whole row is a target and no taller than that. */
+  .form-field-row.navigation {
+    padding: 0;
   }
 </style>

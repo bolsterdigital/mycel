@@ -183,6 +183,9 @@
     <RowAction href="#ui-navigation-row" title={t('admin.forms.label')}>
       {t('admin.forms.option.text')} · {t('admin.forms.required')}
     </RowAction>
+    <RowAction href="#ui-navigation-row" title="Brood" actions={sampleRowActions}>
+      {t('admin.forms.option.text')}
+    </RowAction>
   </section>
 
   <section aria-labelledby="ui-notices">

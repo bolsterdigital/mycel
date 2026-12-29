@@ -3,8 +3,10 @@
      missing; the dot's meaning is also text for a screen reader and the button's title, so the
      colour never carries it alone (WCAG 1.4.1). The buttons submit the form the caller places them
      in, or the one `form` names: the shell posts the choice, the item's bar saves first and then
-     switches. Rejected: a <select> (it needs a script or a second button to apply, and hides the
-     state of the other locales) and links (a switch on the edit screen must save what was typed). -->
+     switches, the preview of a form posts it as one of the destinations that wait for an answer
+     about what was typed (`prefix`). Rejected: a <select> (it needs a script or a second button to
+     apply, and hides the state of the other locales) and links (a switch on the edit screen must
+     save what was typed). -->
 <script lang="ts">
   import Icon from '../Icon.svelte';
   import { ui } from '../../../../i18n/index.js';
@@ -14,6 +16,7 @@
     label,
     locales,
     name = 'to',
+    prefix = '',
     form,
     formaction,
     locale,
@@ -22,6 +25,8 @@
     label: string;
     locales: readonly { locale: string; state: State; current: boolean }[];
     name?: string;
+    /** What stands before the locale in the value: `preview:` posts `preview:en`. */
+    prefix?: string;
     /** The id of the form the buttons submit, when they stand outside it. */
     form?: string | undefined;
     formaction?: string | undefined;
@@ -44,7 +49,7 @@
       type="submit"
       class="ui-locale-switch-option"
       {name}
-      value={l.locale}
+      value={prefix + l.locale}
       {form}
       {formaction}
       aria-pressed={l.current ? 'true' : 'false'}

@@ -676,7 +676,9 @@
     flex-direction: column;
   }
   .ui-dialog {
-    width: min(40rem, 100% - 2 * var(--gutter));
+    width: min(40rem, 100% - 2 * min(var(--gutter), 4vw));
+    /* The browser's own maximum grows with the text and left a tile too narrow for one word. */
+    max-width: none;
     max-height: calc(100% - 2 * var(--gutter));
     padding: 0;
     color: var(--color-surface-fg);
@@ -694,11 +696,12 @@
   }
   .ui-dialog-head {
     display: flex;
+    flex: none;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: var(--space-1);
-    padding: var(--space-1) var(--space-2);
+    padding: var(--space-1) min(var(--space-2), 4vw);
     border-block-end: var(--border-width) solid var(--color-border);
   }
   .ui-dialog-head h2 {
@@ -706,14 +709,11 @@
     font-size: var(--step-1);
     overflow-wrap: anywhere;
   }
-  .ui-dialog-head {
-    flex: none;
-  }
   .ui-dialog-body {
     flex: 1 1 auto;
     min-height: 0;
     overflow: auto;
-    padding: var(--space-2);
+    padding: var(--space-2) min(var(--space-2), 4vw);
     overflow-wrap: anywhere;
   }
   /* A lightbox shows the whole image: as wide as the body allows and no taller than the body,

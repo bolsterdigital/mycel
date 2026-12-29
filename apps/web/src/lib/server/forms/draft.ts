@@ -44,7 +44,9 @@ export function fieldDestination(
   if (kind === 'new') query.set('newField', key);
   if (kind === 'preview' && id) query.set('field', id);
   if (kind === 'reorder') query.set('reorder', '1');
-  if (preview) query.set('previewLocale', preview);
+  // `preview:<locale>` is the one destination that chooses the language of the preview.
+  const shown = kind === 'preview' ? key : preview;
+  if (shown) query.set('previewLocale', shown);
   if (kind === 'settings') {
     if (id) {
       query.set('field', id);
