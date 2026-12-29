@@ -23,9 +23,12 @@
     max-inline-size: 100%;
   }
   /* A step of the path is a target higher than its words. On the title's line that height counts
-     for nothing, or it would push the title off the middle of the line. */
-  .ui-breadcrumb.lead {
-    margin-block: calc((1.5 * var(--step--1) - var(--tap)) / 2);
+     for nothing, or it would push the title off the middle of the line. On a narrow screen the
+     path stands above the title and keeps its height, or its words would touch the title. */
+  @media (min-width: 60rem) {
+    .ui-breadcrumb.lead {
+      margin-block: calc((1.5 * var(--step--1) - var(--tap)) / 2);
+    }
   }
   .ui-breadcrumb.lead li.ui-visually-hidden {
     inset-inline-start: 0;

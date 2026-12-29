@@ -1,9 +1,11 @@
 // The frame every screen shares (docs/architecture/admin-patterns.md § Page header and Page
 // order), at 1280 × 900: the title at one height with and without a path or an action, an action
 // on the title's line whatever stands under the title, and a gap between a list's own heading and
-// the list.
+// the list. At 320 CSS px and 200% text, where the path wraps above the title, the two never touch.
 // Rejected: a screenshot comparison, which fails on a font and does not say which rule broke.
 import { expect, type Page } from '@playwright/test';
+import { NARROW, setTextSize } from '../layout';
+import { isA11y } from '../project';
 
 /** Screens that differ in what stands in the header: a path, an explanation, an action. */
 const SCREENS = [
@@ -46,4 +48,31 @@ export async function checkFrames(page: Page, site: string) {
     Math.max(...heights) - Math.min(...heights),
     `the title stands at one height: ${JSON.stringify(titles)}`
   ).toBeLessThanOrEqual(1);
+
+  if (!isA11y()) return;
+  await page.setViewportSize(NARROW);
+  for (const path of ['sections/new', 'status/audit', 'content/new', 'content/trash']) {
+    await page.goto(`/admin/${site}/${path}`);
+    await setTextSize(page, '200%');
+    const { inside, above } = await page.evaluate(() => {
+      const words = document.createRange();
+      const lines = (el: Element) => {
+        words.selectNodeContents(el);
+        return [...words.getClientRects()];
+      };
+      const main = document.querySelector('main')!.getBoundingClientRect();
+      const title = lines(document.querySelector('.ui-page-heading h1')!)[0]!;
+      const path = [
+        ...document.querySelectorAll('.ui-breadcrumb.lead li:not(.ui-visually-hidden) > *'),
+      ].flatMap(lines);
+      return {
+        inside: Math.min(...path.map((r) => r.top - main.top)),
+        above: Math.min(
+          ...path.map((r) => (r.right <= title.left ? Infinity : title.top - r.bottom))
+        ),
+      };
+    });
+    expect(inside, `${path}: the path starts inside the page`).toBeGreaterThanOrEqual(4);
+    expect(above, `${path}: the path touches the title`).toBeGreaterThanOrEqual(0);
+  }
 }
