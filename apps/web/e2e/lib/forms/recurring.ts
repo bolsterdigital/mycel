@@ -14,6 +14,7 @@ import { tenantId, withInvoker } from '../invoker';
 import { NARROW, layoutGate, setTextSize } from '../layout';
 import { ADMIN, login } from '../login';
 import { isA11y } from '../project';
+import { cornerProblems } from '../theme/corners';
 import { give } from './donation';
 import { mailTo } from './mail';
 
@@ -40,7 +41,7 @@ export async function monthlyPage(project: string): Promise<string> {
         title: { nl: 'Geef maandelijks' },
         defaultLocale: 'nl',
         locales: ['nl'],
-        blocks: [{ type: 'form', version: 1, props: { formId: form.id } }],
+        blocks: [{ type: 'form', version: 1, props: { formId: form.id, variant: 'card' } }],
       },
     });
     await invoker.run(useCases.publishItem, editor, {
@@ -112,6 +113,7 @@ export async function exerciseRecurring(page: Page, project: string): Promise<vo
     await page.setViewportSize(NARROW);
     await setTextSize(page, '200%');
     await layoutGate(page, 'monthly donation form at 320px / 200%', 'main');
+    expect(await cornerProblems(page), 'how often and how much').toEqual([]);
     await setTextSize(page, '16px');
   }
 

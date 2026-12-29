@@ -65,6 +65,15 @@ const uploaded = (fonts: UploadedFonts, role: SiteFontRole) =>
 export const CAPTION_MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 
 /**
+ * The roundest corner of a field or button, in px, as in the roundest preset. A panel or card may
+ * be rounder; a field of 44 px high would turn into a pill. Only a theme above it sets
+ * `--radius-control`: the CSS falls back on `--radius`, so any other site keeps its stylesheet
+ * byte for byte. Rejected: a second number in the theme; how a control relates to its panel is a
+ * rule of the design, not a taste per site.
+ */
+const CONTROL_RADIUS_MAX = 12;
+
+/**
  * The roman files the first paint needs: the body's regular first, then the heading's at its
  * weight (one file when both are the same). `withItalicPreload` relies on that order. An uploaded
  * font's face is a path below the site instead (`SITE_FONT_PREFIX`), never a catalogue file.
@@ -419,6 +428,9 @@ export function themeCss(theme: ResolvedTheme, fonts: UploadedFonts = NO_UPLOADS
     ...sizes,
     `--measure: ${num(theme.measure)}ch;`,
     `--radius: ${num(theme.radius / 16)}rem;`,
+    ...(theme.radius > CONTROL_RADIUS_MAX
+      ? [`--radius-control: ${num(CONTROL_RADIUS_MAX / 16)}rem;`]
+      : []),
     ...(theme.buttonShape === 'pill' ? ['--button-radius: 999px;'] : []),
     // Absent (a theme stored before the choice) is the surface card with a 3:2 image, filled when
     // pointed at.

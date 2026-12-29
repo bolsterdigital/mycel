@@ -57,6 +57,11 @@
   background: transparent;
   cursor: pointer;
 }
+/* The press covers the whole picture, so it keeps the frame's corners: with a button's own the
+   frame would cut the corners off its focus ring. */
+.video-play {
+  border-radius: var(--radius);
+}
 .video-player [hidden] {
   display: none;
 }
