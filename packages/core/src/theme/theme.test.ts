@@ -10,6 +10,7 @@ import { MemoryUnitOfWork, TENANT } from '../testing/index.js';
 import { buildRegistry, useCases } from '../use-cases.js';
 import { Theme, checkTheme, contrastRatio, focusHalo, resolveTheme } from './contrast.js';
 import {
+  CARD_HOVERS,
   CARD_IMAGES,
   CARD_STYLES,
   THEME_RANGES,
@@ -51,6 +52,21 @@ describe('the article card choice', () => {
       { cardImage: 1.5 },
     ])
       expect(ThemeInput.safeParse(input).success, JSON.stringify(input)).toBe(false);
+  });
+
+  it('reads a theme without an answer to the pointer as `fill`, and refuses a free one', () => {
+    const { cardHover: _, ...stored } = DEFAULT_THEME;
+    expect(Theme.parse(stored).cardHover).toBe('fill');
+    expect(resolveTheme(ThemeInput.parse({})).cardHover).toBe('fill');
+    for (const cardHover of CARD_HOVERS)
+      expect(Theme.parse({ ...stored, cardHover }).cardHover).toBe(cardHover);
+    // No zoom factor, colour or effect of one's own.
+    for (const cardHover of ['zoom', '1.05', '', '#ffffff', 'scale: 2', 1.05, true, null])
+      expect(ThemeInput.safeParse({ cardHover }).success, JSON.stringify(cardHover)).toBe(false);
+    expect([THEME_PRESETS.editorial.cardHover, THEME_PRESETS.campaign.cardHover]).toEqual([
+      'line',
+      'fill',
+    ]);
   });
 });
 

@@ -5,12 +5,13 @@
    A card (MY-266 PR E, brief public-chrome-polish § 5) is one link: the title's, stretched over
    the card by its `::after`, so a click on the image or the summary opens the item while the
    link's name stays the title. The title is sized to the card, not the page, and hyphenates as
-   prose. The image runs to the card's edges (campaign-card.css, MY-277). Hover and keyboard focus
-   invert the card to the primary pair at once, never through a
-   colour transition between opposite polarities (base.css); a card without a surface (`plain`)
-   marks its title in that pair instead (MY-309); focus adds a ring around the card.
-   Rejected: a lift and a shadow on hover (movement), and clipping the title to three lines
-   (Mycel does not hide text). */
+   prose. The image runs to the card's edges (campaign-card.css, MY-277). The pointer and the
+   keyboard focus are answered by the card as a whole: its image zooms in a little inside its
+   frame and its panel inverts to the primary pair, or does what the theme names instead
+   (`cardHover`). The colours switch at once, never through a transition between opposite
+   polarities (base.css); focus adds a ring around the card.
+   Rejected: a lift and a shadow on hover (only the image moves, the card stays where it is), and
+   clipping the title to three lines (Mycel does not hide text). */
 .overview {
   container-type: inline-size;
 }
@@ -64,6 +65,16 @@
   overflow: clip;
   border-radius: var(--overview-card-image-radius, 0);
 }
+/* The image of a card that is pointed at or focused, slow to start and to stop. The logo or
+   letter of a card without an image is no `picture` and stands still. The scale too is only for a
+   reader who has not asked for less movement: base.css drops just the transition for the others,
+   and the image would then jump. */
+@media (prefers-reduced-motion: no-preference) {
+  .overview-card > .campaign-card-image picture img {
+    scale: var(--overview-card-scale, none);
+    transition: scale 500ms cubic-bezier(0.45, 0, 0.25, 1);
+  }
+}
 /* About 20 px on a card of 260 px, 22.5 px from about 320 px; the steps grow with the text size. */
 .overview-card .overview-card-title {
   font-size: clamp(var(--step-0), 0.5rem + 4.5cqi, var(--step-1));
@@ -99,14 +110,20 @@
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
-/* The stretched link also draws the line of a card that has one, over the image's edges too. A
-   border, so forced colours, which drop the surface, still show where a card ends. */
-.overview-card-title a::after {
+/* The stretched link, and over it the line of a card that has one, over the image's edges too and
+   without taking room. A border, so forced colours, which drop the surface, still show where a
+   card ends. Rejected: the line on the link itself, which belongs to the title and flew with it
+   to the page it opens as an empty frame (site-chrome.css). */
+.overview-card-title a::after,
+.overview-card::after {
   content: '';
   position: absolute;
   inset: 0;
-  border: 1px solid var(--overview-card-line, transparent);
   border-radius: var(--radius);
+}
+.overview-card::after {
+  border: var(--overview-card-line-width, 1px) solid var(--overview-card-line, transparent);
+  pointer-events: none;
 }
 /* The facts under the title, on one line while they fit. Each carries its dot in its own leading
    space and the line is pulled back by that space and clipped there, so the dot of whatever
@@ -156,16 +173,20 @@
   line-height: 1.45;
   text-wrap: pretty;
 }
-/* Only the inversion, no underline (MY-277, Jaap 2026-11-22: "On hover hebben de titels in de
-   cards underline, dat hoort niet"). A placeholder keeps the header's pair: its logo is made for
-   that background, and on the surface pair a light logo disappears. A style without a surface
-   to invert names its own hover in the same properties: the page's pair, and the title marked.
+/* No underline (MY-277, Jaap 2026-11-22: "On hover hebben de titels in de cards underline, dat
+   hoort niet"). A placeholder keeps the header's pair: its logo is made for that background, and
+   on the surface pair a light logo disappears. Without a line in the theme's stylesheet the panel
+   inverts; a style without a panel, and a site that chose another answer (`cardHover`), name
+   theirs in the same properties (tokens.ts): the pair of the panel, of the facts and of the
+   marked title, the line around the card and how far the image zooms.
    Pointing at a link of the card's own text (a search result's moment) is pointing at that link,
    not at the card: the card stays as it is and the link shows its own hover (search.css). */
 @media (hover: hover) {
   .overview-card:hover:not(:has(a:not(.overview-card-title a):hover)) {
-    --overview-card-meta: currentColor;
-    --overview-card-line: transparent;
+    --overview-card-meta: var(--overview-card-hover-meta, currentColor);
+    --overview-card-line: var(--overview-card-hover-line, transparent);
+    --overview-card-line-width: var(--overview-card-hover-line-width, 1px);
+    --overview-card-scale: var(--overview-card-zoom, 1.05);
     color: var(--overview-card-hover-fg, var(--color-primary-fg));
     background: var(--overview-card-hover-bg, var(--color-primary-bg));
   }
@@ -177,8 +198,10 @@
 /* Only the title's link: a link of the card's own text (a search result's moment) shows its own
    ring and leaves the card as it is. */
 .overview-card:has(.overview-card-title a:focus-visible) {
-  --overview-card-meta: currentColor;
-  --overview-card-line: transparent;
+  --overview-card-meta: var(--overview-card-hover-meta, currentColor);
+  --overview-card-line: var(--overview-card-hover-line, transparent);
+  --overview-card-line-width: var(--overview-card-hover-line-width, 1px);
+  --overview-card-scale: var(--overview-card-zoom, 1.05);
   color: var(--overview-card-hover-fg, var(--color-primary-fg));
   background: var(--overview-card-hover-bg, var(--color-primary-bg));
   outline: 3px solid var(--color-focus);
@@ -321,9 +344,11 @@
   display: block;
   aspect-ratio: auto;
 }
+/* The credit stands under the image in the same area, so here the image has a frame of its own. */
 .overview-opening .lead-story .campaign-card-image picture {
   position: relative;
   display: block;
+  overflow: clip;
   aspect-ratio: 16 / 9;
 }
 .overview-opening .lead-story .campaign-card-image picture img {

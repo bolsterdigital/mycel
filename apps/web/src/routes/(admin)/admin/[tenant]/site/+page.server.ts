@@ -463,6 +463,9 @@ export const actions: Actions = {
       // The same for the article card: outside the choice is refused, absent is surface and 3:2.
       cardStyle: text(data, 'cardStyle') || undefined,
       cardImage: text(data, 'cardImage') || undefined,
+      // No choice in this form: its hidden field carries the stored one, or a save would
+      // reset it.
+      cardHover: text(data, 'cardHover') || undefined,
       // Like the caption face: a posted role goes to core as it is, so one outside the choice is
       // refused; an absent one stays absent and core makes it primary.
       chrome: {

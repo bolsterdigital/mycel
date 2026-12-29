@@ -445,6 +445,12 @@
           ? value('baseVersion', String(data.theme.version))
           : data.theme.version}
       />
+      <!-- The whole theme is written on every save, so a value without a field travels along. -->
+      <input
+        type="hidden"
+        name="cardHover"
+        value={value('cardHover', data.theme.value.cardHover ?? 'fill')}
+      />
       <!-- One table per mode (#102): a row per role, its text and background colour and their
            contrast, one outline deep; the extra roles have one colour. Below 36rem the rows
            stack (Table `stack`). Rejected: a fieldset per role inside a fieldset per mode. -->

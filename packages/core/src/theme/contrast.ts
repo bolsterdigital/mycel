@@ -97,6 +97,7 @@ export function resolveTheme(input: ThemeInput): ResolvedTheme {
     buttonShape: input.buttonShape ?? DEFAULT_THEME.buttonShape,
     cardStyle: input.cardStyle ?? DEFAULT_THEME.cardStyle,
     cardImage: input.cardImage ?? DEFAULT_THEME.cardImage,
+    cardHover: input.cardHover ?? DEFAULT_THEME.cardHover,
     chrome: {
       header: input.chrome?.header ?? DEFAULT_THEME.chrome.header,
       footer: input.chrome?.footer ?? DEFAULT_THEME.chrome.footer,

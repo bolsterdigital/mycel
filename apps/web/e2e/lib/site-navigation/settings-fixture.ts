@@ -20,6 +20,8 @@ export const WALK = {
 const { light, dark } = THEME_PRESETS.editorial.palettes;
 const ACCENTED = {
   ...THEME_PRESETS.editorial,
+  // Without a field in the admin, and not the preset's own: a save must carry it along.
+  cardHover: 'image' as const,
   palettes: {
     light: { ...light, cardAccents: WALK.light },
     dark: { ...dark, cardAccents: WALK.dark },

@@ -3,7 +3,9 @@
 // on the text under the title opens the item; the title is not underlined at rest, is sized to
 // the card and keeps "faunapassages" inside it at 1280 px and at 320 px with 200% text; a mouse
 // hover and the keyboard focus invert the card to the primary pair at once (no transition, no
-// movement, no underline: MY-277), and the focus adds a ring around the card. The image area runs
+// underline: MY-277) while its image zooms in inside its frame, and the focus adds a ring
+// around the card. The card itself keeps its place and size, and for a reader who asked for less
+// movement the image does too. The image area runs
 // to the card's top and side edges, also on a card without an image of its own, which shows the
 // site's default image or the decorative placeholder (MY-277). The generic block suite renders
 // every example; this task proves the states in a browser.
@@ -99,6 +101,26 @@ const paint = (card: Locator) =>
     return out;
   });
 
+/** How far a card's image is zoomed in: its width against that of its frame, once the movement has
+ *  ended. The movement is ended by hand, so no caller waits half a second for every state. */
+export const zoomOf = (card: Locator) =>
+  card.evaluate((c) => {
+    const image = c.querySelector('picture img')!;
+    for (const movement of image.getAnimations()) movement.finish();
+    const frame = image.closest('.campaign-card-image')!;
+    const width = (el: Element) => el.getBoundingClientRect().width;
+    return Math.round((1000 * width(image)) / width(frame)) / 1000;
+  });
+
+/** The place and size of every card on the page. */
+const boxes = (cards: Locator) =>
+  cards.evaluateAll((all) =>
+    all.map((c) => {
+      const { x, y, width, height } = c.getBoundingClientRect();
+      return [x + scrollX, y + scrollY, width, height];
+    })
+  );
+
 /** The middle of an element, for the mouse: Playwright's own hover and click would wait for the
  *  element itself to receive the pointer, and the stretched link lies over it on purpose. */
 async function middle(target: Locator) {
@@ -193,18 +215,32 @@ export async function exerciseOverviewCards(page: Page) {
   await setTextSize(page, '16px');
   await page.setViewportSize({ width: 1280, height: 900 });
 
-  // A mouse over the card inverts it at once, without an underline; nothing moves.
-  await page.mouse.move(...(await middle(fauna.locator('.campaign-card-image'))));
-  expect(await paint(fauna)).toMatchObject({
-    inverted: true,
-    ring: false,
-    underline: 'none',
-    transition: true,
-    transform: 'none',
-  });
+  // A mouse over the card inverts it at once, without an underline. Its image zooms in and back
+  // out, slow to start and to stop, inside a frame that crops it; no card moves or grows.
+  const image = fauna.locator('picture img');
+  const frame = fauna.locator('.campaign-card-image');
+  const place = await boxes(cards);
+  expect(await zoomOf(fauna), 'zoom at rest').toBe(1);
+  await expect(image).toHaveCSS('transition', 'scale 0.5s cubic-bezier(0.45, 0, 0.25, 1)');
+  await expect(frame).toHaveCSS('overflow', 'clip');
+  await page.mouse.move(...(await middle(frame)));
+  const inverted = { inverted: true, underline: 'none', transition: true, transform: 'none' };
+  expect(await paint(fauna)).toMatchObject({ ...inverted, ring: false });
+  await expect(image).toHaveCSS('scale', '1.05');
+  expect(await zoomOf(fauna), 'zoom when pointed at').toBe(1.05);
+  expect(await boxes(cards), 'the cards around a zoomed image').toEqual(place);
   await page.mouse.move(0, 0);
+  await expect(image).toHaveCSS('scale', 'none');
 
-  // The keyboard: the same inversion plus a ring around the card.
+  // Asked for less movement: the colours only, and no jump to the larger image either.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.mouse.move(...(await middle(frame)));
+  expect(await paint(fauna)).toMatchObject({ ...inverted, ring: false });
+  expect(await zoomOf(fauna), 'zoom with reduced motion').toBe(1);
+  await page.mouse.move(0, 0);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+  // The keyboard: the same inversion and zoom, plus a ring around the card.
   await page.locator('h1').click();
   for (
     let i = 0;
@@ -213,7 +249,9 @@ export async function exerciseOverviewCards(page: Page) {
   )
     await page.keyboard.press('Tab');
   await expect(fauna.locator('a')).toBeFocused();
-  expect(await paint(fauna)).toMatchObject({ inverted: true, ring: true, underline: 'none' });
+  expect(await paint(fauna)).toMatchObject({ ...inverted, ring: true });
+  expect(await zoomOf(fauna), 'zoom in focus').toBe(1.05);
+  expect(await boxes(cards), 'the cards around a focused one').toEqual(place);
   if (isA11y()) await expectNoAxeViolations(page, { label: 'overview card in focus' });
 
   // A click on the image or on the text under the title opens the item.
@@ -246,6 +284,12 @@ export async function exerciseEditorialOpening(page: Page) {
     expect(box.y + box.height).toBeLessThan(960);
   }
   await expect(opening.locator('img')).toHaveAttribute('fetchpriority', 'high');
+  // The lead's credit stands under its image in the same area, so the image zooms in a frame of
+  // its own and never over the credit.
+  await expect(opening.locator('.lead-story picture')).toHaveCSS('overflow', 'clip');
+  await page.mouse.move(lead.x + lead.width / 2, lead.y + 40);
+  expect(await zoomOf(opening.locator('.lead-story'))).toBe(1.05);
+  await page.mouse.move(0, 0);
   await page.setViewportSize({ width: 390, height: 844 });
   // Hydration can shift both elements between browser calls after a resize.
   const { imageTop, imageBottom, titleTop, viewportHeight } = await opening.evaluate((section) => {
