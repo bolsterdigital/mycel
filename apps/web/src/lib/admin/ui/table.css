@@ -58,6 +58,17 @@
     justify-content: start;
     font-weight: 600;
   }
+  /* A file's title starts with its thumbnail, inside the link: as high as a target, so the row
+     keeps its one line, and one thing to open instead of a picture beside a name. A file without
+     a picture keeps the room, so the names of a list start on one line down the column. */
+  .ui-table tbody th > a:has(> .ui-thumb) {
+    align-items: center;
+    gap: var(--space-1);
+  }
+  .ui-table tbody th > a > .ui-thumb {
+    flex: none;
+    inline-size: var(--tap);
+  }
   /* A moment stands at the end of its cell, muted: the eye finds the column by its edge. */
   .ui-table :is(th, td).time {
     text-align: end;

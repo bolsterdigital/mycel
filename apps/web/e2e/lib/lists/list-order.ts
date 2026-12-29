@@ -3,7 +3,8 @@
 // nothing shows its empty state where the column headings would stand, so their line is added
 // and an empty list is held to the same budget as a full one. In the a11y project also the
 // layout gate at 320 CSS px in both text sizes. The content list has its own, fuller check
-// (content-admin/page-order.ts); this one covers the other list screens with one number each, so
+// (content-admin/page-order.ts) and so has media as a list (media/list-order.ts), whose rows and
+// boxes need files; this one covers the other list screens with one number each, so
 // a second line above a list is a failing test and not a remark in a review.
 // Rejected: a screenshot comparison, which fails on a font and says nothing about the budget.
 import { expect, test, type Page } from '@playwright/test';
@@ -26,6 +27,7 @@ export const LIST_SCREENS: readonly { path: string; tabs?: boolean }[] = [
   { path: 'connections' },
   { path: 'leden' },
   { path: 'status/audit' },
+  { path: 'media?view=list' },
 ];
 
 /** How far below the top of the content the first row of the open page begins, in CSS px. */
@@ -40,7 +42,7 @@ export const listTop = (page: Page) =>
 
 export async function checkListScreens(page: Page, site = 'probe') {
   for (const { path, tabs } of LIST_SCREENS) {
-    const name = path.replaceAll('/', '-');
+    const name = path.replaceAll(/[/?=]/g, '-');
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(`/admin/${site}/${path}`);
     const top = await listTop(page);

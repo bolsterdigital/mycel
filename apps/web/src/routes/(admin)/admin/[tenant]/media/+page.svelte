@@ -1,10 +1,14 @@
 <!-- The media library starts with its assets, not a full-page upload form (TODO #10b). A compact
      button opens the native upload dialog; a window-wide drop enhancement reports progress and
-     per-file failures, then refreshes the server-rendered library. Above the assets the filter bar
-     of the content list: a search, a type, what needs attention and an order in one GET form, each
-     filter that is on a chip that takes it off. An order sits in the form because a grid has no
-     column headings to click; the table has both. Everything remains usable without JavaScript;
-     media.spec.ts checks both paths and reflow. -->
+     per-file failures, then refreshes the server-rendered library. Above the assets one row of
+     filters (admin-patterns.md, Page order): a search and a type in sight, what needs attention
+     and an order behind "More filters", in one GET form, each filter that is on a chip that takes
+     it off. An order sits in the form because a grid has no column headings to click; the table
+     has both. As a list a file is one line: its box in a column of its own, the count in the line
+     of the column headings and the moment last. The form for several files stands under the
+     assets in both views; the grid has no heading for "all on this page", so there that box is
+     the first control of the form. Everything remains usable without JavaScript; media.spec.ts
+     checks both paths and reflow. -->
 <script lang="ts">
   import {
     Actions,
@@ -18,9 +22,11 @@
     Dialog,
     UploadDropZone,
     Fieldset,
+    FilterBar,
     FilterChips,
     Notice,
     OverviewPage,
+    RowSelect,
     Select,
     Table,
     ViewSwitch,
@@ -81,6 +87,9 @@
   const usage = (n: number) => plural(t, 'admin.media.usage', n, { n: number(n) });
   const access = (a: string) =>
     t(a === 'restricted' ? 'admin.media.access.restricted' : 'admin.media.access.public');
+  // The fold stays open while what it holds is in use: a filter on use, or an order of one's own.
+  const moreOn = $derived(!!data.view.show || data.view.order !== 'created-desc');
+  const asList = $derived(data.view.layout === 'list');
   const dimensions = (m: { width: number | null; height: number | null }) =>
     m.width && m.height ? `${m.width} × ${m.height} px` : '';
 </script>
@@ -90,14 +99,49 @@
   >
 </svelte:head>
 
-{#snippet select(m: (typeof data.items)[number])}
-  <div class="ui-choice">
-    <input type="hidden" form="media-bulk" name="visible" value={m.id} />
-    <input id="select-{m.id}" type="checkbox" form="media-bulk" name="selected" value={m.id} />
-    <label for="select-{m.id}"
-      >{fill(t('admin.media.bulk.selectOne'), { filename: m.filename })}</label
-    >
-  </div>
+{#snippet moreFilters()}
+  <Select
+    id="media-show"
+    name="show"
+    size="m"
+    value={data.view.show ?? ''}
+    options={[
+      { value: '', label: t('admin.media.list.show.all') },
+      ...data.shows.map((show) => ({
+        value: show,
+        label: t(`admin.media.list.show.${show}` as const),
+      })),
+    ]}
+    label={t('admin.media.list.show')}
+    locale={data.locale}
+  />
+  <Select
+    id="media-order"
+    name="sort"
+    size="m"
+    value={data.view.order}
+    options={data.orders.map((order) => ({
+      value: order,
+      label: t(`admin.media.list.order.${order}` as const),
+    }))}
+    label={t('admin.media.list.order')}
+    locale={data.locale}
+  />
+{/snippet}
+
+{#snippet select(m: (typeof data.items)[number], card = false)}
+  {@const label = fill(t('admin.media.bulk.selectOne'), { filename: m.filename })}
+  {#if card}
+    <div class="ui-choice">
+      <input type="hidden" form="media-bulk" name="visible" value={m.id} />
+      <input id="select-{m.id}" type="checkbox" form="media-bulk" name="selected" value={m.id} />
+      <label for="select-{m.id}">{label}</label>
+    </div>
+  {:else}
+    <RowSelect id="select-{m.id}" name="selected" value={m.id} form="media-bulk" {label}>
+      <input type="hidden" form="media-bulk" name="visible" value={m.id} />
+    </RowSelect>
+  {/if}
 {/snippet}
 
 <OverviewPage
@@ -204,6 +248,9 @@
         </Fieldset>
       </form>
     </Dialog>
+    {#if data.canWrite}
+      <Button variant="link" href="{base}/media/trash">{t('admin.media.trash.title')}</Button>
+    {/if}
   {/snippet}
 
   {#snippet intro()}
@@ -216,13 +263,15 @@
 
   {#snippet filters()}
     <div class="ui-filter-row">
-      <form
-        method="get"
-        role="search"
-        class="ui-filter-bar"
-        aria-label={t('admin.content.list.filter')}
+      <FilterBar
+        label={t('admin.content.list.filter')}
+        keep={data.keep}
+        more={{ label: t('admin.content.list.more'), open: moreOn, fields: moreFilters }}
+        submit={t('admin.content.list.submit')}
+        clear={data.filtered
+          ? { href: data.links.clear, label: t('admin.content.list.clear') }
+          : undefined}
       >
-        {#each data.keep as [name, value] (name)}<input type="hidden" {name} {value} />{/each}
         <Field
           id="media-search"
           name="q"
@@ -247,40 +296,7 @@
           label={t('admin.media.list.kind')}
           locale={data.locale}
         />
-        <Select
-          id="media-show"
-          name="show"
-          size="m"
-          value={data.view.show ?? ''}
-          options={[
-            { value: '', label: t('admin.media.list.show.all') },
-            ...data.shows.map((show) => ({
-              value: show,
-              label: t(`admin.media.list.show.${show}` as const),
-            })),
-          ]}
-          label={t('admin.media.list.show')}
-          locale={data.locale}
-        />
-        <Select
-          id="media-order"
-          name="sort"
-          size="m"
-          value={data.view.order}
-          options={data.orders.map((order) => ({
-            value: order,
-            label: t(`admin.media.list.order.${order}` as const),
-          }))}
-          label={t('admin.media.list.order')}
-          locale={data.locale}
-        />
-        <Actions>
-          <Button variant="secondary">{t('admin.content.list.submit')}</Button>
-          {#if data.filtered}
-            <Button variant="link" href={data.links.clear}>{t('admin.content.list.clear')}</Button>
-          {/if}
-        </Actions>
-      </form>
+      </FilterBar>
       <ViewSwitch
         label={t('admin.media.view.label')}
         items={[
@@ -307,52 +323,43 @@
         }))}
       />
     {/if}
-    {#if data.canWrite}
-      <form
-        id="media-bulk"
-        data-bulk-form
-        method="get"
-        action="{base}/media/bulk"
-        class="ui-list-display-form"
-      >
-        <input type="hidden" name="back" value={data.query} />
-        <div class="ui-choice">
-          <input id="bulk-all" type="checkbox" name="all" value="yes" />
-          <label for="bulk-all">{t('admin.content.bulk.all')}</label>
-        </div>
-        <p data-bulk-count data-template={t('admin.content.bulk.count')} aria-live="polite"></p>
-        <Actions>
-          <Button variant="secondary">{t('admin.media.bulk.delete')}</Button>
-          <Button variant="link" href="{base}/media/trash">{t('admin.media.trash.title')}</Button>
-        </Actions>
-      </form>
-      <AdminScript src="/_admin/content-bulk.js" />
-    {/if}
-    <div class="ui-list-tools">
-      <p class="ui-list-count" id="media-count">{count}</p>
-      {#if data.storage}
-        <p class="ui-hint" data-media-storage>
-          {fill(t('admin.media.storage'), {
-            used: size(data.storage.usedBytes),
-            max: size(data.storage.maxBytes),
-          })}
-        </p>
-      {/if}
-    </div>
+    {#if !asList}<p class="ui-list-count" id="media-count">{count}</p>{/if}
   {/snippet}
 
-  {#if data.view.layout === 'list'}
+  {#snippet after()}
+    {#if data.storage}
+      <p class="ui-hint" data-media-storage>
+        {fill(t('admin.media.storage'), {
+          used: size(data.storage.usedBytes),
+          max: size(data.storage.maxBytes),
+        })}
+      </p>
+    {/if}
+  {/snippet}
+
+  {#if asList}
     <Table
       id="media-table"
       caption={t('admin.media.library')}
+      hideCaption
+      level
+      select={data.canWrite
+        ? {
+            id: 'bulk-all',
+            name: 'all',
+            value: 'yes',
+            form: 'media-bulk',
+            label: t('admin.content.bulk.all'),
+          }
+        : undefined}
+      {count}
       columns={[
-        { key: 'thumb', label: t('admin.media.preview') },
         { key: 'name', label: t('admin.media.filename'), sortable: true },
         { key: 'dimensions', label: t('admin.media.dimensions') },
         { key: 'size', label: t('admin.media.size'), numeric: true, sortable: true },
         { key: 'usage', label: t('admin.media.usage') },
         { key: 'access', label: t('admin.media.access') },
-        { key: 'created', label: t('admin.media.uploaded'), sortable: true },
+        { key: 'created', label: t('admin.media.uploaded'), sortable: true, time: true },
       ]}
       sort={{ key: data.view.sort, dir: data.view.dir }}
       sortHref={(key, dir) => data.links.sort[`${key}-${dir}`] ?? data.links.clear}
@@ -361,27 +368,29 @@
         {#each data.items as m (m.id)}
           {@const moment = when(m.createdAt)}
           <tr id="media-{m.id}">
-            <td>
-              {#if m.thumb}
-                <img
-                  class="ui-thumb"
-                  src={thumbPath(base, m.id)}
-                  alt=""
-                  width={THUMB.row.width}
-                  height={THUMB.row.height}
-                  loading="lazy"
-                />
-              {/if}
-            </td>
+            {#if data.canWrite}<td class="ui-table-select">{@render select(m)}</td>{/if}
             <th scope="row">
-              <a href="{base}/media/{m.id}">{m.filename}</a>
-              {#if data.canWrite}{@render select(m)}{/if}
+              <a href="{base}/media/{m.id}">
+                {#if m.thumb}
+                  <img
+                    class="ui-thumb"
+                    src={thumbPath(base, m.id)}
+                    alt=""
+                    width={THUMB.row.width}
+                    height={THUMB.row.height}
+                    loading="lazy"
+                  />
+                {:else}<span class="ui-thumb"></span>{/if}
+                {m.filename}
+              </a>
             </th>
             <td>{dimensions(m)}</td>
             <td class="numeric">{size(m.sizeBytes)}</td>
             <td>{usage(m.usageCount)}</td>
             <td>{access(m.access)}</td>
-            <td><time datetime={moment.iso} title={moment.full}>{moment.text}</time></td>
+            <td class="time"
+              ><time datetime={moment.iso} title={moment.full}>{moment.text}</time></td
+            >
           </tr>
         {/each}
       {/snippet}
@@ -412,10 +421,31 @@
             <Badge tone={m.access === 'restricted' ? 'warning' : 'neutral'}
               >{access(m.access)}</Badge
             >
-            {#if data.canWrite}{@render select(m)}{/if}
+            {#if data.canWrite}{@render select(m, true)}{/if}
           {/snippet}
         </Card>
       {/snippet}
     </CardGrid>
+  {/if}
+  {#if data.items.length && data.canWrite}
+    <form
+      id="media-bulk"
+      data-bulk-form
+      method="get"
+      action="{base}/media/bulk"
+      class="ui-bulk-bar"
+      aria-label={t('admin.media.bulk.title')}
+    >
+      <input type="hidden" name="back" value={data.query} />
+      {#if !asList}
+        <div class="ui-choice">
+          <input id="bulk-all" type="checkbox" form="media-bulk" name="all" value="yes" />
+          <label for="bulk-all">{t('admin.content.bulk.all')}</label>
+        </div>
+      {/if}
+      <p data-bulk-count data-template={t('admin.content.bulk.count')} aria-live="polite"></p>
+      <Actions><Button variant="secondary">{t('admin.media.bulk.delete')}</Button></Actions>
+    </form>
+    <AdminScript src="/_admin/content-bulk.js" />
   {/if}
 </OverviewPage>
