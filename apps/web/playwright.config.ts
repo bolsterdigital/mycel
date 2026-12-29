@@ -75,6 +75,11 @@ export default defineConfig({
       PROTOCOL_HEADER: 'x-forwarded-proto',
       // As docker/entrypoint.sh sets it: the media upload takes up to 25 MB (TODO #10b).
       BODY_SIZE_LIMIT: '26M',
+      // Seconds a silent connection stays open: longer than any test, so the server never closes
+      // one that a test's request client is about to use again. At Node's 5 s (plus 1 s) a test
+      // that was quiet for six seconds got ECONNRESET, twice in CI; reproduced 43 of 300 times.
+      // Rejected: request retries, which would also hide a server that really died.
+      KEEP_ALIVE_TIMEOUT: '600',
     },
   },
 });
