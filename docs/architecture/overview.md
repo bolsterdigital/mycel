@@ -48,7 +48,7 @@ Short map; the reasoning is in [`../adr/`](../adr/).
 
 **Accepted extension direction, not current implementation** ([ADRs 022 to 024](extensibility.md)). A trusted operator-installed extension will declare its core/schema compatibility, owner, capabilities, render and admin contracts, locale, preview, export, fallback and migrations. Activation and asset loading may be scoped to a site or page but do not isolate code in the host process. Core remains framework-free and exposes typed ports; untrusted backend execution stays across an authenticated external service boundary. Site-only tenants may keep an external CRM, mail platform or subscription owner through registered connections. The composition root, block registry, theme and outbox do not implement a general extension loader. Forms, webhook/Mailchimp connections and [integrations](../reference/integrations.md) use typed ports and tenant-scoped registries.
 
-**Running it** (PR #28). One image, several entrypoints (`Dockerfile`, `docker/entrypoint.sh`); `compose.yml` runs them on one box with Postgres and Caddy, each process with only the database login ADR 011 gives it (`docs/self-hosting.md`). The `mycel` CLI (`packages/api/src/runtime/cli.ts`) is the self-hoster's front: platform functions on the owner connection, and `setup`, which creates a tenant there and then invites and adds hostnames through the registry like any front. A tag `vX.Y.Z` publishes that image to GHCR (`.github/workflows/release.yml`, cut with `npm run release`); what an upgrade may rely on is `docs/upgrading.md` (PR #29).
+**Running it.** One image, several entrypoints (`Dockerfile`, `docker/entrypoint.sh`); `compose.yml` runs them on one box with Postgres and Caddy, each process with only the database login ADR 011 gives it (`docs/self-hosting.md`). The `mycel` CLI (`packages/api/src/runtime/cli.ts`) is the self-hoster's front: platform functions on the owner connection, and `setup`, which creates a tenant there and then invites and adds hostnames through the registry like any front. A tag `vX.Y.Z` publishes that image to GHCR (`.github/workflows/release.yml`, cut with `npm run release`); what an upgrade may rely on is `docs/upgrading.md` (PR #29).
 
 **One registry, many fronts.** Every use case registers with a name, an input schema, an output schema and a required capability. `packages/api` turns the registry into HTTP routes plus an OpenAPI document; `packages/mcp` turns it into MCP tools and resources; `apps/web` calls it in `+page.server.ts` actions. A new use case touches `core` once.
 
@@ -82,7 +82,7 @@ Short map; the reasoning is in [`../adr/`](../adr/).
 
 **Stuck work** is visible and recoverable: [ops](../reference/ops.md).
 
-**Export and erasure**: a tenant leaves as an archive of its rows and its media: [export and erasure](../reference/export.md).
+**Export and erasure**: a tenant leaves as an archive of its rows and its media: [export](../reference/export.md).
 
 **External effects** get an intent row first (ADR 019 rule 6): [jobs](../reference/jobs.md).
 
