@@ -11,6 +11,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { FIRST_ROW } from '../content-admin/page-order';
 import { NARROW, TEXT_SIZES, layoutGate, setTextSize } from '../layout';
 import { isA11y } from '../project';
+import { checkFrames } from './frame';
 
 /** The lists of one subject behind tabs spend one more line, the tabs, above their filters. */
 export const TABS = 56;
@@ -60,4 +61,5 @@ export async function checkListScreens(page: Page, site = 'probe') {
       await page.screenshot({ path: test.info().outputPath(`${name}-320-${size}.png`) });
     }
   }
+  await checkFrames(page, site);
 }
