@@ -21,6 +21,7 @@ import {
 } from '@mycel/core';
 import { testTenant } from '@mycel/db/testing';
 import { expectNoAxeViolations } from '../axe';
+import { restAndHover } from '../blocks/action-samples';
 import { asOwner, withInvoker } from '../invoker';
 import { NARROW, layoutGate, setTextSize } from '../layout';
 
@@ -175,6 +176,11 @@ export async function exerciseConsent(page: Page) {
     await expect(banner).toBeVisible();
     await expectNoAxeViolations(page, { label: 'consent banner' });
     await gate(page, '.consent-banner', 'consent-banner-nl');
+    // Outside the page's own element, and still both choices answer the pointer as its buttons do.
+    for (const choice of await banner.getByRole('button').all()) {
+      const [rest, pointed] = await restAndHover(choice);
+      expect(pointed).toEqual([...rest].reverse());
+    }
     expect(asked, 'nothing reaches Google before a choice').toEqual([]);
 
     // Refuse: nothing, also after a reload.

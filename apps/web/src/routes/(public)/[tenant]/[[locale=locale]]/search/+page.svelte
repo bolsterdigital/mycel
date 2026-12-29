@@ -43,7 +43,7 @@
           autocomplete="off"
           enterkeyhint="search"
         />
-        <button type="submit">{t('public.search.submit')}</button>
+        <button type="submit" class="button">{t('public.search.submit')}</button>
       </div>
     </form>
   </search>
@@ -88,7 +88,8 @@
               <option value={sort.value} selected={sort.selected}>{sort.label}</option>
             {/each}
           </select>
-          <button type="submit" form="search-form">{t('public.search.apply')}</button>
+          <button type="submit" class="button" form="search-form">{t('public.search.apply')}</button
+          >
         </div>
       </details>
       <div class="search-main">

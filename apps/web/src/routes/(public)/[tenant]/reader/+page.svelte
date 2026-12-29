@@ -51,7 +51,7 @@
             <span>{entry.label}</span>
             <form method="post" action={account.withdrawAction}>
               <input type="hidden" name="list" value={entry.list} />
-              <button type="submit">{entry.button}</button>
+              <button type="submit" class="button">{entry.button}</button>
             </form>
           </li>
         {/each}
@@ -66,7 +66,7 @@
     <p>{account.retention}</p>
     <p>{account.sessionEnds}</p>
     <form method="post" action={data.signoutAction}>
-      <button type="submit">{labels.signout}</button>
+      <button type="submit" class="button">{labels.signout}</button>
     </form>
   {:else if data.form}
     <h1>{labels.title}</h1>
@@ -113,7 +113,7 @@
           value={form?.email ?? ''}
         />
       </div>
-      <button type="submit">{labels.submit}</button>
+      <button type="submit" class="button">{labels.submit}</button>
     </form>
   {:else}
     <h1>{labels.title}</h1>

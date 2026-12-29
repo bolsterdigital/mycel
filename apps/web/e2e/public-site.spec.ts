@@ -300,7 +300,9 @@ test.describe('blocks', () => {
               await page.emulateMedia({ colorScheme, reducedMotion: 'no-preference' });
               for (const selector of [
                 '.cta .button:not(.secondary)',
-                ...(variant === 'card' ? ['.cta .button.secondary', '.faq-accordion summary'] : []),
+                ...(variant === 'card'
+                  ? ['.cta .button.secondary', '.form button', '.faq-accordion summary']
+                  : []),
               ]) {
                 const action = page.locator(selector).first();
                 await action.scrollIntoViewIfNeeded();

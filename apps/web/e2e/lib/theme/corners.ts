@@ -21,6 +21,9 @@ const THEMES = [
 const CONTROLS =
   'button, input:not([type="hidden"], [type="checkbox"], [type="radio"], .hp *), select, ' +
   'textarea, summary, label, .button, .site-header a';
+/** A button of the theme, with its class or known by what it does: a form's own button once lacked
+ *  the class, and with it the pill. */
+const BUTTONS = '.button, button[type="submit"]';
 /** Panels and cards, not a story without a frame; the play button lies over the whole picture and
  *  has its corners. */
 const SURFACES =
@@ -33,7 +36,7 @@ export async function cornerProblems(page: Page): Promise<string[]> {
   for (const { radius, buttonShape } of THEMES)
     problems.push(
       ...(await page.evaluate(
-        ({ css, radius, control, pill, controls, surfaces }) => {
+        ({ css, radius, control, pill, controls, buttons, surfaces }) => {
           const link = document.querySelector<HTMLLinkElement>('link[href*="/_theme/"]')!;
           const sheet = new CSSStyleSheet();
           sheet.replaceSync(css);
@@ -65,7 +68,7 @@ export async function cornerProblems(page: Page): Promise<string[]> {
           const round = (corner: number) => corner > 100;
           const all = [...document.querySelectorAll(controls)].filter((e) => !e.matches(surfaces));
           for (const e of all)
-            if (e.matches('.button'))
+            if (e.matches(buttons))
               if (pill) check(e, round, 'a pill');
               else check(e, (c) => c === control, `${control}`);
             else if (e.matches('input, select, textarea'))
@@ -84,6 +87,7 @@ export async function cornerProblems(page: Page): Promise<string[]> {
           control: Math.min(radius, CONTROL_MAX),
           pill: buttonShape === 'pill',
           controls: CONTROLS,
+          buttons: BUTTONS,
           surfaces: SURFACES,
         }
       ))

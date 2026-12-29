@@ -18,7 +18,7 @@
   {#if !form && data.confirm}
     <form method="post" action={data.confirm.action}>
       <input type="hidden" name="token" value={data.confirm.token} />
-      <button type="submit">{data.confirm.label}</button>
+      <button type="submit" class="button">{data.confirm.label}</button>
     </form>
   {/if}
 </main>

@@ -5,7 +5,8 @@
 // reads them. Moved out of public-site.spec.ts, whose byte budget is full.
 // Rejected: a wall-clock wait between samples (a busy runner finishes a 200 ms transition first).
 
-import type { Locator } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
+import { forwarded } from '../login';
 
 export interface ActionSample {
   fg: string;
@@ -63,4 +64,48 @@ export async function sampleHover(action: Locator): Promise<ActionSample[]> {
       };
     });
   });
+}
+
+/** Ink and fill of a button. */
+const pair = (button: Locator) =>
+  button.evaluate((el) => {
+    const css = getComputedStyle(el);
+    return [css.color, css.backgroundColor];
+  });
+
+/** That pair at rest and then with the pointer on the button. Under reduced motion it changes at
+ *  once, so a button that does not answer is read as such and not as one still on its way. */
+export async function restAndHover(button: Locator): Promise<[string[], string[]]> {
+  await button.page().emulateMedia({ reducedMotion: 'reduce' });
+  const rest = await pair(button);
+  await button.hover();
+  const pointed = await pair(button);
+  await button.page().emulateMedia({ reducedMotion: null });
+  return [rest, pointed];
+}
+
+/** That pair on a phone, at rest and after a tap under a form that still misses an answer: the
+ *  browser does not send it, so the page stays, and with it the `:hover` a finger leaves behind. */
+export async function restAndTap(page: Page, selector: string): Promise<[string[], string[]]> {
+  const touch = await page
+    .context()
+    .browser()!
+    .newContext({
+      hasTouch: true,
+      isMobile: true,
+      viewport: { width: 390, height: 844 },
+      reducedMotion: 'reduce',
+      extraHTTPHeaders: forwarded(),
+    });
+  try {
+    const phone = await touch.newPage();
+    await phone.goto(page.url());
+    const button = phone.locator(selector);
+    const rest = await pair(button);
+    await button.tap();
+    expect(await button.evaluate((el) => el.matches(':hover')), 'still under :hover').toBe(true);
+    return [rest, await pair(button)];
+  } finally {
+    await touch.close();
+  }
 }
