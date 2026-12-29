@@ -2,7 +2,7 @@
 
 Measurement is optional and off for every site until an administrator names a Plausible site. Mycel then counts pageviews of published public pages in that Plausible site, and nothing else. Apart from that a site can keep, with an act a visitor completes, how they reached the page ([Arrivals](#arrivals)); that is off too until an administrator switches it on. There is no Mycel cookie, no visitor id and no event history of its own. The contract below is fixed in core (`packages/core/src/analytics/`).
 
-**What people do is not measured here.** A signature, a signup, a gift or an accepted form is counted from Mycel's own records and is sent to no outside counter ([ADR 044](../adr/044-results-from-own-data-and-arrival.md) rules 1 and 3). Mycel itself makes no request to Plausible: the only one is the pageview the visitor's browser posts.
+**What people do is not measured here.** A signature, a signup, a gift or an accepted form is counted from Mycel's own records and is sent to no outside counter ([ADR 044](../adr/044-results-from-own-data-and-arrival.md) rules 1 and 3). Mycel sends Plausible nothing: a visit is counted by the pageview the visitor's browser posts. The one request Mycel makes itself reads the counts of a connected site back ([Reading visits back](#reading-visits-back)).
 
 ## The setting
 
@@ -11,6 +11,7 @@ Measurement is optional and off for every site until an administrator names a Pl
 | `analytics.settings.get`    | `tenant:admin` | The setting with its version, whether anything is counted, the site's primary hostname and whether the configured site matches it |
 | `analytics.settings.update` | `tenant:admin` | Sets `plausibleDomain` to a hostname of this site, or clears it, and `arrivals`, at a known version; audited like every command   |
 | `analytics.tracker.get`     | `content:read` | `{ plausibleDomain }` only, null when nothing is counted, for the public site; readable by anonymous visitors                     |
+| `analytics.visit.get`       | `tenant:admin` | Visitors per day, page and class over the last `days` days, or why they are not available                                         |
 
 `plausibleDomain` is a Plausible **site identifier** such as `example.org`: lower-case DNS labels joined by dots, at least two labels, at most 253 characters. A scheme, port, path, query, fragment, user info or whitespace inside is refused; surrounding whitespace and upper case are normalised. It is never a URL Mycel fetches, never a script and never a CSP source. `null` is off, the default for every site. Editors cannot change it: which third party counts the site's visitors is the administrator's decision, like retention.
 
@@ -55,6 +56,20 @@ The request carries no referrer and no credentials. Plausible's own script is no
 All sites count to one Plausible installation, `PLAUSIBLE_ORIGIN` in core (`https://analytics.dreamkit.eu`, EU-hosted). It is the only origin added to the Content-Security-Policy, as `connect-src`; `script-src` stays `'self'`. A tenant never chooses where its visitors' browsers send requests: an installation with its own Plausible changes the constant and the policy together, in review.
 
 When the script runs, the visitor's browser contacts Plausible directly. Plausible then sees what any network request carries: the visitor's IP address and user agent, which it uses for its own daily visitor count without storing them. Whether a site needs consent for this depends on its deployment and is the operator's legal assessment; Mycel makes no claim that a banner is unnecessary. A site that adds a tag manager does so through the [managed integrations](integrations.md) (ADR 022, ADR 024), not through this setting; with one switched on, this page's promise of no cookies and no visitor profile no longer covers what the container's tags do.
+
+## Reading visits back
+
+`analytics.visit.get` answers how many people visited the site's public pages in the last `days` days (30 unless asked otherwise, at most 366): per day, per page (the fifty most visited) and per class of how they arrived. A day is a day in Europe/Amsterdam, for which the site in Plausible needs the same time zone.
+
+**The hoster connects a site; the site cannot.** The connection is the name of the site in Plausible and a read-only key of its own, set over the [platform API](platform-api.md#the-visits-of-a-site) or with `mycel visits connect`, and kept in `visit_connections` (migration 0120). The application's own database role can read that row and not write it. The key is encrypted with `CONNECTION_CREDENTIAL_KEY` and bound to the tenant and the name; no use case returns it and no export holds it.
+
+**A site reads only itself.** The use case takes no site name. At every read it compares the connected name with the hostnames of the authenticated tenant (`isOwnSite`), and asks Plausible nothing when it is not one of them.
+
+**Not knowing is not zero.** Without an answer the result is `available: false` with a `reason` and no numbers: `not-connected`, `not-own-site`, or `no-answer` when Plausible refused, took longer than four seconds or answered something else. The log line `visits: no answer from the counter` says which, without the key or the address.
+
+**The numbers are an estimate** ([ADR 044](../adr/044-results-from-own-data-and-arrival.md) rule 10). Anyone can post a count, blockers lower it, and a person who comes on two days counts on both. They feed no goal, milestone or public number.
+
+**The classes** are those of [Arrivals](#arrivals), as Plausible kept them under `visit:utm_source`; its own dimension `visit:source` rewrites some of them. The pageview script does not report a class yet, so every visit is under `none` until it does.
 
 ## Arrivals
 

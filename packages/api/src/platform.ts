@@ -34,6 +34,8 @@ import {
   TenantStatus,
   type TenantUsage,
   UseCaseError,
+  VisitConnectionInput,
+  type VisitConnectionView,
   zodIssues,
 } from '@mycel/core';
 import type { Metrics } from '@mycel/observability';
@@ -96,6 +98,13 @@ export interface PlatformStore {
   removals(): Promise<TenantRemoval[]>;
   /** Withdraw a registration in force; null when there is none for that id. */
   revokeRemoval(id: string): Promise<TenantRemoval | null>;
+  /**
+   * ADR 044 rule 9: the site in the visit counter that holds this tenant's visits, with a key that
+   * reads only that. The key goes in and never comes out. Null for an unknown tenant.
+   */
+  connectVisits(id: string, input: VisitConnectionInput): Promise<VisitConnectionView | null>;
+  visitConnection(id: string): Promise<{ connection: VisitConnectionView | null } | null>;
+  disconnectVisits(id: string): Promise<{ connection: null } | null>;
   /** Stuck work across tenants, read as mycel_ops (TODO #17c, migration 0016). */
   ops: PlatformOpsStore;
 }
@@ -250,6 +259,27 @@ export function createPlatformApp({
     const tenant = found(await store.setStatus(id, status));
     log.info('platform: status set', { tenantId: id, status });
     return c.json(tenant);
+  });
+
+  // ADR 044 rule 9: which site in the visit counter is this tenant's, and the key that reads it.
+  // The log names the site; the key is in no log line, audit row or answer.
+  app.put('/tenants/:id/visits', async (c) => {
+    const id = parse(Id, c.req.param('id'));
+    const input = parse(VisitConnectionInput, await readJson(c.req));
+    const connection = found(await store.connectVisits(id, input));
+    log.info('platform: visits connected', { tenantId: id, site: connection.site });
+    return c.json({ connection });
+  });
+
+  app.get('/tenants/:id/visits', async (c) =>
+    c.json(found(await store.visitConnection(parse(Id, c.req.param('id')))))
+  );
+
+  app.delete('/tenants/:id/visits', async (c) => {
+    const id = parse(Id, c.req.param('id'));
+    const answer = found(await store.disconnectVisits(id));
+    log.info('platform: visits disconnected', { tenantId: id });
+    return c.json(answer);
   });
 
   // ADR 035: the installation erases an operator account by explicit id, never derived

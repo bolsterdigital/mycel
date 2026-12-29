@@ -25,6 +25,7 @@ import { noopLogger } from '../../util/log.js';
 import { memoryAssist } from './assist.js';
 import { memoryAnnouncements } from './site/announcements.js';
 import { memorySitePasses, memorySiteVisibility } from './site/visibility.js';
+import { memoryVisits } from './site/visits.js';
 import { memoryStarter } from './site/starter.js';
 import { memoryNavigation } from './site/navigation.js';
 import { memoryAudit } from './audit.js';
@@ -63,6 +64,7 @@ import {
   memorySendingDomain,
 } from './mailing.js';
 import type { EmailRenderer } from '../../mailing/ports.js';
+import type { VisitCounter } from '../../analytics/ports.js';
 import type { BulkMailPolicy } from '../../mailing/domain/ports.js';
 import { memoryVideoAudio, memoryVideos } from './media/video.js';
 import type { VideoProvider } from '../../media/ports.js';
@@ -106,6 +108,8 @@ export interface MemoryDeps {
   emailRenderer?: EmailRenderer;
   videoProvider?: VideoProvider;
   paymentProvider?: PaymentProvider | null;
+  /** The outside visit counter; without one every read is unavailable. */
+  visitCounter?: VisitCounter;
   /** How bulk mail is sent; by default from the installation's address, with no domains to set up. */
   bulkMail?: Partial<BulkMailPolicy>;
 }
@@ -136,6 +140,7 @@ export class MemoryUnitOfWork implements UnitOfWork {
   readonly emailRenderer: EmailRenderer;
   readonly paymentProvider: PaymentProvider | null;
   readonly bulkMail: BulkMailPolicy;
+  readonly visitCounter: VisitCounter | undefined;
 
   constructor(deps: MemoryDeps = {}) {
     this.mailchimpDiscovery = deps.mailchimpDiscovery ?? unavailableMailchimp;
@@ -153,6 +158,7 @@ export class MemoryUnitOfWork implements UnitOfWork {
     this.assistProviderLabel = deps.assistProviderLabel ?? null;
     this.emailRenderer = deps.emailRenderer ?? memoryEmailRenderer;
     this.paymentProvider = deps.paymentProvider ?? null;
+    this.visitCounter = deps.visitCounter;
     this.bulkMail = { ownDomain: 'optional', domains: null, ...deps.bulkMail };
   }
 
@@ -255,6 +261,7 @@ export class MemoryUnitOfWork implements UnitOfWork {
         attentionReads: memoryAttentionReads(s),
         resultMails: memoryResultMails(s),
         siteVisibility: memorySiteVisibility(s),
+        visits: memoryVisits(s, this.visitCounter),
         sitePasses: memorySitePasses(s),
         starter: memoryStarter(s),
         launchSteps: memoryLaunchSteps(s),

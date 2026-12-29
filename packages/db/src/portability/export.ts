@@ -128,6 +128,8 @@ export const TABLES = {
   site_visibility: 'export',
   // Codes and passes of this installation's admin for this address, gone within twelve hours.
   site_passes: 'operational',
+  // The host's connection to the visit counter, with its key (0120): another host makes its own.
+  visit_connections: 'operational',
   // Which examples the site started with (0119): there they are its content.
   site_starter: 'export',
   tenant_memberships: 'export',

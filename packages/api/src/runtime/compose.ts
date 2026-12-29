@@ -1,4 +1,5 @@
 import { bunnyLibraries } from '../video/bunny.js';
+import { plausibleVisits } from '../visits/plausible.js';
 import { bunnyTraffic } from '../video/bunny-traffic.js';
 import { siteTraffic, trafficMeter, type TrafficMeter } from '../traffic.js';
 import { ffmpegAudio } from '../video/audio.js';
@@ -83,6 +84,7 @@ import {
   type Subscriber,
   type TenantDirectory,
   type TenantStatus,
+  type VisitConnectionInput,
   type UnitOfWork,
   PausingMailer,
 } from '@mycel/core';
@@ -108,6 +110,9 @@ import {
   getTenant,
   getTenantBySlug,
   listTenants,
+  connectVisits,
+  disconnectVisits,
+  getVisitConnection,
   listTenantRemovals,
   mailWaiting,
   opsCloseJob,
@@ -209,7 +214,9 @@ function workerMetrics(metrics: Metrics) {
 export function platformOperations(
   db: ReturnType<typeof createDb>,
   platform: PlatformConfig,
-  by: () => PlatformActor
+  by: () => PlatformActor,
+  /** CONNECTION_CREDENTIAL_KEY, for the one thing here that is stored encrypted. */
+  encryptionKey?: string
 ) {
   return {
     create: (input: Omit<NewTenant, 'id'>) =>
@@ -225,6 +232,11 @@ export function platformOperations(
     // ADR 015 rule 7: the register of removed sites. The worker or `mycel` removes; this asks.
     removals: () => listTenantRemovals(db),
     revokeRemoval: (id: string) => revokeTenantRemoval(db, id, by()),
+    // ADR 044 rule 9: a tenant's site in the visit counter, with the key that reads it.
+    connectVisits: (id: string, input: VisitConnectionInput) =>
+      connectVisits(db, id, input, encryptionKey, by()),
+    visitConnection: (id: string) => getVisitConnection(db, id),
+    disconnectVisits: (id: string) => disconnectVisits(db, id, by()),
     // Stuck rows without payloads.
     ops: {
       summary: () => opsSummary(db),
@@ -397,6 +409,7 @@ export function createRuntime(
     log,
     inputHasher,
     connectionCredentialKey: config.CONNECTION_CREDENTIAL_KEY,
+    visitCounter: plausibleVisits(),
     assistProviderLabel,
     emailRenderer: createEmailRenderer(),
     mailchimpDiscovery: { inspect: (key) => inspectMailchimp(key, mailchimpRequest) },
@@ -500,7 +513,7 @@ export function createRuntime(
     ? {
         token: platformToken,
         store: {
-          ...platformOperations(authDb, platform, by),
+          ...platformOperations(authDb, platform, by, config.CONNECTION_CREDENTIAL_KEY),
           // In the site's own transaction, so the hoster reads what the site's admin reads.
           usage: async (id) =>
             (await getTenant(authDb, id))

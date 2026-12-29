@@ -71,6 +71,7 @@ import { tenantExportRepository } from './portability/tenant-exports.js';
 import { hostnameRepository } from './hostnames.js';
 import { sendingDomainRepository } from './mailing/sending-domains.js';
 import { sitePassRepository, siteVisibilityRepository } from './visibility/repository.js';
+import { visitConnection } from './analytics/visit-connections.js';
 import { launchStepRepository } from './launch/repository.js';
 import { starterRepository } from './starter/repository.js';
 import { resultMailsRepository } from './results/repository.js';
@@ -195,6 +196,11 @@ export {
   registerTenantRemoval,
   revokeTenantRemoval,
 } from './operations/removal.js';
+export {
+  connectVisits,
+  disconnectVisits,
+  getVisitConnection,
+} from './analytics/visit-connections.js';
 export { mediaRepository } from './media.js';
 export { createSiteDirectory, SITE_CACHE_TTL_MS } from './hostnames.js';
 export {
@@ -266,6 +272,8 @@ export interface UnitOfWorkDeps {
   inputHasher: InputHasher;
   /** A separate 32-byte key for encrypted connector credentials, hex encoded. */
   connectionCredentialKey?: string | undefined;
+  /** The outside visit counter; absent means no site has visits to read. */
+  visitCounter?: import('@mycel/core').VisitCounter | undefined;
   assistProviderLabel?: string | null;
   /** Newsletter markup; absent in suites that render no mail: then `ctx.emailRenderer` refuses. */
   emailRenderer?: import('@mycel/core').EmailRenderer | undefined;
@@ -388,6 +396,7 @@ export function createUnitOfWork(db: Kysely<Database>, deps: UnitOfWorkDeps): Sh
       attentionReads: attentionReadsRepository(trx),
       siteVisibility: siteVisibilityRepository(trx, tenantId),
       sitePasses: sitePassRepository(trx, tenantId),
+      visits: visitConnection(trx, tenantId, connectionKey, deps.visitCounter),
       starter: starterRepository(trx, tenantId),
       launchSteps: launchStepRepository(trx, tenantId),
       resultMails: resultMailsRepository(trx, tenantId),
