@@ -7,7 +7,7 @@
 <script lang="ts">
   import type { AttentionItem } from '@mycel/core';
   import { formatWhen } from '../format.js';
-  import { Badge } from '../ui/index.js';
+  import { Badge, Row, Rows } from '../ui/index.js';
   import { ui } from '../../../i18n/index.js';
   import { attentionHref, attentionText } from './words.js';
 
@@ -25,7 +25,7 @@
     locale: string;
     timeZone: string;
     relative: boolean;
-    /** Framed rows, as the status page lists (`ui-rows`); without, the quiet rows of a widget. */
+    /** Framed rows, as the status page lists (`Rows`); without, the quiet rows of a widget. */
     rows?: boolean;
   } = $props();
 
@@ -34,20 +34,33 @@
   const now = new Date();
 </script>
 
-<ul class={['ui-attention-list', rows && 'ui-rows']}>
-  {#each items as item (item.key)}
-    {@const at = formatWhen(item.since, { locale, zone: timeZone, now, relative })}
-    <li
-      class={['ui-attention-item', rows && 'ui-row', item.unread && 'unread']}
-      data-attention={item.key}
-    >
-      <a href={attentionHref(base, item)}>{attentionText(t, item)}</a>
-      <span class="ui-attention-meta"
-        >{#if item.unread}<Badge tone="info">{t('admin.attention.new')}</Badge>{/if}<time
-          datetime={at.iso}
-          title={at.full}>{at.text}</time
-        ></span
-      >
-    </li>
-  {/each}
-</ul>
+{#snippet link(item: AttentionItem)}
+  <a href={attentionHref(base, item)}>{attentionText(t, item)}</a>
+{/snippet}
+{#snippet isNew()}<Badge tone="info">{t('admin.attention.new')}</Badge>{/snippet}
+{#snippet since(item: AttentionItem)}
+  {@const at = formatWhen(item.since, { locale, zone: timeZone, now, relative })}
+  <time datetime={at.iso} title={at.full}>{at.text}</time>
+{/snippet}
+
+{#if rows}
+  <Rows>
+    {#each items as item (item.key)}
+      <Row data-attention={item.key} state={item.unread ? isNew : undefined}>
+        {@render link(item)}
+        {#snippet time()}{@render since(item)}{/snippet}
+      </Row>
+    {/each}
+  </Rows>
+{:else}
+  <ul class="ui-attention-list">
+    {#each items as item (item.key)}
+      <li class="ui-attention-item" data-attention={item.key}>
+        {@render link(item)}
+        <span class="ui-attention-meta"
+          >{#if item.unread}{@render isNew()}{/if}{@render since(item)}</span
+        >
+      </li>
+    {/each}
+  </ul>
+{/if}

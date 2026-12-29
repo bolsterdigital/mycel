@@ -747,6 +747,7 @@ export const admin = {
   'admin.ui.catalogue.empty.body': 'Articles appear on the news page and in the newsletter.',
   'admin.ui.catalogue.empty.action': 'Write the first article',
   'admin.ui.catalogue.meta': 'Metadata',
+  'admin.ui.catalogue.rows': 'Rows in a card',
   'admin.ui.catalogue.subnav': 'Sub-navigation',
   'admin.ui.catalogue.subnav.general': 'General',
   'admin.ui.catalogue.subnav.theme': 'Theme',

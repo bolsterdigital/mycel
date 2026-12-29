@@ -581,7 +581,8 @@
     border: var(--border-width) solid var(--color-border);
     border-radius: var(--radius);
   }
-  .admin fieldset {
+  /* No specificity, so a component's own class wins (Fieldset, Choices, MediaPicker). */
+  :where(.admin fieldset) {
     margin: 0;
     padding: 0.25rem 0.5rem;
     border: var(--border-width) solid var(--color-border-strong);
@@ -814,11 +815,6 @@
   .admin section.ui-panel > :is(h2, h3, p),
   .admin .card > h2 {
     margin: 0;
-  }
-  /* Each entry of a list in a block form: its fields clear of the outline on all sides. */
-  .admin .ui-panel.pending .ui-fieldset:not(.nested),
-  .admin .ui-block-card .ui-fieldset:not(.nested) {
-    padding: var(--space-1) var(--space-2) var(--space-2);
   }
   /* A list's hint belongs to the list above it and keeps its distance from the next field. */
   .admin .ui-fieldset + .ui-hint {

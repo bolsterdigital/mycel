@@ -74,6 +74,9 @@
     cursor: pointer;
     min-height: 44px;
   }
+  details > :global(.ui-choices + .ui-choices) {
+    margin-block-start: var(--space-2);
+  }
   .article-profile-fields :global(.ui-choice label) {
     display: flex;
     align-items: center;

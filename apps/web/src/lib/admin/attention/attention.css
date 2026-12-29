@@ -81,7 +81,7 @@
     }
   }
 
-  .ui-attention-list:not(.ui-rows) {
+  .ui-attention-list {
     display: grid;
     gap: var(--space-1);
     margin: 0;
@@ -97,12 +97,12 @@
     min-width: 0;
   }
   /* A link reads as a label: whole words, no hyphen in the middle (skill ui-action-layout). */
-  .ui-attention-item > a {
+  [data-attention] a {
     min-width: 0;
     overflow-wrap: break-word;
     hyphens: manual;
   }
-  .ui-attention-item.unread > a {
+  [data-attention]:has(.ui-badge) a {
     font-weight: 600;
   }
   .ui-attention-meta {

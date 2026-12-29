@@ -12,18 +12,24 @@
   }
   /* One outline deep: the section or the group of fields around the table has the outline, so
      the table's own card falls away and its cells line up with the text around it. */
-  :is(.ui-settings-section, .ui-fieldset) .ui-table-scroll {
+  :is(.ui-settings-section, .ui-form-card, .ui-fieldset) .ui-table-scroll {
     background: none;
     border: 0;
     border-radius: 0;
   }
-  :is(.ui-settings-section, .ui-fieldset) .ui-table-scroll .ui-table :is(th, td):first-child,
-  :is(.ui-settings-section, .ui-fieldset) .ui-table-scroll .ui-table caption {
+  :is(.ui-settings-section, .ui-form-card, .ui-fieldset)
+    .ui-table-scroll
+    .ui-table
+    :is(th, td):first-child,
+  :is(.ui-settings-section, .ui-form-card, .ui-fieldset) .ui-table-scroll .ui-table caption {
     padding-inline-start: 0;
   }
 
   @container (max-width: 36rem) {
-    :is(.ui-settings-section, .ui-fieldset) .ui-table-scroll .ui-table.stack :is(th, td) {
+    :is(.ui-settings-section, .ui-form-card, .ui-fieldset)
+      .ui-table-scroll
+      .ui-table.stack
+      :is(th, td) {
       padding-inline: 0;
     }
   }

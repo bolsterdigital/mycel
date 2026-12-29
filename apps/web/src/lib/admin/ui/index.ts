@@ -23,6 +23,8 @@ export { default as CopyField } from './form/CopyField.svelte';
 export { default as DetailPage } from './page/DetailPage.svelte';
 export { default as DocumentOutline } from './nav/DocumentOutline.svelte';
 export { default as DashboardWidget } from './display/DashboardWidget.svelte';
+export { default as Row } from './display/Row.svelte';
+export { default as Rows } from './display/Rows.svelte';
 export { default as RowActions } from './display/RowActions.svelte';
 export { default as RowSelect } from './list/RowSelect.svelte';
 export { default as Dialog } from './feedback/Dialog.svelte';

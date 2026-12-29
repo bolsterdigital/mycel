@@ -22,7 +22,7 @@
     type PhotoPicker,
     type SaveResult,
   } from 'dreamkit-image-editor';
-  import { Actions, Button, CopyField } from '../ui/index.js';
+  import { Actions, Button, CopyField, Row, Rows } from '../ui/index.js';
   import type { MediaChoice } from '../media-choice.js';
   import { fill, ui } from '../../../i18n/index.js';
   import {
@@ -190,9 +190,9 @@
     <section aria-labelledby="stored-images">
       <h2 id="stored-images">{t('admin.imageEditor.results')}</h2>
       <p class="ui-hint">{t('admin.imageEditor.alt.hint')}</p>
-      <ul class="ui-rows">
+      <Rows>
         {#each stored as row (row.id)}
-          <li class="ui-row block" {@attach (node) => void offerCopy(node)}>
+          <Row block {@attach (node) => void offerCopy(node)}>
             <p>
               <a href="{base}/media/{row.id}"
                 >{fill(t('admin.imageEditor.view'), { title: row.title })}</a
@@ -222,9 +222,9 @@
                 }}>{t('admin.imageEditor.origin.retry')}</Button
               >
             {/if}
-          </li>
+          </Row>
         {/each}
-      </ul>
+      </Rows>
     </section>
   {/if}
 </div>
