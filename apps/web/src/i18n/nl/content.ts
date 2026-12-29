@@ -525,6 +525,7 @@ export const content: Partial<Record<UiKey, string>> = {
   'admin.content.recovered.body':
     'Niet-opgeslagen invoer van vóór het opnieuw inloggen is teruggezet. Hij is nog niet opgeslagen.',
   'admin.content.arranged': 'De rij is aangepast. Dat is nog niet opgeslagen.',
+  'admin.content.arranged.photos': 'De galerij is aangepast. Dat is nog niet opgeslagen.',
   'admin.content.recovered.discard': 'Weggooien',
   'admin.content.conflict.title': 'Iemand anders heeft dit item intussen opgeslagen',
   'admin.content.conflict.body':
@@ -637,6 +638,7 @@ export const content: Partial<Record<UiKey, string>> = {
   'admin.content.issue.altMissing':
     'de beschrijving van het beeld ontbreekt; vul hem in of maak het beeld decoratief',
   'admin.content.issue.block': 'Blok {n}: {field}',
+  'admin.content.issue.photo': '{field} van foto {n}',
   'admin.content.issue.teaserLeadRequired':
     'alleen voor lezers met de intro als teaser: de intro ontbreekt',
   'admin.content.issue.eventStartRequired': 'het evenement heeft nog geen begintijd',

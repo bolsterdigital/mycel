@@ -129,13 +129,6 @@ describe('textRestOf', () => {
     });
     expect(files.files[1]?.label).toBe('');
 
-    const gallery = textRestOf(example('gallery'), 'nl', 'b.b.');
-    if (gallery?.kind !== 'gallery') throw new Error('no gallery view');
-    expect(gallery.images).toHaveLength(24);
-    expect(gallery.images[0]?.from).toBe('b.b.p.images.0.alt.nl');
-    expect(gallery.images[0]?.label).toBeTruthy();
-    expect(gallery.images[2]?.label).toBe('');
-
     const timeline = textRestOf(example('timeline'), 'nl', 'b.b.');
     if (timeline?.kind !== 'timeline') throw new Error('no timeline view');
     expect(timeline.events).toHaveLength(24);

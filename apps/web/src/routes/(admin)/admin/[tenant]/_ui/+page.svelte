@@ -67,6 +67,7 @@
   import { fill, plural, ui } from '../../../../../i18n/index.js';
   import { PATTERNS } from './patterns.js';
   import Facts from './Facts.svelte';
+  import Photos from './Photos.svelte';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
@@ -901,6 +902,8 @@
       />
     </form>
   </section>
+
+  <Photos photos={data.photos} {base} locale={data.locale} />
 
   <section aria-labelledby="ui-writing-sheet">
     <h2 id="ui-writing-sheet">{t('admin.ui.catalogue.writingSheet')}</h2>

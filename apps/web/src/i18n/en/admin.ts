@@ -825,6 +825,7 @@ export const admin = {
     'Call to action with a signup form and a quote from a volunteer',
   'admin.ui.catalogue.blockInserter.intro':
     'The same native choices before a block and at the end. Search is optional.',
+  'admin.ui.catalogue.photos': 'Photos of a gallery',
   'admin.ui.catalogue.writingSheet': 'Writing sheet',
   'admin.ui.catalogue.writingSheet.intro':
     'Tools and labels stay outside the words; the surface follows the colour scheme.',

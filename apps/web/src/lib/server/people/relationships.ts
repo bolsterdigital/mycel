@@ -11,6 +11,7 @@ import {
 import { runtime } from '../runtime.js';
 import { orNull } from '../admin/admin-actions.js';
 import { withAssigned } from '../content/content-admin.js';
+import { postedMedia } from '../content/content-blocks.js';
 import { dossiersOf } from '../content/dossier-choices.js';
 /** Resolve picker choices under the operator's tenant, including a failed post's selections. */
 export async function relationshipChoices(
@@ -73,8 +74,8 @@ export async function relationshipChoices(
 }
 
 /**
- * The choices of a refused save's form, from what it posted: authors, section and dossiers, so
- * the screen shows the same picks again.
+ * The choices of a form that comes back, from what it posted: authors, section, dossiers and the
+ * files it chose, so the screen shows the same picks again.
  */
 export async function postedChoices(
   principal: Principal,
@@ -83,16 +84,18 @@ export async function postedChoices(
   values: Readonly<Record<string, unknown>>
 ) {
   const { authorIds, sectionId, dossierIds } = values;
-  return {
-    ...(await relationshipChoices(
+  const [relations, dossiers, media] = await Promise.all([
+    relationshipChoices(
       principal,
       defaultLocale,
       doc.type === 'article',
       Array.isArray(authorIds) ? [...new Set(authorIds as string[])] : [],
       typeof sectionId === 'string' ? sectionId : ''
-    )),
-    dossiers: await dossiersOf(principal, defaultLocale, doc, dossierIds),
-  };
+    ),
+    dossiersOf(principal, defaultLocale, doc, dossierIds),
+    postedMedia(principal, doc, values),
+  ]);
+  return { ...relations, dossiers, media };
 }
 
 async function employerChoices(principal: Principal, assigned?: string) {

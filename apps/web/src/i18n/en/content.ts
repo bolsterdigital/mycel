@@ -520,6 +520,7 @@ export const content = {
   'admin.content.recovered.body':
     'Unsaved input from before you logged in again has been put back. It is not saved yet.',
   'admin.content.arranged': 'The row has changed. That is not saved yet.',
+  'admin.content.arranged.photos': 'The gallery has changed. That is not saved yet.',
   'admin.content.recovered.discard': 'Discard',
   'admin.content.conflict.title': 'Someone else saved this item in the meantime',
   'admin.content.conflict.body':
@@ -629,6 +630,7 @@ export const content = {
   'admin.content.issue.altMissing':
     'the image has no description; write one or make the image decorative',
   'admin.content.issue.block': 'Block {n}: {field}',
+  'admin.content.issue.photo': '{field} of photo {n}',
   'admin.content.issue.teaserLeadRequired':
     'readers only, with the lead as teaser: the lead is missing',
   'admin.content.issue.eventStartRequired': 'the event has no start time yet',

@@ -15,10 +15,11 @@ import {
   formDefinitionName,
   BLOCK_DEFINITIONS,
   FILE_DOWNLOAD_ROWS,
-  GALLERY_ROWS,
   TIMELINE_ROWS,
   blockReferences,
   can,
+  documentMedia,
+  isUuid,
   useCases,
   type Block,
   type BlockField,
@@ -153,7 +154,6 @@ export async function mediaChoices(
   chosen: readonly string[]
 ): Promise<MediaChoice[]> {
   const { invoker } = runtime();
-  const missing = (id: string): MediaChoice => ({ id, label: id, thumb: false });
   if (!can(principal, 'media:read')) return chosen.map(missing);
   const [images, documents, audio] = await Promise.all(
     (['image', 'document', 'audio'] as const).map((kind) =>
@@ -163,12 +163,44 @@ export async function mediaChoices(
   return withAssigned(
     chosen,
     [...images!.items, ...documents!.items, ...audio!.items].map(mediaChoice),
-    async (id) => {
-      const m = await invoker.run(useCases.getMedia, principal, { id }).catch(() => null);
-      return m && mediaChoice(m);
-    },
+    (id) => mediaOf(principal, id),
     missing
   );
+}
+
+/** A file the operator cannot see, or that is gone: its id is the only name there is. */
+const missing = (id: string): MediaChoice => ({ id, label: id, thumb: false });
+
+const mediaOf = (principal: Principal, id: string): Promise<MediaChoice | null> =>
+  runtime()
+    .invoker.run(useCases.getMedia, principal, { id })
+    .then(mediaChoice, () => null);
+
+/** Files by id, in that order, one read each: for the few a form names beside what it offers. */
+export const mediaById = (principal: Principal, ids: readonly string[]): Promise<MediaChoice[]> =>
+  Promise.all(ids.map(async (id) => (await mediaOf(principal, id)) ?? missing(id)));
+
+/**
+ * The files a posted form chose that the saved document does not use. One found by searching is
+ * in neither the newest files nor the document's own, so the form that comes back would show it
+ * as an id without a picture. Read one by one: a form adds a few, at most a gallery's worth.
+ */
+export function postedMedia(
+  principal: Principal,
+  doc: ContentDocument,
+  values: Readonly<Record<string, unknown>>
+): Promise<MediaChoice[]> {
+  const { media, documents, audio } = blockReferences(doc.blocks);
+  const used = new Set([
+    ...media,
+    ...documents,
+    ...audio,
+    ...documentMedia(doc).map((m) => m.mediaId),
+  ]);
+  const chosen = Object.entries(values)
+    .filter(([name]) => /(?:mediaId|fileId|ImageId)$/.test(name))
+    .flatMap(([, id]) => (typeof id === 'string' && isUuid(id) && !used.has(id) ? [id] : []));
+  return mediaById(principal, [...new Set(chosen)]);
 }
 
 /** The text of a rich-text node and everything in it, in order. */
@@ -353,11 +385,6 @@ export type TextRest =
       bodyFrom: string;
       /** One place per row the form can have, so a file typed after opening shows at rest. */
       files: readonly { label: string; from: string }[];
-    }
-  | {
-      kind: 'gallery';
-      /** One place per row, by its alt text: a decorative image has none and takes no room. */
-      images: readonly { label: string; from: string }[];
     }
   | {
       kind: 'row';
@@ -550,15 +577,6 @@ export function textRestOf(
       files: Array.from({ length: FILE_DOWNLOAD_ROWS }, (_, i) => ({
         label: local(block.props.files[i]?.name),
         from: field(`files.${i}.name.${locale}`),
-      })),
-    };
-  }
-  if (block.type === 'gallery') {
-    return {
-      kind: 'gallery',
-      images: Array.from({ length: GALLERY_ROWS }, (_, i) => ({
-        label: local(block.props.images[i]?.alt ?? undefined),
-        from: field(`images.${i}.alt.${locale}`),
       })),
     };
   }

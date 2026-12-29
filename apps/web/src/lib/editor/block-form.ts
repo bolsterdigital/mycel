@@ -77,16 +77,28 @@ const asRecord = (v: unknown): Localized =>
 export const mediaKeyOf = (group: Extract<BlockField, { kind: 'group' }>): string | undefined =>
   group.fields.find((f) => f.kind === 'media')?.key;
 
+/** How a list gets its next row: an empty one to type in, a button, or a choice from a library. */
+type NewRows = 'spare' | 'button' | 'chosen';
+
 /**
  * Extra empty rows a list offers: up to its minimum, else one for adding an entry. Without the
- * minimum a new block of cards offers one row where its schema asks two, and cannot be saved.
+ * minimum a new block of cards offers one row where its schema asks two, and cannot be saved. A
+ * list whose rows are chosen offers none, also under its minimum: a photo without a photo is
+ * nothing to fill in, and the save says how many it takes.
  */
-const spareRows = (field: Extract<BlockField, { kind: 'list' }>, rows: number, button = false) =>
-  Math.max(field.min - rows, rows < field.max && !button ? 1 : 0);
+const spareRows = (
+  field: Extract<BlockField, { kind: 'list' }>,
+  rows: number,
+  how: NewRows = 'spare'
+) =>
+  how === 'chosen' ? 0 : Math.max(field.min - rows, rows < field.max && how === 'spare' ? 1 : 0);
 
-/** How the form offers new rows: a top-level list named here has an add button, no spare row. */
+/** How the form offers new rows of a top-level list; one named in neither ends in a spare row. */
 export interface FormOptions {
+  /** These have an add button. */
   addButton?: readonly string[];
+  /** The rows of these are chosen elsewhere, as a gallery's photos are from the library. */
+  chosen?: readonly string[];
 }
 
 // --- props to form ------------------------------------------------------------------------------
@@ -97,7 +109,7 @@ function fieldValues(
   value: unknown,
   name: string,
   locales: readonly string[],
-  button = false
+  how?: NewRows
 ): void {
   switch (field.kind) {
     case 'computed':
@@ -167,7 +179,7 @@ function fieldValues(
       return;
     case 'list': {
       const rows = Array.isArray(value) ? value : [];
-      const count = rows.length + spareRows(field, rows.length, button);
+      const count = rows.length + spareRows(field, rows.length, how);
       out[join(name, 'rows')] = String(count);
       for (let i = 0; i < count; i++) {
         // Which stored row this one is, so a row moved or removed in the form keeps the locales
@@ -189,15 +201,14 @@ export function formValues(
   options: FormOptions = {}
 ): FormValues {
   const out: FormValues = {};
+  const how = (key: string): NewRows =>
+    options.chosen?.includes(key)
+      ? 'chosen'
+      : options.addButton?.includes(key)
+        ? 'button'
+        : 'spare';
   for (const f of fields)
-    fieldValues(
-      out,
-      f,
-      props?.[f.key],
-      join('p', f.key),
-      locales,
-      options.addButton?.includes(f.key) ?? false
-    );
+    fieldValues(out, f, props?.[f.key], join('p', f.key), locales, how(f.key));
   return out;
 }
 
@@ -598,6 +609,22 @@ export const LIST_MOVES = ['add', 'remove', 'earlier', 'later'] as const;
 export type ListMove = (typeof LIST_MOVES)[number];
 
 /**
+ * What a button of a list just did in the form (`lib/server/content/arrange.ts`): the list, the
+ * step and the entry it was pressed on, so the screen comes back where the work was. `left` are
+ * the photos that were ticked and did not fit, by file name.
+ */
+export interface Arranged {
+  list: string;
+  step: string;
+  at: number;
+  left: readonly string[];
+}
+
+/** That report in what the form action returned, when it came from such a button. */
+export const arrangedOf = (form: unknown): Arranged | undefined =>
+  (form as { arranged?: Arranged } | null)?.arranged;
+
+/**
  * A list's rows rearranged in the posted values, before anything is saved: a row added at
  * the end, one removed, or one swapped with its neighbour, within the list's own bounds. Every
  * name under a row moves with it, its `from` too, so the save reads each row onto the stored row
@@ -650,6 +677,42 @@ export function arrangeRows(
   out[rowsKey] = String(count);
   if (move === 'add') out[join(join(name, rows), FROM)] = '';
   return out;
+}
+
+/**
+ * The names of a library's checkboxes for a list whose rows are chosen, and of the ids in the
+ * order they were ticked. Outside the block's own names, so a tick is no change to the document
+ * and no value of the form that comes back.
+ */
+export const pickName = (list: string) => `pick.${list}`;
+export const pickOrderName = (list: string) => `pick.order.${list}`;
+
+/**
+ * Images added to a posted list whose rows are chosen (a gallery's photos): a row per id at the
+ * end, each id once and none the list already shows, up to `max`. `left` holds the ids that did
+ * not fit, so the screen can name them. A row gets only its image and the empty `from` of a new
+ * one: its other fields read as untouched, an image placed without a description (ADR 020 rule 3).
+ */
+export function addChosen(
+  values: Readonly<Values>,
+  name: string,
+  ids: readonly string[],
+  max: number
+): { values: Values; left: string[] } {
+  const rowsKey = join(name, 'rows');
+  const rows = Number(values[rowsKey] ?? NaN);
+  // A post without the list says nothing about it: rows added to that would replace the stored ones.
+  if (!Number.isInteger(rows) || rows < 0) return { values: { ...values }, left: [] };
+  const image = (i: number) => join(join(name, i), 'mediaId');
+  const held = new Set(Array.from({ length: rows }, (_, i) => values[image(i)]));
+  const fresh = [...new Set(ids)].filter((id) => !held.has(id));
+  const fits = fresh.slice(0, Math.max(0, max - rows));
+  const out: Values = { ...values, [rowsKey]: String(rows + fits.length) };
+  fits.forEach((id, n) => {
+    out[join(join(name, rows + n), FROM)] = '';
+    out[image(rows + n)] = id;
+  });
+  return { values: out, left: fresh.slice(fits.length) };
 }
 
 /**

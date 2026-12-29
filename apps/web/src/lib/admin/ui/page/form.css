@@ -69,8 +69,50 @@
   }
   /* A single field after a group is not part of it: the group closes with a hairline too. */
   .ui-group:not(.nested):has(+ :is(.ui-field, .ui-choice, .ui-choices, .ui-media-picker)),
-  .ui-fold[open]:not(:last-child) > .ui-group:not(.nested) {
+  .ui-fold[open]:not(:last-child, .stated) > .ui-group:not(.nested) {
     padding-block-end: var(--space-2);
     border-block-end: var(--border-width) solid var(--color-border);
+  }
+  /* A fold that says how things stand: the whole surface is the target, its chevron points down
+     while it is closed, and what holds now is the line under its name. */
+  .ui-fold.stated {
+    border: var(--border-width) solid var(--color-border-strong);
+    border-radius: var(--radius);
+  }
+  .ui-fold.stated > summary {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-content: center;
+    column-gap: var(--space-1);
+    padding: var(--space-0) var(--space-1);
+    color: inherit;
+    border-radius: calc(var(--radius) - var(--border-width));
+    list-style: none;
+  }
+  .ui-fold.stated > summary::-webkit-details-marker {
+    display: none;
+  }
+  .ui-fold.stated > summary > .ui-icon {
+    grid-row: span 2;
+  }
+  .ui-fold.stated[open] > summary > .ui-icon {
+    rotate: 180deg;
+  }
+  .ui-fold.stated > summary:hover {
+    background: var(--status-neutral-bg);
+  }
+  .ui-fold.stated > summary:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  .ui-fold-current {
+    grid-column: 2;
+    font-size: var(--step--1);
+    font-weight: 400;
+    color: var(--color-muted-fg);
+    overflow-wrap: break-word;
+  }
+  .ui-fold.stated > .ui-group {
+    padding: var(--space-0) var(--space-1) var(--space-2);
   }
 }

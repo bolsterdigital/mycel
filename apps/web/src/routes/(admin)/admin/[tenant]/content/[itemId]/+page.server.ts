@@ -413,7 +413,7 @@ async function commit(
   const post = posted(data);
   const blocksOnly = !!editionEditorTarget(event.url.pathname);
   const rt = runtime();
-  let blocks: readonly { id: string }[] = [];
+  let blocks: ContentDocument['blocks'] = [];
   let pending: PendingBlock | null = null;
   let revisionId = baseRevisionId;
   // The document this post saved, once that transaction stood; a later refusal reopens on it.
@@ -561,7 +561,7 @@ async function commit(
           fieldIssues: [
             ...onFields.map((i) => ({ name: i.name, copy: ISSUES[i.message] ?? body.error })),
             ...onBlocks.map((i) => ({
-              ...blockIssueField(i.name, values),
+              ...blockIssueField(i.name, values, blocks, pending),
               ...blockIssueOf(i.message, i.params),
             })),
           ],

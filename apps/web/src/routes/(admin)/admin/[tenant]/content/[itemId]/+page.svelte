@@ -9,7 +9,7 @@
   import EditorShortcuts from '#lib/editor/EditorShortcuts.svelte';
   import { onMount } from 'svelte';
   import { earlyInput } from '#lib/editor/early-input.js';
-  import { editorFieldIssues, typedOver } from '#lib/editor/block-form.js';
+  import { arrangedOf, editorFieldIssues, typedOver } from '#lib/editor/block-form.js';
   import WritingSurface from '#lib/editor/WritingSurface.svelte';
   import ItemTitleField from '#lib/editor/ItemTitleField.svelte';
   import { languageName } from '#lib/admin/format.js';
@@ -38,7 +38,7 @@
   import PatternChoice, { offers } from '#lib/admin/patterns/PatternChoice.svelte';
   import SavePattern from '#lib/admin/patterns/SavePattern.svelte';
   import AccessFields from '#lib/admin/access/AccessFields.svelte';
-  import { issueLabel } from '#lib/admin/issue-label.js';
+  import { withChosen } from '#lib/admin/media-choice.js';
   import { thumbPath } from '#lib/admin/ui/thumb.js';
   import {
     Actions,
@@ -70,8 +70,8 @@
   import BlockMoveStatus from '#lib/admin/block-move/BlockMoveStatus.svelte';
   import { blockCardLabels, blockGroupLabels } from '#lib/admin/block-move/labels.js';
   import BlockNameField from '#lib/admin/block-fields/BlockNameField.svelte';
-  import { DOC_FIELDS, fieldAnchor, WRITER_FIELD } from '#lib/admin/issue-label.js';
-  import { BLOCK_ICONS, BLOCK_PRESENTATION } from '#lib/admin/block-presentation.js';
+  import { fieldAnchor, fieldWords, issueWords, WRITER_FIELD } from '#lib/admin/issue-label.js';
+  import { BLOCK_ICONS } from '#lib/admin/block-presentation.js';
   import { blockNotice } from '#lib/admin/block-rest-words.js';
   import { pickAny, BLOCK_DEFINITIONS, pick, type BlockType } from '@mycel/core';
   import { fill, ui, type UiKey, refusalCopy } from '../../../../../../i18n/index.js';
@@ -128,9 +128,11 @@
     const x = values[k];
     return Array.isArray(x) ? x : [];
   };
-  const authors = $derived((form && 'authors' in form ? form.authors : null) ?? data.authors);
-  const sections = $derived((form && 'sections' in form ? form.sections : null) ?? data.sections);
-  const dossiers = $derived((form && 'dossiers' in form ? form.dossiers : null) ?? data.dossiers);
+  const authors = $derived(form?.authors ?? data.authors);
+  const sections = $derived(form?.sections ?? data.sections);
+  const dossiers = $derived(form?.dossiers ?? data.dossiers);
+  const media = $derived(withChosen(data.media, form?.media));
+  const arranged = $derived(arrangedOf(form));
   const pending = $derived(form && 'pending' in form ? form.pending : data.pending);
   const issues = $derived(editorFieldIssues(form, data.blocks));
   const docLocales = $derived(list('locales'));
@@ -234,30 +236,10 @@
     flagged('heroAlt') ||
       !!(form && 'issues' in form && form.issues?.some((i) => i.field === 'heroAlt'))
   );
-  /** A field name as words: a document field's label, a block field's plus its locale, a list's. */
-  const fieldLabel = (name: string, list = false): string => {
-    if (name in DOC_FIELDS) return t(DOC_FIELDS[name]!);
-    const parts = name
-      .replace(/^(b\.[^.]+|new)\./, '')
-      .split('.')
-      .slice(1);
-    const locale = data.docLocales.includes(parts.at(-1) ?? '') ? parts.pop() : null;
-    const key = [...parts].reverse().find((p) => !/^\d+$/.test(p) && p !== 'mode');
-    const label = key
-      ? t(`admin.block.${list ? 'list' : 'field'}.${key}` as UiKey)
-      : t('admin.block.title');
-    return locale ? `${label} (${locale})` : label;
-  };
+  /** A refused field in words, or its list's when nothing in it can be named yet. */
+  const fieldLabel = (name: string, list = false) => fieldWords(t, name, data.docLocales, list);
   const fieldId = (name: string) => fieldAnchor(name, defaultLocale);
-  /** An issue path in words: "Titel (en)", "Blok 3: Tekst (nl)", else the path itself. */
-  const issueName = (path: string): string => {
-    const l = issueLabel(path, data.docLocales);
-    if (!l) return path;
-    const label = t(l.key as UiKey);
-    const named =
-      l.block === null ? label : fill(t('admin.content.issue.block'), { n: l.block, field: label });
-    return l.locale ? `${named} (${l.locale})` : named;
-  };
+  const issueName = (path: string) => issueWords(t, path, data.docLocales);
   const previewHref = (l: string) =>
     `${base}/preview/item/${data.item.id}?revision=${data.revision.id}&locale=${l}`;
   /** The locales the item can start from: those it has, its default first. */
@@ -277,9 +259,7 @@
   /** Whether a field is empty both as typed and as stored, so what it inherits applies. */
   const empty = (name: string) => !v(name).trim() && !data.values[name];
   const thumbOf = (id: string | null) =>
-    id && data.media.some((m) => m.id === id && m.thumb) ? thumbPath(base, id) : null;
-  const cardLabels = $derived(blockCardLabels(t));
-  const groupLabels = $derived(blockGroupLabels(t));
+    id && media.some((m) => m.id === id && m.thumb) ? thumbPath(base, id) : null;
   /** What every insertion point offers: the block types, then the site's patterns (ADR 013.4). */
   const picker = $derived({
     locale: data.locale,
@@ -343,11 +323,12 @@
     pending={p}
     values={early}
     locales={shown}
-    media={data.media}
+    {media}
     {base}
     upload={data.upload}
     references={data}
-    invalid={issues.map((x) => x.name)}
+    {issues}
+    {arranged}
     locale={data.locale}
     wide={saved('pageLayout') === 'frame'}
     {action}
@@ -369,7 +350,6 @@
 {#snippet blockCard(b: (typeof data.blocks)[number], i: number)}
   {@const prefix = `b.${b.id}.`}
   {@const refused = issues.some((x) => x.name.startsWith(prefix))}
-  {@const shape = BLOCK_PRESENTATION[b.type]}
   <BlockCard
     id={article && b.type === 'rich-text' ? `native-block-${b.id}` : `block-${b.id}`}
     class="block"
@@ -387,10 +367,10 @@
     )}
     editable={BLOCK_DEFINITIONS[b.type].fields.length > 0}
     open={refused ||
-      !!(form && 'arranged' in form && String(form.arranged).startsWith(prefix)) ||
+      arranged?.list.startsWith(prefix) ||
       data.openBlocks.includes(b.id) ||
       (Array.isArray(early.$openBlocks) && early.$openBlocks.includes(b.id))}
-    labels={cardLabels}
+    labels={blockCardLabels(t)}
     moveLabel={data.canWrite && !pending && data.blocks.length > 1
       ? t('admin.block.move.grip')
       : undefined}
@@ -406,7 +386,7 @@
         locale={data.locale}
         restricted={data.restricted}
         heroId={data.heroConversion?.heroId}
-        media={data.media}
+        {media}
         siteContent={workspace?.content[b.id]}
         canWrite={data.canWrite}
         saveAction={action('save')}
@@ -466,15 +446,15 @@
       locales={shown}
       idPrefix="b-{b.id}"
       {prefix}
-      media={data.media}
+      {media}
       {base}
       upload={data.upload}
       references={data}
-      invalid={issues.map((x) => x.name)}
+      {issues}
+      {arranged}
       locale={data.locale}
-      groups={{ display: shape.display, source: shape.source, labels: groupLabels }}
+      groups={blockGroupLabels(t)}
       wide={saved('pageLayout') === 'frame'}
-      row={shape.row}
     />
     {#if data.assistEnabled && b.type === 'image' && b.values[`${prefix}p.decorative`] !== 'on'}
       <p class="ui-hint">
@@ -576,7 +556,7 @@
         {docLocales}
         {v}
         {saved}
-        media={data.media}
+        {media}
         upload={data.upload}
         {heroAltRefused}
       />
@@ -603,7 +583,7 @@
         name={WRITER_FIELD}
         locale={data.locale}
         contentLocale={work}
-        media={data.media}
+        {media}
         {base}
         upload={data.upload}
         splitProse={docLocales.length <= 1}
@@ -705,7 +685,7 @@
 {/snippet}
 
 {#snippet featuredTab()}
-  {@const photo = data.media.find(
+  {@const photo = media.find(
     (m) =>
       m.id === (v('featuredImageId') || v('heroImageId') || chain(work).images.featured.mediaId)
   )}
@@ -716,7 +696,7 @@
     hint={t('admin.content.field.featuredImageHint')}
     locale={data.locale}
     value={v('featuredImageId')}
-    options={data.media}
+    options={media}
     {base}
     upload={data.upload}
   />
@@ -778,7 +758,7 @@
       label={t('admin.content.field.shareImage')}
       locale={data.locale}
       value={v('shareImageId')}
-      options={data.media}
+      options={media}
       {base}
       upload={data.upload}
     />

@@ -832,6 +832,7 @@ export const admin: Partial<Record<UiKey, string>> = {
     'Oproep met aanmeldformulier en een citaat van een vrijwilliger',
   'admin.ui.catalogue.blockInserter.intro':
     'Dezelfde native keuzes vóór een blok en aan het einde. Zoeken is een hulpmiddel.',
+  'admin.ui.catalogue.photos': 'Foto’s van een galerij',
   'admin.ui.catalogue.writingSheet': 'Schrijfvlak',
   'admin.ui.catalogue.writingSheet.intro':
     'Bediening en labels staan buiten de woorden; het vlak volgt het kleurenschema.',

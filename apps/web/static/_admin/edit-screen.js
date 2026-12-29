@@ -14,7 +14,8 @@
 // - focus after a round trip lands where the action was: the moved block's "More actions", the
 //   copy's or neighbour's "Edit", the first field of a new block;
 // - a link or a refused control inside a closed fold opens that fold first (the tabs script
-//   shows a hidden tab the same way), so the browser can scroll to it and focus it;
+//   shows a hidden tab the same way), so the browser can scroll to it and focus it; one of a
+//   gallery's photos opens the dialog of that photo;
 // - the hero's description line says what the fields say now (#158), and clears what described
 //   the previous picture when another image is chosen;
 // - an image block's alt text hides while the image is decorative and the field is empty, and a
@@ -37,7 +38,7 @@ if (form instanceof HTMLFormElement) {
   const state = document.querySelector('[data-save-state]');
   const saveButton = document.querySelector('button[form="item-edit"][formaction^="?/save&"]');
   /** Controls that choose an action rather than change the document. */
-  const IGNORED = /^(insertType\.|at\.|patternId$)/;
+  const IGNORED = /^(insertType\.|at\.|pick\.|patternId$)/;
   // A refused save comes back with what was typed, still unsaved: leaving asks from the start.
   // So does a block made of dropped images: it is only stored once its alt text is written.
   const dropped = form.querySelector('#block-new[data-dropped]');
@@ -431,6 +432,11 @@ if (form instanceof HTMLFormElement) {
         const text = controlOf(kind.dataset.restOption)?.selectedOptions?.[0]?.textContent;
         if (text) kind.textContent = text;
       }
+      // A gallery's pictures, as its grid shows them after another file was chosen for one.
+      for (const photo of rest.querySelectorAll('[data-rest-photo]')) {
+        const now = fold.querySelector(`[data-photo="${photo.dataset.restPhoto}"] > img`);
+        if (now) Object.assign(photo, { src: now.src, className: now.className });
+      }
       for (const prose of rest.querySelectorAll('[data-rest-prose]')) {
         const editor = editorOf(prose.dataset.restProse);
         if (!editor || editor.innerHTML === opened.get(editor)) continue;
@@ -561,6 +567,7 @@ if (form instanceof HTMLFormElement) {
     expandAround(element);
     for (let d = element.closest('details'); d; d = d.parentElement?.closest('details') ?? null)
       d.open = true;
+    element.closest('[data-photo] > dialog:not([open])')?.showModal();
   };
   document.addEventListener(
     'click',
@@ -610,12 +617,20 @@ if (form instanceof HTMLFormElement) {
     const head = target.matches('.ui-block-card-head');
     if (target.parentElement && !head) reveal(target.parentElement);
     if (id === 'block-new') {
-      // Dropped images have their picture: what they still need is their alt text.
+      // Dropped images have their picture: what they still need is their alt text, of a gallery
+      // photo by photo.
       const alt =
         dropped &&
-        target.querySelector('[data-block-alt] textarea, [data-alt-of] :is(input, textarea)');
+        (target.querySelector('[data-photos-describe]') ??
+          target.querySelector('[data-block-alt] textarea, [data-alt-of] :is(input, textarea)'));
       if (alt) reveal(alt);
-      (alt || target.querySelector('input:not([type="hidden"]), select, textarea'))?.focus();
+      const first = () =>
+        [
+          ...target.querySelectorAll(
+            '[data-photo-grid] button, input:not([type="hidden"]), select, textarea'
+          ),
+        ].find(shown);
+      (alt || first())?.focus();
       return;
     }
     if (id === 'blocks' && target instanceof HTMLElement) {
@@ -636,9 +651,14 @@ if (form instanceof HTMLFormElement) {
 
   // A refused save comes back without a hash: the words are in the summary and at the field, and
   // the block they concern is open (#159). The first refused field that can take focus gets it; a
-  // text kept in a hidden field for its editor falls back to that block's summary.
+  // text kept in a hidden field for its editor falls back to that block's summary, and a photo
+  // stands for the fields in its dialog.
   if (state?.hasAttribute('data-refused') && !location.hash) {
-    const refused = [...form.querySelectorAll('[data-block-card] [aria-invalid="true"]')];
+    const refused = [
+      ...form.querySelectorAll(
+        '[data-block-card] :is([aria-invalid="true"], [data-photo-grid][data-refused], [data-photo][data-refused] .ui-photo-edit)'
+      ),
+    ];
     const field = refused.find(shown);
     const fold = refused[0]?.closest('details.ui-block-card-fold');
     (field ?? fold?.querySelector(':scope > summary'))?.focus();
