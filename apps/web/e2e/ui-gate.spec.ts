@@ -26,6 +26,7 @@ import { outlineProblems } from './lib/admin/outline';
 import { openPublication } from './lib/publication';
 import { checkListScreens } from './lib/lists/list-order';
 import { exerciseAdminIcons } from './lib/navigation/admin-icons';
+import { exerciseMenuRows } from './lib/navigation/menu-rows';
 import { exerciseSupporterGrants } from './lib/access/grants';
 import { recordBounce } from './lib/supporters/bounce';
 import { exerciseSupporterExport } from './lib/supporters/export';
@@ -1728,6 +1729,7 @@ test.describe('admin-shell', () => {
           'accept-language': locale,
         });
         await expect(page.locator('html')).toHaveAttribute('lang', locale);
+        if (isA11y()) await exerciseMenuRows(page, locale);
         await page.setViewportSize({ width: 1280, height: 900 });
         await page.locator('.admin-account > summary').click();
         // The menu's lines and the account lines above it set the column (#114: "Back to your

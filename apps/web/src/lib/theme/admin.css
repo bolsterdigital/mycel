@@ -280,7 +280,7 @@
   }
   .admin-menu nav {
     display: grid;
-    gap: var(--space-2);
+    gap: var(--space-1);
   }
   .admin-account-actions > p:last-of-type {
     padding-block-end: var(--space-0);
@@ -400,7 +400,10 @@
     :root[data-admin-nav='rail'] .admin-shell {
       grid-template-columns: var(--rail-width) minmax(0, 1fr);
     }
+    /* The sidebar is sticky, so it stacks as one layer: only raised as a whole does the label of an
+       icon stand over the page, its boxes and links, and the bar of an edit screen (4). */
     :root[data-admin-nav='rail'] .admin-sidebar {
+      z-index: 5;
       padding-inline: var(--space-0);
     }
     :root[data-admin-nav='rail']
@@ -452,7 +455,6 @@
       )
       span:not(:has(svg), .operator-avatar) {
       position: fixed;
-      z-index: 5;
       width: 1px;
       height: 1px;
       overflow: hidden;
@@ -472,6 +474,7 @@
       width: auto;
       height: auto;
       margin-inline-start: calc(var(--rail-width) - 1.5rem);
+      translate: 0 calc(-1 * var(--rail-scrolled, 0px));
       padding: var(--space-0) var(--space-1);
       overflow: visible;
       clip-path: none;

@@ -154,8 +154,11 @@ export function layoutProblems(page: Page, within = 'body'): Promise<string[]> {
         // A table scrolls sideways in its own frame; its header links may sit past the edge.
         if (!b.closest('.ui-table-scroll') && (r.right > width + 1 || r.left < -1))
           out.push(`outside the viewport: ${label}`);
-        // The footer's menu links are 24 px targets with space between them (WCAG 2.5.8), by design.
-        const least = b.matches('.site-footer .site-tree a') ? 24 : 44;
+        // Lower by design: the footer's menu links, 24 px with space between them (WCAG 2.5.8), and
+        // under a mouse the rows of the admin's menu (proven per pointer in navigation/menu-rows.ts).
+        const mouse = matchMedia('(pointer: fine)').matches;
+        const low = mouse && b.matches('.ui-navgroup a, .ui-navgroup summary');
+        const least = b.matches('.site-footer .site-tree a') ? 24 : low ? 36 : 44;
         if (r.height < least || r.width < 44) out.push(`tap target under ${least}px: ${label}`);
         // A button keeps its words whole; a link or checkbox row may wrap like running text. A
         // word is what lies between spaces and hyphens: a line may end after a hyphen
