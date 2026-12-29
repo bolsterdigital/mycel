@@ -81,6 +81,38 @@ describe('heading case tokens', () => {
   });
 });
 
+// A panel, card or image takes the theme's whole corner; a button or field stops at 12 px, or a
+// site with soft cards gets pills for fields. Up to there the stylesheet says nothing about
+// controls, so a site keeps its stylesheet, its hash and its URL.
+describe('corner tokens', () => {
+  it('stops the corner of a control at 12 px, and adds no line up to there', () => {
+    const line = '  --radius-control: 0.75rem;\n';
+    for (const theme of themes) {
+      const at = (radius: number) => themeCss({ ...theme, radius });
+      const rest = (css: string) => css.replace(/--radius: [\d.]+rem;/, '--radius: _;');
+      for (const [radius, rem] of [
+        [0, '0'],
+        [4, '0.25'],
+        [12, '0.75'],
+      ] as const) {
+        expect(at(radius)).toContain(`  --radius: ${rem}rem;\n`);
+        expect(at(radius)).not.toContain('--radius-control');
+        expect(rest(at(radius)), `${radius}: the corner and nothing else`).toBe(rest(at(0)));
+      }
+      for (const [radius, rem] of [
+        [12.5, '0.7813'],
+        [16, '1'],
+        [24, '1.5'],
+      ] as const) {
+        const css = at(radius);
+        expect(css).toContain(`  --radius: ${rem}rem;\n${line}`);
+        expect(css.split('--radius-control')).toHaveLength(2);
+        expect(rest(css).replace(line, ''), `${radius}: one line more`).toBe(rest(at(0)));
+      }
+    }
+  });
+});
+
 // MY-266: the site's chrome only uses pairs the theme check already measured. Over random valid
 // themes, in both palettes, the header and footer are copies of their chosen role pair and the
 // header's call to action is the primary pair, inverted on a primary header; its active pair

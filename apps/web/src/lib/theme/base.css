@@ -635,7 +635,7 @@
     /* The shape is the background, which forced colours paint as the canvas; a transparent
        border gets the system's text colour there. The padding gives back its width. */
     border: 2px solid transparent;
-    border-radius: var(--button-radius, var(--radius));
+    border-radius: var(--button-radius, var(--radius-control, var(--radius)));
     font-weight: 600;
     text-transform: var(--heading-case, none);
     letter-spacing: var(--heading-tracking, normal);

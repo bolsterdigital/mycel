@@ -64,7 +64,7 @@
     min-block-size: var(--tap);
     padding: 0.375em;
     border: 2px solid var(--color-muted-fg);
-    border-radius: var(--radius);
+    border-radius: var(--radius-control, var(--radius));
     background: var(--color-body-bg);
     color: var(--color-body-fg);
     font: inherit;

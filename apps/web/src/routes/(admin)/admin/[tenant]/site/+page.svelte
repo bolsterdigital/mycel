@@ -87,6 +87,10 @@
     measure: 'admin.site.unit.characters',
     radius: 'admin.site.unit.px',
   };
+  /** What a number field reaches, where its label cannot say all of it. */
+  const hints: Partial<Record<(typeof numericFields)[number], UiKey>> = {
+    radius: 'admin.site.field.radius.hint',
+  };
   const subject = $derived(data.subject);
   const language = $derived(new Intl.DisplayNames([data.locale], { type: 'language' }));
   const named = (locale: string) => `${language.of(locale) ?? locale} (${locale})`;
@@ -741,6 +745,7 @@
             step="any"
             required
             label={t(`admin.site.field.${key}`)}
+            hint={hints[key] && t(hints[key])}
             unit={units[key] && t(units[key])}
             locale={data.locale}
             value={value(key, String(data.theme.value[key]))}

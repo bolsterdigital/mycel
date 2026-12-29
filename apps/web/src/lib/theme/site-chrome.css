@@ -315,7 +315,7 @@
   min-height: var(--tap);
   min-width: var(--tap);
   padding-inline: var(--space-1);
-  border-radius: var(--radius);
+  border-radius: var(--radius-control, var(--radius));
   font-weight: 600;
   cursor: pointer;
   list-style: none;
@@ -645,7 +645,7 @@
   min-width: var(--tap);
   padding: 0 var(--space-1);
   border: 1px solid transparent; /* a shape in forced colours */
-  border-radius: var(--radius);
+  border-radius: var(--radius-control, var(--radius));
   color: inherit;
   background: none;
   font: inherit;
@@ -782,7 +782,7 @@
   min-width: var(--tap);
   padding-inline: var(--space-1);
   border: 1px solid transparent; /* a shape in forced colours */
-  border-radius: var(--radius);
+  border-radius: var(--radius-control, var(--radius));
   color: inherit;
   background: none;
   font: inherit;
@@ -869,7 +869,7 @@
 .site-header .site-language-links a {
   padding-inline: min(var(--space-2), 5vw);
   border: 1px solid currentColor;
-  border-radius: var(--radius);
+  border-radius: var(--radius-control, var(--radius));
   white-space: nowrap;
 }
 @media (forced-colors: none) {

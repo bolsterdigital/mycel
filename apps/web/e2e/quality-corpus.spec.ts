@@ -28,6 +28,7 @@ import { login } from './lib/login';
 import { isA11y, onlyA11y } from './lib/project';
 import { exercisePodcast } from './lib/podcast/podcast';
 import { exerciseSectionArchive } from './lib/published/section-archive';
+import { cornerProblems } from './lib/theme/corners';
 import { callApi, requireApi } from './lib/api';
 
 // Only the default set: scripts/e2e/e2e.mjs seeds the demo page and article under --quality alone,
@@ -191,6 +192,7 @@ for (const [locale, identity] of Object.entries(corpus.public.search.locales))
         .toBeGreaterThan(0);
     }
     await expectNoAxeViolations(page, { label: `search ${locale}`, dark: true });
+    if (isA11y()) expect(await cornerProblems(page)).toEqual([]);
     expect(failed).toEqual([]);
     expect(foreign).toEqual([]);
   });
@@ -517,6 +519,7 @@ test.describe('validated demanding theme simulation', () => {
         await setTextSize(page, '200%');
         await layoutGate(page, `${entry.slug} ${locale} with the editorial theme`);
         await expectNoAxeViolations(page);
+        expect(await cornerProblems(page)).toEqual([]);
       });
 });
 
