@@ -1728,6 +1728,7 @@ test.describe('site-settings', () => {
     await savedOk(page);
     const theme = (await themeState(tenantId)).value;
     expect([theme.headingFont, theme.bodyFont]).toEqual(['rubik', 'open-sans']);
+    expect(theme.cardHover).toBe('image');
     expect(theme.palettes.light.cardAccents).toEqual([
       ...WALK.light,
       { foreground: '#000000', background: '#ffd54f' },

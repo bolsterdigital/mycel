@@ -24,6 +24,7 @@ import {
   preloadFace,
   siteFontFile,
   THEME_ROLES,
+  type CardHover,
   type CardStyle,
   type FontCategory,
   type Palette,
@@ -294,14 +295,10 @@ function palette(p: Palette, chrome: ResolvedTheme['chrome']): string[] {
  * choice, never built from a theme value: each names role pairs of the palette, whose contrast
  * `checkTheme` measured, so they follow the dark palette by themselves. `surface` adds nothing,
  * so a stored theme keeps its stylesheet and its URL. `outline` stands on the page with a line;
- * `plain` has no frame, so the text loses its side inset, the image area gets the corners, and
- * pointing at it marks the title in the primary pair, the pair the other styles invert to,
- * instead of inverting a surface that is not there (MY-309); `primary` is the primary pair,
- * inverted when pointed at, as a button is. The facts line is the caption colour of the
- * background it stands on.
- * Rejected: a class per style on the page (the markup would have to know the theme), and the
- * title in the link colour for `plain` (a site whose links are its text colour, as Tegenmacht's,
- * then showed nothing at all).
+ * `plain` has no frame, so the text loses its side inset and the image area gets the corners;
+ * `primary` is the primary pair. The facts line is the caption colour of the background it
+ * stands on.
+ * Rejected: a class per style on the page (the markup would have to know the theme).
  */
 const CARD_STYLE_LINES: Record<CardStyle, readonly string[]> = {
   surface: [],
@@ -317,19 +314,74 @@ const CARD_STYLE_LINES: Record<CardStyle, readonly string[]> = {
     '--overview-card-meta: var(--color-caption-fg);',
     '--overview-card-inset: var(--space-1) 0 0;',
     '--overview-card-image-radius: var(--radius);',
-    '--overview-card-hover-fg: var(--color-body-fg);',
-    '--overview-card-hover-bg: transparent;',
-    '--overview-card-mark-fg: var(--color-primary-fg);',
-    '--overview-card-mark-bg: var(--color-primary-bg);',
   ],
   primary: [
     '--overview-card-fg: var(--color-primary-fg);',
     '--overview-card-bg: var(--color-primary-bg);',
     '--overview-card-meta: currentColor;',
-    '--overview-card-hover-fg: var(--color-primary-bg);',
-    '--overview-card-hover-bg: var(--color-primary-fg);',
   ],
 };
+
+/** The primary pair, and the same pair turned round as a button does. */
+const PRIMARY = ['var(--color-primary-fg)', 'var(--color-primary-bg)'] as const;
+const TURNED = ['var(--color-primary-bg)', 'var(--color-primary-fg)'] as const;
+const panel = (fg: string, bg: string, facts?: string) => [
+  `--overview-card-hover-fg: ${fg};`,
+  `--overview-card-hover-bg: ${bg};`,
+  ...(facts ? [`--overview-card-hover-meta: ${facts};`] : []),
+];
+const mark = (fg: string, bg: string) => [
+  `--overview-card-mark-fg: ${fg};`,
+  `--overview-card-mark-bg: ${bg};`,
+];
+const line = (colour: string) => [
+  `--overview-card-hover-line: ${colour};`,
+  '--overview-card-hover-line-width: 3px;',
+];
+const SURFACE_STAYS = panel(
+  'var(--color-surface-fg)',
+  'var(--color-surface-bg)',
+  'var(--color-surface-caption-fg)'
+);
+const PAGE_STAYS = panel('var(--color-body-fg)', 'var(--color-body-bg)', 'var(--color-caption-fg)');
+const PLAIN_MARK = [...panel('var(--color-body-fg)', 'transparent'), ...mark(...PRIMARY)];
+
+/**
+ * What a card does when pointed at or focused (`cardHover`), per style and again as fixed
+ * lines. `fill` turns the panel to the primary pair; for a card on its own surface overview.css
+ * does that without a line, so a stored theme keeps its stylesheet here too. `line` and `image`
+ * leave the panel as it is at rest and draw a line around the card or mark its title. `plain` has
+ * no panel to turn, so every choice marks the title, as it did before there was one (MY-309).
+ * `still` is `fill` with the image kept still.
+ * Rejected: the title in the link colour for `plain` (a site whose links are its text colour, as
+ * Tegenmacht's, then showed nothing at all).
+ */
+const CARD_HOVER_LINES: Record<
+  CardStyle,
+  Record<Exclude<CardHover, 'still'>, readonly string[]>
+> = {
+  surface: {
+    fill: [],
+    line: [...SURFACE_STAYS, ...line('var(--color-primary-bg)')],
+    image: [...SURFACE_STAYS, ...mark(...PRIMARY)],
+  },
+  outline: {
+    fill: [],
+    line: [...PAGE_STAYS, ...line('var(--color-primary-bg)')],
+    image: [...PAGE_STAYS, '--overview-card-hover-line: var(--color-rule);', ...mark(...PRIMARY)],
+  },
+  plain: { fill: PLAIN_MARK, line: PLAIN_MARK, image: PLAIN_MARK },
+  primary: {
+    fill: panel(...TURNED),
+    line: [...panel(...PRIMARY), ...line('var(--color-primary-fg)')],
+    image: [...panel(...PRIMARY), ...mark(...TURNED)],
+  },
+};
+function cardHoverLines(style: CardStyle = 'surface', hover: CardHover = 'fill') {
+  return hover === 'still'
+    ? [...CARD_HOVER_LINES[style].fill, '--overview-card-zoom: 1;']
+    : CARD_HOVER_LINES[style][hover];
+}
 
 /** Steps below and above the base size, from `baseSize * scaleRatio^n`, in rem of 16 px. */
 export const STEPS = [-1, 0, 1, 2, 3, 4] as const;
@@ -368,8 +420,10 @@ export function themeCss(theme: ResolvedTheme, fonts: UploadedFonts = NO_UPLOADS
     `--measure: ${num(theme.measure)}ch;`,
     `--radius: ${num(theme.radius / 16)}rem;`,
     ...(theme.buttonShape === 'pill' ? ['--button-radius: 999px;'] : []),
-    // Absent (a theme stored before the choice) is the surface card with a 3:2 image.
+    // Absent (a theme stored before the choice) is the surface card with a 3:2 image, filled when
+    // pointed at.
     ...(CARD_STYLE_LINES[theme.cardStyle] ?? []),
+    ...cardHoverLines(theme.cardStyle, theme.cardHover),
     ...(theme.cardImage === '16:9' ? ['--overview-card-ratio: 16 / 9;'] : []),
     `--density: ${num(theme.density)};`,
     'color-scheme: light dark;',
