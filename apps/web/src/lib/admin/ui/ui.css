@@ -457,13 +457,8 @@
   .ui-table-scroll:has(> .ui-table.stack) {
     container-type: inline-size;
   }
-  /* A record table (#113) is as wide as its content, up to the column, so a short list of people
-     does not spread its three columns over the whole screen; every cell of a row sits on the
-     same baseline, a button's label level with the name and the role beside it. */
-  .ui-table.stack {
-    width: auto;
-    max-width: 100%;
-  }
+  /* Every cell of a row sits on the same baseline, a button's label level with the name and the
+     role beside it. */
   .ui-table.stack tbody :is(th, td),
   .ui-table.level tbody :is(th, td) {
     vertical-align: baseline;

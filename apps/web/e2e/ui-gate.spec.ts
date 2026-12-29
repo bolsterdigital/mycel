@@ -1653,9 +1653,11 @@ test.describe('admin-shell', () => {
 
   // Trial 4b-8/9 (#113): Team's table is as wide as its content with every cell of a row on one
   // baseline, and the long Theme form keeps its save in view at the bottom of the window.
-  test('Team reads as a compact table, and Theme keeps its save in view', async ({ page }) => {
-    // Other flows add UUID-length operators to probe. Measure the promised short-list state
-    // on its own tenant, rather than letting concurrent fixtures choose the table's width.
+  test('Team fills its card on one line per member, and Theme keeps its save in view', async ({
+    page,
+  }) => {
+    // Other flows add UUID-length operators to probe, which would fill the card by themselves.
+    // Its own tenant holds the short list whose lines once stopped halfway.
     const slug = `compact-team-${test.info().project.name}-${Date.now().toString(36)}`;
     const tenant = await asOwner((owner) =>
       testTenant(owner, slug, { platformDomain: process.env['PLATFORM_DOMAIN']! })
@@ -1682,11 +1684,11 @@ test.describe('admin-shell', () => {
       });
       return {
         width: table.getBoundingClientRect().width,
-        column: table.closest('main')!.getBoundingClientRect().width,
+        card: table.closest('.ui-table-scroll')!.clientWidth,
         spread: Math.max(...bottoms) - Math.min(...bottoms),
       };
     });
-    expect(team.width).toBeLessThan(team.column * 0.8);
+    expect(Math.abs(team.width - team.card)).toBeLessThanOrEqual(1);
     expect(team.spread).toBeLessThanOrEqual(4);
 
     await page.goto(`/admin/${slug}/site?section=theme`);

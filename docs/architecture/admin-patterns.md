@@ -107,6 +107,7 @@ Equal things, compared on their columns. Chosen: small capitals as column headin
 
 - **Component**: [`Table`](../../apps/web/src/lib/admin/ui/display/Table.svelte), always in its card, and with `stack` when its rows are records, so a row becomes a block on a narrow screen.
 - **Tokens**: card on `--color-surface-bg` with `--border-width` in `--color-border` and `--radius`; column headings `--step--1`, capitals, `--color-muted-fg`, in a line `--tap` high; cells `--step-0` with `--space-2` beside them, a hairline between rows and none under the last. Inside a settings section or a group of fields the card falls away, because the outline is there already.
+- A table is as wide as its card, however short its list. Only inside a settings section or a group of fields, where it has no card, is a `stack` table as wide as its content.
 - A row of one line is 3rem high whatever it holds, in a table with `level` or `stack`: a title, a box or a row action is a target of `--tap` and takes the room the padding would, and every cell centres on the line. A row whose title wraps grows. A table of plain cells keeps 0.75rem above and below.
 - What it is stands on the left as the row's heading and link, as wide as its cell. A time stands in the last column of facts, at the end of its cell and in `--color-muted-fg`: `time` on the column and `class="time"` on its cells. Figures use `numeric`.
 - **Do** hide the caption when it repeats the title (`hideCaption`). **Don't** style a heading, a cell or a width in the route.
