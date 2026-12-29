@@ -57,6 +57,7 @@ export default defineConfig({
             'ProseMirrorClipboard',
             'mycel-inert-html',
             'mycel-status-html',
+            'mycel-visits-html',
             'mycel-rendered-html',
           ],
           // The endpoint this name stands for: Reporting-Endpoints, security-headers.ts.

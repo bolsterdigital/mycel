@@ -1,4 +1,5 @@
 import { bunnyLibraries } from '../video/bunny.js';
+import { fakeVisits } from '../visits/fake.js';
 import { plausibleVisits } from '../visits/plausible.js';
 import { bunnyTraffic } from '../video/bunny-traffic.js';
 import { siteTraffic, trafficMeter, type TrafficMeter } from '../traffic.js';
@@ -409,7 +410,7 @@ export function createRuntime(
     log,
     inputHasher,
     connectionCredentialKey: config.CONNECTION_CREDENTIAL_KEY,
-    visitCounter: plausibleVisits(),
+    visitCounter: config.VISIT_COUNTER === 'fake' ? fakeVisits() : plausibleVisits(),
     assistProviderLabel,
     emailRenderer: createEmailRenderer(),
     mailchimpDiscovery: { inspect: (key) => inspectMailchimp(key, mailchimpRequest) },

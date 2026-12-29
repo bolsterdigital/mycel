@@ -118,6 +118,8 @@ const Config = z
     /** Mollie's API origin; a recorded-answer server in tests only, refused in production. */
     MOLLIE_API_ORIGIN: z.string().url().optional(),
     PAYMENT_FAKE_DIR: z.string().min(1).optional(),
+    /** Who answers `analytics.visit.get`: Plausible, or made-up counts (`visits/fake.ts`). */
+    VISIT_COUNTER: z.enum(['plausible', 'fake']).default('plausible'),
     ASSIST_PROVIDER: z.enum(['none', 'fake', 'openai-compatible']).default('none'),
     ASSIST_PROVIDER_LABEL: z.string().min(1).optional(),
     ASSIST_BASE_URL: z.string().url().optional(),
@@ -277,6 +279,9 @@ const Config = z
   })
   .refine((c) => c.PAYMENT_PROVIDER !== 'mollie' || !!c.CONNECTION_CREDENTIAL_KEY, {
     message: 'PAYMENT_PROVIDER=mollie needs CONNECTION_CREDENTIAL_KEY (the keys are connections)',
+  })
+  .refine((c) => !(c.NODE_ENV === 'production' && c.VISIT_COUNTER === 'fake'), {
+    message: 'VISIT_COUNTER=fake is not allowed in production',
   })
   .refine((c) => !(c.NODE_ENV === 'production' && c.MOLLIE_API_ORIGIN), {
     message: 'MOLLIE_API_ORIGIN is not allowed in production',

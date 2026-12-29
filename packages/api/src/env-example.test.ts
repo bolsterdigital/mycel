@@ -111,6 +111,7 @@ const NOT_IN_COMPOSE: Record<string, string> = {
   MAILCHIMP_FIXTURE_ORIGIN: 'refused in production',
   MOLLIE_API_ORIGIN: 'refused in production',
   PAYMENT_FAKE_DIR: 'the fake payment provider, refused in production',
+  VISIT_COUNTER: 'only the fake differs from the default, and production refuses it',
 };
 
 /**

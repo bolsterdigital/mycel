@@ -71,6 +71,10 @@ When the script runs, the visitor's browser contacts Plausible directly. Plausib
 
 **The classes** are those of [Arrivals](#arrivals), as Plausible kept them under `visit:utm_source`; its own dimension `visit:source` rewrites some of them. The pageview script does not report a class yet, so every visit is under `none` until it does.
 
+**In the admin** the numbers stand on the visits screen, `/admin/<site>/bezoek`, for a site administrator: the days newest first, the pages and, where the site keeps arrivals, the classes, over the last 7, 30 or 90 days. It says "estimate" under its title, shows no total, and says "not available" with the reason in place of the tables. The dashboard's widget links there and does not ask the counter itself, because the use case waits for it up to four seconds: a script fetches the screen once the dashboard stands and copies its one sentence, today and yesterday or the reason (`static/_admin/visits-brief.js`). Without JavaScript the link is the path.
+
+**A fake counter** answers made-up, fixed counts with `VISIT_COUNTER=fake`, for the e2e runner and a development stack; production refuses it. The key of a connection steers it: one that contains `no-answer` is a counter that is down, one that contains `slow` answers late (`packages/api/src/visits/fake.ts`).
+
 ## Arrivals
 
 With `arrivals` on, a submission of a form keeps how the visitor reached the page ([ADR 044](../adr/044-results-from-own-data-and-arrival.md) rules 4 to 7): `{ "class": ..., "editionId"?: ... }`, with one class of a closed list. The first line that fits decides (`arrivalClassOf`, `packages/core/src/analytics/arrival.ts`):

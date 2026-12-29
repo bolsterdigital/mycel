@@ -42,8 +42,10 @@ export const SHARDS = [
  * From 821 to 822 for a second login step: one flow, from one step to the way back in with two.
  * From 822 to 823 for the examples a new site starts with: one walk over every page of two such
  * sites.
+ * From 823 to 824 for the visits of a site: one flow over the three ways of not knowing, the
+ * numbers and a dashboard that does not wait, which only a page with and without a script shows.
  */
-export const MAX_RUNS = 823;
+export const MAX_RUNS = 824;
 
 /** The Playwright arguments for shard `plan`, counted from one; null when there is no such shard. */
 export const specsOf = (plan) =>
