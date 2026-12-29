@@ -46,6 +46,18 @@
     hyphens: manual;
     border-radius: var(--radius);
   }
+  /* Fifteen rows of `--tap` are taller than a laptop screen and stand only 2 px apart, so under a
+     mouse the row itself is lower: 36 px. A finger keeps `--tap`. `pointer` is the main pointer of
+     the device, so a tablet with a keyboard keeps it too. In rem, so a row grows with the text.
+     Rejected: 36 px for every pointer, too small a target for a finger, and a compact menu as a
+     setting, which helps nobody who does not find it. */
+  @media (pointer: fine) {
+    .ui-navgroup a,
+    .ui-navgroup summary {
+      min-height: 2.25rem;
+      padding-block: 0.25rem;
+    }
+  }
   .ui-navgroup a:hover,
   .ui-navgroup summary:hover {
     background: var(--color-muted-bg);

@@ -5,6 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { NARROW, layoutGate, setTextSize } from '../layout';
 import { login } from '../login';
 import { isA11y } from '../project';
+import { MENU_ROW } from './menu-rows';
 
 export async function exerciseAdminIcons(page: Page, locale: string, email: string) {
   const [vacancies, sections] =
@@ -30,7 +31,7 @@ export async function exerciseAdminIcons(page: Page, locale: string, email: stri
       );
       const size = (await link.boundingBox())!;
       expect(size.width).toBeGreaterThanOrEqual(44);
-      expect(size.height).toBeGreaterThanOrEqual(44);
+      expect(size.height).toBeGreaterThanOrEqual(MENU_ROW.mouse);
       await link.locator('xpath=../preceding-sibling::li[1]/a').focus();
       await page.keyboard.press('Tab');
       await expect(link).toBeFocused();
