@@ -1,0 +1,72 @@
+# The examples of a new site
+
+A new site can start as a small, finished campaign instead of an empty one: pages, a menu, a petition, news, a signup, colours and photos for its topic, all of it ordinary content the organisation then makes its own. This page is for whoever asks for that (a hoster) and for whoever adds a topic or a language.
+
+The code is `packages/core/src/starter/`; the photos are `packages/api/starter/`; the job is `starter.place` ([jobs.md](jobs.md)).
+
+## Asking
+
+```sh
+mycel tenants create wilg 'Vrienden van het Wilgenpark' nl --closed
+mycel tenants starter wilg --file start.json
+```
+
+The command puts the site in the queue, waits until the worker is done and says how it went; its exit code is 0 only when the examples are there. In the production stack the file comes in through standard input:
+
+```sh
+docker compose run --rm -T worker mycel tenants starter wilg --file /dev/stdin < start.json
+```
+
+The file is a JSON object (`StarterInput` in `model.ts`). `name` and `locale` default to the site's own.
+
+| Field          | Value                                                                                        | What it does                                                                                 |
+| -------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `name`         | up to 200 characters                                                                         | the title of the home page and of the footer                                                 |
+| `locale`       | one of the site's languages                                                                  | the language of the examples; there must be examples in it                                   |
+| `topic`        | `nature_climate`, `housing_neighbourhood`, `care_welfare`, `equal_rights`, `other` (default) | the words, the photos and the colours                                                        |
+| `organisation` | `association`, `residents`, `union_party`, `newsroom`, `company`                             | who the about page introduces: a board, a newsroom or a team                                 |
+| `goals`        | any of `petition`, `news`, `newsletter`, `donations_later`                                   | which parts the site gets; all three when none is named. `donations_later` makes nothing yet |
+| `website_plan` | `first`, `replace`, `beside`                                                                 | `replace` adds a paragraph about old addresses                                               |
+| `texts`        | a filling (below)                                                                            | the site's own words instead of the topic's                                                  |
+| `pack`         | `campaign` (default)                                                                         | the set of pages; one exists                                                                 |
+
+A request is refused when the site already has a page, an article or a form of its own (`conflict`), when it is suspended, and when there are no examples in that language or about that topic (`invalid_input`, which names the field). Today there are examples in Dutch about nature and climate.
+
+## What a site gets
+
+| Page                               | When       | Contents                                                                                                      |
+| ---------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------- |
+| Home (`index`)                     | always     | with a petition: its button and its counter; without: what the organisation is. Then the news, and the signup |
+| Petition                           | `petition` | the text, the demands and an open campaign with a goal of 250 signatures                                      |
+| News, with two articles            | `news`     | an overview of every article                                                                                  |
+| About                              | always     | what the organisation is, and its board, newsroom or team                                                     |
+| "Make this site yours", an article | always     | what to change first; it stands among the news, or by itself on the home page                                 |
+
+The main menu and the button in the header hold only what the site has. No example speaks of a part that is not there. Four photos go into the library with their maker, source and licence; one of them is on no page, to choose from. With their renditions they take about 10 MB of the site's storage. The pack fits a small plan: it uses no donations, no domain and no right to be public. The site keeps the visibility it had: a closed site stays closed ([entitlements.md](entitlements.md)).
+
+## How far it is
+
+One row per site, `site_starter` (migration 0119), read with `ctx.starter.get()`:
+
+| State    | Means                              | Asking again                                                         |
+| -------- | ---------------------------------- | -------------------------------------------------------------------- |
+| no row   | never asked                        | puts it in the queue                                                 |
+| `queued` | the worker has it, or will         | changes nothing                                                      |
+| `placed` | everything is there                | changes nothing, whatever the site did with it since                 |
+| `failed` | three runs in a row did not finish | puts it back in the queue; what is there stays and the rest is added |
+
+The row says which pack, language and topic, and when it was asked and settled. It holds no answers and nobody's name. What was asked travels in the payload of the job, which is deleted with it: thirty days after it finished (`JOBS_RETENTION_DAYS`). The row goes along in an export and with the removal of a site.
+
+## How it is placed
+
+The worker runs `runStarter`, one site at a time per worker, in a pool of its own, so that a new site does not wait behind an export. On two cores and with 384 MB of memory for the worker that takes most of a minute, nearly all of it scaling the photos. It sends the same use cases an editor's work goes through, so every check applies and the audit log has a row for each command. Their sender is `{ "kind": "system", "job": "starter" }`; the latest revision of an example nobody touched has that actor, and that is how an example is told from the site's own work.
+
+Every command is its own transaction. A run that breaks off leaves what it made, and the next one finishes it: it finds pages by their address, forms and photos by their name, and fills only a draft that the starter itself left behind. A page a person changed in between stays as that person left it. After three runs the row says `failed`, the error goes to the error tracker, and the job ends, so that a new request gets a new job.
+
+## Adding a topic or a language
+
+A topic has two halves. **The look** (`topics/<topic>.ts`, named in `TOPIC_LOOKS`) is its palette, its photos with maker, source and the point that stays in view when a frame has another shape than the photo, and which page opens with which photo. **The words** (`<language>/<topic>.ts`, named in that language's `topics`) are a `StarterFilling` and a file name and alt text per photo. `StarterFilling` is the one shape for ours and for a site's own `texts`: it holds each text to the length its place was designed for and refuses a link, a mail address and a phone number.
+
+A photo is CC0 or your own work, 1600 pixels wide and at most 200,000 bytes, as `packages/api/starter/<topic>/<photo>.avif`, with a row in [`packages/api/starter/README.md`](../../packages/api/starter/README.md). A new language is a new `StarterCopy` in `<language>/index.ts`: a language is there whole or it is refused, never half in another one.
+
+`pack.test.ts` places every topic with every combination of parts and checks each text; `packages/api/src/tenants/starter.test.ts` checks every photo. The browser suite walks every page of a filled site (`apps/web/e2e/lib/starter/new-site.ts`), and `scripts/compose-proof.sh` has the worker of the image fill one.

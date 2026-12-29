@@ -3,7 +3,7 @@
 import { BLOCK_DEFINITIONS } from '../../content/block-types.js';
 import type { z } from 'zod';
 import type { useCases } from '../../use-cases.js';
-import { block, say } from '../sites/rich.js';
+import { block, say } from '../../starter/rich.js';
 type BlockIn = z.input<typeof useCases.createItem.input>['document']['blocks'][number];
 
 /** Three ways to join in, in a band: the row of cards a campaign page ends on. */

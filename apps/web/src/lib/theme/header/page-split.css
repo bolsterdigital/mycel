@@ -8,7 +8,9 @@
    that later layer won and squeezed the header into the text column.
    Rejected: the text on the photo (never bare text on a photo, brief #8c) and a panel colour per
    page, which would be free styling outside the theme (ADR 013). */
-.page:has(> .page-split) {
+/* As heavy as the campaign header's own rule: `.page:not(.admin)` sets the padding later in this
+   layer, and a lighter selector left a strip between the site header and this one. */
+.page:not(.admin):has(> .page-split) {
   padding-block-start: 0;
 }
 .page > .page-split {

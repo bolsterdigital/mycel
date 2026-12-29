@@ -7,8 +7,9 @@
 
 import type { BlockInput } from '../../../content/blocks.js';
 import type { NavigationDocument } from '../../../navigation/model.js';
-import { block, say } from '../rich.js';
-import type { SiteDefinition, SiteRefs } from '../runner.js';
+import { block, say } from '../../../starter/rich.js';
+import type { SiteRefs } from '../../../starter/runner.js';
+import type { DemoDefinition } from '../demo.js';
 import {
   CONTACT_FORM,
   OTTERDAM_ACTIVITY_CAMPAIGNS,
@@ -152,7 +153,7 @@ const items = [
  * River water and otter brown, a light header on a white page and a dark footer: a theme of its
  * own, so a tester sees at once whether a site's theme reaches every page (MY-268).
  */
-const theme: SiteDefinition['theme'] = {
+const theme: DemoDefinition['theme'] = {
   palettes: {
     light: {
       body: { foreground: '#14201f', background: '#ffffff' },
@@ -184,7 +185,7 @@ const theme: SiteDefinition['theme'] = {
   chrome: { header: 'surface', footer: 'primary' },
 };
 
-export const OTTERDAM: SiteDefinition = {
+export const OTTERDAM: DemoDefinition = {
   slug: 'otterdam',
   name: 'Otterdam',
   defaultLocale: 'nl',

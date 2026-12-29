@@ -7,8 +7,8 @@
 
 import type { FormField } from '../../../forms/fields.js';
 import type { SupporterDef } from '../activity.js';
-import { block, p, say, text, ul } from '../rich.js';
-import type { CampaignDef, FormDef, ItemDef, TierDef } from '../runner.js';
+import { block, p, say, text, ul } from '../../../starter/rich.js';
+import type { CampaignDef, FormDef, ItemDef, TierDef } from '../../../starter/runner.js';
 import { headerImage } from './media.js';
 
 const NL_EN = ['nl', 'en'];

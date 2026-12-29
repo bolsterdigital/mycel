@@ -2,7 +2,7 @@
 // itself, so it counts as the paragraph that otherwise stands between two custom blocks. In a file
 // of its own because demo-content.ts stands at its size ceiling. Rejected: the registry's examples,
 // whose ids resolve to nothing on a page a visitor reads.
-import { block, p, rich, type L } from '../sites/rich.js';
+import { block, p, rich, type L } from '../../starter/rich.js';
 
 export const pageRows = (mediaId: string, alt: L) => [
   block('row', {

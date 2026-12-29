@@ -41,6 +41,9 @@ import {
   sweepMediaOrphans,
   systemPrincipal,
   runAssistSuggestion,
+  runStarter,
+  STARTER_SENDER,
+  type StarterDeps,
   retainAssistSuggestions,
   retentionCutoffs,
   chargeSubscription,
@@ -110,6 +113,9 @@ export const JOB_POOLS: readonly JobPool[] = [
   // Decoding an hour of video keeps a processor busy for minutes: one at a time per worker, one per
   // site over all workers, and a queue of them is no sign of trouble.
   { name: 'audio', types: ['video.audio'], onePerTenant: true, patient: true },
+  // Someone waits for a new site to fill, and scaling its photos keeps a processor busy for up to a
+  // minute: not behind an export, and one site at a time per worker.
+  { name: 'starter', types: ['starter.place'] },
 ];
 
 /** Job types whose wait `queueLag` leaves out. */
@@ -439,6 +445,7 @@ export function jobHandlers({
   audio,
   socialConversation,
   removals,
+  starter,
 }: {
   uow: UnitOfWork;
   operatorDb: ReturnType<typeof createDb>;
@@ -465,6 +472,8 @@ export function jobHandlers({
   socialConversation?: { enabled: boolean; refresh(tenantId: string): Promise<void> };
   /** Removing registered sites; without it the job fails, which suites that remove none allow. */
   removals?: Pick<RemovalDeps, 'blobs' | 'by' | 'log'> | undefined;
+  /** Filling a new site; without it the job fails, which suites that fill none allow. */
+  starter?: Pick<StarterDeps, 'invoker' | 'load'> | undefined;
 }): JobHandlers {
   const exportConfig = (): ExportJobConfig => {
     if (!exports) throw new Error('the export jobs are not configured in this worker');
@@ -548,6 +557,18 @@ export function jobHandlers({
         errors
       )
     ),
+    // Not a `tenantJob`: it sends ordinary commands, each a transaction of its own, for up to a
+    // minute. Its actor is not `jobs:<type>` but the one that marks the examples as examples.
+    'starter.place': async (job) => {
+      if (!job.tenantId) throw new Error('starter.place needs a tenant');
+      if (!starter) throw new Error('filling a new site is not configured in this worker');
+      const input = parseJobPayload('starter.place', job.payload);
+      const access = await identity.tenantAccess(job.tenantId);
+      const sender = systemPrincipal(job.tenantId, STARTER_SENDER, access);
+      await holdLease(operatorDb, job, () =>
+        runStarter({ uow, errors, ...starter }, sender, input, job.attempts)
+      );
+    },
     'assist.run': async (job) => {
       if (!job.tenantId) throw new Error('assist.run needs a tenant');
       const { suggestionId } = parseJobPayload('assist.run', job.payload);
