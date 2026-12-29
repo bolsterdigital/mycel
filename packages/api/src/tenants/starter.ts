@@ -66,7 +66,7 @@ export async function fillSite(
     );
     return true;
   }
-  say(`${site.slug}\tin the queue; the worker needs about a minute`);
+  say(`${site.slug}\tin the queue; the worker needs a minute or two`);
   const done = await awaitStarter(() => uow.run(principal, (ctx) => ctx.starter.get()), wait);
   if (done?.state === 'placed') say(`${site.slug}\tfilled with its examples`);
   else if (done)

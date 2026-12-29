@@ -1,6 +1,6 @@
 // A new site asks for its examples, and the worker places them. Asking is one short transaction on
-// the site's one row and the job queue; placing takes a minute, nearly all of it scaling photos, so
-// it is a job of its own, and the row says how far it is.
+// the site's one row and the job queue; placing takes a minute or two, nearly all of it scaling
+// photos, so it is a job of its own, and the row says how far it is.
 //
 // The examples go in through the ordinary use cases, sent by `{ kind: 'system', job: 'starter' }`,
 // so what is still an example can be told from what a person made: its latest revision has that
@@ -9,7 +9,7 @@
 //
 // Not in the use-case registry: a site does not ask for its own examples, its hoster does, once,
 // before anybody works in it (the CLI, `mycel tenants starter`).
-// Rejected: filling the site inside `createTenant` (a minute in a platform transaction that has no
+// Rejected: filling the site inside `createTenant` (minutes in a platform transaction that has no
 // tenant context), and copying a finished example site row by row (skips every check, and carries
 // that site's ids and dates along).
 
@@ -65,7 +65,7 @@ export async function requestStarter(
     const message = `the site is not in "${input.locale}", only in ${site.locales.join(', ')}`;
     throw new UseCaseError('invalid_input', message, [{ path: 'locale', message }]);
   }
-  // Refuses a topic or language without examples here, not in the job.
+  // Refuses a language without examples here, not in the job.
   campaignPack(input, now);
 
   const current = await ctx.starter.get();
