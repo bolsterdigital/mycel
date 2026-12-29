@@ -72,6 +72,7 @@ import { hostnameRepository } from './hostnames.js';
 import { sendingDomainRepository } from './mailing/sending-domains.js';
 import { sitePassRepository, siteVisibilityRepository } from './visibility/repository.js';
 import { launchStepRepository } from './launch/repository.js';
+import { starterRepository } from './starter/repository.js';
 import { resultMailsRepository } from './results/repository.js';
 import { enterTenant } from './infra/roles.js';
 import { sharedReads } from './infra/shared-reads.js';
@@ -387,6 +388,7 @@ export function createUnitOfWork(db: Kysely<Database>, deps: UnitOfWorkDeps): Sh
       attentionReads: attentionReadsRepository(trx),
       siteVisibility: siteVisibilityRepository(trx, tenantId),
       sitePasses: sitePassRepository(trx, tenantId),
+      starter: starterRepository(trx, tenantId),
       launchSteps: launchStepRepository(trx, tenantId),
       resultMails: resultMailsRepository(trx, tenantId),
       apiKeys: apiKeyRepository(trx, tenantId),

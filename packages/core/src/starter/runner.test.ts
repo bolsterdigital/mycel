@@ -22,8 +22,6 @@ const article = (slug: string, title: string, type: 'article' | 'page' = 'articl
 });
 
 const site = (slug: string, type?: 'article' | 'page'): SiteDefinition => ({
-  slug: 'kopie',
-  name: 'Kopie',
   defaultLocale: 'nl',
   locales: ['nl'],
   media: [],

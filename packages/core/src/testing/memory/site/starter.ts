@@ -1,0 +1,16 @@
+// A site's starter row in memory, the twin of packages/db/src/starter/repository.ts.
+
+import type { StarterRepository } from '../../../starter/ports.js';
+import type { TenantStore } from '../store.js';
+
+export const memoryStarter = (s: TenantStore): StarterRepository => ({
+  get: async () => structuredClone(s.starter),
+  async request({ pack, locale, topic }, at) {
+    s.starter = { pack, locale, topic, state: 'queued', requestedAt: at, settledAt: null };
+  },
+  async settle(state, at) {
+    if (s.starter?.state !== 'queued') return false;
+    s.starter = { ...s.starter, state, settledAt: at };
+    return true;
+  },
+});

@@ -162,8 +162,6 @@ export interface CampaignDef {
 export type FileDef = Pick<MediaDef, 'filename' | 'contentType'>;
 
 export interface SiteDefinition {
-  slug: string;
-  name: string;
   defaultLocale: string;
   locales: string[];
   /** The site's theme (ADR 013 rule 1), including the header and footer roles. */

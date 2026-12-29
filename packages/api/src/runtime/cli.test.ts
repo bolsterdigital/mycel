@@ -205,6 +205,13 @@ describe('parseCommand', () => {
       slug: 'demo',
       email: 'a@example.org',
     });
+    expect(parseCommand(['tenants', 'starter', 'demo', '--file', 'start.json'])).toEqual({
+      kind: 'tenants.starter',
+      slug: 'demo',
+      file: 'start.json',
+    });
+    expect(() => parseCommand(['tenants', 'starter', 'demo'])).toThrow(UsageError);
+    expect(() => parseCommand(['tenants', 'starter', '--file', 'x'])).toThrow(UsageError);
     expect(() => parseCommand(['operators', 'erase'])).toThrow(UsageError);
     expect(parseCommand(['tenants', 'delete', 'demo'])).toEqual({
       kind: 'tenants.delete',

@@ -73,6 +73,7 @@ COPY --from=build /app/packages/chart/dist packages/chart/dist
 COPY --from=build /app/packages/db/dist packages/db/dist
 COPY --from=build /app/packages/db/migrations packages/db/migrations
 COPY --from=build /app/packages/api/dist packages/api/dist
+COPY --from=build /app/packages/api/starter packages/api/starter
 COPY --from=build /app/packages/mail-tem/dist packages/mail-tem/dist
 COPY --from=build /app/packages/assist-openai/dist packages/assist-openai/dist
 COPY --from=build /app/packages/pay-mollie/dist packages/pay-mollie/dist

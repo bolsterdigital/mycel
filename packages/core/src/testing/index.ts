@@ -12,6 +12,7 @@ export * from '../starter/runner.js';
 export { seedSite, type DemoDefinition as SiteDefinition, type SeedOptions } from './sites/demo.js';
 /** Builders for a site definition kept outside this repository (`demo:site --definition`). */
 export * as rich from '../starter/rich.js';
+export { TOPIC_LOOKS } from '../starter/topics/index.js';
 export * from './sites/otterdam/index.js';
 export * from './content/locale-sentinel.js';
 export * from './newsletter-archive.js';

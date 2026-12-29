@@ -55,6 +55,7 @@ import {
 } from './compose.js';
 import { OPS_REFUSALS } from '../platform.js';
 import { removeRegisteredTenants, type RemovedSite } from '../tenants/removal.js';
+import { fillSite } from '../tenants/starter.js';
 import { runSetup, type SetupInput } from './setup.js';
 import type { WordpressOptions } from './wordpress.js';
 
@@ -66,6 +67,7 @@ export const USAGE = `usage:
   mycel status set <slug> active|suspended
   mycel operators erase <operator-id>
   mycel tenants admin-restore <slug> <e-mail>
+  mycel tenants starter <slug> --file <input.json>
   mycel tenants delete <slug> [--erase-operators]
   mycel tenants removals
   mycel tenants removals apply
@@ -101,6 +103,7 @@ export type Command =
   | { kind: 'status.set'; slug: string; status: TenantStatus }
   | { kind: 'operators.erase'; operatorId: string }
   | { kind: 'tenants.admin-restore'; slug: string; email: string }
+  | { kind: 'tenants.starter'; slug: string; file: string }
   | { kind: 'tenants.delete'; slug: string; eraseOperators: boolean }
   | { kind: 'removals.list' }
   | { kind: 'removals.apply' }
@@ -414,6 +417,11 @@ export function parseCommand(argv: readonly string[]): Command {
     return { kind: 'operators.erase', operatorId: rest[0] };
   if (noun === 'tenants' && verb === 'admin-restore' && rest[0] && rest[1] && rest.length === 2)
     return { kind: 'tenants.admin-restore', slug: rest[0], email: rest[1] };
+  if (noun === 'tenants' && verb === 'starter' && rest[0] && !rest[0].startsWith('--')) {
+    const f = flags(rest.slice(1), ['file']);
+    if (!f['file']) throw new UsageError('tenants starter needs --file');
+    return { kind: 'tenants.starter', slug: rest[0], file: f['file'] };
+  }
   if (noun === 'tenants' && verb === 'delete') {
     const [slug, ...more] = rest.filter((arg) => arg !== '--erase-operators');
     if (slug && !slug.startsWith('--') && !more.length)
@@ -495,6 +503,7 @@ async function main(argv: string[]): Promise<number> {
   const runtime =
     command.kind === 'setup' ||
     command.kind === 'wordpress.import' ||
+    command.kind === 'tenants.starter' ||
     command.kind === 'tenants.delete' ||
     command.kind === 'removals.apply'
       ? createRuntime(config, {
@@ -704,6 +713,13 @@ async function main(argv: string[]): Promise<number> {
               ? `member ${r.operatorId} now holds tenant:admin`
               : `invited ${email} as tenant:admin (pending until the first login, ${r.operatorId})`)
         );
+        break;
+      }
+      // The worker places them, as for any site that asks: a terminal that closes stops nothing.
+      case 'tenants.starter': {
+        const t = await bySlug(command.slug);
+        const asked = JSON.parse(await readFile(command.file, 'utf8')) as object;
+        if (!(await fillSite(runtime!, t, asked, console.log))) return 1;
         break;
       }
       // ADR 015 rule 7: register, then remove at once; this connection may enter mycel_removal.

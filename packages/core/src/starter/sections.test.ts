@@ -13,8 +13,6 @@ import { placeSite, type SectionDef, type SiteDefinition } from './runner.js';
 const YOUTUBE = { kind: 'youtube' as const, url: 'https://www.youtube.com/playlist?list=PL1' };
 
 const site = (sections: SectionDef[]): SiteDefinition => ({
-  slug: 'programmas',
-  name: 'Programma’s',
   defaultLocale: 'nl',
   locales: ['nl'],
   media: [{ key: 'omslag', filename: 'omslag.png', contentType: 'image/png' }],

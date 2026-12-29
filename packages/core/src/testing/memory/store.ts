@@ -168,6 +168,8 @@ export interface TenantStore {
   visibility: SiteVisibility;
   /** `site_passes` (0117), keyed by id. */
   sitePasses: Map<string, NewSitePass & { tokenHash: string | null }>;
+  /** `site_starter` (0119): the site's one row. */
+  starter: import('../../starter/model.js').StarterRecord | null;
   /** `launch_steps` (0085), keyed by step id. */
   launchSteps: Map<string, import('../../launch/ports.js').LaunchStepRecord>;
   /** `<mail>:<subject>` of every result mail made (0108). */
@@ -307,6 +309,7 @@ const emptyTenant = (): TenantStore => ({
   mailFollowAnnouncements: new Map(),
   visibility: 'public',
   sitePasses: new Map(),
+  starter: null,
   launchSteps: new Map(),
   resultMails: new Set(),
   signinLinks: new Map(),

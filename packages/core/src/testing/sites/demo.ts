@@ -16,6 +16,9 @@ import {
 import { seedActivity, type Activity, type SupporterDef } from './activity.js';
 
 export interface DemoDefinition extends SiteDefinition {
+  /** The tenant the site goes into, made when it is missing. */
+  slug: string;
+  name: string;
   /** People who signed, subscribed, gave or read; made only with `SeedOptions.activity`. */
   supporters?: SupporterDef[];
   /** Item keys sent once as a newsletter to the confirmed subscribers of their list. */
