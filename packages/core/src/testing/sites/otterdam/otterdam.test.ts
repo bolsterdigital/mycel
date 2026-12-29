@@ -15,8 +15,8 @@ import { exampleId } from '../../../util/ids.js';
 import { adminOf } from '../../fixtures.js';
 import { FakeClock, FakePaymentProvider, MemoryUnitOfWork } from '../../memory.js';
 import { supporterIngestSubscriber } from '../../../supporters/service.js';
-import type { SiteRefs } from '../runner.js';
-import { seedSite } from '../runner.js';
+import type { SiteRefs } from '../../../starter/runner.js';
+import { seedSite } from '../demo.js';
 import { OTTERDAM, PODCAST_BASE64, reportPdf } from './index.js';
 import { ALL_BLOCKS_TYPES, CROWDED_ON_PURPOSE } from './tests.js';
 

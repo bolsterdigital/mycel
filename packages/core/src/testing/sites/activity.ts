@@ -1,4 +1,4 @@
-// What people did on a demo site (MY-264 PR 2): signed a petition, subscribed, signed up for an
+// What people did on a demo site: signed a petition, subscribed, signed up for an
 // event, gave once or monthly, became a member or a reader, and received a newsletter. All of it
 // goes through the public use cases a visitor's form reaches (`form.submit`, the confirmation link,
 // the payment check), so the supporter log, participations, ledger and mail come out as they do
@@ -14,8 +14,11 @@
 import type { FieldValue, GiftInterval } from '../../forms/fields.js';
 import { signConfirmToken } from '../../mailing/confirmation.js';
 import type { UnitOfWork } from '../../ports.js';
+import type { Invoker } from '../../invoke.js';
+import type { Principal } from '../../principal.js';
+import { named, type SiteSeed } from '../../starter/runner.js';
 import { useCases } from '../../use-cases.js';
-import { named, type Run } from './runner.js';
+import type { DemoDefinition } from './demo.js';
 
 export interface Activity {
   /** The site's root URL without a trailing slash: a gift's return page, a newsletter's links. */
@@ -29,6 +32,13 @@ export interface Activity {
 }
 
 type Values = Record<string, FieldValue>;
+
+/** The run that placed the site: what it made, and for whom the rest is done. */
+interface Run extends Pick<SiteSeed, 'refs' | 'created'> {
+  invoker: Invoker;
+  principal: Principal;
+  site: DemoDefinition;
+}
 
 export interface SupporterDef {
   key: string;

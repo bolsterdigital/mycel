@@ -17,6 +17,8 @@
 // right-to-left language (`dir` from its locale) mirrors without a second stylesheet.
 // And a section of an admin screen takes its heading from `Section` or `SettingsSection`, so its
 // size and spacing are the same everywhere; a bare `<h2>` is left for a dialog, a card or a panel.
+// And a button on the site names its class: the bare element has no look there (theme/forms.css),
+// and a form's own button once stayed bare, so it missed the shape and the hover of every other one.
 // Run by `npm run lint:infra`, offline.
 // Rejected: one-home.test.mjs (it allows no copy at all, and these have dozens until the sweep),
 // and one total per rule (a removed copy and a new one elsewhere cancel out silently).
@@ -30,7 +32,8 @@ const WEB = 'apps/web/src/';
 const ROUTES = `${WEB}routes/`;
 
 /** `{ key: [what, pattern, scope, except] }`: a copy of `what` is `pattern` in a source under
- *  `scope`, and not under `except` (the catalogue, which shows the parts themselves). */
+ *  `scope` (one or a list), and not under `except` (the catalogue, which shows the parts
+ *  themselves). */
 export const RULES = {
   'use-case-catch': [
     'a UseCaseError caught by hand in a route (use act or failureOf from lib/server/admin)',
@@ -113,6 +116,13 @@ export const RULES = {
     /\b(?:margin|padding|border)-(?:left|right)\b|\b(?:float|clear|text-align)\s*:\s*(?:left|right)\b|(?<![\w-])(?:left|right)\s*:\s*-?[\d.]+[a-z%]*\s*;/g,
     WEB,
   ],
+  'public-bare-button': [
+    'a button without a class on the site (use class="button": the bare element has no look there)',
+    /<button\b(?=[\s>])(?![^>]*\sclass[=:])/g,
+    [`${WEB}lib/blocks/`, `${WEB}lib/components/`, `${ROUTES}(public)/`],
+    // The frame of a managed video: a document of its own, with its own stylesheet.
+    `${ROUTES}(public)/[tenant]/_video/`,
+  ],
   'public-box-shadow': [
     'a box-shadow in the public theme (forced colours drop it; draw a shape with a border or outline)',
     /\bbox-shadow\s*:(?!\s*(?:none|0 0 0 2px var\(--color-focus-halo\))\s*;)/g,
@@ -125,9 +135,10 @@ export function countCopies(files, rules = RULES) {
   const counts = Object.fromEntries(Object.keys(rules).map((key) => [key, {}]));
   for (const { path, text } of files) {
     if (isTest(path)) continue;
-    const code = stripComments(text);
+    const code = stripComments(text).replace(/<!--[\s\S]*?-->/g, '');
     for (const [key, [, pattern, scope, except]] of Object.entries(rules)) {
-      if (!path.startsWith(scope) || (except && path.startsWith(except))) continue;
+      if (![scope].flat().some((s) => path.startsWith(s))) continue;
+      if (except && path.startsWith(except)) continue;
       const n = (code.match(pattern) ?? []).length;
       if (n) counts[key][path] = n;
     }
@@ -219,6 +230,11 @@ test('each rule sees its copy, within its scope, and not in comments or tests', 
         path: `${WEB}lib/y.css`,
         text: '.a { float: left; margin-left: 1rem; left: -10px; inset-inline-start: 0; }\n.b { padding-inline: 0; }',
       },
+      {
+        path: `${ROUTES}(public)/d/+page.svelte`,
+        text: '<!-- <button> --><button type="submit">A</button><button\n  type="submit"\n  class="button">B</button>',
+      },
+      { path: `${ROUTES}(admin)/d/+page.svelte`, text: '<button type="submit">A</button>' },
       { path: `${WEB}lib/z.ts`, text: 'view.posAtCoords({ left: event.clientX, top: 0 });' },
       { path: 'packages/core/src/x.ts', text: "e instanceof UseCaseError; x ?? 'en'" },
     ]),
@@ -239,6 +255,7 @@ test('each rule sees its copy, within its scope, and not in comments or tests', 
       'public-box-shadow': { [`${WEB}lib/theme/base.css`]: 1 },
       'plural-by-hand': { [`${ROUTES}c/+page.svelte`]: 2 },
       'plural-by-hand-lib': { [`${WEB}lib/p.ts`]: 1 },
+      'public-bare-button': { [`${ROUTES}(public)/d/+page.svelte`]: 1 },
       'physical-css': { [`${WEB}lib/y.css`]: 3 },
     }
   );

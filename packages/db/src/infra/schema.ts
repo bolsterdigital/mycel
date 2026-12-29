@@ -13,6 +13,7 @@ import type { ColumnType, Generated } from 'kysely';
 import type { AnnouncementTable } from '../announcements/table.js';
 import type { SitePassTable, SiteVisibilityTable } from '../visibility/table.js';
 import type { VisitConnectionTable } from '../analytics/visit-connections.js';
+import type { SiteStarterTable } from '../starter/table.js';
 import type { TenantRemovalTable } from '../operations/removal.js';
 import type { TrafficTable } from '../operations/traffic.js';
 import type { SectionTable } from '../content/section-table.js';
@@ -345,6 +346,7 @@ export interface Database {
   site_visibility: SiteVisibilityTable;
   site_passes: SitePassTable;
   visit_connections: VisitConnectionTable;
+  site_starter: SiteStarterTable;
   media_traffic: TrafficTable;
   content_search: {
     tenant_id: string;

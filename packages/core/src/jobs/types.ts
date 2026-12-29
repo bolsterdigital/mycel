@@ -6,6 +6,7 @@
 // own, or not), and one table per job kind (the claim discipline would be written twice).
 
 import { z } from 'zod';
+import { StarterInput } from '../starter/model.js';
 
 export const JobPayloads = {
   /** Hourly planner and bounded tenant refresh for public conversation counts. */
@@ -169,6 +170,12 @@ export const JobPayloads = {
    * restore brought back. Key `YYYY-MM-DDTHH`.
    */
   'tenants.remove': z.object({}).strict(),
+  /**
+   * Tenant job: place the examples a new site asked for (`runStarter`). Key
+   * `starter.place:<tenant>`. The one payload with answers in it, because the site keeps none:
+   * they go when the finished job does.
+   */
+  'starter.place': StarterInput,
 } as const;
 
 export type JobType = keyof typeof JobPayloads;

@@ -159,6 +159,7 @@ import { assessWorker, type WorkerReadiness } from '../health.js';
 import type { PlatformDeps } from '../platform.js';
 import { JOB_POOLS, PATIENT_JOBS, RECURRING_JOBS, jobHandlers } from '../jobs.js';
 import { MAIL_WAIT_SECONDS, siteUse, startSignals } from '../signals.js';
+import { loadStarterPhoto } from '../tenants/starter.js';
 import { HmacSigner } from './signer.js';
 import { blobStoreFor } from './blob-store.js';
 import { inputHasherOf, loadConfig, platformOf, type RuntimeConfig } from './config.js';
@@ -669,6 +670,7 @@ export function createRuntime(
         mail,
         editions: confirmation,
         audio: ffmpegAudio({ confined: config.NODE_ENV === 'production' }),
+        starter: { invoker, load: loadStarterPhoto },
         socialConversation,
         retentionDays: config.JOBS_RETENTION_DAYS,
         auditRetentionDays: config.AUDIT_RETENTION_DAYS,

@@ -26,6 +26,7 @@ import { memoryAssist } from './assist.js';
 import { memoryAnnouncements } from './site/announcements.js';
 import { memorySitePasses, memorySiteVisibility } from './site/visibility.js';
 import { memoryVisits } from './site/visits.js';
+import { memoryStarter } from './site/starter.js';
 import { memoryNavigation } from './site/navigation.js';
 import { memoryAudit } from './audit.js';
 import {
@@ -262,6 +263,7 @@ export class MemoryUnitOfWork implements UnitOfWork {
         siteVisibility: memorySiteVisibility(s),
         visits: memoryVisits(s, this.visitCounter),
         sitePasses: memorySitePasses(s),
+        starter: memoryStarter(s),
         launchSteps: memoryLaunchSteps(s),
         apiKeys: memoryApiKeys(s),
         hostnames: memoryHostnames(store, s),

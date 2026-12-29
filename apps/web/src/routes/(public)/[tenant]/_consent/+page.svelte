@@ -32,7 +32,7 @@
         <p id="consent-{entry.category}-hint">{entry.hint} {entry.loads}</p>
       </div>
     {/each}
-    <p><button type="submit">{data.save}</button></p>
+    <p><button type="submit" class="button">{data.save}</button></p>
   </form>
   <p><a href={data.back}>{data.backLabel}</a></p>
 </main>

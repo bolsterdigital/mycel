@@ -1,13 +1,13 @@
-// Small builders for demo site definitions: rich text as ProseMirror JSON and blocks at their
-// current version, so a definition reads as content instead of nested objects. Localised values
-// are plain records (`{ nl, en }`), and a definition that has only `nl` passes only `nl`.
-// Rejected: reusing the private helpers of `demo-content.ts` (that file sits at its size ceiling
-// and its builders are tied to two fixed locales).
+// Small builders for site definitions: rich text as ProseMirror JSON and blocks at their current
+// version, so a definition reads as content instead of nested objects. Localised values are plain
+// records (`{ nl, en }`), and a definition that has only `nl` passes only `nl`.
+// Rejected: reusing the private helpers of `testing/demo-content.ts` (that file sits at its size
+// ceiling and its builders are tied to two fixed locales).
 
 import type { z } from 'zod';
-import type { BlockInput } from '../../content/blocks.js';
-import { BLOCK_DEFINITIONS } from '../../content/block-types.js';
-import type { RichTextDoc } from '../../content/rich-text.js';
+import type { BlockInput } from '../content/blocks.js';
+import { BLOCK_DEFINITIONS } from '../content/block-types.js';
+import type { RichTextDoc } from '../content/rich-text.js';
 
 /** A localised text: one entry per locale the item has. */
 export type L = Record<string, string>;

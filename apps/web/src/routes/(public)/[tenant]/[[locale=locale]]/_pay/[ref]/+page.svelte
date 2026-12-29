@@ -18,7 +18,7 @@
   {#if data.open}
     <form method="post" class="fake-pay-choices">
       {#each data.choices as choice (choice)}
-        <button type="submit" name="outcome" value={choice}
+        <button type="submit" class="button" name="outcome" value={choice}
           >{t(`public.fakePay.${choice}` as 'public.fakePay.paid')}</button
         >
       {/each}

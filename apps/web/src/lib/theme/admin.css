@@ -33,6 +33,17 @@
   h1 {
     margin-block-start: var(--space-3);
   }
+  /* A bare button is an action here; on the site that is the class `button` (base.css). What every
+     native button shares stays with the element (forms.css). */
+  button {
+    min-height: var(--tap);
+    padding: calc(0.75rem - 2px) calc(min(1.25rem, 4vw) - 2px);
+    /* Transparent until forced colours give it the system's text colour, as on `.button`. */
+    border: 2px solid transparent;
+    border-radius: var(--radius);
+    color: var(--color-primary-fg);
+    background: var(--color-primary-bg);
+  }
 }
 
 @layer tokens {

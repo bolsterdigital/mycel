@@ -47,7 +47,7 @@
       {:else}
         <p>{t('public.membership.paidText')}</p>
         <form method="post" action="?/signin{data.backQuery}">
-          <button type="submit">{t('public.membership.signin')}</button>
+          <button type="submit" class="button">{t('public.membership.signin')}</button>
         </form>
       {/if}
       <p>{t('public.membership.manage')}</p>

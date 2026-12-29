@@ -13,7 +13,7 @@
    base.css, whose gate forbids shapes of shadow.
    Rejected: fading the colours (halfway an inversion is text in its own background colour, 1:1)
    and the softened "active" pair of before (on a primary band the difference was too small). */
-:is(.page:not(.admin), .site-header) .button {
+:is(.page:not(.admin), .site-header, .consent-banner) .button {
   --action-progress: 0;
   --action-flip: clamp(0, (var(--action-progress) - 0.5) * 1000, 1);
   --action-base-fg: var(--color-primary-fg);
@@ -34,28 +34,43 @@
     color-mix(in srgb, var(--color-body-fg) calc(var(--action-progress) * 20%), transparent);
   transition: --action-progress 200ms cubic-bezier(0.4, 0, 0.2, 1);
 }
+/* A native button keeps its words whole, as the bare element does (forms.css); the links with this
+   class hyphenate. Rejected: `overflow-wrap: anywhere`, under which a label that is a few pixels
+   too wide for its card breaks inside a word instead of taking them from the card's padding. */
+button.button {
+  hyphens: none;
+}
 /* The secondary button's shape is its border in the ink, so it keeps that border inverted too. */
-:is(.page:not(.admin), .site-header) .button.secondary {
+:is(.page:not(.admin), .site-header, .consent-banner) .button.secondary {
   --action-base-fg: var(--color-body-fg);
   --action-base-bg: var(--color-body-bg);
   border-color: var(--action-base-fg);
 }
-:is(.page:not(.admin), .site-header) .button:is(:hover, :focus-visible) {
+:is(.page:not(.admin), .site-header, .consent-banner)
+  .button:is(:focus-visible, :active):not(:disabled) {
   --action-progress: 1;
   text-decoration: none;
 }
-:is(.page:not(.admin), .site-header) .button:active {
+/* A finger leaves its hover behind, and a form's own button stays on the page while a field is
+   still empty: there the button answers only as long as it is pressed. */
+@media (hover: hover) {
+  :is(.page:not(.admin), .site-header, .consent-banner) .button:hover:not(:disabled) {
+    --action-progress: 1;
+    text-decoration: none;
+  }
+}
+:is(.page:not(.admin), .site-header, .consent-banner) .button:active {
   translate: none;
   box-shadow: none;
 }
 /* The outline in the inverted ink, inside the border; the lift's shadow gives way to it. */
-:is(.page:not(.admin), .site-header) .button:focus-visible {
+:is(.page:not(.admin), .site-header, .consent-banner) .button:focus-visible {
   outline-color: currentColor;
   outline-offset: -0.25rem;
   box-shadow: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  :is(.page:not(.admin), .site-header) .button {
+  :is(.page:not(.admin), .site-header, .consent-banner) .button {
     translate: none;
   }
 }
