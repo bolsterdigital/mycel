@@ -175,6 +175,7 @@ Flat keys, the names of ADR 015 rule 2. Missing keys get the default; an empty d
 | `api_keys`                 | switch            | `true`        | `tenant.key.create`                                       |
 | `remove_branding`          | switch            | `false`       | the public layout: `false` shows the credit               |
 | `public_site`              | switch            | `true`        | `tenant.visibility.update` and the gate of a closed site  |
+| `single_step_login`        | switch            | `true`        | `operatorAccess`: every admin request of an operator      |
 | `blocks`                   | `{ type: false }` | `{}` (all on) | (per block type when a tree is saved)                     |
 | `supporters.max`           | limit             | 1 000 000     | `form.submit`, for a new address only                     |
 | `mail.monthly_max`         | limit             | 1 000 000     | form mail and `mailing.edition.send`                      |
@@ -192,6 +193,8 @@ Flat keys, the names of ADR 015 rule 2. Missing keys get the default; an empty d
 | `ai.operator_hourly_max`   | limit             | 30            | the same two, one operator's proposals in the last hour   |
 
 A refused action is `403` with `urn:mycel:problem:limit_exceeded` and an issue naming the key (`entitlements.limit.supporters.max`, `entitlements.feature-off`); the admin and the public pages turn that into "ask your host", never a price. Only growth is blocked: what a tenant already has stays published (ADR 015 rule 7).
+
+**A second login step** (ADR 015 rule 10, [operators.md](operators.md#a-second-login-step)): `"single_step_login": false` refuses an operator who logged in with one step, from the next request and also in a session that was already running. Make sure the login service asks every member for a second step first: `GET /platform/tenants/:id/members` lists them. A server from before 2026-12-29 answers `400` to a document with this key.
 
 **A soft limit** (ADR 015 rule 9, [entitlements.md](entitlements.md#hard-and-soft)) refuses nothing at `max`. `soft_limits` takes `supporters.max` and `mail.monthly_max` and nothing else. A document that softens mail must also set `mail.monthly_ceiling`, at or above `mail.monthly_max`; without it, or with a ceiling and no soft mail, the answer is `400` with an issue on `mail.monthly_ceiling`. For a site that pays by size and one that is on trial:
 

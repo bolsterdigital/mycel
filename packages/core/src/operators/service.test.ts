@@ -6,6 +6,7 @@ import {
   apiKeyPrincipal,
   buildRegistry,
   hashApiKey,
+  operatorAccess,
   operatorPrincipal,
   systemPrincipal,
   useCases,
@@ -504,6 +505,29 @@ describe('members and keys', () => {
         })
       );
       expect(await operatorPrincipal(identity, who, OTHER)).toBeNull();
+    });
+
+    it('needs a second login step only where the tenant asks for one, from the next request', async () => {
+      const { op } = await loggedIn('a@example.org');
+      const one = { operatorId: op.id, secondStep: false };
+      const two = { operatorId: op.id, secondStep: true };
+      const admitted = { tenantId: TENANT, actor: { kind: 'operator', operatorId: op.id } };
+      // By default, so on a self-host, one step is enough.
+      expect(await operatorAccess(identity, one, TENANT)).toMatchObject(admitted);
+
+      uow.store.setAccess(TENANT, { entitlements: { single_step_login: false } });
+      expect(await operatorAccess(identity, one, TENANT)).toBe('second_step_required');
+      expect(await operatorPrincipal(identity, one, TENANT)).toBeNull();
+      // A caller that leaves the step out does not get in by leaving it out.
+      expect(await operatorPrincipal(identity, { operatorId: op.id }, TENANT)).toBeNull();
+      expect(await operatorAccess(identity, two, TENANT)).toMatchObject(admitted);
+      // Who is no member is told that, not what the site asks of its members.
+      expect(await operatorAccess(identity, two, OTHER)).toBe('not_a_member');
+      uow.store.setAccess(OTHER, { entitlements: { single_step_login: false } });
+      expect(await operatorAccess(identity, one, OTHER)).toBe('not_a_member');
+
+      uow.store.setAccess(TENANT, { entitlements: {} });
+      expect(await operatorAccess(identity, one, TENANT)).toMatchObject(admitted);
     });
 
     it('is refused the member use cases without tenant:admin', async () => {

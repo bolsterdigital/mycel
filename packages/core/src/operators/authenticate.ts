@@ -2,6 +2,7 @@
 // and the web admin cannot drift apart. Pure over the IdentityStore port: the adapters decide
 // where identities live, this file decides what they grant.
 
+import { entitled } from '../entitlements/guards.js';
 import type { Principal } from '../principal.js';
 import { hashApiKey } from './model.js';
 import type { ApiKeyRecord, IdentityStore } from './ports.js';
@@ -59,26 +60,42 @@ export async function agentPrincipalFor(
   };
 }
 
+/** Why an operator with a valid session does not get into a site. */
+export type OperatorRefusal = 'not_a_member' | 'second_step_required';
+
 /**
  * Web admin: the operator's membership of the tenant in the URL, read on every request
- * (ADR 002 rule 3, ADR 014 rule 4). Null when they are not a member.
+ * (ADR 002 rule 3, ADR 014 rule 4), and the one place that asks for a second login step where the
+ * tenant's document does (ADR 015 rule 10). Both are read per request, so a change applies at
+ * once, also to a session that was already running. A session that does not say it had a second
+ * step had none. Who is no member hears only that.
  */
-export async function operatorPrincipal(
+export async function operatorAccess(
   identity: IdentityStore,
-  operator: { operatorId: string },
+  session: { operatorId: string; secondStep?: boolean },
   tenantId: string
-): Promise<Principal | null> {
-  const membership = (await identity.membershipsOf(operator.operatorId)).find(
+): Promise<Principal | OperatorRefusal> {
+  const membership = (await identity.membershipsOf(session.operatorId)).find(
     (m) => m.tenantId === tenantId
   );
-  if (!membership) return null;
-  // ADR 015 rule 3: read per request like the membership, so a change applies at once.
+  if (!membership) return 'not_a_member';
   const access = await identity.tenantAccess(tenantId);
-  return {
+  const principal: Principal = {
     tenantId,
-    actor: { kind: 'operator', operatorId: operator.operatorId },
+    actor: { kind: 'operator', operatorId: session.operatorId },
     capabilities: [...membership.capabilities],
     entitlements: access.entitlements,
     tenantStatus: access.status,
   };
+  if (!session.secondStep && !entitled(principal, 'single_step_login'))
+    return 'second_step_required';
+  return principal;
+}
+
+/** The same for a caller that has nothing to explain: the principal, or null when refused. */
+export async function operatorPrincipal(
+  ...args: Parameters<typeof operatorAccess>
+): Promise<Principal | null> {
+  const access = await operatorAccess(...args);
+  return typeof access === 'string' ? null : access;
 }

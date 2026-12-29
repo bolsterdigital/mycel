@@ -38,10 +38,12 @@ export const SHARDS = [
  * for the announcement bar: one flow, from switching on to off, on a site of its own. From 818 to
  * 819 for the way from the admin to the site: one flow, open and closed, on a site of its own. From
  * 819 to 820 for words taken out, cut or formatted: one flow, from the first change to the site.
- * From 820 to 821 for where a list screen starts: one run over eight lists, each one number. From
- * 821 to 822 for the examples a new site starts with: one walk over every page of two such sites.
+ * From 820 to 821 for where a list screen starts: one run over eight lists, each one number.
+ * From 821 to 822 for a second login step: one flow, from one step to the way back in with two.
+ * From 822 to 823 for the examples a new site starts with: one walk over every page of two such
+ * sites.
  */
-export const MAX_RUNS = 822;
+export const MAX_RUNS = 823;
 
 /** The Playwright arguments for shard `plan`, counted from one; null when there is no such shard. */
 export const specsOf = (plan) =>

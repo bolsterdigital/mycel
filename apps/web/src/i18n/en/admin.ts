@@ -147,6 +147,11 @@ export const admin = {
     'You are not logged in, or your session has ended. After logging in you return to the page you were on.',
   'admin.login.how': 'You log in with your account at {idp}, then come back here.',
   'admin.login.submit': 'Log in',
+  'admin.login.secondStep.title': 'This site asks for a second login step',
+  'admin.login.secondStep.body':
+    'You logged in with one step. Log in again with a second step, such as a passkey or a code from an app. After that you return to the page you were on.',
+  'admin.login.secondStep.help':
+    'You log in with your account at {idp}. Does it not ask for a second step? Ask your host to switch it on for your account.',
   'admin.login.retry': 'Try again',
   'admin.login.notConfigured':
     'Logging in to the admin is not set up on this installation. Ask whoever runs it.',

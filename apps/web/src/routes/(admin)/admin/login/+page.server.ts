@@ -6,7 +6,7 @@
 // Rejected: an automatic redirect (the operator never learns why they had to log in, or with
 // which account) and a form (CSP `form-action 'self'` blocks the redirect to the IdP after it).
 import { redirect } from '@sveltejs/kit';
-import { allowLoginAttempt, cookieOptions } from '#lib/server/admin/admin.js';
+import { SECOND_STEP, allowLoginAttempt, cookieOptions } from '#lib/server/admin/admin.js';
 import { safeReturn } from '#lib/server/admin/admin-paths.js';
 import {
   LoginNotConfigured,
@@ -33,7 +33,7 @@ export const load: PageServerLoad = async ({ url, cookies, getClientAddress }) =
   redirect(303, started.url.href, { external: [started.url.origin] });
 };
 
-/** The page before the IdP: the path to return to, whether one was asked for, and the IdP host. */
+/** The page before the IdP: the path to return to, whether one was asked for and why, and the IdP host. */
 function landing(url: URL) {
   const issuer = runtime().config.OIDC_ISSUER;
   const returnTo = safeReturn(url.searchParams.get('return'));
@@ -41,6 +41,7 @@ function landing(url: URL) {
     returnTo,
     start: `/admin/login?${new URLSearchParams({ return: returnTo, start: '1' })}`,
     sentHere: url.searchParams.has('return'),
+    secondStep: url.searchParams.get('reason') === SECOND_STEP,
     idp: issuer ? new URL(issuer).host : null,
   };
 }

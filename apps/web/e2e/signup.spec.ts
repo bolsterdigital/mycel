@@ -53,6 +53,7 @@ import { exerciseCampaignLanding, headingOutlineProblems } from './lib/campaigns
 import { exerciseRestrictedArticle } from './lib/published/restricted';
 import { exerciseReadingSupport } from './lib/access/reading-support';
 import { exerciseClosedSite } from './lib/access/closed-site';
+import { exerciseSecondStep } from './lib/access/second-step';
 import { exerciseDonation } from './lib/forms/donation';
 import { exerciseRecurring } from './lib/forms/recurring';
 import { exerciseOwnGifts } from './lib/forms/own-gifts';
@@ -995,6 +996,17 @@ test.describe('a site that is not public', () => {
   }, testInfo) => {
     test.setTimeout(60_000);
     await exerciseClosedSite(page, browser, testInfo.project.name);
+  });
+});
+
+// ADR 015 rule 10: a site whose host asks for a second login step refuses a session with one.
+test.describe('a site that asks for a second login step', () => {
+  test.use({ locale: flowLocale });
+  test('one login step opens nothing, says why, and two steps return to the page', async ({
+    page,
+  }, testInfo) => {
+    test.setTimeout(120_000);
+    await exerciseSecondStep(page, testInfo.project.name);
   });
 });
 
