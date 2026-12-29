@@ -1,14 +1,13 @@
 // "Natuur en klimaat" in Dutch.
 
 import type { TopicCopy } from '../copy.js';
+import { JOIN, NEWSLETTER, intro, started, threeThings } from './shared.js';
 
 export const natureClimate: TopicCopy = {
-  filling: ({ petition, newsletter }) => ({
+  filling: (parts) => ({
     home: {
       lead: 'Wij komen op voor groen in onze omgeving, samen met iedereen die hier woont, werkt of graag buiten is.',
-      intro: `Hier lees je waar we mee bezig zijn en hoe je kunt meedoen. Tekenen kost een halve minuut${
-        newsletter ? ', en met de nieuwsbrief hoor je als eerste wat er gebeurt' : ''
-      }.`,
+      intro: intro(parts),
     },
     petition: {
       title: 'Meer groen in de buurt',
@@ -25,33 +24,23 @@ export const natureClimate: TopicCopy = {
       ],
     },
     news: [
-      {
-        title: 'We zijn begonnen',
-        lead: 'Onze campagne voor meer groen in de buurt is van start. Dit willen we bereiken.',
-        paragraphs: [
-          `De komende maanden ${
-            petition
-              ? 'halen we handtekeningen op en gaan we in gesprek met de gemeente'
-              : 'gaan we in gesprek met de gemeente en zoeken we mensen die willen meedoen'
-          }. We houden je hier op de hoogte van elke stap.`,
-          'Heb je een idee of wil je meehelpen? We horen graag van je.',
-        ],
-      },
-      {
-        title: 'Drie dingen die je vandaag kunt doen',
-        lead: petition
-          ? 'Tekenen is een begin. Met deze drie stappen help je nog een stukje verder.'
-          : 'Meedoen hoeft niet veel tijd te kosten. Met deze drie stappen help je al mee.',
-        paragraphs: [threeThings(petition, newsletter)],
-      },
+      started(parts, {
+        lead: 'Onze campagne voor meer groen in de buurt is van start.',
+        whom: 'de gemeente',
+      }),
+      threeThings(parts, {
+        who: 'ook van groen houden',
+        small: 'Zet thuis iets neer dat groeit, al is het één pot op de stoep.',
+        last: 'En loop eens door je eigen straat: waar kan een boom of een perkje bij?',
+      }),
     ],
     about: {
       lead: 'We zijn bewoners en vrijwilligers die onze omgeving groen willen houden.',
       paragraphs: [
-        'We praten met de gemeente, organiseren acties en helpen anderen om in hun eigen straat te beginnen. Iedereen kan meedoen, met een uur per maand of een middag per week.',
+        `We praten met de gemeente, organiseren acties en helpen anderen om in hun eigen straat te beginnen. ${JOIN}`,
       ],
     },
-    newsletter: 'Een korte mail als er iets te melden is. Afmelden kan altijd.',
+    newsletter: NEWSLETTER,
     footer: 'Samen voor een groene buurt.',
   }),
   photos: {
@@ -73,17 +62,3 @@ export const natureClimate: TopicCopy = {
     },
   },
 };
-
-const LOOK_AROUND = 'En loop eens door je eigen straat: waar kan een boom of een perkje bij?';
-
-function threeThings(petition: boolean, newsletter: boolean): string {
-  if (petition)
-    return `Teken de petitie. Stuur haar door naar drie mensen die ook van groen houden. ${
-      newsletter
-        ? 'En schrijf je in voor de nieuwsbrief, dan weet je wanneer we je nodig hebben.'
-        : LOOK_AROUND
-    }`;
-  return newsletter
-    ? `Schrijf je in voor de nieuwsbrief, dan weet je wanneer we je nodig hebben. Vertel drie mensen die ook van groen houden over onze campagne. ${LOOK_AROUND}`
-    : `Vertel drie mensen die ook van groen houden over onze campagne. Zet thuis iets neer dat groeit, al is het één pot op de stoep. ${LOOK_AROUND}`;
-}

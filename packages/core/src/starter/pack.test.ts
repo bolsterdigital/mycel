@@ -22,13 +22,14 @@ import { TOPIC_LOOKS } from './topics/index.js';
 const NOW = new Date('2027-01-05T10:00:00.000Z');
 /** An AVIF's first bytes: all the memory image processor reads of one. */
 const PHOTO = new TextEncoder().encode('\0\0\0\x1cftypavif');
-const topics = Object.keys(TOPIC_LOOKS) as StarterTopic[];
 
 const PARTS = ['petition', 'news', 'newsletter'] as const;
 /** Every choice of parts: seven, because choosing none is choosing all. */
 const choices = [1, 2, 3, 4, 5, 6, 7].map((bits) => PARTS.filter((_, i) => bits & (1 << i)));
 /** Every site that can be asked for: a topic that is added is held to all of this at once. */
-const sites = topics.flatMap((topic) => choices.map((goals) => [topic, goals] as const));
+const sites = StarterTopic.options.flatMap((topic) =>
+  choices.map((goals) => [topic, goals] as const)
+);
 
 const ask = (change: Partial<StarterInput> = {}): StarterInput =>
   StarterInput.parse({
@@ -58,9 +59,9 @@ const allText = (documents: Record<string, unknown>) => JSON.stringify(documents
 
 describe('the fillings', () => {
   it.each(sites)('%s with %j passes the check for any text', (topic, goals) => {
-    const { filling, photos } = starterCopy('nl')!.topics[topic]!;
+    const { filling, photos } = starterCopy('nl')!.topics[topic];
     expect(StarterFilling.safeParse(filling(starterParts(goals))).error).toBeUndefined();
-    expect(Object.keys(photos).sort()).toEqual(Object.keys(TOPIC_LOOKS[topic]!.photos).sort());
+    expect(Object.keys(photos).sort()).toEqual(Object.keys(TOPIC_LOOKS[topic].photos).sort());
   });
 
   it('has the article about the examples within the same lengths', () => {
@@ -79,7 +80,7 @@ describe('the fillings', () => {
     ['nothing at all', '  '],
     ['a text that is too long', 'a'.repeat(111)],
   ])('refuses %s', (_, footer) => {
-    const words = starterCopy('nl')!.topics.nature_climate!.filling(starterParts([]));
+    const words = starterCopy('nl')!.topics.nature_climate.filling(starterParts([]));
     expect(StarterFilling.safeParse({ ...words, footer }).success).toBe(false);
   });
 });
@@ -198,7 +199,7 @@ describe('the campaign pack', () => {
 
   it("takes a site's own words instead of the topic's", async () => {
     const texts = {
-      ...starterCopy('nl')!.topics.nature_climate!.filling(starterParts([])),
+      ...starterCopy('nl')!.topics.nature_climate.filling(starterParts([])),
       footer: 'Laat de 84 bomen staan.',
       petition: {
         title: 'Laat de 84 bomen staan',
@@ -223,9 +224,8 @@ describe('the campaign pack', () => {
     expect(document.placements.footer[0]!.title!['nl']).toHaveLength(120);
   });
 
-  it('names the language or the topic it has no examples for', () => {
+  it('names the language it has no examples in', () => {
     expect(() => campaignPack(ask({ locale: 'fy' }), NOW)).toThrow('no examples in "fy" yet');
-    expect(() => campaignPack(ask({ topic: 'other' }), NOW)).toThrow('no examples about "other"');
     // A regional form of a language we have.
     expect(campaignPack(ask({ locale: 'nl-BE' }), NOW).locales).toEqual(['nl-BE']);
   });

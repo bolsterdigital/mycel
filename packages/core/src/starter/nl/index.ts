@@ -1,7 +1,11 @@
 // The starter pack in Dutch.
 
 import type { StarterCopy } from '../copy.js';
+import { careWelfare } from './care-welfare.js';
+import { equalRights } from './equal-rights.js';
+import { housingNeighbourhood } from './housing-neighbourhood.js';
 import { natureClimate } from './nature-climate.js';
+import { other } from './other.js';
 
 export const nl: StarterCopy = {
   slugs: {
@@ -49,5 +53,11 @@ export const nl: StarterCopy = {
         : []),
     ],
   }),
-  topics: { nature_climate: natureClimate },
+  topics: {
+    nature_climate: natureClimate,
+    housing_neighbourhood: housingNeighbourhood,
+    care_welfare: careWelfare,
+    equal_rights: equalRights,
+    other,
+  },
 };

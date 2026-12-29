@@ -136,7 +136,7 @@ describe('asking for the examples', () => {
 
   it('refuses what it has no examples for, a language the site lacks and a suspended site', async () => {
     const { ask, row, uow, admin } = fresh();
-    await expectCode(ask({ ...INPUT, topic: 'other' }), 'invalid_input', 'there are no examples');
+    await expectCode(ask({ ...INPUT, locale: 'en' }), 'invalid_input', 'there are no examples');
     await expectCode(ask({ ...INPUT, topic: 'cats' }), 'invalid_input');
     await expectCode(ask({ ...INPUT, nmae: 'typo' }), 'invalid_input');
     await expectCode(ask(INPUT, { locales: ['en'] }), 'invalid_input', 'the site is not in "nl"');
@@ -174,6 +174,23 @@ describe('placing the examples', () => {
     expect(site.jobs().filter((j) => !j.doneAt)).toEqual([]);
     expect(site.invoker.commands).toBe(commands);
     expect(await shapeOf(site)).toEqual(before);
+  });
+
+  it('gives a site that says nothing about itself the neutral examples, whole', async () => {
+    const site = fresh();
+    const { name, locale } = INPUT;
+    expect(await site.ask({ name, locale })).toMatchObject({ topic: 'other', state: 'queued' });
+    await site.work();
+    expect(await site.row()).toMatchObject({ topic: 'other', state: 'placed' });
+    // The same pages, menus and forms as any topic gives; only the words and the photos differ.
+    const { items, media, ...rest } = await shapeOf(site);
+    const topical = await shapeOf(await finished());
+    expect(rest).toMatchObject({ campaigns: ['open'], menus: topical.menus });
+    expect(items.map(([slug, , status]) => [slug, status])).toEqual(
+      topical.items.map(([slug, , status]) => [slug, status])
+    );
+    expect(media).toHaveLength(4);
+    expect(media.filter((file) => topical.media.includes(file))).toEqual([]);
   });
 
   it('fits the smallest plan a hoster sells, with nothing extra switched on', async () => {
