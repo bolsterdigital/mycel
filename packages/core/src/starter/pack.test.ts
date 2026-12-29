@@ -27,6 +27,8 @@ const topics = Object.keys(TOPIC_LOOKS) as StarterTopic[];
 const PARTS = ['petition', 'news', 'newsletter'] as const;
 /** Every choice of parts: seven, because choosing none is choosing all. */
 const choices = [1, 2, 3, 4, 5, 6, 7].map((bits) => PARTS.filter((_, i) => bits & (1 << i)));
+/** Every site that can be asked for: a topic that is added is held to all of this at once. */
+const sites = topics.flatMap((topic) => choices.map((goals) => [topic, goals] as const));
 
 const ask = (change: Partial<StarterInput> = {}): StarterInput =>
   StarterInput.parse({
@@ -55,14 +57,11 @@ async function place(input: StarterInput) {
 const allText = (documents: Record<string, unknown>) => JSON.stringify(documents).toLowerCase();
 
 describe('the fillings', () => {
-  it.each(topics.flatMap((topic) => choices.map((goals) => [topic, goals] as const)))(
-    '%s with %j passes the check for any text',
-    (topic, goals) => {
-      const { filling, photos } = starterCopy('nl')!.topics[topic]!;
-      expect(StarterFilling.safeParse(filling(starterParts(goals))).error).toBeUndefined();
-      expect(Object.keys(photos).sort()).toEqual(Object.keys(TOPIC_LOOKS[topic]!.photos).sort());
-    }
-  );
+  it.each(sites)('%s with %j passes the check for any text', (topic, goals) => {
+    const { filling, photos } = starterCopy('nl')!.topics[topic]!;
+    expect(StarterFilling.safeParse(filling(starterParts(goals))).error).toBeUndefined();
+    expect(Object.keys(photos).sort()).toEqual(Object.keys(TOPIC_LOOKS[topic]!.photos).sort());
+  });
 
   it('has the article about the examples within the same lengths', () => {
     for (const petition of [true, false])
@@ -95,9 +94,8 @@ describe('the parts of a site', () => {
     expect(starterParts(StarterGoal.options)).toEqual(starterParts([]));
   });
 
-  it.each(choices)('%s, %s, %s: every page is published and in reach', async (...chosen) => {
-    const goals = chosen.filter((goal) => goal !== undefined);
-    const { invoker, admin, placed, documents } = await place(ask({ goals }));
+  it.each(sites)('%s with %j: every page is published and in reach', async (topic, goals) => {
+    const { invoker, admin, placed, documents } = await place(ask({ topic, goals }));
     const has = starterParts(goals);
     expect(Object.keys(documents).sort()).toEqual(
       [
