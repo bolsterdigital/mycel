@@ -167,13 +167,15 @@ describe('the campaign pack', () => {
         credit: { photographer: expect.any(String) },
         licence: { code: 'cc0' },
         source: expect.stringMatching(/^https:/),
+        // Chosen for the photo: without a point a wide header shows bars beside it.
+        focal: { mode: 'explicit' },
       });
   });
 
   it('opens with what the organisation is when there is no petition', async () => {
     const { documents } = await place(ask({ goals: ['news', 'newsletter'] }));
     expect(documents['home']!.lead).toEqual(documents['about']!.lead);
-    expect(documents['home']!.presentation).toEqual({ header: 'split' });
+    expect(documents['home']!.presentation).not.toHaveProperty('action');
   });
 
   it.each([

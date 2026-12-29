@@ -4,6 +4,7 @@
 // packages/db/src/starter/starter.test.ts.
 
 import { describe, expect, it } from 'vitest';
+import { effectiveEntitlements } from '../entitlements/model.js';
 import { Invoker } from '../invoke.js';
 import { parseJobPayload } from '../jobs/types.js';
 import { systemPrincipal } from '../principal.js';
@@ -38,13 +39,16 @@ class BreakingInvoker extends Invoker {
   };
 }
 
-function fresh() {
+function fresh(plan: Record<string, boolean | number> = {}) {
   const clock = new FakeClock(NOW);
   const uow = new MemoryUnitOfWork({ clock });
   const invoker = new BreakingInvoker(buildRegistry(), uow);
   const errors = new MemoryErrorReporter();
   const admin = adminOf();
-  const sender = systemPrincipal(TENANT, STARTER_SENDER);
+  const sender = systemPrincipal(TENANT, STARTER_SENDER, {
+    entitlements: effectiveEntitlements(plan),
+    status: 'active',
+  });
   const ask = (input: unknown = INPUT, site = SITE) =>
     uow.run(admin, (ctx) => requestStarter(ctx, site, input));
   const jobs = () => uow.store.jobs.filter((j) => j.type === 'starter.place');
@@ -170,6 +174,18 @@ describe('placing the examples', () => {
     expect(site.jobs().filter((j) => !j.doneAt)).toEqual([]);
     expect(site.invoker.commands).toBe(commands);
     expect(await shapeOf(site)).toEqual(before);
+  });
+
+  it('fits the smallest plan a hoster sells, with nothing extra switched on', async () => {
+    const extras = ['donations.enabled', 'custom_domain', 'public_site', 'api_keys', 'ai.assist'];
+    const site = fresh({
+      ...Object.fromEntries(extras.map((name) => [name, false])),
+      'supporters.max': 0,
+      'operators.max': 0,
+    });
+    await site.ask();
+    await site.work();
+    expect(await shapeOf(site)).toEqual(await shapeOf(await finished()));
   });
 
   it('is finished by the next run, wherever the first one broke off', async () => {
