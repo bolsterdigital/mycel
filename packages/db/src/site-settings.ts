@@ -27,6 +27,7 @@ import {
   type BrandAsset,
 } from '@mycel/core';
 import type { Database } from './infra/schema.js';
+import { oncePerRead } from './infra/shared-reads.js';
 
 type Row = Database['site_settings'];
 type VersionColumn =
@@ -76,28 +77,57 @@ async function writeVersioned(
   return row?.[version] ?? null;
 }
 
+/**
+ * Everything on the row but the two files: one page asks for most of it, each setting through a
+ * use case of its own, so the reads of a request share one statement (`oncePerRead`).
+ */
+const settingsRow = (db: Kysely<Database>, tenantId: string) =>
+  oncePerRead(db, 'site_settings', () =>
+    db
+      .selectFrom('site_settings')
+      .select([
+        'theme',
+        'theme_version',
+        'chrome',
+        'chrome_version',
+        'general',
+        'general_version',
+        'images',
+        'images_version',
+        'retention',
+        'retention_version',
+        'analytics',
+        'analytics_version',
+        'integrations',
+        'integrations_version',
+        'logo_width',
+        'logo_height',
+        'logo_version',
+        'font_licence',
+        'font_version',
+      ])
+      .select((eb) => [
+        eb('logo_bytes', 'is not', null).as('has_logo'),
+        eb('font_bytes', 'is not', null).as('has_font'),
+      ])
+      .where('tenant_id', '=', tenantId)
+      .executeTakeFirst()
+  );
+
 export function siteSettingsRepository(
   db: Kysely<Database>,
   tenantId: string
 ): SiteSettingsRepository {
   return {
     async theme() {
-      const row = await db
-        .selectFrom('site_settings')
-        .select(['theme', 'theme_version'])
-        .where('tenant_id', '=', tenantId)
-        .executeTakeFirst();
+      const row = await settingsRow(db, tenantId);
       return {
         version: row?.theme_version ?? 0,
         value: row?.theme == null ? DEFAULT_THEME : Theme.parse(row.theme),
       };
     },
     async chrome() {
-      const row = await db
-        .selectFrom('site_settings')
-        .select(['chrome', 'chrome_version'])
-        .where('tenant_id', '=', tenantId)
-        .executeTakeFirst();
+      const row = await settingsRow(db, tenantId);
       return {
         version: row?.chrome_version ?? 0,
         value: row?.chrome == null ? DEFAULT_CHROME : SiteChrome.parse(row.chrome),
@@ -110,11 +140,7 @@ export function siteSettingsRepository(
         chrome: JSON.stringify(value),
       }),
     async general() {
-      const row = await db
-        .selectFrom('site_settings')
-        .select(['general', 'general_version'])
-        .where('tenant_id', '=', tenantId)
-        .executeTakeFirst();
+      const row = await settingsRow(db, tenantId);
       // A zone the runtime stopped knowing (a tzdata update) falls back, as an operator's does
       // (`preferencesOf`), rather than failing every admin page of the site.
       const parsed = row?.general == null ? null : SiteGeneral.safeParse(row.general);
@@ -128,11 +154,7 @@ export function siteSettingsRepository(
         general: JSON.stringify(value),
       }),
     async images() {
-      const row = await db
-        .selectFrom('site_settings')
-        .select(['images', 'images_version'])
-        .where('tenant_id', '=', tenantId)
-        .executeTakeFirst();
+      const row = await settingsRow(db, tenantId);
       return {
         version: row?.images_version ?? 0,
         value: row?.images == null ? DEFAULT_IMAGES : SiteImages.parse(row.images),
@@ -143,11 +165,7 @@ export function siteSettingsRepository(
         images: JSON.stringify(value),
       }),
     async retention() {
-      const row = await db
-        .selectFrom('site_settings')
-        .select(['retention', 'retention_version'])
-        .where('tenant_id', '=', tenantId)
-        .executeTakeFirst();
+      const row = await settingsRow(db, tenantId);
       // A stored term this version no longer accepts reads as the default, which is the longest
       // term on offer: a document that fails to parse must never shorten what is kept.
       const parsed = row?.retention == null ? null : SiteRetention.safeParse(row.retention);
@@ -173,11 +191,7 @@ export function analyticsSettingsRepository(
 ): AnalyticsSettingsRepository {
   return {
     async get() {
-      const row = await db
-        .selectFrom('site_settings')
-        .select(['analytics', 'analytics_version'])
-        .where('tenant_id', '=', tenantId)
-        .executeTakeFirst();
+      const row = await settingsRow(db, tenantId);
       const parsed =
         row?.analytics == null ? null : StoredAnalyticsSettings.safeParse(row.analytics);
       return {
@@ -203,11 +217,7 @@ export function integrationSettingsRepository(
 ): IntegrationSettingsRepository {
   return {
     async get() {
-      const row = await db
-        .selectFrom('site_settings')
-        .select(['integrations', 'integrations_version'])
-        .where('tenant_id', '=', tenantId)
-        .executeTakeFirst();
+      const row = await settingsRow(db, tenantId);
       const parsed =
         row?.integrations == null ? null : IntegrationSettings.safeParse(row.integrations);
       return {
@@ -261,6 +271,27 @@ export function brandAssetsRepository(
           }
         : null;
       return { version: row?.font_version ?? 0, asset };
+    },
+    async describe(kind) {
+      const row = await settingsRow(db, tenantId);
+      return kind === 'logo'
+        ? {
+            version: row?.logo_version ?? 0,
+            asset: row?.has_logo
+              ? {
+                  contentType: 'image/webp',
+                  width: row.logo_width,
+                  height: row.logo_height,
+                  licence: null,
+                }
+              : null,
+          }
+        : {
+            version: row?.font_version ?? 0,
+            asset: row?.has_font
+              ? { contentType: 'font/woff2', width: null, height: null, licence: row.font_licence }
+              : null,
+          };
     },
     replace: (kind, baseVersion, asset) =>
       kind === 'logo'

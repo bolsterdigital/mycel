@@ -7,6 +7,7 @@
 import {
   arrivalOfVisit,
   arrivalText,
+  readIn,
   type Principal,
   type UnitOfWork,
   type Visit,
@@ -20,7 +21,7 @@ export function withArrival(
   // Read when the first form is, and once for the page.
   let arrived: Promise<string | null> | undefined;
   const arrival = () =>
-    (arrived ??= deps.uow.run(deps.reader, async (ctx) => {
+    (arrived ??= readIn(deps.uow, deps.reader, async (ctx) => {
       const found = await arrivalOfVisit(ctx, deps.visit);
       return found && arrivalText(found);
     }));

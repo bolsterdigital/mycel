@@ -12,6 +12,7 @@
         "packages/db/migrations/**",
         "packages/db/src/rls*",
         "packages/db/src/infra/roles*",
+        "packages/db/src/infra/shared-reads*",
         "packages/db/src/infra/retention.ts",
         "packages/db/src/platform*",
         "packages/db/src/operators*",

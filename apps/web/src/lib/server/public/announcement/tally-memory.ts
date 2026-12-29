@@ -1,8 +1,9 @@
 // The count in the announcement bar, kept for fifteen seconds (ADR 045 rule 11): the bar stands on
 // every page of a site, and counting signatures or gifts for each of them would make a busy
-// campaign slow down its own site. This is the only tenant data the web process keeps between
-// requests, and it is this narrow on purpose: one public total per tenant and campaign, nothing
-// about a person, and an old one is gone after a quarter of a minute without anyone clearing it.
+// campaign slow down its own site. The only other tenant data the web process keeps between
+// requests is the same total for the pages of a large campaign (ADR 033 rule 8). It is this narrow
+// on purpose: one public total per tenant and campaign, nothing about a person, and an old one is
+// gone after a quarter of a minute without anyone clearing it.
 //
 // One read at a time per campaign: everyone who asks while it runs waits for the same answer. The
 // fifteen seconds start when the read does, so a slow one is not kept for longer. A read that

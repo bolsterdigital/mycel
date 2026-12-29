@@ -25,7 +25,13 @@ import {
 import './audit/ports.js';
 import { requireActive } from './entitlements/guards.js';
 import { type Issue, notFound, UseCaseError } from './errors.js';
-import type { ErrorReporter, Logger, TransactionContext, UnitOfWork } from './ports.js';
+import {
+  readIn,
+  type ErrorReporter,
+  type Logger,
+  type TransactionContext,
+  type UnitOfWork,
+} from './ports.js';
 import { can, type Principal } from './principal.js';
 import {
   UNAUDITED_COMMANDS,
@@ -82,9 +88,11 @@ export class Invoker {
   ): Promise<z.infer<O>> {
     if (useCase.kind !== 'command' || UNAUDITED_COMMANDS.has(useCase.name)) {
       const parsed = admit(useCase as unknown as UseCase, this.registry, principal, input);
-      return this.uow.run(principal, async (ctx) =>
-        useCase.output.parse(await useCase.handler(ctx, parsed as z.infer<I>))
-      ) as Promise<z.infer<O>>;
+      const work = async (ctx: TransactionContext) =>
+        useCase.output.parse(await useCase.handler(ctx, parsed as z.infer<I>)) as z.infer<O>;
+      return useCase.kind === 'query'
+        ? readIn(this.uow, principal, work)
+        : this.uow.run(principal, work);
     }
     const requestId = this.options.requestId?.() ?? null;
     // What the row hashes: the raw input until it parses, the parsed input after.

@@ -3,6 +3,7 @@
 - **Status**: accepted
 - **Date**: 2026-10-21
 - **Amended**: 2026-10-21 for PR #7 (rule 3: operator sessions; rule 4: identity tables)
+- **Rule 3 refined**: 2026-12-29. The reads of one public page request may share one transaction per tenant. It is read only, sets the tenant context once like any other, and closes as soon as nobody reads in it; a command always has a transaction of its own (`packages/db/src/infra/shared-reads.ts`).
 - **Rule 6 scope refined**: 2026-10-24 by [ADR 024](024-managed-integrations-and-external-ownership.md). Mycel's own storage remains in the EU; an explicitly tenant-authorized connector may export to a named external destination.
 
 ## Context

@@ -6,6 +6,16 @@ How much one installation takes, what to turn up when it is not enough, and how 
 
 A signature is stored at once; its confirmation mail follows from the queue. So a busy moment costs a visitor nothing as long as the web process keeps up, and shows as mail that comes later. Three things bound a day: the web process (pages and signatures), the worker (mails side by side) and the quota of the mail provider's account.
 
+## What a page costs
+
+A petition page asks the database 27 statements in two transactions, 100,000 signatures or none. Until 2026-12-29 it was 88 in 18, because every use case opened a transaction of its own and they read the same settings row fourteen times. Three things keep it low:
+
+- **One transaction per page.** The reads of a public request share it ([database.md](database.md)); it closes as soon as the page waits for something else.
+- **One read of the settings row**, shared by every setting on it, without the logo and font files.
+- **A large count is reused.** From ten thousand participations on, a page may show a count up to fifteen seconds old (ADR 033 rule 8); counting 100,000 takes longer than the rest of the page's statements together.
+
+On one development machine (web and Postgres side by side, twenty readers at a time) that took a page with 100,000 signatures from 337 to 517 a second. What it does on a server like production is not measured yet.
+
 ## Settings
 
 | Variable             | Default | Meaning                                                                                                                                                         |
