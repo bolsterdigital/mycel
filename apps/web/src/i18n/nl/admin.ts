@@ -95,6 +95,36 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.visits.off': 'Deze site meet geen bezoek.',
   'admin.visits.setUp': 'Meten instellen',
   'admin.visits.settings': 'Instellingen voor meten',
+  'admin.visits.view': 'Bekijk het bezoek',
+  'admin.visits.estimate':
+    'Een schatting van een teller buiten de site: wie een blocker gebruikt, telt niet mee.',
+  'admin.visits.count.one': '{n} bezoeker',
+  'admin.visits.count.other': '{n} bezoekers',
+  'admin.visits.brief': 'Vandaag {today}, gisteren {yesterday}. Een schatting.',
+  'admin.visits.unavailable.not-connected':
+    'Niet beschikbaar: de hoster heeft deze site nog niet aan de bezoekteller gekoppeld.',
+  'admin.visits.unavailable.not-own-site':
+    'Niet beschikbaar: de bezoekteller telt onder een adres dat niet meer van deze site is.',
+  'admin.visits.unavailable.no-answer':
+    'Niet beschikbaar: de bezoekteller gaf geen antwoord. Probeer het later opnieuw.',
+  'admin.visits.period': 'Periode',
+  'admin.visits.period.label': 'Periode kiezen',
+  'admin.visits.period.days': 'Laatste {n} dagen',
+  'admin.visits.period.show': 'Toon',
+  'admin.visits.days.title': 'Per dag',
+  'admin.visits.days.intro':
+    'Wie op twee dagen kwam, telt op beide dagen. De dagen zijn dus niet op te tellen tot een aantal mensen.',
+  'admin.visits.pages.title': 'Meest bezochte pagina’s',
+  'admin.visits.pages.intro':
+    'Bezoekers per pagina over de hele periode, hoogstens vijftig pagina’s.',
+  'admin.visits.pages.none': 'In deze periode is geen pagina bezocht.',
+  'admin.visits.classes.title': 'Herkomst',
+  'admin.visits.classes.intro': 'Hoe bezoekers op de site kwamen, over de hele periode.',
+  'admin.visits.classes.direct': 'Direct',
+  'admin.visits.classes.none': 'Niet doorgegeven',
+  'admin.visits.col.day': 'Dag',
+  'admin.visits.col.page': 'Pagina',
+  'admin.visits.col.visitors': 'Bezoekers',
   'admin.dashboard.usage': 'Gebruik en limieten',
   'admin.dashboard.waiting.all': 'Alle meldingen ({count})',
   'admin.attention.title': 'Meldingen',

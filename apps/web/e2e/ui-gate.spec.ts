@@ -1313,7 +1313,9 @@ test.describe('admin-shell', () => {
             ]
           : /\/content$/.test(path) && (await page.locator('#content-bulk').count())
             ? [{ src: '/_admin/content-bulk.js', type: 'module' }]
-            : []
+            : (await page.locator('[data-visits-from]').count())
+              ? [{ src: '/_admin/visits-brief.js', type: 'module' }]
+              : []
       );
     }
   }

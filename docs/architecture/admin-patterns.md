@@ -237,7 +237,7 @@ The photos of a gallery as the editor arranges them. Chosen: a grid to look at a
 
 ## Screens without a page pattern
 
-`OverviewPage`, `DetailPage`, `SettingsPage`, `FormPage`, `EditPage` and `SystemState` each own a header and an order. These screens place their parts themselves and move to a pattern when they are next rebuilt: the dashboard, the detail screens of a supporter, a donation, a connection, a form and a submission, the list of forms, the campaign result, status, notifications, launch, export, domains, management, the revisions of an item, the send screens of the newsletter and the overview of an edition, `media/video`, `media/create`, the submissions of a form, the preview and a single revision of a menu, and `content/[itemId]/assist` and `content/[itemId]/email`.
+`OverviewPage`, `DetailPage`, `SettingsPage`, `FormPage`, `EditPage` and `SystemState` each own a header and an order. These screens place their parts themselves and move to a pattern when they are next rebuilt: the dashboard, the detail screens of a supporter, a donation, a connection, a form and a submission, the list of forms, the campaign result, status, visits, notifications, launch, export, domains, management, the revisions of an item, the send screens of the newsletter and the overview of an edition, `media/video`, `media/create`, the submissions of a form, the preview and a single revision of a menu, and `content/[itemId]/assist` and `content/[itemId]/email`.
 
 ## What proves it
 
