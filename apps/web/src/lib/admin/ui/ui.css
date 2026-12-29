@@ -9,8 +9,8 @@
    nothing scrolls sideways but a table inside its own region; labels wrap at word boundaries
    inside their own control; every target is at least 44 CSS px. */
 @import './buttons.css';
-@import './form/form.css';
-@import './display/facts.css';
+@import './page/form.css';
+@import './facts/facts.css';
 
 @layer components {
   .ui-button:focus-visible,

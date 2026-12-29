@@ -117,7 +117,7 @@ Equal things, compared on their columns. Chosen: small capitals as column headin
 
 A short list whose rows are read, not compared: waiting work, the latest actions.
 
-- **Component**: [`Rows`](../../apps/web/src/lib/admin/ui/display/Rows.svelte) with a [`Row`](../../apps/web/src/lib/admin/ui/display/Row.svelte) per item: its content is what the row is, `state` and `time` are the other two facts. `ordered` on `Rows` is for a list whose order says something.
+- **Component**: [`Rows`](../../apps/web/src/lib/admin/ui/facts/Rows.svelte) with a [`Row`](../../apps/web/src/lib/admin/ui/facts/Row.svelte) per item: its content is what the row is, `state` and `time` are the other two facts. `ordered` on `Rows` is for a list whose order says something.
 - **Tokens**: the card of a table; a row is 0.75rem by `--space-2`: what it is, its state in `--color-muted-fg`, the time at the end in `--color-muted-fg`. Below 36rem a row stacks.
 - A row that holds more than facts, such as a stuck task with its error and its buttons, is a `block`: its parts stand under each other.
 - **Do** use it for at most three facts per row. **Don't** use it where someone wants to sort or filter.
@@ -192,7 +192,7 @@ How a part of the site stands when there is nothing to list.
 
 Facts about one thing. Chosen: two columns, stacked when narrow.
 
-- **Component**: [`MetaList`](../../apps/web/src/lib/admin/ui/display/MetaList.svelte).
+- **Component**: [`MetaList`](../../apps/web/src/lib/admin/ui/facts/MetaList.svelte).
 - **Tokens**: the white card of a table with a hairline between pairs; the term in `--color-muted-fg` and normal weight in a narrow first column of 10rem, the value beside it; under 32rem the term stands above its value. Inside a section, card, widget, row, panel or dialog the card falls away, because the outline is there already; the hairlines stay.
 - A value keeps the line breaks someone typed.
 - **Do** write a value the way a person says it, with a link where there is something to open. **Don't** write a `<dl>` in a route, or put the values far from their terms.
@@ -224,4 +224,4 @@ Facts about one thing. Chosen: two columns, stacked when narrow.
 
 ## What proves it
 
-A change to a component here is checked in the catalogue by the UI gate of [`ui-gate.spec.ts`](../../apps/web/e2e/ui-gate.spec.ts): 320 CSS px and 200% text in both admin locales, whole labels, targets of 44 px, axe in light and dark. On every admin route it also measures that a group of fields has no outline and that no card stands inside another outline ([`outline.ts`](../../apps/web/e2e/lib/outline.ts)). The budget under [Page order](#page-order) is measured on the content list by [`page-order.ts`](../../apps/web/e2e/lib/content-admin/page-order.ts): the first row within 200 px, a row of one line within 52 px, the box in its own column, the form for several rows under the list, and a title without a line at rest. The other list screens are held to the first of those by [`list-order.ts`](../../apps/web/e2e/lib/lists/list-order.ts), with the layout gate at 320 CSS px in both text sizes: a screen that moves to the pattern is added to its list. Media as a list has the fuller check of the content list in [`media/list-order.ts`](../../apps/web/e2e/lib/media/list-order.ts), and the same form under its grid.
+A change to a component here is checked in the catalogue by the UI gate of [`ui-gate.spec.ts`](../../apps/web/e2e/ui-gate.spec.ts): 320 CSS px and 200% text in both admin locales, whole labels, targets of 44 px, axe in light and dark. On every admin route it also measures that a group of fields has no outline and that no card stands inside another outline ([`outline.ts`](../../apps/web/e2e/lib/admin/outline.ts)). The budget under [Page order](#page-order) is measured on the content list by [`page-order.ts`](../../apps/web/e2e/lib/content-admin/page-order.ts): the first row within 200 px, a row of one line within 52 px, the box in its own column, the form for several rows under the list, and a title without a line at rest. The other list screens are held to the first of those by [`list-order.ts`](../../apps/web/e2e/lib/lists/list-order.ts), with the layout gate at 320 CSS px in both text sizes: a screen that moves to the pattern is added to its list. Media as a list has the fuller check of the content list in [`media/list-order.ts`](../../apps/web/e2e/lib/media/list-order.ts), and the same form under its grid.

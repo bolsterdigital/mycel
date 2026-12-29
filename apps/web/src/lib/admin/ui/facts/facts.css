@@ -73,7 +73,7 @@
     > div {
     padding-inline: 0;
   }
-  /* Short facts side by side (#113, an API key's prefix and dates): each term above its value,
+  /* Short facts side by side (an API key's prefix and dates): each term above its value,
      the pairs in a wrapping row, so a card of four short facts is a few lines high instead of a
      column of label-value lines with the values far to the right. A `wide` pair (a long role
      list) takes a line of its own. Below 32rem the pairs stack like any meta list. */

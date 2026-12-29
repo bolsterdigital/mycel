@@ -1,7 +1,7 @@
 // The admin's shared components and page patterns (brief #56 § A, § B): every admin screen is
 // built from these, on the tokens of theme/admin.css and the styles of ui.css. One import path
 // keeps screens from reaching into single files, so a component can be split or renamed here
-// without touching them. The files sit in groups (page, nav, form, feedback, display, list; #94) so a
+// without touching them. The files sit in groups (page, nav, form, feedback, display, facts, list; #94) so a
 // new component lands next to its kind instead of at the bottom of one flat list.
 export { default as Actions } from './display/Actions.svelte';
 export { default as Badge } from './feedback/Badge.svelte';
@@ -23,8 +23,8 @@ export { default as CopyField } from './form/CopyField.svelte';
 export { default as DetailPage } from './page/DetailPage.svelte';
 export { default as DocumentOutline } from './nav/DocumentOutline.svelte';
 export { default as DashboardWidget } from './display/DashboardWidget.svelte';
-export { default as Row } from './display/Row.svelte';
-export { default as Rows } from './display/Rows.svelte';
+export { default as Row } from './facts/Row.svelte';
+export { default as Rows } from './facts/Rows.svelte';
 export { default as RowActions } from './display/RowActions.svelte';
 export { default as RowSelect } from './list/RowSelect.svelte';
 export { default as Dialog } from './feedback/Dialog.svelte';
@@ -41,7 +41,7 @@ export { default as ItemBar } from './page/ItemBar.svelte';
 export { default as KeyReveal } from './form/KeyReveal.svelte';
 export { default as LocaleSwitch } from './nav/LocaleSwitch.svelte';
 export { default as MediaPicker } from './form/MediaPicker.svelte';
-export { default as MetaList } from './display/MetaList.svelte';
+export { default as MetaList } from './facts/MetaList.svelte';
 export { default as OperatorAvatar } from './OperatorAvatar.svelte';
 export { default as NavGroup } from './nav/NavGroup.svelte';
 export { default as Notice } from './feedback/Notice.svelte';

@@ -21,7 +21,7 @@ import { expectNoAxeViolations } from './lib/axe';
 import { tenantId, withInvoker, asOwner } from './lib/invoker';
 import { NARROW, TEXT_SIZES, focusObscuredProblems, layoutGate, setTextSize } from './lib/layout';
 import { forwarded, login } from './lib/login';
-import { outlineProblems } from './lib/outline';
+import { outlineProblems } from './lib/admin/outline';
 import { openPublication } from './lib/publication';
 import { checkListScreens } from './lib/lists/list-order';
 import { exerciseAdminIcons } from './lib/navigation/admin-icons';

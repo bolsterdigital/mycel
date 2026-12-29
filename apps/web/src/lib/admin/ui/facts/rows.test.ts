@@ -1,6 +1,6 @@
 // Component tests of Rows and Row (admin-patterns.md, Rows in a card): rendered with
 // `svelte/server`, as the admin serves it. That their card falls away inside another outline is
-// measured in the browser (e2e/lib/outline.ts). A file of its own: ui.test.ts is at its ceiling.
+// measured in the browser (e2e/lib/admin/outline.ts). A file of its own: ui.test.ts is at its ceiling.
 import { describe, expect, it } from 'vitest';
 import { createRawSnippet, type Component } from 'svelte';
 import { render } from 'svelte/server';
