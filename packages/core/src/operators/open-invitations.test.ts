@@ -21,7 +21,7 @@ import {
 import { buildRegistry, useCases } from '../use-cases.js';
 import { inviteMailSubscriber } from './mail.js';
 import { MEMBER_INVITED } from './model.js';
-import { listOpenInvitations, releaseInvitation } from './open-invitations.js';
+import { listOpenInvitations, listSiteMembers, releaseInvitation } from './open-invitations.js';
 
 const HOUR = 60 * 60 * 1000;
 const BY = { actorId: 'token-fp', requestId: 'req-1' };
@@ -114,6 +114,26 @@ describe('invitations that wait for the hoster', () => {
       clock.advance(1000);
       await login('a@example.org');
       expect((await open()).map((i) => i.email)).toEqual(['b@example.org']);
+    });
+
+    it('shows the hoster who has access: an address and whether they came in, oldest first', async () => {
+      const a = await invite('a@example.org');
+      clock.advance(HOUR);
+      const b = await invite('b@example.org');
+      clock.advance(1000);
+      await login('a@example.org');
+      const members = () => uow.run(platform, listSiteMembers);
+      const adminId = (admin.actor as { operatorId: string }).operatorId;
+      const first = { operatorId: adminId, email: 'admin@example.org', invitationOpen: false };
+      const second = { operatorId: a.operatorId, email: 'a@example.org', invitationOpen: false };
+      expect(await members()).toEqual([
+        first,
+        second,
+        { operatorId: b.operatorId, email: 'b@example.org', invitationOpen: true },
+      ]);
+      // Whoever lost their membership has no access, although their account still exists.
+      await invoker.run(useCases.removeMember, admin, { operatorId: b.operatorId });
+      expect(await members()).toEqual([first, second]);
     });
 
     it('lets exactly one mail go when the hoster releases, with an audit row', async () => {

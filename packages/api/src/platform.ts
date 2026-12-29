@@ -27,6 +27,7 @@ import {
   type OpenInvitation,
   type OperatorErasureResult,
   notFound,
+  type SiteMember,
   SiteVisibility,
   TenantRemovalInput,
   type TenantRemoval,
@@ -75,6 +76,11 @@ export interface PlatformStore {
    * an unknown tenant.
    */
   invitations(id: string): Promise<OpenInvitation[] | null>;
+  /**
+   * Everyone with access to the site, read in its own transaction: an address and whether they
+   * came in. Null for an unknown tenant.
+   */
+  members(id: string): Promise<SiteMember[] | null>;
   /** Send the mail of one open invitation, once a day at most; null for an unknown tenant. */
   sendInvitation(id: string, operatorId: string): Promise<OpenInvitation | null>;
   /** ADR 035 rules 1 to 3: the account, its memberships and keys on every tenant, by id. */
@@ -212,6 +218,12 @@ export function createPlatformApp({
   // held back. The log names the operator id, never the address.
   app.get('/tenants/:id/invitations', async (c) =>
     c.json({ invitations: found(await store.invitations(parse(Id, c.req.param('id')))) })
+  );
+
+  // Who has access to a site, for the hoster who turns on a second login step for each of them at
+  // the identity provider before the site may do more. An address each, in no log line.
+  app.get('/tenants/:id/members', async (c) =>
+    c.json({ members: found(await store.members(parse(Id, c.req.param('id')))) })
   );
 
   app.post('/tenants/:id/invitations/:operatorId/send', async (c) => {
