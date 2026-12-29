@@ -65,7 +65,7 @@
           <form method="post" action={action('cancel')} class="own-gift-form">
             <input type="hidden" name="gift" value={gift.id} />
             <p>{gift.cancelFor.hint}</p>
-            <button type="submit">{gift.cancelFor.confirm}</button>
+            <button type="submit" class="button">{gift.cancelFor.confirm}</button>
           </form>
         </details>
       {/if}
@@ -87,19 +87,19 @@
               aria-describedby="amount-hint-{gift.id}"
             />
           </div>
-          <button type="submit">{labels.amountSubmit}</button>
+          <button type="submit" class="button">{labels.amountSubmit}</button>
         </form>
         <form method="post" action={action(gift.paused ? 'resume' : 'pause')} class="own-gift-form">
           <input type="hidden" name="gift" value={gift.id} />
           {#if !gift.paused}<p class="hint">{labels.pauseHint}</p>{/if}
-          <button type="submit">{gift.paused ? labels.resume : labels.pause}</button>
+          <button type="submit" class="button">{gift.paused ? labels.resume : labels.pause}</button>
         </form>
         <details class="own-gift-stop">
           <summary>{labels.stop}</summary>
           <form method="post" action={action('cancel')} class="own-gift-form">
             <input type="hidden" name="gift" value={gift.id} />
             <p>{labels.stopHint}</p>
-            <button type="submit">{labels.stopConfirm}</button>
+            <button type="submit" class="button">{labels.stopConfirm}</button>
           </form>
         </details>
       {/if}

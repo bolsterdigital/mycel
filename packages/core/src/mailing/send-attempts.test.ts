@@ -148,8 +148,15 @@ describe('sendOnce (ADR 019 rule 6)', () => {
   });
 
   it('takes one claim when two deliveries start at the same moment', async () => {
-    const results = await Promise.all([send(), send()]);
-    expect(results.sort()).toEqual(['deferred', 'sent']);
+    // The one with the claim waits at the provider until the other has its answer. Each hashes the
+    // address on a thread of its own, so without that wait the other can come so late that the mail
+    // has been sent, and hear `skipped`.
+    let release!: () => void;
+    mailer.gate = new Promise((r) => (release = r));
+    const both = [send(), send()];
+    expect(await Promise.race(both)).toBe('deferred');
+    release();
+    expect((await Promise.all(both)).sort()).toEqual(['deferred', 'sent']);
     expect(mailer.calls).toHaveLength(1);
   });
 

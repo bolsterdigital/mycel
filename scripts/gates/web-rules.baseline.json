@@ -20,6 +20,7 @@
   },
   "viewport-height": {},
   "public-box-shadow": {},
+  "public-bare-button": {},
   "admin-script-tag": {
     "apps/web/src/lib/admin/trusted/AdminScript.svelte": 1
   },

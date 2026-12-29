@@ -16,8 +16,10 @@
   <p>{consent.copy.body}</p>
   <form method="post" action={consent.action} class="consent-actions">
     <input type="hidden" name="return" value={consent.back} />
-    <button type="submit" name="choice" value="all">{consent.copy.accept}</button>
-    <button type="submit" name="choice" value="necessary">{consent.copy.necessary}</button>
+    <button type="submit" class="button" name="choice" value="all">{consent.copy.accept}</button>
+    <button type="submit" class="button" name="choice" value="necessary"
+      >{consent.copy.necessary}</button
+    >
     <a href={consent.choiceHref}>{consent.copy.choose}</a>
   </form>
 </section>
