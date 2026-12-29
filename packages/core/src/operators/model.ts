@@ -94,6 +94,18 @@ export const OpenInvitation = z.object({
 });
 export type OpenInvitation = z.infer<typeof OpenInvitation>;
 
+/**
+ * Someone with access to a site as the hoster reads them: whose account at the identity provider
+ * must ask for a second step before the site may do more. `invitationOpen` marks who may not have
+ * an account there yet. No name, capability or login time: the hoster needs none of them.
+ */
+export const SiteMember = z.object({
+  operatorId: z.string().guid(),
+  email: z.string().email(),
+  invitationOpen: z.boolean(),
+});
+export type SiteMember = z.infer<typeof SiteMember>;
+
 /** One invitation mail per address per day beyond the first, like the reader's sign-in link. */
 export const INVITE_RESEND_COOLDOWN_SECONDS = 24 * 60 * 60;
 

@@ -5,6 +5,12 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// A push to main usually reuses the queue's run and leaves no summary of its own, so the summary
+// the queue measured on the commit it landed counts as main's. A queue entry that dropped out may
+// be read too: a baseline is a diagnostic and never decides.
+export const isMainSummary = (branch) =>
+  branch === 'main' || /^gh-readonly-queue\/main\//.test(branch ?? '');
+
 export function compareBaseline(current, previous) {
   if (!previous || previous.state !== 'pass')
     return { state: 'no baseline', reason: 'no successful predecessor' };
@@ -43,7 +49,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     (a) =>
       !a.expired &&
       String(a.workflow_run.id) !== process.env.GITHUB_RUN_ID &&
-      a.workflow_run.head_branch === 'main'
+      isMainSummary(a.workflow_run.head_branch)
   );
   if (previous) {
     mkdirSync('.scratch/quality-baseline', { recursive: true });

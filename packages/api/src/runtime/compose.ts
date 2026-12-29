@@ -33,6 +33,7 @@ import {
   inviteMailSource,
   inviteMailSubscriber,
   listOpenInvitations,
+  listSiteMembers,
   signinMailSource,
   signinMailSubscriber,
   GIVING_MAIL_SUBSCRIBER,
@@ -510,6 +511,13 @@ export function createRuntime(
               ? uow.run(
                   systemPrincipal(id, 'platform', await identity.tenantAccess(id)),
                   listOpenInvitations
+                )
+              : null,
+          members: async (id) =>
+            (await getTenant(authDb, id))
+              ? uow.run(
+                  systemPrincipal(id, 'platform', await identity.tenantAccess(id)),
+                  listSiteMembers
                 )
               : null,
           sendInvitation: async (id, operatorId) => {

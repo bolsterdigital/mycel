@@ -25,6 +25,7 @@ Every request carries `Authorization: Bearer <PLATFORM_API_TOKEN>`; without it, 
 | `GET /platform/tenants/:id`                               |                                                                       | tenant, or `404`                                                                               |
 | `GET /platform/tenants/:id/usage`                         |                                                                       | usage, or `404`                                                                                |
 | `GET /platform/tenants/:id/invitations`                   |                                                                       | `{ invitations: [{ operatorId, email, invitedAt }] }`, or `404`                                |
+| `GET /platform/tenants/:id/members`                       |                                                                       | `{ members: [{ operatorId, email, invitationOpen }] }`, or `404`                               |
 | `POST /platform/tenants/:id/invitations/:operatorId/send` |                                                                       | the invitation; `409` when it was used or a mail went today, `403` for a suspended site, `404` |
 | `PUT /platform/tenants/:id/entitlements`                  | the full document (any subset of the keys below)                      | tenant, `400` on an unknown key                                                                |
 | `PUT /platform/tenants/:id/status`                        | `{ status: "active" \| "suspended" }`                                 | tenant                                                                                         |
@@ -71,7 +72,7 @@ A **tenant** in an answer:
 }
 ```
 
-`admins` says whether the person the hoster made administrator has come in. `invitationOpen` is true while a member with `tenant:admin` has not logged in since that membership was made; `lastLoginAt` is the latest login of an administrator who has, or `null`. It answers "did they get in" after `POST /platform/tenants/:id/admin` without the hoster reading who the members are: a yes or no and a time, never an address or a name. An operator's login is recorded for the installation, not per site, so the time is their last login anywhere, counted only once it is later than their membership of this site.
+`admins` says whether the person the hoster made administrator has come in. `invitationOpen` is true while a member with `tenant:admin` has not logged in since that membership was made; `lastLoginAt` is the latest login of an administrator who has, or `null`. It answers "did they get in" after `POST /platform/tenants/:id/admin` with a yes or no and a time, never an address or a name; who the members are is a route of its own ([Who has access](#who-has-access-to-a-site)). An operator's login is recorded for the installation, not per site, so the time is their last login anywhere, counted only once it is later than their membership of this site.
 
 `POST /platform/tenants` refuses an existing slug, a slug whose platform hostname (`<slug>.<PLATFORM_DOMAIN>`) is the host of `PUBLIC_BASE_URL` or a development host, and a slug whose platform hostname some tenant already holds. It creates the platform hostname, verified and primary, in the same transaction.
 
@@ -82,6 +83,23 @@ Every mutation writes one row to the tenant's audit log in the same transaction 
 ADR 035. An operator account belongs to the installation, not to a site, so only the installation erases it: a person asks the maintainer, who runs the operation with the **operator id**; nothing derives an operator from an address, a name or an identity-provider subject. `POST /platform/operators/:id/erase` (or `mycel operators erase <id>`) removes, in one transaction, the account row (address, name, issuer and subject, a pending invitation included, and the preferences), every membership of that id and every API key it made on every site, and appends the id to the installation register `operator_erasures` (an id and a time, never an address). The answer lists per site whether a membership went, how many keys were revoked, how many archives expired, and `withoutAdmin` when no member holds `tenant:admin` any more; `changed: false` with `alreadyRegistered: true` means a repeated request found nothing left. Ids in revisions, plans, audit rows and keys stay; every screen shows them as a former team member. Names in free text (prose, key labels, connection purposes) are not found from an id, and the answer says so. Each affected site gets one audit row `platform.operator.erase` with effect `erase` and the operator id as subject; the number of revoked keys is in the hashed input and the revoked keys stay listed on the site. A live session of the erased operator reaches no site at once, and the admin clears its cookie on the next request. A later login with the same identity-provider account is a new account without memberships.
 
 `POST /platform/tenants/:id/admin` with `{ "email": … }` (or `mycel tenants admin-restore <slug> <e-mail>`) repairs a site without an admin: only while no member holds `tenant:admin`, checked under the site's membership lock, it gives that address `tenant:admin` through the same path as `tenant.member.invite` (a member with that address gets the capability added; otherwise a pending invitation, within `operators.max`), audited as `platform.tenant.admin_restore`. On a site that has an admin it is refused with `409`: it is no way to add an admin beside existing ones.
+
+## Who has access to a site
+
+`GET /platform/tenants/:id/members` lists everyone with a membership of the site, whatever they may do there, oldest first. It exists for one purpose: a hoster who wants everyone with access to log in with a second step before the site may do more, for instance before it takes donations, turns that step on per person at the identity provider, by address.
+
+```json
+{
+  "members": [
+    { "operatorId": "0190…", "email": "admin@example.org", "invitationOpen": false },
+    { "operatorId": "0190…", "email": "colleague@example.org", "invitationOpen": true }
+  ]
+}
+```
+
+`invitationOpen` is true while the person has not logged in since they were invited. Such a person may have no account at the identity provider yet, so an unknown address there is no reason to stop; someone who is new to this site and works on another one has an account and is listed as open too. `false` means they have logged in.
+
+The answer holds no name, no capability and no login time, and the address is in no log line; do not store or log the list, read it again when it is needed. It is read in the site's own transaction, like the usage, so the platform role has no grant on members, and another site's members are never in it. A suspended site answers too. API keys are not in the list: a key belongs to the site, not to a person who logs in. The list is of the moment: a member invited after it was read is not in it.
 
 ## Invitations that wait for the hoster
 
