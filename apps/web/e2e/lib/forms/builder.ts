@@ -761,6 +761,27 @@ async function longList(
       const row = await page.locator('.form-field-row').last().boundingBox();
       expect(row?.height).toBeLessThanOrEqual(72);
       await page.screenshot({ path: test.info().outputPath(`field-list-${locale}-1440.png`) });
+      await landsOnGeneral(page, adminPath);
     }
   }
+}
+
+/** "General" stands below the frame, which grows to the form in it while the page loads. The tab on
+ *  the settings screen and Save under "General" both end there with the section in sight. On a
+ *  narrow screen the frame stands under the list, so all of its growth counts. */
+async function landsOnGeneral(page: Page, adminPath: string) {
+  const general = page.locator('#form-settings');
+  const inSight = async (address: RegExp) => {
+    await expect(page).toHaveURL(address);
+    // Until the page has loaded, the frame may hold no document to measure.
+    await page.waitForLoadState();
+    if (test.info().project.name === 'a11y') await expect.poll(() => spare(page)).toBe(0);
+    await expect(general.locator('#form-settings-title')).toBeInViewport({ ratio: 1 });
+  };
+  await page.setViewportSize(NARROW);
+  await page.goto(adminPath + '/settings/confirmations');
+  await page.locator('button[name="leave"][value="general"]').click();
+  await inSight(/\/forms\/[a-f0-9-]+#form-settings$/);
+  await general.locator('form button').first().click();
+  await inSight(/\?\/definition#form-settings$/);
 }

@@ -7,17 +7,25 @@
 //   the same button posts the field, which asks first what to do with the input.
 // Rejected: a message from the frame with its height (the preview runs no script) and a new `src`
 // for the language (one more step in the history, so Back would not leave the page).
+//
+// The first height is set in the frame's own `load`, which the page waits for. Until the page has
+// loaded, the browser holds it at the target of its address (`#form-settings` stands below the
+// frame) and restores where a reload was. The observer comes one rendering later, when the browser
+// has let go: a form of nine fields then pushed that section out of the window. Rejected: scrolling
+// to the target from here, which first has to find out whether the editor scrolled meanwhile.
 const frame = document.querySelector('[data-form-preview]');
 
 if (frame instanceof HTMLIFrameElement) {
-  const observer = new ResizeObserver(([entry]) => {
+  const size = (form) => {
     const border = frame.offsetHeight - frame.clientHeight;
-    frame.style.blockSize = `${Math.ceil(entry.target.getBoundingClientRect().height) + border}px`;
-  });
+    frame.style.blockSize = `${Math.ceil(form.getBoundingClientRect().height) + border}px`;
+  };
+  const observer = new ResizeObserver(([entry]) => size(entry.target));
   const fit = () => {
     const shown = frame.contentDocument;
     // Before the preview arrives the frame holds an empty page; its own `load` comes here again.
     if (shown?.readyState !== 'complete' || shown.URL === 'about:blank') return;
+    size(shown.documentElement);
     observer.disconnect();
     observer.observe(shown.documentElement);
   };
@@ -31,6 +39,9 @@ if (frame instanceof HTMLIFrameElement) {
       const locale = button.value.slice('preview:'.length);
       const address = new URL(frame.src);
       address.searchParams.set('locale', locale);
+      // The document that leaves measures 0 in WebKit and Firefox. A frame that follows it shortens
+      // the page for one rendering, and the page loses its place.
+      observer.disconnect();
       frame.contentWindow.location.replace(address);
       button.form.elements.namedItem('currentPreview').value = locale;
       for (const other of languages)
