@@ -50,6 +50,23 @@ export async function exerciseAdminIcons(page: Page, locale: string, email: stri
     await toggle.click();
     await expect(page.locator('html')).toHaveAttribute('data-admin-nav', 'rail');
     await checkLinks();
+    // The label of an icon stands over the list, not under its boxes and titles. The first icon is
+    // beside the heading row, which every list with an item has.
+    const first = nav.getByRole('link').first();
+    await first.hover();
+    expect(
+      await first.evaluate((link) => {
+        const { left, top, width, height } = link.querySelector('span')!.getBoundingClientRect();
+        const steps = [0.1, 0.3, 0.5, 0.7, 0.9];
+        return steps.flatMap((x) =>
+          steps
+            .map((y) => document.elementFromPoint(left + x * width, top + y * height))
+            .filter((hit) => !link.contains(hit))
+            .map((hit) => hit?.tagName)
+        );
+      }),
+      'on top of the label'
+    ).toEqual([]);
     await page.screenshot({ path: test.info().outputPath(`admin-icons-${locale}-rail.png`) });
     await toggle.click();
   }
