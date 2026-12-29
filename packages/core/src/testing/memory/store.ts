@@ -166,6 +166,8 @@ export interface TenantStore {
   mailFollowAnnouncements: Map<string, MailFollowAnnouncement>;
   /** `site_visibility` (0117). */
   visibility: SiteVisibility;
+  /** `visit_connections` (0120), without the encryption. */
+  visitConnection: { site: string; key: string } | null;
   /** `site_passes` (0117), keyed by id. */
   sitePasses: Map<string, NewSitePass & { tokenHash: string | null }>;
   /** `launch_steps` (0085), keyed by step id. */
@@ -306,6 +308,7 @@ const emptyTenant = (): TenantStore => ({
   sendingDomain: null,
   mailFollowAnnouncements: new Map(),
   visibility: 'public',
+  visitConnection: null,
   sitePasses: new Map(),
   launchSteps: new Map(),
   resultMails: new Set(),

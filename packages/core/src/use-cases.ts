@@ -243,6 +243,7 @@ import {
   getAnalyticsTracker,
   updateAnalyticsSettings,
 } from './analytics/service.js';
+import { getSiteVisits } from './analytics/visits.js';
 import {
   getIntegrationPlacement,
   getIntegrationSettings,
@@ -536,6 +537,7 @@ export const useCases = {
   getAnalyticsSettings,
   updateAnalyticsSettings,
   getAnalyticsTracker,
+  getSiteVisits,
   getIntegrationSettings,
   updateIntegrationSettings,
   getIntegrationPlacement,

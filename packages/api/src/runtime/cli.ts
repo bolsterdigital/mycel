@@ -11,6 +11,7 @@
 // with DATABASE_URL, ADR 011 rule 1). From a checkout: `npm run mycel -- <command>`.
 
 import { readFile } from 'node:fs/promises';
+import { text } from 'node:stream/consumers';
 import { fileURLToPath } from 'node:url';
 import {
   AdminRestoreInput,
@@ -23,6 +24,7 @@ import {
   SiteFontRole,
   SiteFontStyle,
   SiteFontWeight,
+  VisitConnectionInput,
   type SiteVisibility,
   type TenantStatus,
 } from '@mycel/core';
@@ -70,6 +72,9 @@ export const USAGE = `usage:
   mycel tenants removals
   mycel tenants removals apply
   mycel tenants removals revoke <slug>
+  mycel visits connect <slug> <site in the counter> (the key on standard input)
+  mycel visits show <slug>
+  mycel visits disconnect <slug>
   mycel ops summary
   mycel ops list jobs|outbox|mail [<slug>]
   mycel ops retry jobs|outbox <id>
@@ -105,6 +110,8 @@ export type Command =
   | { kind: 'removals.list' }
   | { kind: 'removals.apply' }
   | { kind: 'removals.revoke'; slug: string }
+  | { kind: 'visits.connect'; slug: string; site: string }
+  | { kind: 'visits.show' | 'visits.disconnect'; slug: string }
   | { kind: 'ops.summary' }
   | { kind: 'ops.list'; list: 'jobs' | 'outbox' | 'mail'; slug?: string }
   | { kind: 'ops.recover'; action: 'retry' | 'close'; queue: 'jobs' | 'outbox'; id: string }
@@ -410,6 +417,11 @@ export function parseCommand(argv: readonly string[]): Command {
       throw new UsageError('status is active or suspended');
     return { kind: 'status.set', slug: rest[0], status };
   }
+  // The key is no argument: a command line is visible to every process and kept in a history.
+  if (noun === 'visits' && verb === 'connect' && rest[0] && rest[1] && rest.length === 2)
+    return { kind: 'visits.connect', slug: rest[0], site: rest[1] };
+  if (noun === 'visits' && (verb === 'show' || verb === 'disconnect') && rest[0] && !rest[1])
+    return { kind: `visits.${verb}`, slug: rest[0] };
   if (noun === 'operators' && verb === 'erase' && rest[0] && rest.length === 1)
     return { kind: 'operators.erase', operatorId: rest[0] };
   if (noun === 'tenants' && verb === 'admin-restore' && rest[0] && rest[1] && rest.length === 2)
@@ -482,7 +494,7 @@ async function main(argv: string[]): Promise<number> {
   // Every mutation writes an audit row as `platform`, actor `cli` (TODO #17b).
   const by = { actorId: 'cli', hasher: inputHasherOf(config) };
   const platform = platformOf(config);
-  const store = platformOperations(db, platform, () => by);
+  const store = platformOperations(db, platform, () => by, config.CONNECTION_CREDENTIAL_KEY);
   const found = (t: PlatformTenant | null, slug: string) => {
     if (!t) throw new Error(`no tenant with slug "${slug}"`);
     return t;
@@ -525,6 +537,30 @@ async function main(argv: string[]): Promise<number> {
         else console.log(`blob: bucket ${s3.bucket} ${await ensureS3Bucket(s3)}`);
         break;
       }
+      case 'visits.connect': {
+        const { id } = await bySlug(command.slug);
+        const input = VisitConnectionInput.safeParse({
+          site: command.site,
+          key: (await text(process.stdin)).trim(),
+        });
+        // Which of the two is wrong, never what it was.
+        if (!input.success)
+          throw new Error(`visits connect: ${input.error.issues[0]!.path.join('.')} is not valid`);
+        const made = await store.connectVisits(id, input.data);
+        console.log(`${command.slug}\t${made!.site}\tconnected`);
+        break;
+      }
+      case 'visits.show': {
+        const { connection } = (await store.visitConnection((await bySlug(command.slug)).id))!;
+        console.log(
+          `${command.slug}\t${connection ? `${connection.site}\tsince ${connection.connectedAt}` : 'not connected'}`
+        );
+        break;
+      }
+      case 'visits.disconnect':
+        await store.disconnectVisits((await bySlug(command.slug)).id);
+        console.log(`${command.slug}\tnot connected`);
+        break;
       case 'tenants.list':
         for (const t of await store.list()) console.log(show(t));
         break;
