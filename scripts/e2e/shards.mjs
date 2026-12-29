@@ -40,8 +40,10 @@ export const SHARDS = [
  * 819 to 820 for words taken out, cut or formatted: one flow, from the first change to the site.
  * From 820 to 821 for where a list screen starts: one run over eight lists, each one number.
  * From 821 to 822 for a second login step: one flow, from one step to the way back in with two.
+ * From 822 to 823 for the visits of a site: one flow over the three ways of not knowing, the
+ * numbers and a dashboard that does not wait, which only a page with and without a script shows.
  */
-export const MAX_RUNS = 822;
+export const MAX_RUNS = 823;
 
 /** The Playwright arguments for shard `plan`, counted from one; null when there is no such shard. */
 export const specsOf = (plan) =>
