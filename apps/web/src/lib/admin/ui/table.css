@@ -25,6 +25,15 @@
     padding-inline-start: 0;
   }
 
+  /* A list fills its card, however short: lines that stop halfway leave an empty half beside them
+     (owner decision, 2026-12-29). Without a card of its own there is no edge to reach, and a
+     table inside a section stays as wide as its content. Rejected: that content width for every
+     list of records, from before a list had a card. */
+  :is(.ui-settings-section, .ui-form-card, .ui-fieldset) .ui-table-scroll .ui-table.stack {
+    width: auto;
+    max-width: 100%;
+  }
+
   @container (max-width: 36rem) {
     :is(.ui-settings-section, .ui-form-card, .ui-fieldset)
       .ui-table-scroll

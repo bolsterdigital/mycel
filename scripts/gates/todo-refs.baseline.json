@@ -117,7 +117,7 @@
   "apps/web/src/lib/admin/ui/page/Section.svelte": 1,
   "apps/web/src/lib/admin/ui/page/SettingsPage.svelte": 1,
   "apps/web/src/lib/admin/ui/page/SettingsSection.svelte": 3,
-  "apps/web/src/lib/admin/ui/ui.css": 24,
+  "apps/web/src/lib/admin/ui/ui.css": 23,
   "apps/web/src/lib/admin/ui/ui.test.ts": 7,
   "apps/web/src/lib/blocks/ArticleCard.svelte": 2,
   "apps/web/src/lib/blocks/Blocks.svelte": 2,

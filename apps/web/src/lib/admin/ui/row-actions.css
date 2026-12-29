@@ -62,8 +62,9 @@
   .ui-table .ui-row-actions-cell {
     width: 1%;
   }
-  /* A stacking table is as wide as its content; a percentage would stretch it to the card. */
-  .ui-table.stack .ui-row-actions-cell {
+  /* Inside a section a stacking table is as wide as its content (table.css); a percentage would
+     stretch it to the section. */
+  :is(.ui-settings-section, .ui-form-card, .ui-fieldset) .ui-table.stack .ui-row-actions-cell {
     width: auto;
   }
   .ui-row-menu > .ui-row-actions {
@@ -99,6 +100,10 @@
     display: none;
   }
   @container (max-width: 36rem) {
+    /* A stacked cell is a block, and a percentage would be its real width. */
+    .ui-table.stack .ui-row-actions-cell {
+      width: auto;
+    }
     .ui-table.stack .ui-row-actions.inline {
       justify-content: start;
       min-width: 0;
