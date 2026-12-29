@@ -122,8 +122,16 @@ async function measure(page: Page, { more, edit, photo, button }: Parts) {
       await show();
       if (size) await layoutGate(page, `${name} at ${size}`, '[data-photo-grid]');
       else await expectNoAxeViolations(page, { label: name });
-      if (name === 'the grid') await more(2).click();
-      else await page.keyboard.press('Escape');
+      if (name === 'the grid') {
+        // A description may end in an ellipsis on its tile; that it is missing is read whole.
+        const cut = page
+          .locator('.ui-photo-words.attention > span')
+          .evaluateAll(
+            (signals) => signals.filter((signal) => signal.scrollWidth > signal.clientWidth).length
+          );
+        expect(await cut, `signals cut off at ${size}`).toBe(0);
+        await more(2).click();
+      } else await page.keyboard.press('Escape');
     }
   }
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -139,8 +147,12 @@ async function replaceFirst(page: Page, { t, tile, photo, edit, done }: Parts) {
     .getByRole('button', { name: t('admin.block.photos.another') })
     .click();
   const files = photo(1).locator('dialog[open]');
-  await expect(files.getByRole('radio', { name: 'bomen.jpg' }).first()).toBeDisabled();
-  await files.getByRole('radio', { name: 'water.jpg' }).first().check();
+  const found = async (name: string) => {
+    await files.getByLabel(t('admin.media.picker.search')).fill(name);
+    return files.getByRole('radio', { name }).first();
+  };
+  await expect(await found('bomen.jpg')).toBeDisabled();
+  await (await found('water.jpg')).check();
   await files.getByRole('button', { name: t('admin.media.picker.done') }).click();
   await expect(photo(1).getByRole('status')).toHaveText(t('admin.block.photos.replaced'));
   await done(1).click();
