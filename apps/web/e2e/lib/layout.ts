@@ -237,7 +237,8 @@ export function layoutProblems(page: Page, within = 'body'): Promise<string[]> {
     for (const l of document.querySelectorAll(`:is(${card}) :is(label, legend, summary, dd)`)) {
       // A closed disclosure can retain stale text geometry until its first layout. Check its
       // labels when opened, just as the action checks above measure only visible controls.
-      if (!l.checkVisibility()) continue;
+      // Text for a screen reader only is a clipped pixel on purpose (the legend of a folded group).
+      if (!l.checkVisibility() || l.closest('.ui-visually-hidden')) continue;
       const box = l.closest(card)!.getBoundingClientRect();
       const range = document.createRange();
       range.selectNodeContents(l);

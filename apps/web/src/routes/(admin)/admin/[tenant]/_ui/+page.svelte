@@ -66,6 +66,7 @@
   import { formatWhen } from '#lib/admin/format.js';
   import { fill, plural, ui } from '../../../../../i18n/index.js';
   import { PATTERNS } from './patterns.js';
+  import Facts from './Facts.svelte';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
@@ -629,7 +630,7 @@
       {#snippet card(row)}
         <Card title={row.name} href="#ui-cards">
           {#snippet media()}<img src={sample} alt="" width="1200" height="900" />{/snippet}
-          <p class="muted">{size(row.size)} · {date(row.changed)}</p>
+          <p class="muted">{size(row.size)} · {date(row.changed).text}</p>
           {#snippet footer()}<Badge tone="success">{t('admin.media.access.public')}</Badge
             >{/snippet}
         </Card>
@@ -643,21 +644,7 @@
     </EmptyState>
   </section>
 
-  <section aria-labelledby="ui-meta">
-    <h2 id="ui-meta">{t('admin.ui.catalogue.meta')}</h2>
-    <MetaList
-      items={[
-        { term: t('admin.ui.catalogue.table.name'), value: data.rows[0]?.name ?? '' },
-        { term: t('admin.media.size'), value: size(data.rows[0]?.size ?? 0) },
-        { term: t('admin.media.access'), value: t('admin.media.access.public') },
-        {
-          term: t('admin.media.usage'),
-          value: plural(t, 'admin.media.usage', 1),
-          href: `${base}/content`,
-        },
-      ]}
-    />
-  </section>
+  <Facts rows={data.rows} {base} locale={data.locale} {size} {date} />
 
   <section aria-labelledby="ui-subnav">
     <h2 id="ui-subnav">{t('admin.ui.catalogue.subnav')}</h2>

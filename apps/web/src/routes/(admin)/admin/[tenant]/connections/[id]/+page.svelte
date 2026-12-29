@@ -196,7 +196,7 @@
   <Section id="details" title={t('admin.connections.details')} locale={data.locale}>
     <MetaList items={facts} />
     {#if live && allowed('connections:configure')}
-      <form method="post" action="?/update" class="ui-fields">
+      <form method="post" action="?/update" class="ui-form-card">
         <input type="hidden" name="version" value={c.version} />
         <Fieldset legend={t('admin.connections.edit')} collapsed>
           <Field
@@ -260,8 +260,7 @@
                   </select>{/snippet}
               </Field>
             {/if}
-            <fieldset>
-              <legend>{t('admin.mailchimp.forms')}</legend>
+            <Fieldset legend={t('admin.mailchimp.forms')}>
               {#each data.forms as f}<div class="ui-choice">
                   <input
                     type="checkbox"
@@ -271,7 +270,7 @@
                     checked={c.formIds.includes(f.id)}
                   /><label for={`connection-form-${f.id}`}>{f.list} · {f.id}</label>
                 </div>{/each}
-            </fieldset>{/if}
+            </Fieldset>{/if}
           <Actions><Button>{t('admin.connections.save')}</Button></Actions>
         </Fieldset>
       </form>

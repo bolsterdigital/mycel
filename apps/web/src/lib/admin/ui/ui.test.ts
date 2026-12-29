@@ -595,7 +595,7 @@ describe('FileDrop', () => {
 describe('Fieldset', () => {
   it('folds into a closed <details> when collapsed', () => {
     expect(html(Fieldset, { legend: 'Display', collapsed: true, children: text('x') })).toMatch(
-      /^<details class="ui-fold"><summary>Display<\/summary>\s*<fieldset/
+      /^<details class="ui-fold"><summary>Display<\/summary>\s*<fieldset[^>]*><legend class="ui-visually-hidden">/
     );
     expect(html(Fieldset, { legend: 'Display', children: text('x') })).toMatch(
       /^<fieldset class="ui-fieldset ui-group"><legend>Display<\/legend>/
@@ -967,7 +967,7 @@ describe('page patterns', () => {
       cancel: { href: '/admin/probe/content', label: 'Cancel' },
       children: text('FIELDS'),
     });
-    expect(out).toMatch(/<form method="post" action="\?\/create">/);
+    expect(out).toMatch(/<form method="post" action="\?\/create" class="ui-form-card">/);
     const [fields, save, cancel] = ['FIELDS', '>Create<', '>Cancel<'].map((s) => out.indexOf(s));
     expect(fields).toBeLessThan(save!);
     expect(save).toBeLessThan(cancel!);

@@ -21,6 +21,7 @@ import { expectNoAxeViolations } from './lib/axe';
 import { tenantId, withInvoker, asOwner } from './lib/invoker';
 import { NARROW, TEXT_SIZES, focusObscuredProblems, layoutGate, setTextSize } from './lib/layout';
 import { forwarded, login } from './lib/login';
+import { outlineProblems } from './lib/admin/outline';
 import { openPublication } from './lib/publication';
 import { checkListScreens } from './lib/lists/list-order';
 import { exerciseAdminIcons } from './lib/navigation/admin-icons';
@@ -84,12 +85,7 @@ test.describe('ui-gate', () => {
       for (let i = 0; i < (await folds.count()); i++)
         if (await folds.nth(i).isVisible()) await folds.nth(i).click();
     }
-    // One outline deep (#102): inside a group only a flat subgroup (Fieldset `nested`) or a
-    // Choices question, never a second outlined fieldset.
-    await expect(
-      page.locator('.ui-group fieldset:not(.ui-choices, .nested)'),
-      route.path
-    ).toHaveCount(0);
+    expect(await outlineProblems(page), route.path).toEqual([]);
     if (route.path === '/admin/probe/media/video')
       await expect(page.locator('[data-video-upload]')).toBeVisible();
     await setTextSize(page, text);

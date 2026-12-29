@@ -9,6 +9,8 @@
    nothing scrolls sideways but a table inside its own region; labels wrap at word boundaries
    inside their own control; every target is at least 44 CSS px. */
 @import './buttons.css';
+@import './page/form.css';
+@import './facts/facts.css';
 
 @layer components {
   .ui-button:focus-visible,
@@ -79,10 +81,10 @@
   /* The label gives up the room beside its ⓘ, not the ⓘ, so an ⓘ on a line of its own starts at
      the field's edge. Rejected: the ⓘ's own negative start margin, which pulled it past the left
      edge of a 320 CSS px screen at 200% text in CI's wider font. */
-  .ui-field-head > label:has(+ .ui-hint-toggle) {
+  :is(.ui-field-head > label, legend > span):has(+ .ui-hint-toggle) {
     margin-inline-end: calc(var(--space-0) - (var(--tap) - 1.25em) / 2);
   }
-  .ui-field-head > .ui-hint-toggle {
+  :is(.ui-field-head, legend) > .ui-hint-toggle {
     margin-inline-start: 0;
   }
   /* A 44px target never gives up width to a neighbour (beside a long list title it shrank below
@@ -249,32 +251,6 @@
     border-radius: var(--radius);
   }
 
-  .ui-fieldset {
-    min-width: 0;
-    margin: 0;
-    padding: var(--space-1) var(--space-2) var(--space-2);
-    border: var(--border-width) solid var(--color-border);
-    border-radius: var(--radius-lg);
-  }
-  .ui-fieldset > legend {
-    /* A legend sizes to its longest word (an e-mail address); capped, it wraps inside the set. */
-    max-inline-size: 100%;
-    padding-inline: var(--space-0);
-  }
-  .ui-fields {
-    display: grid;
-    gap: var(--space-2);
-  }
-  .ui-fieldset > .ui-hint {
-    margin-block-end: var(--space-1);
-  }
-  /* A question or a subgroup inside a group draws no outline of its own (Fieldset, #102). */
-  .ui-group .ui-choices,
-  .ui-group.nested {
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-  }
   .ui-fold > summary {
     display: flex;
     align-items: center;
@@ -609,49 +585,6 @@
     margin: var(--space-2) 0;
     padding: 0;
     list-style: none;
-  }
-
-  .ui-meta-host {
-    container-type: inline-size;
-  }
-  .ui-meta {
-    display: grid;
-    gap: var(--space-0);
-    margin: 0;
-  }
-  .ui-meta > div {
-    display: grid;
-    gap: 0 var(--space-2);
-    min-width: 0;
-  }
-  .ui-meta dt {
-    font-weight: 600;
-    color: var(--color-muted-fg);
-  }
-  .ui-meta dd {
-    margin: 0;
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-  @container (min-width: 32rem) {
-    .ui-meta > div {
-      grid-template-columns: minmax(8rem, 1fr) 2fr;
-    }
-  }
-  /* Short facts side by side (#113, an API key's prefix and dates): each term above its value,
-     the pairs in a wrapping row, so a card of four short facts is a few lines high instead of a
-     column of label-value lines with the values far to the right. A `wide` pair (a long role
-     list) takes a line of its own. Below 32rem the pairs stack like any meta list. */
-  .ui-meta.inline {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-1) var(--space-3);
-  }
-  .ui-meta.inline > div {
-    grid-template-columns: none;
-  }
-  .ui-meta.inline > .wide {
-    flex-basis: 100%;
   }
 
   .ui-subnav ul {
@@ -1055,15 +988,6 @@
     flex-wrap: wrap;
     gap: var(--space-1);
     max-width: 100%;
-  }
-
-  .ui-meta-links {
-    margin: var(--space-0) 0 0;
-    padding-inline-start: var(--space-2);
-  }
-  .ui-meta-links a {
-    display: inline-block;
-    padding-block: 0.375rem;
   }
 
   /* What an empty field inherits (#86): one muted line under the field, the image as a small
@@ -2206,12 +2130,6 @@
     }
   }
 
-  .ui-form-page form {
-    display: grid;
-    gap: var(--space-2);
-    max-width: var(--form-width);
-  }
-
   /* StatusSummary: the verdict of a site's work in the form of a StatusLine (#116); `unknown`
      keeps its dashed border, so it never looks like `ok`. */
   .ui-status-summary {
@@ -2829,55 +2747,6 @@
   .attention .ui-status-summary-head > .ui-status-mark {
     color: var(--status-warning-fg);
     background: var(--status-warning-bg);
-  }
-
-  /* A list as rows in one card (waiting work, stuck tasks, latest actions, connections): what on
-     the left, its state, the time on the right and muted. Below 36rem a row stacks. */
-  .ui-rows {
-    container-type: inline-size;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    color: var(--color-surface-fg);
-    background: var(--color-surface-bg);
-    border: var(--border-width) solid var(--color-border);
-    border-radius: var(--radius);
-  }
-  .ui-row {
-    display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
-    gap: var(--space-0) var(--space-2);
-    align-items: baseline;
-    padding: 0.75rem min(var(--space-2), 4vw);
-    overflow-wrap: anywhere;
-  }
-  .ui-row + .ui-row {
-    border-block-start: var(--border-width) solid var(--color-border);
-  }
-  .ui-row > * {
-    margin: 0;
-  }
-  /* A row that holds more than three facts (a stuck task with its error and actions) is a block. */
-  .ui-row.block {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-1);
-  }
-  .ui-row-state {
-    color: var(--color-muted-fg);
-  }
-  .ui-row-time {
-    font-size: var(--step-0);
-    color: var(--color-muted-fg);
-    text-align: end;
-  }
-  @container (max-width: 36rem) {
-    .ui-row {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .ui-row-time {
-      text-align: start;
-    }
   }
 
   /* Table: in the same card as the rows, its column headings small and muted. */

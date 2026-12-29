@@ -20,6 +20,8 @@
     Field,
     Notice,
     PageHeader,
+    Row,
+    Rows,
     Section,
     Select,
     StatusSummary,
@@ -174,16 +176,16 @@
     >
       <form method="post" action="?/save">
         {#if shown.length}
-          <ul class="ui-rows">
+          <Rows>
             {#each shown as step (step.id)}{@render row(step)}{/each}
-          </ul>
+          </Rows>
         {/if}
         {#if off.length}
           <details class="ui-fold">
             <summary>{plural(t, 'admin.launch.off', off.length)}</summary>
-            <ul class="ui-rows">
+            <Rows>
               {#each off as step (step.id)}{@render row(step)}{/each}
-            </ul>
+            </Rows>
           </details>
         {/if}
         <Actions>
@@ -199,7 +201,7 @@
   {@const found = finding(step)}
   {@const tick = toggle(step)}
   {@const href = fix(step)}
-  <li class="ui-row block" id="step-{step.id}" data-step={step.id}>
+  <Row block id="step-{step.id}" data-step={step.id}>
     <h3 id="step-{step.id}-title">{title(step.id)}</h3>
     <ul class="ui-badges">
       <li><Badge tone={b.tone}>{b.text}</Badge></li>
@@ -271,5 +273,5 @@
         </div>
       </details>
     </div>
-  </li>
+  </Row>
 {/snippet}

@@ -164,6 +164,7 @@
     <noscript><p>{t('admin.video.scriptRequired')}</p></noscript>
     <form
       hidden
+      class="ui-form-card"
       data-video-upload
       data-endpoint="{base}/video/upload"
       data-failed={t('admin.video.failed')}

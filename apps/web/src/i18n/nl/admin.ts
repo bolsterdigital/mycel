@@ -753,6 +753,7 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.ui.catalogue.empty.body': 'Artikelen verschijnen op de nieuwspagina en in de nieuwsbrief.',
   'admin.ui.catalogue.empty.action': 'Schrijf het eerste artikel',
   'admin.ui.catalogue.meta': 'Metadata',
+  'admin.ui.catalogue.rows': 'Rijen in een kaart',
   'admin.ui.catalogue.subnav': 'Subnavigatie',
   'admin.ui.catalogue.subnav.general': 'Algemeen',
   'admin.ui.catalogue.subnav.theme': 'Thema',
