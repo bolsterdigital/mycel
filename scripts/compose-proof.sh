@@ -50,6 +50,24 @@ dc run --rm -T worker mycel setup --tenant demo --name Demo --locales nl,en \
   --operator admin@example.test --hostname www.demo-site.test |
   grep -q '^nothing changed$' && ok 'mycel setup is idempotent' || fail 'mycel setup rerun'
 
+# Every name that must have a certificate answers first, within 90 seconds together. On a fresh
+# start Caddy clears empty certificate folders and can take the one its first certificate is about
+# to be written to; it tries again after 60 seconds, and the checks below would call that a broken
+# release. A name that stays silent ends the proof here. The two names that must not get a
+# certificate do not wait: silence is their right answer. Rejected: a retry inside `outside`, which
+# would hide a site that answers only now and then.
+certificate_deadline=$(($(date +%s) + 90))
+for host in demo.example.test admin.example.test api.example.test; do
+  while [ "$(outside "$host" /healthz)" = 000 ]; do
+    if [ "$(date +%s)" -ge "$certificate_deadline" ]; then
+      fail "certificate for $host: no answer within 90 seconds"
+      exit 1
+    fi
+    sleep 2
+  done
+  ok "certificate for $host"
+done
+
 # From outside, through Caddy (on-demand certificate after Caddy asked the application).
 expect 'site /healthz via Caddy' 200 "$(outside demo.example.test /healthz)"
 expect 'admin origin /healthz via Caddy' 200 "$(outside admin.example.test /healthz)"
