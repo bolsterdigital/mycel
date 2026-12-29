@@ -17,7 +17,7 @@ import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { runInNewContext } from 'node:vm';
 import { protectReports } from './protect.mjs';
-import { compareBaseline } from './baseline.mjs';
+import { compareBaseline, isMainSummary } from './baseline.mjs';
 import { IdentityGatherer, IdentityAudit } from './gatherer.mjs';
 import { matrix } from './matrix.mjs';
 import { status as qualityStatus } from './status.mjs';
@@ -195,6 +195,12 @@ test('authenticated originals survive public-key encryption and round-trip local
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+test('a baseline comes from main or from its merge queue, never from a pull request branch', () => {
+  assert.equal(isMainSummary('main'), true);
+  assert.equal(isMainSummary('gh-readonly-queue/main/pr-7-abc'), true);
+  for (const branch of ['feat/main', 'gh-readonly-queue/next/pr-7-abc', null])
+    assert.equal(isMainSummary(branch), false, String(branch));
 });
 test('failed or mismatched baselines cannot redefine absolute acceptance', () => {
   const current = { fixtureHash: 'a', environment: { lighthouse: '13.5.0' }, cells: [] };
@@ -689,7 +695,7 @@ test('required quality context validates complete default and full evidence at t
     }
   }
 });
-test('a reused queue run passes only in the queue, with its run and green jobs, never on shards', () => {
+test('a reused run passes only in the queue or on main, with its run and green jobs, never on shards', () => {
   const url = 'https://github.com/o/r/actions/runs/42';
   const reused = (event, change = () => {}) => {
     const input = { ...gateFixture(event), reused: url, downloadOutcome: 'failure' };
@@ -697,23 +703,23 @@ test('a reused queue run passes only in the queue, with its run and green jobs, 
     change(input);
     return gate(input);
   };
-  assert.deepEqual(
-    [reused('merge_group').blocks, reused('merge_group').measured],
-    [false, 'reused']
-  );
-  for (const event of ['pull_request', 'push', 'schedule', 'workflow_dispatch'])
-    assert.ok(reused(event).issues.includes('reuse-outside-merge-queue'), event);
+  for (const event of ['merge_group', 'push'])
+    assert.deepEqual([reused(event).blocks, reused(event).measured], [false, 'reused'], event);
+  for (const event of ['pull_request', 'schedule', 'workflow_dispatch'])
+    assert.ok(reused(event).issues.includes('reuse-outside-queue-or-main'), event);
   const refused = [
     (i) => (i.reused = 'missing'),
     (i) => (i.needs.prepare.result = 'skipped'),
     (i) => (i.needs.measure.result = 'failure'),
     (i) => (i.needs.prepare.outputs.matrix = '{"include":[]}'),
   ];
-  for (const change of refused) assert.equal(reused('merge_group', change).blocks, true);
-  // Without the answer a queue run with no shards is a missing matrix, as before.
-  const plain = { ...gateFixture('merge_group'), downloadOutcome: 'failure' };
-  plain.run.artifacts = [];
-  assert.equal(gate(plain).blocks, true);
+  for (const event of ['merge_group', 'push']) {
+    for (const change of refused) assert.equal(reused(event, change).blocks, true, event);
+    // Without the answer a run with no shards is a missing matrix, as before.
+    const plain = { ...gateFixture(event), downloadOutcome: 'failure' };
+    plain.run.artifacts = [];
+    assert.equal(gate(plain).blocks, true, event);
+  }
 });
 test('on a reused queue run every measure step stands down and the gate still validates', () => {
   const workflow = source('.github/workflows/frontend-quality.yml');
@@ -723,6 +729,11 @@ test('on a reused queue run every measure step stands down and the gate still va
   assert.match(body('prepare'), /^    needs: reuse$/m);
   assert.match(body('prepare'), /^      reused: \$\{\{ needs\.reuse\.outputs\.reused \}\}$/m);
   assert.doesNotMatch(body('prepare'), /^    if:/m);
+  // It installs nothing then, and must not save an empty npm cache under the shared key.
+  assert.match(
+    body('prepare'),
+    /^          cache: \$\{\{ env\.REUSED != 'true' && 'npm' \|\| '' \}\}$/m
+  );
   const measure = body('measure');
   assert.doesNotMatch(measure, /^    if:/m);
   assert.match(measure, /^      REUSED: \$\{\{ needs\.prepare\.outputs\.reused \}\}$/m);
