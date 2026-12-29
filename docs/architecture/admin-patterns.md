@@ -216,9 +216,24 @@ Facts about one thing. Chosen: two columns, stacked when narrow.
 - **Component**: [`SettingsSection`](../../apps/web/src/lib/admin/ui/page/SettingsSection.svelte) for a part with its own save, [`FormPage`](../../apps/web/src/lib/admin/ui/page/FormPage.svelte) for something new, [`Fieldset`](../../apps/web/src/lib/admin/ui/form/Fieldset.svelte) for a group and [`Field`](../../apps/web/src/lib/admin/ui/form/Field.svelte) for one control.
 - **Tokens**: a white card with `--radius-lg` and `--space-2` padding, at most `--form-width`; heading `--step-1`; `--space-2` between fields. A group inside the card has a subheading and no outline; a hairline stands between one group and the next, and after a group that a single field follows. A group inside a group has only its subheading.
 - `FormPage` draws the card. A form on another screen that is no `SettingsSection` takes the class `ui-form-card`. In a fold the summary is the subheading, and the legend is said to a screen reader only.
+- A fold can say what holds now before it opens (`current` on a folded `Fieldset`): a surface over the full width with a chevron, the label, and under it the current state, which follows what is filled in. A refusal inside opens it.
 - **Do** order fields the way the site shows them and fold what rarely changes (`collapsed`). **Don't** draw a legend through a border, or give a two-digit number a full line.
 - **Catalogue**: `_ui/settings`, `_ui/form`, `_ui#ui-form`.
-- **In the code: components yes, screens partly.** The groups of the edit screen, a form's fields and the secret of a connection stand on the ground without a card.
+- **In the code: components yes, screens partly.** The groups of the edit screen, a form's fields and the secret of a connection stand on the ground without a card. Only the maker of a gallery's photo folds with its current state; the other folds show their label alone.
+
+## Photo grid
+
+The photos of a gallery as the editor arranges them. Chosen: a grid to look at and to order, with the fields of one photo in a dialog. Not chosen: a form per photo, which made a block of 24 photos 34,000 px high, and the layout of the carousel, in which nobody sees the whole series.
+
+- **Component**: [`PhotoGrid`](../../apps/web/src/lib/admin/ui/photos/PhotoGrid.svelte), with [`PhotoDialog`](../../apps/web/src/lib/admin/ui/photos/PhotoDialog.svelte) for one photo and [`PhotoPicker`](../../apps/web/src/lib/admin/ui/photos/PhotoPicker.svelte) for the library; [`PhotoStrip`](../../apps/web/src/lib/admin/ui/photos/PhotoStrip.svelte) shows the block at rest.
+- **Tokens**: a thumbnail of 4:3 on its focal point with `--radius-sm` and one line under it in `--step--1`; two columns on a phone, up to four where the block has the room. A dashed line in `--color-border-strong` marks what is empty: a gallery without photos, and the last tile, which adds.
+- A tile has no field and says one thing: the description, that the photo is decorative, or in `--color-warning-fg` with a mark that the description is missing or that the last save refused the photo. A missing description never holds up a save (ADR 020 rule 3).
+- The photo and "Edit" are one button. Moving and removing are in the tile's menu ([`ArrangeMenu`](../../apps/web/src/lib/admin/ui/display/ArrangeMenu.svelte), as in the row editor): whole words that submit to the `arrange` action of the screen, so they work without JavaScript. The form comes back with the focus on the photo it was about.
+- The library is on the page once per gallery, whatever the number of photos. Ticks survive a search, the button counts them, and a photo the gallery has cannot be ticked.
+- The dialog opens on the description, because that is what most photos lack. Previous, next and done stay in view at its foot (`foot` and `stay` on `Dialog`). Enter goes on to the next photo, and closing returns to the tile of the photo that was open.
+- **Do** put the choices about the layout under the grid. **Don't** ask anything about a gallery that has no photos yet, or show the admin's grid as the site's carousel.
+- **Catalogue**: `_ui#ui-photos`.
+- **In the code: yes**, on every gallery, in a page and in an article. Dragging a tile and dropping files on a gallery that has photos are not built.
 
 ## Screens without a page pattern
 

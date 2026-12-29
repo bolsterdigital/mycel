@@ -121,6 +121,7 @@ export function layoutProblems(page: Page, within = 'body'): Promise<string[]> {
       '.ui-block-card-action',
       '.ui-block-card-more > summary',
       '.ui-block-card-fold > summary',
+      '.ui-row-more > summary',
       '.ui-choice',
       '.ui-picker-option',
       '.admin-sidebar a',

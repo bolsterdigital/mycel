@@ -4,7 +4,10 @@
      invokers and a choice is an ordinary form value; static/_admin/media-picker.js adds search,
      dropping files to upload with progress, and the live thumbnail. The preview's nodes always
      exist (no {#if}) so the script and a hydrated page set the same attributes instead of
-     fighting over a subtree. Rejected: a <select> of filenames (editor trial 2026-10-28) and a separate picker
+     fighting over a subtree. `lazy` is for a picker that stands on the page many times (each
+     photo of a gallery): it comes with its own choice only and the script fetches the library on
+     opening, so without JavaScript it offers nothing and its button is not there (photo-grid.css).
+     Rejected: a <select> of filenames (editor trial 2026-10-28) and a separate picker
      page, which loses what was typed in the form. -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
@@ -28,6 +31,8 @@
     hint,
     invalid = false,
     upload = false,
+    lazy = false,
+    change,
     onchange,
     related,
   }: {
@@ -46,6 +51,10 @@
     invalid?: boolean;
     /** Offer uploading in the dialog (the operator has `media:write`). */
     upload?: boolean;
+    /** The library comes when the dialog opens; a choice is required, so "none" is not offered. */
+    lazy?: boolean;
+    /** The words of the button that replaces a choice. */
+    change?: string | undefined;
     /** For a hydrated page: the id chosen, also one the script added by searching or uploading. */
     onchange?: ((id: string) => void) | undefined;
     /** Fields that belong to this image use, without changing their names or stored shape. */
@@ -56,8 +65,11 @@
   const isDocument = $derived(accept === 'document');
   const isAudio = $derived(accept === 'audio');
   const offered = $derived(
-    options.filter((o) => !!o.document === isDocument && !!o.audio === isAudio)
+    options.filter(
+      (o) => !!o.document === isDocument && !!o.audio === isAudio && (!lazy || o.id === value)
+    )
   );
+  const again = $derived(change ?? t('admin.media.picker.change'));
   const word = $derived(
     isAudio
       ? {
@@ -103,9 +115,12 @@
       uploaded: t('admin.media.picker.uploaded'),
       failed: t('admin.media.picker.failed'),
       searchFailed: t('admin.media.picker.searchFailed'),
+      loadFailed: t('admin.media.picker.loadFailed'),
+      notImage: t('admin.block.drop.notImage'),
+      held: t('admin.block.photos.pick.held'),
       none: word.none,
       choose: word.choose,
-      change: t('admin.media.picker.change'),
+      change: again,
     })
   );
 
@@ -158,6 +173,7 @@
   data-name={name}
   data-choices="{base}/media/choices"
   data-kind={accept === 'image' ? undefined : accept}
+  data-lazy={lazy ? '' : undefined}
   data-upload={upload ? `${base}/media/upload` : undefined}
   data-copy={copy}
   onchange={changed}
@@ -184,32 +200,28 @@
         >{chosen?.label ?? (value || word.none)}</span
       >
     </div>
-    <Dialog
-      id="{id}-dialog"
-      title={label}
-      trigger={value ? t('admin.media.picker.change') : word.choose}
-      {locale}
-      wide
-    >
+    <Dialog id="{id}-dialog" title={label} trigger={value ? again : word.choose} {locale} wide>
       <div class="ui-media-picker-tools" data-picker-tools></div>
       <p class="ui-hint" data-picker-noscript>
         <a href="{base}/media" target="_blank">{word.uploadLink}</a>
       </p>
       <ul class="ui-media-grid" aria-label={word.library} data-picker-initial>
-        <li>
-          <label class="ui-media-option">
-            <input
-              type="radio"
-              {name}
-              value=""
-              checked={value === ''}
-              data-label=""
-              data-thumb=""
-            />
-            <span class="ui-media-option-blank"></span>
-            <span class="ui-media-option-name">{word.noChoice}</span>
-          </label>
-        </li>
+        {#if !lazy}
+          <li>
+            <label class="ui-media-option">
+              <input
+                type="radio"
+                {name}
+                value=""
+                checked={value === ''}
+                data-label=""
+                data-thumb=""
+              />
+              <span class="ui-media-option-blank"></span>
+              <span class="ui-media-option-name">{word.noChoice}</span>
+            </label>
+          </li>
+        {/if}
         {#if value && !offered.some((o) => o.id === value)}
           {@render option(chosen ?? { id: value, label: value, thumb: false })}
         {/if}
@@ -219,8 +231,12 @@
       </ul>
       <ul class="ui-media-grid" aria-label={word.library} data-picker-results hidden></ul>
       <Actions end>
-        <button class="ui-button" type="button" commandfor="{id}-dialog" command="close"
-          >{t('admin.media.picker.done')}</button
+        <button
+          class="ui-button"
+          type="button"
+          commandfor="{id}-dialog"
+          command="close"
+          data-picker-done>{t('admin.media.picker.done')}</button
         >
       </Actions>
     </Dialog>

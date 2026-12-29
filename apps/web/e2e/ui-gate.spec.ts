@@ -21,6 +21,7 @@ import { expectNoAxeViolations } from './lib/axe';
 import { tenantId, withInvoker, asOwner } from './lib/invoker';
 import { NARROW, TEXT_SIZES, focusObscuredProblems, layoutGate, setTextSize } from './lib/layout';
 import { forwarded, login } from './lib/login';
+import { measureCatalogue } from './lib/admin/catalogue';
 import { outlineProblems } from './lib/admin/outline';
 import { openPublication } from './lib/publication';
 import { checkListScreens } from './lib/lists/list-order';
@@ -277,7 +278,10 @@ test.describe('admin-ui', () => {
     await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toBeVisible();
     await expect(page.locator('.ui-notice')).toHaveCount(4);
     await expect(page.getByRole('alert')).toContainText('could not be uploaded');
-    await expect(page.getByLabel(/^Title/)).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByRole('textbox', { name: /^Title/ })).toHaveAttribute(
+      'aria-invalid',
+      'true'
+    );
     await expect(page.getByRole('radio', { name: 'Public' })).toBeChecked();
     await expect(page.locator('input[type="file"].ui-filedrop')).toHaveCount(1);
     await expect(page.locator('.ui-card-grid > li')).toHaveCount(3);
@@ -301,10 +305,10 @@ test.describe('admin-ui', () => {
     ).toEqual([]);
     if (!isA11y()) {
       // The catalogue holds what screens will hold: no script but KeyReveal's copy enhancement, the
-      // navigation's, a long Choices list's search and a photo field's scaling.
+      // navigation's, a long Choices list's search, a photo field's scaling and the media library's.
       await expect(
         page.locator(
-          'script:not([src="/_admin/copy.js"], [src="/_admin/nav.js"], [src="/_admin/choices.js"], [src="/_admin/drop-upload.js"], [src="/_admin/shrink-input.js"])'
+          'script:not([src="/_admin/copy.js"], [src="/_admin/nav.js"], [src="/_admin/choices.js"], [src="/_admin/drop-upload.js"], [src="/_admin/shrink-input.js"], [src="/_admin/media-picker.js"])'
         )
       ).toHaveCount(0);
       return;
@@ -354,28 +358,7 @@ test.describe('admin-ui', () => {
       test.use({ locale, viewport: NARROW });
       test('keeps every label whole and nothing scrolls sideways', async ({ page }) => {
         await open(page);
-        await setTextSize(page, '200%');
-        for (const summary of await page.locator('.ui-fold:not(.ui-confirm) > summary').all())
-          await summary.click();
-        await expect(page.locator('#ui-channels-newsletter')).toBeVisible();
-        await layoutGate(page, 'catalogue');
-        // Each stacking group stands in one column: every button as wide as its group.
-        const widths = await page.locator('.ui-actions.stack').evaluateAll((groups) =>
-          groups.map(
-            (group) =>
-              new Set(
-                [...group.querySelectorAll('.ui-button')]
-                  .map((node) => Math.round(node.getBoundingClientRect().width))
-                  // A button in a closed confirmation is not laid out (as in layoutGate).
-                  .filter((width) => width > 0)
-              ).size
-          )
-        );
-        expect(widths.length).toBeGreaterThan(1);
-        expect(widths.every((n) => n === 1)).toBe(true);
-        const trigger = page.locator('[command="show-modal"]');
-        await trigger.click();
-        await layoutGate(page, 'catalogue with the dialog open');
+        await measureCatalogue(page);
       });
     });
   }

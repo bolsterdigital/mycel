@@ -26,7 +26,7 @@ const MAX_AGE_MS = 12 * 60 * 60 * 1000;
 /** The login page only counts a submit this recent as the one that sent it there. */
 const SENT_WINDOW_MS = 10 * 60 * 1000;
 /** Controls that choose an action rather than carry the document (as in edit-screen.js). */
-const IGNORED = /^(insertType\.|at\.|patternId$|insert$|restore$|remove$)/;
+const IGNORED = /^(insertType\.|at\.|pick\.|patternId$|insert$|restore$|remove$)/;
 
 const store = (() => {
   try {

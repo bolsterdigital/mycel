@@ -112,6 +112,14 @@ test.describe('content-blocks', () => {
     // A reference-only grid or overview edits a choice (columns, number), as does a campaign card
     // (no text of its own, ADR 033 rule 4); other added types edit their first text field or textarea.
     const first = (at: Locator) => at.locator('input[type="text"], textarea').first();
+    /** Fills that field; a gallery has it in the dialog of its first photo, which the tile opens. */
+    const write = async (at: Locator, value: string) => {
+      const photo = at.locator('[data-photo]').first();
+      const inDialog = (await photo.count()) > 0;
+      if (inDialog) await photo.getByRole('button', { name: 'Foto 1 bewerken' }).click();
+      await first(at).fill(value);
+      if (inDialog) await photo.getByRole('button', { name: 'Klaar', exact: true }).click();
+    };
     const gridColumns = (at: Locator) =>
       at.locator('select[name$=".columns"], select[name$=".limit"]');
     const variant = (at: Locator) => at.locator('select[name$=".variant"]');
@@ -123,7 +131,7 @@ test.describe('content-blocks', () => {
       const at = await block(page, n);
       if (await gridColumns(at).count()) await gridColumns(at).selectOption('4');
       else if (!(await first(at).count())) await variant(at).selectOption('full');
-      else await first(at).fill(await text(at, n));
+      else await write(at, await text(at, n));
     }
     await save(page, 1);
     // Each value back in the reopened form; the old signup form and the paywall have no field

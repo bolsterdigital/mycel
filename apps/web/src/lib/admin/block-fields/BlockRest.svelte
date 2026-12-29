@@ -1,10 +1,11 @@
-<!-- The shared closed card shows text, a picture or a summary before editing. -->
+<!-- The shared closed card shows text, a picture, photos or a summary before editing. -->
 <script lang="ts">
   import BlockRow from './BlockRow.svelte';
-  import { BlockImage, BlockSummary, BlockText } from '../ui/index.js';
+  import { BlockImage, BlockSummary, BlockText, PhotoStrip } from '../ui/index.js';
   import { rowShape } from '#lib/blocks/sizes.js';
   import { BLOCK_PRESENTATION } from '../block-presentation.js';
-  import { restWords } from '../block-rest-words.js';
+  import { layoutWords, restWords } from '../block-rest-words.js';
+  import type { MediaChoice } from '../media-choice.js';
   import { thumbPath } from '../ui/thumb.js';
   import { creditText, creditWords } from '#lib/blocks/credit.js';
   import { Button } from '../ui/index.js';
@@ -48,7 +49,7 @@
     repeated?: boolean;
     /** The page is in the frame layout, where a row stands side by side. */
     wide?: boolean;
-    media: readonly { id: string; thumb: boolean }[];
+    media: readonly MediaChoice[];
   } = $props();
   const t = $derived(ui(locale));
 </script>
@@ -119,6 +120,22 @@
   {/if}
 {:else if BLOCK_PRESENTATION[b.type].rest === 'image' && b.image}
   {@render picture(b.image, 'mediaId')}
+{:else if BLOCK_PRESENTATION[b.type].rest === 'gallery'}
+  {@const { display, tiles } = BLOCK_PRESENTATION[b.type]}
+  {@const prefix = `b.${b.id}.p.`}
+  <PhotoStrip
+    list="{prefix}{tiles?.list}"
+    {values}
+    {media}
+    {locale}
+    {work}
+    {base}
+    layout={layoutWords(
+      values,
+      display.map((key) => `${prefix}${key}`),
+      t
+    )}
+  />
 {:else if BLOCK_PRESENTATION[b.type].rest === 'row' && b.text?.kind === 'row'}
   {#snippet boxed()}{#if b.image}{@render picture(b.image, 'image-mediaId')}{/if}{/snippet}
   <BlockRow view={b.text} picture={b.image ? boxed : undefined} {wide} {locale} />

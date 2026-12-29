@@ -3,7 +3,7 @@ import { selectBlockName } from '../../../static/_admin/block-name.js';
 // silently fall back to every property unfolded) and names only fields the registry has.
 import { describe, expect, it } from 'vitest';
 import { BLOCK_DEFINITIONS, BLOCK_TYPES } from '@mycel/core';
-import { BLOCK_PRESENTATION, groupOf } from './block-presentation.js';
+import { BLOCK_PRESENTATION, groupOf, listOptions } from './block-presentation.js';
 
 describe('block presentation', () => {
   it('has an entry for every registered block type and no other', () => {
@@ -62,6 +62,15 @@ describe('block presentation', () => {
 
   it('shows a row as the page sets it, with nothing to choose under display', () => {
     expect(BLOCK_PRESENTATION.row).toMatchObject({ rest: 'row', display: [], source: [] });
+  });
+
+  it('shows a gallery as its photos, chosen from the library, with its looks under display', () => {
+    expect(BLOCK_PRESENTATION.gallery).toMatchObject({ rest: 'gallery', stage: 'C2' });
+    expect(groupOf('gallery', 'variant')).toBe('display');
+    expect(groupOf('gallery', 'images')).toBe('content');
+    expect(listOptions('gallery')).toEqual({ addButton: [], chosen: ['images'] });
+    expect(listOptions('cards')).toEqual({ addButton: ['cards'], chosen: [] });
+    expect(listOptions('timeline')).toEqual({ addButton: [], chosen: [] });
   });
 
   it('shows the image pilot as a picture, with layout under display and credit as source', () => {

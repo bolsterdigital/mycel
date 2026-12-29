@@ -1,12 +1,13 @@
 // The words for a refused field in the content editor's publication panel (editor trial 2026-10-28, TODO #60):
 // core reports a path (`title.en`, `blocks.2.props.text.nl`), the editor shows the label of the
-// field it links to. Pure and client-safe, unlike lib/server; rejected: mapping in the server
+// field it links to, and of a gallery which photo it belongs to: its fields stand in that photo's
+// dialog. Pure and client-safe, unlike lib/server; rejected: mapping in the server
 // action, which would put copy keys for the same field in two places.
 
-import type { UiKey } from '../../i18n/index.js';
+import { fill, isUiKey, type Ui, type UiKey } from '../../i18n/index.js';
 
 /** Item fields by the head of a core path; `seo` and `featured` read one segment further. */
-const FIELD_LABELS: Record<string, string> = {
+const FIELD_LABELS: Record<string, UiKey> = {
   title: 'admin.content.field.title',
   lead: 'admin.content.field.lead',
   series: 'admin.content.field.series',
@@ -25,28 +26,6 @@ const FIELD_LABELS: Record<string, string> = {
   at: 'admin.content.publication.at',
 };
 
-/**
- * An issue path as the label of the field it is about (editor trial 2026-10-28, TODO #60): the copy key of that
- * label, the locale it names and, inside a block, the block's position from 1. `null` for a path
- * the editor has no label for; the panel then shows the path itself.
- */
-export function issueLabel(
-  path: string,
-  locales: readonly string[]
-): { key: string; locale: string | null; block: number | null } | null {
-  const parts = path.split('.');
-  const locale = locales.includes(parts.at(-1) ?? '') ? parts.pop()! : null;
-  if (parts[0] === 'blocks' && /^\d+$/.test(parts[1] ?? '')) {
-    const field = [...parts.slice(2)].reverse().find((p) => !/^\d+$/.test(p) && p !== 'props');
-    return field
-      ? { key: `admin.block.field.${field}`, locale, block: Number(parts[1]) + 1 }
-      : null;
-  }
-  const nested = parts[0] === 'seo' || parts[0] === 'featured';
-  const key = FIELD_LABELS[nested ? parts.slice(0, 2).join('.') : (parts[0] ?? '')];
-  return key ? { key, locale, block: null } : null;
-}
-
 /** The document fields a refused save can name (`documentFieldIssues`), with their label. */
 export const DOC_FIELDS: Record<string, UiKey> = {
   canonical: 'admin.content.field.canonical',
@@ -61,6 +40,53 @@ export const DOC_FIELDS: Record<string, UiKey> = {
   series: 'admin.content.field.series',
   dossiers: 'admin.content.dossier.title',
 };
+
+const isPlace = (part: string | undefined) => /^\d+$/.test(part ?? '');
+
+/** A path's own parts, without the locale it ends on; a caption's `mode` is no field of its own. */
+function split(path: string, locales: readonly string[]) {
+  const parts = path.replace(/\.mode$/, '').split('.');
+  return { locale: locales.includes(parts.at(-1) ?? '') ? parts.pop() : undefined, parts };
+}
+
+/** The words of a block's field, `label` or `list` for all of a list, with its photo and locale. */
+function blockWords(t: Ui, parts: readonly string[], locale: string | undefined, list = false) {
+  const field = parts.findLast((p) => !isPlace(p) && p !== 'props');
+  const key = `admin.block.${list ? 'list' : 'field'}.${field}`;
+  const label = !field ? t('admin.block.title') : isUiKey(key) ? t(key) : field;
+  const photo = parts[parts.indexOf('images') + 1];
+  const words =
+    parts.includes('images') && isPlace(photo)
+      ? fill(t('admin.content.issue.photo'), { field: label, n: Number(photo) + 1 })
+      : label;
+  return locale ? `${words} (${locale})` : words;
+}
+
+/** A refused form field in words: a document field's label, a block field's, or a whole list's. */
+export function fieldWords(t: Ui, name: string, locales: readonly string[], list = false): string {
+  if (name in DOC_FIELDS) return t(DOC_FIELDS[name]!);
+  const { parts, locale } = split(name.replace(/^(b\.[^.]+|new)\.[^.]+\.?/, ''), locales);
+  return blockWords(t, parts.filter(Boolean), locale, list);
+}
+
+/**
+ * An issue path in words (editor trial 2026-10-28, TODO #60): "Titel (en)", "Blok 3: Tekst (nl)", else the
+ * path itself, for one the editor has no label for.
+ */
+export function issueWords(t: Ui, path: string, locales: readonly string[]): string {
+  const { parts, locale } = split(path, locales);
+  const [head = '', second] = parts;
+  if (head === 'blocks' && isPlace(second))
+    return parts.length > 2
+      ? fill(t('admin.content.issue.block'), {
+          n: Number(second) + 1,
+          field: blockWords(t, parts.slice(2), locale),
+        })
+      : path;
+  const key = FIELD_LABELS[head === 'seo' || head === 'featured' ? `${head}.${second}` : head];
+  if (!key) return path;
+  return locale ? `${t(key)} (${locale})` : t(key);
+}
 
 /** The posted name of the article writer; its surface carries the same string as element id. */
 export const WRITER_FIELD = 'articleEditor';

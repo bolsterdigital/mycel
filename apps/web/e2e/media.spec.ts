@@ -1044,32 +1044,30 @@ test('the picker searches, and uploads dropped files with progress', async ({ pa
   await expect(dialog.getByText('Niets gevonden.')).toBeVisible();
   await dialog.getByLabel('Zoeken op naam of bijschrift').fill('');
 
-  // Upload two at once, and a refused one: each gets its own line; the last good one is chosen.
-  const added = [`nieuw-a-${stamp}.png`, `nieuw-b-${stamp}.png`];
-  leftovers.names.push(...added);
-  await dialog.getByLabel('Nieuwe beelden: sleep ze hierheen of kies bestanden').setInputFiles([
-    ...added.map((name) => ({ name, mimeType: 'image/png', buffer: png(400, 300) })),
-    {
-      name: `logo-${stamp}.svg`,
-      mimeType: 'image/svg+xml',
-      buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'),
-    },
-  ]);
-  for (const name of added)
-    await expect(dialog.getByText(`${name} geüpload en gekozen.`)).toBeVisible();
+  // An upload: a refused file says why, and the next one is chosen.
+  const added = `nieuw-${stamp}.png`;
+  leftovers.names.push(added);
+  const field = dialog.getByLabel('Nieuw beeld: sleep het hierheen of kies een bestand');
+  await field.setInputFiles({
+    name: `logo-${stamp}.svg`,
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'),
+  });
   await expect(dialog.getByText(`logo-${stamp}.svg: SVG-bestanden`)).toBeVisible();
-  await expect(dialog.getByRole('radio', { name: added[1]! })).toBeChecked();
+  await field.setInputFiles({ name: added, mimeType: 'image/png', buffer: png(400, 300) });
+  await expect(dialog.getByText(`${added} geüpload en gekozen.`)).toBeVisible();
+  await expect(dialog.getByRole('radio', { name: added })).toBeChecked();
   await expectNoAxeViolations(page);
   await dialog.getByRole('button', { name: 'Klaar' }).click();
   const picker = block.getByRole('group', { name: 'Afbeelding' });
-  await expect(picker.locator('[data-picker-name]')).toHaveText(added[1]!);
+  await expect(picker.locator('[data-picker-name]')).toHaveText(added);
   await expect(picker.locator('[data-picker-img]')).toBeVisible();
 
   await page.getByRole('button', { name: 'Opslaan', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('Opgeslagen als nieuwe revisie');
   await expect(
     page.locator('details.block').first().getByRole('group', { name: 'Afbeelding' })
-  ).toContainText(added[1]!);
+  ).toContainText(added);
 });
 
 test('the library opens as a grid and accepts window-wide drops with per-file results', async ({
@@ -1332,12 +1330,16 @@ test('an image dropped between two blocks of a page becomes an image block there
   await panel.getByRole('button', { name: 'Geüploade beelden plaatsen' }).click();
   await expect(page).toHaveURL(/insert=gallery&place=after/);
   await expect(fresh.getByRole('heading', { name: 'Nieuw blok: Fotogalerij' })).toBeVisible();
-  await expect(fresh.locator('[name="new.p.images.0.alt.nl"]')).toBeFocused();
+  const describe = fresh.getByRole('button', { name: 'Beschrijf foto’s' });
+  await expect(describe).toBeFocused();
 
   // A newer revision in between merges like any other action's save (ADR 026): its title, this
   // form's text and the gallery all stand, and the drop goes on to a block of its own.
-  await page.locator('[name="new.p.images.0.alt.nl"]').fill('Eerste');
-  await page.locator('[name="new.p.images.1.alt.nl"]').fill('Tweede');
+  await describe.click();
+  for (const words of ['Eerste', 'Tweede']) {
+    await fresh.getByRole('textbox', { name: 'Beschrijving' }).fill(words);
+    await page.keyboard.press('Enter');
+  }
   await (await block(page, 1)).locator(`[name="b.${blocks[0]}.p.text.nl"]`).fill('Een, opnieuw');
   await withInvoker(async (invoker) => {
     const principal = systemPrincipal(await tenantId(), 'e2e');
@@ -1364,6 +1366,15 @@ test('an image dropped between two blocks of a page becomes an image block there
   );
   expect(revision.document.title.nl).toBe(`Elders ${stamp}`);
   expect(JSON.stringify(revision.document.blocks[0])).toContain('Een, opnieuw');
+
+  // Files dropped on an empty gallery go into that one, in their order.
+  await page.goto(`/admin/probe/content/${id}?insert=gallery&place=end`);
+  await editorReady(page);
+  const pair = [`raster-a-${stamp}.png`, `raster-b-${stamp}.png`];
+  leftovers.names.push(...pair);
+  await reloadsEditor(page, () => dropOn(page, '[data-photo-drop]', pair.map(pngFile)));
+  await expect(fresh.locator('[data-photo] [data-picker-name]')).toHaveText(pair);
+  await expect(describe).toBeFocused();
 });
 
 test('an image dropped in an article lands between its paragraphs, alt text in focus', async ({

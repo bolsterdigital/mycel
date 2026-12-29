@@ -12,11 +12,13 @@
 // (WritingSurface.svelte): a drop or paste inside it is its own, one elsewhere on the screen goes
 // to its end. An open dialog (the media picker) keeps its own file field. One file on an image
 // that is already there (an image block, an image picker) replaces it instead (drop-replace.js);
-// several there are a block like anywhere else.
+// several there are a block like anywhere else. Files dropped on an empty gallery go into that
+// gallery: its own library uploads them, and they are added at once when every one arrived.
 // Rejected: inserting a block per file on the server without its alt text (core refuses an image
 // without one), and a full-window overlay as on the media page, which hides where it lands.
 import { isImage, progressRow, send } from './upload-file.js';
 import { replace, replaceTarget } from './drop-replace.js';
+import { take } from './media-picker.js';
 
 const form = document.getElementById('item-edit');
 const host = document.querySelector('[data-block-drop]');
@@ -32,6 +34,9 @@ if (form instanceof HTMLFormElement && host instanceof HTMLElement) {
     (event.dataTransfer?.items?.length ?? event.dataTransfer?.files?.length) === 1
       ? replaceTarget(event.target, form)
       : null;
+  /** The surface of an empty gallery under a drag, which names the library that takes the files. */
+  const galleryAt = (target) =>
+    target instanceof Element ? target.closest('[data-photo-drop]') : null;
   /** The article writer, once it took over the blocks; null on a page or without its script. */
   const writer = () => {
     const surface = form.querySelector('[data-article-writer]');
@@ -72,11 +77,13 @@ if (form instanceof HTMLFormElement && host instanceof HTMLElement) {
     const shown = !!spot && !suppressed;
     const panel = part('prompt');
     if (shown) {
-      const words = spot.replace
-        ? copy.replace
-        : inWriter(spot.target) || !spot.end
-          ? copy.here
-          : copy.end;
+      const words = spot.gallery
+        ? copy.gallery
+        : spot.replace
+          ? copy.replace
+          : inWriter(spot.target) || !spot.end
+            ? copy.here
+            : copy.end;
       if (part('where').textContent !== words) {
         part('where').textContent = words;
         part('announcement').textContent = words;
@@ -84,8 +91,9 @@ if (form instanceof HTMLFormElement && host instanceof HTMLElement) {
     }
     panel.hidden = !shown;
     host.hidden = panel.hidden && part('results').hidden;
-    part('many').hidden = !!spot?.replace;
-    if (spot?.replace) mark({ card: spot.replace.marked, side: 'replace' });
+    part('many').hidden = !!(spot?.replace || spot?.gallery);
+    if (shown && spot.gallery) mark({ card: spot.gallery, side: 'gallery' });
+    else if (spot?.replace) mark({ card: spot.replace.marked, side: 'replace' });
     else mark(shown && !inWriter(spot.target) && !writer() ? spot : null);
   };
   const reset = () => {
@@ -105,8 +113,9 @@ if (form instanceof HTMLFormElement && host instanceof HTMLElement) {
     if (!ours(event)) return;
     event.preventDefault();
     event.dataTransfer.dropEffect = 'copy';
-    const swap = replacing(event);
-    prompt({ ...placeAt(event.clientY, event.target), target: event.target, replace: swap });
+    const target = event.target;
+    const spot = { target, replace: replacing(event), gallery: galleryAt(target) };
+    prompt({ ...placeAt(event.clientY, target), ...spot });
   });
   document.addEventListener('dragleave', (event) => {
     if (!isFileDrag(event)) return;
@@ -125,13 +134,15 @@ if (form instanceof HTMLFormElement && host instanceof HTMLElement) {
     const target = event.target;
     const spot = placeAt(event.clientY, target);
     const swap = event.dataTransfer.files.length === 1 ? replaceTarget(target, form) : null;
+    const library = document.getElementById(galleryAt(target)?.dataset.photoDrop ?? '');
     const skipped = suppressed;
     reset();
-    if (inWriter(target) && !swap) return;
     event.preventDefault(); // Never navigate to a dropped file, also when nothing is placed.
+    if (inWriter(target) && !swap && !library) return;
     const files = [...event.dataTransfer.files];
     if (skipped || !files.length) return;
-    if (swap) void replace(swap.picker, files[0], { form, work: host.dataset.work, copy });
+    if (library) take(library, event.dataTransfer.files);
+    else if (swap) void replace(swap.picker, files[0], { form, work: host.dataset.work, copy });
     else place(files, spot.place);
   });
 
