@@ -19,7 +19,8 @@ import {
 import { type Page, expect, test } from '@playwright/test';
 import { expectNoAxeViolations } from './lib/axe';
 import { tenantId, withInvoker, asOwner } from './lib/invoker';
-import { NARROW, TEXT_SIZES, focusObscuredProblems, layoutGate, setTextSize } from './lib/layout';
+import { focusObscuredProblems } from './lib/focus/tab-stops';
+import { NARROW, TEXT_SIZES, layoutGate, setTextSize } from './lib/layout';
 import { forwarded, login } from './lib/login';
 import { measureCatalogue } from './lib/admin/catalogue';
 import { outlineProblems } from './lib/admin/outline';

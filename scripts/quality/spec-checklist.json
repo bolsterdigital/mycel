@@ -268,7 +268,7 @@
       "level": "recommended",
       "status": "covered",
       "file": "apps/web/e2e/quality-corpus.spec.ts",
-      "note": "every corpus page at 320 CSS px and 200% text: no tab stop is wholly off screen or under a fixed or sticky box (apps/web/e2e/lib/layout.ts), and an injected fixed bar is caught"
+      "note": "every corpus page at 320 CSS px and 200% text: no tab stop is wholly off screen or under a fixed or sticky box, and no focus ring runs through its own text (apps/web/e2e/lib/focus/tab-stops.ts); an injected fixed bar is caught"
     },
     "skip-links": {
       "category": "accessibility",

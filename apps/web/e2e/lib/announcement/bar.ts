@@ -20,7 +20,8 @@ import {
 import { testTenant } from '@mycel/db/testing';
 import { expectNoAxeViolations } from '../axe';
 import { asOwner, withInvoker } from '../invoker';
-import { NARROW, forcedColorsProblems, layoutGate, setTextSize, tabStops } from '../layout';
+import { tabStops } from '../focus/tab-stops';
+import { NARROW, forcedColorsProblems, layoutGate, setTextSize } from '../layout';
 import { isA11y } from '../project';
 import { shareCardOf } from '../published/share-cards';
 
@@ -156,21 +157,29 @@ const barLink = (visitor: Page, locale: Locale, name: string | RegExp) =>
     .getByRole('complementary', { name: LANDMARK[locale], exact: true })
     .getByRole('link', { name, exact: true });
 
+/** One stop, whose ring stands inside the bar and around its words. */
+async function focusRing(visitor: Page, label: string) {
+  const stops = await tabStops(visitor, '.site-announcement');
+  expect(stops, `the focus ring of ${label}`).toMatchObject([
+    { ring: true, hidden: false, struck: false },
+  ]);
+}
+
 /** Contrast in both schemes, focus, forced colours, and the narrow gate with enlarged text. */
 async function measure(visitor: Page, label: string) {
   if (!isA11y()) return;
   const wide = visitor.viewportSize()!;
   await expectNoAxeViolations(visitor, { label, dark: true });
-  const stops = await tabStops(visitor, '.site-announcement');
-  expect(stops, `${label}: one stop, with a ring inside the bar`).toMatchObject([
-    { ring: true, hidden: false },
-  ]);
+  await focusRing(visitor, `${label} at ${wide.width} px`);
   await visitor.emulateMedia({ forcedColors: 'active' });
   expect(await forcedColorsProblems(visitor, '.site-announcement'), label).toEqual([]);
   await visitor.emulateMedia({ forcedColors: null });
+  await visitor.setViewportSize({ ...NARROW, width: 390 });
+  await focusRing(visitor, `${label} at 390 px`);
   await visitor.setViewportSize(NARROW);
   for (const size of ['100%', '200%'] as const) {
     await setTextSize(visitor, size);
+    await focusRing(visitor, `${label} at 320 px and ${size} text`);
     await layoutGate(visitor, `${label} at 320 px and ${size} text`, '.site-announcement');
     await visitor.screenshot({
       path: test.info().outputPath(`${label.replaceAll(' ', '-')}-320-${parseInt(size)}.png`),
