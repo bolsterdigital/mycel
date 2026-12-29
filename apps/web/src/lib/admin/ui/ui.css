@@ -963,14 +963,12 @@
   .ui-page-title {
     display: flex;
     flex-wrap: wrap;
-    align-items: end;
+    align-items: start;
     justify-content: space-between;
     gap: var(--space-1) var(--space-2);
   }
-  /* A button ends where the title does; a link has no box, so its words share the title's line. */
-  .ui-page-title:has(> .ui-page-actions > .link) {
-    align-items: last baseline;
-  }
+  /* The title's line is as high as a button and a link button, so all three start at the top and
+     a line of explanation under the title moves none of them. */
   .ui-page-title > div:first-child {
     flex: 1 1 18rem;
     min-width: 0;
