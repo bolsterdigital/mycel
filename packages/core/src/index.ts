@@ -30,6 +30,7 @@ export * from './analytics/arrival.js';
 export * from './analytics/eligibility.js';
 export * from './analytics/ports.js';
 export * from './analytics/service.js';
+export * from './analytics/visits.js';
 export * from './integrations/model.js';
 export * from './integrations/decision.js';
 export * from './integrations/ports.js';

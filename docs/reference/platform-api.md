@@ -2,7 +2,7 @@
 
 How a hoster creates tenants and sets what each may use (ADR 015 rule 4, PR #12). The hosted service's billing system (for Bureau Bolster: the client portal) calls it; a self-hoster uses the same functions through the `mycel` CLI and never needs the API. Prices, tier names and presets are the hoster's business and never appear in this repository.
 
-These routes are **not** use cases: they run under no tenant (ADR 002 rule 4), so they are not in the registry, not MCP tools and not in `/openapi.json`. They run as the `mycel_platform` role, entered from the authentication login; the API never holds the schema owner's credentials (ADR 011 rule 1). That role may read and insert tenants, update their entitlements and status, read and insert platform hostnames, and, for the two operations of ADR 035 below, read and delete operator accounts, read memberships and keys across tenants and change them only inside one tenant's context (migration 0054), and nothing else. The functions behind them are `packages/db/src/platform.ts`; the `mycel` CLI enters the same role from the operator connection.
+These routes are **not** use cases: they run under no tenant (ADR 002 rule 4), so they are not in the registry, not MCP tools and not in `/openapi.json`. They run as the `mycel_platform` role, entered from the authentication login; the API never holds the schema owner's credentials (ADR 011 rule 1). That role may read and insert tenants, update their entitlements and status, read and insert platform hostnames, and, for the two operations of ADR 035 below, read and delete operator accounts, read memberships and keys across tenants and change them only inside one tenant's context (migration 0054), and write and remove a tenant's connection to the visit counter without reading its key back (migration 0120), and nothing else. The functions behind them are `packages/db/src/platform.ts`; the `mycel` CLI enters the same role from the operator connection.
 
 ## Enabling it
 
@@ -32,6 +32,9 @@ Every request carries `Authorization: Bearer <PLATFORM_API_TOKEN>`; without it, 
 | `POST /platform/operators/:id/erase`                      |                                                                       | erasure result; `404` for an id nobody knows                                                   |
 | `POST /platform/tenants/:id/admin`                        | `{ email }`                                                           | restore result; `409` when the site has an admin, `404` for an unknown tenant                  |
 | `POST /platform/tenants/:id/delete`                       | `{ eraseOperators? }`                                                 | `202` removal; `409` for a site that is active or has gifts that run, `404`                    |
+| `PUT /platform/tenants/:id/visits`                        | `{ site, key }`                                                       | `{ connection: { site, connectedAt } }`; `400` for a name that is not the site's own, `404`    |
+| `GET /platform/tenants/:id/visits`                        |                                                                       | `{ connection }`, null without one; `404`                                                      |
+| `DELETE /platform/tenants/:id/visits`                     |                                                                       | `{ connection: null }`; `404`                                                                  |
 | `GET /platform/removals`                                  |                                                                       | `{ removals: [removal] }`, newest first                                                        |
 | `POST /platform/removals/:id/revoke`                      |                                                                       | removal; `404` when no removal is in force for that tenant id                                  |
 
@@ -76,7 +79,7 @@ A **tenant** in an answer:
 
 `POST /platform/tenants` refuses an existing slug, a slug whose platform hostname (`<slug>.<PLATFORM_DOMAIN>`) is the host of `PUBLIC_BASE_URL` or a development host, and a slug whose platform hostname some tenant already holds. It creates the platform hostname, verified and primary, in the same transaction.
 
-Every mutation writes one row to the tenant's audit log in the same transaction (`docs/reference/audit.md`): actor kind `platform`, actor id the first eight hex characters of the SHA-256 of the token (the `mycel` CLI writes `cli`), operation `platform.tenant.create`, `platform.set_entitlements`, `platform.set_status`, `platform.operator.erase` (one row per affected site) or `platform.tenant.admin_restore`. A refused mutation writes nothing. The server log keeps one operational line per mutation as well.
+Every mutation writes one row to the tenant's audit log in the same transaction (`docs/reference/audit.md`): actor kind `platform`, actor id the first eight hex characters of the SHA-256 of the token (the `mycel` CLI writes `cli`), operation `platform.tenant.create`, `platform.set_entitlements`, `platform.set_status`, `platform.operator.erase` (one row per affected site), `platform.visits.connect`, `platform.visits.disconnect` or `platform.tenant.admin_restore`. A refused mutation writes nothing. The server log keeps one operational line per mutation as well.
 
 ## Erasing an operator and restoring an admin
 
@@ -142,6 +145,16 @@ What a removal does not reach:
 **Revoking.** `POST /platform/removals/:id/revoke` (`mycel tenants removals revoke <slug>`) withdraws a registration: before the worker ran, the site simply stays; after it, the slug and the id are free again, so the site can be brought back from an archive or a backup without being removed at the next run. Revoking brings nothing back by itself.
 
 **After a restore.** A registered site that exists is removed whenever a run finds it, also when a restore brought it back in whatever state the snapshot had. A snapshot from before the removal holds a register that does not know it, so the register travels with the erasure registers in the 15-minute backup. The restore loads the newest one and `mycel tenants removals apply` then carries it out as the worker would, before the sites open ([`../self-hosting.md`](../self-hosting.md#restore), step 4). Per site the newest state wins: a revoked removal leaves the restored site alone.
+
+## The visits of a site
+
+A site's administrator reads its visits in Mycel (`analytics.visit.get`, [analytics.md](analytics.md#reading-visits-back)) once the hoster connected the site to the counter. `PUT /platform/tenants/:id/visits` takes the name of the site in Plausible and a key that reads it. Three things are the hoster's to get right, because Mycel cannot see them:
+
+- **One Plausible team per site.** A key reads every site in its team, so a team with two sites would let one key read both.
+- **A read-only key.** Mycel holds no credential that can change anything in Plausible.
+- **The name.** It must be a hostname of the site, its platform address or a verified domain, and Mycel refuses another; it must also be spelled as Plausible has it, or every read answers "not available".
+
+The key is stored encrypted and bound to this tenant and this name, and is in no answer, audit row, log line or export. Another `PUT` replaces both, which is how a key is rotated. `DELETE` forgets them; the site in Plausible and its statistics stay until you delete them there, also after the tenant is removed.
 
 ## Stuck work
 
@@ -222,10 +235,13 @@ mycel tenants delete <slug> [--erase-operators]
 mycel tenants removals
 mycel tenants removals apply
 mycel tenants removals revoke <slug>
+mycel visits connect <slug> <site in the counter> < key
+mycel visits show <slug>
+mycel visits disconnect <slug>
 mycel ops summary
 mycel ops list jobs|outbox|mail [<slug>]
 mycel ops retry jobs|outbox <id>
 mycel ops close jobs <id>
 ```
 
-`mycel` is `packages/api/src/runtime/cli.ts`. In the production stack it runs in the worker service, the one with `DATABASE_URL` (the operator role): `docker compose run --rm worker mycel tenants list`. From a checkout it reads `.env`: `npm run mycel -- tenants list`, or under its old name `npm run platform -- tenants list`. `mycel setup` adds a tenant with its first operator and a custom domain in one idempotent run ([`docs/self-hosting.md`](../self-hosting.md)).
+`mycel` is `packages/api/src/runtime/cli.ts`. In the production stack it runs in the worker service, the one with `DATABASE_URL` (the operator role): `docker compose run --rm worker mycel tenants list`. From a checkout it reads `.env`: `npm run mycel -- tenants list`, or under its old name `npm run platform -- tenants list`. `mycel visits connect` reads the key from standard input, never from the command line, which other processes can see: `docker compose run --rm -T worker mycel visits connect <slug> <site>`. `mycel setup` adds a tenant with its first operator and a custom domain in one idempotent run ([`docs/self-hosting.md`](../self-hosting.md)).

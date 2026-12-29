@@ -11,7 +11,8 @@
 // (the CLI, the seed); both are members of mycel_platform, and what a function can do is what
 // that role can do, not what the connection can: read and insert tenants, update their
 // entitlements and status, read and insert platform hostnames (policy `platform_hostnames`) and a new
-// tenant's visibility (0117), register and revoke a removal (0118, operations/removal.ts), and
+// tenant's visibility (0117), register and revoke a removal (0118, operations/removal.ts),
+// write a tenant's connection to the visit counter (0120, analytics/visit-connections.ts), and
 // nothing else (ADR 011 rule 1). Rejected: the operator connection in the API process (owner
 // credentials in a front), a `platform:admin` capability on `api_keys` (tenant data under RLS;
 // a key without a tenant would weaken it) and these operations as use cases (they have no tenant

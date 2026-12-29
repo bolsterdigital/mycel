@@ -868,6 +868,12 @@ export const STORAGE = {
     retention: SITE_KEPT,
   },
   site_visibility: { category: 'site', owner: 'tenant', copies: [], retention: SITE_KEPT },
+  visit_connections: {
+    category: 'connections',
+    owner: 'tenant',
+    copies: IDS_ONLY,
+    retention: { kind: 'kept', why: 'until the platform disconnects the site' },
+  },
   // What a person decided per launch step (0085); the note is free text an administrator writes.
   launch_steps: {
     category: 'site',

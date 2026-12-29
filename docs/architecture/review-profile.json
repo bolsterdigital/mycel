@@ -18,6 +18,7 @@
         "packages/db/src/operators*",
         "packages/db/src/operators/**",
         "packages/db/src/connections/**",
+        "packages/db/src/analytics/**",
         "packages/db/src/presence/**",
         "packages/db/src/infra/schema.ts",
         "packages/db/src/erasures*",

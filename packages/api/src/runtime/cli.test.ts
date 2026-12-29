@@ -49,6 +49,21 @@ describe('parseCommand', () => {
     });
   });
 
+  it('reads the visit connection, and takes no key on the command line', () => {
+    expect(parseCommand(['visits', 'connect', 'demo', 'example.org'])).toEqual({
+      kind: 'visits.connect',
+      slug: 'demo',
+      site: 'example.org',
+    });
+    for (const verb of ['show', 'disconnect'])
+      expect(parseCommand(['visits', verb, 'demo'])).toEqual({
+        kind: `visits.${verb}`,
+        slug: 'demo',
+      });
+    for (const args of [['connect', 'demo'], ['connect', 'demo', 'example.org', 'key'], ['show']])
+      expect(() => parseCommand(['visits', ...args])).toThrow(UsageError);
+  });
+
   it('reads the WordPress plan and import, with switches that take no value', () => {
     expect(
       parseCommand([

@@ -1,8 +1,6 @@
 // RLS conformance (ADR 002 consequences, ADR 011 consequences). Reads the live catalog after
-// `migrate`, so a new migration that forgets the pattern from 0001 fails here without anyone
-// having to remember to extend a list. Rejected: a hand-maintained table list, which is exactly
-// the kind of list a forgotten table never makes it onto.
-//
+// `migrate`, so a new migration that forgets the pattern from 0001 fails here by itself.
+// Rejected: a hand-maintained table list, onto which a forgotten table never makes it.
 // Skips without DATABASE_URL (operator) and APP_DATABASE_URL (mycel_app); in CI
 // a missing database is a failure, as in scripts/e2e/e2e.mjs.
 
@@ -51,6 +49,7 @@ import { seedEdition, seedEditionSchedule } from './portability/editions.fixture
 import { seedSupporter } from './supporters/rls.fixture.js';
 import { seedNavigation } from './portability/navigation.fixture.js';
 import { seedSiteFont } from './portability/fonts.fixture.js';
+import { seedVisits } from './analytics/visits.fixture.js';
 
 const { skip, operator: operatorUrl, app: appUrl } = requireDatabase('app');
 
@@ -217,6 +216,7 @@ describe.skipIf(skip)('row level security conformance', () => {
       );
     });
     await invoker.run(useCases.updateSiteVisibility, admin, { visibility: 'closed' });
+    await seedVisits(operatorDb, tenantId, '10'.repeat(32), new FakeInputHasher());
     await invoker.run(useCases.updateSiteTheme, admin, {
       baseVersion: 0,
       theme: useCases.updateSiteTheme.examples[0].input.theme,
