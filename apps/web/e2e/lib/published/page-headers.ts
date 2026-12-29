@@ -100,6 +100,7 @@ export async function exerciseSplitHeader(page: Page, request: APIRequestContext
         media: box('.page-split-media'),
         identity: box('.site-identity'),
         header: box('main > header.page-split'),
+        siteHeader: box('.site-header'),
         headingSize: Number.parseFloat(style('.page-split-panel h1').fontSize),
         leadSize: Number.parseFloat(style('.page-split-panel .lead').fontSize),
         align: style('.page-split-panel').textAlign,
@@ -107,8 +108,9 @@ export async function exerciseSplitHeader(page: Page, request: APIRequestContext
       };
     });
     expect(boxes.overflow).toBeLessThanOrEqual(0);
-    // Edge to edge like the cover, not in the text column.
+    // Edge to edge like the cover, not in the text column, and right under the site header.
     expect(boxes.header.width).toBeGreaterThanOrEqual(size.width - 20);
+    expect(Math.abs(boxes.header.top - boxes.siteHeader.bottom)).toBeLessThan(1);
     // Side by side on a wide screen, the image under the panel on a phone.
     if (size.width >= 1280) {
       expect(boxes.media.left).toBeGreaterThanOrEqual(boxes.panel.right - 1);
