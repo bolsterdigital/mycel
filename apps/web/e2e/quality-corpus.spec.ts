@@ -27,6 +27,7 @@ import { login } from './lib/login';
 import { isA11y, onlyA11y } from './lib/project';
 import { exercisePodcast } from './lib/podcast/podcast';
 import { exerciseSectionArchive } from './lib/published/section-archive';
+import { exerciseNewSite } from './lib/starter/new-site';
 import { cornerProblems } from './lib/theme/corners';
 import { callApi, requireApi } from './lib/api';
 
@@ -755,6 +756,10 @@ test('axe remeasures a scroll-obscured target without exempting undersized contr
 
 test('a public section archive links articles, subscriptions and feeds', async ({ page }) =>
   exerciseSectionArchive(page));
+
+test('a new site starts with examples: every page in reach, sound, and whole at 320 px', async ({
+  page,
+}) => exerciseNewSite(page));
 
 test.describe('a podcast', () => {
   test.use({ locale: 'nl-NL' });

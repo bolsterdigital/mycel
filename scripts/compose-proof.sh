@@ -214,6 +214,16 @@ try {
   await rt.close();
 }" | tail -n 1)"
 
+# A new site filled from the image alone (docs/reference/starter.md): the command reads what was
+# asked from standard input, the running worker places the pack with the photos the image carries
+# and scales them into the bucket, and a visitor gets the petition. The browser suite walks the
+# pages; a photo missing from the image, or a worker that cannot place them, only shows here.
+dc run --rm -T worker mycel tenants create start 'Wilgenpark' nl >/dev/null
+expect 'a new site filled by the worker' 'start filled with its examples' \
+  "$(printf '{ "topic": "nature_climate" }' |
+    dc run --rm -T worker mycel tenants starter start --file /dev/stdin | tail -n 1 | tr '\t' ' ')"
+expect 'the petition of a new site' 200 "$(outside start.example.test /petitie)"
+
 if [ "$failures" -ne 0 ]; then
   echo "$failures check(s) failed" >&2
   exit 1
