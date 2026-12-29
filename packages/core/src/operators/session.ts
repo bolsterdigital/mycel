@@ -1,5 +1,6 @@
 // The operator's browser session (brief #7 decision 7): a signed, stateless cookie value that
-// says who logged in and until when, nothing about tenants or capabilities. Those are read from
+// says who logged in, until when and whether a second step was part of it, nothing about tenants
+// or capabilities. Those are read from
 // the memberships on every admin request, so revoking a membership takes effect at once and the
 // cookie never needs to be invalidated for it. Twelve hours absolute, no sliding renewal: a
 // stolen cookie stops working on a fixed clock.
@@ -29,6 +30,8 @@ const SessionPayload = z.object({
   email: z.string().email(),
   name: z.string().nullable(),
   profile: z.unknown().optional(),
+  /** Absent in a cookie from before ADR 015 rule 10, which then counts as one step. */
+  mfa: z.boolean().optional(),
   iat: z.number().int(),
   exp: z.number().int(),
 });
@@ -38,6 +41,8 @@ export interface OperatorSession {
   email: string;
   name: string | null;
   profile?: z.infer<typeof SessionProfile> | undefined;
+  /** The login service vouched for more than one factor. */
+  secondStep: boolean;
   issuedAt: Date;
   expiresAt: Date;
 }
@@ -52,7 +57,7 @@ export async function issueSession(
   signer: Signer,
   clock: Clock,
   operator: { id: string; email: string; name: string | null },
-  profile?: OperatorSession['profile']
+  { profile, secondStep = false }: Partial<Pick<OperatorSession, 'profile' | 'secondStep'>> = {}
 ): Promise<{ token: string; session: OperatorSession }> {
   const iat = clock.now().getTime();
   const exp = iat + SESSION_TTL_MS;
@@ -65,6 +70,7 @@ export async function issueSession(
       email: operator.email,
       name: operator.name,
       profile,
+      mfa: secondStep,
       iat,
       exp,
     })
@@ -76,6 +82,7 @@ export async function issueSession(
       email: operator.email,
       name: operator.name,
       ...(profile && { profile }),
+      secondStep,
       issuedAt: new Date(iat),
       expiresAt: new Date(exp),
     },
@@ -109,6 +116,7 @@ export async function readSession(
     email: p.email,
     name: p.name,
     ...(profile.success && { profile: profile.data }),
+    secondStep: p.mfa === true,
     issuedAt: new Date(p.iat),
     expiresAt: new Date(p.exp),
   };

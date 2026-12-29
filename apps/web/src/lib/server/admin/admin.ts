@@ -5,6 +5,7 @@
 import {
   DEFAULT_TIME_ZONE,
   can,
+  operatorAccess,
   operatorPrincipal,
   useCases,
   type OperatorSession,
@@ -32,17 +33,27 @@ export function clearCookie(cookies: Cookies, name: string): void {
 export const allowLoginAttempt = (key: string): Promise<boolean> =>
   loginLimiter(runtime().identity)(key);
 
+/** The `reason` with which the login page explains that one step was not enough. */
+export const SECOND_STEP = 'second-step';
+
+/** The login page that returns to `url`, with why the operator is sent there if there is more to say. */
+const loginPath = (url: URL, reason?: typeof SECOND_STEP) =>
+  `/admin/login?${new URLSearchParams({ return: url.pathname + url.search, ...(reason && { reason }) })}`;
+
 /** The logged-in operator, or a redirect to the login that returns here. */
 export function requireSession(locals: App.Locals, url: URL): OperatorSession {
-  if (!locals.session)
-    redirect(303, `/admin/login?return=${encodeURIComponent(url.pathname + url.search)}`);
+  if (!locals.session) redirect(303, loginPath(url));
   return locals.session;
 }
 
 /**
  * The tenant in an /admin/[tenant] URL and the operator's principal for it, from the membership
  * (ADR 002 rule 3): read per request, never from the cookie, so a revoked membership stops
- * working at once. 403 for a non-member, 404 for an unknown tenant.
+ * working at once. 403 for a non-member, 404 for an unknown tenant. A session with one login step
+ * on a site that asks for two (ADR 015 rule 10) goes to the login page, which says why and returns
+ * here, as without a session. Rejected: a 403 with the reason on the error page (a `+server.ts`
+ * route such as the view pass never reaches that page, and an edit sent with an old session would
+ * be lost where the login page keeps it).
  */
 export async function requireTenantPrincipal(
   locals: App.Locals,
@@ -53,16 +64,18 @@ export async function requireTenantPrincipal(
   const rt = runtime();
   const tenant = await rt.tenants.findBySlug(slug);
   if (!tenant) refuse(404);
-  const principal = await operatorPrincipal(rt.identity, session, tenant.id);
-  if (!principal) error(403, 'not_a_member');
+  const principal = await operatorAccess(rt.identity, session, tenant.id);
+  if (principal === 'second_step_required') redirect(303, loginPath(url, SECOND_STEP));
+  if (typeof principal === 'string') error(403, principal);
   locals.principal = principal;
   return { tenant, principal, session };
 }
 
 /**
  * The operator's principal for the tenant in an /admin/[tenant]/... file route, or null: no
- * session, an unknown tenant or no membership all end as a 403 in `serveAdminMedia`
- * (lib/server/media.ts) and as a 404 in `serveExportDownload` (lib/server/admin/export-download.ts).
+ * session, an unknown tenant, no membership or a missing second login step all end as a 403 in
+ * `serveAdminMedia` (lib/server/media.ts) and as a 404 in `serveExportDownload`
+ * (lib/server/admin/export-download.ts).
  */
 export async function adminMediaPrincipal(
   locals: App.Locals,
