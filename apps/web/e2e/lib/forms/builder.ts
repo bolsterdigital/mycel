@@ -767,16 +767,19 @@ async function longList(
 }
 
 /** "General" stands below the frame, which grows to the form in it while the page loads. The tab on
- *  the settings screen and Save under "General" both end there with the section in sight. On a
- *  narrow screen the frame stands under the list, so all of its growth counts. */
+ *  the settings screen and Save under "General" both end there with the section in sight, and it
+ *  stays where it is when the form grows once more. On a narrow screen the frame stands under the
+ *  list, so all of its growth counts. */
 async function landsOnGeneral(page: Page, adminPath: string) {
+  const enhanced = test.info().project.name === 'a11y';
   const general = page.locator('#form-settings');
+  const title = general.locator('#form-settings-title');
   const inSight = async (address: RegExp) => {
     await expect(page).toHaveURL(address);
     // Until the page has loaded, the frame may hold no document to measure.
     await page.waitForLoadState();
-    if (test.info().project.name === 'a11y') await expect.poll(() => spare(page)).toBe(0);
-    await expect(general.locator('#form-settings-title')).toBeInViewport({ ratio: 1 });
+    if (enhanced) await expect.poll(() => spare(page)).toBe(0);
+    await expect(title).toBeInViewport({ ratio: 1 });
   };
   await page.setViewportSize(NARROW);
   await page.goto(adminPath + '/settings/confirmations');
@@ -784,4 +787,11 @@ async function landsOnGeneral(page: Page, adminPath: string) {
   await inSight(/\/forms\/[a-f0-9-]+#form-settings$/);
   await general.locator('form button').first().click();
   await inSight(/\?\/definition#form-settings$/);
+  if (!enhanced) return;
+  // As a letter does that arrives after the page has loaded.
+  const top = async () => Math.round((await title.boundingBox())!.y);
+  const before = await top();
+  await previewed(page).evaluate((form) => (form.style.paddingBlockEnd = '200px'));
+  await expect.poll(() => spare(page)).toBe(0);
+  expect(await top()).toBe(before);
 }

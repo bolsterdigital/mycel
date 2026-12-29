@@ -10,9 +10,10 @@
 //
 // The first height is set in the frame's own `load`, which the page waits for. Until the page has
 // loaded, the browser holds it at the target of its address (`#form-settings` stands below the
-// frame) and restores where a reload was. The observer comes one rendering later, when the browser
-// has let go: a form of nine fields then pushed that section out of the window. Rejected: scrolling
-// to the target from here, which first has to find out whether the editor scrolled meanwhile.
+// frame) and restores where a reload was. The observer comes one rendering too late for that: a form
+// of nine fields then pushed that section out of the window. When the height changes later (in
+// WebKit a letter is sometimes ready only then), the target stays where it stands on the screen.
+// Rejected: going to the target again after each change, which pulls back an editor who scrolled.
 const frame = document.querySelector('[data-form-preview]');
 
 if (frame instanceof HTMLIFrameElement) {
@@ -20,7 +21,14 @@ if (frame instanceof HTMLIFrameElement) {
     const border = frame.offsetHeight - frame.clientHeight;
     frame.style.blockSize = `${Math.ceil(form.getBoundingClientRect().height) + border}px`;
   };
-  const observer = new ResizeObserver(([entry]) => size(entry.target));
+  const observer = new ResizeObserver(([entry]) => {
+    const target = document.querySelector(':target');
+    const top = target?.getBoundingClientRect().top;
+    size(entry.target);
+    if (!target || top < 0 || top > innerHeight) return;
+    const moved = target.getBoundingClientRect().top - top;
+    if (moved) scrollBy(0, moved);
+  });
   const fit = () => {
     const shown = frame.contentDocument;
     // Before the preview arrives the frame holds an empty page; its own `load` comes here again.
