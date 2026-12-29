@@ -3,7 +3,7 @@
 // people are made up, and so are the partners, so no real water board or municipality appears.
 // The portraits are otter photographs: a demo has no right to anyone's face.
 
-import type { FormDef, GroupDef, PersonDef, SectionDef } from '../runner.js';
+import type { FormDef, GroupDef, PersonDef, SectionDef } from '../../../starter/runner.js';
 
 export const OTTERDAM_PEOPLE: PersonDef[] = [
   {

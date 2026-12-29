@@ -6,9 +6,9 @@
 
 import type { BlockInput } from '../../../content/blocks.js';
 import { DEMO_SOUND_BASE64 } from '../../demo-sound.js';
-import type { L } from '../rich.js';
-import { block } from '../rich.js';
-import type { MediaDef, SiteRefs } from '../runner.js';
+import type { L } from '../../../starter/rich.js';
+import { block } from '../../../starter/rich.js';
+import type { MediaDef, SiteRefs } from '../../../starter/runner.js';
 
 export type OtterPhotoKey =
   | 'drinkt'

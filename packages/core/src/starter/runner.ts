@@ -1,36 +1,37 @@
-// A demo site as data, and the one runner that puts such a definition into a tenant (MY-264).
-// The runner goes through the use cases only, as an editor would, so validation, revisions,
-// publication, references and the search index apply to demo content exactly as to real
-// content. It is additive and idempotent: what a definition names and the tenant already has
-// (found by slug, filename or name) is kept untouched, what is missing is made. That lets a test
-// server be brought up to date after a new feature without a reseed. A definition may also
+// A site as data, and the one runner that puts such a definition into a tenant: the examples of a
+// new site (`pack.ts`) and the demo sites (`testing/sites/`). The runner goes through the use cases
+// only, as an editor would, so validation, revisions, publication, references and the search index
+// apply to this content exactly as to any other. It is additive and idempotent: what a definition
+// names and the tenant already has (found by slug, filename or name) is kept untouched, what is
+// missing is made. That lets a test server be brought up to date after a new feature without a
+// reseed. A run that broke off is another matter: what it left half done is only finished with
+// `resume`, for the caller who knows that nobody else made it. A definition may also
 // point at items the tenant had before it, an import for instance, by slug (`refs.existing`);
 // those are looked up before anything is made and never changed. Items are
 // made in two rounds, as the WordPress importer does: every missing item first as an empty
-// draft, so any document can link to any item, then filled, revised and published. Supporters,
-// their gifts and a newsletter edition follow last (`activity.ts`), only when the caller gives
-// what lies outside the use cases: signing a confirmation, draining the outbox, paying. A
+// draft, so any document can link to any item, then filled, revised and published. A
 // site's look (theme, logo, footer text) is set only while the tenant still has the default,
 // that is a document nobody ever saved, so a run never undoes what an editor chose since. A
 // section's cover and subscription links likewise: set on an existing section only while it has
 // neither, so a programme added before covers existed gets them on the next run.
 // Rejected: SQL or a repository write (skips the checks a use case makes), a WXR file through the
-// importer (knows nothing of campaigns, forms or navigation), and one script per feature (not
-// repeatable, not reviewed, never complete).
+// importer (knows nothing of campaigns, forms or navigation), one script per feature (not
+// repeatable, not reviewed, never complete), and one transaction around the run, which would undo
+// a broken one by itself but hold its locks while every photo is scaled.
 
 import type { z } from 'zod';
-import type { ContentItem, ContentType, SectionInput } from '../../content/model.js';
-import type { PodcastInput } from '../../content/podcast/model.js';
-import type { NavigationDocument } from '../../navigation/model.js';
-import type { Invoker } from '../../invoke.js';
-import type { Principal } from '../../principal.js';
-import type { FormDefinition, FormKind } from '../../forms/model.js';
-import type { FormMailConfig } from '../../forms/mail-model.js';
-import type { BlockInput } from '../../content/blocks.js';
-import { useCases } from '../../use-cases.js';
-import { bytesToBase64 } from '../../util/bytes.js';
+import type { ContentItem, ContentType, SectionInput } from '../content/model.js';
+import type { PodcastInput } from '../content/podcast/model.js';
+import type { NavigationDocument } from '../navigation/model.js';
+import type { Invoker } from '../invoke.js';
+import type { Principal } from '../principal.js';
+import type { FormDefinition, FormKind } from '../forms/model.js';
+import type { FormMailConfig } from '../forms/mail-model.js';
+import type { BlockInput } from '../content/blocks.js';
+import { useCases } from '../use-cases.js';
+import { bytesToBase64 } from '../util/bytes.js';
+import { actorRef } from '../util/log.js';
 import type { L } from './rich.js';
-import { seedActivity, type Activity, type SupporterDef } from './activity.js';
 
 type DocumentInput = z.input<typeof useCases.createItem.input>['document'];
 type PersonInput = Omit<z.input<typeof useCases.createPerson.input>, 'slug' | 'imageId'>;
@@ -87,7 +88,7 @@ export interface SectionDef {
   slug: string;
   title: L;
   description?: L;
-  /** A media key: the section's cover on its public page (MY-306). */
+  /** A media key: the section's cover on its public page. */
   image?: string;
   /** Where to follow it elsewhere, in order (`content.section.create`). */
   links?: z.input<typeof SectionInput>['links'];
@@ -171,11 +172,11 @@ export interface SiteDefinition {
   logo?: FileDef;
   /** The footer text per locale (`site.chrome`); the footer's menus are the navigation's. */
   footerText?: FooterDef;
-  /** The logo carries the site's name, so the header shows it alone (`site.chrome`, MY-275). */
+  /** The logo carries the site's name, so the header shows it alone (`site.chrome`). */
   logoHasName?: boolean;
-  /** The site's own social profiles, icons in the footer (`site.chrome`, MY-273). */
+  /** The site's own social profiles, icons in the footer (`site.chrome`). */
   social?: NonNullable<ChromeDef['social']>;
-  /** A media key: the site's default image, the end of every card's image chain (MY-277). */
+  /** A media key: the site's default image, the end of every card's image chain. */
   defaultImage?: string;
   media: MediaDef[];
   people: PersonDef[];
@@ -188,12 +189,8 @@ export interface SiteDefinition {
   campaigns: CampaignDef[];
   /** Saved and published in every locale while the site has no published navigation. */
   navigation?(refs: SiteRefs): NavigationDocument;
-  /** People who signed, subscribed, gave or read; made only with `SeedOptions.activity`. */
-  supporters?: SupporterDef[];
-  /** Item keys sent once as a newsletter to the confirmed subscribers of their list. */
-  editions?: string[];
   /**
-   * Sections followed by mail (MY-318): the key of the section and of its signup form. Switched
+   * Sections followed by mail: the key of the section and of its signup form. Switched
    * on at the end of the run, after the items, so the site's own articles announce nothing.
    */
   follows?: { section: string; form: string }[];
@@ -216,15 +213,20 @@ export interface SiteSeed {
 /** The bytes of a definition's file. */
 export type LoadMedia = (media: MediaDef) => Promise<Uint8Array>;
 
-export interface SeedOptions {
+export interface PlaceOptions {
   load: LoadMedia;
   /**
    * The present, as the tenant's clock has it. A definition has fixed dates: a first publication
    * after `now` is published without its date, a schedule before `now` is published at once.
    */
   now?: Date;
-  /** What supporters and editions need beyond the use cases; without it the run makes neither. */
-  activity?: Activity;
+  /**
+   * Finish what an earlier run of this definition by the same principal left half done: an item it
+   * drafted and never published is filled again, a form it had not named yet is taken over, and a
+   * campaign that never opened opens. Off by default, because on any other site these are somebody's
+   * work in progress. Only for a definition that publishes every item it makes.
+   */
+  resume?: boolean;
 }
 
 function lookup(kind: string, ids: Map<string, string>) {
@@ -236,9 +238,7 @@ function lookup(kind: string, ids: Map<string, string>) {
 }
 
 /** Every page of a cursor list. */
-export async function all<T>(
-  page: (after?: string) => Promise<{ rows: T[]; next: string | null }>
-) {
+async function all<T>(page: (after?: string) => Promise<{ rows: T[]; next: string | null }>) {
   const rows: T[] = [];
   let after: string | undefined;
   do {
@@ -250,7 +250,7 @@ export async function all<T>(
 }
 
 /** One run of a definition: who runs it, what it found or made, and when "now" is. */
-export interface Run {
+interface Run {
   invoker: Invoker;
   principal: Principal;
   site: SiteDefinition;
@@ -258,10 +258,11 @@ export interface Run {
   ids: Record<Exclude<keyof SiteRefs, 'existing'>, Map<string, string>>;
   created: Record<string, string[]>;
   now: Date;
+  resume: boolean;
 }
 
 /** The name in the site's default locale: how a group, form or pattern is recognised. */
-export const nameIn = (run: Run, name: L) => name[run.site.defaultLocale] ?? Object.values(name)[0];
+const nameIn = (run: Run, name: L) => name[run.site.defaultLocale] ?? Object.values(name)[0];
 
 /** For every definition: the id of what the tenant has, else of what `make` creates. */
 async function ensure<D extends { key: string }>(
@@ -281,11 +282,11 @@ async function ensure<D extends { key: string }>(
   }
 }
 
-export async function seedSite(
+export async function placeSite(
   invoker: Invoker,
   principal: Principal,
   site: SiteDefinition,
-  { load, now = new Date(), activity }: SeedOptions
+  { load, now = new Date(), resume = false }: PlaceOptions
 ): Promise<SiteSeed> {
   const kinds = [
     'media',
@@ -304,7 +305,7 @@ export async function seedSite(
     ...Object.fromEntries(kinds.map((k) => [k, lookup(k, ids[k])])),
     existing: (slug: string, type?: ContentType) => existing.get(existingKey(slug, type))!,
   } as unknown as SiteRefs;
-  const run: Run = { invoker, principal, site, refs, ids, created: {}, now };
+  const run: Run = { invoker, principal, site, refs, ids, created: {}, now, resume };
 
   await seedLook(run, load);
   await seedMedia(run, load);
@@ -327,7 +328,6 @@ export async function seedSite(
   }
   await seedNavigation(run);
   await seedFollows(run);
-  if (activity) await seedActivity(run, activity);
 
   const byKey = new Map([...kept, ...seeded].map((s) => [s.key, s]));
   return { refs, items: site.items.map((d) => byKey.get(d.key)!), created: run.created };
@@ -575,8 +575,10 @@ async function seedForms(run: Run) {
     'form',
     run.site.forms,
     (d) =>
-      forms.find((f) => f.kind === d.kind && f.name && nameIn(run, f.name) === nameIn(run, d.name))
-        ?.id,
+      forms.find(
+        (f) =>
+          f.kind === d.kind && (f.name ? nameIn(run, f.name) === nameIn(run, d.name) : run.resume)
+      )?.id,
     async (d) =>
       (
         await invoker.run(useCases.createForm, principal, {
@@ -648,6 +650,13 @@ interface Fresh {
   revisionId: string;
 }
 
+/** Whether an earlier run by this principal made `item` and broke off before publishing it. */
+async function unfinished({ invoker, principal }: Run, item: ContentItem) {
+  if (item.publication.some((p) => p.status !== 'draft')) return false;
+  const { revision } = await invoker.run(useCases.getItem, principal, { itemId: item.id });
+  return actorRef(revision.actor) === actorRef(principal.actor);
+}
+
 /** Round one: every missing item as an empty draft of the right type and profile. */
 async function draftItems(run: Run) {
   const { invoker, principal } = run;
@@ -657,10 +666,12 @@ async function draftItems(run: Run) {
   for (const def of run.site.items) {
     const { type } = def.document(placeholderRefs);
     const { items } = await invoker.run(useCases.listItems, principal, { type, slug: def.slug });
-    if (items[0]) {
-      found.set(def.key, items[0]);
-      kept.push({ key: def.key, item: items[0], created: false });
-    }
+    const [item] = items;
+    if (!item) continue;
+    found.set(def.key, item);
+    if (run.resume && (await unfinished(run, item)))
+      fresh.push({ def, item, revisionId: item.latestRevisionId });
+    else kept.push({ key: def.key, item, created: false });
   }
   await ensure(
     run,
@@ -721,7 +732,12 @@ async function seedCampaigns(run: Run): Promise<string[]> {
     run,
     'campaign',
     run.site.campaigns,
-    (d) => campaigns.find((c) => c.landingItemId === refs.item(d.landing))?.id,
+    (d) => {
+      const found = campaigns.find((c) => c.landingItemId === refs.item(d.landing));
+      if (run.resume && found?.participation.state === 'draft' && d.open !== false)
+        opening.push(found.id);
+      return found?.id;
+    },
     async (d) => {
       const { id } = await invoker.run(useCases.createCampaign, principal, {
         kind: d.kind,

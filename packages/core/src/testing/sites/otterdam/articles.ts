@@ -6,8 +6,21 @@
 
 import type { z } from 'zod';
 import type { useCases } from '../../../use-cases.js';
-import { block, bold, h, italic, note, ol, p, rich, say, text, to, ul } from '../rich.js';
-import type { ItemDef, SiteRefs } from '../runner.js';
+import {
+  block,
+  bold,
+  h,
+  italic,
+  note,
+  ol,
+  p,
+  rich,
+  say,
+  text,
+  to,
+  ul,
+} from '../../../starter/rich.js';
+import type { ItemDef, SiteRefs } from '../../../starter/runner.js';
 import type { OtterPhotoKey } from './media.js';
 import { headerImage, image } from './media.js';
 import { otterGallery } from './pages.js';
