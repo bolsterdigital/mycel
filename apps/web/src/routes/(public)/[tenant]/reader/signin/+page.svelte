@@ -17,7 +17,7 @@
   {#if !form && data.complete}
     <form method="post" action={data.complete.action}>
       <input type="hidden" name="token" value={data.complete.token} />
-      <button type="submit">{data.complete.label}</button>
+      <button type="submit" class="button">{data.complete.label}</button>
     </form>
   {/if}
 </main>

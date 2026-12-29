@@ -4,6 +4,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { closeTenantWork, testTenant } from '@mycel/db/testing';
 import { systemPrincipal, useCases, type FormDefinition, type Principal } from '@mycel/core';
 import { expectNoAxeViolations } from '../axe';
+import { onTouchScreen, restAndHover } from '../blocks/action-samples';
 import { editorReady, reloadsEditor } from '../editor';
 import { openPublication } from '../publication';
 import { pastMinimumFillTime } from '../form';
@@ -726,6 +727,13 @@ export async function localizedHelp(page: Page, locale: string) {
       if (test.info().project.name === 'a11y') await expect.poll(() => spare(page)).toBe(0);
     }
   }
+  // The site's button answers the pointer, and a finger only while it presses; the one in the
+  // preview sends nothing and stays still.
+  const [rest, pointed] = await restAndHover(visitor.locator('main .signup button'));
+  expect(pointed).toEqual([...rest].reverse());
+  const touched = await onTouchScreen(visitor, 'main .signup button');
+  expect(touched).toEqual({ rest, left: rest, pressed: pointed });
+  expect(await restAndHover(previewed(page).locator('button'))).toEqual([rest, rest]);
   await visitor.close();
   await longList(page, locale, formId, principal, adminPath);
   await asOwner((db) => closeTenantWork(db, [tenant.id]));

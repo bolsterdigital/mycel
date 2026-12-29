@@ -18,7 +18,7 @@
   {#if !form && data.unsubscribe}
     <form method="post" action={data.unsubscribe.action}>
       <input type="hidden" name="token" value={data.unsubscribe.token} />
-      <button type="submit">{data.unsubscribe.label}</button>
+      <button type="submit" class="button">{data.unsubscribe.label}</button>
     </form>
   {/if}
 </main>

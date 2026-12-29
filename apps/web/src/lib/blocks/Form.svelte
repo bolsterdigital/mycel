@@ -325,5 +325,5 @@
     {/if}
   {/each}
 
-  <button type="submit">{def.submitLabel}</button>
+  <button type="submit" class="button">{def.submitLabel}</button>
 {/snippet}
