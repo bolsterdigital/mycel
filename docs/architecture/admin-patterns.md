@@ -125,11 +125,12 @@ A short list whose rows are read, not compared: waiting work, the latest actions
 
 ## Navigation row
 
-A list in which opening the row is the only thing to do, such as the fields of a form.
+A list in which opening the row is the main thing to do, such as the fields of a form.
 
 - **Component**: [`RowAction`](../../apps/web/src/lib/admin/ui/nav/RowAction.svelte).
 - **Tokens**: title bold, facts under it in `--color-muted-fg`, `--space-2` around it, a chevron at the end, `--color-muted-bg` on hover.
 - **Do** make the whole row one link without an underline and keep any other action outside it, with a tab stop of its own. **Don't** add an "Edit" button to a row that already opens.
+- What else can be done with the row goes in `actions` and follows [Row actions](#row-actions): text links on the line of the title, before the chevron, on hover and focus. A row under 30rem has them under the title, always in sight. The question of a `ConfirmAction` opens under the actions, which stay where they were.
 - **Catalogue**: `_ui#ui-navigation-row`.
 - **In the code: yes**, on forms, their fields, editions and newsletter lists.
 
@@ -137,7 +138,7 @@ A list in which opening the row is the only thing to do, such as the fields of a
 
 What can be done with one row of a table. Chosen: text links at the end of the row, one menu when the row is narrow.
 
-- **Component**: [`RowActions`](../../apps/web/src/lib/admin/ui/display/RowActions.svelte), rendered twice by the route: with `menu` in the cell of the title and without it in the last column. The width of the table shows one of the two.
+- **Component**: [`RowActions`](../../apps/web/src/lib/admin/ui/display/RowActions.svelte), rendered twice by the route: with `menu` in the cell of the title and without it in the last column. The width of the table shows one of the two. A [navigation row](#navigation-row) renders it itself.
 - **Tokens**: `Button` with `link`; `--space-1` between actions; the column is as wide as its buttons.
 - In a list of work the menu's label stands at the end of the title's line and the open menu under it, so a row stays one line at every width a table has; below 40rem the menu stands under the title. A table with a column of boxes gives its width to that column, the count and the status first: its buttons show from 74rem, five of them from 80rem.
 - A single action stays in its column at every width, gets no menu, and shows without hover once the row stacks.

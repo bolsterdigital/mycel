@@ -1,8 +1,8 @@
 // Response security headers of the web app (brief #20c decisions 1 and 2), kept free of the
 // runtime so they are unit-testable. `handle` (hooks.server.ts) applies them to every response
 // that has no value of its own; the Content-Security-Policy itself comes from the SvelteKit
-// `csp` config in vite.config.ts. Admin framing is denied here except for the one live draft
-// document route, which may be framed by the same origin.
+// `csp` config in vite.config.ts. Admin framing is denied here except for the previews that the
+// admin's own pages frame (`handle` names them), which only the same origin may frame.
 //
 // HSTS has no `includeSubDomains` and no `preload`: a tenant's own apex domain has subdomains we
 // do not control, and a preload entry cannot be taken back. Rejected: a second CSP built here
@@ -85,7 +85,7 @@ export function denyFraming(policy: string): string {
   return frameAncestors(policy, "'none'");
 }
 
-/** Only the live draft document and the e-mail preview may be framed by their own admin origin. */
+/** Only a preview that an admin page frames may be framed, by its own origin (`handle`). */
 export function frameAncestors(policy: string, source: "'none'" | "'self'"): string {
   return directive(policy, 'frame-ancestors', source);
 }
@@ -151,7 +151,7 @@ export function applySecurityHeaders(
   headers: Headers,
   kind: ResponseKind,
   https: boolean,
-  liveDraft = false,
+  framed = false,
   sources: PageSources | null = null,
   videoUploadPage = false
 ): void {
@@ -164,6 +164,6 @@ export function applySecurityHeaders(
     const scoped = videoUploadPage
       ? widen(widen(policy, 'connect-src', ['https://video.bunnycdn.com']), 'media-src', ['blob:'])
       : policy;
-    headers.set('content-security-policy', frameAncestors(scoped, liveDraft ? "'self'" : "'none'"));
+    headers.set('content-security-policy', frameAncestors(scoped, framed ? "'self'" : "'none'"));
   }
 }

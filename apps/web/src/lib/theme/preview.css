@@ -33,6 +33,14 @@
     border-inline-start-style: dashed;
     font-weight: 600;
   }
+  /* The disabled fieldset around a form's fields (Form.svelte) is not on the site: it leaves the
+     grid to `.signup` and shows no frame of its own. */
+  .signup > .preview {
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
   .preview-selectable > :hover {
     outline: 2px solid var(--color-accent-bg);
     outline-offset: 2px;

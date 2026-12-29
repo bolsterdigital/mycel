@@ -27,9 +27,11 @@ import {
   hidesTitle,
 } from '@mycel/core';
 import { sectionPath } from '../../public/section-path.js';
+import { siteFontHref } from '../../theme/tokens.js';
 import { vacancyFacts } from '../../public/vacancy.js';
 import { renderEvent, renderMeta } from '../../blocks/resolve.js';
 import { PRIVATE_NO_STORE } from '../http/http-cache.js';
+import type { SiteTheme } from '../public/theme.js';
 import { runtime } from '../runtime.js';
 import { sitePath, siteTenant, type Site } from '../site.js';
 import { ui } from '../../../i18n/index.js';
@@ -46,6 +48,12 @@ export const previewBase = (slug: string): string => `/admin/${slug}/preview`;
 export async function previewSite(tenant: TenantInfo): Promise<Site> {
   return { tenant, form: 'path', access: await runtime().identity.tenantAccess(tenant.id) };
 }
+
+/** The site's stylesheet and fonts for the head of a preview page, on the admin's own origin. */
+export const previewTheme = (theme: SiteTheme, base: string) => ({
+  href: `${base}/_theme/${theme.hash}.css`,
+  preload: theme.preload.map((p) => siteFontHref(p, base)),
+});
 
 /** The visitor a published page is read as (lib/server/public/public-page.ts). */
 export const siteReader = (site: Site) =>

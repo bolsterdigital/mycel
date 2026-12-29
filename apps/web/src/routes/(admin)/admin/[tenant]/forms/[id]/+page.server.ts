@@ -16,14 +16,7 @@ import {
 } from '#lib/admin/forms/settings-navigation.js';
 import { fieldDraft, fieldDestination } from '#lib/server/forms/draft.js';
 import { randomUUID } from 'node:crypto';
-import {
-  anonymousPrincipal,
-  can,
-  useCases,
-  UseCaseError,
-  notFound,
-  type Principal,
-} from '@mycel/core';
+import { can, useCases, UseCaseError, notFound, type Principal } from '@mycel/core';
 import { act, loaded, text } from '#lib/server/admin/admin-actions.js';
 import { runtime } from '#lib/server/runtime.js';
 import { checked, localizedInput, predicate, updateDefinition } from '#lib/server/forms/input.js';
@@ -56,23 +49,8 @@ export const load = async ({ parent, locals, params }: ServerLoadEvent<FormParam
     ? (await loaded(run().run(useCases.listFormSubmissions, p, { formId: params.id, limit: 1 })))
         .total
     : null;
-  const membership =
-    definition.form.kind === 'membership'
-      ? (
-          await loaded(
-            run().run(
-              useCases.getForm,
-              anonymousPrincipal(
-                { id: p.tenantId, status: p.tenantStatus, entitlements: p.entitlements },
-                ['forms:read']
-              ),
-              { id: params.id }
-            )
-          )
-        ).membership
-      : undefined;
   const testRequestId = mail && can(p, 'mailing:send') ? randomUUID() : null;
-  return { definition, mail, feeds, connections, submissionCount, membership, testRequestId };
+  return { definition, mail, feeds, connections, submissionCount, testRequestId };
 };
 const done = () => ({ done: true });
 const saveMail = async (p: Principal, id: string, data: FormData) => {
@@ -205,14 +183,12 @@ export const actions = {
         }
         await run().run(useCases.updateForm, p, { baseVersion: version, value });
       }
-      const preview =
-        follow && target === 'preview' ? text(data, 'previewLocale') : text(data, 'currentPreview');
       return {
         location: fieldDestination(
           follow ? target : 'close',
           event.url.pathname,
           returnId,
-          preview,
+          text(data, 'currentPreview'),
           labelLocale,
           text(data, 'groups')
         ),
