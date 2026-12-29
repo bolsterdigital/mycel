@@ -59,7 +59,7 @@ The row says which pack, language and topic, and when it was asked and settled. 
 
 ## How it is placed
 
-The worker runs `runStarter`, one site at a time per worker, in a pool of its own, so that a new site does not wait behind an export. On two cores that takes most of a minute, nearly all of it scaling the photos, and stays within the worker's 384 MB ([self-hosting.md](../self-hosting.md)). It sends the same use cases an editor's work goes through, so every check applies and the audit log has a row for each command. Their sender is `{ "kind": "system", "job": "starter" }`; the latest revision of an example nobody touched has that actor, and that is how an example is told from the site's own work.
+The worker runs `runStarter`, one site at a time per worker, in a pool of its own, so that a new site does not wait behind an export. On two cores and with 384 MB of memory for the worker that takes most of a minute, nearly all of it scaling the photos. It sends the same use cases an editor's work goes through, so every check applies and the audit log has a row for each command. Their sender is `{ "kind": "system", "job": "starter" }`; the latest revision of an example nobody touched has that actor, and that is how an example is told from the site's own work.
 
 Every command is its own transaction. A run that breaks off leaves what it made, and the next one finishes it: it finds pages by their address, forms and photos by their name, and fills only a draft that the starter itself left behind. A page a person changed in between stays as that person left it. After three runs the row says `failed`, the error goes to the error tracker, and the job ends, so that a new request gets a new job.
 
