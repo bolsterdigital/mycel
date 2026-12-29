@@ -29,6 +29,17 @@
       // As above: the choice holds until the next page.
     }
   };
+  // The label beside an icon of the rail is fixed, or the scrolling sidebar would cut it off, and a
+  // fixed box does not scroll along: admin.css moves it by this distance. Rejected: anchor
+  // positioning in CSS alone, which leaves a browser without it with the label of another icon.
+  document.addEventListener(
+    'scroll',
+    ({ target }) => {
+      if (target instanceof HTMLElement && target.matches('.admin-sidebar'))
+        target.style.setProperty('--rail-scrolled', `${target.scrollTop}px`);
+    },
+    { capture: true, passive: true }
+  );
   document.addEventListener('click', (event) => {
     if (!(event.target instanceof Element)) return;
     if (event.target.closest('[data-nav-toggle]')) {

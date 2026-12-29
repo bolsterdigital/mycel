@@ -474,6 +474,7 @@
       width: auto;
       height: auto;
       margin-inline-start: calc(var(--rail-width) - 1.5rem);
+      translate: 0 calc(-1 * var(--rail-scrolled, 0px));
       padding: var(--space-0) var(--space-1);
       overflow: visible;
       clip-path: none;

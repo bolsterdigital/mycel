@@ -68,6 +68,24 @@ export async function exerciseAdminIcons(page: Page, locale: string, email: stri
       'on top of the label'
     ).toEqual([]);
     await page.screenshot({ path: test.info().outputPath(`admin-icons-${locale}-rail.png`) });
+    // In a low window the rail scrolls, and the label of the last icon comes along with it.
+    await page.setViewportSize({ width: 1280, height: 400 });
+    const last = nav.locator('summary').last();
+    await last.hover();
+    expect(await sidebar.evaluate((bar) => bar.scrollTop)).toBeGreaterThan(MENU_ROW.mouse);
+    await expect
+      .poll(
+        () =>
+          last.evaluate((row) => {
+            const middle = (box: DOMRect) => box.top + box.height / 2;
+            const label = row.querySelector('span')!;
+            return Math.round(
+              middle(label.getBoundingClientRect()) - middle(row.getBoundingClientRect())
+            );
+          }),
+        'the label of a scrolled icon, in px from that icon'
+      )
+      .toBe(0);
     await toggle.click();
   }
 
