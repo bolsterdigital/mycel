@@ -104,6 +104,7 @@ export function campaignPack(input: StarterInput, now: Date): SiteDefinition {
       ...opensWith(refs, look.opens.home),
       presentation: {
         header: 'split',
+        layout: 'frame',
         ...(parts.petition && {
           action: {
             label: l(copy.sign),
@@ -166,11 +167,11 @@ export function campaignPack(input: StarterInput, now: Date): SiteDefinition {
     ...languages,
     theme: look.theme,
     footerText: l(filling.footer),
-    media: Object.entries(look.photos).map(([key, { photographer, source }]) => ({
+    media: Object.entries(look.photos).map(([key, { photographer, source, focal }]) => ({
       key,
       filename: photos[key]!.filename,
       contentType: 'image/avif',
-      editorial: { credit: { work: null, photographer }, source, licence: { code: 'cc0' } },
+      editorial: { credit: { work: null, photographer }, source, licence: { code: 'cc0' }, focal },
     })),
     people: [],
     groups: [],
