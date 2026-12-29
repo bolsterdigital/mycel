@@ -2,11 +2,12 @@
 // A request may ask for the theme and chrome from both page and layout loads: keep one promise
 // per Site object so those loads cannot disagree or duplicate transactions. Rejected: process-
 // global caching of tenant values, which could outlive an edit without a reliable invalidation. The
-// one exception is the public count in the announcement bar, for fifteen seconds (ADR 045 rule 11,
-// `announcement/tally-memory.ts`).
+// one exception is a public count, for fifteen seconds: in the announcement bar (ADR 045 rule 11,
+// `announcement/tally-memory.ts`) and of a large campaign (ADR 033 rule 8).
 import {
   anonymousPrincipal,
   publishedNavigation,
+  readIn,
   resolveTheme,
   shownAnnouncement,
   useCases,
@@ -200,7 +201,7 @@ function siteSurroundings(site: Site, locale: string): Promise<SiteSurroundings>
   let found = perLocale.get(locale);
   if (!found) {
     const visitor = anonymousPrincipal(siteTenant(site), ['content:read']);
-    found = runtime().uow.run(visitor, async (ctx) => ({
+    found = readIn(runtime().uow, visitor, async (ctx) => ({
       navigation: await publishedNavigation(ctx, locale),
       announcement: await shownAnnouncement(ctx, locale),
     }));

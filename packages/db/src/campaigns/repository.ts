@@ -7,6 +7,7 @@ import { sql, type Kysely, type Selectable } from 'kysely';
 import { Campaign, type CampaignParticipation, type CampaignRepository } from '@mycel/core';
 import type { Database } from '../infra/schema.js';
 import { stepIn, toIso } from '../infra/dates.js';
+import { isSharedRead } from '../infra/shared-reads.js';
 
 type Row = Selectable<Database['campaigns']>;
 
@@ -43,6 +44,20 @@ const fields = (c: Campaign) => ({
   archived_at: c.archivedAt,
   updated_at: c.updatedAt,
 });
+
+/**
+ * A public page shows its campaign's count, and counting reads every participation: 15 ms per
+ * page at 100,000 on the production server, almost as much as its other queries together
+ *. So the reads of a page (`isSharedRead`) keep a large count for fifteen seconds in the
+ * process, as the announcement bar does (ADR 045 rule 11); a public total per tenant and campaign
+ * and nothing about a person. Below LARGE it is exact, and so is every count outside a page.
+ * Rejected: a number kept on the campaign row, a second record beside the rows it counts.
+ */
+const LARGE = 10_000;
+const COUNT_AGE_MS = 15_000;
+/** A bound, not a budget: this many large campaigns in one process. */
+const MAX_KEPT = 500;
+const recentCounts = new Map<string, { n: number; at: number }>();
 
 export function campaignRepository(trx: Kysely<Database>, tenantId: string): CampaignRepository {
   const rows = () => trx.selectFrom('campaigns').selectAll();
@@ -144,15 +159,33 @@ export function campaignRepository(trx: Kysely<Database>, tenantId: string): Cam
         : null;
     },
     async activeCounts(ids) {
-      if (!ids.length) return new Map();
+      const counts = new Map<string, number>();
+      const page = isSharedRead(trx);
+      const now = Date.now();
+      const keyOf = (id: string) => `${tenantId}:${id}`;
+      const ask = ids.filter((id) => {
+        const recent = page ? recentCounts.get(keyOf(id)) : undefined;
+        if (!recent || now < recent.at || now - recent.at >= COUNT_AGE_MS) return true;
+        counts.set(id, recent.n);
+        return false;
+      });
+      if (!ask.length) return counts;
       const found = await trx
         .selectFrom('campaign_participations')
         .select(['campaign_id', sql<number>`count(*)::int`.as('n')])
-        .where('campaign_id', 'in', [...ids])
+        .where('campaign_id', 'in', ask)
         .where('withdrawn_at', 'is', null)
         .groupBy('campaign_id')
         .execute();
-      return new Map(found.map((r) => [r.campaign_id, r.n]));
+      for (const { campaign_id: id, n } of found) {
+        counts.set(id, n);
+        if (!page || n < LARGE) continue;
+        // Last in, so the first key is the one that was counted longest ago.
+        recentCounts.delete(keyOf(id));
+        if (recentCounts.size >= MAX_KEPT) recentCounts.delete(recentCounts.keys().next().value!);
+        recentCounts.set(keyOf(id), { n, at: now });
+      }
+      return counts;
     },
     async participationsSince(from, until) {
       const found = await trx

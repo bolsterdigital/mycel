@@ -133,7 +133,7 @@ async function planCard(
   if (doc.seo.imageId) return null;
 
   const theme = resolveTheme((await ctx.siteSettings.theme()).value);
-  const logo = await ctx.brandAssets.get('logo');
+  const logo = await ctx.brandAssets.describe('logo');
   const logoVersion = logo.asset ? logo.version : null;
   const planned = async (inputs: unknown[], shows: Pick<Plan, 'chart' | 'card'>): Promise<Plan> => {
     const fingerprint = (await sha256Hex(JSON.stringify(inputs))).slice(0, 24);
@@ -253,7 +253,7 @@ export async function planShareCardWalk(ctx: TransactionContext): Promise<void> 
   const [theme, images, logo] = await Promise.all([
     ctx.siteSettings.theme(),
     ctx.siteSettings.images(),
-    ctx.brandAssets.get('logo'),
+    ctx.brandAssets.describe('logo'),
   ]);
   await ctx.jobs.enqueue({
     type: 'content.share-cards',

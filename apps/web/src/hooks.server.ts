@@ -101,7 +101,11 @@ export const handle: Handle = async (input) => {
   const requestId = requestIdFrom(event.request.headers.get('x-request-id'), rt.http.newRequestId);
   const started = performance.now();
   return runWithContext({ requestId }, async () => {
-    let response = await route(input);
+    // The reads of a page share one transaction per site (`uow.share`); an operator's stay apart.
+    const answer = async () => route(input);
+    let response = await (kindOf(event.url.pathname) === 'public'
+      ? rt.uow.share(answer)
+      : answer());
     try {
       response.headers.set('x-request-id', requestId);
     } catch {

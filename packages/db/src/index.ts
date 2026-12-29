@@ -38,6 +38,7 @@ import {
   type Signer,
   type TenantDirectory,
   type TenantInfo,
+  type TransactionContext,
   type UnitOfWork,
 } from '@mycel/core';
 import { auditRepository } from './audit.js';
@@ -73,6 +74,7 @@ import { sitePassRepository, siteVisibilityRepository } from './visibility/repos
 import { launchStepRepository } from './launch/repository.js';
 import { resultMailsRepository } from './results/repository.js';
 import { enterTenant } from './infra/roles.js';
+import { sharedReads } from './infra/shared-reads.js';
 import { jobScheduler } from './operations/jobs.js';
 import { jobRecoveryRepository } from './infra/recovery.js';
 import { mediaRepository } from './media.js';
@@ -300,7 +302,10 @@ const unconfigured = (port: string) =>
     }
   );
 
-export function createUnitOfWork(db: Kysely<Database>, deps: UnitOfWorkDeps): UnitOfWork {
+/** `share` marks a request whose reads may share a transaction (`infra/shared-reads.ts`). */
+export type SharingUnitOfWork = UnitOfWork & { share<T>(fn: () => Promise<T>): Promise<T> };
+
+export function createUnitOfWork(db: Kysely<Database>, deps: UnitOfWorkDeps): SharingUnitOfWork {
   const connectionKey = deps.connectionCredentialKey
     ? credentialKey(deps.connectionCredentialKey)
     : null;
@@ -316,103 +321,100 @@ export function createUnitOfWork(db: Kysely<Database>, deps: UnitOfWorkDeps): Un
           : Promise.resolve(null)),
     });
   };
+  const contextOf = (trx: Kysely<Database>, principal: Principal): TransactionContext => {
+    const tenantId = principal.tenantId;
+    return {
+      principal,
+      clock: deps.clock,
+      ids: deps.ids,
+      signer: deps.signer,
+      dns: deps.dns,
+      platform: deps.platform,
+      events: outboxEventBus(trx),
+      content: contentRepository(trx, tenantId),
+      campaigns: campaignRepository(trx, tenantId),
+      payments: paymentRepository(trx, tenantId),
+      refunds: refundRepository(trx, tenantId),
+      subscriptions: subscriptionRepository(trx, tenantId),
+      paymentProvider: providerFor(trx, tenantId),
+      bulkPlans: bulkPlanRepository(trx, tenantId),
+      presence: presenceRepository(trx, tenantId),
+      navigation: navigationRepository(trx, tenantId),
+      announcements: announcementRepository(trx, tenantId),
+      siteSettings: siteSettingsRepository(trx, tenantId),
+      analyticsSettings: analyticsSettingsRepository(trx, tenantId),
+      integrationSettings: integrationSettingsRepository(trx, tenantId),
+      brandAssets: brandAssetsRepository(trx, tenantId),
+      siteFonts: siteFontsRepository(trx, tenantId),
+      brandProcessor:
+        deps.brandProcessor ??
+        (unconfigured('BrandProcessor') as import('@mycel/core').BrandProcessor),
+      assist: assistRepository(trx, tenantId),
+      mailchimpReceipts: mailchimpReceipts(trx, tenantId),
+      mailchimpDiscovery: deps.mailchimpDiscovery ?? unavailableMailchimp,
+      connections: connectionRepository(trx, tenantId, connectionKey, mayReadCredential(principal)),
+      connectionIntents: connectionIntentsRepository(trx, tenantId),
+      assistProviderLabel: deps.assistProviderLabel ?? null,
+      emailRenderer:
+        deps.emailRenderer ??
+        (unconfigured('EmailRenderer') as import('@mycel/core').EmailRenderer),
+      authors: authorRepository(trx, tenantId),
+      personGroups: personGroupRepository(trx, tenantId),
+      sections: sectionRepository(trx, tenantId),
+      accessTiers: accessTierRepository(trx, tenantId),
+      signinLinks: signinLinkRepository(trx, tenantId),
+      readerSessions: readerSessionRepository(trx, tenantId),
+      patterns: patternRepository(trx, tenantId),
+      formMail: formMailRepository(trx, tenantId),
+      formFeeds: formFeedRepository(trx, tenantId),
+      forms: formRepository(trx, tenantId),
+      submissions: submissionRepository(trx, tenantId),
+      rateLimits: rateLimiter(trx, tenantId, deps.clock),
+      supporters: supporterRepository(trx, tenantId, deps.ids),
+      supporterRecords: supporterRecordReader(trx, tenantId),
+      arrivals: arrivalRepository(trx),
+      admissions: supporterAdmissions(trx, tenantId, deps.clock),
+      mailSends: mailSendsRepository(trx, tenantId),
+      mailEditions: mailEditionsRepository(trx, tenantId),
+      mailArchives: mailArchivesRepository(trx, tenantId),
+      mailAutomations: mailAutomationsRepository(trx, tenantId),
+      mailFollows: mailFollowsRepository(trx, tenantId),
+      sendingDomain: sendingDomainRepository(trx, tenantId),
+      bulkMail: deps.bulkMail ?? INSTALLATION_ADDRESS,
+      mailImages: mailImagesRepository(trx, tenantId),
+      operators: operatorRepository(trx),
+      members: membershipRepository(trx, tenantId),
+      attentionReads: attentionReadsRepository(trx),
+      siteVisibility: siteVisibilityRepository(trx, tenantId),
+      sitePasses: sitePassRepository(trx, tenantId),
+      launchSteps: launchStepRepository(trx, tenantId),
+      resultMails: resultMailsRepository(trx, tenantId),
+      apiKeys: apiKeyRepository(trx, tenantId),
+      hostnames: hostnameRepository(trx, tenantId),
+      jobs: jobScheduler(trx, tenantId),
+      jobRecovery: jobRecoveryRepository(trx, tenantId),
+      usage: usageReader(trx, tenantId, deps.clock),
+      traffic: trafficLedger(trx, tenantId),
+      media: mediaRepository(trx, tenantId),
+      videos: videoRepository(trx, tenantId),
+      videoAudio: videoAudioRepository(trx, tenantId),
+      videoProvider: deps.videoProviderFor?.(tenantId) ?? null,
+      blobs: deps.media?.blobs ?? (unconfigured('BlobStore') as BlobStore),
+      images: deps.media?.images ?? (unconfigured('ImageProcessor') as ImageProcessor),
+      delivery: deps.media?.delivery ?? appDelivery,
+      log: deps.log ?? noopLogger,
+      audit: auditRepository(trx, tenantId),
+      inputHasher: deps.inputHasher,
+      erasures: erasureRepository(trx, tenantId, principal, deps.clock),
+      personErasures: personErasureRepository(trx, tenantId, principal, deps.clock),
+      exports: tenantExportRepository(trx, tenantId),
+    };
+  };
+  const reads = sharedReads(db, (principal, fn) => withTenant(db, principal, fn));
   return {
-    run(principal, fn) {
-      return withTenant(db, principal, (trx) => {
-        const tenantId = principal.tenantId;
-        return fn({
-          principal,
-          clock: deps.clock,
-          ids: deps.ids,
-          signer: deps.signer,
-          dns: deps.dns,
-          platform: deps.platform,
-          events: outboxEventBus(trx),
-          content: contentRepository(trx, tenantId),
-          campaigns: campaignRepository(trx, tenantId),
-          payments: paymentRepository(trx, tenantId),
-          refunds: refundRepository(trx, tenantId),
-          subscriptions: subscriptionRepository(trx, tenantId),
-          paymentProvider: providerFor(trx, tenantId),
-          bulkPlans: bulkPlanRepository(trx, tenantId),
-          presence: presenceRepository(trx, tenantId),
-          navigation: navigationRepository(trx, tenantId),
-          announcements: announcementRepository(trx, tenantId),
-          siteSettings: siteSettingsRepository(trx, tenantId),
-          analyticsSettings: analyticsSettingsRepository(trx, tenantId),
-          integrationSettings: integrationSettingsRepository(trx, tenantId),
-          brandAssets: brandAssetsRepository(trx, tenantId),
-          siteFonts: siteFontsRepository(trx, tenantId),
-          brandProcessor:
-            deps.brandProcessor ??
-            (unconfigured('BrandProcessor') as import('@mycel/core').BrandProcessor),
-          assist: assistRepository(trx, tenantId),
-          mailchimpReceipts: mailchimpReceipts(trx, tenantId),
-          mailchimpDiscovery: deps.mailchimpDiscovery ?? unavailableMailchimp,
-          connections: connectionRepository(
-            trx,
-            tenantId,
-            connectionKey,
-            mayReadCredential(principal)
-          ),
-          connectionIntents: connectionIntentsRepository(trx, tenantId),
-          assistProviderLabel: deps.assistProviderLabel ?? null,
-          emailRenderer:
-            deps.emailRenderer ??
-            (unconfigured('EmailRenderer') as import('@mycel/core').EmailRenderer),
-          authors: authorRepository(trx, tenantId),
-          personGroups: personGroupRepository(trx, tenantId),
-          sections: sectionRepository(trx, tenantId),
-          accessTiers: accessTierRepository(trx, tenantId),
-          signinLinks: signinLinkRepository(trx, tenantId),
-          readerSessions: readerSessionRepository(trx, tenantId),
-          patterns: patternRepository(trx, tenantId),
-          formMail: formMailRepository(trx, tenantId),
-          formFeeds: formFeedRepository(trx, tenantId),
-          forms: formRepository(trx, tenantId),
-          submissions: submissionRepository(trx, tenantId),
-          rateLimits: rateLimiter(trx, tenantId, deps.clock),
-          supporters: supporterRepository(trx, tenantId, deps.ids),
-          supporterRecords: supporterRecordReader(trx, tenantId),
-          arrivals: arrivalRepository(trx),
-          admissions: supporterAdmissions(trx, tenantId, deps.clock),
-          mailSends: mailSendsRepository(trx, tenantId),
-          mailEditions: mailEditionsRepository(trx, tenantId),
-          mailArchives: mailArchivesRepository(trx, tenantId),
-          mailAutomations: mailAutomationsRepository(trx, tenantId),
-          mailFollows: mailFollowsRepository(trx, tenantId),
-          sendingDomain: sendingDomainRepository(trx, tenantId),
-          bulkMail: deps.bulkMail ?? INSTALLATION_ADDRESS,
-          mailImages: mailImagesRepository(trx, tenantId),
-          operators: operatorRepository(trx),
-          members: membershipRepository(trx, tenantId),
-          attentionReads: attentionReadsRepository(trx),
-          siteVisibility: siteVisibilityRepository(trx, tenantId),
-          sitePasses: sitePassRepository(trx, tenantId),
-          launchSteps: launchStepRepository(trx, tenantId),
-          resultMails: resultMailsRepository(trx, tenantId),
-          apiKeys: apiKeyRepository(trx, tenantId),
-          hostnames: hostnameRepository(trx, tenantId),
-          jobs: jobScheduler(trx, tenantId),
-          jobRecovery: jobRecoveryRepository(trx, tenantId),
-          usage: usageReader(trx, tenantId, deps.clock),
-          traffic: trafficLedger(trx, tenantId),
-          media: mediaRepository(trx, tenantId),
-          videos: videoRepository(trx, tenantId),
-          videoAudio: videoAudioRepository(trx, tenantId),
-          videoProvider: deps.videoProviderFor?.(tenantId) ?? null,
-          blobs: deps.media?.blobs ?? (unconfigured('BlobStore') as BlobStore),
-          images: deps.media?.images ?? (unconfigured('ImageProcessor') as ImageProcessor),
-          delivery: deps.media?.delivery ?? appDelivery,
-          log: deps.log ?? noopLogger,
-          audit: auditRepository(trx, tenantId),
-          inputHasher: deps.inputHasher,
-          erasures: erasureRepository(trx, tenantId, principal, deps.clock),
-          personErasures: personErasureRepository(trx, tenantId, principal, deps.clock),
-          exports: tenantExportRepository(trx, tenantId),
-        });
-      });
-    },
+    run: (principal, fn) => withTenant(db, principal, (trx) => fn(contextOf(trx, principal))),
+    read: (principal, fn) => reads.read(principal, (trx) => fn(contextOf(trx, principal))),
+    share: reads.share,
   };
 }
 

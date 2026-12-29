@@ -377,14 +377,15 @@ describe.skipIf(skip)('site settings conformance', () => {
     ).toMatchObject({ version: 1 });
   });
 
-  it('reads one brand kind without the other kind’s bytes', async () => {
+  it('describes a brand file without reading either file', async () => {
     const principal = systemPrincipal(a, 'test');
     queries.length = 0;
     await invoker.run(useCases.getBrandAsset, principal, { kind: 'logo' });
     const read = queries.filter((q) => q.includes('from "site_settings"'));
     expect(read).toHaveLength(1);
-    expect(read[0]).toContain('"logo_bytes"');
-    expect(read[0]).not.toContain('"font_bytes"');
+    // Whether there is a file, never the file: neither column is selected as itself.
+    expect(read[0]).toContain('"logo_bytes" is not null');
+    expect(read[0]!.replace(/"(logo|font)_bytes" is not null/g, '')).not.toMatch(/_bytes"/);
     expect(read[0]).not.toContain('*');
   });
 });

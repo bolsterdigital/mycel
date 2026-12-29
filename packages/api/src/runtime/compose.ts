@@ -133,6 +133,7 @@ import {
   type OpsPage,
   type PlatformActor,
   type PaymentProviderFor,
+  type SharingUnitOfWork,
 } from '@mycel/db';
 import { ConsoleMailer, TemMailer } from '@mycel/mail-tem';
 import { createSharpProcessor, createBrandProcessor } from '@mycel/media-sharp';
@@ -257,7 +258,7 @@ export interface Runtime {
   workerReadiness(): Promise<WorkerReadiness>;
   platform: PlatformConfig;
   invoker: Invoker;
-  uow: UnitOfWork;
+  uow: SharingUnitOfWork;
   conversationCounts: ReturnType<typeof conversationService>['read'];
   tenants: TenantDirectory;
   /** Hostname to site, as mycel_auth, cached (ADR 014). `invalidate` after an admin change. */
