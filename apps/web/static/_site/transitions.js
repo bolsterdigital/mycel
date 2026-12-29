@@ -77,6 +77,10 @@ const KEY = 'mycel.transition-pair';
 // A profile can link back to the article through its cards while it is the destination of
 // a byline transition. Only overview blocks initiate the overview-to-article pairing.
 const CARD = '.overview .overview-card, .campaign-card, .person-card';
+// The box that crops an overview card's image. The image zooms in inside it while the card is
+// pointed at, so a snapshot of the image itself would start larger than what the reader
+// clicked, over the card's title and past its edges.
+const FRAME = '.lead-story picture, .overview-card > .campaign-card-image:not(.card-placeholder)';
 const HEADINGS = 'h2, h3, h4, h5, h6';
 const CARDS_CTA = '.cards-item > .actions > a[href]';
 const BYLINE_LINK = '.page-meta a[href]:not(.section-link)';
@@ -135,10 +139,10 @@ function nameSource(link) {
   }
   const card = link.closest(CARD);
   const person = card.matches('.person-card');
-  name(
-    card.querySelector(person ? 'img' : ':is(.campaign-card-image, .campaign-hero) img'),
-    person ? 'person-portrait' : 'doc-media'
+  const image = card.querySelector(
+    person ? 'img' : ':is(.campaign-card-image, .campaign-hero) img'
   );
+  name(image?.closest(FRAME) ?? image, person ? 'person-portrait' : 'doc-media');
   name(link.closest(HEADINGS), 'doc-title');
   if (!person) name(card.querySelector('.campaign-count'), 'campaign-count');
   return 'card';
