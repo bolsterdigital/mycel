@@ -627,7 +627,7 @@ if (form instanceof HTMLFormElement) {
       const first = () =>
         [
           ...target.querySelectorAll(
-            '[data-photo-grid] button, input:not([type="hidden"]), select, textarea'
+            ':is([data-photo-grid], [data-media-picker]) button, input:not([type="hidden"]), select, textarea'
           ),
         ].find(shown);
       (alt || first())?.focus();

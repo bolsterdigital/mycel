@@ -4,7 +4,8 @@
 
    Narrow-screen rules (skill ui-action-layout): the buttons wrap whole, each at least 44 px; at
    320 CSS px and 200% text the foot takes at most half the dialog and scrolls past that, so what
-   it belongs to never disappears behind it. */
+   it belongs to never disappears behind it. Measured on the window: in a dialog without a height
+   of its own Safari 26.0 takes a share of the dialog for nothing, and folds the buttons away. */
 /* The order of the layers, as admin.css and base.css state it (see row-editor.css). */
 @layer tokens, base, components;
 
@@ -15,7 +16,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-1);
-    max-block-size: 50%;
+    max-block-size: 40dvh;
     padding: var(--space-1) min(var(--space-2), 4vw);
     overflow-y: auto;
     border-block-start: var(--border-width) solid var(--color-border);

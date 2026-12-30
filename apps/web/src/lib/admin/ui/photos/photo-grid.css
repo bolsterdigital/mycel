@@ -44,9 +44,15 @@
   .ui-photos-empty > .ui-button {
     justify-self: center;
   }
-  .ui-photos-empty[data-drop-at] {
+  /* Files over it: the surface of an empty gallery, or a line around the whole grid. A single file
+     over a tile frames that tile instead (BlockDrop.svelte). */
+  .ui-photos[data-drop-at] > .ui-photos-empty {
     background: var(--status-neutral-bg);
     border-color: var(--color-link);
+  }
+  .ui-photos[data-drop-at]:not([data-photo-drop='']):has(> .ui-photo-grid) {
+    outline: var(--space-0) dashed var(--color-link);
+    outline-offset: var(--space-0);
   }
   /* A promise the script keeps, for someone with a pointer to drag with. */
   .ui-photos-drop {
@@ -186,6 +192,52 @@
   .ui-photo-edit:focus-visible::after {
     box-shadow: 0 0 0 3px var(--color-focus);
   }
+  /* The dots of a block's grip, on the corner of the photo: where a finger takes it, and the sign
+     for a mouse that the photo can be dragged. The page scrolls from anywhere else. */
+  .ui-photo-grip {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    display: grid;
+    place-items: center;
+    inline-size: var(--tap);
+    block-size: var(--tap);
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .ui-photo-grip > .ui-icon {
+    box-sizing: content-box;
+    padding: var(--space-0) 0;
+    color: var(--color-surface-fg);
+    background: var(--color-surface-bg);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-sm);
+  }
+  .ui-photos[data-sorting] .ui-photo {
+    transition: translate 150ms ease-out;
+  }
+  /* Above the bars at the edges of the window, where the page scrolls along. */
+  .ui-photos[data-sorting] .ui-photo[data-dragged] {
+    z-index: 5;
+    transition: none;
+  }
+  .ui-photos[data-sorting] :is(.ui-photo-edit, .ui-photo-grip) {
+    cursor: grabbing;
+  }
+  /* What moves is the photo: its words would run through those of the tiles it passes. */
+  .ui-photo[data-dragged] > :first-child {
+    box-shadow: var(--shadow-2);
+  }
+  .ui-photo[data-dragged] > :not(:first-child) {
+    opacity: 0;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ui-photos[data-sorting] .ui-photo {
+      transition: none;
+    }
+  }
   .ui-photo .ui-row-more {
     display: block;
     margin-inline-start: 0;
@@ -268,6 +320,7 @@
   }
   /* What needs the script to do anything. */
   @media (scripting: none) {
+    .ui-photo-grip,
     .ui-photo-step,
     .ui-media-picker[data-lazy] [command='show-modal'] {
       display: none;

@@ -1,6 +1,7 @@
 // What the photo grid says about each photo and where it puts the focus after one of its buttons
 // (docs/architecture/admin-patterns.md § Photo grid), without a browser.
 import { describe, expect, it } from 'vitest';
+import { nearest } from './drag.js';
 import { focalClass, landingOf, photosOf, thumbOf, undescribed } from './photos.js';
 
 const LIST = 'b.g.p.images';
@@ -53,6 +54,19 @@ describe('the focus after a button of the grid', () => {
     expect(landing('later', 2)).toBeNull();
   });
 
+  it('is on a dragged photo, at the place it was dropped', () => {
+    const dropped = (to?: number) =>
+      landingOf(
+        { list: LIST, step: 'to', at: 0, ...(to === undefined ? {} : { to }), left: [] },
+        LIST,
+        photos
+      );
+    expect(dropped(2)).toEqual({ on: 'photo', index: 2 });
+    expect(dropped(0)).toEqual({ on: 'photo', index: 0 });
+    // A place the list does not have moved nothing.
+    expect([dropped(3), dropped(-1), dropped()]).toEqual([null, null, null]);
+  });
+
   it('goes to the photo that took the place of a removed one', () => {
     expect(landing('remove', 1)).toEqual({ on: 'photo', index: 1 });
     expect(landing('remove', 3)).toEqual({ on: 'photo', index: 2 });
@@ -63,5 +77,21 @@ describe('the focus after a button of the grid', () => {
     expect(landing('remove', 1, photos, 'b.other.p.images')).toBeNull();
     expect(landing('', -1)).toBeNull();
     expect(landingOf(undefined, LIST, photos)).toBeNull();
+  });
+});
+
+describe('the place a dragged photo hangs over', () => {
+  // Five photos in rows of three, with the gaps of the grid.
+  const places = [0, 1, 2, 3, 4].map((i) => ({ x: (i % 3) * 170, y: Math.floor(i / 3) * 200 }));
+
+  it('is the one its corner is nearest to, from halfway on', () => {
+    expect(places.map((place) => nearest(places, place))).toEqual([0, 1, 2, 3, 4]);
+    expect([nearest(places, { x: 80, y: 0 }), nearest(places, { x: 90, y: 0 })]).toEqual([0, 1]);
+    expect(nearest(places, { x: 10, y: 110 })).toBe(3);
+  });
+
+  it('is the last photo in the empty end of the last row, and the first above the grid', () => {
+    expect(nearest(places, { x: 400, y: 260 })).toBe(4);
+    expect(nearest(places, { x: -90, y: -300 })).toBe(0);
   });
 });

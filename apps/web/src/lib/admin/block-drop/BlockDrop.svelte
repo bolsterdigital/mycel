@@ -39,6 +39,7 @@
       notImage: t('admin.block.drop.notImage'),
       tooMany: t('admin.block.drop.tooMany'),
       gallery: t('admin.block.photos.dropHere'),
+      full: fill(t('admin.block.photos.full'), { max: GALLERY_ROWS }),
       replace: t('admin.block.drop.replace'),
       replaced: t('admin.block.drop.replaced'),
       replacedDescribe: t('admin.block.drop.replacedDescribe'),

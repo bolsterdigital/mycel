@@ -53,8 +53,9 @@ export type Landing =
 
 /**
  * Where the work goes on after a button of the grid: added photos want their descriptions, a moved
- * photo may move again, and after a removal the photo that took its place has the focus. Nothing
- * when the grid was not what the button arranged.
+ * photo may move again, a dragged one has the focus at the place it was dropped, and after a
+ * removal it is the photo that took its place. Nothing when the grid was not what the button
+ * arranged.
  */
 export function landingOf(
   arranged: Arranged | undefined,
@@ -67,6 +68,10 @@ export function landingOf(
   if (arranged.step === 'pick') return { on: photos.some(undescribed) ? 'describe' : 'choose' };
   if (arranged.step === 'remove')
     return { on: 'photo', index: Math.min(Math.max(arranged.at, 0), last) };
+  if (arranged.step === 'to') {
+    const place = arranged.to ?? -1;
+    return place >= 0 && place <= last ? { on: 'photo', index: place } : null;
+  }
   const moved = (['earlier', 'later'] as const).find((step) => step === arranged.step);
   const index = arranged.at + (moved === 'earlier' ? -1 : 1);
   if (!moved || index < 0 || index > last) return null;

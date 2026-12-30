@@ -3,7 +3,8 @@
      Svelte then copies a script from its template with `setAttribute('src')`, which Trusted Types
      refuse (vite.config.ts). So the tag is text that Svelte never copies, and a later mount imports
      the same address. The browser runs a module once; a `classic` script must guard itself against
-     the second run.
+     the second run. In the head a `blocking` one runs before the page is shown, for what decides
+     where it stands.
      The import names the absolute URL: Vite's dev server rewrites a dynamic import of a path to
      `path?import`, a second module next to the tag's, so every script ran twice and a media
      picker got two search fields and two dropzones (production was unaffected).
@@ -16,11 +17,17 @@
   let {
     src,
     classic = false,
-  }: { src: `/_admin/${string}.js` | `/admin/${string}.js`; classic?: boolean } = $props();
+    blocking = false,
+  }: {
+    src: `/_admin/${string}.js` | `/admin/${string}.js`;
+    classic?: boolean;
+    blocking?: boolean;
+  } = $props();
+  const kind = $derived((classic ? '' : ' type="module"') + (blocking ? ' blocking="render"' : ''));
 
   onMount(() => {
     void import(/* @vite-ignore */ new URL(src, document.baseURI).href);
   });
 </script>
 
-{@html renderedHtml(`<script${classic ? '' : ' type="module"'} src="${src}"></` + `script>`)}
+{@html renderedHtml(`<script${kind} src="${src}"></` + `script>`)}

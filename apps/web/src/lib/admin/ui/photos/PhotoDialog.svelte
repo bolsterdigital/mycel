@@ -65,7 +65,10 @@
       <p class="ui-hint">{missing}</p>
     {/if}
     {#each refused as words (words)}<p class="ui-error">{words}</p>{/each}
-    <p class="ui-hint" role="status">{replaced ? t('admin.block.photos.replaced') : ''}</p>
+    <!-- A file dropped on the tile has its progress and Undo after this line (drop-replace.js). -->
+    <p class="ui-hint" role="status" data-photo-shown>
+      {replaced ? t('admin.block.photos.replaced') : ''}
+    </p>
     {@render field('alt')}
     {@render field('decorative')}
     {@render field('caption')}
