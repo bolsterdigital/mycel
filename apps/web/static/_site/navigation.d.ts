@@ -17,6 +17,7 @@ export function stickyFits(input: {
   viewport: number;
   share?: number;
 }): boolean;
+export function nameYields(input: { one: number; two: number; floor: number }): number;
 export function actionFit(input: {
   available: number;
   natural: number;
