@@ -25,3 +25,11 @@ Editors repeat work when describing images and translating content. A model may 
 ## Consequences
 
 The model can consume quota and may be called twice after a worker crash. The suggestion row remains tenant-owned operational data with retention; an accepted revision carries the durable text and provenance.
+
+## Note (2026-12-30): crop proposals
+
+A crop that keeps faces in view is a suggestion under the same rules. Three things are settled for it.
+
+1. **It has its own consent.** The processor that looks at images is another one than the text provider, and pictures of people are other data. Consent to one is not consent to the other, and only an operator gives it.
+2. **What was seen is not kept.** The suggestion holds the crop. Rectangles, scores and counts of faces exist only while the picture is looked at. It finds faces; it never recognises or compares them.
+3. **The detector runs in the image, in the sandbox of the codec, as a small C++ program on the distribution's OpenCV.** It adds 25 MB of packages and calls nobody. Rejected: Python with OpenCV (782 MB) and `onnxruntime-node` (about 300 MB, with its own model preparation to prove again), which give the same answer for more image; and a hosted service, which would send photos of people to a third party.

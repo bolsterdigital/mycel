@@ -96,6 +96,7 @@ import {
   suggestTranslation,
   updateAssistSettings,
 } from './assist/service.js';
+import { suggestFraming, updateVisionConsent } from './assist/framing-service.js';
 import {
   createPerson,
   createPattern,
@@ -325,6 +326,8 @@ export const useCases = {
   suggestTranslation,
   suggestLead,
   suggestHeadline,
+  suggestFraming,
+  updateVisionConsent,
   suggestSection,
   approveTranslation,
   getSuggestion,

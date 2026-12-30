@@ -705,7 +705,7 @@ export const Revision = z.object({
         .object({
           bulk: BulkOrigin.optional(),
           suggestionId: Uuid,
-          task: z.enum(['alt', 'translate', 'lead', 'headline', 'section']),
+          task: z.enum(['alt', 'translate', 'lead', 'headline', 'section', 'framing']),
           provider: z.string(),
           model: z.string(),
           edited: z.boolean(),

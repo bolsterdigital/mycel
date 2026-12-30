@@ -62,11 +62,17 @@ test('only explicitly allowed non-production jobs select the fake assist provide
         const env = /^    env:\n([\s\S]*?)(?=^    steps:)/m.exec(job)?.[1];
         assert.ok(env, `${name}: job-level fixtures`);
         assert.match(env, /^      ASSIST_PROVIDER: fake$/m);
+        assert.match(env, /^      VISION_PROVIDER: fake$/m);
         assert.match(env, /^      E2E_REQUIRED: '1'$/m);
         assert.doesNotMatch(job, /NODE_ENV:\s*['"]?production/);
-      } else assert.doesNotMatch(job, /ASSIST_PROVIDER/, `${path}/${name}: production default`);
+      } else
+        assert.doesNotMatch(job, /(ASSIST|VISION)_PROVIDER/, `${path}/${name}: production default`);
     }
-    assert.doesNotMatch(outsideFixtures, /ASSIST_PROVIDER/, `${path}: no inherited fake provider`);
+    assert.doesNotMatch(
+      outsideFixtures,
+      /(ASSIST|VISION)_PROVIDER/,
+      `${path}: no inherited fake provider`
+    );
   }
 });
 

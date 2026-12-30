@@ -37,6 +37,12 @@ export const nl: Partial<Messages> = {
   'assist.error.consent-required': 'Toestemming voor de ingestelde verwerker is nodig.',
   'assist.error.restricted-content': 'AI-hulp voor afgeschermde inhoud staat uit.',
   'assist.error.limit-reached': 'De limiet voor AI-hulp is bereikt. Probeer het later opnieuw.',
+  'assist.error.framing-image': 'Op deze plek staat geen afbeelding om uit te snijden.',
+  'assist.error.framing-whole':
+    'Deze layout toont de hele afbeelding, dus er valt niets uit te snijden.',
+  'assist.error.framing-restricted':
+    'Een uitsnede wordt alleen voorgesteld voor een openbare afbeelding op een openbare pagina.',
+  'assist.error.framing-value': 'Neem de voorgestelde uitsnede over, of stel er zelf een in.',
   'assist.error.stale': 'De bron is gewijzigd. Vraag een nieuwe suggestie aan.',
   'assist.error.not-ready': 'Deze suggestie is niet meer beschikbaar.',
   'assist.error.unavailable': 'Er is geen AI-verwerker beschikbaar.',

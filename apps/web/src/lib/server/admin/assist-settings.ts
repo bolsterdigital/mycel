@@ -77,3 +77,23 @@ export async function saveAssistSettings(invoker: Invoker, principal: Principal,
   }
   return null;
 }
+
+/** Consent to the processor of images, or its withdrawal; the form names the one it showed. */
+export async function saveImageConsent(invoker: Invoker, principal: Principal, data: FormData) {
+  const { vision } = await invoker.run(useCases.getAssistSettings, principal, {});
+  const provider = data.get('provider');
+  const consent = data.get('consent') === 'on';
+  if (consent && !principal.entitlements['ai.assist'])
+    return { status: 403, problem: 'unavailable' };
+  if (consent && (typeof provider !== 'string' || provider !== vision.provider))
+    return { status: 400, problem: 'provider' };
+  try {
+    await invoker.run(useCases.updateVisionConsent, principal, {
+      consentedProvider: consent ? vision.provider : null,
+    });
+  } catch (e) {
+    if (!(e instanceof UseCaseError)) throw e;
+    return { status: e.code === 'forbidden' ? 403 : 400, problem: 'invalid' };
+  }
+  return null;
+}

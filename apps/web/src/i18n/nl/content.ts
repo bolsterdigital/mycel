@@ -723,6 +723,13 @@ export const content: Partial<Record<UiKey, string>> = {
   'admin.assist.restricted': 'Ook afgeschermde inhoud naar deze verwerker mogen sturen',
   'admin.assist.save': 'AI-instellingen opslaan',
   'admin.assist.saved': 'AI-instellingen opgeslagen.',
+  'admin.assist.images.title': 'Uitsneden van afbeeldingen',
+  'admin.assist.images.about':
+    'Laat een uitsnede voorstellen die gezichten in beeld houdt. De verwerker krijgt alleen de openbare afbeelding zelf, verkleind. Waar gezichten staan, bewaren we niet. Jij beslist of je een voorstel overneemt.',
+  'admin.assist.images.consent':
+    'Ik ga ermee akkoord dat deze verwerker openbare afbeeldingen van deze site bekijkt',
+  'admin.assist.images.save': 'Keuze voor afbeeldingen opslaan',
+  'admin.assist.images.saved': 'Keuze voor afbeeldingen opgeslagen.',
   'admin.assist.back': 'Terug naar inhoud',
   'admin.assist.alt': 'Alt-tekst voor afbeelding voorstellen',
   'admin.assist.translate': 'Vertaling voorstellen',

@@ -275,6 +275,7 @@ export interface UnitOfWorkDeps {
   /** The outside visit counter; absent means no site has visits to read. */
   visitCounter?: import('@mycel/core').VisitCounter | undefined;
   assistProviderLabel?: string | null;
+  visionProviderLabel?: string | null;
   /** Newsletter markup; absent in suites that render no mail: then `ctx.emailRenderer` refuses. */
   emailRenderer?: import('@mycel/core').EmailRenderer | undefined;
   /**
@@ -364,6 +365,7 @@ export function createUnitOfWork(db: Kysely<Database>, deps: UnitOfWorkDeps): Sh
       connections: connectionRepository(trx, tenantId, connectionKey, mayReadCredential(principal)),
       connectionIntents: connectionIntentsRepository(trx, tenantId),
       assistProviderLabel: deps.assistProviderLabel ?? null,
+      visionProviderLabel: deps.visionProviderLabel ?? null,
       emailRenderer:
         deps.emailRenderer ??
         (unconfigured('EmailRenderer') as import('@mycel/core').EmailRenderer),

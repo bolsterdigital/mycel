@@ -35,6 +35,7 @@ describe.skipIf(skip)('assistance tenant isolation', () => {
     dns: new FakeDns(),
     platform: memoryPlatform,
     assistProviderLabel: 'Fake model',
+    visionProviderLabel: 'Fake vision',
   });
   const invoker = new Invoker(buildRegistry(), uow);
   const run = runSuffix();
@@ -50,6 +51,29 @@ describe.skipIf(skip)('assistance tenant isolation', () => {
   afterAll(async () => {
     await operatorDb.destroy();
     await appDb.destroy();
+  });
+
+  it('keeps the consent for images apart from the one for texts, per site', async () => {
+    const [pa, pb] = [a, b].map((id) => systemPrincipal(id, 'assist-test')) as [
+      Principal,
+      Principal,
+    ];
+    const by = uuidv7();
+    const at = new Date('2026-12-30T10:00:00Z');
+    const settings = (p: Principal) => uow.run(p, (ctx) => ctx.assist.settings());
+    const texts = {
+      ...{ enabled: true, allowRestricted: false, consentedProvider: 'Fake model' },
+      ...{ consentedBy: by, consentedAt: at },
+    };
+    const vision = { provider: 'Fake vision', by, at };
+    // Either may be the first row of the site, and neither save touches the other.
+    await uow.run(pa, (ctx) => ctx.assist.saveVisionConsent(vision));
+    expect(await settings(pa)).toMatchObject({ enabled: false, consentedProvider: null, vision });
+    await uow.run(pa, (ctx) => ctx.assist.saveSettings(texts));
+    expect(await settings(pa)).toEqual({ ...texts, vision });
+    expect((await settings(pb)).vision).toBeNull();
+    await uow.run(pa, (ctx) => ctx.assist.saveVisionConsent(null));
+    expect(await settings(pa)).toEqual({ ...texts, vision: null });
   });
 
   it('keeps both consent and a suggestion inside the owning tenant', async () => {

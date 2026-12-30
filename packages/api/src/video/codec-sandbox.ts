@@ -1,4 +1,5 @@
-// Runs the distribution's ffmpeg and ffprobe on a file somebody uploaded, with nothing in reach.
+// Runs the distribution's ffmpeg and ffprobe, and our face detector, on a file somebody uploaded,
+// with nothing in reach.
 // The worker holds the schema owner's credentials, and a process of the same user can read them in
 // `/proc/<pid>/environ` whatever environment it was given itself; so an empty environment is not
 // enough. Three programs of util-linux and the kernel close it, without privileges and under the
@@ -85,12 +86,15 @@ export interface CodecRun {
 const NOT_STARTED = [126, 127];
 const MAX_TEXT = 64 * 1024;
 
+/** A signal ended the program: a limit of the sandbox, or its wall clock. */
+export class CodecStopped extends Error {}
+
 export type RunCodec = (
-  program: 'ffmpeg' | 'ffprobe',
+  program: 'ffmpeg' | 'ffprobe' | 'mycel-detect-faces',
   args: readonly string[],
   /** `input` is read, `output` is a directory it may write a new file in. */
   files: { input: string; output: string },
-  signal: AbortSignal
+  signal?: AbortSignal
 ) => Promise<CodecRun>;
 
 /**
@@ -114,7 +118,7 @@ export async function codecSandbox(
           '/usr/bin/prlimit',
           '--core=0',
           '--nofile=64',
-          `--cpu=${limits.seconds}`,
+          `--cpu=${Math.ceil(limits.seconds)}`,
           `--as=${limits.memoryBytes}`,
           `--fsize=${limits.outputBytes}`,
           '/usr/bin/setpriv',
@@ -136,7 +140,7 @@ export async function codecSandbox(
         cwd: output,
         env: confined ? {} : { PATH: process.env['PATH'] },
         stdio: ['ignore', 'pipe', 'pipe'],
-        signal,
+        ...(signal ? { signal } : {}),
         killSignal: 'SIGKILL',
         timeout: limits.seconds * 1000,
       });
@@ -150,7 +154,7 @@ export async function codecSandbox(
       const [stdout, stderr] = [read(child.stdout), read(child.stderr)];
       child.on('error', reject);
       child.on('close', (code, killed) => {
-        if (code === null) reject(new Error(`${program} was stopped by ${killed}`));
+        if (code === null) reject(new CodecStopped(`${program} was stopped by ${killed}`));
         else if (confined && NOT_STARTED.includes(code))
           reject(new Error(`the codec sandbox did not start: ${stderr().trim()}`));
         else resolve({ code, stdout: stdout(), stderr: stderr() });

@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { Invoker, buildRegistry, systemPrincipal, useCases } from '@mycel/core';
 import { MemoryUnitOfWork, principal } from '@mycel/core/testing';
-import { saveAssistSettings } from './assist-settings.js';
+import { saveAssistSettings, saveImageConsent } from './assist-settings.js';
 
 const operator = principal({
   actor: {
@@ -75,4 +75,32 @@ describe('native assistance consent', () => {
       expect(await settings()).toMatchObject({ enabled: false, consentedProvider: null });
     }
   );
+});
+
+describe('consent for images', () => {
+  it('goes to the processor the form showed, apart from the texts, and can be withdrawn', async () => {
+    const uow = new MemoryUnitOfWork({
+      assistProviderLabel: 'Processor A',
+      visionProviderLabel: 'Eyes A',
+    });
+    const invoker = new Invoker(buildRegistry(), uow);
+    const settings = () => invoker.run(useCases.getAssistSettings, operator, {});
+    const images = (provider: string, consent: boolean) => {
+      const data = new FormData();
+      data.set('provider', provider);
+      if (consent) data.set('consent', 'on');
+      return saveImageConsent(invoker, operator, data);
+    };
+    expect(await images('Eyes of yesterday', true)).toEqual({ status: 400, problem: 'provider' });
+    expect((await settings()).vision.consentedProvider).toBeNull();
+    expect(await images('Eyes A', true)).toBeNull();
+    expect(await settings()).toMatchObject({
+      enabled: false,
+      consentedProvider: null,
+      vision: { consentedProvider: 'Eyes A' },
+    });
+    // Withdrawing never depends on which processor is there now.
+    expect(await images('Eyes of yesterday', false)).toBeNull();
+    expect((await settings()).vision.consentedProvider).toBeNull();
+  });
 });

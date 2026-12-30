@@ -255,6 +255,7 @@ const emptyTenant = (): TenantStore => ({
     consentedProvider: null,
     consentedBy: null,
     consentedAt: null,
+    vision: null,
   },
   suggestions: new Map(),
   assistUsage: new Map(),

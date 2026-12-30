@@ -24,6 +24,7 @@ import { jobKey } from '../jobs/types.js';
 import { AltResult, PENDING_TIMEOUT_MS, SettingsView, SuggestionView } from './model.js';
 import { LeadBlockIds, leadSource } from './lead.js';
 import { headlineSource } from './headline.js';
+import { framedDocument } from './framing.js';
 import { readSectionCandidates, sectionLead, sectionToken } from './section.js';
 import type { AssistSettings, AssistSuggestion, AssistTask } from './ports.js';
 import './ports.js';
@@ -31,10 +32,16 @@ import { iso } from '../util/date.js';
 import { Uuid, exampleId } from '../util/ids.js';
 
 const OPERATOR_WINDOW_MS = 3_600_000;
-const settingsView = (settings: AssistSettings, provider: string | null) => ({
+export const settingsView = (ctx: TransactionContext, { vision, ...settings }: AssistSettings) => ({
   ...settings,
   consentedAt: iso(settings.consentedAt),
-  provider,
+  provider: ctx.assistProviderLabel,
+  vision: {
+    provider: ctx.visionProviderLabel,
+    consentedProvider: vision?.provider ?? null,
+    consentedBy: vision?.by ?? null,
+    consentedAt: iso(vision?.at ?? null),
+  },
 });
 const timedOut = (s: AssistSuggestion, now: Date) =>
   s.status === 'pending' && now.getTime() - s.createdAt.getTime() > PENDING_TIMEOUT_MS;
@@ -45,7 +52,10 @@ const suggestionView = (s: AssistSuggestion, now: Date) => ({
   createdAt: s.createdAt.toISOString(),
   updatedAt: s.updatedAt.toISOString(),
 });
-const refuse = (code: 'invalid_input' | 'limit_exceeded' | 'conflict', issue: string): never => {
+export const refuse = (
+  code: 'invalid_input' | 'limit_exceeded' | 'conflict',
+  issue: string
+): never => {
   throw new UseCaseError(code, issue, [{ path: '', message: `assist.error.${issue}` }]);
 };
 /**
@@ -57,9 +67,10 @@ const refuse = (code: 'invalid_input' | 'limit_exceeded' | 'conflict', issue: st
  * so a command that skips this gate fails `verify`. Rejected: the checks inline per command,
  * which drifted (the alt command throttled only after loading the item).
  */
-async function assistGate(
+export async function assistGate(
   ctx: TransactionContext,
-  target: { itemId: string; baseRevisionId: string }
+  target: { itemId: string; baseRevisionId: string },
+  processor: 'text' | 'vision' = 'text'
 ) {
   requireEntitled(ctx.principal, 'ai.assist', 'assist.error.ai-not-entitled');
   await ctx.assist.lockQuota();
@@ -86,11 +97,13 @@ async function assistGate(
   assertBase(item, target.baseRevisionId);
   const revision = await ctx.content.revision(item.id, item.latestRevisionId);
   if (!revision) throw notFound('revision');
-  const provider = ctx.assistProviderLabel;
+  const provider = processor === 'vision' ? ctx.visionProviderLabel : ctx.assistProviderLabel;
   if (!provider) return refuse('invalid_input', 'unavailable');
   const settings = await ctx.assist.settings();
-  if (!settings.enabled) refuse('invalid_input', 'ai-disabled');
-  if (settings.consentedProvider !== provider) refuse('invalid_input', 'consent-required');
+  // The consent for images is its own switch: a site can have it with the text assistance off.
+  if (processor === 'text' && !settings.enabled) refuse('invalid_input', 'ai-disabled');
+  const consented = processor === 'vision' ? settings.vision?.provider : settings.consentedProvider;
+  if (consented !== provider) refuse('invalid_input', 'consent-required');
   return { now, item, revision, provider, settings };
 }
 
@@ -101,7 +114,7 @@ const findSuggestion = async (ctx: TransactionContext, id: string): Promise<Assi
 };
 
 /** Stores a pending proposal and queues its worker; the row's own fields name task and source. */
-async function queueSuggestion(
+export async function queueSuggestion(
   ctx: TransactionContext,
   now: Date,
   row: Pick<
@@ -121,9 +134,10 @@ async function queueSuggestion(
     createdAt: now,
     updatedAt: now,
   });
+  const type = row.task === 'framing' ? 'assist.framing' : 'assist.run';
   await ctx.jobs.enqueue({
-    type: 'assist.run',
-    key: jobKey('assist.run', id),
+    type,
+    key: jobKey(type, id),
     runAt: now,
     payload: { suggestionId: id },
   });
@@ -139,7 +153,7 @@ export const getAssistSettings = defineUseCase({
   output: SettingsView,
   examples: [{ input: {} }],
   async handler(ctx) {
-    return settingsView(await ctx.assist.settings(), ctx.assistProviderLabel);
+    return settingsView(ctx, await ctx.assist.settings());
   },
 });
 
@@ -165,7 +179,7 @@ export const updateAssistSettings = defineUseCase({
     )
       refuse('invalid_input', 'consent-required');
     const consented = input.enabled && input.consentedProvider === ctx.assistProviderLabel;
-    const next: AssistSettings = {
+    const next: Omit<AssistSettings, 'vision'> = {
       enabled: input.enabled,
       allowRestricted: input.allowRestricted,
       consentedProvider: consented ? input.consentedProvider : null,
@@ -177,7 +191,7 @@ export const updateAssistSettings = defineUseCase({
       consentedAt: consented ? ctx.clock.now() : null,
     };
     await ctx.assist.saveSettings(next);
-    return settingsView(next, ctx.assistProviderLabel);
+    return settingsView(ctx, await ctx.assist.settings());
   },
 });
 
@@ -305,6 +319,16 @@ export const acceptSuggestion = defineUseCase({
       model: row.model!,
       edited: value !== undefined && value !== row.value,
     });
+    if (row.task === 'framing') {
+      // As proposed, never an edited one: another crop is the editor's own, set by hand.
+      if (value !== undefined && value !== row.value) refuse('invalid_input', 'framing-value');
+      const next = framedDocument(revision.document, row);
+      if (!next) return refuse('conflict', 'stale');
+      const written = await writeRevision(ctx, item, next, provenance('framing'));
+      if (!(await ctx.assist.decide(row.id, 'accepted', ctx.clock.now())))
+        refuse('conflict', 'not-ready');
+      return { revisionId: written.revision.id };
+    }
     if (row.task === 'section') {
       // The chosen id as proposed, never an edited one: another choice is the editor's own
       // select. The lead and the offered sections must still be what the request saw.
