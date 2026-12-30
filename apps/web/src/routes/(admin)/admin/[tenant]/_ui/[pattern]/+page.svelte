@@ -357,7 +357,8 @@
     {breadcrumb}
     description={t('admin.ui.catalogue.form.titleHint')}
     action="?/save"
-    submit={t('admin.media.save')}
+    submit={t('admin.announcement.publish')}
+    second={{ label: t('admin.announcement.draft'), formaction: '?/save' }}
     cancel={{ href: catalogue, label: t('admin.connections.cancel') }}
   >
     {#snippet notices()}

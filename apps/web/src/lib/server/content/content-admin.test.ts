@@ -112,25 +112,18 @@ describe('an event page in the form', () => {
   });
 });
 
-describe('the pre-footer switch in the form', () => {
-  it('switches the zone off where the box is ticked, and keeps the choice of a form without it', () => {
-    const shown = { ...valuesOf(page), prefooterShown: '1' };
-    const off = documentFrom(page, { ...shown, noPrefooter: 'on' }, '2026-11-16');
-    expect(off).toHaveProperty('prefooter', false);
+describe.each([
+  { part: 'prefooter', box: 'noPrefooter' },
+  { part: 'announcement', box: 'noAnnouncement' },
+])('the switch of the $part in the form', ({ part, box }) => {
+  it('switches it off where the box is ticked, and keeps the choice of a form without it', () => {
+    const shown = { ...valuesOf(page), [`${part}Shown`]: '1' };
+    const off = documentFrom(page, { ...shown, [box]: 'on' }, '2026-11-16');
+    expect(off).toHaveProperty(part, false);
     const hidden = ContentDocument.parse(off);
-    expect(valuesOf(hidden).noPrefooter).toBe('on');
-    expect(documentFrom(hidden, shown, '2026-11-16')).not.toHaveProperty('prefooter');
-    const { prefooterShown: _p, ...without } = shown;
-    expect(documentFrom(hidden, without, '2026-11-16')).toHaveProperty('prefooter', false);
-  });
-});
-
-describe('the announcement switch in the form (ADR 045 rule 7)', () => {
-  it('keeps the choice on a save, since the form has no box for it yet', () => {
-    const quiet = ContentDocument.parse({ ...page, announcement: false });
-    const saved = documentFrom(quiet, { ...valuesOf(quiet), 'title.nl': 'Anders' }, '2026-12-28');
-    expect(saved).toHaveProperty('announcement', false);
-    expect(documentFrom(page, valuesOf(page), '2026-12-28')).not.toHaveProperty('announcement');
+    expect(valuesOf(hidden)[box]).toBe('on');
+    expect(documentFrom(hidden, shown, '2026-11-16')).not.toHaveProperty(part);
+    expect(documentFrom(hidden, valuesOf(page), '2026-11-16')).toHaveProperty(part, false);
   });
 });
 

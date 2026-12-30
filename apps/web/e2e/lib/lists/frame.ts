@@ -14,7 +14,7 @@ const SCREENS = [
   'content/trash', // path and explanation
   'sections', // action only
   'access', // explanation and action
-  'campaigns', // path, explanation, a button and a link
+  'campaigns', // path, a button and a link, and tabs under the title
   'navigation', // a heading of the list's own
   'welcome-mails',
 ] as const;

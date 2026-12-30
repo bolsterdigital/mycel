@@ -59,6 +59,12 @@ const LABELS = {
   url: 'public.announcement.label.url',
 } as const satisfies Record<AnnouncementKind, UiKey>;
 
+/** What the site says where a bar has no label or action words of its own. */
+export function standardWords(kind: AnnouncementKind, locale: string) {
+  const t = ui(locale);
+  return { label: t(LABELS[kind]), action: t(`public.announcement.action.${kind}`) };
+}
+
 /** A whole number rounded down to its first two digits: 3247 is 3200, and 42 stays 42. */
 export function roundedDown(n: number): number {
   const step = 10 ** Math.max(0, String(n).length - 2);
@@ -126,11 +132,12 @@ export function announcementBar(
   const t = ui(locale);
   const { kind, eventStartsAt } = announcement;
   const people = `public.announcement.count.${kind === 'signup' ? 'signup' : 'petition'}` as const;
+  const standard = standardWords(kind, locale);
   return {
     href,
-    label: announcement.label ?? t(LABELS[kind]),
+    label: announcement.label ?? standard.label,
     text: announcement.text,
-    action: announcement.action ?? t(`public.announcement.action.${kind}`),
+    action: announcement.action ?? standard.action,
     device: eventStartsAt ? dateOf(eventStartsAt, t) : tally ? countOf(people, tally, t) : null,
   };
 }

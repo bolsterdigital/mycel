@@ -47,7 +47,7 @@ A list screen starts with its work. From top to bottom: one line with the title 
 - Lists that share a subject, such as payments and gifts that recur, are tabs on a line of their own between the title and the filters. Such a screen has that one line more: its first row starts within about 250 px.
 - **Do** put a longer explanation of the list behind the ⓘ of `listInfo`. **Don't** put an introduction, an upload form or a second heading between the title and the list.
 - **Catalogue**: `_ui/overview`.
-- **In the code: on every list.** Pages and articles start at 198 px, with rows of 49 px. Donations, gifts that recur, supporters, subscribers, people, connections, team and the log start within their budget, measured by [`list-order.ts`](../../apps/web/e2e/lib/lists/list-order.ts). Media as a list starts at 199 px with rows of 49 px, measured by [`media/list-order.ts`](../../apps/web/e2e/lib/media/list-order.ts); its thumbnail stands inside the title's link and is as high as a target. Media as a grid keeps its count on a line above the cards.
+- **In the code: on every list.** Pages and articles start at 198 px, with rows of 49 px. Donations, gifts that recur, campaigns, announcement bars, supporters, subscribers, people, connections, team and the log start within their budget, measured by [`list-order.ts`](../../apps/web/e2e/lib/lists/list-order.ts). Media as a list starts at 199 px with rows of 49 px, measured by [`media/list-order.ts`](../../apps/web/e2e/lib/media/list-order.ts); its thumbnail stands inside the title's link and is as high as a target. Media as a grid keeps its count on a line above the cards.
 
 Menus, sections, groups, campaigns, access and the trash are within the budget.
 
@@ -199,7 +199,7 @@ One sentence about work that waits in a list, and the way to the screen that doe
 
 - **Component**: [`Badge`](../../apps/web/src/lib/admin/ui/feedback/Badge.svelte).
 - **Tokens**: a pill in a status pair with a `--border-width` line in its own colour, `--step--1`.
-- A badge breaks between words only: a status of one word stays whole, and its column is as wide as that word.
+- A badge breaks between words only: a status of one word stays whole, and its column is as wide as that word. Alone in its cell it is one line where the table has columns, so a moment ("back from 4 January") stands in the column of the period and not in the badge.
 - **Do** give each badge one property: the status and "changed since" are two badges. **Don't** let the colour say something the word does not.
 - **Catalogue**: `_ui#ui-badges`.
 - **In the code: yes.** The language codes in the content list are markup of their own.
@@ -229,7 +229,7 @@ Facts about one thing. Chosen: two columns, stacked when narrow.
 
 - **Component**: [`SettingsSection`](../../apps/web/src/lib/admin/ui/page/SettingsSection.svelte) for a part with its own save, [`FormPage`](../../apps/web/src/lib/admin/ui/page/FormPage.svelte) for something new, [`Fieldset`](../../apps/web/src/lib/admin/ui/form/Fieldset.svelte) for a group and [`Field`](../../apps/web/src/lib/admin/ui/form/Field.svelte) for one control.
 - **Tokens**: a white card with `--radius-lg` and `--space-2` padding, at most `--form-width`; heading `--step-1`; `--space-2` between fields. A group inside the card has a subheading and no outline; a hairline stands between one group and the next, and after a group that a single field follows. A group inside a group has only its subheading.
-- `FormPage` draws the card. A form on another screen that is no `SettingsSection` takes the class `ui-form-card`. In a [fold](#fold) the summary is the subheading, and the legend is said to a screen reader only.
+- `FormPage` draws the card. Where saving shows something to visitors it has a `second`, careful way beside the main button ("Save as draft"), and Enter in a field takes that one: a key never puts anything on the site. A form on another screen that is no `SettingsSection` takes the class `ui-form-card`. In a [fold](#fold) the summary is the subheading, and the legend is said to a screen reader only.
 - **Do** order fields the way the site shows them and fold what rarely changes (`collapsed`). **Don't** draw a legend through a border, or give a two-digit number a full line.
 - **Catalogue**: `_ui/settings`, `_ui/form`, `_ui#ui-form`.
 - **In the code: components yes, screens partly.** The groups of the edit screen, a form's fields and the secret of a connection stand on the ground without a card.

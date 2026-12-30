@@ -184,6 +184,16 @@
     margin-inline-start: var(--space-1);
     vertical-align: middle;
   }
+  /* A badge alone in its cell is one line where the table has columns, and the words in the other
+     cells give way. In a stacked row a long one runs on inside its own outline. */
+  .ui-table td > .ui-badge:only-child {
+    white-space: nowrap;
+  }
+  @container (max-width: 36rem) {
+    .ui-table.stack td > .ui-badge:only-child {
+      white-space: normal;
+    }
+  }
 
   /* A stacked record name must fit its cell without inventing hyphens. Keep scrolling tables'
      intrinsic column widths: shrinking their title links also squeezes the row actions. */

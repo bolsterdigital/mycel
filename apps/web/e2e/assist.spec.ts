@@ -4,6 +4,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { ContentDocumentInput, systemPrincipal, useCases, type Principal } from '@mycel/core';
 import { closeTenantWork, testTenant } from '@mycel/db/testing';
+import { exerciseAnnouncementAdmin } from './lib/announcement/admin';
 import { expectNoAxeViolations } from './lib/axe';
 import { asOwner, tenantId, withInvoker } from './lib/invoker';
 import { NARROW, layoutGate, setTextSize } from './lib/layout';
@@ -792,6 +793,13 @@ test.describe('assistance', () => {
     await page.getByRole('button', { name: /^(Rubriek overnemen|Accept section)$/ }).click();
     await expect(page).toHaveURL(new RegExp(`${edit}\\?saved=1$`));
     await expect(page.locator('#sectionId')).toHaveValue(food);
+  });
+});
+
+test.describe('the announcement bar in the admin', () => {
+  test.use({ locale: flowLocale });
+  test('a bar goes from its target to the site and off again', async ({ page }) => {
+    await exerciseAnnouncementAdmin(page);
   });
 });
 

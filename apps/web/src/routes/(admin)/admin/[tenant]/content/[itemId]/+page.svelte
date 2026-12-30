@@ -23,7 +23,7 @@
   import HeroConversion from '#lib/admin/hero-conversion/HeroConversion.svelte';
   import ProfileFields from '#lib/admin/vacancy-fields/ProfileFields.svelte';
   import HeaderFields from '#lib/admin/header-fields/HeaderFields.svelte';
-  import PrefooterSwitch from '#lib/admin/prefooter-switch/PrefooterSwitch.svelte';
+  import SitePartsSwitch from '#lib/admin/site-parts/SitePartsSwitch.svelte';
   import ArticlePlace from '#lib/admin/article-place/ArticlePlace.svelte';
   import DossierFields from '#lib/admin/dossier-fields/DossierFields.svelte';
   import SlugField from '#lib/admin/slug-field/SlugField.svelte';
@@ -796,7 +796,7 @@
     </Fieldset>
   {/if}
   {#if data.contentProfile !== 'zone'}
-    <PrefooterSwitch locale={data.locale} checked={v('noPrefooter') === 'on'} collapsed={folded} />
+    <SitePartsSwitch locale={data.locale} {v} landing={!!data.campaign} collapsed={folded} />
   {/if}
   <ItemLocales
     locale={data.locale}

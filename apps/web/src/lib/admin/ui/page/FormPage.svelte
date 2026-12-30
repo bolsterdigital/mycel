@@ -1,5 +1,9 @@
 <!-- The form pattern (brief #56 § B) for a new item or block: one narrow column, the fields in
-     groups in a white card, and save and cancel always in the same place, at the end of the form, save first. -->
+     groups in a white card, and save and cancel always in the same place, at the end of the form, save first.
+     A form whose save shows something to visitors has a careful `second` way beside it, "Save as
+     draft". Enter in a field then takes that one, through a hidden button that comes first in the
+     form: a key never puts anything on the site. Rejected: the careful button first in sight, which
+     hides what the screen is for behind the exception. -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import Actions from '../display/Actions.svelte';
@@ -19,6 +23,7 @@
     action,
     enctype,
     submit,
+    second,
     cancel,
     children,
     after,
@@ -36,6 +41,8 @@
     action?: string | undefined;
     enctype?: 'multipart/form-data' | undefined;
     submit: string;
+    /** The careful way to save and the action it posts to; also what Enter in a field does. */
+    second?: { label: string; formaction: string } | undefined;
     cancel?: { href: string; label: string } | undefined;
     children: Snippet;
     /** What the page shows after its form, still inside `main` (a paid tier's members). */
@@ -48,9 +55,15 @@
   {#if notices}{@render notices()}{/if}
   {#if lead}{@render lead()}{/if}
   <form method="post" {action} {enctype} class="ui-form-card">
+    {#if second}
+      <button hidden formaction={second.formaction} data-default-submit>{second.label}</button>
+    {/if}
     <div class="ui-fields">{@render children()}</div>
     <Actions stack>
       <Button>{submit}</Button>
+      {#if second}
+        <Button variant="secondary" formaction={second.formaction}>{second.label}</Button>
+      {/if}
       {#if cancel}<Button variant="link" href={cancel.href}>{cancel.label}</Button>{/if}
     </Actions>
   </form>

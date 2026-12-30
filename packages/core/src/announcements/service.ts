@@ -28,9 +28,11 @@ import {
 } from './model.js';
 import {
   AnnouncementStanding,
+  InheritedText,
   placeAnnouncements,
   ResolvedAnnouncement,
   targetEnd,
+  type AnnouncementFacts,
 } from './resolve.js';
 import './ports.js';
 import '../campaigns/ports.js';
@@ -132,19 +134,16 @@ const Fields = {
 /** A bar with where it stands in the locale that was asked for. */
 const AnnouncementView = Announcement.extend({ standing: AnnouncementStanding });
 
-/** Every running bar of the site, and `also`, placed in one locale at one moment. */
-async function placedIn(
+/** What placing `bars` in one locale takes, in one read of each kind. */
+async function factsOf(
   ctx: TransactionContext,
+  bars: readonly Announcement[],
   locale: string,
-  also: readonly Announcement[] = []
-): Promise<ReturnType<typeof placeAnnouncements>> {
-  const now = ctx.clock.now();
-  const running = await ctx.announcements.running(now);
-  const bars = [...new Map([...running, ...also].map((bar) => [bar.id, bar])).values()];
-  if (!bars.length) return new Map();
+  now: Date
+): Promise<AnnouncementFacts> {
   const targets = bars.flatMap(({ target }) => (target.kind === 'content' ? target.itemId : []));
   const ids = [...new Set(targets)];
-  return placeAnnouncements(bars, {
+  return {
     locale,
     now,
     timeZone: (await ctx.siteSettings.general()).value.timeZone,
@@ -152,7 +151,24 @@ async function placedIn(
     // more of them: read as little of each as decides that.
     targets: await ctx.navigation.publishedTargets(ids, locale, { anchors: false }),
     campaigns: await ctx.campaigns.byLandingItems(ids),
-  });
+  };
+}
+
+/** `bars` with `also` among them, each once and as `also` has it. */
+const together = (bars: readonly Announcement[], also: readonly Announcement[]) => [
+  ...new Map([...bars, ...also].map((bar) => [bar.id, bar])).values(),
+];
+
+/** Every running bar of the site, and `also`, placed in one locale at one moment. */
+async function placedIn(
+  ctx: TransactionContext,
+  locale: string,
+  also: readonly Announcement[] = []
+): Promise<ReturnType<typeof placeAnnouncements>> {
+  const now = ctx.clock.now();
+  const bars = together(await ctx.announcements.running(now), also);
+  if (!bars.length) return new Map();
+  return placeAnnouncements(bars, await factsOf(ctx, bars, locale, now));
 }
 
 /**
@@ -177,7 +193,7 @@ export const listAnnouncements = defineUseCase({
   kind: 'query',
   requires: 'content:read',
   description:
-    'List the announcement bars of this site, newest first, each with where it stands in one locale: a draft, planned, showing, waiting behind the one that shows, hidden because its target is not published there, or over.',
+    'List the announcement bars of this site, newest first, each with where it stands in one locale: a draft, planned, showing, waiting behind the one that shows, hidden because its target is not published there, or over; and in `turns` when visitors see it from now on.',
   input: z
     .object({
       locale: Locale,
@@ -204,7 +220,7 @@ export const getAnnouncement = defineUseCase({
   kind: 'query',
   requires: 'content:read',
   description:
-    'Read one announcement bar: its target, its own words, begin and end, whether it is on, and where it stands in one locale.',
+    'Read one announcement bar: its target, its own words, begin and end, whether it is on, where it stands in one locale and when visitors see it there from now on.',
   input: z.object({ announcementId: AnnouncementId, locale: Locale }).strict(),
   output: AnnouncementView,
   examples: [{ input: { announcementId: exampleId(0xb1), locale: 'nl' } }],
@@ -227,6 +243,103 @@ export const resolveAnnouncement = defineUseCase({
   handler: async (ctx, { locale }) => ({ announcement: await shownAnnouncement(ctx, locale) }),
 });
 
+/** A bar as it is made: a target, and what it does not take from it. */
+const NewAnnouncement = z
+  .object({
+    target: Fields.target,
+    label: Fields.label.default({}),
+    text: Fields.text.default({}),
+    action: Fields.action.default({}),
+    startsAt: Fields.startsAt.default(null),
+    end: Fields.end.optional(),
+  })
+  .strict();
+
+/** What a bar would be if it were on now, and what that does to the one visitors see. */
+export const AnnouncementCheck = z.object({
+  /** As visitors get it when it first shows; null when it has nothing to show in this locale. */
+  announcement: ResolvedAnnouncement.nullable(),
+  standing: AnnouncementStanding,
+  defaults: AnnouncementStanding.pick({ endsAt: true, follows: true }).extend({
+    /** Null where the target lends no title: an address, or an item not published here. */
+    text: InheritedText.nullable(),
+    end: AnnouncementEnd,
+  }),
+  showing: z
+    .object({ id: AnnouncementId, text: z.string(), standing: AnnouncementStanding })
+    .nullable(),
+});
+export type AnnouncementCheck = z.infer<typeof AnnouncementCheck>;
+
+export const checkAnnouncement = defineUseCase({
+  name: 'site.announcement.check',
+  kind: 'query',
+  requires: 'content:read',
+  description:
+    'What an announcement bar with these fields would be in one locale if it were on now, without storing anything: the bar visitors would get, when it would show, and in `defaults` the title and the end it gets without its own. `showing` is another bar that visitors see at this moment, with where that one would stand then. `announcementId` names the bar the fields are a change of. A period in which it can never show is no refusal: it has no `turns`.',
+  input: NewAnnouncement.extend({ locale: Locale, announcementId: AnnouncementId.optional() }),
+  output: AnnouncementCheck,
+  examples: [
+    {
+      input: {
+        locale: 'nl',
+        target: { kind: 'url', href: '/steun-ons' },
+        text: { nl: 'Help ons het jaar goed te beginnen' },
+        startsAt: '2027-01-10T08:00:00.000Z',
+      },
+      note: 'When a bar that begins later would take the place of the one that shows now.',
+    },
+    {
+      input: { locale: 'nl', target: { kind: 'content', itemId: exampleId(0x1) } },
+      note: 'The words and the end that a page, article or campaign page gives its bar.',
+    },
+  ],
+  async handler(ctx, { locale, announcementId, target, label, text, action, startsAt, end }) {
+    const now = ctx.clock.now();
+    const stored = announcementId ? await ctx.announcements.get(announcementId) : null;
+    if (announcementId && !stored) throw notFound('announcement');
+    const item = await targetItem(ctx, target, 'get');
+    const publishedAt = stored?.publishedAt ?? stamp(now);
+    const byItself = await defaultEnd(ctx, item, startsAt ?? publishedAt);
+    // An end that has nothing (any more) to follow is no end, and the bar gets the one of a new one.
+    const follows = end?.kind !== 'target' || (item && (await followedOf(ctx, item)));
+    const bar: Announcement = {
+      id: stored?.id ?? ctx.ids.next(),
+      ...{ target, label, text, action, startsAt, publishedAt },
+      end: (follows && end) || byItself,
+      version: stored?.version ?? 1,
+      createdAt: stored?.createdAt ?? stamp(now),
+      updatedAt: stamp(now),
+    };
+
+    const running = await ctx.announcements.running(now);
+    const bars = together(running, [bar]);
+    const facts = await factsOf(ctx, bars, locale, now);
+    const then = placeAnnouncements(bars, facts);
+    const today = placeAnnouncements(running, facts);
+    const plain = placeAnnouncements([{ ...bar, end: byItself }], facts).get(bar.id)!;
+    const front = running.find(({ id }) => today.get(id)?.standing.state === 'showing');
+    return {
+      announcement: then.get(bar.id)!.resolved,
+      standing: then.get(bar.id)!.standing,
+      defaults: {
+        text: plain.inherited,
+        end: byItself,
+        endsAt: plain.standing.endsAt,
+        follows: plain.standing.follows,
+      },
+      showing:
+        front && front.id !== bar.id
+          ? {
+              id: front.id,
+              text: today.get(front.id)!.resolved!.text,
+              standing: then.get(front.id)!.standing,
+            }
+          : null,
+    };
+  },
+});
+
 export const createAnnouncement = defineUseCase({
   name: 'site.announcement.create',
   kind: 'command',
@@ -234,16 +347,7 @@ export const createAnnouncement = defineUseCase({
   consumes: null,
   description:
     'Make an announcement bar as a draft: a page, article or address it leads to and, per locale, an optional label, text and action words (the rest comes from the target). Without an end it follows a campaign or event, or runs fourteen days. Nothing shows until it is switched on.',
-  input: z
-    .object({
-      target: Fields.target,
-      label: Fields.label.default({}),
-      text: Fields.text.default({}),
-      action: Fields.action.default({}),
-      startsAt: Fields.startsAt.default(null),
-      end: Fields.end.optional(),
-    })
-    .strict(),
+  input: NewAnnouncement,
   output: Announcement,
   examples: [
     {
