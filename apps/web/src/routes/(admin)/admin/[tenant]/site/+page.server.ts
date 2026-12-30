@@ -45,7 +45,7 @@ import { act, failureOf, text as field } from '#lib/server/admin/admin-actions.j
 import { postedCapabilities } from '#lib/server/admin/roles.js';
 import { runtime } from '#lib/server/runtime.js';
 import { requireTenantPrincipal } from '#lib/server/admin/admin.js';
-import { saveAssistSettings } from '#lib/server/admin/assist-settings.js';
+import { saveAssistSettings, saveImageConsent } from '#lib/server/admin/assist-settings.js';
 import { timeZoneOptions } from '#lib/server/admin/time-zones.js';
 import { mediaChoices } from '#lib/server/content/content-blocks.js';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
@@ -152,7 +152,13 @@ export const load: PageServerLoad = async ({ parent, locals, url }) => {
     assist: assist && {
       settings: assist,
       allowed: principal.entitlements['ai.assist'] && !!assist.provider,
-      saved: url.searchParams.has('saved'),
+      saved: url.searchParams.get('saved') === '1',
+      images: principal.entitlements['ai.assist'] &&
+        assist.vision.provider && {
+          provider: assist.vision.provider,
+          consentedProvider: assist.vision.consentedProvider,
+          saved: url.searchParams.get('saved') === 'images',
+        },
     },
     usage,
     api: keys && {
@@ -513,6 +519,13 @@ export const actions: Actions = {
       return fail(status, values);
     }
     redirect(303, `/admin/${tenant.slug}/site?section=assist&saved=1`);
+  },
+  assistImages: async ({ request, locals, url, params }) => {
+    const { principal, tenant } = await requireTenantPrincipal(locals, url, params.tenant);
+    if (!can(principal, 'tenant:admin')) refuse(403);
+    const failure = await saveImageConsent(runtime().invoker, principal, await request.formData());
+    if (failure) return fail(failure.status, { problem: failure.problem });
+    redirect(303, `/admin/${tenant.slug}/site?section=assist&saved=images`);
   },
   createKey: (event) =>
     act(event, 'createKey', { conflict: 'admin.error.invalid' }, async (principal, data) => {

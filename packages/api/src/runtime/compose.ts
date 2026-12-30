@@ -4,6 +4,7 @@ import { plausibleVisits } from '../visits/plausible.js';
 import { bunnyTraffic } from '../video/bunny-traffic.js';
 import { siteTraffic, trafficMeter, type TrafficMeter } from '../traffic.js';
 import { ffmpegAudio } from '../video/audio.js';
+import { yunetVision } from '../vision/yunet.js';
 import { inspectMailchimp, createMailchimpRequester } from '../mailchimp/client.js';
 import { mailchimpTransport } from '../mailchimp/transport.js';
 // Composition root (docs/architecture/overview.md): the one place that turns configuration into
@@ -149,6 +150,7 @@ import {
 import { ConsoleMailer, TemMailer } from '@mycel/mail-tem';
 import { createSharpProcessor, createBrandProcessor } from '@mycel/media-sharp';
 import { FakeTextModel } from '@mycel/core/fake-text-model';
+import { FakeVisionModel } from '@mycel/core/fake-vision-model';
 import { OpenAITextModel } from '@mycel/assist-openai';
 import { createEmailRenderer } from '@mycel/render-email';
 import { createAuthenticator, type Authenticator } from '../auth.js';
@@ -359,6 +361,13 @@ export function createRuntime(
     config.ASSIST_PROVIDER === 'none'
       ? null
       : (config.ASSIST_PROVIDER_LABEL ?? assistModel?.describe().label ?? null);
+  // Every process knows the label, for the consent screen; only the worker looks at a picture.
+  const visionModel =
+    config.VISION_PROVIDER === 'none'
+      ? null
+      : config.VISION_PROVIDER === 'fake'
+        ? new FakeVisionModel()
+        : yunetVision();
   const dns = createDnsResolver();
   const fakePayments =
     config.PAYMENT_PROVIDER === 'fake'
@@ -416,6 +425,7 @@ export function createRuntime(
     connectionCredentialKey: config.CONNECTION_CREDENTIAL_KEY,
     visitCounter: config.VISIT_COUNTER === 'fake' ? fakeVisits() : plausibleVisits(),
     assistProviderLabel,
+    visionProviderLabel: visionModel?.describe().label ?? null,
     emailRenderer: createEmailRenderer(),
     mailchimpDiscovery: { inspect: (key) => inspectMailchimp(key, mailchimpRequest) },
     // Scaleway TEM registers no domains for us (ADR 010 rule 7): only the console mailer, which
@@ -707,6 +717,7 @@ export function createRuntime(
         errors,
         assist: {
           model: assistModel,
+          vision: visionModel,
           timeoutMs: config.ASSIST_TIMEOUT_MS,
           retentionDays: config.ASSIST_RETENTION_DAYS,
           clock,

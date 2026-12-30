@@ -11,6 +11,7 @@ import type {
 } from '@mycel/core';
 import type { ColumnType, Generated } from 'kysely';
 import type { AnnouncementTable } from '../announcements/table.js';
+import type { AssistTables } from '../assist.js';
 import type { SitePassTable, SiteVisibilityTable } from '../visibility/table.js';
 import type { VisitConnectionTable } from '../analytics/visit-connections.js';
 import type { SiteStarterTable } from '../starter/table.js';
@@ -24,7 +25,7 @@ export type Json<T> = ColumnType<T, string, string>;
 /** 0109: how the visitor reached the page; read through `supporters/arrivals.ts` alone. */
 type StoredArrival = ColumnType<unknown, string | null | undefined, string | null>;
 
-export interface Database {
+export interface Database extends AssistTables {
   content_bulk_runs: {
     tenant_id: string;
     plan_id: string;
@@ -264,37 +265,6 @@ export interface Database {
     actor: Json<unknown>;
     provenance: Json<unknown> | null;
     created_at: Timestamp;
-  };
-  assist_settings: {
-    tenant_id: string;
-    enabled: boolean;
-    allow_restricted: boolean;
-    consented_provider: string | null;
-    consented_by: string | null;
-    consented_at: Timestamp | null;
-  };
-  assist_suggestions: {
-    id: string;
-    tenant_id: string;
-    item_id: string;
-    base_revision_id: string;
-    task: 'alt' | 'translate' | 'lead' | 'headline' | 'section';
-    block_id: string;
-    source_block_ids: string[];
-    locale: string;
-    status: 'pending' | 'ready' | 'failed' | 'accepted' | 'dismissed';
-    value: string | null;
-    failure: 'unavailable' | 'timeout' | 'rejected' | 'invalid-output' | null;
-    provider: string;
-    requested_by: string | null;
-    model: string | null;
-    created_at: Timestamp;
-    updated_at: Timestamp;
-  };
-  assist_usage: {
-    tenant_id: string;
-    month: string;
-    count: number;
   };
   /** Derived from each revision's document on insert (0017); immutable like revisions. */
   content_block_refs: {

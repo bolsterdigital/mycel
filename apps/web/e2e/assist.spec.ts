@@ -164,7 +164,9 @@ test.describe('assistance', () => {
     locale,
   }) => {
     await signInToFreshSite(page);
-    const provider = page.locator('input[name="provider"]');
+    const provider = page
+      .getByRole('region', { name: /^(AI-hulp|AI assistance)$/ })
+      .locator('input[name="provider"]');
     await expect(provider).toHaveValue('Fake model');
     const before = await inSite(page, (invoker, principal) =>
       invoker.run(useCases.getAssistSettings, principal, {})
@@ -231,7 +233,8 @@ test.describe('assistance', () => {
     await signInToFreshSite(page);
     await expect(page.getByText(/De hoster staat hulp|The host permits/)).toBeVisible();
     // With JavaScript a changed settings form says so; without, nothing is shown (#81 PR 3).
-    const unsaved = page.getByText(/^(Niet opgeslagen wijzigingen|Unsaved changes)$/);
+    const texts = page.getByRole('region', { name: /^(AI-hulp|AI assistance)$/ });
+    const unsaved = texts.getByText(/^(Niet opgeslagen wijzigingen|Unsaved changes)$/);
     await expect(unsaved).toBeHidden();
     await page
       .getByLabel(/AI-hulp voor deze site aanzetten|Enable assistance for this site/)
@@ -760,6 +763,36 @@ test.describe('assistance', () => {
     await expect(page).toHaveURL(new RegExp(`${edit}\\?saved=1$`));
     await expect(page.locator('#sectionId')).toHaveValue(food);
   });
+});
+
+test('consent for images is its own form, given and withdrawn, and fits at 320 px', async ({
+  page,
+}) => {
+  await signInToFreshSite(page);
+  await page.goto(`${base(page)}/site?section=assist`);
+  const form = page.locator('form[action*="assistImages"]');
+  const consent = form.getByRole('checkbox');
+  const save = form.getByRole('button', { name: /afbeeldingen opslaan|choice for images/ });
+  await expect(consent).not.toBeChecked();
+  await consent.check();
+  await save.click();
+  await expect(page).toHaveURL(/section=assist&saved=images$/);
+  await expect(consent).toBeChecked();
+  // The consent for texts did not come along.
+  await expect(
+    page.getByLabel(/AI-hulp voor deze site aanzetten|Enable assistance for this site/)
+  ).not.toBeChecked();
+  await expectNoAxeViolations(page);
+  await page.setViewportSize({ width: 320, height: 900 });
+  for (const zoom of ['100%', '200%']) {
+    await setTextSize(page, zoom);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+    ).toBe(true);
+  }
+  await consent.uncheck();
+  await save.click();
+  await expect(consent).not.toBeChecked();
 });
 
 test('suggestion actions fit at 320 px and 200% text', async ({ browser }) => {

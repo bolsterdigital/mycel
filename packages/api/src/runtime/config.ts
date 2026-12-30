@@ -129,6 +129,8 @@ const Config = z
     ASSIST_VISION_MODEL: z.string().optional(),
     ASSIST_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(30000),
     ASSIST_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+    /** Finds faces to propose a crop. `yunet` runs in the image, in the worker, and calls nobody. */
+    VISION_PROVIDER: z.enum(['none', 'fake', 'yunet']).default('none'),
     /** The API key an MCP process acts with; also seed input (`npm run db:seed`). */
     MYCEL_API_KEY: z.string().min(8).optional(),
     /** Operator login (apps/web). Without an issuer the admin answers 503 and the sites work. */
@@ -289,6 +291,9 @@ const Config = z
   })
   .refine((c) => !(c.NODE_ENV === 'production' && c.ASSIST_PROVIDER === 'fake'), {
     message: 'ASSIST_PROVIDER=fake is not allowed in production',
+  })
+  .refine((c) => !(c.NODE_ENV === 'production' && c.VISION_PROVIDER === 'fake'), {
+    message: 'VISION_PROVIDER=fake is not allowed in production',
   })
   .refine(
     (c) =>

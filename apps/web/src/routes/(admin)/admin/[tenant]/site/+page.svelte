@@ -54,6 +54,7 @@
     SettingsSection,
     Table,
   } from '#lib/admin/ui/index.js';
+  import ImageConsent from '#lib/admin/assist/ImageConsent.svelte';
   import ApiAccess from '#lib/admin/ApiAccess.svelte';
   import ChartColours from '#lib/admin/chart-colours/ChartColours.svelte';
   import { livePalette } from '#lib/admin/chart-colours/live-palette.js';
@@ -414,6 +415,9 @@
         disabled={!assist.allowed}
       />
     </SettingsSection>
+    {#if assist.images}
+      <ImageConsent action={action('assistImages')} locale={data.locale} {...assist.images} />
+    {/if}
   {:else if data.section === 'api' && data.api}
     <ApiAccess
       keys={data.api.keys}

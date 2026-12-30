@@ -5,7 +5,9 @@ import type { z } from 'zod';
 
 export type ModelFailure = 'unavailable' | 'timeout' | 'rejected' | 'invalid-output';
 /** The named assistance tasks (ADR 021 rule 1); the suggestion row stores which one it is. */
-export type AssistTask = 'alt' | 'translate' | 'lead' | 'headline' | 'section';
+export type AssistTask = 'alt' | 'translate' | 'lead' | 'headline' | 'section' | 'framing';
+/** The tasks a `TextModel` answers; `framing` is the `VisionModel`'s. */
+export type TextTask = Exclude<AssistTask, 'framing'>;
 
 export class TextModelError extends Error {
   constructor(readonly failure: ModelFailure) {
@@ -16,7 +18,7 @@ export class TextModelError extends Error {
 export interface TextModel {
   describe(): { label: string; models: { text: string; vision: string } };
   complete(request: {
-    task: AssistTask;
+    task: TextTask;
     system: string;
     parts: readonly (
       { kind: 'text'; text: string } | { kind: 'image'; contentType: string; bytes: Uint8Array }
@@ -31,12 +33,48 @@ export interface TextModel {
   }>;
 }
 
+/** One face, in pixels of the picture the model was given. */
+export interface FaceRegion {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** The height of the eyes, from the top of the picture. */
+  eyeY: number;
+  /** 0 to 1. */
+  score: number;
+}
+
+/**
+ * What a picture shows. `gave-up` is an answer, not an error: a picture that cannot be read, or
+ * that takes more time or memory than the model is allowed, has no certain crop. A model that
+ * cannot run at all throws, so a broken installation is seen.
+ */
+export type SeenPicture =
+  | { kind: 'seen'; width: number; height: number; faces: FaceRegion[] }
+  | { kind: 'gave-up'; reason: 'unreadable' | 'timeout' | 'memory' };
+
+/** Finds faces in a picture. An adapter keeps neither the picture nor what it found. */
+export interface VisionModel {
+  describe(): { label: string; model: string };
+  look(request: { bytes: Uint8Array }): Promise<SeenPicture>;
+}
+
+/** Consent to one named processor, by whom and when. */
+export interface ProviderConsent {
+  provider: string;
+  by: string | null;
+  at: Date;
+}
+
 export interface AssistSettings {
   enabled: boolean;
   allowRestricted: boolean;
   consentedProvider: string | null;
   consentedBy: string | null;
   consentedAt: Date | null;
+  /** The site's consent to the processor that looks at images; apart from the one for text. */
+  vision: ProviderConsent | null;
 }
 
 export interface AssistSuggestion {
@@ -45,8 +83,8 @@ export interface AssistSuggestion {
   baseRevisionId: string;
   task: AssistTask;
   /**
-   * The image block (alt), the encoded translation descriptor, the task name (lead, headline), or
-   * the hash of the offered sections (section, `sectionToken`).
+   * The image block (alt), the encoded translation descriptor, the task name (lead, headline),
+   * the hash of the offered sections (section, `sectionToken`), or the place (framing).
    */
   blockId: string;
   /** The prose blocks a lead was asked from, in document order; empty for the other tasks. */
@@ -64,7 +102,9 @@ export interface AssistSuggestion {
 
 export interface AssistRepository {
   settings(): Promise<AssistSettings>;
-  saveSettings(settings: AssistSettings): Promise<void>;
+  /** Everything but the consent for images, which `saveVisionConsent` alone writes. */
+  saveSettings(settings: Omit<AssistSettings, 'vision'>): Promise<void>;
+  saveVisionConsent(consent: ProviderConsent | null): Promise<void>;
   /** Serialises quota checks against other requests for this tenant. */
   lockQuota(): Promise<void>;
   countSince(since: Date): Promise<number>;
@@ -87,5 +127,7 @@ declare module '../ports.js' {
     assist: AssistRepository;
     /** Configured processor shown at consent time; null means no provider can run. */
     assistProviderLabel: string | null;
+    /** The same for the processor that looks at images. */
+    visionProviderLabel: string | null;
   }
 }

@@ -41,6 +41,7 @@ import {
   sweepMediaOrphans,
   systemPrincipal,
   runAssistSuggestion,
+  runFramingSuggestion,
   runStarter,
   STARTER_SENDER,
   type StarterDeps,
@@ -70,6 +71,7 @@ import {
   type TransactionContext,
   type UnitOfWork,
   type TextModel,
+  type VisionModel,
   type BlobStore,
   DEFAULT_EXPORT_RETENTION_DAYS,
 } from '@mycel/core';
@@ -459,7 +461,13 @@ export function jobHandlers({
   auditRetentionDays?: number;
   /** Per-tenant failures inside a platform job, which the job itself reports only in sum. */
   errors?: ErrorReporter | undefined;
-  assist?: { model: TextModel | null; timeoutMs: number; retentionDays: number; clock: Clock };
+  assist?: {
+    model: TextModel | null;
+    vision?: VisionModel | null;
+    timeoutMs: number;
+    retentionDays: number;
+    clock: Clock;
+  };
   /** The export jobs (TODO #28); without it they fail, which suites that build no archive allow. */
   exports?: ExportJobConfig | undefined;
   connections?: Pick<ConnectionDispatchDeps, 'sources' | 'transport'> & {
@@ -582,6 +590,20 @@ export function jobHandlers({
         timeoutMs: assist?.timeoutMs ?? 30000,
         now: () => (assist?.clock ?? mail.clock).now(),
         access,
+      });
+    },
+    // In the default pool, which runs one job after another: one picture at a time per worker.
+    'assist.framing': async (job) => {
+      if (!job.tenantId) throw new Error('assist.framing needs a tenant');
+      const { suggestionId } = parseJobPayload('assist.framing', job.payload);
+      return runFramingSuggestion({
+        uow,
+        model: assist?.vision ?? null,
+        tenantId: job.tenantId,
+        suggestionId,
+        attempts: job.attempts,
+        now: () => (assist?.clock ?? mail.clock).now(),
+        access: await identity.tenantAccess(job.tenantId),
       });
     },
     'assist.retention': platformJob('assist.retention', async () => {

@@ -17,6 +17,7 @@ const NAMED = [
   'mailing.domain.reverify',
   'connections.run',
   'assist.run',
+  'assist.framing',
   'video.audio',
 ] as const;
 type TaskKind = (typeof NAMED)[number] | 'other';

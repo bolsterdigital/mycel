@@ -30,6 +30,8 @@ export const JobPayloads = {
   /** Platform job, hourly: per tenant, plan the audio that is still owed (`planMissingAudio`). */
   'video.audio.plan': z.object({}).strict(),
   'assist.run': z.object({ suggestionId: z.string().guid() }).strict(),
+  /** Tenant job: look at one image for a crop proposal (`runFramingSuggestion`). */
+  'assist.framing': z.object({ suggestionId: z.string().guid() }).strict(),
   /** Platform job: visit each tenant separately to remove expired proposals. */
   'assist.retention': z.object({}).strict(),
   /** Tenant job: re-check the TXT record of one custom hostname (ADR 014). */

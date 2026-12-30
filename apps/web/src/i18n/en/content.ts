@@ -715,6 +715,12 @@ export const content = {
   'admin.assist.restricted': 'Also allow restricted content to be sent to this processor',
   'admin.assist.save': 'Save assistance settings',
   'admin.assist.saved': 'Assistance settings saved.',
+  'admin.assist.images.title': 'Cropping images',
+  'admin.assist.images.about':
+    'Have a crop suggested that keeps faces in view. The processor gets only the public image itself, scaled down. We do not keep where faces are. You decide whether to accept a suggestion.',
+  'admin.assist.images.consent': 'I agree that this processor looks at public images of this site',
+  'admin.assist.images.save': 'Save choice for images',
+  'admin.assist.images.saved': 'Choice for images saved.',
   'admin.assist.back': 'Back to content',
   'admin.assist.alt': 'Suggest image alt text',
   'admin.assist.translate': 'Suggest a translation',

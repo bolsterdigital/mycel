@@ -62,13 +62,20 @@ export const SettingsView = z.object({
   consentedBy: z.string().nullable(),
   consentedAt: z.string().datetime({ offset: true }).nullable(),
   provider: z.string().nullable(),
+  /** The processor that looks at images: what is configured, and what the site consented to. */
+  vision: z.object({
+    provider: z.string().nullable(),
+    consentedProvider: z.string().nullable(),
+    consentedBy: z.string().nullable(),
+    consentedAt: z.string().datetime({ offset: true }).nullable(),
+  }),
 });
 
 export const SuggestionView = z.object({
   id: z.string().guid(),
   itemId: z.string().guid(),
   baseRevisionId: z.string().guid(),
-  task: z.enum(['alt', 'translate', 'lead', 'headline', 'section']),
+  task: z.enum(['alt', 'translate', 'lead', 'headline', 'section', 'framing']),
   blockId: z.string(),
   sourceBlockIds: z.array(z.string()),
   locale: z.string(),

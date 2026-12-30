@@ -104,6 +104,7 @@ export interface MemoryDeps {
   images?: ImageProcessor;
   delivery?: MediaDelivery;
   assistProviderLabel?: string | null;
+  visionProviderLabel?: string | null;
   mailchimpDiscovery?: MailchimpDiscovery;
   emailRenderer?: EmailRenderer;
   videoProvider?: VideoProvider;
@@ -137,6 +138,7 @@ export class MemoryUnitOfWork implements UnitOfWork {
   readonly inputHasher: InputHasher = new FakeInputHasher();
   readonly mailchimpDiscovery: MailchimpDiscovery;
   readonly assistProviderLabel: string | null;
+  readonly visionProviderLabel: string | null;
   readonly emailRenderer: EmailRenderer;
   readonly paymentProvider: PaymentProvider | null;
   readonly bulkMail: BulkMailPolicy;
@@ -156,6 +158,7 @@ export class MemoryUnitOfWork implements UnitOfWork {
     this.images = deps.images ?? memoryImageProcessor;
     this.delivery = deps.delivery ?? appDelivery;
     this.assistProviderLabel = deps.assistProviderLabel ?? null;
+    this.visionProviderLabel = deps.visionProviderLabel ?? null;
     this.emailRenderer = deps.emailRenderer ?? memoryEmailRenderer;
     this.paymentProvider = deps.paymentProvider ?? null;
     this.visitCounter = deps.visitCounter;
@@ -206,6 +209,7 @@ export class MemoryUnitOfWork implements UnitOfWork {
         connections: memoryConnections(s, principal),
         connectionIntents: memoryConnectionIntents(s),
         assistProviderLabel: this.assistProviderLabel,
+        visionProviderLabel: this.visionProviderLabel,
         emailRenderer: this.emailRenderer,
         authors: {
           ...sluggedRepository(s.authors),

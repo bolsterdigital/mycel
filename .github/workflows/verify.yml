@@ -221,6 +221,7 @@ jobs:
       MAILER: console
       # Adapter fixtures use a deterministic model, never a network provider.
       ASSIST_PROVIDER: fake
+      VISION_PROVIDER: fake
       BLOB_S3_ENDPOINT: http://127.0.0.1:9000
       BLOB_S3_REGION: us-east-1
       BLOB_S3_BUCKET: mycel-ci
@@ -318,6 +319,7 @@ jobs:
       MAILER: console
       # The browser flows need the same deterministic model in web, API and worker.
       ASSIST_PROVIDER: fake
+      VISION_PROVIDER: fake
       # In CI a missing database or browser fails the e2e gate instead of skipping it.
       E2E_REQUIRED: '1'
     steps:
@@ -513,6 +515,13 @@ jobs:
           docker run --rm -e PROOF_SECRET=not-for-the-codec
           -v "$PWD/scripts/audio-proof.mjs:/audio-proof.mjs:ro"
           --entrypoint node mycel:ci /audio-proof.mjs
+
+      - name: Faces in a picture, inside the sandbox
+        run: >-
+          docker run --rm --network none -e PROOF_SECRET=not-for-the-detector
+          -v "$PWD/scripts/vision-proof.mjs:/vision-proof.mjs:ro"
+          -v "$PWD/packages/api/starter/other:/pictures:ro"
+          --entrypoint node mycel:ci /vision-proof.mjs
 
       - name: Each entrypoint becomes healthy
         run: |
