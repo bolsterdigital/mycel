@@ -145,6 +145,13 @@ dialog.lightbox::backdrop {
   margin-block-start: 2px;
   color: #d4d4d4;
 }
+/* A maker or a licence can be a link, and the site's own link colour is for its own ground. */
+.lightbox-caption a {
+  color: inherit;
+}
+.lightbox-caption a:focus-visible {
+  outline-color: #fff;
+}
 
 /* 44 by 44 CSS px at least (frontend-quality). The border is there for forced colours, and the
    arrows show it: a ring, as under the carousel on the page. */

@@ -59,7 +59,8 @@ export async function swipe(page: Page, part: number): Promise<number> {
 
 /**
  * Walks an enlarged gallery on a phone, by finger, key and button. The example's photos are repeated
- * to the most a gallery holds, each with an address of its own for its larger file.
+ * to the most a gallery holds, each with an address of its own for its larger file and a link in
+ * its caption.
  */
 export async function exerciseGalleryWalk(page: Page, path: string): Promise<void> {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -71,6 +72,13 @@ export async function exerciseGalleryWalk(page: Page, path: string): Promise<voi
     list
       .querySelectorAll<HTMLAnchorElement>('a.enlarge')
       .forEach((link, i) => (link.href += `?larger=${i + 1}`));
+    // A maker or a licence can be a link, which none of the example's is.
+    for (const caption of list.querySelectorAll('figcaption')) {
+      const link = document.createElement('a');
+      link.href = '#licence';
+      link.textContent = 'CC BY 4.0';
+      caption.append(' ', link);
+    }
   }, GALLERY_ROWS);
   /** The photos whose larger file is loaded or on its way. */
   const larger = () =>
