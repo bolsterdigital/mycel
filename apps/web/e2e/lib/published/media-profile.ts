@@ -107,16 +107,9 @@ export async function exerciseMediaProfile(page: Page) {
   const chapters = stage.getByRole('region', { name: 'Hoofdstukken' }).getByRole('listitem');
   await expect(chapters).toHaveCount(2);
   await expect(chapters.nth(1)).toHaveText(/0:03\s+In het water/);
-  // Under the programme's first episode: no older side, the next article and the archive (MY-306).
-  const episodes = page.getByRole('navigation', { name: 'Afleveringen' });
-  await expect(episodes.locator('.episode-nav-previous')).toHaveCount(0);
-  await expect(episodes.getByRole('link', { name: 'Na de rivier' })).toHaveAttribute(
-    'href',
-    `/probe/articles/${slug}-verder`
-  );
-  await expect(
-    episodes.getByRole('link', { name: 'Alle afleveringen van Programma' })
-  ).toHaveAttribute('href', `/probe/sections/${slug}`);
+  // A recording without a podcast is no episode: it shows no way to other episodes (ADR 046).
+  await expect(page.getByRole('navigation', { name: 'Afleveringen' })).toHaveCount(0);
+  await expect(page.locator('.episode-show')).toHaveCount(0);
 
   // Its card under the next article of the programme: play mark, the word and the length.
   await page.goto(`/probe/articles/${slug}-verder`);

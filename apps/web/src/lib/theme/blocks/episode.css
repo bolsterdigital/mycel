@@ -1,0 +1,81 @@
+/* An episode's page (ADR 046 rule 5): the show as one link above the title, a small square cover
+   before its name, and under the lead the play action for the episode's own MP3. The link is a
+   navigation title: the cover and its place above the title mark it at rest, an underline answers
+   hover. The play button is the page's primary button, so it takes the theme's validated pair.
+   The three stand where the title stands: centred in the reading layout, at the start in a frame.
+   Rejected: the cover at the size of the podcast's own page (the player would leave the first
+   screen of a phone) and a player drawn here (the browser's own is the accessible one). */
+.episode-show {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem var(--space-1);
+  margin-block: 0;
+  font-size: var(--step--1);
+}
+/* The show and the title are one opening: the line above takes the title's own distance. */
+.page > .episode-show + h1 {
+  margin-block-start: 0.25rem;
+}
+.episode-show a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-block-size: 2.75rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.episode-show a:hover span {
+  text-decoration: underline;
+}
+.episode-show picture,
+.episode-show img {
+  display: block;
+  flex: none;
+  inline-size: 3rem;
+  block-size: 3rem;
+}
+.episode-show img {
+  border-radius: calc(var(--radius) / 2);
+  object-fit: var(--frame-fit, cover);
+}
+.episode-player,
+.episode-subscribe {
+  margin-block: var(--space-2);
+}
+.episode-player-button {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem 0.5rem;
+}
+.episode-player-button svg {
+  flex: none;
+}
+.episode-player-button time {
+  font-weight: 400;
+  white-space: nowrap;
+  padding-inline-start: 0.75rem;
+  border-inline-start: 1px solid currentColor;
+}
+.episode-player audio {
+  display: block;
+  inline-size: 100%;
+}
+.episode-player-unavailable {
+  margin-block: var(--space-1) 0;
+}
+
+.episode-show,
+.episode-subscribe .actions {
+  justify-content: center;
+}
+.episode-player {
+  text-align: center;
+}
+.page[data-layout='frame'] > .episode-show,
+.page[data-layout='frame'] > .episode-subscribe .actions {
+  justify-content: flex-start;
+}
+.page[data-layout='frame'] > .episode-player {
+  text-align: start;
+}

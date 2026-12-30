@@ -43,6 +43,7 @@ import { PublishedVacancy, publishedVacancy } from './published/vacancy.js';
 import { PublishedEvent, projectEvent } from './published/event.js';
 import { PublishedDossier, dossierBoxes } from './published/dossier.js';
 import { OverviewEntry } from './published/overview.js';
+import { playableEpisodeAudio } from './podcast/play.js';
 import { PublishedPodcast, publishedPodcast } from './podcast/published.js';
 import { readMore } from './published/read-more.js';
 import { Episodes, episodeNeighbours } from './published/episodes.js';
@@ -70,6 +71,12 @@ export const PublishedItem = z.object({
   archiveList: Slug.optional(),
   /** The podcast it is an episode of or news about, while that podcast is on. */
   podcast: PublishedPodcast.optional(),
+  /**
+   * An episode's own MP3, by its length, when this reader may play it on the article: the episode
+   * is public and its file is ready (ADR 046 rules 4 and 7). The file has no address here; the
+   * play action of the article grants one. It does not depend on the podcast being on.
+   */
+  episodeAudio: z.object({ seconds: z.number().int().nonnegative() }).strict().optional(),
   revisionId: z.string().guid(),
   /** The one locale this projection carries. */
   locale: Locale,
@@ -178,10 +185,10 @@ export const PublishedItem = z.object({
    */
   readMore: z.array(OverviewEntry).optional(),
   /**
-   * The previous and next episode under a Video/audio article in a section (MY-306): its
-   * section's articles on either side of it by first publication in this locale, as cards;
-   * absent on every other item. Either side is null where there is none; the renderer then still
-   * links the section (`section`). "Read more" never repeats them.
+   * The previous and next episode of the same podcast under an episode (ADR 046 rule 5), on either
+   * side of it by first publication in this locale, as cards; absent on every other item and while
+   * the podcast is off. Either side is null where there is none; the renderer then still links the
+   * podcast (`podcast`). "Read more" never repeats them.
    */
   episodes: Episodes.optional(),
   /**
@@ -306,9 +313,11 @@ export const getPublished = defineUseCase({
         ? []
         : await readMore(ctx, doc, item.id, chosen, dossiers, shown);
     const podcast = await publishedPodcast(ctx, doc, chosen);
+    const episodeAudio = await playableEpisodeAudio(ctx, doc);
     const base = {
       id: item.id,
       ...(podcast ? { podcast } : {}),
+      ...(episodeAudio ? { episodeAudio } : {}),
       ...(addresses && Object.keys(addresses).length ? { archiveSlugs: addresses } : {}),
       type: item.type,
       slug: item.slug,

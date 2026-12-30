@@ -207,6 +207,7 @@
         "apps/web/src/lib/public/person-path.ts",
         "apps/web/src/lib/public/section-path.ts",
         "apps/web/src/lib/public/podcast-path.ts",
+        "apps/web/src/lib/public/episode-position.ts",
         "apps/web/src/lib/public/wall-clock.ts",
         "apps/web/src/lib/public/search-path.ts",
         "apps/web/src/lib/public/navigation-href.ts",

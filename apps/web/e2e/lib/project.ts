@@ -57,6 +57,7 @@ export const PUBLIC_SCRIPTS = [
   '/_site/embed.js',
   '/_site/managed-video.js',
   '/_site/read-along.js',
+  '/_site/episode-audio.js',
   TRANSITIONS_SCRIPT,
 ] as const;
 

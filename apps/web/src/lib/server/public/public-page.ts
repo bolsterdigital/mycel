@@ -100,6 +100,8 @@ import { refuse } from '#lib/server/http/refuse.js';
 import { renderDossiers, type RenderDossiers } from './related/dossier-box.js';
 import { renderReadMore, type RenderReadMore } from './related/read-more.js';
 import { renderEpisodes, type RenderEpisodes } from './related/episodes.js';
+import { archiveImage } from './archive/archive-cards.js';
+import { withEpisode } from './podcast/episode-intro.js';
 
 export interface PublicHead {
   /** The item's own address, or the editor's explicit canonical URL (`seo.canonical`). */
@@ -304,7 +306,14 @@ export async function loadPublicItem(
     item.readerMedia
   );
   if (item.vacancy) header.vacancy = vacancyFacts(item.vacancy, tenant.name, locale);
-  const { intro, model } = placeRecording(header, resolved, item.articleView);
+  const placed = placeRecording(header, resolved, item.articleView);
+  const { model } = placed;
+  const intro = await withEpisode(placed.intro, item, {
+    locale,
+    defaultLocale: tenant.defaultLocale,
+    sitePath: (path) => sitePath(site, path),
+    cover: (show) => archiveImage(source, locale)(show.imageId, show.imagePlacement),
+  });
   if (intro.meta && item.section)
     intro.meta.sectionHref = sitePath(
       site,
