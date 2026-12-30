@@ -16,7 +16,8 @@
 // such as imported articles, by slug. `--manifest` is relative to the same directory.
 //
 // The definition also sets the theme, logo and footer text while the tenant still has the
-// defaults; an editor's later choice is never overwritten.
+// defaults; an editor's later choice is never overwritten. An item that shows a managed video waits
+// for a run after somebody uploaded that video, and the run says so.
 //
 // Rejected: a CLI command (see above), and requiring the tenant to exist first (two commands for
 // what is always done together on a fresh server).
@@ -126,6 +127,10 @@ try {
   });
   const made = Object.entries(result.created).map(([kind, keys]) => `${keys.length} ${kind}`);
   console.log(made.length ? `made: ${made.join(', ')}` : 'nothing to make: the site was complete');
+  if (result.waiting.length)
+    console.log(
+      `left out: ${result.waiting.join(', ')} (upload the video first: ${(site.videos ?? []).map((v) => v.title[site.defaultLocale]).join(', ')})`
+    );
 
   const admin = `${runtime.platform.platformOrigin}/admin/${tenant.slug}`;
   const defaultLocale = site.defaultLocale;
@@ -156,6 +161,12 @@ try {
       key: s.key,
       // A section has a feed, not yet an archive page of its own.
       feed: runtime.siteUrl(where, `/sections/${s.slug}/feed.xml`),
+    })),
+    podcasts: (site.podcasts ?? []).map((p) => ({
+      key: p.key,
+      admin: `${admin}/podcasts/${result.refs.podcast(p.key)}`,
+      public: runtime.siteUrl(where, `/podcasts/${p.slug}`),
+      feed: runtime.siteUrl(where, `/podcasts/${p.slug}/feed.xml`),
     })),
     campaigns: site.campaigns.map((c) => ({
       key: c.key,

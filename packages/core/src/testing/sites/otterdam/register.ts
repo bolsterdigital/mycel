@@ -9,6 +9,7 @@ import type {
   PersonDef,
   PodcastDef,
   SectionDef,
+  VideoDef,
 } from '../../../starter/runner.js';
 
 export const OTTERDAM_PEOPLE: PersonDef[] = [
@@ -169,7 +170,7 @@ export const OTTERDAM_SECTIONS: SectionDef[] = [
   },
 ];
 
-/** On, with news about it; its first episode follows once Otterdam has a recording. */
+/** On, with news about it and two episodes, one of them with a video (`articles.ts`). */
 export const OTTERDAM_PODCASTS: PodcastDef[] = [
   {
     key: 'onder-water',
@@ -179,9 +180,18 @@ export const OTTERDAM_PODCASTS: PodcastDef[] = [
       nl: 'Lotte praat elke maand met iemand die de otter van dichtbij kent.',
       en: 'Every month Lotte talks to somebody who knows the otter up close.',
     },
-    image: 'kijken',
+    // The square one: a podcast's cover is square everywhere.
+    image: 'portret',
     maker: 'Lotte Visser',
     category: 'Science',
+  },
+];
+
+/** Uploaded by hand where the installation has video hosting; its episode waits for it. */
+export const OTTERDAM_VIDEOS: VideoDef[] = [
+  {
+    key: 'rivierotter',
+    title: { nl: 'Een rivierotter op jacht', en: 'A river otter on the hunt' },
   },
 ];
 
