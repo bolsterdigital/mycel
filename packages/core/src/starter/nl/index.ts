@@ -45,7 +45,7 @@ export const nl: StarterCopy = {
           ? 'Open daarna de petitie en vervang de tekst. Teken hem zelf een keer, dan zie je wat een ondertekenaar krijgt.'
           : 'Open daarna de voorpagina en zet er jullie eigen verhaal neer.'
       }`,
-      'Alles wat je hier ziet, mag je aanpassen of weggooien. Wat je weggooit, gaat eerst naar de prullenbak, dus je kunt altijd terug.',
+      'Alles wat een voorbeeld is, draagt in het beheer het label Voorbeeld. Dat label verdwijnt zodra je iets aanpast. Wat je niet gebruikt, ruim je in één keer op.',
       ...(replaces
         ? [
             "Komt deze site in de plaats van een andere? Maak dan een lijst van de oude adressen die mensen gebruiken en laat ze doorverwijzen naar de nieuwe pagina's. Anders lopen links en zoekresultaten dood.",

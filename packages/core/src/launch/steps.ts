@@ -35,6 +35,7 @@ export const LaunchCheck = z.enum([
   'custom-domain',
   'site-public',
   'ops-healthy',
+  'examples',
 ]);
 export type LaunchCheck = z.infer<typeof LaunchCheck>;
 
@@ -69,6 +70,7 @@ export const LAUNCH_STEPS: readonly LaunchStepDefinition[] = [
   // By hand: a site that decided against it is as ready as one that switched it on (ADR 044 rule 7).
   step('arrivals', 'prepare', 'organisation'),
   step('consent-banner', 'prepare', 'platform'),
+  step('examples', 'prepare', 'organisation', { check: 'examples' }),
   step('content-reviewed', 'prepare', 'shared'),
   step('redirects', 'prepare', 'shared'),
   step('content-freeze', 'prepare', 'organisation'),

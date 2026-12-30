@@ -12,7 +12,9 @@
 // sends newsletters, its mailer sets sending domains up and the site has mailing; elsewhere there
 // is nothing to decide.
 // Above them all: whether visitors may see the site at all (ADR 047), because it is the first thing
-// an address is about. The site directory forgets its answers after a change, as for a hostname.
+// an address is about. While there are examples to clear (docs/reference/starter.md), making it
+// public asks about them first; it stays the administrator's choice, so the action itself does not.
+// The site directory forgets its answers after a change, as for a hostname.
 // Rejected: a screen of its own under the newsletter (an administrator sets DNS, an editor sends).
 import { domainToUnicode } from 'node:url';
 import { entitled, useCases, type Principal, type VerifyResult } from '@mycel/core';
@@ -23,15 +25,21 @@ import { sendingDomainOf } from '#lib/server/mail/sender.js';
 import { runtime } from '#lib/server/runtime.js';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ parent, locals }) => {
+export const load: PageServerLoad = async ({ parent, locals, url }) => {
   await parent();
   const principal = locals.principal!;
   const { invoker } = runtime();
   const { hostnames } = await invoker.run(useCases.listHostnames, principal, {});
   const visibility = await invoker.run(useCases.getSiteVisibility, principal, {});
+  const { examples } =
+    visibility.allowed && !visibility.open
+      ? await invoker.run(useCases.listExamples, principal, {})
+      : { examples: [] };
   const sending = entitled(principal, 'mailing.enabled') ? await sendingDomainOf(principal) : null;
   return {
     visibility,
+    examples: examples.filter((example) => !example.stays).length,
+    cleared: url.searchParams.get('done') === 'examples',
     entries: domainEntries(hostnames.map((h) => ({ ...h, display: domainToUnicode(h.hostname) }))),
     sending: sending?.managed && sending.refusal !== 'not-offered' ? sending : null,
   };

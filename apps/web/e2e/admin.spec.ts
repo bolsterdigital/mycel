@@ -1547,7 +1547,9 @@ test.describe('content-list-rows', () => {
     // A draft has a preview and no live page, and nothing to take offline.
     await row.hover();
     const actions = row.locator('.ui-row-actions.inline');
-    await expect(actions.getByRole('link', { name: `Voorbeeld: Brood ${word}` })).toHaveAttribute(
+    await expect(
+      actions.getByRole('link', { name: `Voorvertoning: Brood ${word}` })
+    ).toHaveAttribute(
       'href',
       `/admin/probe/preview/item/${item.id}?revision=${item.latestRevisionId}&locale=nl`
     );
@@ -1566,7 +1568,7 @@ test.describe('content-list-rows', () => {
     await page.reload();
     await row.hover();
     await expect(actions.getByRole('link', { name: /^Op de site/ })).toBeVisible();
-    await expect(actions.getByRole('link', { name: /^Voorbeeld/ })).toHaveCount(0);
+    await expect(actions.getByRole('link', { name: /^Voorvertoning/ })).toHaveCount(0);
     await expectNoAxeViolations(page);
 
     // Live with newer changes: both, named apart.
@@ -1585,7 +1587,7 @@ test.describe('content-list-rows', () => {
     await page.reload();
     await row.hover();
     await expect(actions.getByRole('link', { name: /^Op de site/ })).toBeVisible();
-    await expect(actions.getByRole('link', { name: /^Voorbeeld/ })).toBeVisible();
+    await expect(actions.getByRole('link', { name: /^Voorvertoning/ })).toBeVisible();
 
     // Taken offline after a question in the row.
     await page.reload();
@@ -1908,7 +1910,7 @@ test.describe('content-list-rows', () => {
     }
     await row.hover();
     await expect(actions.getByRole('link', { name: /^Op de site/ })).toBeVisible();
-    await expect(actions.getByRole('link', { name: /^Voorbeeld/ })).toBeVisible();
+    await expect(actions.getByRole('link', { name: /^Voorvertoning/ })).toBeVisible();
     expect(await region.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
 
     // The question in the column keeps its button whole too; closed again for what follows.
@@ -2039,8 +2041,8 @@ test.describe('content-list-bulk', () => {
     };
     await measure('preview');
     const row = (name: string) => page.locator('#bulk-results tbody tr', { hasText: name });
-    await expect(row(`A ${word}`).getByRole('link', { name: 'Voorbeeld' })).toBeVisible();
-    await expect(row(`C ${word}`).getByRole('link', { name: 'Voorbeeld' })).toHaveCount(0);
+    await expect(row(`A ${word}`).getByRole('link', { name: 'Voorvertoning' })).toBeVisible();
+    await expect(row(`C ${word}`).getByRole('link', { name: 'Voorvertoning' })).toHaveCount(0);
     const report = () =>
       withInvoker((invoker) => invoker.run(useCases.checkBulk, principal, { planId }));
     expect((await report()).items.every((i) => i.apply === null)).toBe(true);

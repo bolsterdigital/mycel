@@ -17,7 +17,8 @@
      Rejected: a table of hostnames (four DNS values and three actions do not fit a table row at
      320 CSS px) and a page per domain (the records and the check belong next to each other).
      Above the names stands who sees the site at all (ADR 047): one sentence and the one action that
-     changes it; closing asks first, because visitors lose the site at once. While the right to be
+     changes it; closing asks first, because visitors lose the site at once, and so does opening
+     while the examples of a new site are still there: may they go first. While the right to be
      public is off there is no button, only whom to ask.
      Below them the site's sending domain for newsletters (ADR 010 rule 8), where the installation
      sets one up: the address newsletters leave from now, one card with the records the mail
@@ -41,7 +42,7 @@
     Section,
   } from '#lib/admin/ui/index.js';
   import { formatWhen } from '#lib/admin/format.js';
-  import { fill, ui, refusalCopy } from '../../../../../i18n/index.js';
+  import { fill, plural, ui, refusalCopy } from '../../../../../i18n/index.js';
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
@@ -101,6 +102,9 @@
       <p>{fill(t(done.done), vars(done))}</p>
     </Notice>
   {/if}
+  {#if data.cleared && !form}
+    <Notice tone="success"><p>{t('admin.content.examples.done')}</p></Notice>
+  {/if}
   {#each verifies as verify (verify.hostname)}
     {#if !verify.checked}
       <Notice tone="warning">
@@ -154,7 +158,25 @@
         <p>{t('admin.domains.visibility.closed')}</p>
         {#if data.visibility.allowed}
           <input type="hidden" name="visibility" value="public" />
-          <Button type="submit">{t('admin.domains.visibility.open')}</Button>
+          {#if data.examples}
+            <Dialog
+              id="open-site"
+              title={t('admin.domains.visibility.examples')}
+              trigger={t('admin.domains.visibility.open')}
+              variant="primary"
+              locale={data.locale}
+            >
+              <p>{plural(t, 'admin.domains.visibility.examples.left', data.examples)}</p>
+              <Actions>
+                <Button href="/admin/{data.tenant.slug}/content/examples?from=visibility"
+                  >{t('admin.domains.visibility.examples.clear')}</Button
+                >
+                <Button variant="secondary">{t('admin.domains.visibility.examples.keep')}</Button>
+              </Actions>
+            </Dialog>
+          {:else}
+            <Button type="submit">{t('admin.domains.visibility.open')}</Button>
+          {/if}
         {:else}
           <p>{t('admin.domains.visibility.notAllowed')}</p>
         {/if}

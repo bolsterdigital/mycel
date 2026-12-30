@@ -263,6 +263,7 @@ import {
   verifyHostnameUseCase,
 } from './tenants/service.js';
 import { getSiteVisibility, updateSiteVisibility } from './visibility/service.js';
+import { deleteExamples, listExamples } from './starter/examples.js';
 import { listExports, requestExport } from './tenants/exports.js';
 import {
   checkNavigationUseCase,
@@ -516,6 +517,8 @@ export const useCases = {
   deleteItem,
   restoreItem,
   listContentTrash,
+  listExamples,
+  deleteExamples,
   deleteMedia,
   bulkDeleteMedia,
   restoreMedia,

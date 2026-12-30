@@ -135,7 +135,7 @@ export const content: Partial<Record<UiKey, string>> = {
   'admin.content.list.column.actions': 'Acties',
   'admin.content.row.menu': 'Acties',
   'admin.content.row.site': 'Op de site',
-  'admin.content.row.preview': 'Voorbeeld',
+  'admin.content.row.preview': 'Voorvertoning',
   'admin.content.row.duplicate': 'Dupliceren',
   'admin.content.row.delete': 'Verwijderen',
   'admin.content.row.delete.question': 'Naar de prullenbak? Dit haalt het in alle talen offline.',
@@ -163,6 +163,36 @@ export const content: Partial<Record<UiKey, string>> = {
   'admin.content.trash.done': 'Offline hersteld: {title}.',
   'admin.content.trash.moved': 'Het oude adres is bezet, dus het staat nu op {slug}.',
   'admin.content.trash.notFound': 'Dit staat niet meer in de prullenbak.',
+  'admin.content.example': 'Voorbeeld',
+  'admin.content.examples.left': '{count} op deze site heb je nog niet aangepast.',
+  'admin.content.examples.count.one': '{n} voorbeeld',
+  'admin.content.examples.count.other': '{n} voorbeelden',
+  'admin.content.examples.title': 'Voorbeelden opruimen',
+  'admin.content.examples.goes': 'Dit gaat naar de prullenbak',
+  'admin.content.examples.goes.intro':
+    'Regels in het menu en blokken op de homepage die erheen leiden, gaan ook weg.',
+  'admin.content.examples.petition':
+    'Deze petitie sluit voorgoed. Je kunt de pagina terugzetten, maar tekenen kan dan niet meer.',
+  'admin.content.examples.stays': 'Dit blijft staan',
+  'admin.content.examples.stays.intro': 'Net als alles wat je zelf hebt gemaakt of aangepast.',
+  'admin.content.examples.stays.home':
+    'Een site heeft altijd een homepage. Pas je hem aan, dan is hij geen voorbeeld meer.',
+  'admin.content.examples.stays.linked': 'Iets wat je zelf hebt aangepast leidt erheen: {pages}.',
+  'admin.content.examples.stays.campaign': 'De petitie op deze pagina heb je zelf aangepast.',
+  'admin.content.examples.stays.menu': 'In het menu hangen er andere regels onder.',
+  'admin.content.examples.stays.announcement':
+    'Een balk bovenaan de site leidt erheen, en die staat aan.',
+  'admin.content.examples.stays.form':
+    'Het formulier van de petitie, met iedereen die heeft getekend.',
+  'admin.content.examples.clear.one': 'Zet {n} voorbeeld in de prullenbak',
+  'admin.content.examples.clear.other': 'Zet {n} voorbeelden in de prullenbak',
+  'admin.content.examples.back': 'Terug',
+  'admin.content.examples.none': 'Er is niets op te ruimen',
+  'admin.content.examples.none.stays':
+    'Wat hieronder staat, verliest het label Voorbeeld zodra je het aanpast.',
+  'admin.content.examples.changed':
+    'Er is niets weggehaald, want er was intussen iets veranderd. Hieronder staat hoe het nu is.',
+  'admin.content.examples.done': 'De voorbeelden staan in de prullenbak.',
   'admin.content.row.offline.question':
     'Offline halen in {locale}? Dit item is dan niet meer op de site te zien; de tekst blijft bewaard.',
   'admin.content.row.offline.confirm': 'Ja, offline halen',

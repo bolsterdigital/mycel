@@ -19,7 +19,7 @@
   }
   const editor =
     /^\/admin\/[^/]+\/content\/[^/]+\/?$/.test(location.pathname) &&
-    !/\/(new|trash)\/?$/.test(location.pathname);
+    !/\/(new|trash|examples)\/?$/.test(location.pathname);
   root.dataset.adminNav = stored === 'rail' || (stored !== 'full' && editor) ? 'rail' : 'full';
   const setView = (next) => {
     root.dataset.adminNav = next;

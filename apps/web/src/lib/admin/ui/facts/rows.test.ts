@@ -1,10 +1,10 @@
-// Component tests of Rows and Row (admin-patterns.md, Rows in a card): rendered with
-// `svelte/server`, as the admin serves it. That their card falls away inside another outline is
+// Component tests of Rows, Row and ActionLine (admin-patterns.md, Rows in a card and Action line):
+// rendered with `svelte/server`, as the admin serves it. That their card falls away inside another outline is
 // measured in the browser (e2e/lib/admin/outline.ts). A file of its own: ui.test.ts is at its ceiling.
 import { describe, expect, it } from 'vitest';
 import { createRawSnippet, type Component } from 'svelte';
 import { render } from 'svelte/server';
-import { Row, Rows } from '../index.js';
+import { ActionLine, Row, Rows } from '../index.js';
 
 const text = (html: string) => createRawSnippet(() => ({ render: () => `<b>${html}</b>` }));
 const html = <P extends Record<string, unknown>>(component: Component<P>, props: P) =>
@@ -33,5 +33,18 @@ describe('Row', () => {
   it('holds anything as a block and carries the attributes of its row', () => {
     const out = html(Row, { block: true, id: 'step-dns', children: text('DNS') });
     expect(out).toMatch(/^<li id="step-dns" class="ui-row block"><b>DNS<\/b>\s*<\/li>$/);
+  });
+});
+
+describe('ActionLine', () => {
+  it('is a sentence with one outlined link, whose label says where it goes', () => {
+    const out = html(ActionLine, {
+      href: '/clear',
+      action: 'Clear them',
+      children: text('4 left'),
+    });
+    expect(out.replaceAll(/\s+/g, ' ')).toMatch(
+      /^<div class="ui-action-line"><p><b>4 left<\/b><\/p> <a class="ui-button secondary" href="\/clear">Clear them<\/a><\/div>$/
+    );
   });
 });

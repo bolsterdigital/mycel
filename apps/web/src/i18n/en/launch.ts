@@ -62,6 +62,7 @@ export const launch = {
   'admin.launch.fix.custom-domain': 'Go to domains',
   'admin.launch.fix.site-public': 'Go to domains',
   'admin.launch.fix.ops-healthy': 'Go to the status page',
+  'admin.launch.fix.examples': 'Go to the examples',
   'admin.launch.check.home-published.missing': 'There is no home page yet.',
   'admin.launch.check.home-published.unpublished':
     'The home page is not published in any language.',
@@ -95,6 +96,8 @@ export const launch = {
   'admin.launch.check.ops-healthy.attention':
     'The status page has something that needs an administrator.',
   'admin.launch.check.ops-healthy.ok': 'Background work and mail are running.',
+  'admin.launch.check.examples.left': 'Examples nobody has changed yet: {count}.',
+  'admin.launch.check.examples.none': 'There are no examples on the site.',
   'admin.launch.step.site-public.title': 'The site is public',
   'admin.launch.step.site-public.description': 'Visitors can view the site.',
   'admin.launch.check.site-public.ok': 'The site is public.',
@@ -128,6 +131,9 @@ export const launch = {
   'admin.launch.step.consent-banner.title': 'Consent banner checked',
   'admin.launch.step.consent-banner.description':
     'The cookie banner asks for what the site actually loads, and in the right category.',
+  'admin.launch.step.examples.title': 'Examples changed or cleared',
+  'admin.launch.step.examples.description':
+    'Every page and article the site started with has been changed or taken away.',
   'admin.launch.step.content-reviewed.title': 'Content reviewed',
   'admin.launch.step.content-reviewed.description':
     'Pages and forms walked through on a phone and on a desktop.',
