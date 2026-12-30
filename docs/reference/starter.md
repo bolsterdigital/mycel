@@ -17,7 +17,9 @@ The command puts the site in the queue, waits until the worker is done and says 
 docker compose run --rm -T worker mycel tenants starter wilg --file /dev/stdin < start.json
 ```
 
-The file is a JSON object (`StarterInput` in `model.ts`). `name` and `locale` default to the site's own.
+A hoster's own software asks over the platform API: `POST /platform/tenants/:id/starter` answers at once, and `GET /platform/tenants/:id` says how far it is and where to send people ([platform-api.md](platform-api.md#filling-a-new-site)).
+
+The file, or the body of that request, is a JSON object (`StarterInput` in `model.ts`). `name` and `locale` default to the site's own.
 
 | Field          | Value                                                                                        | What it does                                                                                 |
 | -------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
@@ -55,7 +57,7 @@ One row per site, `site_starter` (migration 0119), read with `ctx.starter.get()`
 | `placed` | everything is there                | changes nothing, whatever the site did with it since                 |
 | `failed` | three runs in a row did not finish | puts it back in the queue; what is there stays and the rest is added |
 
-The row says which pack, language and topic, and when it was asked and settled. It holds no answers and nobody's name. What was asked travels in the payload of the job, which is deleted with it: thirty days after it finished (`JOBS_RETENTION_DAYS`). The row goes along in an export and with the removal of a site.
+The row says which pack, language and topic, and when it was asked and settled. It holds no answers and nobody's name. Whoever asked, a request that puts the site in the queue leaves one row in the site's audit log, `platform.starter.request`; a request that changes nothing, or is refused, leaves none. What was asked travels in the payload of the job, which is deleted with it: thirty days after it finished (`JOBS_RETENTION_DAYS`). The row goes along in an export and with the removal of a site.
 
 ## How it is placed
 

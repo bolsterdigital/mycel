@@ -19,7 +19,7 @@ import type { TransactionContext } from '../ports.js';
 import type { Capability } from '../principal.js';
 import type { UseCaseRegistry } from '../registry.js';
 import type { TenantInfo } from '../tenants/ports.js';
-import { siteUrl } from '../tenants/url.js';
+import { siteAdminUrl, siteUrl } from '../tenants/url.js';
 import { SITE_PASS_PATH } from '../visibility/pass.js';
 import { starterCopy } from './copy.js';
 import type { StarterPack, StarterState } from './model.js';
@@ -70,8 +70,7 @@ async function linksOf(
   slug: string,
   locale: string
 ): Promise<StarterLinks> {
-  const admin = (path: string) =>
-    new URL(`/admin/${slug}${path}`, ctx.platform.platformOrigin).href;
+  const admin = (path: string) => `${siteAdminUrl(ctx.platform, slug)}${path}`;
   /** The edit screen of the first of these addresses that still has its page. */
   const editing = async (type: ContentType, addresses: (string | undefined)[]) => {
     for (const address of addresses) {
