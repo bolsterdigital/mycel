@@ -1189,6 +1189,7 @@ test('an image dropped between two blocks of a page becomes an image block there
   page,
 }) => {
   onlyA11y('dropping files is a JavaScript enhancement; the chooser stays the route without');
+  test.setTimeout(60_000); // every kind of drop on one page: nine uploads, a new page after most
   const stamp = Date.now();
   const { id, blocks } = await quotes('page', `Neerzetten ${stamp}`);
   await login(page, `/admin/probe/content/${id}`);
@@ -1296,13 +1297,12 @@ test('an image dropped between two blocks of a page becomes an image block there
   // Files dropped on an empty gallery go into that one, in their order.
   await page.goto(`/admin/probe/content/${id}?insert=gallery&place=end`);
   await editorReady(page);
-  const pair = [`raster-a-${stamp}.png`, `raster-b-${stamp}.png`];
+  const pair = [`stel-a-${stamp}.png`, `stel-b-${stamp}.png`];
   leftovers.names.push(...pair);
   await reloadsEditor(page, () => dropOn(page, '#block-new [data-photo-drop]', pair.map(pngFile)));
   await expect(fresh.locator('[data-photo] [data-picker-name]')).toHaveText(pair);
   await expect(describe).toBeFocused();
   await dropOnPhotos(page, pair, leftovers);
-  await dropOnFullGallery(page, pair[0]!, leftovers);
 });
 
 test('an image dropped in an article lands between its paragraphs, alt text in focus', async ({
@@ -1575,6 +1575,7 @@ test('an image dropped on an image card in an article replaces it there', async 
   await page.getByRole('button', { name: 'Opslaan', exact: true }).click();
   await expect(page).toHaveURL(/saved/);
   expect((await storedImage(id)).alt).toEqual({ nl: 'Nieuw in de tekst' });
+  await dropOnFullGallery(page, old, leftovers);
 });
 
 // Every image layout and video width between prose (mediaBlocks in lib/layout), measured against

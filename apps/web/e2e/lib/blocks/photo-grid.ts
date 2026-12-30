@@ -367,12 +367,21 @@ export async function exerciseGallery(page: Page): Promise<void> {
     if (id === itemId && isA11y()) await replaceFirst(page, parts);
   }
   if (!isA11y()) return;
-  // A new block that starts with choosing a photo starts there, an image as a gallery does.
-  await page.goto(`/admin/probe/content/${itemId}?insert=image&place=end#block-new`);
+  // A new block that starts with choosing a photo starts there, an image as a gallery does. It
+  // stays there when a script of the page comes later: only then does the browser go to the
+  // fragment, and it takes the focus away.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/_admin/media-picker.js', (route) => held.then(() => route.continue()));
+  await page.goto(`/admin/probe/content/${itemId}?insert=image&place=end#block-new`, {
+    waitUntil: 'commit',
+  });
+  const choose = fresh.getByRole('button', { name: t('admin.media.picker.choose'), exact: true });
+  await expect(choose).toBeFocused();
+  release();
   await editorReady(page);
-  await expect(
-    fresh.getByRole('button', { name: t('admin.media.picker.choose'), exact: true })
-  ).toBeFocused();
+  await page.waitForLoadState();
+  await expect(choose).toBeFocused();
 }
 
 type Leftovers = { names: string[]; items: string[] };
