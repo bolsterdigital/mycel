@@ -50,6 +50,9 @@ export function applyPersonErasures(store: MemoryStore, tenantId: string): numbe
   if (!erased.size) return 0;
   let changed = 0;
   for (const id of erased) if (s.authors.delete(id)) changed++;
+  // The foreign key of migration 0122: a crop suggested for a person goes with the person.
+  for (const [id, { personId }] of s.suggestions)
+    if (personId && erased.has(canonicalPersonId(personId))) s.suggestions.delete(id);
   for (const group of s.personGroups.values()) {
     const kept = group.personIds.filter((id) => !erased.has(canonicalPersonId(id)));
     if (kept.length !== group.personIds.length) {

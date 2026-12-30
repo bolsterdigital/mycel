@@ -26,7 +26,7 @@ import { LeadBlockIds, leadSource } from './lead.js';
 import { headlineSource } from './headline.js';
 import { framedDocument } from './framing.js';
 import { readSectionCandidates, sectionLead, sectionToken } from './section.js';
-import type { AssistSettings, AssistSuggestion, AssistTask } from './ports.js';
+import type { AssistSettings, AssistSuggestion, AssistTask, SuggestionTarget } from './ports.js';
 import './ports.js';
 import { iso } from '../util/date.js';
 import { Uuid, exampleId } from '../util/ids.js';
@@ -60,17 +60,17 @@ export const refuse = (
 };
 /**
  * The one gate every `ai:assist` command passes first (ADR 015, TODO #53): the entitlement, the
- * monthly quota and both throttles under the quota lock, then the item at its base revision, the
- * processor and the site's consent. The throttles are entitlements (`ai.pending_max`,
- * `ai.operator_hourly_max`), so a hoster sees and sets them like any other limit. The registry
- * conformance runs every `ai:assist` command with the entitlement off and with no pending room,
- * so a command that skips this gate fails `verify`. Rejected: the checks inline per command,
- * which drifted (the alt command throttled only after loading the item).
+ * monthly quota and both throttles under the quota lock, then the target, the processor and the
+ * site's consent. The throttles are entitlements (`ai.pending_max`, `ai.operator_hourly_max`), so
+ * a hoster sees and sets them like any other limit. The registry conformance runs every
+ * `ai:assist` command with the entitlement off and with no pending room, so a command that skips
+ * this gate fails `verify`. Rejected: the checks inline per command, which drifted (the alt
+ * command throttled only after loading the item).
  */
-export async function assistGate(
+export async function gateFor<T>(
   ctx: TransactionContext,
-  target: { itemId: string; baseRevisionId: string },
-  processor: 'text' | 'vision' = 'text'
+  processor: 'text' | 'vision',
+  target: () => Promise<T>
 ) {
   requireEntitled(ctx.principal, 'ai.assist', 'assist.error.ai-not-entitled');
   await ctx.assist.lockQuota();
@@ -92,11 +92,7 @@ export async function assistGate(
         new Date(now.getTime() - OPERATOR_WINDOW_MS)
       )
     );
-  const item = await ctx.content.get(target.itemId);
-  if (!item) throw notFound('content item');
-  assertBase(item, target.baseRevisionId);
-  const revision = await ctx.content.revision(item.id, item.latestRevisionId);
-  if (!revision) throw notFound('revision');
+  const found = await target();
   const provider = processor === 'vision' ? ctx.visionProviderLabel : ctx.assistProviderLabel;
   if (!provider) return refuse('invalid_input', 'unavailable');
   const settings = await ctx.assist.settings();
@@ -104,10 +100,28 @@ export async function assistGate(
   if (processor === 'text' && !settings.enabled) refuse('invalid_input', 'ai-disabled');
   const consented = processor === 'vision' ? settings.vision?.provider : settings.consentedProvider;
   if (consented !== provider) refuse('invalid_input', 'consent-required');
-  return { now, item, revision, provider, settings };
+  return { ...found, now, provider, settings };
 }
 
-const findSuggestion = async (ctx: TransactionContext, id: string): Promise<AssistSuggestion> => {
+/** The gate for a command on an item: it must be at the base revision the caller read. */
+export const assistGate = (
+  ctx: TransactionContext,
+  target: { itemId: string; baseRevisionId: string },
+  processor: 'text' | 'vision' = 'text'
+) =>
+  gateFor(ctx, processor, async () => {
+    const item = await ctx.content.get(target.itemId);
+    if (!item) throw notFound('content item');
+    assertBase(item, target.baseRevisionId);
+    const revision = await ctx.content.revision(item.id, item.latestRevisionId);
+    if (!revision) throw notFound('revision');
+    return { item, revision };
+  });
+
+export const findSuggestion = async (
+  ctx: TransactionContext,
+  id: string
+): Promise<AssistSuggestion> => {
   const row = await ctx.assist.get(id);
   if (!row) throw notFound('suggestion');
   return row;
@@ -117,14 +131,15 @@ const findSuggestion = async (ctx: TransactionContext, id: string): Promise<Assi
 export async function queueSuggestion(
   ctx: TransactionContext,
   now: Date,
-  row: Pick<
-    AssistSuggestion,
-    'itemId' | 'baseRevisionId' | 'task' | 'blockId' | 'sourceBlockIds' | 'locale' | 'provider'
-  >
+  row: (Omit<Extract<SuggestionTarget, { personId: null }>, 'personId'> | { personId: string }) &
+    Pick<AssistSuggestion, 'task' | 'blockId' | 'sourceBlockIds' | 'locale' | 'provider'>
 ) {
   const id = ctx.ids.next();
   await ctx.assist.insert({
     ...row,
+    ...('personId' in row
+      ? { itemId: null, baseRevisionId: null, personId: row.personId }
+      : { itemId: row.itemId, baseRevisionId: row.baseRevisionId, personId: null }),
     id,
     status: 'pending',
     value: null,
@@ -307,6 +322,8 @@ export const acceptSuggestion = defineUseCase({
   async handler(ctx, { suggestionId, baseRevisionId, value }) {
     const row = await findSuggestion(ctx, suggestionId);
     if (row.status !== 'ready' || !row.value || !row.model) refuse('conflict', 'not-ready');
+    // A person has no revision to write; `assist.portrait.accept` takes that proposal.
+    if (row.personId !== null) throw notFound('content item');
     const item = await lockItem(ctx, row.itemId);
     assertBase(item, baseRevisionId);
     if (row.baseRevisionId !== item.latestRevisionId) refuse('conflict', 'stale');

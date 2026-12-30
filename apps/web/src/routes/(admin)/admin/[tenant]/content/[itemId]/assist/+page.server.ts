@@ -116,7 +116,7 @@ const urlOf = (url: URL, id?: string) => {
 const matches = (
   c: Awaited<ReturnType<typeof context>>,
   suggestion: {
-    itemId: string;
+    itemId: string | null;
     task: string;
     blockId: string;
     locale: string;

@@ -404,6 +404,8 @@ export const admin = {
   'admin.audit.op.assist.alt.suggest': 'Alt text suggested',
   'admin.audit.op.assist.headline.suggest': 'Headline suggested',
   'admin.audit.op.assist.framing.suggest': 'Crop suggested',
+  'admin.audit.op.assist.portrait.suggest': 'Crop suggested for a portrait',
+  'admin.audit.op.assist.portrait.accept': 'Crop of a portrait accepted',
   'admin.audit.op.assist.vision.update': 'Consent for images changed',
   'admin.audit.op.assist.lead.suggest': 'Lead suggested',
   'admin.audit.op.assist.section.suggest': 'Section suggested',

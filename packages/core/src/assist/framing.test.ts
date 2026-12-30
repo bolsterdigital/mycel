@@ -293,3 +293,116 @@ describe('accepting it', () => {
     expect(await read(suggestionId)).toMatchObject({ status: 'accepted', value: null });
   });
 });
+
+describe('a crop for the portrait of a person', () => {
+  async function portrait(fields: object = {}) {
+    const s = await setup();
+    const { invoker, media } = s;
+    const person = await invoker.run(useCases.createPerson, operator, {
+      ...{ slug: 'sam', name: 'Sam', imageId: media.id, ...fields },
+    });
+    const suggest = (as: Principal = operator) =>
+      invoker.run(useCases.suggestPortrait, as, { personId: person.id });
+    const get = () => invoker.run(useCases.getPerson, operator, { personId: person.id });
+    const update = (over: object) =>
+      get().then(({ id, slug: _s, createdAt: _c, updatedAt, ...now }) =>
+        invoker.run(useCases.updatePerson, operator, {
+          ...{ ...now, ...over, personId: id, baseUpdatedAt: updatedAt },
+        })
+      );
+    const take = async (suggestionId: string, baseUpdatedAt?: string, as: Principal = operator) =>
+      invoker.run(useCases.acceptPortrait, as, {
+        ...{ suggestionId, baseUpdatedAt: baseUpdatedAt ?? (await get()).updatedAt },
+      });
+    return { ...s, person, suggest, get, update, take };
+  }
+
+  it('looks at the portrait and writes the crop to the person alone, once accepted', async () => {
+    const { model, media, person, suggest, run, read, get, take, item, created } = await portrait();
+    const { suggestionId } = await suggest(agent);
+    await run(suggestionId);
+    expect(model.requests).toEqual([new Uint8Array([3])]);
+    const row = await read(suggestionId);
+    expect(row).toMatchObject({
+      ...{ status: 'ready', task: 'framing', personId: person.id, blockId: media.id },
+      ...{ itemId: null, baseRevisionId: null },
+    });
+    // 960 x 720 in 3:2 shows 640 of 720 rows: a face this low takes all 80 to spare.
+    const crop = { mode: 'manual', point: { x: 0.5, y: 1 } };
+    expect(JSON.parse(row.value!)).toEqual({ narrow: crop, wide: crop });
+    expect(await get()).toEqual(person);
+    await expect(take(suggestionId, undefined, agent)).rejects.toMatchObject({
+      code: 'forbidden',
+    });
+
+    const { updatedAt } = await take(suggestionId);
+    const placement = { mediaId: media.id, narrow: crop, wide: crop };
+    expect(await get()).toEqual({ ...person, imagePlacement: placement, updatedAt });
+    expect((await item()).revision.id).toBe(created.revision.id);
+    expect(await read(suggestionId)).toMatchObject({ status: 'accepted', value: null });
+    await expect(take(suggestionId)).rejects.toMatchObject(refused('not-ready', 'conflict'));
+  });
+
+  it('is only for a public portrait of a person, with the consent for images', async () => {
+    const none = await portrait({ imageId: undefined });
+    await expect(none.suggest()).rejects.toMatchObject(refused('framing-image'));
+    const logo = await portrait({ kind: 'organisation' });
+    await expect(logo.suggest()).rejects.toMatchObject(refused('framing-whole'));
+    const { consent, stored, suggest } = await portrait();
+    stored.access = 'restricted';
+    await expect(suggest()).rejects.toMatchObject(refused('framing-restricted'));
+    stored.access = 'public';
+    await consent(null);
+    await expect(suggest()).rejects.toMatchObject(refused('consent-required'));
+  });
+
+  type Portrait = Awaited<ReturnType<typeof portrait>>;
+  it.each([
+    ['withdrawn consent', (s) => s.consent(null)],
+    ['a portrait that became restricted', async (s) => (s.stored.access = 'restricted')],
+    ['another portrait', (s) => s.update({ imageId: undefined })],
+    ['the person was erased', async (s) => s.uow.store.for(TENANT).authors.clear()],
+  ] as [string, (s: Portrait) => Promise<unknown>][])(
+    'does not look after %s',
+    async (_what, change) => {
+      const s = await portrait();
+      const { suggestionId } = await s.suggest();
+      await change(s);
+      await s.run(suggestionId);
+      expect(s.model.requests).toEqual([]);
+      expect(await s.read(suggestionId)).toMatchObject({ status: 'failed', failure: 'rejected' });
+    }
+  );
+
+  it('outlives another name, but not another portrait or a stamp that has moved on', async () => {
+    const { person, suggest, run, update, take, get } = await portrait();
+    const { suggestionId } = await suggest();
+    await update({ name: 'Sam de Vries' });
+    await run(suggestionId);
+    await expect(take(suggestionId, person.updatedAt)).rejects.toMatchObject({
+      ...{ code: 'conflict', issues: [{ message: 'content.entity.conflict' }] },
+    });
+    await update({ imageId: undefined });
+    await expect(take(suggestionId)).rejects.toMatchObject(refused('stale', 'conflict'));
+    await update({ imageId: person.imageId });
+    await take(suggestionId);
+    expect(await get()).toMatchObject({ name: 'Sam de Vries', imagePlacement: { wide: {} } });
+  });
+
+  it('is accepted by its own command only, and the crop of an item by the other', async () => {
+    const { suggest, run, accept, take, invoker, created } = await portrait();
+    const { suggestionId } = await suggest();
+    await run(suggestionId);
+    await expect(accept(suggestionId)).rejects.toMatchObject({ code: 'not_found' });
+    const ofItem = await invoker.run(useCases.suggestFraming, operator, {
+      ...{ itemId: created.item.id, baseRevisionId: created.revision.id, place: 'featured' },
+    });
+    await run(ofItem.suggestionId);
+    await expect(take(ofItem.suggestionId)).rejects.toMatchObject({ code: 'not_found' });
+  });
+
+  it('shows a landscape whole when the square beside a byline would cut the face', () => {
+    const aside = { width: 1200, height: 800, faces: [face({ x: 100, y: 300, eyeY: 340 })] };
+    expect(proposeFraming(aside, 'person')).toEqual({ narrow: WHOLE, wide: WHOLE });
+  });
+});

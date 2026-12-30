@@ -33,6 +33,14 @@ export const ASSIST_STORAGE = {
     owner: 'tenant',
     copies: [
       {
+        field: 'person_id',
+        subject: 'person',
+        route: {
+          kind: 'expires',
+          why: 'goes with the suggestion, and at once with the person row (foreign key)',
+        },
+      },
+      {
         field: 'value',
         subject: 'anyone',
         route: { kind: 'expires', why: 'a suggestion is a short-lived copy of editor text' },

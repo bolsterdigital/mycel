@@ -77,14 +77,21 @@ export interface AssistSettings {
   vision: ProviderConsent | null;
 }
 
-export interface AssistSuggestion {
+/**
+ * What a suggestion is for: an item at the revision it was asked on, or a person, who has no
+ * revisions. Never both and never neither (migration 0122).
+ */
+export type SuggestionTarget =
+  | { itemId: string; baseRevisionId: string; personId: null }
+  | { itemId: null; baseRevisionId: null; personId: string };
+
+export type AssistSuggestion = SuggestionTarget & {
   id: string;
-  itemId: string;
-  baseRevisionId: string;
   task: AssistTask;
   /**
    * The image block (alt), the encoded translation descriptor, the task name (lead, headline),
-   * the hash of the offered sections (section, `sectionToken`), or the place (framing).
+   * the hash of the offered sections (section, `sectionToken`), the place (framing of an item),
+   * or the media id of the portrait (framing of a person).
    */
   blockId: string;
   /** The prose blocks a lead was asked from, in document order; empty for the other tasks. */
@@ -98,7 +105,7 @@ export interface AssistSuggestion {
   model: string | null;
   createdAt: Date;
   updatedAt: Date;
-}
+};
 
 export interface AssistRepository {
   settings(): Promise<AssistSettings>;

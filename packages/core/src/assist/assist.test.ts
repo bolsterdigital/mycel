@@ -937,6 +937,7 @@ describe('assistance proposal boundary', () => {
           id: ctx.ids.next(),
           itemId: created.item.id,
           baseRevisionId: created.revision.id,
+          personId: null,
           task: 'alt',
           sourceBlockIds: [],
           blockId: 'photo',
