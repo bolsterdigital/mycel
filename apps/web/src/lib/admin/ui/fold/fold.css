@@ -31,6 +31,10 @@
   .ui-fold.surface > summary:has(> .ui-fold-current) > .ui-icon {
     grid-row: span 2;
   }
+  /* On the hover surface the quieter ink falls short of Lc 75 in the dark theme. */
+  .ui-fold.surface > summary:hover > .ui-fold-current {
+    color: inherit;
+  }
   .ui-fold.surface[open] > summary {
     margin: 0;
   }
