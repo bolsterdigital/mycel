@@ -7,6 +7,7 @@
     locale,
     authors,
     selected,
+    first,
     write,
     name,
     slug,
@@ -15,6 +16,8 @@
     locale: string;
     authors: readonly { id: string; name: string; absent?: boolean }[];
     selected: readonly string[];
+    /** The authors the server listed as chosen (Choices); an absent one keeps its row by it. */
+    first: readonly string[];
     write: boolean;
     name: string;
     slug: string;
@@ -35,10 +38,11 @@
     {locale}
     hint={authors.length === 0 ? t('admin.content.edit.noAuthors') : undefined}
     {selected}
+    {first}
     options={withAbsent(
       authors.map((a) => ({ value: a.id, label: a.absent ? absentLabel(a.id) : a.name })),
       (o) => o.value,
-      selected,
+      first,
       (id) => ({ value: id, label: absentLabel(id) })
     )}
   />

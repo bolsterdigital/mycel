@@ -8,7 +8,7 @@
   import ItemPanels from '#lib/admin/email-preview/ItemPanels.svelte';
   import EditorShortcuts from '#lib/editor/EditorShortcuts.svelte';
   import { onMount } from 'svelte';
-  import { earlyInput } from '#lib/editor/early-input.js';
+  import { earlyInput } from '#lib/editor/form/early-input.js';
   import { arrangedOf, editorFieldIssues, typedOver } from '#lib/editor/block-form.js';
   import WritingSurface from '#lib/editor/WritingSurface.svelte';
   import ItemTitleField from '#lib/editor/ItemTitleField.svelte';
@@ -118,16 +118,14 @@
   const discardHref = $derived(
     `${workspace ? editionWorkspacePath(data.tenant.slug, data.item.id) : `/admin/${data.tenant.slug}/content/${data.item.id}`}?${new URLSearchParams({ locale: data.workLocale })}`
   );
-  const values: Record<string, string | string[]> = $derived({
-    ...(posted ?? data.values),
-    ...early,
-  });
+  const served: Record<string, string | string[]> = $derived(posted ?? data.values);
+  const values: typeof served = $derived({ ...served, ...early });
   const v = (k: string): string => {
     const x = values[k];
     return typeof x === 'string' ? x : '';
   };
-  const list = (k: string): string[] => {
-    const x = values[k];
+  const list = (k: string, from = values): string[] => {
+    const x = from[k];
     return Array.isArray(x) ? x : [];
   };
   const authors = $derived(form?.authors ?? data.authors);
@@ -1148,7 +1146,7 @@
 
   {#snippet aside()}
     {#if workspace}<EditionMail locale={data.locale} mail={workspace} />{:else}
-      <ItemPanels campaign={data.campaign} {article} locale={data.locale} />
+      <ItemPanels campaign={data.campaign} {article} {values} locale={data.locale} />
       {#if mainPublication || others.length}
         <PublicationDrawer
           id="publication-panel"
@@ -1212,6 +1210,7 @@
             locale={data.locale}
             {authors}
             selected={list('authorIds')}
+            first={list('authorIds', served)}
             write={data.canWrite}
             name={v('newAuthorName')}
             slug={v('newAuthorSlug')}
@@ -1236,6 +1235,7 @@
           {base}
           choices={dossiers}
           selected={list('dossierIds')}
+          first={list('dossierIds', served)}
           noBox={v('noDossierBox') === 'on'}
           write={data.canWrite}
           removeAction={action('save')}

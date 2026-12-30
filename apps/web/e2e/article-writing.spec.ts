@@ -11,6 +11,7 @@ import { expectNoAxeViolations, headingOrderProblems } from './lib/axe';
 import { asOwner, finishJobs, stuckJob, tenantId, withInvoker } from './lib/invoker';
 import { NARROW, expectOneRow, layoutGate, setTextSize } from './lib/layout';
 import { login } from './lib/login';
+import { exerciseEarlyLists } from './lib/content-admin/early-lists';
 import { closePublication, openPublication } from './lib/publication';
 import { isA11y, onlyA11y } from './lib/project';
 import { writingChanges } from './lib/writing/changes';
@@ -608,6 +609,8 @@ test.describe('article-writing', () => {
     expect(saved.revision.document.blocks[0].props.content.nl.content[0].content[0].text).toBe(
       'Native invoer voor het laden'
     );
+    await page.unrouteAll();
+    await exerciseEarlyLists(page, request);
   });
 
   test('a new page takes its address from its title on the first save, then keeps it', async ({
