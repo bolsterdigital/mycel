@@ -8,6 +8,7 @@ import { text } from '#lib/server/admin/admin-actions.js';
 import { refusalOf, refuse } from '#lib/server/http/refuse.js';
 import { overviewOf, readEdition } from '#lib/server/mail/edition-overview.js';
 import { emailSite, refusalOutcome, NEWSLETTER_OUTCOMES } from '#lib/server/mail/newsletter.js';
+import { SENDING_REFUSED } from '#lib/server/mail/sender.js';
 import { runtime } from '#lib/server/runtime.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -33,7 +34,12 @@ export const load: PageServerLoad = async ({ parent, locals, params, url }) => {
       refusalOf(error);
     }
   }
-  return { ...overview, choices, scheduleZone: (await adminTimeZone(locals)).site };
+  return {
+    ...overview,
+    choices,
+    blocked: overview.siteRefusal && SENDING_REFUSED[overview.siteRefusal],
+    scheduleZone: (await adminTimeZone(locals)).site,
+  };
 };
 
 /** What the sender chose, for the form a refusal shows again. */

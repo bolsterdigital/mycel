@@ -272,17 +272,22 @@ describe('mailing.automation', () => {
   it('waits a day where the site may send no bulk mail, then goes on from its own domain', async () => {
     await setSeries(true, [0]);
     await join('ada@example.org');
-    uow.bulkMail.ownDomain = 'required';
     const [job] = stepJobs();
-    const out = await runAutomationStep(deps, TENANT, job!.payload as never);
-    expect(out.next?.getTime()).toBe(clock.now().getTime() + DAY);
-    expect(uow.store.outbox).toEqual([]);
+    const waits = async (sendsFrom: 'site' | 'none') => {
+      uow.bulkMail.sendsFrom = sendsFrom;
+      const out = await runAutomationStep(deps, TENANT, job!.payload as never);
+      expect(out.next?.getTime()).toBe(clock.now().getTime() + DAY);
+      expect(uow.store.outbox).toEqual([]);
+    };
+    await waits('site');
 
     await uow.run(admin, async (ctx) => {
       const registration = { domain: 'post.example.org', createdAt: clock.now() };
       await ctx.sendingDomain.insert(registration);
       await ctx.sendingDomain.setVerified(registration, clock.now());
     });
+    await waits('none');
+    uow.bulkMail.sendsFrom = 'site';
     await tick();
     expect(mailer.sent.map((m) => m.from.email)).toEqual(['noreply@post.example.org']);
   });

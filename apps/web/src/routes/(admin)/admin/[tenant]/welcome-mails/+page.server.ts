@@ -2,6 +2,7 @@
 // `mailing.automation.list` asks `supporters:read` and a refusal becomes the no-access page.
 import { can } from '@mycel/core';
 import { loaded } from '#lib/server/admin/admin-actions.js';
+import { sendingBlocked } from '#lib/server/mail/sender.js';
 import { welcomeOverview } from '#lib/server/mail/welcome.js';
 import type { PageServerLoad } from './$types';
 export const load: PageServerLoad = async ({ parent, locals }) => {
@@ -9,5 +10,6 @@ export const load: PageServerLoad = async ({ parent, locals }) => {
   return {
     rows: await loaded(welcomeOverview(locals.principal!, locale)),
     canSend: can(locals.principal!, 'mailing:send'),
+    blocked: await sendingBlocked(locals.principal!),
   };
 };

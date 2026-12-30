@@ -139,14 +139,17 @@ A sender that lands on a blocklist gets a hard bounce for every reader; taking t
 
 A site's newsletters leave from a domain whose records are proven before the first send, and a new domain starts slowly (ADR 010 rule 8; `packages/core/src/mailing/domain/`). This covers bulk mail only: an edition, an announcement to followers and a step of a welcome series. Transactional mail keeps the installation's sender.
 
-**Two ways to run an installation**, `MAIL_SENDING_DOMAIN`:
+**Three ways to run an installation**, `MAIL_SENDING_DOMAIN`:
 
 | Value                    | A site without a verified domain             | A site with one           |
 | ------------------------ | -------------------------------------------- | ------------------------- |
 | `installation` (default) | sends from the address in `MAIL_FROM`        | sends from its own domain |
 | `site`                   | sends no bulk mail and is told so in advance | sends from its own domain |
+| `none`                   | sends no bulk mail and is told so in advance | sends no bulk mail either |
 
 The own sender is the local part of `MAIL_FROM` at the site's domain, under the site's name (`bulkSender`). `site` needs a mailer that sets sending domains up (`SendingDomainProvider`); the configuration refuses it with `MAILER=tem`, which does not. Under `installation` one domain's reputation carries every site, which suits one organisation or a trial, not a platform for many.
+
+`none` is for a mailer that may not carry newsletters, as with `MAILER=tem`, whose terms exclude them. The default is `installation` there too, so whoever runs the installation sets it. All transactional mail still goes out: confirmations, notifications, results and a test to oneself.
 
 **Use cases.** A site has at most one sending domain (`sending_domains`, migration 0111), and a domain belongs to one site of the installation.
 
@@ -170,9 +173,9 @@ The own sender is the local part of `MAIL_FROM` at the site's domain, under the 
 | `WARM_UP_START` | 500   | `packages/core/src/mailing/domain/model.ts` | a first day small enough that a bad list costs little reputation      |
 | `WARM_UP_DAYS`  | 10    | `packages/core/src/mailing/domain/model.ts` | doubling reaches 256,000 a day on the last day, past any list we host |
 
-**Where a send is refused.** `mailing.edition.send` and `mailing.edition.schedule` refuse with `mailing.edition.no-sending-domain` when the site has no address to send from; the overview and the confirmation page say so before the button. A scheduled edition that meets it at its moment stays a draft with a reason. An announcement to followers is recorded as skipped (`no_sending_domain`), and a welcome step waits a day and looks again, so a domain verified later still delivers it.
+**Where a send is refused.** `mailing.edition.send` and `mailing.edition.schedule` refuse with `mailing.edition.no-sending-domain` when the site has no address to send from, and with `mailing.edition.not-offered` where the installation sends no newsletters (`bulkRefusal`; `refusal` in `mailing.domain.get`). The overview, the panel of an article and the confirmation page say so before the button. A scheduled edition that meets it at its moment stays a draft with a reason. An announcement to followers is recorded as skipped (`no_sending_domain`, for either reason), and a welcome step waits a day and looks again, so a domain verified later still delivers it.
 
-**In the admin.** Domains shows the section where the installation manages sending domains and the site has mailing: the address newsletters leave from now, the records with what each is for and whether it was found, the ceiling of a new domain, Check DNS and Remove.
+**In the admin.** The followers of a section and the welcome mails give the same reason above their settings, with what happens to their mail meanwhile; a test to oneself stays everywhere (`apps/web/src/lib/server/mail/sender.ts`). Domains shows the section where the installation manages sending domains and sends newsletters, and the site has mailing: the address newsletters leave from now, the records with what each is for and whether it was found, the ceiling of a new domain, Check DNS and Remove.
 
 **Export.** `sending_domains` is operational: a registration belongs to this installation's provider account, so an imported site sets its domain up again.
 

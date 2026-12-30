@@ -416,10 +416,7 @@ export function createRuntime(
     mailchimpDiscovery: { inspect: (key) => inspectMailchimp(key, mailchimpRequest) },
     // Scaleway TEM registers no domains for us (ADR 010 rule 7): only the console mailer, which
     // pretends, lets a site set one up.
-    bulkMail: {
-      ownDomain: config.MAIL_SENDING_DOMAIN === 'site' ? 'required' : 'optional',
-      domains: consoleMailer,
-    },
+    bulkMail: { sendsFrom: config.MAIL_SENDING_DOMAIN, domains: consoleMailer },
   });
   const tenants = createTenantDirectory(appDb);
   const identity = createIdentityStore(authDb, uuidv7Ids);

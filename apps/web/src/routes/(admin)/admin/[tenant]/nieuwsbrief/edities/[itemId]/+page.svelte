@@ -4,6 +4,7 @@
   import { editionWorkspacePath } from '#lib/editor/edition/path.js';
   import { enhance } from '$app/forms';
   import { onMount, tick } from 'svelte';
+  import NotSending from '#lib/admin/email-preview/NotSending.svelte';
   import { Actions, Button, Field, Select, Notice } from '#lib/admin/ui/index.js';
   import { fill, plural, ui } from '../../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
@@ -23,7 +24,7 @@
   const frame = $derived(
     data.last ? data.frame : `${data.frame}&v=${encodeURIComponent(data.revisionId)}`
   );
-  const panels = $derived([
+  const steps = $derived([
     {
       id: 'recipients',
       label: 'admin.newsletter.overview.recipients',
@@ -35,6 +36,12 @@
     { id: 'sender', label: 'admin.newsletter.overview.sender', done: !!data.sender },
     { id: 'send', label: 'admin.newsletter.overview.send', done: !!data.last },
   ] as const);
+  // Where the installation sends no newsletters there is no sender to set up and no send to work
+  // towards: the checklist keeps what can be done, and a note above it says why.
+  const notOffered = $derived(data.siteRefusal === 'not-offered');
+  const panels = $derived(
+    steps.filter((p) => !notOffered || (p.id !== 'sender' && p.id !== 'send'))
+  );
   const next = $derived(panels.find((p) => !p.done && p.id !== 'intro'));
   const scheduled = $derived(data.schedule && !data.schedule.failure);
   const scheduleTime = $derived(
@@ -233,6 +240,10 @@
   {#if form && 'withdrawn' in form && form.withdrawn}<Notice tone="success"
       ><p>{t('admin.newsletter.schedule.withdrawn')}</p></Notice
     >{/if}
+  {#if notOffered && !data.last}<NotSending
+      why="admin.email.refused.notOffered"
+      locale={data.locale}
+    />{/if}
   <section class="edition-checklist" aria-labelledby="edition-checklist-title">
     <h2 id="edition-checklist-title">{t('admin.newsletter.overview.progress')}</h2>
     <ul>
@@ -410,28 +421,28 @@
           </form>{:else}<p>{data.title}</p>
           <p>{data.item.slug}</p>{/if}
       </section>
-      <section id="sender" aria-label={t('admin.newsletter.overview.sender')}>
-        <details class="ui-fold" open={!data.sender}>
-          <summary>{t('admin.newsletter.overview.sender')}</summary>
-          {#if data.sender}
-            <p>{data.sender}</p>
-            <p class="ui-hint">
-              {t(
-                data.ownSender
-                  ? 'admin.newsletter.overview.senderOwn'
-                  : 'admin.newsletter.overview.senderHint'
-              )}
-            </p>
-          {:else}
-            <p>{t('admin.newsletter.overview.senderMissing')}</p>
-            <p>
-              <a href="/admin/{data.tenant.slug}/domeinen#sending-domain"
-                >{t('admin.newsletter.overview.senderSetUp')}</a
-              >
-            </p>
-          {/if}
-        </details>
-      </section>
+      {#if !notOffered}<section id="sender" aria-label={t('admin.newsletter.overview.sender')}>
+          <details class="ui-fold" open={!data.sender}>
+            <summary>{t('admin.newsletter.overview.sender')}</summary>
+            {#if data.sender}
+              <p>{data.sender}</p>
+              <p class="ui-hint">
+                {t(
+                  data.ownSender
+                    ? 'admin.newsletter.overview.senderOwn'
+                    : 'admin.newsletter.overview.senderHint'
+                )}
+              </p>
+            {:else}
+              <p>{t('admin.newsletter.overview.senderMissing')}</p>
+              <p>
+                <a href="/admin/{data.tenant.slug}/domeinen#sending-domain"
+                  >{t('admin.newsletter.overview.senderSetUp')}</a
+                >
+              </p>
+            {/if}
+          </details>
+        </section>{/if}
       <section id="send" aria-labelledby="send-heading">
         <h2 id="send-heading">{t('admin.newsletter.overview.send')}</h2>
         {#if form && 'tested' in form && form.tested}<Notice tone="success"
@@ -439,7 +450,7 @@
           >{/if}
         {#if form && 'copy' in form && form.copy}<Notice tone="error"><p>{t(form.copy)}</p></Notice
           >{/if}
-        {#if !data.ready && !data.last}<p class="ui-hint">
+        {#if !data.ready && !data.last && !notOffered}<p class="ui-hint">
             {t('admin.newsletter.overview.blocked')}
           </p>{/if}
         <Actions stack>

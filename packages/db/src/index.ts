@@ -297,7 +297,7 @@ export type PaymentProviderFor = (site: {
 }) => import('@mycel/core').PaymentProvider;
 
 const INSTALLATION_ADDRESS: import('@mycel/core').BulkMailPolicy = {
-  ownDomain: 'optional',
+  sendsFrom: 'installation',
   domains: null,
 };
 

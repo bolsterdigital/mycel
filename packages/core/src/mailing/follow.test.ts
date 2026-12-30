@@ -297,19 +297,22 @@ describe('mailing.follow', () => {
     expect(JSON.stringify(follows)).not.toContain('@');
   });
 
-  it('records an article as skipped where the site may send no bulk mail', async () => {
-    await join('ada@example.org');
-    await follow();
-    uow.bulkMail.ownDomain = 'required';
-    clock.advance(1000);
-    const { item, revision } = await article('Zonder afzender', revolte);
-    await publish(item.id, revision.id);
-    await settle();
-    expect(mailer.sent).toEqual([]);
-    expect(announcements()).toEqual([
-      { itemId: item.id, skipped: 'no_sending_domain', sent: false },
-    ]);
-  });
+  it.each(['site', 'none'] as const)(
+    'records an article as skipped where the site may send no bulk mail (%s)',
+    async (sendsFrom) => {
+      await join('ada@example.org');
+      await follow();
+      uow.bulkMail.sendsFrom = sendsFrom;
+      clock.advance(1000);
+      const { item, revision } = await article('Zonder afzender', revolte);
+      await publish(item.id, revision.id);
+      await settle();
+      expect(mailer.sent).toEqual([]);
+      expect(announcements()).toEqual([
+        { itemId: item.id, skipped: 'no_sending_domain', sent: false },
+      ]);
+    }
+  );
 
   it('is switched by mailing:send, never by publishing alone, and only to a signup form', async () => {
     const publisher = principal({ capabilities: ['content:read', 'content:publish'] });

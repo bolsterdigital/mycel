@@ -1,6 +1,7 @@
 <!-- One row per list: whether its welcome series is on, how many steps and how many people
      started it. The list name opens the series; a list without one says so. -->
 <script lang="ts">
+  import NotSending from '#lib/admin/email-preview/NotSending.svelte';
   import { OverviewPage, Badge, Table } from '#lib/admin/ui/index.js';
   import { ui } from '../../../../../i18n/index.js';
   import type { PageProps } from './$types';
@@ -17,6 +18,11 @@
   listTitle={t('admin.welcome.lists')}
   empty={data.rows.length ? undefined : { title: t('admin.welcome.empty') }}
 >
+  {#snippet notices()}<NotSending
+      why={data.blocked}
+      means="admin.welcome.notSending"
+      locale={data.locale}
+    />{/snippet}
   <Table
     id="welcome-series"
     caption={t('admin.welcome.lists')}

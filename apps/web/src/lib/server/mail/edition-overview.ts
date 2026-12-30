@@ -71,10 +71,9 @@ export async function overviewOf(
       refusal = refusalOutcome(refusalOf(error));
     }
   }
-  // Core refuses the send of a site that has no address to send from; the preview needs none,
-  // so that reason is asked here.
+  // Core refuses the send of a site that may send none; the preview needs no sender, so that
+  // reason is asked here.
   const sending = await sendingDomainOf(principal);
-  if (!refusal && !last && !sending.sender) refusal = 'no-sending-domain';
   return {
     item,
     revisionId: revision.id,
@@ -94,14 +93,20 @@ export async function overviewOf(
     last,
     schedule,
     issues,
-    refusal,
+    siteRefusal: sending.refusal,
     canSend,
     canTest: can(principal, 'mailing:send') && principal.actor.kind === 'operator',
     canWrite:
       can(principal, 'content:write') &&
       (!schedule || !!schedule.failure || can(principal, 'mailing:send')),
     canWithdraw: can(principal, 'mailing:send'),
-    ready: !!selected && !issues.length && !refusal && recipients !== null && recipients > 0,
+    ready:
+      !!selected &&
+      !issues.length &&
+      !refusal &&
+      !sending.refusal &&
+      recipients !== null &&
+      recipients > 0,
     sender: sending.sender,
     ownSender: sending.route === 'own',
     dailyMax: sending.dailyMax,

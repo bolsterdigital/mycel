@@ -155,13 +155,16 @@ describe('mailing.edition', () => {
     const run = (job = latestJob()) => uow.run(admin, (ctx) => runScheduledEdition(ctx, job));
     const detail = (id: string) => invoker.run(useCases.listEditions, admin, { itemId: id });
 
-    it('plans nothing where a site needs its own sending domain and has none', async () => {
+    it.each([
+      ['a site needs its own sending domain and has none', 'site', 'no-sending-domain'],
+      ['the installation sends no newsletters', 'none', 'not-offered'],
+    ] as const)('plans nothing where %s', async (_where, sendsFrom, issue) => {
       const { planner, input } = await plannedDraft();
-      uow.bulkMail.ownDomain = 'required';
+      uow.bulkMail.sendsFrom = sendsFrom;
       await expectCode(
         invoker.run(useCases.scheduleEdition, planner, input),
         'conflict',
-        'mailing.edition.no-sending-domain'
+        `mailing.edition.${issue}`
       );
       expect((await detail(input.itemId)).schedule).toBeNull();
     });

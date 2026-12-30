@@ -59,8 +59,9 @@ const Config = z
      * address of MAIL_FROM, and a site's own domain once it set one up and it verified. `site`:
      * only a site's own verified domain, for a host with several organisations, whose newsletters
      * must not share one sender reputation. `site` needs a mailer that manages sending domains.
+     * `none`: no site sends newsletters, for a mailer whose terms exclude them, as TEM's do.
      */
-    MAIL_SENDING_DOMAIN: z.enum(['installation', 'site']).default('installation'),
+    MAIL_SENDING_DOMAIN: z.enum(['installation', 'site', 'none']).default('installation'),
     /** Console mailer only: also write each message as JSON here (the e2e flow reads it). */
     MAILCHIMP_FIXTURE_ORIGIN: z
       .string()
