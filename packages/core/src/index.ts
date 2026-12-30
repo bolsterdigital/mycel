@@ -267,6 +267,7 @@ export * from './launch/model.js';
 export * from './launch/evaluate.js';
 export * from './launch/ports.js';
 export * from './launch/service.js';
+export * from './starter/examples.js';
 export * from './starter/model.js';
 export * from './starter/ports.js';
 export * from './starter/service.js';

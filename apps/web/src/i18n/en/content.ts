@@ -160,6 +160,35 @@ export const content = {
   'admin.content.trash.done': 'Restored as offline: {title}.',
   'admin.content.trash.moved': 'Its old address is taken, so it is now at {slug}.',
   'admin.content.trash.notFound': 'That is no longer in the trash.',
+  'admin.content.example': 'Example',
+  'admin.content.examples.left': 'You have not changed {count} on this site yet.',
+  'admin.content.examples.count.one': '{n} example',
+  'admin.content.examples.count.other': '{n} examples',
+  'admin.content.examples.title': 'Clear the examples',
+  'admin.content.examples.goes': 'This goes to the trash',
+  'admin.content.examples.goes.intro':
+    'Lines in the menu and blocks on the home page that lead there go too.',
+  'admin.content.examples.petition':
+    'This petition closes for good. You can restore the page, but nobody can sign it any more.',
+  'admin.content.examples.stays': 'This stays',
+  'admin.content.examples.stays.intro': 'Like everything you made or changed yourself.',
+  'admin.content.examples.stays.home':
+    'A site always has a home page. Once you change it, it is no longer an example.',
+  'admin.content.examples.stays.linked': 'Something you changed yourself leads to it: {pages}.',
+  'admin.content.examples.stays.campaign': 'You changed the petition on this page yourself.',
+  'admin.content.examples.stays.menu': 'Other lines in the menu hang under it.',
+  'admin.content.examples.stays.announcement':
+    'A bar at the top of the site leads to it, and it is on.',
+  'admin.content.examples.stays.form': 'The petition’s form, with everyone who signed.',
+  'admin.content.examples.clear.one': 'Move {n} example to the trash',
+  'admin.content.examples.clear.other': 'Move {n} examples to the trash',
+  'admin.content.examples.back': 'Back',
+  'admin.content.examples.none': 'There is nothing to clear',
+  'admin.content.examples.none.stays':
+    'What stands below loses the label Example once you change it.',
+  'admin.content.examples.changed':
+    'Nothing was moved, because something had changed in the meantime. Below is how it stands now.',
+  'admin.content.examples.done': 'The examples are in the trash.',
   'admin.content.row.offline.question':
     'Take offline in {locale}? This item will no longer show on the site; the text is kept.',
   'admin.content.row.offline.confirm': 'Yes, take offline',

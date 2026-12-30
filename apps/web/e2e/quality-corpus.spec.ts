@@ -24,9 +24,10 @@ import { bfcacheBrowser, bfcacheRestore } from './lib/navigation/bfcache';
 import { arrivesFetchedAhead } from './lib/navigation/speculation';
 import { type LocaleMetadata, localeMetadata, localeMetadataProblems } from './lib/metadata';
 import { login } from './lib/login';
-import { isA11y, onlyA11y } from './lib/project';
+import { flowLocale, isA11y, onlyA11y } from './lib/project';
 import { exercisePodcast } from './lib/podcast/podcast';
 import { exerciseSectionArchive } from './lib/published/section-archive';
+import { exerciseExamples } from './lib/starter/examples';
 import { exerciseNewSite } from './lib/starter/new-site';
 import { cornerProblems } from './lib/theme/corners';
 import { callApi, requireApi } from './lib/api';
@@ -760,6 +761,12 @@ test('a public section archive links articles, subscriptions and feeds', async (
 test('a new site starts with examples: every page in reach, sound, and whole at 320 px', async ({
   page,
 }) => exerciseNewSite(page));
+
+test.describe('the examples of a new site', () => {
+  test.use({ locale: flowLocale });
+  test('are labelled until someone saves one, and the rest goes in one go', async ({ page }) =>
+    exerciseExamples(page));
+});
 
 test.describe('a podcast', () => {
   test.use({ locale: 'nl-NL' });

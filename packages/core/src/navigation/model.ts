@@ -154,6 +154,49 @@ export function navigationReferences(doc: NavigationDocument): NavigationReferen
 }
 
 /**
+ * The document without the lines that lead to one of `gone`, or the document itself when none
+ * does. A group that has nothing left goes too, for it only led there; the lines under a removed
+ * link go with it, so a caller that wants to keep those asks `hangsUnder` first.
+ */
+export function withoutTargets(
+  doc: NavigationDocument,
+  gone: ReadonlySet<string>
+): NavigationDocument {
+  const stays = (node: NavigationNode | NavigationChild) =>
+    node.kind !== 'link' || node.target.kind !== 'content' || !gone.has(node.target.itemId);
+  if (doc.menus.every((menu) => menuNodes(menu).every(stays))) return doc;
+  const menus = doc.menus.map((menu) => ({
+    ...menu,
+    nodes: menu.nodes.filter(stays).flatMap((node): NavigationNode[] => {
+      if (!node.children || node.children.every(stays)) return [node];
+      const children = node.children.filter(stays);
+      return node.kind === 'group' && !children.length ? [] : [{ ...node, children }];
+    }),
+  }));
+  const { main } = doc.placements;
+  const top = new Set(menus.find((menu) => menu.id === main?.menuId)?.nodes.map((n) => n.id));
+  return {
+    menus,
+    placements: {
+      ...doc.placements,
+      main: main && { ...main, bar: main.bar.filter((id) => top.has(id)) },
+    },
+  };
+}
+
+/** Whether a line that leads to this item has lines of its own under it. */
+export const hangsUnder = (doc: NavigationDocument, itemId: string): boolean =>
+  doc.menus.some((menu) =>
+    menu.nodes.some(
+      (node) =>
+        node.kind === 'link' &&
+        node.target.kind === 'content' &&
+        node.target.itemId === itemId &&
+        !!node.children?.length
+    )
+  );
+
+/**
  * What the schema cannot check (rules 2 and 4): unique ids, the budgets, and placements that name
  * menus and nodes of this document. Empty when the document may be saved. Locale readiness and
  * target existence are checked elsewhere: they depend on the site, not on the document alone.

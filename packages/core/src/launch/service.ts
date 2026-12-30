@@ -22,6 +22,7 @@ import { roleFor } from '../operators/roles.js';
 import '../operators/ports.js';
 import type { TransactionContext } from '../ports.js';
 import { defineUseCase } from '../registry.js';
+import '../starter/ports.js';
 import { ERASURE_UNSECURED_WARN_MS } from '../supporters/erasure.js';
 import '../tenants/ports.js';
 import '../visibility/ports.js';
@@ -67,6 +68,7 @@ async function facts(ctx: TransactionContext): Promise<LaunchFacts> {
     jobs,
     mails,
     erasures,
+    examples,
   ] = await Promise.all([
     ctx.content.findBySlug('page', 'index'),
     ctx.members.list(),
@@ -79,6 +81,7 @@ async function facts(ctx: TransactionContext): Promise<LaunchFacts> {
     ctx.jobRecovery.exhausted(OPS_JOBS),
     ctx.mailSends.unresolved(now),
     ctx.erasures.status(),
+    ctx.starter.examples(),
   ]);
   const mailOf = new Map(formMail.value.forms.map((f) => [f.formId, f]));
   const mollie = connections.find((c) => c.provider === 'mollie' && c.state !== 'disconnected');
@@ -130,6 +133,7 @@ async function facts(ctx: TransactionContext): Promise<LaunchFacts> {
       mails: mails.filter((m) => m.abandonedAt !== null).length,
       erasures: late ? erasures.registered - erasures.secured : 0,
     },
+    examples: examples.length,
   };
 }
 

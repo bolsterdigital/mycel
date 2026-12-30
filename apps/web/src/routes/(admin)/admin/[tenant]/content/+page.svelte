@@ -13,9 +13,13 @@
      which no form can wrap; `RowActions` says how they show per width. A row is one line: the
      box that selects it has a column of its own, "all" stands in that column's heading, and the
      form for several rows stands under the list and shows, with a script, once a row is
-     selected. The count and the choice of columns share the line of the column headings. -->
+     selected. The count and the choice of columns share the line of the column headings.
+     A page or article this site started with carries the badge "Example" inside its title's link
+     until someone saves it, and one line above the list leads to where the examples are cleared,
+     for as long as there is something to clear. -->
 <script lang="ts">
   import {
+    ActionLine,
     Actions,
     Badge,
     Button,
@@ -94,6 +98,8 @@
         : chip.name === 'from' || chip.name === 'to'
           ? dayText(chip.value)
           : chip.value;
+  /** The sentence about the examples, around how many there are on the whole site. */
+  const examplesLeft = $derived(t('admin.content.examples.left').split('{count}'));
   // The filters behind the fold stay in view while one of them is on.
   const moreOn = $derived(data.chips.some((chip) => chip.name !== 'q' && chip.name !== 'status'));
   const nothing = $derived(
@@ -288,11 +294,26 @@
           <a href={data.links.trash}>{t('admin.content.trash.title')}</a>
         </p></Notice
       >{/if}
+    {#if data.cleared}<Notice tone="success"
+        ><p>
+          {t('admin.content.examples.done')}
+          <a href={data.links.trash}>{t('admin.content.trash.title')}</a>
+        </p></Notice
+      >{/if}
     {#if data.offline}<Notice tone="success"
         ><p>
           {fill(t('admin.content.publication.done.unpublish'), { locale: data.workLocale })}
         </p></Notice
       >{/if}
+  {/snippet}
+  {#snippet intro()}
+    {#if data.clearable}
+      <ActionLine href={data.links.examples} action={t('admin.content.examples.title')}
+        >{examplesLeft[0]}<strong
+          >{plural(t, 'admin.content.examples.count', data.examples.length)}</strong
+        >{examplesLeft[1]}</ActionLine
+      >
+    {/if}
   {/snippet}
   {#snippet actions()}
     <!-- An empty list offers this once, where the reader is looking. -->
@@ -451,12 +472,14 @@
           {/if}
           <!-- Named by the title alone: from its content the row header would read the menu along. -->
           <th scope="row" aria-labelledby="title-{item.id}"
-            ><a
-              id="title-{item.id}"
-              href="{base}/{item.id}"
-              lang={item.titleLocale && item.titleLocale !== data.workLocale
-                ? item.titleLocale
-                : undefined}>{item.title || t('admin.content.untitled')}</a
+            ><a id="title-{item.id}" href="{base}/{item.id}"
+              ><span
+                lang={item.titleLocale && item.titleLocale !== data.workLocale
+                  ? item.titleLocale
+                  : undefined}>{item.title || t('admin.content.untitled')}</span
+              >{#if data.examples.includes(item.id)}<Badge tone="info"
+                  >{t('admin.content.example')}</Badge
+                >{/if}</a
             >
             {#if hasActions(item)}
               <RowActions

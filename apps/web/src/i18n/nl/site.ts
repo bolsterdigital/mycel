@@ -363,6 +363,13 @@ export const site: Partial<Record<UiKey, string>> = {
   'admin.domains.visibility.notAllowed':
     'Openbaar zetten kan nu niet: dat staat voor deze site uit. Vraag je hoster om het aan te zetten.',
   'admin.domains.visibility.open': 'Zet de site openbaar',
+  'admin.domains.visibility.examples': 'Mogen de voorbeelden eerst weg?',
+  'admin.domains.visibility.examples.left.one':
+    '{n} voorbeeld dat je niet hebt aangepast, kan weg. Anders zien bezoekers het straks ook.',
+  'admin.domains.visibility.examples.left.other':
+    '{n} voorbeelden die je niet hebt aangepast, kunnen weg. Anders zien bezoekers ze straks ook.',
+  'admin.domains.visibility.examples.clear': 'Eerst voorbeelden opruimen',
+  'admin.domains.visibility.examples.keep': 'Zet openbaar met de voorbeelden erbij',
   'admin.domains.visibility.close': 'Sluit de site',
   'admin.domains.visibility.closeQuestion':
     'Bezoekers zien dan niets meer van de site en kunnen geen formulier meer insturen. Links om te bevestigen of af te melden blijven werken.',

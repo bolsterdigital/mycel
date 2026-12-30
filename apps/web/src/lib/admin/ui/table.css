@@ -84,6 +84,16 @@
     flex: none;
     inline-size: var(--tap);
   }
+  /* A title with a badge behind it (an example of a new site): one link, the badge on a line of
+     its own once the title fills the first. Under the pointer the title alone gets the line. */
+  .ui-table tbody th > a:has(> .ui-badge) {
+    flex-wrap: wrap;
+    gap: var(--space-0) var(--space-1);
+    text-decoration: none;
+  }
+  .ui-table tbody th > a:has(> .ui-badge):hover > :first-child {
+    text-decoration: underline;
+  }
   /* A moment stands at the end of its cell, muted: the eye finds the column by its edge. */
   .ui-table :is(th, td).time {
     text-align: end;

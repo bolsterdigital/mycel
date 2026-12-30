@@ -3,9 +3,9 @@
 // photos, so it is a job of its own, and the row says how far it is.
 //
 // The examples go in through the ordinary use cases, sent by `{ kind: 'system', job: 'starter' }`,
-// so what is still an example can be told from what a person made: its latest revision has that
-// sender. They only go into an empty site. After a failure the same request finishes what is there;
-// a site that has them is left alone.
+// so what is still an example can be told from what a person made: every revision of it has that
+// sender (`examples.ts`). They only go into an empty site. After a failure the same request
+// finishes what is there; a site that has them is left alone.
 //
 // Not in the use-case registry: a site does not ask for its own examples, its hoster does, once,
 // before anybody works in it: `mycel tenants starter`, or the platform API. Both call
@@ -30,8 +30,7 @@ import { campaignPack } from './pack.js';
 import type { LoadStarterPhoto } from './ports.js';
 import { placeSite } from './runner.js';
 
-/** The `job` of the system actor that sends the examples: how an example is told from own work. */
-export const STARTER_SENDER = 'starter';
+export { STARTER_SENDER } from './model.js';
 
 /** Runs of one job before the site is told it failed; between them the queue waits a few seconds. */
 export const STARTER_ATTEMPTS = 3;
