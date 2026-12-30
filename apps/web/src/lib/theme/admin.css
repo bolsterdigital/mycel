@@ -819,9 +819,9 @@
     min-width: 0;
   }
   /* The blocks of an item: their heading, then each block, at the rhythm's step (#87). */
-  /* A panel that is always open has no summary and no .ui-panel-body, so it carries the inset and
-     the rhythm itself (P185-79: the heading of a new block's form sat against the line, and the
-     groups on each other). The inline inset is capped as on .ui-card-body, for 200% text. */
+  /* A panel of the edit screen carries the inset and the rhythm itself (P185-79: the heading of a
+     new block's form sat against the line, and the groups on each other). The inline inset is
+     capped as on .ui-card-body, for 200% text. */
   .admin section.ui-panel {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -860,8 +860,7 @@
   .admin .item-blocks > :is(p, .block) {
     margin: 0;
   }
-  .block > summary,
-  .markdown-help > summary {
+  .block > summary {
     min-height: 44px;
     display: flex;
     align-items: center;

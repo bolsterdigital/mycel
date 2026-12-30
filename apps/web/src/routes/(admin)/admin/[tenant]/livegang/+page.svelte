@@ -25,6 +25,7 @@
     Section,
     Select,
     StatusSummary,
+    Fold,
   } from '#lib/admin/ui/index.js';
   import { formatWhen } from '#lib/admin/format.js';
   import type { LaunchCheck, LaunchStepView } from '@mycel/core';
@@ -181,12 +182,11 @@
           </Rows>
         {/if}
         {#if off.length}
-          <details class="ui-fold">
-            <summary>{plural(t, 'admin.launch.off', off.length)}</summary>
+          <Fold label={plural(t, 'admin.launch.off', off.length)}>
             <Rows>
               {#each off as step (step.id)}{@render row(step)}{/each}
             </Rows>
-          </details>
+          </Fold>
         {/if}
         <Actions>
           <Button aria-label="{t('admin.launch.save')}: {name}">{t('admin.launch.save')}</Button>
@@ -240,8 +240,7 @@
       {#if step.note}
         <p class="ui-row-state">{t('admin.launch.note')}: {step.note}</p>
       {/if}
-      <details class="ui-fold">
-        <summary>{t(step.note ? 'admin.launch.adjust' : 'admin.launch.adjust.note')}</summary>
+      <Fold label={t(step.note ? 'admin.launch.adjust' : 'admin.launch.adjust.note')}>
         <div class="ui-fields">
           <Field id="note-{step.id}" label={t('admin.launch.note')} locale={data.locale}>
             {#snippet control(attributes)}<textarea
@@ -271,7 +270,7 @@
               : undefined}
           />
         </div>
-      </details>
+      </Fold>
     </div>
   </Row>
 {/snippet}

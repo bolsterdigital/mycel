@@ -68,3 +68,9 @@
     </Fieldset>
   </div>
 {/if}
+
+<style>
+  div {
+    margin-block-start: var(--space-2);
+  }
+</style>

@@ -8,6 +8,7 @@
 <script lang="ts">
   import type { Role } from '@mycel/core';
   import { ui, type UiKey } from '../../../../i18n/index.js';
+  import Fold from '../fold/Fold.svelte';
   import Choices from './Choices.svelte';
 
   let {
@@ -57,8 +58,7 @@
   selected={role ? [role] : []}
   optionLabel={roleLabel}
 />
-<details class="ui-fold" open={role === 'custom'}>
-  <summary>{t('admin.role.advanced')}</summary>
+<Fold label={t('admin.role.advanced')} open={role === 'custom'}>
   <p class="ui-hint">{t('admin.role.advanced.hint')}</p>
   <Choices
     id="{id}-capabilities"
@@ -70,4 +70,4 @@
     {selected}
     optionLabel={capabilityLabel}
   />
-</details>
+</Fold>

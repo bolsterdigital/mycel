@@ -6,7 +6,7 @@
   import { framingAttributes } from '../../blocks/framing.js';
   import type { MediaChoice } from '../media-choice.js';
   import { framingFrom } from './placement-fields.js';
-  import { Checkbox, Choices, Field } from '#lib/admin/ui/index.js';
+  import { Checkbox, Choices, Field, Fieldset, Fold } from '#lib/admin/ui/index.js';
 
   let {
     name,
@@ -88,15 +88,15 @@
   </div>
 {/snippet}
 
-<details
+<Fold
   class="image-placement"
+  label={t('admin.placement.label')}
   data-image-placement
   data-picker={picker}
   data-layout={layout}
   data-fallback={fallback}
   data-focal={focal.mode}
 >
-  <summary>{t('admin.placement.label')}</summary>
   <p class="ui-hint" data-placement-source>{source}</p>
   <p class="ui-hint" data-placement-replaced hidden>{t('admin.placement.replaced')}</p>
   <div data-placement-fields>
@@ -131,11 +131,10 @@
     </div>
     <p class="ui-hint">{t('admin.placement.hint')}</p>
     {@render controls('framing', t('admin.placement.general'))}
-    <details class="placement-exceptions" open={Boolean(placement.narrow || placement.wide)}>
-      <summary>{t('admin.placement.exceptions')}</summary>
+    <Fieldset legend={t('admin.placement.exceptions')}>
       {@render controls('narrow', t('admin.placement.narrow'))}
       {@render controls('wide', t('admin.placement.wide'))}
-    </details>
+    </Fieldset>
     <div data-placement-reset>
       <Checkbox
         id="{name}-reset"
@@ -145,17 +144,12 @@
       />
     </div>
   </div>
-</details>
+</Fold>
 
 <style>
-  .image-placement {
+  :global(.image-placement) {
     min-width: 0;
     margin-block: 0.75rem;
-  }
-  summary {
-    cursor: pointer;
-    min-height: 44px;
-    align-content: center;
   }
   .placement-previews,
   .placement-position {
@@ -174,30 +168,30 @@
     object-fit: var(--frame-fit, cover);
     background: var(--color-surface-bg);
   }
-  .image-placement:not([data-layout='standard']) img {
+  :global(.image-placement:not([data-layout='standard'])) img {
     aspect-ratio: 3 / 2;
   }
-  .image-placement[data-layout='compact'] [data-frame-preview='narrow'] img {
+  :global(.image-placement[data-layout='compact']) [data-frame-preview='narrow'] img {
     aspect-ratio: 16/9;
   }
-  .image-placement[data-layout='person'] [data-frame-preview='narrow'] img {
+  :global(.image-placement[data-layout='person']) [data-frame-preview='narrow'] img {
     aspect-ratio: 286 / 200;
   }
-  .image-placement[data-layout='person'] [data-frame-preview='wide'] img {
+  :global(.image-placement[data-layout='person']) [data-frame-preview='wide'] img {
     aspect-ratio: 255 / 200;
   }
-  .image-placement[data-layout='cover'] [data-frame-preview='narrow'] img {
+  :global(.image-placement[data-layout='cover']) [data-frame-preview='narrow'] img {
     aspect-ratio: 390 / 830;
     width: 48%;
     margin-inline: auto;
   }
-  .image-placement[data-layout='cover'] [data-frame-preview='wide'] img {
+  :global(.image-placement[data-layout='cover']) [data-frame-preview='wide'] img {
     aspect-ratio: 1440 / 830;
   }
-  .image-placement[data-layout='split'] img {
+  :global(.image-placement[data-layout='split']) img {
     aspect-ratio: 4 / 3;
   }
-  .image-placement :global(.ui-choice > label) {
+  :global(.image-placement) :global(.ui-choice > label) {
     display: flex;
     align-items: center;
     min-block-size: 44px;
@@ -212,10 +206,10 @@
   .placement-position {
     margin-block-start: 0.5rem;
   }
-  .image-placement:global([data-drag-ready]) img {
+  :global(.image-placement[data-drag-ready]) img {
     touch-action: pan-y;
   }
-  .image-placement:global([data-drag-ready]) img:global([data-draggable]) {
+  :global(.image-placement[data-drag-ready]) img:global([data-draggable]) {
     touch-action: none;
     cursor: grab;
   }

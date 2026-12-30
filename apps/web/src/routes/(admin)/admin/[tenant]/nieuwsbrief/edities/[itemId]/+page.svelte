@@ -5,7 +5,7 @@
   import { enhance } from '$app/forms';
   import { onMount, tick } from 'svelte';
   import NotSending from '#lib/admin/email-preview/NotSending.svelte';
-  import { Actions, Button, Field, Select, Notice } from '#lib/admin/ui/index.js';
+  import { Actions, Button, Field, Select, Notice, Fold } from '#lib/admin/ui/index.js';
   import { fill, plural, ui } from '../../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
 
@@ -422,10 +422,12 @@
           <p>{data.item.slug}</p>{/if}
       </section>
       {#if !notOffered}<section id="sender" aria-label={t('admin.newsletter.overview.sender')}>
-          <details class="ui-fold" open={!data.sender}>
-            <summary>{t('admin.newsletter.overview.sender')}</summary>
+          <Fold
+            label={t('admin.newsletter.overview.sender')}
+            current={data.sender || undefined}
+            open={!data.sender}
+          >
             {#if data.sender}
-              <p>{data.sender}</p>
               <p class="ui-hint">
                 {t(
                   data.ownSender
@@ -441,7 +443,7 @@
                 >
               </p>
             {/if}
-          </details>
+          </Fold>
         </section>{/if}
       <section id="send" aria-labelledby="send-heading">
         <h2 id="send-heading">{t('admin.newsletter.overview.send')}</h2>

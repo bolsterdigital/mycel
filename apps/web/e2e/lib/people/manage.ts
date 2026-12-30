@@ -93,10 +93,6 @@ export async function exercisePeople(page: Page, request: APIRequestContext) {
   const organisation = `Organisation ${unique}`;
   await page.locator('#person-name').fill(organisation);
   await page.locator('#person-bio').fill('A partner of ours.');
-  await page
-    .locator('summary')
-    .filter({ hasText: /^Links$/ })
-    .click();
   await page.locator('#link-0').fill('https://example.org/partner');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page).toHaveURL(/\/people\/[^/]+\?saved=1$/);

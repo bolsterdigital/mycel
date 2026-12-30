@@ -3,14 +3,13 @@
      while the site has no live Mollie connection, so a second key is a replacement on that
      connection's own page, not a second account. -->
 <script lang="ts">
-  import { Actions, Button, Field } from '../ui/index.js';
+  import { Actions, Button, Field, Fold } from '../ui/index.js';
   import { ui } from '../../../i18n/index.js';
   let { locale, owner }: { locale: string; owner: string } = $props();
   const t = $derived(ui(locale));
 </script>
 
-<details>
-  <summary class="ui-button secondary">{t('admin.mollie.connect')}</summary>
+<Fold button="secondary" label={t('admin.mollie.connect')}>
   <p>{t('admin.mollie.setupHelp')}</p>
   <form method="post" action="?/mollie" class="ui-fields">
     <Field
@@ -34,4 +33,4 @@
     />
     <Actions><Button>{t('admin.mollie.save')}</Button></Actions>
   </form>
-</details>
+</Fold>

@@ -1,8 +1,8 @@
 // The admin's shared components and page patterns (brief #56 § A, § B): every admin screen is
 // built from these, on the tokens of theme/admin.css and the styles of ui.css. One import path
 // keeps screens from reaching into single files, so a component can be split or renamed here
-// without touching them. The files sit in groups (page, nav, form, feedback, display, facts, list,
-// photos; #94) so a new component lands next to its kind instead of at the bottom of one flat list.
+// without touching them. The files sit in groups (page, nav, form, feedback, display, facts, fold,
+// list, photos, edit; #94) so a new component lands next to its kind instead of at the bottom of one flat list.
 export { default as Actions } from './display/Actions.svelte';
 export { default as ArrangeMenu } from './display/ArrangeMenu.svelte';
 export { default as Badge } from './feedback/Badge.svelte';
@@ -35,7 +35,11 @@ export { default as Field } from './form/Field.svelte';
 export { default as HintButton } from './feedback/HintButton.svelte';
 export { default as Fieldset } from './form/Fieldset.svelte';
 export { default as FileDrop } from './form/FileDrop.svelte';
+export { default as Fold } from './fold/Fold.svelte';
 export { default as FormPage } from './page/FormPage.svelte';
+export { default as AccountMenu } from './nav/AccountMenu.svelte';
+export { default as ScreenMenu } from './nav/ScreenMenu.svelte';
+export { default as InsertPoint } from './edit/InsertPoint.svelte';
 export { default as Icon } from './Icon.svelte';
 export { default as IconSprite } from './IconSprite.svelte';
 export { default as ItemBar } from './page/ItemBar.svelte';
@@ -54,7 +58,6 @@ export { default as Pagination } from './nav/Pagination.svelte';
 export { default as PhotoCaption } from './photos/PhotoCaption.svelte';
 export { default as PhotoGrid } from './photos/PhotoGrid.svelte';
 export { default as PhotoStrip } from './photos/PhotoStrip.svelte';
-export { default as Panel } from './display/Panel.svelte';
 export { default as Select } from './form/Select.svelte';
 export { default as SettingsPage } from './page/SettingsPage.svelte';
 export { default as SettingsSection } from './page/SettingsSection.svelte';

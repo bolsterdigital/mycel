@@ -28,6 +28,7 @@
     StatusLine,
     StatusSummary,
     Table,
+    Fold,
   } from '#lib/admin/ui/index.js';
   import { formatWhen } from '#lib/admin/format.js';
   import { actorLabel, operationKey, resultKey } from '#lib/admin/audit-words.js';
@@ -230,10 +231,9 @@
                     field={{ name: 'confirm', value: 'yes' }}
                   />
                 </Actions>
-                <details class="ui-fold">
-                  <summary>{t('admin.status.job.details')}</summary>
+                <Fold label={t('admin.status.job.details')}>
                   <MetaList items={jobDetails(job)} />
-                </details>
+                </Fold>
               </form>
             </Row>
           {/each}
@@ -422,15 +422,14 @@
       info={t('admin.status.diagnosis.info')}
       locale={data.locale}
     >
-      <details class="ui-fold">
-        <summary>{t('admin.status.diagnosis.open')}</summary>
+      <Fold label={t('admin.status.diagnosis.open')}>
         <pre class="diagnosis">{status.diagnosis}</pre>
         <Field id="diagnosis-copy" label={t('admin.status.diagnosis.copy')} locale={data.locale}>
           {#snippet control(attributes)}
             <textarea {...attributes} readonly rows="8">{status.diagnosis}</textarea>
           {/snippet}
         </Field>
-      </details>
+      </Fold>
     </Section>
 
     <p class="status-export">

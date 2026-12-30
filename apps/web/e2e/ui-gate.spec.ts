@@ -144,9 +144,7 @@ test.describe('ui-gate', () => {
       await expect(page.locator('html')).toHaveAttribute('lang', language);
       await page.locator('#section-title').fill(title);
       await page.locator('#section-description').fill('First description');
-      await page.locator('[data-section-links] > summary').click();
-      await page.locator('#section-link-0 summary').click();
-      await page.locator('#section-link-1 summary').click();
+      await page.locator('[data-section-links] .ui-fold > summary').click();
       const label = page.locator('[name="link.0.label"]');
       await expect(label).toBeHidden();
       await page.locator('[name="link.0.kind"]').selectOption('other');

@@ -3,6 +3,7 @@
      a detached modal form, which loses the editor fields when publication saves first. -->
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte';
+  import Icon from '../Icon.svelte';
   import { ui } from '../../../../i18n/index.js';
   let {
     id,
@@ -21,6 +22,7 @@
   let dialog: HTMLDialogElement;
   let disclosure: HTMLDetailsElement;
   let enhanced = $state(false);
+  // Enhanced, the summary opens the drawer: a button then, and no chevron.
   let opener: HTMLElement | null = null;
   onMount(() => {
     dialog.close();
@@ -71,7 +73,9 @@
   class="ui-publication-disclosure"
   class:enhanced
 >
-  <summary>{title}</summary>
+  <summary class={[enhanced && 'ui-button secondary']}
+    >{#if !enhanced}<Icon name="chevron-down" />{/if}{title}</summary
+  >
   <dialog
     bind:this={dialog}
     {id}

@@ -5,7 +5,7 @@
      `allow-scripts` is there only so accessibility checks can enter it, since the frame's own
      policy (`EMAIL_FRAME_POLICY`) refuses every script anyway. -->
 <script lang="ts">
-  import { MetaList, SubNav } from '#lib/admin/ui/index.js';
+  import { MetaList, SubNav, Fold } from '#lib/admin/ui/index.js';
   import { languageName } from '#lib/admin/format.js';
   import { fill, plural, ui } from '../../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
@@ -57,10 +57,7 @@
     title={fill(t('admin.email.preview.frame'), { title })}
     sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
   ></iframe>
-  <details class="email-text">
-    <summary>{t('admin.email.preview.text')}</summary>
-    <pre>{data.text}</pre>
-  </details>
+  <Fold label={t('admin.email.preview.text')}><pre class="email-text">{data.text}</pre></Fold>
 </main>
 
 <style>
@@ -72,7 +69,7 @@
     border: var(--border-width) solid var(--color-border);
     border-radius: var(--radius);
   }
-  .email-text pre {
+  .email-text {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     max-inline-size: 72ch;

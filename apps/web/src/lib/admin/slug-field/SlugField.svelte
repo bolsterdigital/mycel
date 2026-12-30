@@ -3,7 +3,7 @@
      differs from it, so a tab left open cannot move another tab's address back. Out of the edit
      screen, which stands at its size ceiling. -->
 <script lang="ts">
-  import { Field } from '../ui/index.js';
+  import { Field, Fold } from '../ui/index.js';
   import { ui } from '../../../i18n/index.js';
 
   let {
@@ -27,8 +27,7 @@
   const t = $derived(ui(locale));
 </script>
 
-<details class="ui-fold item-slug" open={flagged}>
-  <summary>{t('admin.content.slug.change')}</summary>
+<Fold label={t('admin.content.slug.change')} open={flagged}>
   <input type="hidden" name="baseSlug" value={baseSlug || stored} />
   <Field
     id="slug"
@@ -45,4 +44,4 @@
     invalid={flagged}
     value={slug || stored}
   />
-</details>
+</Fold>

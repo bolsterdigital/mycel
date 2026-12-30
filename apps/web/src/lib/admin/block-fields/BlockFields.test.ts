@@ -178,7 +178,7 @@ describe('gallery', () => {
     expect(page).toContain('Foto’s kiezen');
     expect(page).not.toMatch(TEXT_FIELD);
     // How it looks is still posted, so a save changes nothing, and is not there to see.
-    expect(page).toMatch(/<details[^>]* hidden[^>]*>\s*<summary>(<!---->)*Weergave/);
+    expect(page).toMatch(/<details[^>]* hidden[^>]*>.*?<summary>.*?<span>Weergave/);
     expect(page).toContain('name="b.f.p.variant"');
   });
 

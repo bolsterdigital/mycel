@@ -1,0 +1,89 @@
+/* The fold of the admin (Fold.svelte; admin-patterns.md, Fold). A file of its own because ui.css
+   is at its ceiling; same layer and tokens. `.ui-fold` alone is the bare disclosure under a menu,
+   a confirmation or a row's actions; `surface` is the fold itself. */
+@layer tokens, base, components;
+@layer components {
+  .ui-fold.surface {
+    min-width: 0;
+    border: var(--border-width) solid var(--color-border-strong);
+    border-radius: var(--radius);
+  }
+  .ui-fold.surface[hidden] {
+    display: none;
+  }
+  /* The whole surface is the target. */
+  .ui-fold.surface > summary {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-content: center;
+    align-items: center;
+    column-gap: var(--space-1);
+    margin: 0;
+    padding: var(--space-0) var(--space-1);
+    color: inherit;
+    overflow-wrap: break-word;
+    border-radius: calc(var(--radius) - var(--border-width));
+    list-style: none;
+  }
+  .ui-fold.surface > summary::-webkit-details-marker {
+    display: none;
+  }
+  .ui-fold.surface > summary:has(> .ui-fold-current) > .ui-icon {
+    grid-row: span 2;
+  }
+  .ui-fold.surface[open] > summary {
+    margin: 0;
+  }
+  .ui-fold.surface[open] > summary > .ui-icon,
+  .ui-publication-disclosure[open] > summary > .ui-icon {
+    rotate: 180deg;
+  }
+  .ui-fold.surface > summary:hover {
+    background: var(--status-neutral-bg);
+  }
+  .ui-fold.surface > summary:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  .ui-fold-current {
+    grid-column: 2;
+    font-size: var(--step--1);
+    font-weight: 400;
+    color: var(--color-muted-fg);
+    overflow-wrap: break-word;
+  }
+  /* The inset is capped as on a card, for 200% text on 320 CSS px. */
+  .ui-fold-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+    padding: var(--space-1) min(var(--space-1), 3vw) var(--space-2);
+  }
+  .ui-fold-body > :is(p, ul, dl, pre, .ui-actions-host, .ui-table-scroll) {
+    margin-block: 0;
+  }
+  /* Beside each other outside a grid, two folds keep a step between them. */
+  .ui-fold.surface + .ui-fold.surface {
+    margin-block-start: var(--space-1);
+  }
+  :is(.ui-fields, .ui-form-card, .ui-fold-body, .ui-actions) > .ui-fold.surface {
+    margin-block-start: 0;
+  }
+  /* The publication fields without the script; with it their summary is a button to the drawer. */
+  .ui-publication-disclosure:not(.enhanced) > summary {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    font-weight: 600;
+  }
+  .ui-publication-disclosure > summary {
+    list-style: none;
+  }
+  .ui-publication-disclosure > summary::-webkit-details-marker {
+    display: none;
+  }
+  /* In a row of actions a fold takes a line of its own. */
+  .ui-actions > .ui-fold.surface {
+    flex: 1 1 100%;
+  }
+}

@@ -19,6 +19,7 @@
     Section,
     StatusLine,
     Table,
+    Fold,
   } from '#lib/admin/ui/index.js';
   import { actorLabel } from '#lib/admin/audit-words.js';
   import { formatBytes, formatWhen } from '#lib/admin/format.js';
@@ -154,10 +155,9 @@
         <Button href={latest.href} download>{t('admin.export.download')}</Button>
       </Actions>
       {#if details(latest).length}
-        <details class="ui-fold">
-          <summary>{t('admin.export.details')}</summary>
+        <Fold label={t('admin.export.details')}>
           <MetaList items={details(latest)} />
-        </details>
+        </Fold>
       {/if}
     </Section>
   {/if}

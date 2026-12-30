@@ -4,11 +4,14 @@
      marker tells the server the field was on the form. Rendered without an image too, hidden, so a
      first image chosen with the script can be described before saving. Rejected: the sentence that
      explained alt text as a toggle label (feedback 2026-11-03), and an always-open field, which
-     hides nothing but costs every item four lines. -->
+     hides nothing but costs every item four lines. Not a Fold: its line is a warning until the
+     image is described, with the action named in it. -->
 <script lang="ts">
-  import { fill, ui } from '../../../i18n/index.js';
-  import { heroAltView } from './hero-alt.js';
-  import { Checkbox, Field, Icon } from '../ui/index.js';
+  import { fill, ui } from '../../../../i18n/index.js';
+  import { heroAltView } from '../../hero-alt/hero-alt.js';
+  import Icon from '../Icon.svelte';
+  import Checkbox from '../form/Checkbox.svelte';
+  import Field from '../form/Field.svelte';
 
   let {
     locale,

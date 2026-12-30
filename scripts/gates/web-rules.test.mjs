@@ -19,6 +19,8 @@
 // size and spacing are the same everywhere; a bare `<h2>` is left for a dialog, a card or a panel.
 // And a button on the site names its class: the bare element has no look there (theme/forms.css),
 // and a form's own button once stayed bare, so it missed the shape and the hover of every other one.
+// And an admin screen folds through `Fold`, never with a `<details>` of its own: 41 files had one,
+// and half of them showed the browser's bare triangle.
 // Run by `npm run lint:infra`, offline.
 // Rejected: one-home.test.mjs (it allows no copy at all, and these have dozens until the sweep),
 // and one total per rule (a removed copy and a new one elsewhere cancel out silently).
@@ -70,6 +72,12 @@ export const RULES = {
     /<h2\b/g,
     `${ROUTES}(admin)/`,
     `${ROUTES}(admin)/admin/[tenant]/_ui/`,
+  ],
+  'admin-details': [
+    'a <details> in an admin screen (use Fold, or the part that fits, from lib/admin/ui)',
+    /<details\b/g,
+    [`${WEB}lib/admin/`, `${WEB}lib/editor/`, `${ROUTES}(admin)/`],
+    `${WEB}lib/admin/ui/`,
   ],
   'link-regex': [
     'a link scheme matched by hand (use isSafeHref from @mycel/core)',
@@ -234,7 +242,13 @@ test('each rule sees its copy, within its scope, and not in comments or tests', 
         path: `${ROUTES}(public)/d/+page.svelte`,
         text: '<!-- <button> --><button type="submit">A</button><button\n  type="submit"\n  class="button">B</button>',
       },
-      { path: `${ROUTES}(admin)/d/+page.svelte`, text: '<button type="submit">A</button>' },
+      {
+        path: `${ROUTES}(admin)/d/+page.svelte`,
+        text: '<button type="submit">A</button><!-- a <details> --><details class="x"></details>',
+      },
+      { path: `${WEB}lib/editor/x.svelte`, text: '<details\n  open></details>' },
+      { path: `${WEB}lib/admin/ui/fold/Fold.svelte`, text: '<details></details>' },
+      { path: `${WEB}lib/components/x.svelte`, text: '<details></details>' },
       { path: `${WEB}lib/z.ts`, text: 'view.posAtCoords({ left: event.clientX, top: 0 });' },
       { path: 'packages/core/src/x.ts', text: "e instanceof UseCaseError; x ?? 'en'" },
     ]),
@@ -246,6 +260,10 @@ test('each rule sees its copy, within its scope, and not in comments or tests', 
       'admin-raw-html': { [`${WEB}lib/admin/x.svelte`]: 1 },
       'admin-route-raw-html': { [`${ROUTES}(admin)/a/+page.svelte`]: 1 },
       'admin-route-heading': { [`${ROUTES}(admin)/a/+page.svelte`]: 1 },
+      'admin-details': {
+        [`${ROUTES}(admin)/d/+page.svelte`]: 1,
+        [`${WEB}lib/editor/x.svelte`]: 1,
+      },
       'link-regex': { [view]: 1 },
       'locale-fallback': { [lib]: 2 },
       'english-default': { [route]: 1 },

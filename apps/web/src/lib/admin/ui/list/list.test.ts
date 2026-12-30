@@ -89,8 +89,10 @@ describe('FilterBar', () => {
   it('folds the filters used less and opens them while one is on', () => {
     const more = (open: boolean) =>
       html(FilterBar, { ...props, more: { label: 'More filters', open, fields: text('dates') } });
-    expect(more(false)).toMatch(/<details class="ui-fold ui-filter-more">\s*<summary>More filters/);
-    expect(more(true)).toMatch(/<details class="ui-fold ui-filter-more" open(="")?>/);
+    expect(more(false)).toMatch(
+      /<details class="ui-fold surface ui-filter-more">.*<span>More filters/
+    );
+    expect(more(true)).toMatch(/<details open(="")? class="ui-fold surface ui-filter-more">/);
   });
   it('offers to clear only when the screen says a filter is on', () => {
     const out = html(FilterBar, {

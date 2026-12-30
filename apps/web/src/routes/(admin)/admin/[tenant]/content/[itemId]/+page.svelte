@@ -66,6 +66,8 @@
     StatusCard,
     Tabs,
     offerOf,
+    Fold,
+    InsertPoint,
   } from '#lib/admin/ui/index.js';
   import BlockMoveStatus from '#lib/admin/block-move/BlockMoveStatus.svelte';
   import { blockCardLabels, blockGroupLabels } from '#lib/admin/block-move/labels.js';
@@ -478,18 +480,14 @@
   </BlockCard>
 {/snippet}
 {#snippet inserter(b: (typeof data.blocks)[number], i: number)}
-  <details class="ui-block-insert" id="insert-{b.id}">
-    <summary><Icon name="plus" />{t('admin.block.insert.fold')}</summary>
-    <!-- The link's target: a fragment opens the details around it, not the details it names. -->
-    <div class="ui-block-insert-body" id="insert-{b.id}-body">
-      <BlockInserter
-        id={b.id}
-        place="before:{b.id}"
-        label={fill(t('admin.block.insert.location.before'), { n: String(i + 1) })}
-        {...picker}
-      />
-    </div>
-  </details>
+  <InsertPoint id="insert-{b.id}" label={t('admin.block.insert.fold')}>
+    <BlockInserter
+      id={b.id}
+      place="before:{b.id}"
+      label={fill(t('admin.block.insert.location.before'), { n: String(i + 1) })}
+      {...picker}
+    />
+  </InsertPoint>
 {/snippet}
 
 {#snippet startTranslation()}
@@ -870,11 +868,10 @@
     {/snippet}
     {#snippet more()}
       {#if data.canPublish}
-        <details
-          class="ui-fold ui-publication-option"
-          open={form && 'locale' in form && form.locale === p.locale}
+        <Fold
+          label={t('admin.content.action.scheduleFold')}
+          open={!!form && 'locale' in form && form.locale === p.locale}
         >
-          <summary>{t('admin.content.action.scheduleFold')}</summary>
           <Field
             id="at.{p.locale}"
             name="at.{p.locale}"
@@ -894,11 +891,10 @@
               value={p.locale}>{t('admin.content.action.schedule')}</Button
             >
           </Actions>
-        </details>
+        </Fold>
       {/if}
       {#if data.canPublish && p.live}
-        <details class="ui-fold ui-publication-option">
-          <summary>{t('admin.content.action.unpublish')}</summary>
+        <Fold label={t('admin.content.action.unpublish')}>
           <p class="ui-hint">{t('admin.content.publication.offlineHint')}</p>
           <Button
             variant="secondary"
@@ -906,7 +902,7 @@
             name="locale"
             value={p.locale}>{t('admin.content.action.unpublish')}</Button
           >
-        </details>
+        </Fold>
       {/if}
     {/snippet}
   </StatusCard>

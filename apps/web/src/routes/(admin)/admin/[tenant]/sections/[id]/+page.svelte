@@ -22,6 +22,7 @@
     Notice,
     Section,
     Select,
+    Fold,
   } from '#lib/admin/ui/index.js';
   import { fill, plural, refusalCopy, ui } from '../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
@@ -70,6 +71,10 @@
   const frameValue = (key: string) =>
     form?.values ? (form.values[key] ?? '') : (placement[key] ?? '');
   const slots = Array.from({ length: MAX_SECTION_LINKS }, (_, index) => index);
+  /** A place with a link stands in sight, an empty one in a fold. */
+  const filled = (index: number) =>
+    !!value(`link.${index}.url`, section?.links[index]?.url) ||
+    !!value(`link.${index}.label`, section?.links[index]?.label?.[locale]);
   const kinds = $derived(
     SectionLinkKind.options.map((kind) => ({
       value: kind,
@@ -149,50 +154,19 @@
       >
     {/snippet}
   </Field>
-  <details class="ui-fold" data-section-links open={Boolean(section?.links.length || form?.values)}>
-    <summary>{t('admin.sections.links')}</summary>
-    {#each slots as index (index)}
-      {@const link = section?.links[index]}
-      {@const name = `link.${index}`}
-      {@const url = value(`${name}.url`, link?.url)}
-      {@const label = value(`${name}.label`, link?.label?.[locale])}
-      <div class="section-link" id="section-link-{index}">
-        <Fieldset
-          legend={fill(t('admin.sections.link'), { n: index + 1 })}
-          collapsed={url || label ? undefined : true}
-        >
-          <Select
-            id="{name}-kind"
-            name="{name}.kind"
-            label={t('admin.sections.kind')}
-            locale={data.locale}
-            options={kinds}
-            value={value(`${name}.kind`, link?.kind ?? 'website')}
-          />
-          <Field
-            id="{name}-url"
-            name="{name}.url"
-            type="url"
-            label={t('admin.sections.url')}
-            locale={data.locale}
-            value={url}
-          />
-          <div class="custom-label">
-            <Field
-              id="{name}-label"
-              name="{name}.label"
-              maxlength={100}
-              label={t('admin.sections.label')}
-              locale={data.locale}
-              value={label}
-            />
-          </div>
-        </Fieldset>
-      </div>
-    {/each}
-  </details>
-  <details class="ui-fold" open={Boolean(form?.values)}>
-    <summary>{t('admin.sections.settings')}</summary>
+  <div data-section-links>
+    <Fieldset legend={t('admin.sections.links')}>
+      {#each slots.filter(filled) as index (index)}{@render linkFields(index)}{/each}
+      {#if !slots.every(filled)}
+        <Fold label={t('admin.people.moreLinks')}>
+          {#each slots.filter((index) => !filled(index)) as index (index)}
+            {@render linkFields(index)}
+          {/each}
+        </Fold>
+      {/if}
+    </Fieldset>
+  </div>
+  <Fold label={t('admin.sections.settings')} open={Boolean(form?.values)}>
     <Field
       id="section-slug"
       name="slug"
@@ -213,7 +187,7 @@
       locale={data.locale}
       value={value('order', String(section?.order ?? 0))}
     />
-  </details>
+  </Fold>
   {#snippet after()}
     {#if section && data.podcast}
       <PodcastSettings
@@ -324,6 +298,43 @@
       </Section>
     {/if}{/snippet}
 </FormPage>
+
+{#snippet linkFields(index: number)}
+  {@const link = section?.links[index]}
+  {@const name = `link.${index}`}
+  {@const url = value(`${name}.url`, link?.url)}
+  {@const label = value(`${name}.label`, link?.label?.[locale])}
+  <div class="section-link" id="section-link-{index}">
+    <Fieldset legend={fill(t('admin.sections.link'), { n: index + 1 })}>
+      <Select
+        id="{name}-kind"
+        name="{name}.kind"
+        label={t('admin.sections.kind')}
+        locale={data.locale}
+        options={kinds}
+        value={value(`${name}.kind`, link?.kind ?? 'website')}
+      />
+      <Field
+        id="{name}-url"
+        name="{name}.url"
+        type="url"
+        label={t('admin.sections.url')}
+        locale={data.locale}
+        value={url}
+      />
+      <div class="custom-label">
+        <Field
+          id="{name}-label"
+          name="{name}.label"
+          maxlength={100}
+          label={t('admin.sections.label')}
+          locale={data.locale}
+          value={label}
+        />
+      </div>
+    </Fieldset>
+  </div>
+{/snippet}
 
 <style>
   .section-link:not(:has(:global(option[value='other']:checked))) .custom-label {

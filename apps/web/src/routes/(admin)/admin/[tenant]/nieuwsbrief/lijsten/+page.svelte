@@ -3,7 +3,15 @@
      remain whole and separate when a list label or form name wraps. The row is recognisable
      by its place, border and chevron. -->
 <script lang="ts">
-  import { Actions, Button, Field, Notice, OverviewPage, RowAction } from '#lib/admin/ui/index.js';
+  import {
+    Actions,
+    Button,
+    Field,
+    Notice,
+    OverviewPage,
+    RowAction,
+    Fold,
+  } from '#lib/admin/ui/index.js';
   import { fill, plural, refusalCopy, ui } from '../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
 
@@ -25,8 +33,12 @@
         ><p>{refusalCopy(t, form)}</p></Notice
       >{/if}
     {#if data.canCreate}
-      <details class="new-list" open={!!form}>
-        <summary>{t('admin.newsletter.lists.create')}</summary>
+      <Fold
+        class="new-list"
+        button="primary"
+        label={t('admin.newsletter.lists.create')}
+        open={!!form}
+      >
         <form method="POST" action="?/create" class="form-stack">
           <Field
             id="new-list-name"
@@ -57,7 +69,7 @@
           {/each}
           <Button type="submit">{t('admin.newsletter.lists.create')}</Button>
         </form>
-      </details>
+      </Fold>
     {/if}
   {/snippet}
   <ul class="newsletter-lists">
@@ -101,13 +113,9 @@
 </OverviewPage>
 
 <style>
-  .new-list {
+  :global(.new-list) {
     max-inline-size: 32rem;
     margin-block-end: 1.5rem;
-  }
-  .new-list summary {
-    cursor: pointer;
-    min-block-size: 44px;
   }
   .archive-addresses {
     overflow-wrap: anywhere;
