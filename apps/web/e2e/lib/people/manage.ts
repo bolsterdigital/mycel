@@ -52,7 +52,17 @@ export async function exercisePeople(page: Page, request: APIRequestContext) {
   // Reload deliberately before overwriting; an error must not refresh the original timestamp.
   await page.goto(`${base}/${personId}`);
   await page.locator('#person-name').fill(name);
+  // Half a link is refused in words that fit this form, and stands in sight to be finished.
+  await page.locator('details:has(#link-label-2) > summary').click();
+  await page.locator('#link-label-2').fill('Portfolio');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Every link needs a label');
+  await expect(page.locator('#link-label-2')).toHaveValue('Portfolio');
+  await expect(page.locator('#link-url-2')).toBeVisible();
+  await measure(page, 'person-refused-link');
+  await page.locator('#link-url-2').fill('https://example.org/portfolio');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page).toHaveURL(/\?saved=1$/);
   // MY-265: without a published article the site has no page, so no link; with "always" it has.
   const view = page.getByRole('link', { name: 'View on the site' });
   await expect(view).toHaveCount(0);
@@ -93,10 +103,6 @@ export async function exercisePeople(page: Page, request: APIRequestContext) {
   const organisation = `Organisation ${unique}`;
   await page.locator('#person-name').fill(organisation);
   await page.locator('#person-bio').fill('A partner of ours.');
-  await page
-    .locator('summary')
-    .filter({ hasText: /^Links$/ })
-    .click();
   await page.locator('#link-0').fill('https://example.org/partner');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page).toHaveURL(/\/people\/[^/]+\?saved=1$/);

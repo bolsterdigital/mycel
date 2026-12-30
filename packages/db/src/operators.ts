@@ -402,6 +402,28 @@ export function createIdentityStore(
       );
     },
 
+    // One statement on both halves of the identity, so no read by subject alone exists.
+    sitesOf({ issuer, subject }) {
+      return asRole(authDb, 'mycel_auth', async (trx) =>
+        (
+          await trx
+            .selectFrom('operators as o')
+            .innerJoin('tenant_memberships as m', 'm.operator_id', 'o.id')
+            .innerJoin('tenants as t', 't.id', 'm.tenant_id')
+            .select(['t.id', 't.slug', 't.name', 't.status'])
+            .where('o.issuer', '=', issuer)
+            .where('o.subject', '=', subject)
+            .orderBy('t.slug')
+            .execute()
+        ).map((r) => ({
+          tenantId: r.id,
+          slug: r.slug,
+          name: r.name,
+          status: TenantStatus.parse(r.status),
+        }))
+      );
+    },
+
     apiKeyByHash(hash) {
       return asRole(authDb, 'mycel_auth', async (trx) => {
         const r = await trx

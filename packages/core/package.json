@@ -10,6 +10,14 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./arrival-class": {
+      "types": "./dist/analytics/arrival-class.d.ts",
+      "default": "./dist/analytics/arrival-class.js"
+    },
+    "./fake-vision-model": {
+      "types": "./dist/assist/fake-vision-model.d.ts",
+      "default": "./dist/assist/fake-vision-model.js"
+    },
     "./fake-text-model": {
       "types": "./dist/assist/fake-text-model.d.ts",
       "default": "./dist/assist/fake-text-model.js"

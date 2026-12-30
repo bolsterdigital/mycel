@@ -3,8 +3,8 @@
 // custom block has a paragraph before and after it (Jaap, P185-79), so a reader judges blocks
 // in the flow of a page, not stacked.
 
-import { block, h, heading, href, p, rich, say, text, to, ul } from '../rich.js';
-import type { ItemDef, SiteRefs } from '../runner.js';
+import { block, h, heading, href, p, rich, say, text, to, ul } from '../../../starter/rich.js';
+import type { ItemDef, SiteRefs } from '../../../starter/runner.js';
 import { galleryImage, headerImage, image, rowImage } from './media.js';
 
 const NL = ['nl'];

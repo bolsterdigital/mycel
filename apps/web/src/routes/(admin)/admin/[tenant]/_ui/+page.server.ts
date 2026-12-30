@@ -4,6 +4,9 @@
 // (+layout.server.ts). The table sorts on the server, as a real list would. Rejected: a Storybook-like
 // tool (a second build, a second dependency tree, and it would not run under the admin's CSP and
 // no-JavaScript rule that the components must hold).
+import { useCases } from '@mycel/core';
+import { mediaChoice } from '#lib/server/admin/media-choices.js';
+import { runtime } from '#lib/server/runtime.js';
 import type { PageServerLoad } from './$types';
 
 const ROWS = [
@@ -12,10 +15,17 @@ const ROWS = [
   { name: 'volunteers-at-the-market.webp', changed: '2026-10-27', size: 1_120_000 },
 ] as const;
 
-export const load: PageServerLoad = async ({ parent, url }) => {
+/** How many of the site's own photos the gallery of the catalogue can choose from. */
+const PHOTOS = 8;
+
+export const load: PageServerLoad = async ({ parent, url, locals }) => {
   await parent();
   const key = url.searchParams.get('sort') === 'changed' ? 'changed' : 'name';
   const dir = url.searchParams.get('dir') === 'desc' ? 'desc' : 'asc';
   const rows = [...ROWS].sort((a, b) => a[key].localeCompare(b[key]) * (dir === 'asc' ? 1 : -1));
-  return { sort: { key, dir } as const, rows };
+  const { items } = await runtime().invoker.run(useCases.listMedia, locals.principal!, {
+    kind: 'image',
+    limit: PHOTOS,
+  });
+  return { sort: { key, dir } as const, rows, photos: items.map(mediaChoice) };
 };

@@ -46,7 +46,6 @@ import {
   OverviewPage,
   PageHeader,
   Pagination,
-  Panel,
   Select,
   SettingsPage,
   SettingsSection,
@@ -189,22 +188,6 @@ describe('Checkbox', () => {
     expect(html(Checkbox, { id: 'x', name: 'x', label: 'X', disabled: true })).toMatch(
       /<input type="checkbox" id="x" name="x" disabled/
     );
-  });
-});
-
-describe('Panel', () => {
-  it('is a native details named by its summary, open on request, with a hook class', () => {
-    const out = html(Panel, {
-      id: 'block-1',
-      summary: '1. Text: Welcome',
-      open: true,
-      class: 'block',
-      children: text('FORM'),
-    });
-    expect(out).toMatch(/^<details class="ui-panel block" id="block-1" open/);
-    expect(out).toContain('<summary>1. Text: Welcome</summary>');
-    expect(out).toContain('<div class="ui-panel-body"><span>FORM</span></div>');
-    expect(html(Panel, { summary: 'S', children: text('x') })).not.toMatch(/ open/);
   });
 });
 
@@ -595,7 +578,7 @@ describe('FileDrop', () => {
 describe('Fieldset', () => {
   it('folds into a closed <details> when collapsed', () => {
     expect(html(Fieldset, { legend: 'Display', collapsed: true, children: text('x') })).toMatch(
-      /^<details class="ui-fold"><summary>Display<\/summary>\s*<fieldset/
+      /^<details class="ui-fold surface"><summary><svg.*?<span>Display<\/span><\/summary>\s*<div class="ui-fold-body"><fieldset[^>]*><legend class="ui-visually-hidden">/
     );
     expect(html(Fieldset, { legend: 'Display', children: text('x') })).toMatch(
       /^<fieldset class="ui-fieldset ui-group"><legend>Display<\/legend>/
@@ -967,7 +950,7 @@ describe('page patterns', () => {
       cancel: { href: '/admin/probe/content', label: 'Cancel' },
       children: text('FIELDS'),
     });
-    expect(out).toMatch(/<form method="post" action="\?\/create">/);
+    expect(out).toMatch(/<form method="post" action="\?\/create" class="ui-form-card">/);
     const [fields, save, cancel] = ['FIELDS', '>Create<', '>Cancel<'].map((s) => out.indexOf(s));
     expect(fields).toBeLessThan(save!);
     expect(save).toBeLessThan(cancel!);
@@ -1552,7 +1535,7 @@ describe('PublicationDrawer', () => {
         '<input name="at.nl" type="datetime-local"><button type="submit" name="locale" value="nl">Publish</button>'
       ),
     });
-    expect(out).toContain('<summary>Publication</summary>');
+    expect(out).toMatch(/<summary[^>]*><svg.*?<\/svg>Publication<\/summary>/);
     expect(out).toContain('<dialog');
     expect(out).toContain('aria-labelledby="publication-heading"');
     expect(out).toContain('closedby="none"');

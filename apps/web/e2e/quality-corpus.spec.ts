@@ -12,22 +12,24 @@ import { themeCss } from '../src/lib/theme/tokens.js';
 import { WCAG, expectNoAxeViolations, nativeSemanticsProblems } from './lib/axe';
 import { mobileInputProblems } from './lib/form';
 import { tenantId, withInvoker } from './lib/invoker';
+import { focusObscuredProblems, tabStops } from './lib/focus/tab-stops';
 import {
   NARROW,
-  focusObscuredProblems,
   forcedColorsProblems,
   layoutGate,
   setTextSize,
   setTextSpacing,
-  tabStops,
 } from './lib/layout';
 import { bfcacheBrowser, bfcacheRestore } from './lib/navigation/bfcache';
 import { arrivesFetchedAhead } from './lib/navigation/speculation';
 import { type LocaleMetadata, localeMetadata, localeMetadataProblems } from './lib/metadata';
 import { login } from './lib/login';
-import { isA11y, onlyA11y } from './lib/project';
+import { flowLocale, isA11y, onlyA11y } from './lib/project';
 import { exercisePodcast } from './lib/podcast/podcast';
 import { exerciseSectionArchive } from './lib/published/section-archive';
+import { exerciseExamples } from './lib/starter/examples';
+import { exerciseNewSite } from './lib/starter/new-site';
+import { cornerProblems } from './lib/theme/corners';
 import { callApi, requireApi } from './lib/api';
 
 // Only the default set: scripts/e2e/e2e.mjs seeds the demo page and article under --quality alone,
@@ -191,6 +193,7 @@ for (const [locale, identity] of Object.entries(corpus.public.search.locales))
         .toBeGreaterThan(0);
     }
     await expectNoAxeViolations(page, { label: `search ${locale}`, dark: true });
+    if (isA11y()) expect(await cornerProblems(page)).toEqual([]);
     expect(failed).toEqual([]);
     expect(foreign).toEqual([]);
   });
@@ -517,6 +520,7 @@ test.describe('validated demanding theme simulation', () => {
         await setTextSize(page, '200%');
         await layoutGate(page, `${entry.slug} ${locale} with the editorial theme`);
         await expectNoAxeViolations(page);
+        expect(await cornerProblems(page)).toEqual([]);
       });
 });
 
@@ -753,6 +757,16 @@ test('axe remeasures a scroll-obscured target without exempting undersized contr
 
 test('a public section archive links articles, subscriptions and feeds', async ({ page }) =>
   exerciseSectionArchive(page));
+
+test('a new site starts with examples: every page in reach, sound, and whole at 320 px', async ({
+  page,
+}) => exerciseNewSite(page));
+
+test.describe('the examples of a new site', () => {
+  test.use({ locale: flowLocale });
+  test('are labelled until someone saves one, and the rest goes in one go', async ({ page }) =>
+    exerciseExamples(page));
+});
 
 test.describe('a podcast', () => {
   test.use({ locale: 'nl-NL' });

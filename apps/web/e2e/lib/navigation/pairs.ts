@@ -1,6 +1,7 @@
 // Floating pairs in the browser: the rendered overview, Cards CTA and byline name the parts
 // that travel between pages in both directions. Names clear after each transition; reduced
-// motion and disabled JavaScript still allow navigation.
+// motion and disabled JavaScript still allow navigation. A card's image leaves as the reader saw
+// it, zoomed in inside its frame, not at the size it has outside it.
 // A probe added before the page's own script records what is named at each side in
 // `sessionStorage`, which both pages of the tab share: in the old page it listens to `pageswap`
 // from `load` on, so after `transitions.js`; in the new page it waits for the transition's
@@ -11,7 +12,7 @@
 import { expect, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { systemPrincipal, useCases } from '@mycel/core';
-import { LONG, seedOverviewCards } from '../blocks/overview-cards';
+import { LONG, seedOverviewCards, zoomOf } from '../blocks/overview-cards';
 import { tenantId, withInvoker } from '../invoker';
 import { isA11y } from '../project';
 import { transitionSettled } from './transition';
@@ -76,6 +77,26 @@ function probe() {
           title.currentTime = start;
           sessionStorage.setItem('probe.positions', JSON.stringify(positions));
         }
+        // The size the image leaves with: its group before the first frame, scale included.
+        const media = animations.find(
+          (a) =>
+            a.effect instanceof KeyframeEffect &&
+            a.effect.pseudoElement === '::view-transition-group(doc-media)'
+        );
+        if (media) {
+          const start = media.currentTime;
+          media.currentTime = 0;
+          const css = getComputedStyle(
+            document.documentElement,
+            '::view-transition-group(doc-media)'
+          );
+          const { a, d } = new DOMMatrix(css.transform);
+          sessionStorage.setItem(
+            'probe.departure',
+            JSON.stringify([parseFloat(css.width) * a, parseFloat(css.height) * d])
+          );
+          media.currentTime = start;
+        }
         const timings = animations.flatMap(({ effect }) => {
           if (!(effect instanceof KeyframeEffect) || !effect.pseudoElement) return [];
           const { duration, delay } = effect.getComputedTiming();
@@ -107,6 +128,7 @@ async function sides(page: Page) {
       swap: read('probe.swap') as Side | null,
       reveal: read('probe.reveal') as Side | null,
       positions: read('probe.positions') as [number, number, number] | null,
+      departure: read('probe.departure') as [number, number] | null,
       timings: (read('probe.timings') ?? []) as {
         pseudo: string;
         duration: number;
@@ -117,6 +139,7 @@ async function sides(page: Page) {
     sessionStorage.removeItem('probe.swap');
     sessionStorage.removeItem('probe.reveal');
     sessionStorage.removeItem('probe.positions');
+    sessionStorage.removeItem('probe.departure');
     sessionStorage.removeItem('probe.timings');
     return out;
   });
@@ -131,9 +154,10 @@ const one = (where: string, title: string): Side => ({
 
 const none: Side = { transition: false, media: [], title: [], portrait: [] };
 
-async function expectSides(page: Page, swap: Side, reveal: Side) {
+async function expectSides(page: Page, swap: Side, reveal: Side, frame?: number[]) {
   if (isA11y()) {
     const observed = await sides(page);
+    if (frame) expect(observed.departure!.map(Math.round), 'the image leaves').toEqual(frame);
     expect(observed.swap).toEqual(swap);
     expect(observed.reveal).toEqual(reveal);
     const snapshots = observed.timings.map(({ pseudo }) => pseudo);
@@ -190,10 +214,19 @@ export async function exerciseFloatingPairs(page: Page) {
     await card.getByRole('link').evaluate((link) => link.getClientRects().length)
   ).toBeGreaterThan(1);
 
-  // Card to article: the card's image and title fly to the header's.
+  // Card to article: the card's image and title fly to the header's. The click lands on a card
+  // that is pointed at, so its image is zoomed in; it leaves from the frame that crops it.
+  const { width, height } = (await card.locator('.campaign-card-image').boundingBox())!;
+  await card.getByRole('link').hover();
+  expect(await zoomOf(card)).toBe(1.05);
   await card.getByRole('link').click();
   await expect(page.locator('h1')).toHaveText(LONG);
-  await expectSides(page, one('card', 'card'), one('header', 'h1'));
+  await expectSides(
+    page,
+    one('card', 'card'),
+    one('header', 'h1'),
+    [width, height].map(Math.round)
+  );
 
   // Back: the header's fly back to the card that led there.
   await page.goBack();

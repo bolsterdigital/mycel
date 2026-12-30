@@ -300,7 +300,9 @@ test.describe('blocks', () => {
               await page.emulateMedia({ colorScheme, reducedMotion: 'no-preference' });
               for (const selector of [
                 '.cta .button:not(.secondary)',
-                ...(variant === 'card' ? ['.cta .button.secondary', '.faq-accordion summary'] : []),
+                ...(variant === 'card'
+                  ? ['.cta .button.secondary', '.form button', '.faq-accordion summary']
+                  : []),
               ]) {
                 const action = page.locator(selector).first();
                 await action.scrollIntoViewIfNeeded();
@@ -1728,6 +1730,7 @@ test.describe('site-settings', () => {
     await savedOk(page);
     const theme = (await themeState(tenantId)).value;
     expect([theme.headingFont, theme.bodyFont]).toEqual(['rubik', 'open-sans']);
+    expect(theme.cardHover).toBe('image');
     expect(theme.palettes.light.cardAccents).toEqual([
       ...WALK.light,
       { foreground: '#000000', background: '#ffd54f' },

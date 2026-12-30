@@ -8,6 +8,8 @@ name: Frontend quality
 # pull_request run of this workflow passed (scripts/queue-reuse.mjs). Then prepare, every measure
 # cell and the gate still report their contexts, but build and measure nothing; the gate accepts
 # that one answer. Job-level skips would hide the matrix names the protection requires.
+# A push to main reuses the queue's passed run on the same commit in the same way; the weekly and
+# manual runs always measure. What each event proves: docs/reference/ci.md.
 on:
   pull_request:
   merge_group:
@@ -29,7 +31,7 @@ concurrency:
 
 jobs:
   reuse:
-    # Outside the queue it answers false without a request; the only job that reads runs and PRs.
+    # Outside the queue and main it answers false without a request; the only job that reads PRs.
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -44,7 +46,7 @@ jobs:
         with:
           sparse-checkout: scripts/queue-reuse.mjs
           sparse-checkout-cone-mode: false
-      - name: Same tree as a PR head that passed
+      - name: Same tree as a PR head, or same commit as a queue run, that passed
         id: reuse
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -65,7 +67,9 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22.22.0'
-          cache: npm
+          # A reused run installs nothing, and would save an empty npm cache under the key every
+          # later run reads.
+          cache: ${{ env.REUSED != 'true' && 'npm' || '' }}
       - if: env.REUSED != 'true'
         run: npm ci
       - if: env.REUSED != 'true'

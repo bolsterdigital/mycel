@@ -1,6 +1,8 @@
-<!-- A missing connection remains a visible, disabled configuration; core owns consent checks. -->
+<!-- A missing connection remains a visible, disabled configuration; core owns consent checks. Each
+     feed is a fold that says whether it can deliver, and a new one opens behind a button. A
+     refusal names its feed (`refused`), so that one stands open again. -->
 <script lang="ts">
-  import { Actions, Button, Checkbox, Field, Section } from '../ui/index.js';
+  import { Actions, Button, Checkbox, Field, Fold, Section } from '../ui/index.js';
   import { ui } from '../../../i18n/index.js';
   import type { FormDefinition, FormFeedState, ConnectionRecord } from '@mycel/core';
   import Condition from './Condition.svelte';
@@ -11,6 +13,7 @@
     availability,
     locale,
     editable,
+    refused,
   }: {
     form: FormDefinition;
     state: FormFeedState;
@@ -18,19 +21,26 @@
     availability: { id: string; failure: string | null }[];
     locale: string;
     editable: boolean;
+    /** The id in a refused post; one that no feed has belongs to the new feed. */
+    refused?: string | undefined;
   } = $props();
   const t = $derived(ui(locale));
+  const feeds = $derived(state.value.feeds.filter((feed) => feed.formId === form.id));
 </script>
 
 <Section id="feeds" title={t('admin.forms.feeds')} {locale}>
-  {#each [...state.value.feeds.filter((f) => f.formId === form.id), undefined] as feed, index}
+  {#each [...feeds, undefined] as feed, index}
     {@const id = `feed-${index}`}
-    <details>
-      <summary>{feed?.id ?? t('admin.forms.newFeed')}</summary>
-      {#if feed}<p>
-          {t('admin.forms.availability')}: {availability.find((a) => a.id === feed.id)?.failure ??
-            t('admin.forms.enabled')}
-        </p>{/if}
+    <Fold
+      label={feed?.id ?? t('admin.forms.newFeed')}
+      current={feed &&
+        `${t('admin.forms.availability')}: ${
+          availability.find((a) => a.id === feed.id)?.failure ?? t('admin.forms.enabled')
+        }`}
+      button={feed ? undefined : 'secondary'}
+      open={refused !== undefined &&
+        (feed ? feed.id === refused : !feeds.some(({ id }) => id === refused))}
+    >
       <form method="post" action="?/feed" class="ui-fields">
         <input type="hidden" name="version" value={state.version} />
         <Field
@@ -118,6 +128,6 @@
             >{/if}</Actions
         >
       </form>
-    </details>
+    </Fold>
   {/each}
 </Section>

@@ -11,9 +11,10 @@
      last to leave for the panel, where both always are, so a phone keeps one row that can be
      sticky (MY-266 PR D). Beside a logo the visible name (`data-site-name`) is the first of those to
      leave (MY-266 PR F); the link keeps the name as its `aria-label`, and a logo that carries the
-     name stands alone from the start (MY-275). A first call to action whose longest word still
-     does not fit beside the logo and Menu leaves the bar for the top of the panel (MY-284). The
-     burger turns into a cross in CSS.
+     name stands alone from the start (MY-275). Without a logo the name is the identity
+     (`data-site-name-only`): it never leaves, it takes a second line instead of pushing Menu to a
+     row of its own. A first call to action that does not fit on two lines beside the identity and
+     Menu leaves the bar for the top of the panel (MY-284). The burger turns into a cross in CSS.
      Rejected: a no-JS bar of every link that wraps (Wings and Dreamkit hid or clipped them on
      small screens instead) and a CSS breakpoint for the bar, which a long label overruns. -->
 <script lang="ts">
@@ -67,7 +68,12 @@
 {/snippet}
 
 <header class="site-header" data-site-nav data-menu-close={t('public.menu.close')}>
-  <a class="site-identity" href={chrome.home} aria-label={chrome.name}>
+  <a
+    class="site-identity"
+    href={chrome.home}
+    aria-label={chrome.name}
+    data-site-name-only={chrome.logo ? undefined : ''}
+  >
     {#if chrome.logo}<img
         src={chrome.logo.src}
         width={chrome.logo.width}

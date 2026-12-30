@@ -18,6 +18,7 @@
     base,
     choices,
     selected,
+    first,
     noBox,
     write,
     removeAction,
@@ -30,6 +31,8 @@
     /** Null for an item that cannot belong to a dossier (a dossier or a zone): nothing shows. */
     choices: DossierChoices | null;
     selected: readonly string[];
+    /** The dossiers the server listed as chosen (Choices). */
+    first: readonly string[];
     noBox: boolean;
     write: boolean;
     /** The save action, which the remove button posts to. */
@@ -58,6 +61,7 @@
         {locale}
         {invalid}
         {selected}
+        {first}
         options={choices.available.map((d) => ({ value: d.id, label: d.label }))}
       />
     {:else}

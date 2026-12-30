@@ -219,6 +219,7 @@ describe.skipIf(skip)('erasure conformance', () => {
         await formMailSubscriber({
           mailer: new MemoryMailer(),
           clock,
+          tenants: createTenantDirectory(appDb),
           uow: mailUow,
           from: { email: 'noreply@example.org' },
           access: async () => DEFAULT_ACCESS,

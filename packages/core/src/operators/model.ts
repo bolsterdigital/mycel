@@ -9,6 +9,7 @@
 // that still needs the secret compared in constant time and a format to keep stable.
 
 import { z } from 'zod';
+import { TenantStatus } from '../entitlements/model.js';
 import { Actor, Capability } from '../principal.js';
 import { sha256Hex } from '../util/digest.js';
 import { normalizeEmail } from '../util/email.js';
@@ -93,6 +94,40 @@ export const OpenInvitation = z.object({
   invitedAt: z.string().datetime(),
 });
 export type OpenInvitation = z.infer<typeof OpenInvitation>;
+
+/**
+ * Someone with access to a site as the hoster reads them: whose account at the identity provider
+ * must ask for a second step before the site may do more. `invitationOpen` marks who may not have
+ * an account there yet. No name, capability or login time: the hoster needs none of them.
+ */
+export const SiteMember = z.object({
+  operatorId: z.string().guid(),
+  email: z.string().email(),
+  invitationOpen: z.boolean(),
+});
+export type SiteMember = z.infer<typeof SiteMember>;
+
+/**
+ * Who someone is at the identity provider: the `iss` and `sub` of a validated ID token, together
+ * the key of an operator. A subject alone names nobody; another issuer may use the same one.
+ */
+export const OperatorIdentity = z
+  .object({ issuer: z.string().url().max(500), subject: z.string().min(1).max(255) })
+  .strict();
+export type OperatorIdentity = z.infer<typeof OperatorIdentity>;
+
+/**
+ * A site someone may open the admin of, as the hoster's own menu links to it. No role or
+ * capability: the admin decides on every request, the menu only shows the way there.
+ */
+export const OperatorSite = z.object({
+  tenantId: z.string().guid(),
+  slug: z.string(),
+  name: z.string(),
+  status: TenantStatus,
+  adminUrl: z.string().url(),
+});
+export type OperatorSite = z.infer<typeof OperatorSite>;
 
 /** One invitation mail per address per day beyond the first, like the reader's sign-in link. */
 export const INVITE_RESEND_COOLDOWN_SECONDS = 24 * 60 * 60;

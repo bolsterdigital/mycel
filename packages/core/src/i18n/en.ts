@@ -35,6 +35,11 @@ export const en = {
   'assist.error.consent-required': 'Consent is required for the configured processor.',
   'assist.error.restricted-content': 'Assistance for restricted content is disabled.',
   'assist.error.limit-reached': 'The assistance limit has been reached. Try again later.',
+  'assist.error.framing-image': 'This place has no image to crop.',
+  'assist.error.framing-whole': 'This layout shows the whole image, so there is nothing to crop.',
+  'assist.error.framing-restricted':
+    'A crop is only suggested for a public image on a public page.',
+  'assist.error.framing-value': 'Accept the suggested crop, or set one yourself.',
   'assist.error.stale': 'The source has changed. Request a new suggestion.',
   'assist.error.not-ready': 'This suggestion is no longer ready.',
   'assist.error.unavailable': 'No assistance provider is available.',

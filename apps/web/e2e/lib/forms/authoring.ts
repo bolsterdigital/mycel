@@ -4,6 +4,7 @@ import { login } from '../login';
 import { layoutGate, setTextSize, NARROW } from '../layout';
 import { expectNoAxeViolations } from '../axe';
 import { asOwner, withInvoker } from '../invoker';
+import { selectType } from './builder';
 import { testTenant, closeTenantWork } from '@mycel/db/testing';
 import { uuidv7 } from '@mycel/db';
 import { systemPrincipal, useCases } from '@mycel/core';
@@ -20,7 +21,7 @@ export async function authorForm(page: Page, locale: string) {
   await login(page, `/admin/${slug}/forms`, email, { 'accept-language': locale });
   const creation = page.locator('form[action="?/create"]');
   await creation.locator('[name="name"]').fill('Contact met ons');
-  await creation.locator('select').selectOption('signup');
+  await creation.locator('[name="kind"][value="signup"]').check();
   await creation.locator('button').click();
   await expect(page).toHaveURL(/\/forms\/[a-f0-9-]+$/);
   await expect(page.locator('html')).toHaveAttribute('lang', locale);
@@ -48,8 +49,7 @@ export async function authorForm(page: Page, locale: string) {
     locale === 'nl' ? 'Contact met ons' : 'Contact our team'
   );
   await page.locator(`a[href="/admin/${slug}/forms/${formId}"]`).click();
-  await page.getByText(locale === 'nl' ? 'Veld toevoegen' : 'Add field', { exact: true }).click();
-  await page.locator('a[href^="?newField=text&"]').click();
+  await selectType(page, locale, 'text');
   const field = page.locator('#edit-field');
   await field.locator('[name="label.nl"]').fill('Onderwerp');
   await field.locator('[name="label.en"]').fill('Topic');
@@ -61,9 +61,14 @@ export async function authorForm(page: Page, locale: string) {
     .filter({ has: page.locator('form[action="?/feed"]') })
     .last();
   await feed.locator('summary').first().click();
+  // A refused feed stands open again, under the notice that says why.
+  await feed.locator('[name="id"]').fill('news');
+  await feed.locator('[name="scope"]').fill('elsewhere');
+  await feed.locator('[name="command"][value="feed"]').click();
+  await expect(page.getByRole('alert')).toBeVisible();
   await feed.locator('[name="id"]').fill('news');
   await feed.locator('[name="command"][value="feed"]').click();
-  await expect(page.locator('main')).toContainText('news');
+  await expect(page.locator('#feeds summary').first()).toContainText('news');
   await page.goto(formPath + '/settings/notifications');
   const [actionId] = await configureMessages(page);
   const preview = page.locator('form[action="?/preview"]');
@@ -193,8 +198,9 @@ export async function authorForm(page: Page, locale: string) {
 async function exerciseFieldRows(page: Page, locale: string) {
   const section = page.locator('#form-fields');
   const original = section.locator('#form-field-onderwerp');
-  await page.locator('#form-preview-language').selectOption('en');
-  await page.locator('.builder-preview form[action="#public-form-preview"] button').click();
+  const english = page.locator('.builder-preview button[value$="en"]');
+  await english.click();
+  await expect(english).toHaveAttribute('aria-pressed', 'true');
   await original.click();
   await expect(page.locator('#edit-field [name="label.en"]')).toHaveValue('Topic');
   await page.locator('#edit-field [name="label.en"]').fill('Draft topic');
@@ -267,7 +273,7 @@ async function exerciseFieldRows(page: Page, locale: string) {
   await expect(mailText).toHaveValue('Draft mail');
   await decision.locator('[value="discard"]').press('Enter');
   await expect(page.locator('#edit-field [name="label.en"]')).toHaveValue('Topic');
-  await expect(page.locator('#form-preview-language')).toHaveValue('en');
+  await expect(english).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('[data-field-group="advanced"]')).toHaveAttribute('open', '');
   const returnPath = page.url();
   await page.goto(confirmPath);
@@ -282,12 +288,28 @@ async function exerciseFieldRows(page: Page, locale: string) {
   await page.locator('#edit-field [value="close"]').click();
   await page.locator('#edit-field [name="decision"][value="discard"]').click();
   await expect(original).toBeFocused();
-  const originalRow = original.locator('xpath=ancestor::li[1]');
-  const more = originalRow.locator('.field-more > summary');
+  // On a wide screen the actions of a row wait for the pointer or the keyboard. A question opens
+  // under them, and neither of them moves away from the pointer.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const actions = original.locator('xpath=ancestor::li[1]').locator('.ui-row-actions');
+  const copy = actions.locator('[name="step"][value="duplicate:onderwerp"]');
+  const remove = actions.locator('summary');
+  await page.mouse.move(0, 0);
+  await expect(actions).toHaveCSS('opacity', '0');
   await page.keyboard.press('Tab');
-  await expect(more).toBeFocused();
-  await more.press('Enter');
-  await originalRow.locator('[name="step"][value="duplicate:onderwerp"]').click();
+  await expect(copy).toBeFocused();
+  await expect(actions).toHaveCSS('opacity', '1');
+  const places = async () => [(await copy.boundingBox())!, (await remove.boundingBox())!];
+  const before = await places();
+  await remove.click();
+  await expect(actions.locator('.ui-confirm-body')).toBeVisible();
+  for (const [i, box] of (await places()).entries()) {
+    expect(Math.abs(box.x - before[i]!.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(box.y - before[i]!.y)).toBeLessThanOrEqual(box.height / 2);
+  }
+  await layoutGate(page, 'question in a field row', '#form-fields');
+  await remove.click();
+  await copy.press('Enter');
   const duplicateLink = section.locator('#form-field-onderwerp_2');
   const duplicate = duplicateLink.locator('xpath=ancestor::li[1]');
   await expect(duplicateLink).toContainText(locale === 'nl' ? 'veld 4 van 4' : 'field 4 of 4');
@@ -295,12 +317,10 @@ async function exerciseFieldRows(page: Page, locale: string) {
   await page.setViewportSize(NARROW);
   await setTextSize(page, '200%');
   const confirm = duplicate.locator('.ui-confirm');
-  await duplicate.locator('.field-more > summary').click();
+  await expect(duplicate.locator('.ui-row-actions')).toHaveCSS('opacity', '1');
   await confirm.locator('summary').click();
   await layoutGate(page, 'form field actions at 320px / 200%', '#form-fields');
-  for (const control of await duplicate
-    .locator('.ui-actions .ui-button, .field-more > summary')
-    .all()) {
+  for (const control of await duplicate.locator('.ui-row-actions .ui-button').all()) {
     const box = await control.boundingBox();
     expect(box?.width).toBeGreaterThanOrEqual(44);
     expect(box?.height).toBeGreaterThanOrEqual(44);
@@ -382,10 +402,8 @@ async function configureMessages(page: Page) {
     ['other', 'Beta', 'other'],
   ]) {
     const template = page.locator('#settings-editor');
-    await page.locator('#form-mail-advanced > summary').click();
-    const createTemplate = page.locator('a[href*="editMail=template%3A#"]');
-    await createTemplate.locator('..').locator(':scope > summary').click();
-    await createTemplate.click();
+    await page.locator('#form-mail-templates > summary').click();
+    await page.locator('a[href*="editMail=template%3A#"]').click();
     await template.locator('[name="id"]').fill(id!);
     for (const lang of ['nl', 'en']) {
       await template.locator(`[name="subject.${lang}"]`).fill(subject!);
@@ -395,19 +413,14 @@ async function configureMessages(page: Page) {
     const action = page.locator('#mail-new');
     await action.locator('a').click();
     await action.locator('[name="recipient"]').first().fill('team@example.org');
-    await action.getByText(/^(Advanced|Geavanceerd)$/).click();
     await action.locator('[name="templateId"]').selectOption(id!);
+    await action.locator('details:has([name="when.mode"]) > summary').click();
     await action.locator('[name="when.mode"]').selectOption('atom');
-    await action
-      .locator('fieldset')
-      .filter({ has: page.locator('[name="when.mode"]') })
-      .locator('details > summary')
-      .click();
     await action.locator('[name="when.0.field"]').selectOption('onderwerp');
     await action.locator('[name="when.0.value"]').fill(topic!);
     await action.locator('button[type="submit"]').click();
     await expect(page.locator('[role="alert"]')).toHaveCount(0);
-    const saved = page.locator('details[id^="mail-notification-"]').last();
+    const saved = page.locator('li[id^="mail-notification-"]').last();
     ids.push((await saved.getAttribute('id'))!.slice('mail-'.length));
   }
   return ids;

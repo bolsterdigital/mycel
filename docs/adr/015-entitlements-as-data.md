@@ -7,6 +7,7 @@
 - **Rule 7 amended again**: 2026-12-28. The last sentence of rule 7 (deleting a tenant) is worked out in rule 8 below, which replaces it; the original wording is retained in rule 7.
 - **Amended**: 2026-10-21 by ADR 017 (`sites.max` removed) and rule 7 below (over-limit, suspension and leaving); 2026-10-22 by PR #12 (`custom_domains.max` added to rule 2); 2026-10-22 by PR #12 (rule 4: the platform role); 2026-12-28 by [ADR 047](047-closed-site.md) (`public_site` added to rule 2, and rule 7 has one exception: switching that right off closes an open site to visitors)
 - **Rule 9 added**: 2026-12-28. A limit can be soft for one tenant, as data in the document; rules 3 and 7 keep their wording and hold for a hard limit.
+- **Rule 10 added**: 2026-12-29. A tenant can ask its operators for a second login step (`single_step_login`, added to the switches of rule 2).
 
 ## Context
 
@@ -41,7 +42,17 @@ Adoption of an open-source platform comes from people being able to run it and f
    5. **One function knows softness.** `enforcedLimit` gives the number at which growth is refused; every check of these two limits asks it, and no use case reads `soft_limits` itself. The seat of a new supporter is reserved past a soft limit too, so the count is right on the day the limit is hard again.
    6. **Both sides are told before and after.** From 80% of either limit the site's administrators see a standing warning in the admin, worded for what will happen (refused, or runs on), and past a soft limit that the site is over. The hoster hears when a site comes near a limit and again when it is over one, and reads `soft`, `over` and the ceiling in the usage read model of rule 6.
 
+10. **A tenant can ask for a second login step** (added 2026-12-29). A login service decides per account whether it asks for one, and an operator of one site can come from anywhere, so only Mycel can hold a site to it.
+    1. **It is a switch of the document, on by default:** `single_step_login`. On, one step is enough, so nothing changes for a self-hoster or for a login service that does not say how someone logged in. The hoster switches it off for the tenants it chooses.
+    2. **The session remembers what the login service said**, once, at login: the ID token's `amr` holds `mfa` (RFC 8176) or it does not. A session from before this rule, and a token without `amr`, count as one step.
+    3. **One place asks:** `operatorAccess`, which every admin request of a site passes, with the document read fresh. So the requirement holds from the next request, also for a session that was already running, and needs no table of sessions.
+    4. **It is a condition on who comes in, not on what a tenant may do.** An operator without the second step reaches nothing of the site in the admin, its export archive included; after a login with two steps everything is as it was. The right to export of rule 7 stands.
+    5. **It covers operator sessions only.** An API key has no login step (`api_keys` switches keys off), and a view pass that was already issued shows the site and nothing of the admin (ADR 047).
+
 ## Rejected alternatives
+
+- **The second step required of everyone, or by a setting of the installation**: a self-hoster whose login service sends no `amr` would be locked out, and a trial starts with one step on purpose.
+- **Leaving the second step to the login service**: it asks per account or per organisation, and a member of this site may belong to another one that does not ask.
 
 - **Soft as a property of a tier** (`if paying`): the document would have to know what a tier is, which rule 2 forbids. A list of limit names says the same without a plan name.
 - **Every limit can be soft**: a soft storage or operator limit removes the net and adds nothing a paying site needs.
@@ -58,4 +69,5 @@ Adoption of an open-source platform comes from people being able to run it and f
 - The hosted free tier and paid tiers are a decision for the hoster (for Bureau Bolster: the private planning sibling and the client portal), not for this repository.
 - Since 2026-12-28 (migration 0118) a tenant can be removed: `tenant_removals`, the role `mycel_removal` (ADR 011), the platform routes and `mycel tenants delete|removals`. `docs/reference/platform-api.md` § Removing a site.
 - Since 2026-12-28 the document has `soft_limits` and `mail.monthly_ceiling`, without a migration: the document is JSON on the tenant. `docs/reference/entitlements.md` § Hard and soft.
+- Since 2026-12-29 the document has `single_step_login`, without a migration. An older build refuses a document that names it, so the hoster sends it after the server is updated. `docs/reference/operators.md` § A second login step.
 - Entitlements and the usage read model were built early (PR #12) because the first hosted tenants need the caps and the branding switch.

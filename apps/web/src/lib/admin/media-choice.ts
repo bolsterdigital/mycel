@@ -27,3 +27,12 @@ export interface MediaChoice {
     credit: MediaCredit;
   } | null;
 }
+
+/** What the pickers offer, with what a form that came back had chosen beside it: each file once. */
+export const withChosen = (
+  offered: readonly MediaChoice[],
+  chosen: readonly MediaChoice[] = []
+): MediaChoice[] => [
+  ...offered,
+  ...chosen.filter((file) => !offered.some((other) => other.id === file.id)),
+];

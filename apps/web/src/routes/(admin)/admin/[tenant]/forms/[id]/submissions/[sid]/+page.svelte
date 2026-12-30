@@ -1,6 +1,6 @@
 <script lang="ts">
   import { pickAny } from '@mycel/core';
-  import { Actions, Button, Notice, PageHeader, Section } from '#lib/admin/ui/index.js';
+  import { Actions, Button, MetaList, Notice, PageHeader, Section } from '#lib/admin/ui/index.js';
   import { formatWhen } from '#lib/admin/format.js';
   import { ui, refusalCopy } from '../../../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
@@ -9,6 +9,33 @@
     t = $derived(ui(data.locale));
   const when = (date: string) =>
     formatWhen(date, { locale: data.locale, zone: data.timeZone, relative: false }).full;
+  const values = $derived(
+    s.fields.map((f) => ({
+      term: pickAny(f.label, s.locale, data.locale) ?? f.fieldId,
+      value:
+        f.state === 'discarded'
+          ? t('admin.forms.discarded')
+          : Array.isArray(f.value)
+            ? f.value.join('; ')
+            : typeof f.value === 'boolean'
+              ? t(f.value ? 'admin.forms.yes' : 'admin.forms.no')
+              : String(f.value ?? ''),
+    }))
+  );
+  const confirmation = $derived([
+    { term: t('admin.forms.locale'), value: s.locale },
+    { term: t('admin.forms.source'), value: s.pageUrl ?? '' },
+    { term: t('admin.forms.list'), value: s.list },
+    { term: t('admin.forms.consentTextVersion'), value: s.consentTextVersion },
+    {
+      term: t('admin.forms.confirmation'),
+      value: s.confirmedAt ? when(s.confirmedAt) : t('admin.forms.unconfirmed'),
+    },
+    ...(s.participationConfirmedAt
+      ? [{ term: t('admin.forms.signatureConfirmed'), value: when(s.participationConfirmedAt) }]
+      : []),
+    ...(s.version ? [{ term: t('admin.forms.definitionVersion'), value: String(s.version) }] : []),
+  ]);
 </script>
 
 <svelte:head><title>{t('admin.forms.submission')} · {data.tenant.name}</title></svelte:head>
@@ -30,36 +57,10 @@
       ><p>{t(form.scheduled ? 'admin.connections.done.replay' : 'admin.forms.noReplay')}</p></Notice
     >{/if}
   <Section id="values" title={t('admin.forms.values')} locale={data.locale}>
-    <dl>
-      {#each s.fields as f}<dt>{pickAny(f.label, s.locale, data.locale) ?? f.fieldId}</dt>
-        <dd>
-          {f.state === 'discarded'
-            ? t('admin.forms.discarded')
-            : Array.isArray(f.value)
-              ? f.value.join('; ')
-              : typeof f.value === 'boolean'
-                ? t(f.value ? 'admin.forms.yes' : 'admin.forms.no')
-                : (f.value ?? '')}
-        </dd>{/each}
-    </dl></Section
+    <MetaList items={values} /></Section
   >
   <Section id="confirmation" title={t('admin.forms.confirmation')} locale={data.locale}>
-    <dl>
-      <dt>{t('admin.forms.locale')}</dt>
-      <dd>{s.locale}</dd>
-      <dt>{t('admin.forms.source')}</dt>
-      <dd>{s.pageUrl ?? ''}</dd>
-      <dt>{t('admin.forms.list')}</dt>
-      <dd>{s.list}</dd>
-      <dt>{t('admin.forms.consentTextVersion')}</dt>
-      <dd>{s.consentTextVersion}</dd>
-      <dt>{t('admin.forms.confirmation')}</dt>
-      <dd>{s.confirmedAt ? when(s.confirmedAt) : t('admin.forms.unconfirmed')}</dd>
-      {#if s.participationConfirmedAt}<dt>{t('admin.forms.signatureConfirmed')}</dt>
-        <dd>{when(s.participationConfirmedAt)}</dd>{/if}
-      {#if s.version}<dt>{t('admin.forms.definitionVersion')}</dt>
-        <dd>{s.version}</dd>{/if}
-    </dl></Section
+    <MetaList items={confirmation} /></Section
   >
   {#if data.delivery}<Section id="delivery" title={t('admin.forms.status')} locale={data.locale}>
       {#each data.delivery.actions as action}
@@ -84,11 +85,7 @@
 </main>
 
 <style>
-  dd,
   article {
     overflow-wrap: anywhere;
-  }
-  dd {
-    white-space: pre-wrap;
   }
 </style>

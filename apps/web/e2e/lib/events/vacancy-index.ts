@@ -11,6 +11,7 @@ import { login } from '../login';
 import { isA11y } from '../project';
 import { expectNoAxeViolations } from '../axe';
 import { shareCardOf } from '../published/share-cards';
+import { cornerProblems } from '../theme/corners';
 
 async function seedVacancies(invoker: Invoker, principal: Principal) {
   const general = await invoker.run(useCases.getSiteGeneral, principal, {});
@@ -201,6 +202,7 @@ async function checkVisitorFilters(page: Page, path: string, englishPath: string
       await setTextSize(page, '200%');
       await expectNoAxeViolations(page);
       await layoutGate(page, 'vacancy-filter-actions ' + lang, 'main');
+      expect(await cornerProblems(page), 'the filters of a list').toEqual([]);
       const facts = open.locator('.overview-vacancy');
       await expect(facts).toBeVisible();
       expect(

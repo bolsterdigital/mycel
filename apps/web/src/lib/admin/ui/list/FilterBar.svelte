@@ -8,6 +8,7 @@
   import type { Snippet } from 'svelte';
   import Actions from '../display/Actions.svelte';
   import Button from '../display/Button.svelte';
+  import Fold from '../fold/Fold.svelte';
 
   let {
     label,
@@ -32,10 +33,9 @@
   {#each keep as [name, value] (name)}<input type="hidden" {name} {value} />{/each}
   {@render children()}
   {#if more}
-    <details class="ui-fold ui-filter-more" open={more.open}>
-      <summary>{more.label}</summary>
+    <Fold class="ui-filter-more" label={more.label} open={more.open}>
       <div class="ui-filter-more-fields">{@render more.fields()}</div>
-    </details>
+    </Fold>
   {/if}
   <Actions>
     <Button variant="secondary">{submit}</Button>

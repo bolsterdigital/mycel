@@ -31,6 +31,8 @@ export interface LaunchFacts {
   site: { visibility: 'public' | 'closed'; allowed: boolean };
   /** What the status page counts as asking for an administrator (`judgeOps`). */
   ops: { jobs: number; mails: number; erasures: number };
+  /** Pages and articles the site started with that nobody has changed, the home page included. */
+  examples: number;
 }
 
 const ok = (code: string): CheckOutcome => ({ result: 'pass', detail: { code } });
@@ -148,6 +150,16 @@ function opsHealthy({ ops }: LaunchFacts): CheckOutcome {
     : ok('ops-healthy.ok');
 }
 
+/** A warning, not a failure: an example says something true enough to be read as it is. */
+function examplesLeft({ examples }: LaunchFacts): CheckOutcome {
+  return examples
+    ? {
+        result: 'warn',
+        detail: { code: 'examples.left', params: { count: String(examples) } },
+      }
+    : ok('examples.none');
+}
+
 export const LAUNCH_CHECKS: Readonly<Record<LaunchCheck, (facts: LaunchFacts) => CheckOutcome>> = {
   'home-published': homePublished,
   'team-ready': teamReady,
@@ -158,4 +170,5 @@ export const LAUNCH_CHECKS: Readonly<Record<LaunchCheck, (facts: LaunchFacts) =>
   'custom-domain': customDomain,
   'site-public': sitePublic,
   'ops-healthy': opsHealthy,
+  examples: examplesLeft,
 };

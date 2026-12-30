@@ -6,9 +6,9 @@
 <script lang="ts">
   import { type BlockType } from '@mycel/core';
   import BlockFields from '../block-fields/BlockFields.svelte';
-  import { BLOCK_PRESENTATION } from '../block-presentation.js';
   import { Actions, Button } from '../ui/index.js';
   import type { MediaChoice } from '../media-choice.js';
+  import type { Arranged } from '#lib/editor/block-form.js';
   import { fill, ui } from '../../../i18n/index.js';
 
   let {
@@ -22,7 +22,8 @@
     items = [],
     people = [],
     personGroups = [],
-    invalid,
+    issues,
+    arranged,
     locale,
     wide,
     action,
@@ -48,7 +49,10 @@
     };
     people?: readonly { id: string; label: string }[];
     personGroups?: readonly { id: string; label: string }[];
-    invalid: readonly string[];
+    /** What the last save refused (`BlockFields`). */
+    issues: readonly { name: string; copy: string; values?: Record<string, string> }[];
+    /** What a button of one of its lists just did (`BlockFields`). */
+    arranged?: Arranged | undefined;
     locale: string;
     /** The page is a wide one (`BlockFields`). */
     wide: boolean;
@@ -90,10 +94,10 @@
     {items}
     {people}
     {personGroups}
-    {invalid}
+    {issues}
+    {arranged}
     {locale}
     {wide}
-    row={BLOCK_PRESENTATION[type].row}
   />
   <Actions>
     <Button formaction={action('save')}>{t('admin.block.new.add')}</Button>

@@ -66,6 +66,7 @@ import {
   useCases,
   type Block,
   type MediaCredit,
+  readIn,
 } from '@mycel/core';
 import { checkChart } from '@mycel/chart/check';
 import { chartLanguage } from './chart-tokens.js';
@@ -151,11 +152,10 @@ export function runtimeSource(deps: {
   return {
     defaultLocale,
     siteName: deps.siteName,
-    video: (id, locale) => uow.run(reader, (ctx) => videoPresentation(ctx, id, locale)),
-    creditPerson: (id) => uow.run(reader, (ctx) => resolveCreditPerson(ctx, id)),
-    async peopleGrid(props, locale) {
-      return uow.run(reader, (ctx) => resolvePeopleGrid(ctx, props, locale));
-    },
+    video: (id, locale) => readIn(uow, reader, (ctx) => videoPresentation(ctx, id, locale)),
+    creditPerson: (id) => readIn(uow, reader, (ctx) => resolveCreditPerson(ctx, id)),
+    peopleGrid: (props, locale) =>
+      readIn(uow, reader, (ctx) => resolvePeopleGrid(ctx, props, locale)),
     async form(id) {
       try {
         return await invoker.run(useCases.getForm, reader, { id });
@@ -175,14 +175,14 @@ export function runtimeSource(deps: {
     campaignCard: (campaignId, locale) =>
       invoker.run(useCases.getCampaignCard, reader, { campaignId, locale }),
     formCampaign: (formId, locale) =>
-      uow.run(reader, (ctx) => formCampaignCard(ctx, formId, locale)),
-    landingCampaign: (itemId) => uow.run(reader, (ctx) => landingCampaignOf(ctx, itemId)),
+      readIn(uow, reader, (ctx) => formCampaignCard(ctx, formId, locale)),
+    landingCampaign: (itemId) => readIn(uow, reader, (ctx) => landingCampaignOf(ctx, itemId)),
     stories: (props, locale) =>
-      uow.run(reader, (ctx) => storiesOf(ctx, props, locale, defaultLocale)),
+      readIn(uow, reader, (ctx) => storiesOf(ctx, props, locale, defaultLocale)),
     overview: (props, locale, page, filters) =>
       invoker.run(useCases.getOverview, reader, { props, locale, page, filters }),
     itemPath: (itemId, locale) =>
-      uow.run(reader, (ctx) => publicItemPath(ctx, itemId, locale, defaultLocale)),
+      readIn(uow, reader, (ctx) => publicItemPath(ctx, itemId, locale, defaultLocale)),
   };
 }
 

@@ -39,7 +39,7 @@ import {
   type FieldError,
   type Posted,
 } from '#lib/editor/block-form.js';
-import { addButtonLists } from '#lib/admin/block-presentation.js';
+import { listOptions } from '#lib/admin/block-presentation.js';
 import { fromArticleEditor } from '#lib/editor/article-document.js';
 import { documentFrom, type FormValues } from './content-admin.js';
 import { operationIssues, type FieldIssue } from './content-blocks.js';
@@ -51,16 +51,37 @@ export const blockPrefix = (id: string): string => `b.${id}.`;
 /** The name prefix of the fields of the block that is not stored yet. */
 export const NEW_BLOCK = 'new.';
 
-/** A block's form values; a list the editor shows as a row gets an add button, no spare row. */
+/** A block's form values, with the rows its lists offer in the editor (`listOptions`). */
 export const blockFormValues = (type: BlockType, props: unknown, locales: readonly string[]) =>
   formValues(
     BLOCK_DEFINITIONS[type].fields,
     props as Record<string, unknown> | undefined,
     locales,
-    {
-      addButton: addButtonLists(type),
-    }
+    listOptions(type)
   );
+
+/**
+ * The list a form name stands for, when the editor arranges it with buttons: a list of a block
+ * the document has (`b.<id>.p.<key>`) or of the block being added (`new.p.<key>`). `chosen` is a
+ * list whose rows come from the library; it may be empty in the form, and the save says how many it
+ * takes. Any other name is null.
+ */
+export function arrangedList(
+  name: string,
+  blocks: readonly { id: string; type: BlockType }[],
+  pendingType: string | undefined
+): { min: number; max: number; chosen: boolean } | null {
+  const match = /^(?:b\.([0-9a-f-]{36})|new)\.p\.([a-z][a-zA-Z]*)$/.exec(name);
+  if (!match) return null;
+  const [, blockId, key = ''] = match;
+  const type = blockId ? blocks.find((b) => b.id === blockId)?.type : pendingType;
+  if (!type || !(type in BLOCK_DEFINITIONS)) return null;
+  const { addButton, chosen } = listOptions(type as BlockType);
+  const field = BLOCK_DEFINITIONS[type as BlockType].fields.find((f) => f.key === key);
+  if (field?.kind !== 'list' || ![...addButton, ...chosen].includes(key)) return null;
+  const isChosen = chosen.includes(key);
+  return { min: isChosen ? 0 : field.min, max: field.max, chosen: isChosen };
+}
 
 /** The names under `prefix`, without it. */
 export function within(posted: Posted, prefix: string): Posted {
@@ -105,6 +126,26 @@ export function pendingBlock(
           ? { after: anchor }
           : null;
   return at && { type: type as BlockType, place: at };
+}
+
+/**
+ * The pending block a post carries in those hidden fields, among the blocks that are there now.
+ * One whose neighbour is gone (someone else removed it meanwhile) goes to the end: the screen
+ * shows a new block beside a stored one, so at its old place its words would be gone too.
+ */
+export function postedBlock(
+  values: Readonly<Record<string, unknown>>,
+  blocks: readonly { id: string }[]
+): PendingBlock | null {
+  const field = (name: string) => {
+    const value = values[`${NEW_BLOCK}${name}`];
+    return typeof value === 'string' ? value : null;
+  };
+  const type = field('type');
+  const ids = blocks.map((b) => b.id);
+  return (
+    pendingBlock(type, field('place'), field('anchor'), ids) ?? pendingBlock(type, 'end', null, ids)
+  );
 }
 
 /** The hidden fields that carry a pending block through a post. */
@@ -333,7 +374,7 @@ export function pendingUntouched(
   locales: readonly string[]
 ): boolean {
   const fields = BLOCK_DEFINITIONS[p.type].fields;
-  const empty = formValues(fields, undefined, locales);
+  const empty = blockFormValues(p.type, undefined, locales);
   const typed = within(posted, NEW_BLOCK);
   const asShown = typed
     .names()
@@ -451,12 +492,16 @@ export function formFieldOf(name: string, values: Readonly<Record<string, unknow
 /**
  * A block issue as the summary lists it: the control it links to (`formFieldOf`) and, for a list
  * refused as a whole, the list it is about, so the words say "Cards" and not the first row's
- * first field.
+ * first field. A list whose rows are chosen shows none of their fields: there the link leads to
+ * the list itself, which its grid carries as its id.
  */
 export function blockIssueField(
   name: string,
-  values: Readonly<Record<string, unknown>>
+  values: Readonly<Record<string, unknown>>,
+  blocks: readonly { id: string; type: BlockType }[] = [],
+  pending: PendingBlock | null = null
 ): { name: string; list?: string } {
+  if (arrangedList(name, blocks, pending?.type)?.chosen) return { name, list: name };
   const field = formFieldOf(name, values);
   return `${name}.rows` in values ? { name: field, list: name } : { name: field };
 }

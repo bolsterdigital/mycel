@@ -1,0 +1,323 @@
+/* The photos of a gallery on the edit screen: the empty surface, the grid of tiles, the dialog of
+   one photo and the strip at rest. A file of its own because ui.css is at its ceiling
+   (scripts/gates/file-size); same layer and the same tokens.
+
+   A tile shows the photo in the box and on the focal point the site's grid crops it to
+   (theme/blocks/gallery.css), so what falls out of the crop is seen here first. The columns follow
+   the room the block column has, in rem, so larger text gets fewer of them. Rejected: the height of
+   each photo itself, which makes an order nobody can follow from left to right.
+
+   Narrow-screen rules (skill ui-action-layout): one column at 320 CSS px and 200% text, labels
+   whole, each button at least 44 px; a tile's menu opens under its buttons (row-editor.css). */
+/* The order of the layers, as admin.css and base.css state it (see row-editor.css). */
+@layer tokens, base, components;
+
+@layer components {
+  .ui-photos {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+    container-type: inline-size;
+  }
+  .ui-photos p {
+    margin: 0;
+  }
+  .ui-photos:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  .ui-photos[data-refused] {
+    padding: var(--space-1);
+    border: var(--control-border-width) solid var(--status-error-fg);
+    border-radius: var(--radius);
+  }
+  .ui-photos-empty {
+    display: grid;
+    justify-items: center;
+    gap: var(--space-1);
+    padding: var(--space-3) var(--space-1);
+    text-align: center;
+    border: 2px dashed var(--color-border-strong);
+    border-radius: var(--radius);
+  }
+  .ui-photos-empty > .ui-button {
+    justify-self: center;
+  }
+  .ui-photos-empty[data-drop-at] {
+    background: var(--status-neutral-bg);
+    border-color: var(--color-link);
+  }
+  /* A promise the script keeps, for someone with a pointer to drag with. */
+  .ui-photos-drop {
+    display: none;
+  }
+  @media (scripting: enabled) and (hover: hover) {
+    .ui-photos-drop {
+      display: block;
+    }
+  }
+  .ui-photos-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-0) var(--space-2);
+  }
+  .ui-photos-left {
+    display: flex;
+    gap: var(--space-1);
+    overflow-wrap: anywhere;
+  }
+  .ui-photo-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  @container (min-width: 16rem) {
+    .ui-photo-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-2) var(--space-1);
+    }
+  }
+  @container (min-width: 32rem) {
+    .ui-photo-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-2);
+    }
+  }
+  @container (min-width: 42rem) {
+    .ui-photo-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  .ui-photo {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-0);
+    min-width: 0;
+  }
+  .ui-photo > img,
+  .ui-photo-gone,
+  .ui-photo-strip-photos > * {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    background: var(--color-body-bg);
+    border-radius: var(--radius-sm);
+  }
+  .ui-photo-gone {
+    padding: var(--space-1);
+    overflow: auto;
+    font-size: var(--step--1);
+    overflow-wrap: anywhere;
+    border: 1px dashed var(--color-border-strong);
+  }
+  .ui-photo[data-refused] > img {
+    outline: var(--control-border-width) solid var(--status-error-fg);
+    outline-offset: 2px;
+  }
+  /* One line: the tile says which photo this is; the whole description is in its dialog. */
+  .ui-photo-words {
+    display: flex;
+    align-items: center;
+    gap: var(--space-0);
+    min-width: 0;
+    font-size: var(--step--1);
+  }
+  .ui-photo-words > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* A signal is read whole, also where the tile is too narrow for it on one line. */
+  .ui-photo-words.attention {
+    font-weight: 600;
+    color: var(--color-warning-fg);
+  }
+  .ui-photo-words.attention > span {
+    overflow: visible;
+    white-space: normal;
+  }
+  /* Floated, the button shares its line with the menu's as long as both fit, whatever the words
+     and the size of the text, and the menu opens under both without moving either. Rejected: a
+     wrapping row, in which the opened menu took its own button to the next line. */
+  .ui-photo-actions {
+    display: flow-root;
+  }
+  .ui-photo-edit {
+    float: inline-start;
+    min-height: var(--tap);
+    min-width: var(--tap);
+    padding: 0;
+    color: var(--color-link);
+    font: inherit;
+    font-weight: 600;
+    text-align: start;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+  /* The photo is the button's too: one stop for the keyboard, the whole photo for the pointer. */
+  .ui-photo-edit::after {
+    content: '';
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: 0;
+    aspect-ratio: 4 / 3;
+    border-radius: var(--radius-sm);
+  }
+  .ui-photo-edit:hover {
+    text-decoration: underline;
+  }
+  .ui-photo-edit:hover::after {
+    box-shadow: inset 0 0 0 3px var(--color-link);
+  }
+  .ui-photo-edit:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  .ui-photo-edit:focus-visible::after {
+    box-shadow: 0 0 0 3px var(--color-focus);
+  }
+  .ui-photo .ui-row-more {
+    display: block;
+    margin-inline-start: 0;
+    text-align: end;
+  }
+  .ui-photo .ui-row-more-menu {
+    clear: both;
+  }
+  .ui-photo-add {
+    display: grid;
+    align-items: start;
+    min-width: 0;
+  }
+  .ui-photo-grid > .ui-photo-add > .ui-button {
+    flex-direction: column;
+    inline-size: 100%;
+    aspect-ratio: 4 / 3;
+    block-size: auto;
+    white-space: normal;
+    border: 2px dashed var(--color-border-strong);
+    box-shadow: none;
+  }
+
+  /* One photo. The dialog keeps one height, so its buttons stay under the pointer from photo to
+     photo whatever its fields hold. */
+  .ui-dialog:has(> .ui-dialog-body > .ui-photo-fields) {
+    block-size: min(48rem, 100% - 2 * var(--gutter));
+  }
+  .ui-photo-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+  .ui-photo-fields > p {
+    margin: 0;
+  }
+  .ui-photo-fields > p:empty {
+    display: none;
+  }
+  .ui-photo-large {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+    max-block-size: min(16rem, 36dvh);
+    object-fit: contain;
+    background: var(--color-body-bg);
+    border-radius: var(--radius-sm);
+  }
+  /* The photo stands above: here only its name and the way to another one. */
+  .ui-photo-fields .ui-media-picker > legend {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .ui-photo-fields .ui-media-picker-current > img {
+    display: none;
+  }
+  /* The box under the description keeps its place when the description steps aside for it. */
+  .ui-photo-fields > [data-alt-of][hidden] {
+    display: block;
+    visibility: hidden;
+  }
+  /* The caption's own words when it has its own, the file's when it follows the file. */
+  .ui-photo-fields .ui-caption {
+    display: grid;
+    gap: var(--space-0);
+  }
+  .ui-photo-fields .ui-caption:has(option[value='own']:not(:checked)) > .ui-caption-own,
+  .ui-photo-fields .ui-caption:has(option[value='inherit']:not(:checked)) > .ui-caption-file {
+    display: none;
+  }
+  .ui-photo-fields .ui-caption-own {
+    margin-block-start: var(--space-1);
+  }
+  .ui-photo-place {
+    margin-inline-end: auto;
+  }
+  /* What needs the script to do anything. */
+  @media (scripting: none) {
+    .ui-photo-step,
+    .ui-media-picker[data-lazy] [command='show-modal'] {
+      display: none;
+    }
+    /* The link of a refusal opens the photo it is about in place, as wide as the grid. */
+    .ui-photo:has(> .ui-dialog:not([open]) :target) {
+      grid-column: 1 / -1;
+    }
+    .ui-photo > .ui-dialog:not([open]):has(:target) {
+      position: static;
+      display: flex;
+      flex-direction: column;
+      inline-size: auto;
+      margin: 0;
+    }
+  }
+
+  .ui-photo-strip {
+    display: grid;
+    gap: var(--space-1);
+    container-type: inline-size;
+  }
+  .ui-photo-strip p {
+    margin: 0;
+  }
+  .ui-photo-strip-photos {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-0);
+  }
+  @container (min-width: 28rem) {
+    .ui-photo-strip-photos {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+  }
+  @container (min-width: 40rem) {
+    .ui-photo-strip-photos {
+      grid-template-columns: repeat(9, minmax(0, 1fr));
+    }
+  }
+  .ui-photo-strip-more {
+    display: grid;
+    place-items: center;
+    font-weight: 600;
+  }
+  .ui-photo-strip-gone {
+    border: 1px dashed var(--color-border-strong);
+  }
+  /* While the block is open the grid shows the same photos. */
+  .ui-block-card:has(> .ui-block-card-content > .ui-block-card-fold[open]) .ui-photo-strip {
+    display: none;
+  }
+}

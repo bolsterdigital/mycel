@@ -25,6 +25,7 @@ const facts = (over: Partial<LaunchFacts> = {}): LaunchFacts => ({
   ],
   site: { visibility: 'public', allowed: true },
   ops: { jobs: 0, mails: 0, erasures: 0 },
+  examples: 0,
   ...over,
 });
 
@@ -123,6 +124,7 @@ describe('launch checks', () => {
       'site-public.not-allowed',
     ],
     ['ops-healthy', { ops: { jobs: 2, mails: 0, erasures: 1 } }, 'warn', 'ops-healthy.attention'],
+    ['examples', { examples: 4 }, 'warn', 'examples.left'],
   ] as const)('%s: %o gives %s', (check, over, result, code) => {
     const outcome = run(check, over as Partial<LaunchFacts>);
     expect(outcome.result).toBe(result);

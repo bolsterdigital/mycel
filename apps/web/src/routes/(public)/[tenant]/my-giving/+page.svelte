@@ -69,7 +69,7 @@
           value={failure?.email ?? ''}
         />
       </div>
-      <button type="submit">{labels.requestSubmit}</button>
+      <button type="submit" class="button">{labels.requestSubmit}</button>
     </form>
   {:else}
     <p>{labels.suspended}</p>

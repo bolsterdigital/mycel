@@ -91,6 +91,7 @@ describe('operator profile claims', () => {
       operatorId: 'operator',
       email: 'operator@example.test',
       name: 'Operator',
+      secondStep: false,
       issuedAt: new Date(0),
       expiresAt: new Date(1),
     };

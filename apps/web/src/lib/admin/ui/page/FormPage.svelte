@@ -1,5 +1,5 @@
 <!-- The form pattern (brief #56 § B) for a new item or block: one narrow column, the fields in
-     groups and save and cancel always in the same place, at the end of the form, save first. -->
+     groups in a white card, and save and cancel always in the same place, at the end of the form, save first. -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import Actions from '../display/Actions.svelte';
@@ -47,7 +47,7 @@
   <PageHeader {title} {locale} {breadcrumb} {description} {actions} />
   {#if notices}{@render notices()}{/if}
   {#if lead}{@render lead()}{/if}
-  <form method="post" {action} {enctype}>
+  <form method="post" {action} {enctype} class="ui-form-card">
     <div class="ui-fields">{@render children()}</div>
     <Actions stack>
       <Button>{submit}</Button>

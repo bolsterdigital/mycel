@@ -7,19 +7,21 @@
      optional group a "use" checkbox, a list its rows plus one empty row to add an entry. The
      controls are the shared Field, Fieldset and Checkbox (brief #56), so a block form looks like
      every other form of the admin; a refusal marks its control and is listed in the summary.
-     With `groups` (MY-110 A), the content fields come first and the rarer ones fold under
-     "Display" and "Source and credits"; a fold with a refused field starts open. An image's
+     With `groups` (MY-110 A), the content fields come first and the rarer ones (`display` and
+     `source` of BLOCK_PRESENTATION) fold under those two labels; a fold with a refused field
+     starts open. An image's
      caption says what it inherits from the file; its alt field is marked for the screen's
      script, which hides it while the image is decorative and the field is empty.
-     With `row`, one list is shown as the row the site shows: its entries side by side,
-     typed in place, its style a choice above them; adding, moving and removing an entry are
-     submits to `arrange`, which shows the form again with nothing saved, so the row changes the
-     same way with and without JavaScript. -->
+     A row's list is shown as the row the site shows: its entries side by side, typed in place, its
+     style a choice above them. A gallery's is a grid of photos (`PhotoGrid`): chosen from the
+     library, with the fields of one photo in a dialog. Adding, moving and removing an entry are
+     submits to `arrange`, which shows the form again with nothing saved, so both change the same
+     way with and without JavaScript. -->
 <script lang="ts">
-  import HeroAltRow from '../hero-alt/HeroAltRow.svelte';
+  import HeroAltRow from '../ui/edit/HeroAltRow.svelte';
   import WritingSurface from '#lib/editor/WritingSurface.svelte';
   import { toTiptap } from '#lib/editor/article-document.js';
-  import { mediaKeyOf } from '#lib/editor/block-form.js';
+  import { mediaKeyOf, type Arranged } from '#lib/editor/block-form.js';
   import { fromMarkdown } from '#lib/editor/markdown.js';
   import {
     BLOCK_DEFINITIONS,
@@ -33,9 +35,22 @@
   } from '@mycel/core';
   import { readTable, writeNumber } from '#lib/editor/chart-table.js';
   import { BLOCK_PRESENTATION } from '../block-presentation.js';
+  import { fieldWords } from '../issue-label.js';
   import RowCard from './RowCard.svelte';
   import TargetPicker from './TargetPicker.svelte';
-  import { Button, Checkbox, Choices, Field, Fieldset, Icon, MediaPicker } from '../ui/index.js';
+  import {
+    ArrangeMenu,
+    Button,
+    Checkbox,
+    Choices,
+    Field,
+    Fieldset,
+    Icon,
+    MediaPicker,
+    PhotoCaption,
+    PhotoGrid,
+    Fold,
+  } from '../ui/index.js';
   import type { MediaChoice } from '../media-choice.js';
   import { fill, isUiKey, ui, type UiKey } from '../../../i18n/index.js';
   import { shortId, withAbsent } from '../people/absent.js';
@@ -86,21 +101,15 @@
     };
     people?: readonly Option[];
     personGroups?: readonly Option[];
-    /** Names with a refusal, marked `aria-invalid`. */
-    invalid: readonly string[];
+    /** What the last save refused, by form name: marked `aria-invalid`. */
+    issues: readonly { name: string; copy: string; values?: Record<string, string> }[];
     locale: string;
-    /** Top-level keys folded under "Display" and "Source and credits", with their legends. */
-    groups?:
-      | {
-          display: readonly string[];
-          source: readonly string[];
-          labels: { display: string; source: string };
-        }
-      | undefined;
+    /** The legends of the two folds; without them every field stands in the open. */
+    groups?: { display: string; source: string } | undefined;
     /** The page is a wide one, which decides some fields itself (`readingOnly`). */
     wide?: boolean;
-    /** One list shown as a row, and its style key (BLOCK_PRESENTATION). */
-    row?: { list: string; style: string } | undefined;
+    /** What a button of a list just did, when the form came back from one (`arrange`). */
+    arranged?: Arranged | undefined;
     imageDescription?: {
       image: string;
       alt: Record<string, string> | null;
@@ -122,16 +131,30 @@
     items = [],
     people = [],
     personGroups = [],
-    invalid,
+    issues,
     locale,
     groups,
     wide = false,
-    row,
+    arranged,
     imageDescription: suppliedDescription,
   }: Props = $props();
   const fields = $derived(suppliedFields ?? (block ? BLOCK_DEFINITIONS[block.type].fields : []));
   const imageDescription = $derived(suppliedDescription ?? block?.image?.description);
   const t = $derived(ui(locale));
+  const invalid = $derived(issues.map((issue) => issue.name));
+  const shape = $derived(block && BLOCK_PRESENTATION[block.type]);
+  /** How the editor shows one of the block's lists, when not as rows of fields. */
+  const row = $derived(shape?.row);
+  const tiles = $derived(shape?.tiles);
+  /** The top-level keys that stand in a fold. */
+  const folds = $derived(
+    groups && shape
+      ? [
+          { label: groups.display, keys: shape.display },
+          { label: groups.source, keys: shape.source },
+        ].filter(({ keys }) => keys.length)
+      : []
+  );
   /** An erased person's id still in the block (ADR 034): shown, removable, never offered. */
   const absentLabel = (id: string) => fill(t('admin.people.absent'), { id: shortId(id) });
   /** The edit screen's `arrange` action, in the locale the form shows, as every action carries. */
@@ -205,15 +228,18 @@
   const assetOf = (captionName: string) =>
     media.find((m) => m.id === v(captionName.replace(/caption$/, 'mediaId')));
   const inGroup = (key: string) =>
-    (!!groups && (groups.display.includes(key) || groups.source.includes(key))) ||
+    folds.some(({ keys }) => keys.includes(key)) ||
+    key === tiles?.list ||
     (!!row && (key === row.list || key === row.style));
-  const rowList = $derived(
-    row
-      ? fields.find(
-          (f): f is Extract<BlockField, { kind: 'list' }> => f.key === row.list && f.kind === 'list'
-        )
-      : undefined
-  );
+  const listOf = (key: string | undefined) =>
+    fields.find(
+      (f): f is Extract<BlockField, { kind: 'list' }> => f.key === key && f.kind === 'list'
+    );
+  const rowList = $derived(listOf(row?.list));
+  const photoList = $derived(listOf(tiles?.list));
+  const photosName = $derived(`${prefix}p.${tiles?.list}`);
+  /** A gallery without photos asks one thing; how it looks comes once there is something to see. */
+  const unfilled = $derived(!!photoList && !Number(v(`${photosName}.rows`)));
   const rowStyle = $derived(
     row
       ? fields.find(
@@ -228,7 +254,7 @@
   /** A field with a `when` shows while the block's choice holds one of its values (a chart's type). */
   const shown = (f: BlockField) =>
     f.kind !== 'computed' &&
-    !(wide && block && BLOCK_PRESENTATION[block.type].readingOnly?.includes(f.key)) &&
+    !(wide && shape?.readingOnly?.includes(f.key)) &&
     (!opening || ['layout', 'pinned', 'width'].includes(f.key)) &&
     (!f.when || f.when.is.includes(v(`${prefix}p.${f.when.key}`)));
   /** The chart type the form shows, for the table's hint and the choices made from the table. */
@@ -247,17 +273,25 @@
           id: String(of === 'count' ? i + 1 : i),
           label: of === 'count' ? String(i + 1) : String(r[0] ?? i + 1),
         }));
+  const personOptions = (chosen: string) =>
+    withAbsent(
+      references?.people ?? people,
+      (o) => o.id,
+      [chosen],
+      (absent) => ({ id: absent, label: absentLabel(absent) })
+    );
   const hasRichText = (fs: readonly BlockField[]): boolean =>
     fs.some((f) => f.kind === 'rich-text' || ('fields' in f && hasRichText(f.fields)));
 </script>
 
-{#snippet input(name: string, text: string, multiline = false)}
+{#snippet input(name: string, text: string, multiline = false, start = false)}
   <Field id={id(name)} label={text} {locale} invalid={bad(name)}>
     {#snippet control(attributes)}
       {#if multiline}
         <textarea {name} rows="3" {...attributes}>{v(name)}</textarea>
       {:else}
-        <input {name} type="text" value={v(name)} {...attributes} />
+        <!-- svelte-ignore a11y_autofocus (where a dialog starts; on a page nothing asks for it) -->
+        <input {name} type="text" value={v(name)} {...attributes} autofocus={start} />
       {/if}
     {/snippet}
   </Field>
@@ -393,9 +427,9 @@
         {@render select(
           `${name}.${l}.mode`,
           t('admin.block.caption.mode'),
-          ['inherit', 'hide', 'own'].map((m) => ({
+          (['inherit', 'hide', 'own'] as const).map((m) => ({
             id: m,
-            label: t(`admin.block.caption.${m}` as UiKey),
+            label: t(`admin.block.caption.${m}`),
           }))
         )}
         {@render input(`${name}.${l}`, t('admin.block.caption.own'), true)}
@@ -524,29 +558,14 @@
       selected={[v(name)]}
       options={[
         { value: '', label: t('admin.block.none') },
-        ...withAbsent(
-          (references?.people ?? people).map((p) => ({ value: p.id, label: p.label })),
-          (o) => o.value,
-          [v(name)],
-          (absent) => ({ value: absent, label: absentLabel(absent) })
-        ),
+        ...personOptions(v(name)).map((p) => ({ value: p.id, label: p.label })),
       ]}
     />
   {:else if f.kind === 'reference' && (f.to === 'person' || f.to === 'person_group')}
     {@render select(
       name,
       label(f.key),
-      f.to === 'person'
-        ? withAbsent(
-            references?.people ?? people,
-            (o) => o.id,
-            [v(name)],
-            (absent) => ({
-              id: absent,
-              label: absentLabel(absent),
-            })
-          )
-        : (references?.personGroups ?? personGroups),
+      f.to === 'person' ? personOptions(v(name)) : (references?.personGroups ?? personGroups),
       t('admin.block.none')
     )}
   {:else if f.kind === 'reference'}
@@ -671,13 +690,13 @@
         <div class="ui-image-use">
           {#each f.fields.filter((sub) => sub.key !== media) as sub (sub.key)}
             {#if sub.kind === 'group'}
-              <details
-                class="ui-fold ui-block-group"
+              <Fold
+                class="ui-block-group"
+                label={t('admin.block.group.source')}
                 open={invalid.some((n) => n.startsWith(`${name}.${sub.key}`))}
               >
-                <summary>{t('admin.block.group.source')}</summary>
                 {@render field(sub, `${name}.${sub.key}`)}
-              </details>
+              </Fold>
             {:else}{@render field(sub, `${name}.${sub.key}`)}{/if}
           {/each}
         </div>
@@ -709,7 +728,6 @@
   {@const name = `${prefix}p.${list.key}`}
   {@const rows = Number(v(`${name}.rows`)) || 0}
   {@const styleName = `${prefix}p.${style?.key}`}
-  {@const step = (move: string, i: number) => `${name}|${move}|${i}`}
   <div class="ui-row-editor">
     {#if style}
       <fieldset class="ui-row-style">
@@ -733,46 +751,22 @@
         <RowCard>
           <div class="ui-row-head">
             <span class="ui-row-number">{fill(t('admin.block.row.card'), { n: i + 1 })}</span>
-            <details class="ui-row-more">
-              <summary aria-label={fill(t('admin.block.row.moreFor'), { n: i + 1 })}
-                ><Icon name="ellipsis" /><span>{t('admin.block.row.more')}</span></summary
-              >
-              <div class="ui-row-more-menu">
-                {#if i > 0}
-                  <button
-                    type="submit"
-                    formaction={arrange}
-                    formnovalidate
-                    name="arrange"
-                    value={step('earlier', i)}
-                    ><Icon name="arrow-left" />{t('admin.block.row.earlier')}</button
-                  >
-                {/if}
-                {#if i < rows - 1}
-                  <button
-                    type="submit"
-                    formaction={arrange}
-                    formnovalidate
-                    name="arrange"
-                    value={step('later', i)}
-                    ><Icon name="arrow-right" />{t('admin.block.row.later')}</button
-                  >
-                {/if}
-                {#if rows > list.min}
-                  <button
-                    class="danger"
-                    type="submit"
-                    formaction={arrange}
-                    formnovalidate
-                    name="arrange"
-                    value={step('remove', i)}
-                    ><Icon name="trash-2" />{t('admin.block.row.remove')}</button
-                  >
-                {:else}
-                  <p class="ui-hint">{fill(t('admin.block.row.atLeast'), { n: list.min })}</p>
-                {/if}
-              </div>
-            </details>
+            <ArrangeMenu
+              action={arrange}
+              list={name}
+              index={i}
+              count={rows}
+              label={fill(t('admin.block.row.moreFor'), { n: i + 1 })}
+              words={{
+                more: t('admin.block.row.more'),
+                earlier: t('admin.block.row.earlier'),
+                later: t('admin.block.row.later'),
+                remove: t('admin.block.row.remove'),
+              }}
+              kept={rows > list.min
+                ? undefined
+                : fill(t('admin.block.row.atLeast'), { n: list.min })}
+            />
           </div>
           <input type="hidden" name="{name}.{i}.from" value={v(`${name}.${i}.from`)} />
           {#each list.fields as sub (sub.key)}
@@ -788,7 +782,7 @@
           formaction={arrange}
           formnovalidate
           name="arrange"
-          value={step('add', rows)}><Icon name="plus" />{t('admin.block.row.add')}</Button
+          value="{name}|add|{rows}"><Icon name="plus" />{t('admin.block.row.add')}</Button
         >
       {/if}
       <span class="ui-hint">{fill(t('admin.block.row.count'), { n: rows, max: list.max })}</span>
@@ -796,32 +790,101 @@
   </div>
 {/snippet}
 
-{#if row && rowList}{@render rowEditor(rowList, rowStyle, arrange)}{/if}
-{#each fields as f (f.key)}
-  {#if !inGroup(f.key) && shown(f)}{@render field(f, `${prefix}p.${f.key}`)}{/if}
-{/each}
-{#if groups}
-  {#each [['display', groups.display], ['source', groups.source]] as const as [kind, keys] (kind)}
-    {#if keys.length}
-      <details class="ui-fold ui-block-group" open={refusedIn(keys)}>
-        <summary>{groups.labels[kind]}</summary>
-        {#each fields.filter((f) => keys.includes(f.key) && shown(f)) as f (f.key)}
-          {@render field(f, `${prefix}p.${f.key}`)}
-        {/each}
-      </details>
-    {/if}
+{#snippet photoField(index: number, key: string, photo: MediaChoice | undefined)}
+  {@const f = photoList?.fields.find((candidate) => candidate.key === key)}
+  {@const name = `${photosName}.${index}.${key}`}
+  {#if f?.kind === 'media'}
+    <MediaPicker
+      id={id(name)}
+      {name}
+      label={label(f.key)}
+      {locale}
+      value={v(name)}
+      options={media}
+      {base}
+      {upload}
+      invalid={bad(name)}
+      lazy
+      change={t('admin.block.photos.another')}
+    />
+  {:else if f?.key === 'alt'}
+    <!-- Most photos lack only this, so their dialog opens on it. -->
+    <div class="ui-block-alt" data-alt-of="{photosName}.{index}.decorative">
+      {#each locales as l, i (l)}
+        {@render input(`${name}.${l}`, `${label(f.key)}${per(l)}`, false, i === 0)}
+      {/each}
+    </div>
+  {:else if f?.kind === 'caption'}
+    <PhotoCaption
+      id={id(name)}
+      {name}
+      {values}
+      {invalid}
+      {locales}
+      {locale}
+      inherited={photo?.card?.caption}
+    />
+  {:else if f?.kind === 'group'}
+    <Checkbox
+      id={id(`${name}.present`)}
+      name="{name}.present"
+      label={fill(t('admin.block.use'), { what: label(f.key) })}
+      checked={v(`${name}.present`) === 'on'}
+    />
+    {#each f.fields as sub (sub.key)}
+      {@const subName = `${name}.${sub.key}`}
+      {#if sub.kind === 'reference'}
+        <!-- One line per person and photo: the searchable list of a single image is ten. -->
+        {@render select(subName, label(sub.key), personOptions(v(subName)), t('admin.block.none'))}
+      {:else}{@render field(sub, subName)}{/if}
+    {/each}
+  {:else if f}{@render field(f, name)}{/if}
+{/snippet}
+
+{#snippet ungrouped()}
+  {#each fields as f (f.key)}
+    {#if !inGroup(f.key) && shown(f)}{@render field(f, `${prefix}p.${f.key}`)}{/if}
   {/each}
+{/snippet}
+
+{#if row && rowList}{@render rowEditor(rowList, rowStyle, arrange)}{/if}
+{#if photoList}
+  <PhotoGrid
+    id={id(photosName)}
+    list={photosName}
+    {values}
+    {media}
+    {locale}
+    work={locales[0] ?? locale}
+    max={photoList.max}
+    action={arrange}
+    {base}
+    {upload}
+    {arranged}
+    refused={issues.map((issue) => ({
+      name: issue.name,
+      words: `${fieldWords(t, issue.name, locales)}: ${fill(t(issue.copy as UiKey), issue.values ?? {})}`,
+    }))}
+    control={photoField}
+  />
 {/if}
+{#if unfilled}<div hidden>{@render ungrouped()}</div>{:else}{@render ungrouped()}{/if}
+{#each folds as { label, keys } (label)}
+  <Fold class="ui-block-group" {label} open={refusedIn(keys)} hidden={unfilled}>
+    {#each fields.filter((f) => keys.includes(f.key) && shown(f)) as f (f.key)}
+      {@render field(f, `${prefix}p.${f.key}`)}
+    {/each}
+  </Fold>
+{/each}
 {#if fields.length === 0}
   <p class="ui-hint">{t('admin.block.noFields')}</p>
 {/if}
 {#if hasRichText(fields)}
-  <details class="ui-fold markdown-help" id={help}>
-    <summary>{t('admin.block.markdown.title')}</summary>
+  <Fold id={help} label={t('admin.block.markdown.title')}>
     <ul>
       {#each ['headings', 'marks', 'lists', 'breaks', 'links', 'notes', 'lang', 'escape'] as k (k)}
         <li>{t(`admin.block.markdown.${k}` as UiKey)}</li>
       {/each}
     </ul>
-  </details>
+  </Fold>
 {/if}

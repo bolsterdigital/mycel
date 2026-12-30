@@ -125,7 +125,8 @@ export const site: Partial<Record<UiKey, string>> = {
   'admin.site.field.baseSize': 'Basistekstgrootte',
   'admin.site.field.scaleRatio': 'Schaalverhouding',
   'admin.site.field.measure': 'Tekstbreedte',
-  'admin.site.field.radius': 'Hoekafronding',
+  'admin.site.field.radius': 'Hoekafronding van vlakken en kaarten',
+  'admin.site.field.radius.hint': 'Ook voor beelden. Knoppen en invoervelden gaan mee tot 12 px.',
   'admin.site.field.density': 'Ruimte tussen elementen',
   'admin.site.field.headingWeight': 'Kopdikte',
   'admin.site.saveTheme': 'Thema opslaan',
@@ -362,6 +363,13 @@ export const site: Partial<Record<UiKey, string>> = {
   'admin.domains.visibility.notAllowed':
     'Openbaar zetten kan nu niet: dat staat voor deze site uit. Vraag je hoster om het aan te zetten.',
   'admin.domains.visibility.open': 'Zet de site openbaar',
+  'admin.domains.visibility.examples': 'Mogen de voorbeelden eerst weg?',
+  'admin.domains.visibility.examples.left.one':
+    '{n} voorbeeld dat je niet hebt aangepast, kan weg. Anders zien bezoekers het straks ook.',
+  'admin.domains.visibility.examples.left.other':
+    '{n} voorbeelden die je niet hebt aangepast, kunnen weg. Anders zien bezoekers ze straks ook.',
+  'admin.domains.visibility.examples.clear': 'Eerst voorbeelden opruimen',
+  'admin.domains.visibility.examples.keep': 'Zet openbaar met de voorbeelden erbij',
   'admin.domains.visibility.close': 'Sluit de site',
   'admin.domains.visibility.closeQuestion':
     'Bezoekers zien dan niets meer van de site en kunnen geen formulier meer insturen. Links om te bevestigen of af te melden blijven werken.',
@@ -568,7 +576,7 @@ export const site: Partial<Record<UiKey, string>> = {
     'Deze Plausible-site hoort niet bij deze site. Vul het adres van deze site in, of een eigen domein dat geverifieerd is.',
   'admin.site.analytics.arrivals': 'Bijhouden hoe iemand op de pagina kwam',
   'admin.site.analytics.arrivals.hint':
-    'Mycel bewaart dan bij een inzending, handtekening of gift alleen een soort: zoekmachine, sociaal netwerk, andere website, campagnelink, eigen nieuwsbrief of direct. Nooit het adres of de zoekterm. Je ziet alleen aantallen, bij het resultaat van een campagne. Of je site hiervoor toestemming moet vragen, beoordeel je zelf. Uitzetten stopt het bewaren; wat er al is blijft meetellen.',
+    'Mycel bewaart dan bij een inzending, handtekening of gift alleen een soort: zoekmachine, sociaal netwerk, andere website, campagnelink, eigen nieuwsbrief of direct. Nooit het adres of de zoekterm. Je ziet alleen aantallen, bij het resultaat van een campagne. Meet de site ook bezoek, dan gaat die soort met elk bezoek mee naar de bezoekteller. Of je site hiervoor toestemming moet vragen, beoordeel je zelf. Uitzetten stopt het bewaren; wat er al is blijft meetellen.',
   'admin.site.analytics.save': 'Statistiek opslaan',
   'admin.site.integrations.title': 'Integraties',
   'admin.site.integrations.off':

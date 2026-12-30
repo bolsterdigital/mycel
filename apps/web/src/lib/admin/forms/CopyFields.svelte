@@ -1,7 +1,7 @@
 <!-- Localised plain text stays separate from executable templates; blank overrides inherit. -->
 <script lang="ts">
   import { ui } from '../../../i18n/index.js';
-  import { Button, Field } from '../ui/index.js';
+  import { Button, Field, Fold } from '../ui/index.js';
   let {
     prefix,
     id,
@@ -49,9 +49,12 @@
     {/snippet}
   </Field>
   {#if insert.length}
-    <details class="tokens" data-mail-field="{id}-{lang}">
-      <summary>{t('admin.forms.insertField')} ({lang})</summary>
-      <ul>
+    <Fold
+      class="tokens"
+      data-mail-field="{id}-{lang}"
+      label={`${t('admin.forms.insertField')} (${lang})`}
+    >
+      <ul class="token-list" role="list">
         {#each insert as field (field.code)}
           <li>
             {#if editable}
@@ -65,17 +68,19 @@
           </li>
         {/each}
       </ul>
-    </details>
+    </Fold>
   {/if}
 {/each}
 
 <style>
-  .tokens code {
-    overflow-wrap: anywhere;
+  .token-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-2);
+    padding: 0;
+    list-style: none;
   }
-  .tokens ul {
-    display: grid;
-    gap: var(--space-2);
-    padding-inline-start: var(--space-5);
+  .token-list code {
+    overflow-wrap: anywhere;
   }
 </style>

@@ -59,8 +59,9 @@ const Config = z
      * address of MAIL_FROM, and a site's own domain once it set one up and it verified. `site`:
      * only a site's own verified domain, for a host with several organisations, whose newsletters
      * must not share one sender reputation. `site` needs a mailer that manages sending domains.
+     * `none`: no site sends newsletters, for a mailer whose terms exclude them, as TEM's do.
      */
-    MAIL_SENDING_DOMAIN: z.enum(['installation', 'site']).default('installation'),
+    MAIL_SENDING_DOMAIN: z.enum(['installation', 'site', 'none']).default('installation'),
     /** Console mailer only: also write each message as JSON here (the e2e flow reads it). */
     MAILCHIMP_FIXTURE_ORIGIN: z
       .string()
@@ -118,6 +119,8 @@ const Config = z
     /** Mollie's API origin; a recorded-answer server in tests only, refused in production. */
     MOLLIE_API_ORIGIN: z.string().url().optional(),
     PAYMENT_FAKE_DIR: z.string().min(1).optional(),
+    /** Who answers `analytics.visit.get`: Plausible, or made-up counts (`visits/fake.ts`). */
+    VISIT_COUNTER: z.enum(['plausible', 'fake']).default('plausible'),
     ASSIST_PROVIDER: z.enum(['none', 'fake', 'openai-compatible']).default('none'),
     ASSIST_PROVIDER_LABEL: z.string().min(1).optional(),
     ASSIST_BASE_URL: z.string().url().optional(),
@@ -126,6 +129,8 @@ const Config = z
     ASSIST_VISION_MODEL: z.string().optional(),
     ASSIST_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(30000),
     ASSIST_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+    /** Finds faces to propose a crop. `yunet` runs in the image, in the worker, and calls nobody. */
+    VISION_PROVIDER: z.enum(['none', 'fake', 'yunet']).default('none'),
     /** The API key an MCP process acts with; also seed input (`npm run db:seed`). */
     MYCEL_API_KEY: z.string().min(8).optional(),
     /** Operator login (apps/web). Without an issuer the admin answers 503 and the sites work. */
@@ -278,11 +283,17 @@ const Config = z
   .refine((c) => c.PAYMENT_PROVIDER !== 'mollie' || !!c.CONNECTION_CREDENTIAL_KEY, {
     message: 'PAYMENT_PROVIDER=mollie needs CONNECTION_CREDENTIAL_KEY (the keys are connections)',
   })
+  .refine((c) => !(c.NODE_ENV === 'production' && c.VISIT_COUNTER === 'fake'), {
+    message: 'VISIT_COUNTER=fake is not allowed in production',
+  })
   .refine((c) => !(c.NODE_ENV === 'production' && c.MOLLIE_API_ORIGIN), {
     message: 'MOLLIE_API_ORIGIN is not allowed in production',
   })
   .refine((c) => !(c.NODE_ENV === 'production' && c.ASSIST_PROVIDER === 'fake'), {
     message: 'ASSIST_PROVIDER=fake is not allowed in production',
+  })
+  .refine((c) => !(c.NODE_ENV === 'production' && c.VISION_PROVIDER === 'fake'), {
+    message: 'VISION_PROVIDER=fake is not allowed in production',
   })
   .refine(
     (c) =>

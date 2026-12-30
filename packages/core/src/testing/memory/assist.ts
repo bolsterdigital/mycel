@@ -7,7 +7,10 @@ export function memoryAssist(s: TenantStore): AssistRepository {
   return {
     settings: async () => structuredClone(s.assistSettings),
     saveSettings: async (settings) => {
-      s.assistSettings = structuredClone(settings);
+      s.assistSettings = { ...structuredClone(settings), vision: s.assistSettings.vision };
+    },
+    saveVisionConsent: async (consent) => {
+      s.assistSettings.vision = structuredClone(consent);
     },
     lockQuota: async () => {},
     countSince: async (since) => s.assistUsage.get(since.toISOString().slice(0, 7)) ?? 0,

@@ -7,7 +7,6 @@ import { text, failureOf } from '../admin/admin-actions.js';
 import { refuse, refusalOf } from '../http/refuse.js';
 import { runtime } from '../runtime.js';
 import { valuesFromForm, type FormValues } from '../content/content-admin.js';
-import { NEW_BLOCK, pendingBlock, type PendingBlock } from '../content/edit-form.js';
 import type { ArrangeDeps } from '../content/arrange.js';
 import type { UiKey } from '../../../i18n/index.js';
 
@@ -20,7 +19,6 @@ interface Deps<R> {
     principal: Principal,
     itemId: string,
     values: FormValues,
-    pending: PendingBlock | null,
     outcome: { error: UiKey; status?: number; recovered?: boolean }
   ): Promise<ActionFailure<R>>;
 }
@@ -36,12 +34,6 @@ export async function addAuthor<R>(event: RequestEvent, deps: Deps<R>) {
   if (document.type !== 'article') refuse(400);
   const data = await event.request.formData();
   const values = valuesFromForm(data);
-  const pending = pendingBlock(
-    text(data, `${NEW_BLOCK}type`),
-    text(data, `${NEW_BLOCK}place`),
-    text(data, `${NEW_BLOCK}anchor`),
-    document.blocks.map((b) => b.id)
-  );
   try {
     const name = text(data, 'newAuthorName').trim();
     const person = await runtime().invoker.run(useCases.createPerson, principal, {
@@ -55,10 +47,10 @@ export async function addAuthor<R>(event: RequestEvent, deps: Deps<R>) {
     const { status, body } = failureOf(refusalOf(e), 'addAuthor', {
       conflict: 'admin.people.conflict',
     });
-    return deps.show(tenant, principal, itemId, values, pending, { error: body.error, status });
+    return deps.show(tenant, principal, itemId, values, { error: body.error, status });
   }
   return (
-    await deps.show(tenant, principal, itemId, values, pending, {
+    await deps.show(tenant, principal, itemId, values, {
       error: 'admin.people.added',
       recovered: true,
     })

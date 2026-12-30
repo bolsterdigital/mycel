@@ -562,6 +562,7 @@ export function memorySite(
     },
     brandAssets: {
       get: async (kind) => structuredClone(kind === 'logo' ? s.brandLogo : s.brandFont),
+      describe: async (kind) => structuredClone(kind === 'logo' ? s.brandLogo : s.brandFont),
       replace: async (kind, baseVersion, asset) => {
         const state = kind === 'logo' ? s.brandLogo : s.brandFont;
         if (state.version !== baseVersion) return null;

@@ -93,11 +93,12 @@ export class SendingDomainUnavailableError extends Error {
 /** How this installation sends bulk mail; configuration, read-only inside a use case. */
 export interface BulkMailPolicy {
   /**
-   * `required`: a site sends bulk mail only from its own verified domain, the setting of a host
-   * with several organisations. `optional`: the installation's address will do, and a site's own
-   * domain is used once it is verified.
+   * The setting `MAIL_SENDING_DOMAIN`. `installation`: the installation's address will do, and a
+   * site's own domain is used once it is verified. `site`: only a site's own verified domain, for
+   * a host with several organisations. `none`: this installation sends no bulk mail at all, for a
+   * mailer whose terms exclude it; a verified domain changes nothing about that.
    */
-  ownDomain: 'optional' | 'required';
+  sendsFrom: 'installation' | 'site' | 'none';
   /** Null when the installation's mailer manages no sending domains. */
   domains: SendingDomainProvider | null;
 }

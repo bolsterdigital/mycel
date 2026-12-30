@@ -123,7 +123,8 @@ export const site = {
   'admin.site.field.baseSize': 'Base text size',
   'admin.site.field.scaleRatio': 'Type scale',
   'admin.site.field.measure': 'Text width',
-  'admin.site.field.radius': 'Corner radius',
+  'admin.site.field.radius': 'Corner radius of panels and cards',
+  'admin.site.field.radius.hint': 'Images too. Buttons and fields follow up to 12 px.',
   'admin.site.field.density': 'Spacing density',
   'admin.site.field.headingWeight': 'Heading weight',
   'admin.site.saveTheme': 'Save theme',
@@ -354,6 +355,13 @@ export const site = {
   'admin.domains.visibility.notAllowed':
     'You cannot make it public now: that is switched off for this site. Ask your host to switch it on.',
   'admin.domains.visibility.open': 'Make the site public',
+  'admin.domains.visibility.examples': 'May the examples go first?',
+  'admin.domains.visibility.examples.left.one':
+    '{n} example you have not changed can go. Otherwise visitors will see it too.',
+  'admin.domains.visibility.examples.left.other':
+    '{n} examples you have not changed can go. Otherwise visitors will see them too.',
+  'admin.domains.visibility.examples.clear': 'Clear the examples first',
+  'admin.domains.visibility.examples.keep': 'Make it public with the examples',
   'admin.domains.visibility.close': 'Close the site',
   'admin.domains.visibility.closeQuestion':
     'Visitors then see nothing of the site and can no longer send a form. Links to confirm or unsubscribe keep working.',
@@ -555,7 +563,7 @@ export const site = {
     'This Plausible site does not belong to this site. Enter the address of this site, or a domain of its own that is verified.',
   'admin.site.analytics.arrivals': 'Record how someone reached the page',
   'admin.site.analytics.arrivals.hint':
-    'Mycel then keeps only a kind with a submission, signature or gift: search engine, social network, other website, campaign link, own newsletter or direct. Never the address or the search term. You see numbers only, with the result of a campaign. Whether your site needs consent for this is for you to assess. Switching it off stops recording; what is there still counts.',
+    'Mycel then keeps only a kind with a submission, signature or gift: search engine, social network, other website, campaign link, own newsletter or direct. Never the address or the search term. You see numbers only, with the result of a campaign. If the site also measures visits, that kind goes to the visit counter with every visit. Whether your site needs consent for this is for you to assess. Switching it off stops recording; what is there still counts.',
   'admin.site.analytics.save': 'Save statistics',
   'admin.site.integrations.title': 'Integrations',
   'admin.site.integrations.off':

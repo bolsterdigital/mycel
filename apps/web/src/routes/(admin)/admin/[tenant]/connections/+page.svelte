@@ -1,10 +1,14 @@
 <!-- The connections of a site (brief admin-operations-screens § 8, #82 PR 3) on the overview
      pattern: a table that stacks below 36rem with name, provider, stand and last activity, each
      name a link to the connection's own page where every action lives; an empty state that says
-     what a connection is, under the plug icon. Adding a webhook is the primary action: a native
-     <details> whose summary looks like the primary button, above the list or, while there is
-     none, in the empty state (#116); its form lands on the new connection's page. What a
-     connection is waits behind the ⓘ beside the list heading. Stand and last activity come
+     what a connection is, under the plug icon. The screen starts with its list
+     (admin-patterns.md, Page order), so what adds a connection stands under it, in a section of
+     its own: a Fold per kind, whose summary looks like a button and whose form opens
+     in place without JavaScript. The primary action beside the title leads there; while there is
+     no connection the empty state offers the webhook (#116), whose form lands on the new
+     connection's page. What a connection is waits behind the ⓘ beside the title. Rejected: the
+     three forms above the list, which put the first connection 300 px down, and a dialog each,
+     which cannot stay open over the two posts of the Mailchimp setup. Stand and last activity come
      from connection-stand.ts, the same words the detail page uses. e2e/admin.spec.ts checks 320
      CSS px and 200% text. -->
 <script lang="ts">
@@ -15,7 +19,9 @@
     Field,
     Notice,
     OverviewPage,
+    Section,
     Table,
+    Fold,
   } from '#lib/admin/ui/index.js';
   import { formatWhen } from '#lib/admin/format.js';
   import { STAND_TONE, lastActivity, standOf } from '#lib/admin/connection-stand.js';
@@ -61,8 +67,7 @@
   title={t('admin.connections.title')}
   locale={data.locale}
   breadcrumb={[{ label: data.tenant.name, href: base }, { label: t('admin.connections.title') }]}
-  description={t('admin.connections.intro')}
-  listTitle={t('admin.connections.inventory')}
+  listTitle={t('admin.connections.title')}
   listInfo={t('admin.connections.info')}
   empty={list.length === 0
     ? {
@@ -81,36 +86,48 @@
     {/if}
   {/snippet}
 
-  {#snippet intro()}
-    {#if allowed('connections:configure') && allowed('connections:credentials')}
-      <MailchimpSetup
-        locale={data.locale}
-        account={form && 'account' in form ? (form.account ?? null) : null}
-      />
-      {#if !data.connections.some((c) => c.provider === 'mollie' && c.state !== 'disconnected')}
-        <MollieSetup locale={data.locale} owner={data.tenant.name} />
-      {/if}
+  {#snippet actions()}
+    {#if list.length && allowed('connections:configure')}
+      <Button href="#connections-add">{t('admin.connections.add')}</Button>
     {/if}
-    {#if list.length && allowed('connections:configure')}{@render create()}{/if}
+  {/snippet}
+
+  {#snippet after()}
+    {#if allowed('connections:configure')}
+      <Section id="connections-add" title={t('admin.connections.add')} locale={data.locale}>
+        <div class="connections-add">
+          {#if allowed('connections:credentials')}
+            <MailchimpSetup
+              locale={data.locale}
+              account={form && 'account' in form ? (form.account ?? null) : null}
+            />
+            {#if !data.connections.some((c) => c.provider === 'mollie' && c.state !== 'disconnected')}
+              <MollieSetup locale={data.locale} owner={data.tenant.name} />
+            {/if}
+          {/if}
+          {#if list.length}{@render create('secondary')}{/if}
+        </div>
+      </Section>
+    {/if}
   {/snippet}
 
   <Table
     id="connections-table"
-    caption={t('admin.connections.inventory')}
+    caption={t('admin.connections.title')}
     hideCaption
     stack
     columns={[
       { key: 'name', label: t('admin.connections.col.name') },
       { key: 'provider', label: t('admin.connections.provider') },
       { key: 'stand', label: t('admin.connections.col.stand') },
-      { key: 'last', label: t('admin.connections.col.last') },
+      { key: 'last', label: t('admin.connections.col.last'), time: true },
     ]}
   >
     {#snippet rows()}
       {#each list as row (row.connection.id)}
         <tr>
-          <td data-label={t('admin.connections.col.name')}
-            ><a href="{base}/connections/{row.connection.id}">{row.connection.purpose}</a></td
+          <th scope="row" data-label={t('admin.connections.col.name')}
+            ><a href="{base}/connections/{row.connection.id}">{row.connection.purpose}</a></th
           >
           <td data-label={t('admin.connections.provider')}>{provider(row.connection.provider)}</td>
           <td data-label={t('admin.connections.col.stand')}
@@ -118,7 +135,7 @@
               >{t(`admin.connections.stand.${row.stand}` as const)}</Badge
             ></td
           >
-          <td data-label={t('admin.connections.col.last')}>
+          <td data-label={t('admin.connections.col.last')} class="time">
             {#if row.last}
               {@const at = when(row.last)}
               <time datetime={at.iso} title={at.full}>{at.text}</time>
@@ -132,9 +149,8 @@
   </Table>
 </OverviewPage>
 
-{#snippet create()}
-  <details class="ui-create" open={!!failed}>
-    <summary class="ui-button primary">{t('admin.connections.create.title')}</summary>
+{#snippet create(variant: 'primary' | 'secondary')}
+  <Fold button={variant} label={t('admin.connections.create.title')} open={!!failed}>
     <form method="post" action="?/create" class="ui-fields">
       <Field
         id="create-owner"
@@ -183,9 +199,18 @@
       <p class="ui-hint">{t('admin.connections.create.help')}</p>
       <Actions><Button>{t('admin.connections.create.submit')}</Button></Actions>
     </form>
-  </details>
+  </Fold>
 {/snippet}
 
 {#snippet addFirst()}
-  {#if allowed('connections:configure')}{@render create()}{/if}
+  {#if allowed('connections:configure')}{@render create('primary')}{/if}
 {/snippet}
+
+<style>
+  /* Each way to add one is a line of its own: an open form stands under its own button. */
+  .connections-add {
+    display: grid;
+    gap: var(--space-1);
+    justify-items: start;
+  }
+</style>

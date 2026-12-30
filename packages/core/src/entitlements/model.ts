@@ -25,6 +25,7 @@ export const FEATURE_SWITCHES = [
   'public_site',
   'api_keys',
   'remove_branding',
+  'single_step_login',
   'ai.assist',
 ] as const;
 export type FeatureSwitch = (typeof FEATURE_SWITCHES)[number];
@@ -66,6 +67,8 @@ export const Entitlements = z
     public_site: Switch,
     api_keys: Switch,
     remove_branding: Switch,
+    /** Off, a login without a second step does not open this site's admin (ADR 015 rule 10). */
+    single_step_login: Switch,
     'ai.assist': Switch,
     blocks: z.record(z.string(), Switch),
     /** The limits that do not refuse for this tenant; empty, every limit is hard. */
@@ -102,6 +105,7 @@ export const DEFAULT_ENTITLEMENTS: Entitlements = Object.freeze({
   public_site: true,
   api_keys: true,
   remove_branding: false,
+  single_step_login: true,
   'ai.assist': true,
   blocks: Object.freeze({}) as Record<string, boolean>,
   // Every limit is hard unless the hoster says otherwise: a trial and a self-host refuse as before.

@@ -1,6 +1,7 @@
 // SSR controls are the no-script storage contract: unknown and unread ids must remain editable.
 import { describe, expect, it } from 'vitest';
 import { render } from 'svelte/server';
+import type { Arranged } from '#lib/editor/block-form.js';
 import BlockFields from './BlockFields.svelte';
 
 const id = '01900000-0000-7000-8000-00000000f000';
@@ -12,7 +13,7 @@ const props = {
   media: [],
   base: '/admin/probe',
   upload: false,
-  invalid: [],
+  issues: [],
   locale: 'nl',
 };
 const refs = { items: [], people: [], personGroups: [] };
@@ -131,11 +132,7 @@ describe('call to action', () => {
         block: { type: 'cta' as const, image: null },
         values: { 'b.f.p.variant': 'card', 'b.f.p.width': 'wide', 'b.f.p.align': 'end' },
         wide,
-        groups: {
-          display: ['variant', 'width', 'align'],
-          source: [],
-          labels: { display: 'Weergave', source: 'Bron' },
-        },
+        groups: { display: 'Weergave', source: 'Bron' },
       },
     }).body;
   it('offers width and alignment on a reading page only, for a wide page decides them', () => {
@@ -144,5 +141,71 @@ describe('call to action', () => {
       expect(html(true)).not.toContain(`name="b.f.p.${key}"`);
     }
     expect(html(true)).toContain('name="b.f.p.variant"');
+  });
+});
+
+describe('gallery', () => {
+  const media = ['a', 'b', 'c'].map((m) => ({ id: m, label: `${m}.jpg`, thumb: true }));
+  const list = 'b.f.p.images';
+  const html = (photos: number, arranged?: Arranged) =>
+    render(BlockFields, {
+      props: {
+        ...props,
+        arranged,
+        block: { type: 'gallery' as const, image: null },
+        media,
+        upload: true,
+        groups: { display: 'Weergave', source: 'Bron' },
+        values: {
+          [`${list}.rows`]: String(photos),
+          [`${list}.0.alt.nl`]: 'Het plein',
+          ...Object.fromEntries(
+            Array.from({ length: photos }, (_, i) => [`${list}.${i}.mediaId`, media[i % 3]!.id])
+          ),
+        },
+      },
+    }).body;
+  const count = (body: string, part: string) => body.split(part).length - 1;
+  /** What stands on the page itself: every dialog out, the innermost first. */
+  const onPage = (body: string): string => {
+    const without = body.replace(/<dialog\b(?:(?!<dialog\b)[\s\S])*?<\/dialog>/g, '');
+    return without === body ? body : onPage(without);
+  };
+  const TEXT_FIELD = /type="text"|<textarea/;
+
+  it('asks an empty one for photos and nothing else', () => {
+    const page = onPage(html(0));
+    expect(page).toContain('Foto’s kiezen');
+    expect(page).not.toMatch(TEXT_FIELD);
+    // How it looks is still posted, so a save changes nothing, and is not there to see.
+    expect(page).toMatch(/<details[^>]* hidden[^>]*>.*?<summary>.*?<span>Weergave/);
+    expect(page).toContain('name="b.f.p.variant"');
+  });
+
+  it('keeps every text field in the dialog of its photo, under the name it is saved by', () => {
+    const body = html(3);
+    expect(onPage(body)).not.toMatch(TEXT_FIELD);
+    expect(onPage(body)).toContain('Beschrijf foto’s');
+    for (const i of [0, 1, 2])
+      for (const field of ['alt.nl', 'decorative', 'caption.nl', 'caption.nl.mode', 'from'])
+        expect(count(body, ` name="${list}.${i}.${field}"`), `${i} ${field}`).toBe(1);
+  });
+
+  it('holds the library once, whatever the number of photos, and not at all when it is full', () => {
+    for (const photos of [0, 2, 12]) {
+      const body = html(photos);
+      expect(count(body, ` name="pick.${list}"`), `${photos}`).toBe(media.length);
+      // A photo's own picker comes with its choice; the script fetches the rest.
+      for (let i = 0; i < photos; i++)
+        expect(count(body, ` name="${list}.${i}.mediaId"`), `${photos} ${i}`).toBe(1);
+    }
+    expect(html(24)).not.toContain(` name="pick.${list}"`);
+  });
+
+  it('at its maximum offers no more, and names the chosen photos that did not fit', () => {
+    const page = onPage(html(24, { list, step: 'pick', at: 0, left: ['een-te-veel.jpg'] }));
+    expect(page).toContain('De galerij is vol');
+    expect(page).toMatch(/role="status"[\s\S]*een-te-veel\.jpg/);
+    expect(page).not.toContain('Foto’s toevoegen');
   });
 });

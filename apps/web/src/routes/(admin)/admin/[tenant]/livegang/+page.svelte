@@ -20,9 +20,12 @@
     Field,
     Notice,
     PageHeader,
+    Row,
+    Rows,
     Section,
     Select,
     StatusSummary,
+    Fold,
   } from '#lib/admin/ui/index.js';
   import { formatWhen } from '#lib/admin/format.js';
   import type { LaunchCheck, LaunchStepView } from '@mycel/core';
@@ -56,6 +59,7 @@
     'custom-domain': 'domeinen',
     'site-public': 'domeinen#visibility',
     'ops-healthy': 'status',
+    examples: 'content/examples',
   };
   const fix = (step: LaunchStepView) => (step.check ? `${base}/${FIX[step.check]}` : null);
 
@@ -174,17 +178,16 @@
     >
       <form method="post" action="?/save">
         {#if shown.length}
-          <ul class="ui-rows">
+          <Rows>
             {#each shown as step (step.id)}{@render row(step)}{/each}
-          </ul>
+          </Rows>
         {/if}
         {#if off.length}
-          <details class="ui-fold">
-            <summary>{plural(t, 'admin.launch.off', off.length)}</summary>
-            <ul class="ui-rows">
+          <Fold label={plural(t, 'admin.launch.off', off.length)}>
+            <Rows>
               {#each off as step (step.id)}{@render row(step)}{/each}
-            </ul>
-          </details>
+            </Rows>
+          </Fold>
         {/if}
         <Actions>
           <Button aria-label="{t('admin.launch.save')}: {name}">{t('admin.launch.save')}</Button>
@@ -199,7 +202,7 @@
   {@const found = finding(step)}
   {@const tick = toggle(step)}
   {@const href = fix(step)}
-  <li class="ui-row block" id="step-{step.id}" data-step={step.id}>
+  <Row block id="step-{step.id}" data-step={step.id}>
     <h3 id="step-{step.id}-title">{title(step.id)}</h3>
     <ul class="ui-badges">
       <li><Badge tone={b.tone}>{b.text}</Badge></li>
@@ -238,8 +241,7 @@
       {#if step.note}
         <p class="ui-row-state">{t('admin.launch.note')}: {step.note}</p>
       {/if}
-      <details class="ui-fold">
-        <summary>{t(step.note ? 'admin.launch.adjust' : 'admin.launch.adjust.note')}</summary>
+      <Fold label={t(step.note ? 'admin.launch.adjust' : 'admin.launch.adjust.note')}>
         <div class="ui-fields">
           <Field id="note-{step.id}" label={t('admin.launch.note')} locale={data.locale}>
             {#snippet control(attributes)}<textarea
@@ -269,7 +271,7 @@
               : undefined}
           />
         </div>
-      </details>
+      </Fold>
     </div>
-  </li>
+  </Row>
 {/snippet}

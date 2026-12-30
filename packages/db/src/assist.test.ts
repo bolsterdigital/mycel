@@ -19,7 +19,7 @@ import {
   memoryPlatform,
   runSuffix,
 } from '@mycel/core/testing';
-import { createDb, createUnitOfWork, uuidv7, uuidv7Ids } from './index.js';
+import { applyErasures, createDb, createUnitOfWork, uuidv7, uuidv7Ids } from './index.js';
 import { requireDatabase, testTenant, migrateSchema } from './testing.js';
 
 const { skip, operator: operatorUrl, app: appUrl } = requireDatabase('app');
@@ -35,6 +35,7 @@ describe.skipIf(skip)('assistance tenant isolation', () => {
     dns: new FakeDns(),
     platform: memoryPlatform,
     assistProviderLabel: 'Fake model',
+    visionProviderLabel: 'Fake vision',
   });
   const invoker = new Invoker(buildRegistry(), uow);
   const run = runSuffix();
@@ -50,6 +51,29 @@ describe.skipIf(skip)('assistance tenant isolation', () => {
   afterAll(async () => {
     await operatorDb.destroy();
     await appDb.destroy();
+  });
+
+  it('keeps the consent for images apart from the one for texts, per site', async () => {
+    const [pa, pb] = [a, b].map((id) => systemPrincipal(id, 'assist-test')) as [
+      Principal,
+      Principal,
+    ];
+    const by = uuidv7();
+    const at = new Date('2026-12-30T10:00:00Z');
+    const settings = (p: Principal) => uow.run(p, (ctx) => ctx.assist.settings());
+    const texts = {
+      ...{ enabled: true, allowRestricted: false, consentedProvider: 'Fake model' },
+      ...{ consentedBy: by, consentedAt: at },
+    };
+    const vision = { provider: 'Fake vision', by, at };
+    // Either may be the first row of the site, and neither save touches the other.
+    await uow.run(pa, (ctx) => ctx.assist.saveVisionConsent(vision));
+    expect(await settings(pa)).toMatchObject({ enabled: false, consentedProvider: null, vision });
+    await uow.run(pa, (ctx) => ctx.assist.saveSettings(texts));
+    expect(await settings(pa)).toEqual({ ...texts, vision });
+    expect((await settings(pb)).vision).toBeNull();
+    await uow.run(pa, (ctx) => ctx.assist.saveVisionConsent(null));
+    expect(await settings(pa)).toEqual({ ...texts, vision: null });
   });
 
   it('keeps both consent and a suggestion inside the owning tenant', async () => {
@@ -79,6 +103,7 @@ describe.skipIf(skip)('assistance tenant isolation', () => {
         id,
         itemId: created.item.id,
         baseRevisionId: created.revision.id,
+        personId: null,
         task: 'alt',
         sourceBlockIds: [],
         blockId: 'photo',
@@ -137,6 +162,7 @@ describe.skipIf(skip)('assistance tenant isolation', () => {
       id,
       itemId: created.item.id,
       baseRevisionId: created.revision.id,
+      personId: null,
       task,
       blockId,
       sourceBlockIds: task === 'lead' ? ['intro', 'body'] : [],
@@ -232,5 +258,40 @@ describe.skipIf(skip)('assistance tenant isolation', () => {
       });
     expect(seen).toEqual({ [translation]: 'translate', [alt]: 'alt', [lead]: 'lead' });
     expect(await uow.run(pa, (ctx) => ctx.assist.get(translation))).toBeNull();
+  });
+
+  it('keeps a crop for a person per tenant, for one target, until the person is removed', async () => {
+    const [pa, pb] = [a, b].map((id) => systemPrincipal(id, 'assist-test')) as [
+      Principal,
+      Principal,
+    ];
+    const person = (as: Principal) =>
+      invoker.run(useCases.createPerson, as, { slug: `crop-${run}`, name: 'Sam' });
+    const [mine, theirs] = [await person(pa), await person(pb)];
+    const id = uuidv7();
+    const at = new Date();
+    const row = {
+      ...{ id, itemId: null, baseRevisionId: null, personId: mine.id, task: 'framing' as const },
+      ...{ blockId: uuidv7(), sourceBlockIds: [], locale: 'und', status: 'pending' as const },
+      ...{ value: null, failure: null, provider: 'Fake vision', requestedBy: null, model: null },
+      ...{ createdAt: at, updatedAt: at },
+    };
+    await uow.run(pa, (ctx) => ctx.assist.insert(row));
+    expect(await uow.run(pa, (ctx) => ctx.assist.get(id))).toEqual(row);
+    expect(await uow.run(pb, (ctx) => ctx.assist.get(id))).toBeNull();
+    const insert = (over: object) =>
+      uow.run(pa, (ctx) => ctx.assist.insert({ ...row, id: uuidv7(), ...over } as typeof row));
+    await expect(insert({ personId: theirs.id })).rejects.toThrow(/assist_suggestions_person/);
+    for (const over of [
+      { personId: null },
+      { itemId: uuidv7(), baseRevisionId: uuidv7() },
+      { task: 'alt' },
+    ])
+      await expect(insert(over)).rejects.toThrow(/assist_suggestions_target/);
+
+    const adminA: Principal = { ...pa, capabilities: [...pa.capabilities, 'supporters:erase'] };
+    await invoker.run(useCases.erasePeople, adminA, { personIds: [mine.id] });
+    await applyErasures(operatorDb, a);
+    expect(await uow.run(pa, (ctx) => ctx.assist.get(id))).toBeNull();
   });
 });

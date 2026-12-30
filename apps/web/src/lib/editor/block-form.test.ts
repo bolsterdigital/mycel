@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { BLOCK_DEFINITIONS, BLOCK_TYPES, Block } from '@mycel/core';
 import {
+  addChosen,
   arrangeRows,
   editorFieldIssues,
   formValues,
@@ -444,6 +445,90 @@ describe('block forms', () => {
       const values = nlOnly();
       for (const k of Object.keys(values)) if (k.endsWith('.from')) delete values[k];
       expect(read(values).props).toEqual(cards.props);
+    });
+  });
+
+  // A gallery is a grid of photos: its rows are chosen from the library, never padded.
+  describe('the photos of a gallery', () => {
+    const { fields } = BLOCK_DEFINITIONS.gallery;
+    const media = (n: number) => `01900000-0000-7000-8000-00000000d00${n}`;
+    /** Every shape a photo is stored in, with the second language in each field that has one. */
+    const stored = BLOCK_DEFINITIONS.gallery.props.parse({
+      variant: 'carousel',
+      width: 'content',
+      images: [
+        {
+          mediaId: media(1),
+          decorative: false,
+          alt: { nl: 'Het plein', en: 'The square' },
+          caption: { nl: 'Eigen bijschrift', en: '' },
+          credit: {
+            work: { title: 'Plein', maker: 'Noor Jansen' },
+            photographer: 'Sam de Vries',
+            photographerPersonId: '01900000-0000-7000-8000-00000000a001',
+            kind: 'illustration',
+          },
+        },
+        { mediaId: media(2), decorative: true, alt: null, caption: { en: 'Only English' } },
+        { mediaId: media(3), decorative: false, alt: null },
+        {
+          mediaId: media(4),
+          decorative: false,
+          alt: { en: 'Not in Dutch yet' },
+          caption: { nl: '' },
+          credit: { work: null, photographer: null },
+        },
+      ],
+    });
+    const open = (props: Record<string, unknown> | undefined, locales = ['nl']) =>
+      formValues(fields, props, locales, { chosen: ['images'] });
+    const read = (values: Record<string, string | string[]>) =>
+      propsFromForm(fields, postedValues(values as Record<string, string>), stored);
+
+    it('come back exactly as stored when nothing changed, whichever languages the form shows', () => {
+      for (const locales of [['nl'], ['en'], LOCALES]) {
+        const values = open(stored, locales);
+        expect(values['p.images.rows']).toBe('4');
+        expect(read(values)).toEqual({ props: stored, errors: [] });
+      }
+    });
+
+    it('are never padded: a new gallery has none, one photo stays one', () => {
+      expect(open(undefined)['p.images.rows']).toBe('0');
+      expect(open({ ...stored, images: stored.images.slice(0, 1) })['p.images.rows']).toBe('1');
+      expect(propsFromForm(fields, postedValues(open(undefined))).props).toMatchObject({
+        images: [],
+      });
+    });
+
+    it('take every language along when they move or go', () => {
+      const bounds = { min: 0, max: 24 };
+      const [first, second, third, fourth] = stored.images;
+      const moved = arrangeRows(open(stored), 'p.images', 'earlier', 3, bounds);
+      expect(read(moved)).toEqual({
+        props: { ...stored, images: [first, second, fourth, third] },
+        errors: [],
+      });
+      const removed = arrangeRows(moved, 'p.images', 'remove', 0, bounds);
+      expect(read(removed).props).toEqual({ ...stored, images: [second, fourth, third] });
+    });
+
+    it('are added at the end, each file once and no more than fit', () => {
+      const added = addChosen(
+        open(stored),
+        'p.images',
+        [media(6), media(2), media(5), media(6)],
+        5
+      );
+      // Photo 2 is in the gallery already, and a fifth is the last that fits.
+      expect(added.left).toEqual([media(5)]);
+      const placed = { mediaId: media(6), decorative: false, alt: null };
+      expect(read(added.values)).toEqual({
+        props: { ...stored, images: [...stored.images, placed] },
+        errors: [],
+      });
+      // A form without the list says nothing about it, and rows are not invented.
+      expect(addChosen({}, 'p.images', [media(5)], 24)).toEqual({ values: {}, left: [] });
     });
   });
 });

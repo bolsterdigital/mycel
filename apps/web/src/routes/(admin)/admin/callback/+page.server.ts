@@ -33,8 +33,8 @@ export const load: PageServerLoad = async ({ url, cookies, getClientAddress }) =
   const operator = await rt.identity.login(login.claims);
   const { picture } = login.profile;
   const { token } = await issueSession(rt.signer, rt.clock, operator, {
-    issuer: login.claims.issuer,
-    picture,
+    profile: { issuer: login.claims.issuer, picture },
+    secondStep: login.secondStep,
   });
   cookies.set(SESSION_COOKIE, token, cookieOptions(SESSION_TTL_MS / 1000));
   redirect(303, login.returnTo);

@@ -10,7 +10,31 @@
 
 import { expect, type Locator, type Page } from '@playwright/test';
 import { headingOutlineProblems } from './landing';
+import { NARROW, setTextSize } from '../layout';
 import { isA11y } from '../project';
+
+/**
+ * The title of a card, and of a dossier box, is a link but it is prose and not a URL: a word longer
+ * than its line breaks with a hyphen, never without one (content-layout.md). The hyphens come from
+ * the browser's own dictionary, and the browser in CI has none, so this reads the rule on the
+ * title: words of fourteen letters or more, and with large text on a narrow screen every word.
+ * Rejected: comparing where the lines break, which CI cannot see.
+ */
+export async function expectTitleHyphenates(title: Locator) {
+  const page = title.page();
+  const before = page.viewportSize()!;
+  const rule = () =>
+    title.evaluate((a) => {
+      const style = getComputedStyle(a);
+      return `${style.hyphens}, ${style.getPropertyValue('hyphenate-limit-chars')}`;
+    });
+  expect(await rule(), 'a long word in a linked title').toBe('auto, 14 5 5');
+  await page.setViewportSize(NARROW);
+  await setTextSize(page, '200%');
+  expect(await rule(), 'any word in a linked title, at 200% text').toBe('auto, auto');
+  await page.evaluate(() => document.documentElement.style.removeProperty('font-size'));
+  await page.setViewportSize(before);
+}
 
 /** Whether the text is cut off: its content is taller than the box it shows. */
 const cut = (text: Locator) => text.evaluate((t) => t.scrollHeight > t.clientHeight + 1);
@@ -60,6 +84,7 @@ export async function exerciseCardText(page: Page, card: Locator) {
   expect(await headingOutlineProblems(page)).toEqual([]);
   const ids = await page.locator('[id]').evaluateAll((all) => all.map((e) => e.id));
   expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
+  await expectTitleHyphenates(card.getByRole('heading', { level: 2 }).getByRole('link'));
 }
 
 /** A compact card side by side: image area in its column at the card's edges, the text uncovered. */
@@ -92,4 +117,5 @@ export async function exerciseCompactCardColumns(card: Locator) {
   expect(g.beside, 'image area in its own column, beside the text').toBe(true);
   expect(g.ratio, 'image area at least 3:2').toBe(true);
   expect(g.titleOnTop, 'the title is not covered').toBe(true);
+  await expectTitleHyphenates(card.getByRole('heading').getByRole('link'));
 }

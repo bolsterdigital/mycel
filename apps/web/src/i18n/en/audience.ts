@@ -131,6 +131,7 @@ export const audience = {
   'admin.welcome.turnOn': 'Turn on welcome mails',
   'admin.welcome.confirm':
     'From now on everyone who confirms a subscription to {list} gets these mails. People who are already subscribed get nothing. Turn it on?',
+  'admin.welcome.notSending': 'The welcome mails wait until the site can send them.',
   'admin.welcome.saved': 'Welcome mails saved.',
   'admin.welcome.tested.one': 'Test sent: {n} mail on its way to your address.',
   'admin.welcome.tested.other': 'Test sent: {n} mails on their way to your address.',
@@ -254,6 +255,8 @@ export const audience = {
   'admin.people.save': 'Save',
   'admin.people.cancel': 'Back to the list',
   'admin.people.saved': 'Saved.',
+  'admin.people.invalid':
+    'This could not be saved. Every link needs a label and a full address. Check the name and the email addresses too.',
   'admin.people.conflict':
     'This record changed or the address is already in use. Your input is kept. Reload before trying again.',
   'admin.people.slug': 'Page address',
@@ -347,6 +350,8 @@ export const audience = {
   'admin.email.refused.limit': 'This site has reached its email limit for this month.',
   'admin.email.refused.noSendingDomain':
     'This site has no verified sending domain yet. Set it up under Domains; then the newsletter can go out.',
+  'admin.email.refused.notOffered':
+    'This site cannot send newsletters yet. You can write one, preview it and send a test to yourself.',
   'admin.email.refused.other': 'The newsletter could not be sent.',
   'admin.email.send.title': 'Send by email: {title}',
   'admin.email.send.hint':
@@ -453,7 +458,10 @@ export const audience = {
   'admin.follow.latest.view': 'View the email',
   'admin.follow.skipped.no_recipients': 'not sent, the list had no confirmed members yet',
   'admin.follow.skipped.monthly_limit': 'not sent, the monthly mail limit was reached',
-  'admin.follow.skipped.no_sending_domain': 'not sent, the site had no verified sending domain',
+  'admin.follow.skipped.no_sending_domain':
+    'not sent, the site could not send newsletters at the time',
+  'admin.follow.notSending':
+    'Followers get no mail about articles that appear now, and none later either.',
   'admin.follow.readOnly':
     'Only people who may send mail can switch follow by email on or change it.',
   'admin.follow.test': 'Test',

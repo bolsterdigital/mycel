@@ -893,6 +893,8 @@ const env = {
   MAIL_SPOOL_DIR: spool,
   PAYMENT_PROVIDER: 'fake',
   PAYMENT_FAKE_DIR: payments,
+  // No Plausible to ask: made-up counts, steered by the key of a connection (visits/fake.ts).
+  VISIT_COUNTER: 'fake',
   MAILCHIMP_FIXTURE_ORIGIN: `http://127.0.0.1:${MAILCHIMP_PORT}`,
   MYCEL_API_KEY: apiKey,
   OIDC_ISSUER: ISSUER,

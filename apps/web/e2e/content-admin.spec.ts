@@ -26,6 +26,7 @@ import { exerciseSiteSocial } from './lib/site-navigation/social';
 import { exerciseAccessTiers } from './lib/access/tiers';
 import { exerciseBlockNames } from './lib/blocks/names';
 import { exerciseBlockMove } from './lib/block-move';
+import { exerciseGallery } from './lib/blocks/photo-grid';
 import { exerciseRowEditor } from './lib/blocks/row-editor';
 import { tenantId, withInvoker } from './lib/invoker';
 import { exerciseCarousel } from './lib/media/carousel';
@@ -33,9 +34,10 @@ import { NARROW, TEXT_SIZES, layoutGate, setTextSize, setTextSpacing } from './l
 import { ADMIN, login } from './lib/login';
 import { LIVE_ADMIN, LIVE_READER, ensureLiveAdmin } from './lib/content-admin/live-accounts';
 import { freshContext, stranger } from './lib/content-admin/fresh-context';
-import { isA11y, onlyA11y, NAVIGATION_SCRIPT } from './lib/project';
+import { flowLocale, isA11y, onlyA11y, NAVIGATION_SCRIPT } from './lib/project';
 import { callApi, postUseCase, requireApi } from './lib/api';
 import { exerciseRestrictedNotice } from './lib/content-admin/restricted-notice';
+import { newText, pageWithHeading } from './lib/content-admin/new-block';
 import { checkPageOrder } from './lib/content-admin/page-order';
 import {
   dockIsOneLine,
@@ -161,6 +163,8 @@ test.describe('content-admin', () => {
     await expectNoAxeViolations(page);
 
     await page.getByRole('button', { name: 'Nieuwe pagina' }).click();
+    // Without this wait axe can read a page that is still loading and has no title yet.
+    await expect(page.getByRole('heading', { level: 1, name: 'Pagina bewerken' })).toBeVisible();
     await expectNoAxeViolations(page);
     const slug = slugFor('edit');
     const edit = await newPage(page, slug, 'Over de buurt');
@@ -979,6 +983,8 @@ test.describe('content-admin', () => {
     const taken = slugFor('slug-taken');
     await newPage(page, taken, 'Bezet');
     const edit = await newPage(page, slugFor('slug-from'), 'Verhuizing');
+    await page.goto(`${edit}?insert=heading&place=end`);
+    await editorReady(page);
     const side = page.locator('section[aria-labelledby="this-item"]');
     const fold = side.locator('details', { hasText: 'Adres wijzigen' });
     await fold.locator('summary').click();
@@ -998,9 +1004,10 @@ test.describe('content-admin', () => {
     await setTextSize(page, '100%');
     await page.setViewportSize({ width: 1280, height: 900 });
 
-    // Taken: nothing is saved, the field says why and keeps what was typed.
+    // Taken: nothing is saved, the field says why and keeps what was typed, in a new block too.
     await closePublication(page);
     await page.locator('#title\\.nl').fill('Verhuizing gepland');
+    await newText(page).fill('Nieuwe kop');
     await field.fill(taken);
     await page.getByRole('button', { name: 'Opslaan', exact: true }).click();
     const alert = page.getByRole('alert');
@@ -1010,12 +1017,13 @@ test.describe('content-admin', () => {
     await expect(side.getByLabel('Slug')).toHaveValue(taken);
     await expect(side.getByLabel('Slug')).toHaveAttribute('aria-invalid', 'true');
     await expect(page.locator('#title\\.nl')).toHaveValue('Verhuizing gepland');
+    await expect(newText(page)).toHaveValue('Nieuwe kop');
     await expectNoAxeViolations(page);
 
     const moved = slugFor('slug-to');
     await side.getByLabel('Slug').fill(moved);
     await page.getByRole('button', { name: 'Opslaan', exact: true }).click();
-    await expect(page).toHaveURL(`${edit}?saved`);
+    await expect(page).toHaveURL(/\?saved&block=/);
     await expect(side).toContainText(`/${moved}`);
     await expect(page.locator('#title\\.nl')).toHaveValue('Verhuizing gepland');
 
@@ -1531,6 +1539,7 @@ test.describe('content-admin', () => {
       await page.goto(edit);
       await expect(page.locator('form#item-edit')).toHaveAttribute('data-edit-screen', '');
       await title(page).fill(typed);
+      if (edit.includes('?insert=')) await newText(page).fill(typed);
       await expect(page.locator('form#item-edit')).toHaveAttribute('data-has-unsaved', '');
       await expire(page);
       await saveBar(page);
@@ -1561,38 +1570,42 @@ test.describe('content-admin', () => {
       await expect(notice).toHaveCount(0);
     });
 
-    test('saved after the restore, the input is the new revision', async ({ page }) => {
+    test('saved after the restore, the input is the new revision', async ({ page, request }) => {
       onlyA11y('the restore needs JavaScript');
       await login(page, '/admin/probe');
-      const edit = await newPage(page, slugFor('restore-save'), 'Herstel');
-      await typeAndExpire(page, edit, 'Teruggezet en bewaard');
+      const made = await pageWithHeading(request, slugFor('restore-save'));
+      await typeAndExpire(page, made.withNewText, 'Teruggezet en bewaard');
       await loginAgain(page);
       await expect(title(page)).toHaveValue('Teruggezet en bewaard');
+      await expect(newText(page)).toHaveValue('Teruggezet en bewaard');
       await saveBar(page);
       await expect(page.getByRole('status').filter({ hasText: 'Opgeslagen' })).toBeVisible();
-      await page.goto(edit);
+      await page.goto(made.edit);
       await expect(title(page)).toHaveValue('Teruggezet en bewaard');
+      expect(await made.stored()).toEqual(['rich-text: Teruggezet en bewaard', 'heading: Kop']);
     });
 
     test('someone saving in between makes it a conflict, with the input kept', async ({
       page,
       browser,
+      request,
     }) => {
       onlyA11y('the restore needs JavaScript');
       await login(page, '/admin/probe');
-      const edit = await newPage(page, slugFor('restore-conflict'), 'Herstel');
-      const before = await page.locator('input[name="baseRevisionId"]').inputValue();
-      await typeAndExpire(page, edit, 'Mijn versie');
+      const made = await pageWithHeading(request, slugFor('restore-conflict'));
+      await typeAndExpire(page, made.withNewText, 'Mijn versie');
 
+      // The other also removes the block the new one was typed beside.
       const other = await browser.newContext();
       const second = await other.newPage();
-      await login(second, edit);
+      await login(second, made.edit);
+      await editorReady(second);
       await title(second).fill('Andermans versie');
-      await saveBar(second);
-      await expect(second.getByRole('status').filter({ hasText: 'Opgeslagen' })).toBeVisible();
+      await (await more(second, 1)).getByRole('button', { name: 'Verwijderen' }).click();
+      await expect(second.getByRole('status')).toContainText('Blok verwijderd.');
       const newest = await second.locator('input[name="baseRevisionId"]').inputValue();
       await other.close();
-      expect(newest).not.toBe(before);
+      expect(newest).not.toBe(made.revision);
 
       await loginAgain(page);
       await expect(
@@ -1604,6 +1617,10 @@ test.describe('content-admin', () => {
       await expect(title(page)).toHaveValue('Mijn versie');
       // As after a conflict save: the form now carries the newest revision, saving is a choice.
       await expect(page.locator('input[name="baseRevisionId"]')).toHaveValue(newest);
+      await expect(newText(page)).toHaveValue('Mijn versie');
+      await saveBar(page);
+      await expect(page).toHaveURL(/\?saved&block=/);
+      expect(await made.stored()).toEqual(['rich-text: Mijn versie']);
     });
 
     test('someone without access to the site gets nothing back', async ({ page }) => {
@@ -1846,34 +1863,10 @@ test.describe('block card details', () => {
     await expect(page.getByRole('status')).toContainText('Opgeslagen als nieuwe revisie');
   });
 
-  // A new gallery wants an image per row, and two rows; its picker offers images, not documents.
-  test('a new gallery wants an image per row, refuses a PDF in the picker and saves', async ({
-    page,
-  }) => {
-    const fresh = await insert(page, 'gallery', 'Fotogalerij');
-    await expect(fresh.getByRole('heading')).toHaveText('Nieuw blok: Fotogalerij');
-    await editorReady(page);
-    await saving(page).click();
-    await expect(
-      page.getByRole('listitem').filter({ hasText: 'vul minstens twee afbeeldingen in' })
-    ).toBeVisible();
-
-    // By row: without scripts a chosen row's button still says "Beeld kiezen".
-    const fill = async (row: number, file: string) => {
-      const fields = fresh.getByRole('group', { name: `Afbeelding ${row}`, exact: true });
-      await fields.getByRole('button', { name: 'Beeld kiezen' }).click();
-      const dialog = fields.locator('dialog[open]');
-      await expect(dialog.getByRole('radio', { name: 'jaarverslag.pdf' })).toHaveCount(0);
-      await dialog.getByRole('radio', { name: file }).first().check();
-      await dialog.getByRole('button', { name: 'Klaar' }).click();
-      await fields.getByRole('checkbox', { name: 'Decoratief' }).check();
-    };
-    await fill(1, 'bomen.jpg');
-    await fill(2, 'plein.jpg');
-    await saving(page).click();
-    await expect(
-      page.getByRole('status').filter({ hasText: 'Opgeslagen als nieuwe revisie' })
-    ).toContainText('Opgeslagen als nieuwe revisie');
+  test.describe('gallery', () => {
+    test.use({ locale: flowLocale });
+    test('is filled in one visit to the library, described and arranged', ({ page }) =>
+      exerciseGallery(page));
   });
 
   test('a carousel shows one photo at a time, with or without a script', ({ page }) =>

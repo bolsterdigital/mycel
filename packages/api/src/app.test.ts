@@ -223,6 +223,8 @@ describe('HmacInputHasher', () => {
     expect(() => loadConfig({ ...base, MAIL_SENDING_DOMAIN: 'site', MAILER: 'tem' })).toThrow(
       /MAIL_SENDING_DOMAIN=site needs a mailer that manages sending domains/
     );
+    const none = { ...base, MAIL_SENDING_DOMAIN: 'none', MAILER: 'tem' };
+    expect(loadConfig(none).MAIL_SENDING_DOMAIN).toBe('none');
     // The outbox loops hold their connections while they send; the job loops need some too.
     expect(loadConfig({ ...base, MAIL_WORKERS: '5' }).MAIL_WORKERS).toBe(5);
     expect(() => loadConfig({ ...base, MAIL_WORKERS: '6' })).toThrow(/a DB_POOL_MAX at least 5/);

@@ -44,7 +44,8 @@
     IconSprite,
     LocaleSwitch,
     NavGroup,
-    OperatorAvatar,
+    AccountMenu,
+    ScreenMenu,
     type IconName,
   } from '#lib/admin/ui/index.js';
   import { Button, Notice } from '#lib/admin/ui/index.js';
@@ -250,26 +251,19 @@
             >{/if}</a
         >
       {/if}
-      <details class="admin-account" open={within('profiel')}>
-        <summary data-nav-expand
-          ><OperatorAvatar {...data.account} /><span>{t('admin.shell.account')}</span><Icon
-            name="chevron-down"
-          /></summary
+      <AccountMenu account={data.account} label={t('admin.shell.account')} open={within('profiel')}>
+        {#if data.account.name}<p><bdi>{data.account.name}</bdi></p>{/if}
+        <p>{data.account.email}</p>
+        <a href="{base}/profiel" aria-current={within('profiel') ? 'page' : undefined}
+          ><Icon name="circle-user" /><span>{t('admin.nav.profile')}</span></a
         >
-        <div class="admin-account-actions">
-          {#if data.account.name}<p><bdi>{data.account.name}</bdi></p>{/if}
-          <p>{data.account.email}</p>
-          <a href="{base}/profiel" aria-current={within('profiel') ? 'page' : undefined}
-            ><Icon name="circle-user" /><span>{t('admin.nav.profile')}</span></a
+        <a href="/admin?all"><Icon name="arrow-left-right" /><span>{t('admin.back')}</span></a>
+        <form method="post" action="/admin/logout">
+          <button type="submit" class="admin-logout"
+            ><Icon name="log-out" /><span>{t('admin.logout')}</span></button
           >
-          <a href="/admin?all"><Icon name="arrow-left-right" /><span>{t('admin.back')}</span></a>
-          <form method="post" action="/admin/logout">
-            <button type="submit" class="admin-logout"
-              ><Icon name="log-out" /><span>{t('admin.logout')}</span></button
-            >
-          </form>
-        </div>
-      </details>
+        </form>
+      </AccountMenu>
       {#if localeSwitch}
         <form class="admin-content-locale" method="post" action="{base}/content-locale">
           <input type="hidden" name="return" value={page.url.pathname + page.url.search} />
@@ -286,21 +280,18 @@
         </form>
       {/if}
     </div>
-    <details class="admin-menu">
-      <summary><Icon name="menu" />{t('admin.shell.menu')}</summary>
-      <nav aria-label={t('admin.shell.navigation')}>
-        {#if newsletter}
-          {#each newsletterGroups as group (group.id)}
-            <NavGroup id={group.id} label={group.label} items={group.items} />
-          {/each}
-        {:else}
-          <NavGroup id="nav-home" items={home} />
-          {#each groups as group (group.id)}
-            <NavGroup id={group.id} label={group.label} items={group.items} />
-          {/each}
-        {/if}
-      </nav>
-    </details>
+    <ScreenMenu label={t('admin.shell.menu')} navigation={t('admin.shell.navigation')}>
+      {#if newsletter}
+        {#each newsletterGroups as group (group.id)}
+          <NavGroup id={group.id} label={group.label} items={group.items} />
+        {/each}
+      {:else}
+        <NavGroup id="nav-home" items={home} />
+        {#each groups as group (group.id)}
+          <NavGroup id={group.id} label={group.label} items={group.items} />
+        {/each}
+      {/if}
+    </ScreenMenu>
   </aside>
   <div class="admin-workspace" id="admin-main" tabindex="-1">
     {#if data.viewClosedSite}

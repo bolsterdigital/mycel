@@ -1,0 +1,75 @@
+/* Forms in the admin (admin-patterns.md, Form section): the white card a form stands in and the
+   groups inside it. A file of its own because ui.css is at its ceiling; same layer and tokens.
+   One outline deep: the card, the settings section or the dialog around a group has the outline,
+   so a group is a subheading with a hairline above it. Rejected: an outline only where no card is
+   around it, which gave the same group two looks and drew its legend through a border. */
+@layer tokens, base, components;
+@layer components {
+  .ui-form-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+    max-width: var(--form-width);
+    /* Capped as on a table's cells: at 200% text on 320 CSS px the fields keep their room. */
+    padding: var(--space-2) min(var(--space-2), 4vw);
+    background: var(--color-surface-bg);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-lg);
+  }
+  .ui-form-card[hidden] {
+    display: none;
+  }
+  /* The card's gap is the rhythm: a heading, a section and the buttons bring no margin of theirs. */
+  .ui-form-card > :is(h2, .ui-actions-host),
+  .ui-form-card > .ui-fields > .ui-overview-section {
+    margin-block: 0;
+  }
+  /* Stacked, a bare link has no edge to keep clear of, so it may run into the card's padding: at
+     320 CSS px and 200% text a long word ("Toegangsniveaus") needs that room to stay whole. */
+  @container (max-width: 36rem) {
+    .ui-form-card .ui-actions.stack .ui-button.link {
+      width: auto;
+      max-width: none;
+      margin-inline: calc(-1 * min(var(--space-1), 3vw));
+      padding-inline: 0;
+    }
+  }
+  .ui-fields {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .ui-fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+  }
+  .ui-fieldset > legend {
+    /* A legend sizes to its longest word (an e-mail address); capped, it wraps inside the set. */
+    max-inline-size: 100%;
+    padding-inline: 0;
+  }
+  .ui-fieldset > .ui-hint {
+    margin-block-end: var(--space-1);
+  }
+  /* Floated, a legend is no longer drawn on the border of its fieldset but under it, and it
+     still names the group. */
+  .ui-group > legend:not(.ui-visually-hidden) {
+    float: inline-start;
+    inline-size: 100%;
+    margin-block-end: var(--space-1);
+  }
+  .ui-group > legend + * {
+    clear: both;
+  }
+  .ui-group:not(.nested, :first-child, :is(h2, h3, summary, input[type='hidden']) + *) {
+    padding-block-start: var(--space-2);
+    border-block-start: var(--border-width) solid var(--color-border);
+  }
+  /* A single field after a group is not part of it: the group closes with a hairline too. */
+  .ui-group:not(.nested):has(+ :is(.ui-field, .ui-choice, .ui-choices, .ui-media-picker)) {
+    padding-block-end: var(--space-2);
+    border-block-end: var(--border-width) solid var(--color-border);
+  }
+}

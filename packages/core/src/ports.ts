@@ -102,7 +102,19 @@ export interface Subscriber {
 /** Unit of work: everything a use case does happens inside one tenant-scoped transaction. */
 export interface UnitOfWork {
   run<T>(principal: Principal, fn: (tx: TransactionContext) => Promise<T>): Promise<T>;
+  /**
+   * `run` for work that only reads: an adapter may let the reads of one request share a read-only
+   * transaction. Call it through `readIn`; an adapter without it runs each read by itself.
+   */
+  read?<T>(principal: Principal, fn: (tx: TransactionContext) => Promise<T>): Promise<T>;
 }
+
+/** Work that only reads, in a transaction it may share with the request's other reads. */
+export const readIn = <T>(
+  uow: UnitOfWork,
+  principal: Principal,
+  fn: (tx: TransactionContext) => Promise<T>
+): Promise<T> => (uow.read ? uow.read(principal, fn) : uow.run(principal, fn));
 
 /**
  * What a use case receives inside a transaction. Repositories are added here by each module

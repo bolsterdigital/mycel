@@ -3,6 +3,7 @@ import { exerciseFormConfirmation } from './lib/forms/confirmation';
 import { expect, test, type APIRequestContext, type Page, type Response } from '@playwright/test';
 import { createHash } from 'node:crypto';
 import { exerciseAnalyticsSettings } from './lib/analytics/settings';
+import { exerciseVisits } from './lib/analytics/visits';
 import { exerciseIntegrationSettings } from './lib/integrations/settings';
 import { exerciseManagedVideo } from './lib/integrations/managed-video';
 import { exerciseVideoEmbeds } from './lib/integrations/video';
@@ -53,6 +54,7 @@ import { exerciseCampaignLanding, headingOutlineProblems } from './lib/campaigns
 import { exerciseRestrictedArticle } from './lib/published/restricted';
 import { exerciseReadingSupport } from './lib/access/reading-support';
 import { exerciseClosedSite } from './lib/access/closed-site';
+import { exerciseSecondStep } from './lib/access/second-step';
 import { exerciseDonation } from './lib/forms/donation';
 import { exerciseRecurring } from './lib/forms/recurring';
 import { exerciseOwnGifts } from './lib/forms/own-gifts';
@@ -998,6 +1000,17 @@ test.describe('a site that is not public', () => {
   });
 });
 
+// ADR 015 rule 10: a site whose host asks for a second login step refuses a session with one.
+test.describe('a site that asks for a second login step', () => {
+  test.use({ locale: flowLocale });
+  test('one login step opens nothing, says why, and two steps return to the page', async ({
+    page,
+  }, testInfo) => {
+    test.setTimeout(120_000);
+    await exerciseSecondStep(page, testInfo.project.name);
+  });
+});
+
 // MY-262 PR 2: the launch checklist: tick with a note, switch off and on, a colleague's save stands.
 test('the launch checklist: tick a step with a note, switch it off and on, keep a later save', async ({
   page,
@@ -1922,6 +1935,10 @@ test.describe('hero, CTA and form keep their rails', () => {
 // Who counts the visitors is the administrator's choice, beside the retention terms above.
 test('an administrator names the Plausible site; an editor cannot', ({ page, baseURL }) =>
   exerciseAnalyticsSettings(page, baseURL!));
+
+// What the counter saw comes back per day, page and class, or as "not available" with the reason.
+test('an administrator reads the visits; not knowing is never zero', ({ page }) =>
+  exerciseVisits(page));
 
 // With a Plausible site named, a published public page reports its own path and nothing else.
 test('a counted page reports the decided path; nothing else gets a tag', ({ page, baseURL }) =>

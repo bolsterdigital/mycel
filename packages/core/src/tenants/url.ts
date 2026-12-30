@@ -33,3 +33,12 @@ export function siteUrl(
   }
   return `${base.origin}/${site.slug}${path === '/' ? '' : path}`;
 }
+
+/**
+ * A site's admin: always on the platform's own origin (ADR 014 rule 4), whatever hostname the site
+ * has. The one address mails, the command line and the platform API give out for it.
+ */
+export const siteAdminUrl = (
+  platform: Pick<PlatformConfig, 'platformOrigin'>,
+  slug: string
+): string => new URL(`/admin/${slug}`, platform.platformOrigin).href;

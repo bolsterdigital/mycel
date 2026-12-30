@@ -10,6 +10,7 @@ import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import { randomBytes } from 'node:crypto';
 import { systemPrincipal, useCases } from '@mycel/core';
 import { expectNoAxeViolations } from '../axe';
+import { expectTitleHyphenates } from '../campaigns/card';
 import { editorReady, reloadsEditor } from '../editor';
 import { tenantId, withInvoker } from '../invoker';
 import { NARROW, layoutGate, setTextSize } from '../layout';
@@ -104,6 +105,7 @@ export async function exerciseDossierBox(page: Page, request: APIRequestContext)
     '/probe/e2e-dossier'
   );
   await measure(page, 'article with a dossier box', '.dossier-box');
+  await expectTitleHyphenates(box.getByRole('link', { name: 'Betaalbaar wonen' }));
   await page.goto('/probe/en/articles/e2e-dossier-lid');
   await expect(page.getByRole('region', { name: 'Affordable housing' })).toContainText(
     'Part of the dossier'

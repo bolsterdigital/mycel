@@ -3,13 +3,14 @@
 <script lang="ts">
   import { page } from '$app/state';
   import { pickAny, type FormDefinition, type FormField } from '@mycel/core';
-  import { Actions, Button, Checkbox, Choices, Field } from '../ui/index.js';
+  import { Actions, Button, Checkbox, Choices, Field, Fold } from '../ui/index.js';
   import { ui } from '../../../i18n/index.js';
   import AdminScript from '../trusted/AdminScript.svelte';
   import FieldHelp from './FieldHelp.svelte';
   import Condition from './Condition.svelte';
   import CopyFields from './CopyFields.svelte';
   import OptionRows from './OptionRows.svelte';
+  import { conditionText } from './field-list.js';
   import type { FieldDraft } from './field-types.js';
 
   let {
@@ -54,6 +55,20 @@
   );
   const groups = $derived(posted?.groups ?? page.url.searchParams.get('groups'));
   const prefix = 'edit';
+  /** Both conditions in words. A posted one is not stored yet: its fold stands open. */
+  const unsaved = $derived(!!(posted?.['active.mode'] || posted?.['requiredWhen.mode']));
+  const conditions = $derived(
+    [
+      { heading: 'admin.forms.active', when: value?.activeWhen } as const,
+      { heading: 'admin.forms.requiredWhen', when: value?.requiredWhen } as const,
+    ]
+      .flatMap(({ heading, when }) =>
+        when && !posted
+          ? `${t(heading)}: ${conditionText(when, { fields: form.fields, t, locale, fallback })}`
+          : []
+      )
+      .join(' · ') || t('admin.forms.conditions.none')
+  );
   const short = $derived(type === 'text' || type === 'phone' || type === 'url' || type === 'email');
   const limits = $derived(
     type === 'number' || type === 'amount'
@@ -254,17 +269,12 @@
     />
   {/if}
 
-  <details
+  <Fold
     data-field-group="conditions"
-    open={!!(
-      groups?.includes('conditions') ||
-      posted?.['active.mode'] ||
-      posted?.['requiredWhen.mode'] ||
-      value?.activeWhen ||
-      value?.requiredWhen
-    )}
+    label={t('admin.forms.conditions')}
+    current={unsaved ? undefined : conditions}
+    open={unsaved || groups?.includes('conditions')}
   >
-    <summary>{t('admin.forms.conditions')}</summary>
     <Condition
       scope={prefix}
       {posted}
@@ -302,10 +312,14 @@
         </select>
       {/snippet}
     </Field>
-  </details>
+  </Fold>
   {#if field || removed}
-    <details data-field-group="advanced" open={groups?.includes('advanced')}>
-      <summary>{t('admin.forms.advanced')}</summary>
+    <Fold
+      data-field-group="advanced"
+      label={t('admin.forms.details')}
+      current={`${t('admin.forms.id')}: ${key}`}
+      open={groups?.includes('advanced')}
+    >
       <dl>
         <dt>{t('admin.forms.id')}</dt>
         <dd>{key}</dd>
@@ -323,7 +337,7 @@
           {/each}
         </dl>
       {/if}
-    </details>
+    </Fold>
   {/if}
   <Actions>
     {#if removed}

@@ -2,9 +2,53 @@
 // transaction; counting before insert without it would admit concurrent requests past the cap.
 
 import { sql, type Kysely, type Selectable } from 'kysely';
-import type { AssistRepository, AssistSettings, AssistSuggestion } from '@mycel/core';
-import type { Database } from './infra/schema.js';
+import type {
+  AssistRepository,
+  AssistSettings,
+  AssistSuggestion,
+  SuggestionTarget,
+} from '@mycel/core';
+import type { Timestamp, Database } from './infra/schema.js';
 import { advisoryLock } from './infra/roles.js';
+
+/** The rows of assistance, part of the schema in infra/schema.ts. */
+export interface AssistTables {
+  assist_settings: {
+    tenant_id: string;
+    enabled: boolean;
+    allow_restricted: boolean;
+    consented_provider: string | null;
+    consented_by: string | null;
+    consented_at: Timestamp | null;
+    vision_provider: string | null;
+    vision_consented_by: string | null;
+    vision_consented_at: Timestamp | null;
+  };
+  assist_suggestions: {
+    id: string;
+    tenant_id: string;
+    item_id: string | null;
+    base_revision_id: string | null;
+    person_id: string | null;
+    task: 'alt' | 'translate' | 'lead' | 'headline' | 'section' | 'framing';
+    block_id: string;
+    source_block_ids: string[];
+    locale: string;
+    status: 'pending' | 'ready' | 'failed' | 'accepted' | 'dismissed';
+    value: string | null;
+    failure: 'unavailable' | 'timeout' | 'rejected' | 'invalid-output' | null;
+    provider: string;
+    requested_by: string | null;
+    model: string | null;
+    created_at: Timestamp;
+    updated_at: Timestamp;
+  };
+  assist_usage: {
+    tenant_id: string;
+    month: string;
+    count: number;
+  };
+}
 
 const empty: AssistSettings = {
   enabled: false,
@@ -12,13 +56,18 @@ const empty: AssistSettings = {
   consentedProvider: null,
   consentedBy: null,
   consentedAt: null,
+  vision: null,
 };
 type Row = Selectable<Database['assist_suggestions']>;
 const date = (value: Date | string) => new Date(value);
+/** The check `assist_suggestions_target` keeps exactly one of the two. */
+const target = (r: Row): SuggestionTarget =>
+  r.person_id === null
+    ? { itemId: r.item_id!, baseRevisionId: r.base_revision_id!, personId: null }
+    : { itemId: null, baseRevisionId: null, personId: r.person_id };
 const suggestion = (r: Row): AssistSuggestion => ({
   id: r.id,
-  itemId: r.item_id,
-  baseRevisionId: r.base_revision_id,
+  ...target(r),
   task: r.task,
   blockId: r.block_id,
   sourceBlockIds: r.source_block_ids,
@@ -48,6 +97,14 @@ export function assistRepository(trx: Kysely<Database>, tenantId: string): Assis
             consentedProvider: r.consented_provider,
             consentedBy: r.consented_by,
             consentedAt: r.consented_at ? date(r.consented_at) : null,
+            vision:
+              r.vision_provider !== null && r.vision_consented_at !== null
+                ? {
+                    provider: r.vision_provider,
+                    by: r.vision_consented_by,
+                    at: date(r.vision_consented_at),
+                  }
+                : null,
           }
         : { ...empty };
     },
@@ -71,6 +128,18 @@ export function assistRepository(trx: Kysely<Database>, tenantId: string): Assis
             consented_at: s.consentedAt,
           })
         )
+        .execute();
+    },
+    async saveVisionConsent(consent) {
+      const columns = {
+        vision_provider: consent?.provider ?? null,
+        vision_consented_by: consent?.by ?? null,
+        vision_consented_at: consent?.at ?? null,
+      };
+      await trx
+        .insertInto('assist_settings')
+        .values({ tenant_id: tenantId, enabled: false, allow_restricted: false, ...columns })
+        .onConflict((oc) => oc.column('tenant_id').doUpdateSet(columns))
         .execute();
     },
     async lockQuota() {
@@ -114,6 +183,7 @@ export function assistRepository(trx: Kysely<Database>, tenantId: string): Assis
           tenant_id: tenantId,
           item_id: s.itemId,
           base_revision_id: s.baseRevisionId,
+          person_id: s.personId,
           task: s.task,
           block_id: s.blockId,
           source_block_ids: s.sourceBlockIds,

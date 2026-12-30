@@ -1,12 +1,13 @@
 <!-- A native author choice with inline creation; it posts the surrounding article without saving it. -->
 <script lang="ts">
-  import { Choices, Field, Button } from '../ui/index.js';
+  import { Choices, Field, Button, Fold } from '../ui/index.js';
   import { fill, ui } from '../../../i18n/index.js';
   import { shortId, withAbsent } from './absent.js';
   let {
     locale,
     authors,
     selected,
+    first,
     write,
     name,
     slug,
@@ -15,6 +16,8 @@
     locale: string;
     authors: readonly { id: string; name: string; absent?: boolean }[];
     selected: readonly string[];
+    /** The authors the server listed as chosen (Choices); an absent one keeps its row by it. */
+    first: readonly string[];
     write: boolean;
     name: string;
     slug: string;
@@ -35,15 +38,15 @@
     {locale}
     hint={authors.length === 0 ? t('admin.content.edit.noAuthors') : undefined}
     {selected}
+    {first}
     options={withAbsent(
       authors.map((a) => ({ value: a.id, label: a.absent ? absentLabel(a.id) : a.name })),
       (o) => o.value,
-      selected,
+      first,
       (id) => ({ value: id, label: absentLabel(id) })
     )}
   />
-  {#if write}<details class="ui-fold">
-      <summary>{t('admin.people.new')}</summary>
+  {#if write}<Fold label={t('admin.people.new')}>
       <Field
         id="new-author-name"
         name="newAuthorName"
@@ -62,5 +65,5 @@
         maxlength={63}
       />
       <Button formaction={action} formnovalidate>{t('admin.people.quick')}</Button>
-    </details>{/if}
+    </Fold>{/if}
 </div>

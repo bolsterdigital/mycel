@@ -1,7 +1,8 @@
 name: Verify
 
-# Gate on what silently rots: formatting, dependency direction and licences, types,
-# tests and the build in checks, plus isolated Playwright projects against Postgres.
+# Gate on what silently rots: formatting, dependency direction and licences, types and the
+# build in checks, the unit and adapter tests in unit against their own Postgres, plus isolated
+# Playwright projects against Postgres.
 # Rejected: one serial job, which exhausted its deadline before retaining failure evidence. The
 # `security` job (advisories and secrets) needs the network, so it is not part of
 # `npm run verify`, which needs a database but no network. Runs on PRs and pushes to main.
@@ -13,7 +14,10 @@ name: Verify
 # which leaves every PR behind as soon as another one merges.
 # In the queue, `reuse` first asks whether the queue commit has exactly the tree of the PR head
 # and that head's newest pull_request run of this workflow passed (scripts/queue-reuse.mjs). If
-# so the layer jobs skip and `verify` accepts that one answer; otherwise everything runs.
+# so the layer jobs skip and `verify` accepts that one answer; otherwise everything runs. A push
+# to main asks the same about the queue's run on the very commit it lands; a commit without one
+# (pushed around the queue, a red or unfinished run, an API error) runs in full. To run main in
+# full on purpose, start this workflow by hand. What each event proves: docs/reference/ci.md.
 
 on:
   pull_request:
@@ -32,8 +36,8 @@ concurrency:
 
 jobs:
   reuse:
-    # Runs on every event so the jobs below can depend on it; outside the queue it answers false
-    # without a request. It holds the only token that reads runs and pull requests.
+    # Runs on every event so the jobs below can depend on it; outside the queue and main it answers
+    # false without a request. It holds the only token that reads runs and pull requests.
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -49,60 +53,25 @@ jobs:
           sparse-checkout: scripts/queue-reuse.mjs
           sparse-checkout-cone-mode: false
 
-      - name: Same tree as a PR head that passed
+      - name: Same tree as a PR head, or same commit as a queue run, that passed
         id: reuse
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/queue-reuse.mjs verify.yml
 
+  # Everything in `verify:checks` except the test run, which is the `unit` job: on a slow runner
+  # the two together took 10.5 to 11.5 of the 12 minutes this step may take, and one slow download
+  # then failed main with no test red. None of these commands reads a database, so this job has
+  # no services. Rejected: a higher step limit, which hides a process that hangs.
   checks:
     needs: reuse
     if: needs.reuse.outputs.reused != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    services:
-      postgres:
-        image: postgres:16.15-alpine
-        env:
-          POSTGRES_DB: mycel
-          POSTGRES_USER: mycel
-          POSTGRES_PASSWORD: mycel
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd "pg_isready -U mycel -d mycel" --health-interval 2s --health-timeout 3s
-          --health-retries 20
-      # S3-compatible storage for the BlobStore contract suite (TODO #10); RustFS because MinIO
-      # no longer publishes images (compose.dev.yml says the same). The suite creates its bucket.
-      s3:
-        image: rustfs/rustfs:1.0.1
-        env:
-          RUSTFS_ACCESS_KEY: mycel
-          RUSTFS_SECRET_KEY: mycel-s3-ci
-        ports: ['9000:9000']
-    env:
-      DATABASE_URL: postgres://mycel:mycel@localhost:5432/mycel
-      APP_DATABASE_URL: postgres://mycel_app:mycel_app_ci@localhost:5432/mycel
-      MYCEL_APP_PASSWORD: mycel_app_ci
-      AUTH_DATABASE_URL: postgres://mycel_authenticator:mycel_auth_ci@localhost:5432/mycel
-      MYCEL_AUTH_PASSWORD: mycel_auth_ci
-      SIGNING_SECRET: ci-only-signing-secret
-      AUDIT_HASH_KEY: ci-only-audit-hash-key
-      CONNECTION_CREDENTIAL_KEY: '1010101010101010101010101010101010101010101010101010101010101010'
-      PUBLIC_BASE_URL: http://127.0.0.1:4173
-      PLATFORM_DOMAIN: localhost
-      MAIL_FROM: CI <noreply@example.org>
-      MAILER: console
-      # Adapter fixtures use a deterministic model, never a network provider.
-      ASSIST_PROVIDER: fake
-      BLOB_S3_ENDPOINT: http://127.0.0.1:9000
-      BLOB_S3_REGION: us-east-1
-      BLOB_S3_BUCKET: mycel-ci
-      BLOB_S3_ACCESS_KEY_ID: mycel
-      BLOB_S3_SECRET_ACCESS_KEY: mycel-s3-ci
-      BLOB_S3_FORCE_PATH_STYLE: '1'
-      # In CI a missing database or browser fails the e2e gate instead of skipping it.
-      E2E_REQUIRED: '1'
     steps:
+      - name: Note the start
+        run: date +%s > "$RUNNER_TEMP/started"
+
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
@@ -165,8 +134,9 @@ jobs:
           mkdir -p ~/browser-debs
           find ~/browser-debs -name '*.deb' -exec sudo cp -t /var/cache/apt/archives {} +
 
-      # One execution deadline includes install/migration, leaving time to retain evidence.
-      - name: Static, adapter and unit checks
+      # One execution deadline includes the install, leaving time to retain evidence. The commands
+      # are those of `verify:checks` in its order, without `test`.
+      - name: Static checks and build
         timeout-minutes: 12
         run: |
           mkdir -p .scratch/ci
@@ -179,8 +149,21 @@ jobs:
           npm ci
           # Infrastructure gates measure writer DOM with the lockfile-pinned Playwright browser.
           npx playwright install --with-deps chromium
-          npm run migrate -w @mycel/db
-          npm run verify:checks
+          npm run format:check
+          npm run lint:deps
+          npm run lint:infra
+          npm run typecheck
+          npm run test:collect
+          npm run build
+
+      # A warning, not a failure: the time a shared runner takes is no property of the change.
+      - name: Name a run close to its limit
+        if: always()
+        run: |
+          took=$(( $(date +%s) - $(cat "$RUNNER_TEMP/started") ))
+          if [ "$took" -gt 480 ]; then
+            echo "::warning title=Checks over 8 minutes::The static checks took $((took / 60))m$((took % 60))s; the step ends at 12. Move a command to a job of its own."
+          fi
 
       - name: Keep downloaded packages for the cache
         if: steps.browser-debs.outputs.cache-hit != 'true'
@@ -192,6 +175,103 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: checks-evidence
+          path: .scratch/ci/
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: error
+
+  # The unit, adapter and conformance tests (`npm run test`), on a runner and a database of their
+  # own. The packages are built first because workspaces import each other through `dist`.
+  unit:
+    needs: reuse
+    if: needs.reuse.outputs.reused != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16.15-alpine
+        env:
+          POSTGRES_DB: mycel
+          POSTGRES_USER: mycel
+          POSTGRES_PASSWORD: mycel
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U mycel -d mycel" --health-interval 2s --health-timeout 3s
+          --health-retries 20
+      # S3-compatible storage for the BlobStore contract suite (TODO #10); RustFS because MinIO
+      # no longer publishes images (compose.dev.yml says the same). The suite creates its bucket.
+      s3:
+        image: rustfs/rustfs:1.0.1
+        env:
+          RUSTFS_ACCESS_KEY: mycel
+          RUSTFS_SECRET_KEY: mycel-s3-ci
+        ports: ['9000:9000']
+    env:
+      DATABASE_URL: postgres://mycel:mycel@localhost:5432/mycel
+      APP_DATABASE_URL: postgres://mycel_app:mycel_app_ci@localhost:5432/mycel
+      MYCEL_APP_PASSWORD: mycel_app_ci
+      AUTH_DATABASE_URL: postgres://mycel_authenticator:mycel_auth_ci@localhost:5432/mycel
+      MYCEL_AUTH_PASSWORD: mycel_auth_ci
+      SIGNING_SECRET: ci-only-signing-secret
+      AUDIT_HASH_KEY: ci-only-audit-hash-key
+      CONNECTION_CREDENTIAL_KEY: '1010101010101010101010101010101010101010101010101010101010101010'
+      PUBLIC_BASE_URL: http://127.0.0.1:4173
+      PLATFORM_DOMAIN: localhost
+      MAIL_FROM: CI <noreply@example.org>
+      MAILER: console
+      # Adapter fixtures use a deterministic model, never a network provider.
+      ASSIST_PROVIDER: fake
+      VISION_PROVIDER: fake
+      BLOB_S3_ENDPOINT: http://127.0.0.1:9000
+      BLOB_S3_REGION: us-east-1
+      BLOB_S3_BUCKET: mycel-ci
+      BLOB_S3_ACCESS_KEY_ID: mycel
+      BLOB_S3_SECRET_ACCESS_KEY: mycel-s3-ci
+      BLOB_S3_FORCE_PATH_STYLE: '1'
+      # In CI a missing database or browser fails the e2e gate instead of skipping it.
+      E2E_REQUIRED: '1'
+    steps:
+      - name: Note the start
+        run: date +%s > "$RUNNER_TEMP/started"
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      # One execution deadline includes install/migration, leaving time to retain evidence.
+      - name: Unit, adapter and conformance tests
+        timeout-minutes: 12
+        run: |
+          mkdir -p .scratch/ci
+          exec > >(tee .scratch/ci/unit.log) 2>&1
+          PS4='+ $(date -u +%FT%TZ) '
+          set -x
+          # Capture the status before timestamp expansion, including on Bash 3.2 with -ex.
+          log_exit() { printf '%s unit exit=%s\n' "$(date -u +%FT%TZ)" "$1"; }
+          trap 'log_exit "$?"' EXIT
+          npm ci
+          npm run migrate -w @mycel/db
+          npm run build:packages
+          npm run test
+
+      # A warning, not a failure: the time a shared runner takes is no property of the change.
+      - name: Name a run close to its limit
+        if: always()
+        run: |
+          took=$(( $(date +%s) - $(cat "$RUNNER_TEMP/started") ))
+          if [ "$took" -gt 480 ]; then
+            echo "::warning title=Unit run over 8 minutes::The unit run took $((took / 60))m$((took % 60))s; the step ends at 12. Split the run over shards, each with a database."
+          fi
+
+      - name: Upload unit evidence
+        if: always()
+        timeout-minutes: 1
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: unit-evidence
           path: .scratch/ci/
           include-hidden-files: true
           retention-days: 7
@@ -239,6 +319,7 @@ jobs:
       MAILER: console
       # The browser flows need the same deterministic model in web, API and worker.
       ASSIST_PROVIDER: fake
+      VISION_PROVIDER: fake
       # In CI a missing database or browser fails the e2e gate instead of skipping it.
       E2E_REQUIRED: '1'
     steps:
@@ -311,12 +392,54 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
+  # Other refs can only read caches that a run on main wrote. When main reuses the queue's run, no
+  # layer job is left to write them, and after a lockfile change every pull request would download
+  # all packages again. This job restores both caches and fills only what is missing. It runs no
+  # package script, because what it saves is trusted by later runs (see `checks`). A failed
+  # download costs later runs time, no evidence, so it does not turn main red.
+  main-caches:
+    needs: reuse
+    if: github.event_name == 'push' && needs.reuse.outputs.reused == 'true'
+    continue-on-error: true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        id: node
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Restore browser system packages
+        id: browser-debs
+        timeout-minutes: 2
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        env:
+          SEGMENT_DOWNLOAD_TIMEOUT_MINS: '1'
+        with:
+          path: ~/browser-debs
+          key: browser-debs-ubuntu-24.04-v1
+
+      - name: Download npm packages
+        if: steps.node.outputs.cache-hit != 'true' || steps.browser-debs.outputs.cache-hit != 'true'
+        run: npm ci --ignore-scripts
+
+      - name: Download browser system packages
+        if: steps.browser-debs.outputs.cache-hit != 'true'
+        run: |
+          npx playwright install-deps chromium
+          mkdir -p ~/browser-debs
+          find /var/cache/apt/archives -maxdepth 1 -name '*.deb' -exec cp -t ~/browser-debs {} +
+
   # Preserve the protected context. Missing, skipped or cancelled work cannot turn it green.
-  # A reused queue run is green only with `reuse` itself green and its answer true; the skipped
-  # layer jobs then carry the PR head's result, which `reuse` read on the identical tree.
+  # A reused run is green only with `reuse` itself green and its answer true; the skipped layer
+  # jobs then carry the result `reuse` read: the PR head's on the identical tree, or the queue's
+  # on the same commit. `main-caches` is not a dependency: it proves nothing about the code.
   verify:
     if: always()
-    needs: [reuse, checks, browsers, security, image, compose]
+    needs: [reuse, checks, unit, browsers, security, image, compose]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -326,10 +449,11 @@ jobs:
         run: |
           test '${{ needs.reuse.result }}' = success
           if [ '${{ needs.reuse.outputs.reused }}' = true ]; then
-            echo "Reused the passed pull_request run on the same tree: $REUSED_RUN"
+            echo "Reused the passed run on the same files: $REUSED_RUN"
             exit 0
           fi
           test '${{ needs.checks.result }}' = success
+          test '${{ needs.unit.result }}' = success
           test '${{ needs.browsers.result }}' = success
           test '${{ needs.security.result }}' = success
           test '${{ needs.image.result }}' = success
@@ -391,6 +515,13 @@ jobs:
           docker run --rm -e PROOF_SECRET=not-for-the-codec
           -v "$PWD/scripts/audio-proof.mjs:/audio-proof.mjs:ro"
           --entrypoint node mycel:ci /audio-proof.mjs
+
+      - name: Faces in a picture, inside the sandbox
+        run: >-
+          docker run --rm --network none -e PROOF_SECRET=not-for-the-detector
+          -v "$PWD/scripts/vision-proof.mjs:/vision-proof.mjs:ro"
+          -v "$PWD/packages/api/starter/other:/pictures:ro"
+          --entrypoint node mycel:ci /vision-proof.mjs
 
       - name: Each entrypoint becomes healthy
         run: |

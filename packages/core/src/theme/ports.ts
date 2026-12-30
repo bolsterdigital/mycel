@@ -47,6 +47,8 @@ export interface SiteFontsRepository {
 }
 export interface BrandAssetsRepository {
   get(kind: BrandKind): Promise<{ version: number; asset: BrandAsset | null }>;
+  /** `get` without the file itself, which every page asks for and none of them needs. */
+  describe(kind: BrandKind): Promise<{ version: number; asset: Omit<BrandAsset, 'bytes'> | null }>;
   replace(kind: BrandKind, baseVersion: number, asset: BrandAsset | null): Promise<number | null>;
 }
 

@@ -17,6 +17,14 @@ export const ASSIST_STORAGE = {
           reason: 'who consented to a provider is the evidence of that consent (ADR 021)',
         },
       },
+      {
+        field: 'vision_consented_by',
+        subject: 'operator',
+        route: {
+          kind: 'excluded',
+          reason: 'who consented to a provider is the evidence of that consent (ADR 021)',
+        },
+      },
     ],
     retention: { kind: 'kept', why: 'part of the site while the tenant exists' },
   },
@@ -24,6 +32,14 @@ export const ASSIST_STORAGE = {
     category: 'assist',
     owner: 'tenant',
     copies: [
+      {
+        field: 'person_id',
+        subject: 'person',
+        route: {
+          kind: 'expires',
+          why: 'goes with the suggestion, and at once with the person row (foreign key)',
+        },
+      },
       {
         field: 'value',
         subject: 'anyone',

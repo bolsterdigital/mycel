@@ -54,6 +54,7 @@
     SettingsSection,
     Table,
   } from '#lib/admin/ui/index.js';
+  import ImageConsent from '#lib/admin/assist/ImageConsent.svelte';
   import ApiAccess from '#lib/admin/ApiAccess.svelte';
   import ChartColours from '#lib/admin/chart-colours/ChartColours.svelte';
   import { livePalette } from '#lib/admin/chart-colours/live-palette.js';
@@ -86,6 +87,10 @@
     baseSize: 'admin.site.unit.px',
     measure: 'admin.site.unit.characters',
     radius: 'admin.site.unit.px',
+  };
+  /** What a number field reaches, where its label cannot say all of it. */
+  const hints: Partial<Record<(typeof numericFields)[number], UiKey>> = {
+    radius: 'admin.site.field.radius.hint',
   };
   const subject = $derived(data.subject);
   const language = $derived(new Intl.DisplayNames([data.locale], { type: 'language' }));
@@ -410,6 +415,9 @@
         disabled={!assist.allowed}
       />
     </SettingsSection>
+    {#if assist.images}
+      <ImageConsent action={action('assistImages')} locale={data.locale} {...assist.images} />
+    {/if}
   {:else if data.section === 'api' && data.api}
     <ApiAccess
       keys={data.api.keys}
@@ -444,6 +452,12 @@
         value={form?.action === 'theme'
           ? value('baseVersion', String(data.theme.version))
           : data.theme.version}
+      />
+      <!-- The whole theme is written on every save, so a value without a field travels along. -->
+      <input
+        type="hidden"
+        name="cardHover"
+        value={value('cardHover', data.theme.value.cardHover ?? 'fill')}
       />
       <!-- One table per mode (#102): a row per role, its text and background colour and their
            contrast, one outline deep; the extra roles have one colour. Below 36rem the rows
@@ -735,6 +749,7 @@
             step="any"
             required
             label={t(`admin.site.field.${key}`)}
+            hint={hints[key] && t(hints[key])}
             unit={units[key] && t(units[key])}
             locale={data.locale}
             value={value(key, String(data.theme.value[key]))}

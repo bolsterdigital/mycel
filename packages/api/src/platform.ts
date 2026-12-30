@@ -26,13 +26,19 @@ import {
   noopLogger,
   type OpenInvitation,
   type OperatorErasureResult,
+  OperatorIdentity,
+  type OperatorSite,
   notFound,
+  type SiteMember,
   SiteVisibility,
+  type StarterStanding,
   TenantRemovalInput,
   type TenantRemoval,
   TenantStatus,
   type TenantUsage,
   UseCaseError,
+  VisitConnectionInput,
+  type VisitConnectionView,
   zodIssues,
 } from '@mycel/core';
 import type { Metrics } from '@mycel/observability';
@@ -54,6 +60,11 @@ export interface PlatformTenantView {
   entitlements: Entitlements;
 }
 
+/** One tenant asked for by id: also how far its examples are; null for a site that never asked. */
+export interface PlatformTenantDetail extends PlatformTenantView {
+  starter: StarterStanding | null;
+}
+
 /** The platform functions of packages/db, bound to the authentication login (compose.ts). */
 export interface PlatformStore {
   create(input: {
@@ -65,7 +76,7 @@ export interface PlatformStore {
     visibility?: SiteVisibility | undefined;
   }): Promise<PlatformTenantView>;
   list(): Promise<PlatformTenantView[]>;
-  get(id: string): Promise<PlatformTenantView | null>;
+  get(id: string): Promise<PlatformTenantDetail | null>;
   setEntitlements(id: string, document: unknown): Promise<PlatformTenantView | null>;
   setStatus(id: string, status: TenantStatus): Promise<PlatformTenantView | null>;
   /** What `tenant.usage.get` answers the site's own admin; null for an unknown tenant. */
@@ -75,8 +86,23 @@ export interface PlatformStore {
    * an unknown tenant.
    */
   invitations(id: string): Promise<OpenInvitation[] | null>;
+  /**
+   * Everyone with access to the site, read in its own transaction: an address and whether they
+   * came in. Null for an unknown tenant.
+   */
+  members(id: string): Promise<SiteMember[] | null>;
+  /**
+   * The sites whoever has this identity at the provider may open the admin of, and where. Empty
+   * for an identity Mycel does not know: the caller learns no more than "no site".
+   */
+  sitesOf(identity: OperatorIdentity): Promise<OperatorSite[]>;
   /** Send the mail of one open invitation, once a day at most; null for an unknown tenant. */
   sendInvitation(id: string, operatorId: string): Promise<OpenInvitation | null>;
+  /**
+   * Put the examples of a new site in the queue, in its own transaction; the worker places them.
+   * `input` is a `StarterInput` as it came in. Null for an unknown tenant.
+   */
+  requestStarter(id: string, input: unknown): Promise<StarterStanding | null>;
   /** ADR 035 rules 1 to 3: the account, its memberships and keys on every tenant, by id. */
   eraseOperator(operatorId: string): Promise<OperatorErasureResult>;
   /** ADR 035 rule 3: `tenant:admin` for an address, only on a tenant without an admin. */
@@ -90,6 +116,13 @@ export interface PlatformStore {
   removals(): Promise<TenantRemoval[]>;
   /** Withdraw a registration in force; null when there is none for that id. */
   revokeRemoval(id: string): Promise<TenantRemoval | null>;
+  /**
+   * ADR 044 rule 9: the site in the visit counter that holds this tenant's visits, with a key that
+   * reads only that. The key goes in and never comes out. Null for an unknown tenant.
+   */
+  connectVisits(id: string, input: VisitConnectionInput): Promise<VisitConnectionView | null>;
+  visitConnection(id: string): Promise<{ connection: VisitConnectionView | null } | null>;
+  disconnectVisits(id: string): Promise<{ connection: null } | null>;
   /** Stuck work across tenants, read as mycel_ops (TODO #17c, migration 0016). */
   ops: PlatformOpsStore;
 }
@@ -214,12 +247,29 @@ export function createPlatformApp({
     c.json({ invitations: found(await store.invitations(parse(Id, c.req.param('id')))) })
   );
 
+  // Who has access to a site, for the hoster who turns on a second login step for each of them at
+  // the identity provider before the site may do more. An address each, in no log line.
+  app.get('/tenants/:id/members', async (c) =>
+    c.json({ members: found(await store.members(parse(Id, c.req.param('id')))) })
+  );
+
   app.post('/tenants/:id/invitations/:operatorId/send', async (c) => {
     const id = parse(Id, c.req.param('id'));
     const operatorId = parse(Id, c.req.param('operatorId'));
     const invitation = found(await store.sendInvitation(id, operatorId));
     log.info('platform: invitation sent', { tenantId: id, operatorId });
     return c.json(invitation);
+  });
+
+  // The one route that puts content in a site: the examples a new one starts with, from the asker's
+  // answers about the organisation (docs/reference/starter.md). Core refuses a site that has
+  // something of its own; the worker places them, and `GET /tenants/:id` says how far it is. The
+  // log names the site, never what was answered.
+  app.post('/tenants/:id/starter', async (c) => {
+    const id = parse(Id, c.req.param('id'));
+    const starter = found(await store.requestStarter(id, await readJson(c.req)));
+    log.info('platform: starter asked', { tenantId: id, state: starter.state });
+    return c.json(starter, 202);
   });
 
   app.put('/tenants/:id/entitlements', async (c) => {
@@ -239,6 +289,35 @@ export function createPlatformApp({
     log.info('platform: status set', { tenantId: id, status });
     return c.json(tenant);
   });
+
+  // ADR 044 rule 9: which site in the visit counter is this tenant's, and the key that reads it.
+  // The log names the site; the key is in no log line, audit row or answer.
+  app.put('/tenants/:id/visits', async (c) => {
+    const id = parse(Id, c.req.param('id'));
+    const input = parse(VisitConnectionInput, await readJson(c.req));
+    const connection = found(await store.connectVisits(id, input));
+    log.info('platform: visits connected', { tenantId: id, site: connection.site });
+    return c.json({ connection });
+  });
+
+  app.get('/tenants/:id/visits', async (c) =>
+    c.json(found(await store.visitConnection(parse(Id, c.req.param('id')))))
+  );
+
+  app.delete('/tenants/:id/visits', async (c) => {
+    const id = parse(Id, c.req.param('id'));
+    const answer = found(await store.disconnectVisits(id));
+    log.info('platform: visits disconnected', { tenantId: id });
+    return c.json(answer);
+  });
+
+  // The other direction of `members`: which sites belong to the person who is logged in at the
+  // hoster's portal, for a link to each admin. By issuer and subject, never by address: an address
+  // can change hands, and the portal has both claims from a token it validated. It grants nothing;
+  // the admin reads the membership again on every request.
+  app.get('/operators/sites', async (c) =>
+    c.json({ sites: await store.sitesOf(parse(OperatorIdentity, c.req.query())) })
+  );
 
   // ADR 035: the installation erases an operator account by explicit id, never derived
   // from an address, name or subject; the result lists the tenants left without an admin, which

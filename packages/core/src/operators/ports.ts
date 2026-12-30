@@ -5,7 +5,14 @@
 
 import type { TenantAccess } from '../entitlements/model.js';
 import type { Capability } from '../principal.js';
-import type { ApiKeySummary, KeyCapability, Member, Operator } from './model.js';
+import type {
+  ApiKeySummary,
+  KeyCapability,
+  Member,
+  Operator,
+  OperatorIdentity,
+  OperatorSite,
+} from './model.js';
 import type { OperatorPreferences } from './preferences.js';
 
 /** Claims the web front takes from a validated ID token. Core never sees OIDC itself. */
@@ -42,6 +49,12 @@ export interface IdentityStore {
    */
   login(claims: LoginClaims): Promise<Operator>;
   membershipsOf(operatorId: string): Promise<OperatorMembership[]>;
+  /**
+   * The sites of the operator with this identity, by slug, for the hoster's menu. Empty for an
+   * identity that never logged in here, without a membership, or erased: the three look alike. An
+   * open invitation has no identity yet, so it is in no answer until its first login.
+   */
+  sitesOf(identity: OperatorIdentity): Promise<Omit<OperatorSite, 'adminUrl'>[]>;
   /** Revoked keys are returned too, with `revokedAt` set; the caller refuses them. */
   apiKeyByHash(hash: string): Promise<ApiKeyRecord | null>;
   /**

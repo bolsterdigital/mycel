@@ -10,6 +10,9 @@
 // the live page and the preview are separate, because they differ exactly when both are offered;
 // taking offline is for what is live, with the use case the edit screen uses. Duplicating opens
 // the copy, like creating does (decision Jaap 2026-10-29).
+// Which rows are examples, and whether there is one to clear, comes from `content.example.list`: one
+// answer about the whole site, because clearing takes the pages and the articles together. The line
+// about them stands only above a list that has one in it, so not above pages with a profile.
 // Where each translation stands, and an article's authors, section and tags, come with the list
 // from core. The names of the authors and sections are read once per page, for the
 // filter's choices and the columns; rejected: a name in the list's output, which would make a
@@ -176,11 +179,20 @@ export const load: PageServerLoad = async ({ parent, locals, url, params, cookie
           ],
         })
       : { authors: [], sections: [] };
+  const { examples } = await invoker.run(useCases.listExamples, principal, {});
+  const canPublish = can(principal, 'content:publish');
   const authorName = new Map(entities.authors.map((a) => [a.id, a.name]));
   const sectionName = new Map(entities.sections.map((s) => [s.id, s.name]));
   return {
     canWrite: can(principal, 'content:write'),
-    canPublish: can(principal, 'content:publish'),
+    canPublish,
+    examples: examples.map((example) => example.id),
+    clearable:
+      canPublish &&
+      !view.profile &&
+      examples.some((example) => example.type === type) &&
+      examples.some((example) => !example.stays),
+    cleared: url.searchParams.get('done') === 'examples',
     // The list came back from taking an item offline: it says so, in words.
     offline: url.searchParams.get('done') === 'offline',
     trashed: url.searchParams.get('done') === 'deleted',
@@ -235,6 +247,7 @@ export const load: PageServerLoad = async ({ parent, locals, url, params, cookie
       duplicate: `${here}&/duplicate`,
       delete: `${here}&/delete`,
       trash: `/admin/${params.tenant}/content/trash`,
+      examples: `/admin/${params.tenant}/content/examples`,
       display: `${here}&/display`,
       bulk: `${here}&/bulk`,
       clear: to({ ...NO_FILTERS, page: 1 }),

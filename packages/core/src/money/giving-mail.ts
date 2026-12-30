@@ -14,6 +14,7 @@
 
 import { t, type MessageKey } from '../i18n/index.js';
 import type { ConfirmationMailDeps } from '../mailing/confirmation.js';
+import { siteSender } from '../mailing/domain/model.js';
 import type { MailAddress, MailMessage } from '../mailing/ports.js';
 import { sendOnce, type MailSource } from '../mailing/send-attempts.js';
 import type { DomainEvent, Subscriber } from '../ports.js';
@@ -267,7 +268,7 @@ export function givingMailSource(deps: ConfirmationMailDeps): MailSource {
       kind,
       locale,
       tenantName: tenant.name,
-      from: deps.from,
+      from: siteSender(deps.from, tenant),
       to: giver.email,
       manageUrl,
       requestUrl: at(SELF_PATH),

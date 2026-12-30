@@ -14,6 +14,7 @@ import { defineUseCase } from '../../registry.js';
 import { exampleId } from '../../util/ids.js';
 import { MAX_PAGE_SIZE } from '../../util/page-size.js';
 import { firstFreeSlug, slugTaken } from '../address/slugs.js';
+import type { ReferenceType } from '../blocks.js';
 import { unpublish, withdrawReview } from '../lifecycle.js';
 import { ContentItem, ContentType, Slug } from '../model.js';
 import type { ItemRecord } from '../ports.js';
@@ -31,16 +32,15 @@ const MAX_TRASH_OFFSET = 100_000;
 const REFERRERS_LOOKED_AT = 50;
 const REFERRERS_NAMED = 3;
 
-/** The other items whose latest or published revision links to this one. */
-async function referrers(ctx: TransactionContext, id: string): Promise<ItemRecord[]> {
+/** The items whose latest or published revision makes this reference. */
+export async function referrers(
+  ctx: TransactionContext,
+  ref: { type: ReferenceType; id: string }
+): Promise<ItemRecord[]> {
   const found = new Map<string, ItemRecord>();
   for (const live of [false, true]) {
-    const page = await ctx.content.find(
-      { ref: { type: 'item', id }, live },
-      null,
-      REFERRERS_LOOKED_AT
-    );
-    for (const { item } of page.rows) if (item.id !== id) found.set(item.id, item);
+    const page = await ctx.content.find({ ref, live }, null, REFERRERS_LOOKED_AT);
+    for (const { item } of page.rows) found.set(item.id, item);
   }
   return [...found.values()];
 }
@@ -102,7 +102,9 @@ export const deleteItem = defineUseCase({
           },
         },
       ]);
-    const linking = await referrers(ctx, itemId);
+    const linking = (await referrers(ctx, { type: 'item', id: itemId })).filter(
+      (other) => other.id !== itemId
+    );
     if (linking.length)
       throw new UseCaseError('conflict', 'other items link to this item', [
         {

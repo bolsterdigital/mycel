@@ -12,10 +12,12 @@ import {
   UseCaseError,
   type BlockField,
 } from '@mycel/core';
-import { formValues, postedValues } from '#lib/editor/block-form.js';
+import { postedValues } from '#lib/editor/block-form.js';
 import { issueCopy, issueOf } from './content-blocks.js';
 import { ISSUES } from './edit-copy.js';
 import {
+  arrangedList,
+  blockFormValues,
   formDocument,
   blockIssueField,
   blockIssues,
@@ -29,6 +31,7 @@ import {
   pendingProps,
   pendingUntouched,
   pendingView,
+  postedBlock,
   droppedMedia,
   insertQuery,
 } from './edit-form.js';
@@ -47,9 +50,7 @@ const blocks = BLOCK_TYPES.flatMap((type, i) =>
 function formOf(list: readonly Block[]): Record<string, string> {
   const out: Record<string, string> = {};
   for (const b of list)
-    for (const [k, v] of Object.entries(
-      formValues(BLOCK_DEFINITIONS[b.type].fields, b.props as Record<string, unknown>, LOCALES)
-    ))
+    for (const [k, v] of Object.entries(blockFormValues(b.type, b.props, LOCALES)))
       out[`${blockPrefix(b.id)}${k}`] = v;
   return out;
 }
@@ -222,6 +223,16 @@ describe('the one edit form', () => {
     expect(read.props).toMatchObject({ text: { nl: 'Kop' } });
   });
 
+  it('reads the pending block of a post, at the end once its neighbour is gone', () => {
+    const p = pendingBlock('heading', 'after', 'a', ['a', 'b'])!;
+    const post = { ...pendingFields(p), 'new.p.text.nl': 'Kop' };
+    expect(postedBlock(post, [{ id: 'a' }, { id: 'b' }])).toEqual(p);
+    expect(postedBlock(post, [{ id: 'b' }])).toEqual({ type: 'heading', place: { at: 'end' } });
+    // No block in the form, and one new content may not get.
+    expect(postedBlock({ 'new.p.text.nl': 'Kop' }, [{ id: 'a' }])).toBeNull();
+    expect(postedBlock({ ...post, 'new.type': 'hero' }, [{ id: 'a' }])).toBeNull();
+  });
+
   it('puts core issues on the field of the block they are about', () => {
     const e = new UseCaseError('invalid_input', 'bad', [
       { path: 'document.blocks.1.props.text.nl', message: 'x' },
@@ -278,6 +289,36 @@ describe('the one edit form', () => {
       list: 'new.p.cards',
     });
     expect(blockIssueField('b.a.p.text', values)).toEqual({ name: 'b.a.p.text.nl' });
+    // A gallery's photos show no fields: there the link leads to the grid itself.
+    const photos = { 'new.p.images.rows': '1', 'new.p.images.0.mediaId': 'x' };
+    const gallery = pendingBlock('gallery', 'end', null, []);
+    expect(blockIssueField('new.p.images', photos, [], gallery)).toEqual({
+      name: 'new.p.images',
+      list: 'new.p.images',
+    });
+  });
+
+  it('knows the lists the editor arranges with buttons, and no other name', () => {
+    const [cards, gallery, quote] = [
+      { id: '01900000-0000-7000-8000-00000000c001', type: 'cards' },
+      { id: '01900000-0000-7000-8000-00000000c002', type: 'gallery' },
+      { id: '01900000-0000-7000-8000-00000000c003', type: 'quote' },
+    ] as const;
+    const list = (name: string, pending?: string) =>
+      arrangedList(name, [cards, gallery, quote], pending);
+    expect(list(`b.${cards.id}.p.cards`)).toEqual({ min: 2, max: 4, chosen: false });
+    // Photos may all go in the form; it is the save that asks for two.
+    expect(list(`b.${gallery.id}.p.images`)).toEqual({ min: 0, max: 24, chosen: true });
+    expect(list('new.p.images', 'gallery')?.chosen).toBe(true);
+    for (const name of [
+      `b.${gallery.id}.p.variant`,
+      `b.${quote.id}.p.images`,
+      `b.${cards.id}.p.cards.0`,
+      'b.01900000-0000-7000-8000-00000000c009.p.images',
+      'new.p.images',
+      '',
+    ])
+      expect(list(name), name).toBeNull();
   });
 
   it('points a chart cell at its table, worded by row and column (MY-324)', () => {
@@ -396,7 +437,7 @@ describe('the one edit form', () => {
     for (const type of INSERTABLE_BLOCK_TYPES) {
       const p = pendingBlock(type, 'end', null, [])!;
       const shown = pendingView(p, ['nl']);
-      const empty = formValues(BLOCK_DEFINITIONS[type].fields, undefined, ['nl']);
+      const empty = blockFormValues(type, undefined, ['nl']);
       const inputs = inputsOf(BLOCK_DEFINITIONS[type].fields, 'p', empty, ['nl']);
       // A row's `from` is hidden: it names a stored row, nobody types it.
       for (const key of Object.keys(empty).filter((k) => !k.endsWith('.from')))

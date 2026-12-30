@@ -24,14 +24,15 @@ export function requireApi(): string {
   return url!;
 }
 
-/** `POST /v1/<name>` with the seed key of tenant probe, as it answered. */
+/** `POST /v1/<name>` with the seed key of tenant probe, or a key of another tenant, as it answered. */
 export const postUseCase = (
   request: APIRequestContext,
   name: string,
-  data: unknown
+  data: unknown,
+  key = process.env['MYCEL_API_KEY']
 ): Promise<APIResponse> =>
   request.post(`${requireApi()}/v1/${name}`, {
-    headers: { authorization: `Bearer ${process.env['MYCEL_API_KEY']}` },
+    headers: { authorization: `Bearer ${key}` },
     data,
   });
 
@@ -39,9 +40,10 @@ export const postUseCase = (
 export async function callApi<T = any>(
   request: APIRequestContext,
   name: string,
-  data: unknown
+  data: unknown,
+  key?: string
 ): Promise<T> {
-  const response = await postUseCase(request, name, data);
+  const response = await postUseCase(request, name, data, key);
   expect(response.ok(), await response.text()).toBe(true);
   return response.json() as Promise<T>;
 }

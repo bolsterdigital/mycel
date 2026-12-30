@@ -1,7 +1,10 @@
 import { bunnyLibraries } from '../video/bunny.js';
+import { fakeVisits } from '../visits/fake.js';
+import { plausibleVisits } from '../visits/plausible.js';
 import { bunnyTraffic } from '../video/bunny-traffic.js';
 import { siteTraffic, trafficMeter, type TrafficMeter } from '../traffic.js';
 import { ffmpegAudio } from '../video/audio.js';
+import { yunetVision } from '../vision/yunet.js';
 import { inspectMailchimp, createMailchimpRequester } from '../mailchimp/client.js';
 import { mailchimpTransport } from '../mailchimp/transport.js';
 // Composition root (docs/architecture/overview.md): the one place that turns configuration into
@@ -33,6 +36,7 @@ import {
   inviteMailSource,
   inviteMailSubscriber,
   listOpenInvitations,
+  listSiteMembers,
   signinMailSource,
   signinMailSubscriber,
   GIVING_MAIL_SUBSCRIBER,
@@ -56,10 +60,14 @@ import {
   EDITION_TEST_SUBSCRIBER,
   confirmationMailSource,
   confirmationMailSubscriber,
+  siteAdminUrl,
   siteUrl,
   systemPrincipal,
   readUsage,
   releaseInvitation,
+  requestStarter,
+  siteChanges,
+  starterStanding,
   hasRunningGifts,
   paymentWebhookToken,
   supporterIngestSubscriber,
@@ -82,6 +90,7 @@ import {
   type Subscriber,
   type TenantDirectory,
   type TenantStatus,
+  type VisitConnectionInput,
   type UnitOfWork,
   PausingMailer,
 } from '@mycel/core';
@@ -107,6 +116,9 @@ import {
   getTenant,
   getTenantBySlug,
   listTenants,
+  connectVisits,
+  disconnectVisits,
+  getVisitConnection,
   listTenantRemovals,
   mailWaiting,
   opsCloseJob,
@@ -133,10 +145,12 @@ import {
   type OpsPage,
   type PlatformActor,
   type PaymentProviderFor,
+  type SharingUnitOfWork,
 } from '@mycel/db';
 import { ConsoleMailer, TemMailer } from '@mycel/mail-tem';
 import { createSharpProcessor, createBrandProcessor } from '@mycel/media-sharp';
 import { FakeTextModel } from '@mycel/core/fake-text-model';
+import { FakeVisionModel } from '@mycel/core/fake-vision-model';
 import { OpenAITextModel } from '@mycel/assist-openai';
 import { createEmailRenderer } from '@mycel/render-email';
 import { createAuthenticator, type Authenticator } from '../auth.js';
@@ -151,6 +165,7 @@ import { assessWorker, type WorkerReadiness } from '../health.js';
 import type { PlatformDeps } from '../platform.js';
 import { JOB_POOLS, PATIENT_JOBS, RECURRING_JOBS, jobHandlers } from '../jobs.js';
 import { MAIL_WAIT_SECONDS, siteUse, startSignals } from '../signals.js';
+import { loadStarterPhoto } from '../tenants/starter.js';
 import { HmacSigner } from './signer.js';
 import { blobStoreFor } from './blob-store.js';
 import { inputHasherOf, loadConfig, platformOf, type RuntimeConfig } from './config.js';
@@ -206,7 +221,9 @@ function workerMetrics(metrics: Metrics) {
 export function platformOperations(
   db: ReturnType<typeof createDb>,
   platform: PlatformConfig,
-  by: () => PlatformActor
+  by: () => PlatformActor,
+  /** CONNECTION_CREDENTIAL_KEY, for the one thing here that is stored encrypted. */
+  encryptionKey?: string
 ) {
   return {
     create: (input: Omit<NewTenant, 'id'>) =>
@@ -222,6 +239,11 @@ export function platformOperations(
     // ADR 015 rule 7: the register of removed sites. The worker or `mycel` removes; this asks.
     removals: () => listTenantRemovals(db),
     revokeRemoval: (id: string) => revokeTenantRemoval(db, id, by()),
+    // ADR 044 rule 9: a tenant's site in the visit counter, with the key that reads it.
+    connectVisits: (id: string, input: VisitConnectionInput) =>
+      connectVisits(db, id, input, encryptionKey, by()),
+    visitConnection: (id: string) => getVisitConnection(db, id),
+    disconnectVisits: (id: string) => disconnectVisits(db, id, by()),
     // Stuck rows without payloads.
     ops: {
       summary: () => opsSummary(db),
@@ -257,7 +279,7 @@ export interface Runtime {
   workerReadiness(): Promise<WorkerReadiness>;
   platform: PlatformConfig;
   invoker: Invoker;
-  uow: UnitOfWork;
+  uow: SharingUnitOfWork;
   conversationCounts: ReturnType<typeof conversationService>['read'];
   tenants: TenantDirectory;
   /** Hostname to site, as mycel_auth, cached (ADR 014). `invalidate` after an admin change. */
@@ -339,6 +361,13 @@ export function createRuntime(
     config.ASSIST_PROVIDER === 'none'
       ? null
       : (config.ASSIST_PROVIDER_LABEL ?? assistModel?.describe().label ?? null);
+  // Every process knows the label, for the consent screen; only the worker looks at a picture.
+  const visionModel =
+    config.VISION_PROVIDER === 'none'
+      ? null
+      : config.VISION_PROVIDER === 'fake'
+        ? new FakeVisionModel()
+        : yunetVision();
   const dns = createDnsResolver();
   const fakePayments =
     config.PAYMENT_PROVIDER === 'fake'
@@ -394,15 +423,14 @@ export function createRuntime(
     log,
     inputHasher,
     connectionCredentialKey: config.CONNECTION_CREDENTIAL_KEY,
+    visitCounter: config.VISIT_COUNTER === 'fake' ? fakeVisits() : plausibleVisits(),
     assistProviderLabel,
+    visionProviderLabel: visionModel?.describe().label ?? null,
     emailRenderer: createEmailRenderer(),
     mailchimpDiscovery: { inspect: (key) => inspectMailchimp(key, mailchimpRequest) },
     // Scaleway TEM registers no domains for us (ADR 010 rule 7): only the console mailer, which
     // pretends, lets a site set one up.
-    bulkMail: {
-      ownDomain: config.MAIL_SENDING_DOMAIN === 'site' ? 'required' : 'optional',
-      domains: consoleMailer,
-    },
+    bulkMail: { sendsFrom: config.MAIL_SENDING_DOMAIN, domains: consoleMailer },
   });
   const tenants = createTenantDirectory(appDb);
   const identity = createIdentityStore(authDb, uuidv7Ids);
@@ -493,11 +521,12 @@ export function createRuntime(
   // The gifts are the site's own rows: read in its transaction, as its admin would (ADR 011).
   const runningGifts = (tenantId: string) =>
     uow.run(systemPrincipal(tenantId, 'platform'), hasRunningGifts);
+  const changes = siteChanges(invoker.registry);
   const platformApi: PlatformDeps | undefined = platformToken
     ? {
         token: platformToken,
         store: {
-          ...platformOperations(authDb, platform, by),
+          ...platformOperations(authDb, platform, by, config.CONNECTION_CREDENTIAL_KEY),
           // In the site's own transaction, so the hoster reads what the site's admin reads.
           usage: async (id) =>
             (await getTenant(authDb, id))
@@ -510,12 +539,47 @@ export function createRuntime(
                   listOpenInvitations
                 )
               : null,
+          members: async (id) =>
+            (await getTenant(authDb, id))
+              ? uow.run(
+                  systemPrincipal(id, 'platform', await identity.tenantAccess(id)),
+                  listSiteMembers
+                )
+              : null,
+          // As mycel_auth, which resolves a login's memberships already (ADR 011 rule 1): the same
+          // question before any site is known, so mycel_platform needs no grant for it.
+          sitesOf: async (who) =>
+            (await identity.sitesOf(who)).map((s) => ({
+              ...s,
+              adminUrl: siteAdminUrl(platform, s.slug),
+            })),
           sendInvitation: async (id, operatorId) => {
             if (!(await getTenant(authDb, id))) return null;
             const { actorId, requestId } = by();
             return uow.run(
               systemPrincipal(id, 'platform', await identity.tenantAccess(id)),
               (ctx) => releaseInvitation(ctx, operatorId, { actorId, requestId: requestId ?? null })
+            );
+          },
+          get: async (id) => {
+            const tenant = await getTenant(authDb, id);
+            if (!tenant) return null;
+            const starter = await uow.run(
+              systemPrincipal(id, 'platform', await identity.tenantAccess(id)),
+              (ctx) => starterStanding(ctx, tenant, changes)
+            );
+            return { ...tenant, starter };
+          },
+          requestStarter: async (id, input) => {
+            const tenant = await getTenant(authDb, id);
+            if (!tenant) return null;
+            const { actorId, requestId } = by();
+            return uow.run(
+              systemPrincipal(id, 'platform', await identity.tenantAccess(id)),
+              async (ctx) => {
+                await requestStarter(ctx, tenant, input, { actorId, requestId: requestId ?? null });
+                return starterStanding(ctx, tenant, changes);
+              }
             );
           },
           remove: (id, input) => registerTenantRemoval(authDb, id, input, by(), runningGifts),
@@ -646,12 +710,14 @@ export function createRuntime(
         mail,
         editions: confirmation,
         audio: ffmpegAudio({ confined: config.NODE_ENV === 'production' }),
+        starter: { invoker, load: loadStarterPhoto },
         socialConversation,
         retentionDays: config.JOBS_RETENTION_DAYS,
         auditRetentionDays: config.AUDIT_RETENTION_DAYS,
         errors,
         assist: {
           model: assistModel,
+          vision: visionModel,
           timeoutMs: config.ASSIST_TIMEOUT_MS,
           retentionDays: config.ASSIST_RETENTION_DAYS,
           clock,

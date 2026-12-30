@@ -17,6 +17,7 @@ import type {
 import { systemPrincipal } from '../principal.js';
 import type { PlatformConfig, TenantDirectory } from '../tenants/ports.js';
 import { siteUrl } from '../tenants/url.js';
+import { siteSender } from './domain/model.js';
 import { sendOnce, type DeliveryDeps, type MailSource } from './send-attempts.js';
 import type { MailAddress, MailMessage, Mailer } from './ports.js';
 
@@ -201,7 +202,7 @@ export function confirmationMailSource(deps: ConfirmationMailDeps): MailSource {
       locale: p.locale,
       tenantName: tenant.name,
       confirmUrl,
-      from: deps.from,
+      from: siteSender(deps.from, tenant),
       to: p.email,
       ...(p.confirmationCopy ? { copy: p.confirmationCopy } : {}),
       purpose: participation ? 'participation' : 'subscription',

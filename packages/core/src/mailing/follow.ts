@@ -44,7 +44,7 @@ import {
 } from '../content/publication/first-published.js';
 import { siteUrl } from '../tenants/url.js';
 import type { ConfirmationMailDeps } from './confirmation.js';
-import { bulkRoute } from './domain/model.js';
+import { bulkRoute, siteSender } from './domain/model.js';
 import { storeEdition, testSubject } from './edition.js';
 import type { EditionMailDeps } from './edition-delivery.js';
 import {
@@ -139,7 +139,7 @@ export const updateFollow = defineUseCase({
   name: 'mailing.follow.update',
   kind: 'command',
   description:
-    "Let people follow a section by mail: name the signup form shown on the section's page, whose list then gets one short mail (title, image, lead, link) for every article first published in the section while this is on. Articles published before it was switched on are never mailed, nor restricted ones. Refuses an unknown section and a form that is not a signup form.",
+    "Let people follow a section by mail: name the signup form shown on the section's page, whose list then gets one short mail (title, image, lead, link) for every article first published in the section while this is on. Articles published before it was switched on are never mailed, nor restricted ones, nor any published while the site may send no newsletters (`route` of `mailing.domain.get`). Refuses an unknown section and a form that is not a signup form.",
   requires: 'mailing:send',
   input: z
     .object({ sectionId: z.string().guid(), formId: z.string().guid(), enabled: z.boolean() })
@@ -399,7 +399,7 @@ export function followTestMailSource(
       const site = await emailSite(ctx, deps, tenant);
       const mail = await followMail(ctx, { item, doc: one.doc, locale: one.locale, site });
       return {
-        from: { email: deps.from.email, name: tenant.name },
+        from: siteSender(deps.from, tenant),
         to: { email: member.email },
         subject: testSubject(one.locale, mail.subject),
         ...withUnsubscribeUrl(mail, `${site.url}${UNSUBSCRIBE_PATH}`),

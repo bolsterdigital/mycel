@@ -8,8 +8,11 @@
      campaign's action area asks for `labels="compact"` (MY-341), where a short label of a text field
      may stand inside it once `static/_form/compact-labels.js` has measured that it fits. Where a
      form renders decides that, not `variant` and nothing stored. No ARIA where native semantics
-     suffice. In the admin preview (#11) `preview` is the note to show, the fields sit in a disabled
-     fieldset and the proof script is not loaded: a preview never posts. -->
+     suffice. In the admin preview (#11) `preview` is the note to show, or '' for none, the fields sit
+     in a disabled fieldset and the proof script is not loaded: a preview never posts. The grid of
+     `.signup` places its own children only, so that fieldset is a `.signup` as well (preview.css
+     takes its frame away): the space between the fields and the half fields are those of the site.
+     Rejected: `display: contents` on it, under which the fields shift. -->
 <script lang="ts">
   import type { FormState, RenderForm, RenderModel } from './model.js';
 
@@ -43,6 +46,7 @@
   const COMPACT_LABELS_TAG =
     '<script type="module" src="/_form/compact-labels.js" blocking="render"></' + 'script>';
 
+  const previewing = $derived(preview !== null);
   const mine = $derived(state?.formId === def.formId ? state : null);
   const hasProblem = $derived(!!mine && (mine.errors.length > 0 || !!mine.message));
   // What the refused post brought back, also for another form on the page: it is one visit.
@@ -58,7 +62,7 @@
   {#if labels === 'compact'}{@html COMPACT_LABELS_TAG}{/if}
   <!-- Solves the proof-of-work challenge in `data-proof` into `_proof`; one module per page,
        however many forms. Without it the form still posts, on the stricter route. -->
-  {#if !preview}<script type="module" src="/_form/proof.js"></script>
+  {#if !previewing}<script type="module" src="/_form/proof.js"></script>
     {#if def.conditionalHelp}<script type="module" src="/_form/conditions.js"></script>{/if}{/if}
 </svelte:head>
 
@@ -70,12 +74,12 @@
     <form
       method="post"
       class="signup"
-      data-proof={preview ? undefined : JSON.stringify(def.proof)}
-      data-conditions={!preview && def.conditionalHelp ? JSON.stringify(def.fields) : undefined}
+      data-proof={previewing ? undefined : JSON.stringify(def.proof)}
+      data-conditions={!previewing && def.conditionalHelp ? JSON.stringify(def.fields) : undefined}
     >
-      {#if preview}
-        <p class="muted">{preview}</p>
-        <fieldset disabled class="preview">{@render body()}</fieldset>
+      {#if previewing}
+        {#if preview}<p class="muted">{preview}</p>{/if}
+        <fieldset disabled class="signup preview">{@render body()}</fieldset>
       {:else}
         {@render body()}
       {/if}
@@ -111,7 +115,7 @@
   <input type="hidden" name="locale" value={model.locale} />
   <input type="hidden" name="_started" value={def.startedToken} />
   <input type="hidden" name="_proof" value="" />
-  {#if arrival && !preview}<input type="hidden" name="_arrival" value={arrival} />{/if}
+  {#if arrival && !previewing}<input type="hidden" name="_arrival" value={arrival} />{/if}
   <div class="hp" aria-hidden="true">
     <label for="f-{def.formId}-website">{model.copy.honeypotLabel}</label>
     <input
@@ -321,5 +325,5 @@
     {/if}
   {/each}
 
-  <button type="submit">{def.submitLabel}</button>
+  <button type="submit" class="button">{def.submitLabel}</button>
 {/snippet}

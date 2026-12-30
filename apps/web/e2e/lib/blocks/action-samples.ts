@@ -5,7 +5,8 @@
 // reads them. Moved out of public-site.spec.ts, whose byte budget is full.
 // Rejected: a wall-clock wait between samples (a busy runner finishes a 200 ms transition first).
 
-import type { Locator } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
+import { forwarded } from '../login';
 
 export interface ActionSample {
   fg: string;
@@ -63,4 +64,55 @@ export async function sampleHover(action: Locator): Promise<ActionSample[]> {
       };
     });
   });
+}
+
+/** Ink and fill of a button. */
+const pair = (button: Locator) =>
+  button.evaluate((el) => {
+    const css = getComputedStyle(el);
+    return [css.color, css.backgroundColor];
+  });
+
+/** That pair at rest and then with the pointer on the button. Under reduced motion it changes at
+ *  once, so a button that does not answer is read as such and not as one still on its way. */
+export async function restAndHover(button: Locator): Promise<[string[], string[]]> {
+  await button.page().emulateMedia({ reducedMotion: 'reduce' });
+  const rest = await pair(button);
+  await button.hover();
+  const pointed = await pair(button);
+  await button.page().emulateMedia({ reducedMotion: null });
+  return [rest, pointed];
+}
+
+/** That pair on a touch screen: at rest, under the `:hover` a finger leaves behind when the page
+ *  stays, and while it presses. Rejected: a real tap under an incomplete form. The header can take
+ *  a second row when the fonts arrive, and Chromium's message about the empty field takes the hover
+ *  away for a moment, so what the test read was a matter of timing. */
+export async function onTouchScreen(page: Page, selector: string) {
+  const touch = await page
+    .context()
+    .browser()!
+    .newContext({
+      hasTouch: true,
+      isMobile: true,
+      viewport: { width: 390, height: 844 },
+      reducedMotion: 'reduce',
+      extraHTTPHeaders: forwarded(),
+    });
+  try {
+    const phone = await touch.newPage();
+    await phone.goto(page.url());
+    const cdp = await touch.newCDPSession(phone);
+    await cdp.send('DOM.enable');
+    await cdp.send('CSS.enable');
+    const { root } = await cdp.send('DOM.getDocument');
+    const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector });
+    const under = async (...forcedPseudoClasses: string[]) => {
+      await cdp.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses });
+      return pair(phone.locator(selector));
+    };
+    return { rest: await under(), left: await under('hover'), pressed: await under('active') };
+  } finally {
+    await touch.close();
+  }
 }

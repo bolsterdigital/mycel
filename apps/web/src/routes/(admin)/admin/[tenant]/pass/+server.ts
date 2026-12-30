@@ -8,7 +8,7 @@
 // suspended site stays viewable.
 
 import { redirect } from '@sveltejs/kit';
-import { SITE_PASS_STATE, issueSitePassCode } from '@mycel/core';
+import { SITE_PASS_PATH, SITE_PASS_STATE, issueSitePassCode } from '@mycel/core';
 import { requireTenantPrincipal } from '#lib/server/admin/admin.js';
 import { refuse } from '#lib/server/http/refuse.js';
 import { runtime } from '#lib/server/runtime.js';
@@ -24,6 +24,8 @@ export const GET: RequestHandler = async ({ url, params, locals, setHeaders }) =
   );
   if (!code) refuse(403);
   setHeaders({ 'referrer-policy': 'no-referrer' });
-  const enter = (await adminSiteUrls(principal, tenant.slug))(`/_pass/enter?code=${code}`);
+  const enter = (await adminSiteUrls(principal, tenant.slug))(
+    `${SITE_PASS_PATH}/enter?code=${code}`
+  );
   redirect(303, enter, { external: [new URL(enter).origin] });
 };

@@ -15,6 +15,7 @@ describe('operator session codec', () => {
       operatorId: OPERATOR.id,
       email: OPERATOR.email,
       name: 'A',
+      secondStep: false,
       issuedAt: clock.now(),
       expiresAt: new Date(clock.now().getTime() + SESSION_TTL_MS),
     });
@@ -24,7 +25,7 @@ describe('operator session codec', () => {
     const clock = new FakeClock();
     const signer = new FakeSigner();
     const profile = { issuer: 'https://login.example.org', picture: 'https://login.example.org/a' };
-    const { token } = await issueSession(signer, clock, OPERATOR, profile);
+    const { token } = await issueSession(signer, clock, OPERATOR, { profile });
     expect(await readSession(signer, clock, token)).toMatchObject({
       operatorId: OPERATOR.id,
       profile,
@@ -37,6 +38,22 @@ describe('operator session codec', () => {
     const session = await readSession(signer, clock, invalidProfile);
     expect(session?.operatorId).toBe(OPERATOR.id);
     expect(session?.profile).toBeUndefined();
+  });
+
+  it('remembers a second step, and reads a cookie that says nothing about it as one step', async () => {
+    const clock = new FakeClock();
+    const signer = new FakeSigner();
+    const { token, session } = await issueSession(signer, clock, OPERATOR, { secondStep: true });
+    expect(session.secondStep).toBe(true);
+    expect((await readSession(signer, clock, token))?.secondStep).toBe(true);
+
+    const { mfa, ...older } = JSON.parse((await signer.verify(token))!);
+    expect(mfa).toBe(true);
+    const before = await signer.sign(JSON.stringify(older));
+    expect(await readSession(signer, clock, before)).toMatchObject({
+      operatorId: OPERATOR.id,
+      secondStep: false,
+    });
   });
 
   it('expires after twelve hours, without renewal', async () => {

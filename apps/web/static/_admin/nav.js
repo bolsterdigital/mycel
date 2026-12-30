@@ -19,7 +19,7 @@
   }
   const editor =
     /^\/admin\/[^/]+\/content\/[^/]+\/?$/.test(location.pathname) &&
-    !location.pathname.endsWith('/new');
+    !/\/(new|trash|examples)\/?$/.test(location.pathname);
   root.dataset.adminNav = stored === 'rail' || (stored !== 'full' && editor) ? 'rail' : 'full';
   const setView = (next) => {
     root.dataset.adminNav = next;
@@ -29,6 +29,31 @@
       // As above: the choice holds until the next page.
     }
   };
+  // The label beside an icon of the rail is fixed, or the scrolling sidebar would cut it off, and
+  // admin.css puts it at this height. It needs one: the sidebar is sticky, and to a fixed box without
+  // a place of its own WebKit and Firefox add what the page has scrolled. The height is on the row,
+  // not on the sidebar, because the pointer and the focus can each show a label. Rejected: anchor
+  // positioning in CSS alone, which leaves a browser without it with the label of another icon.
+  // The sidebar first: an edit screen has tens of thousands of elements, and this runs as it scrolls.
+  const sidebarRows = () =>
+    document.querySelector('.admin-sidebar')?.querySelectorAll('a, summary, button') ?? [];
+  const labelled = (row) => row.matches(':is(:hover, :focus-visible)');
+  const placeLabels = () => {
+    for (const row of sidebarRows()) {
+      // Left by the pointer and the focus, a row that Escape silenced speaks again.
+      if (!labelled(row)) delete row.dataset.labelOff;
+      else {
+        const { top, height } = row.getBoundingClientRect();
+        row.style.setProperty('--rail-label-at', `${top + height / 2}px`);
+      }
+    }
+  };
+  for (const type of ['mouseover', 'focusin', 'scroll'])
+    document.addEventListener(type, placeLabels, { capture: true, passive: true });
+  document.addEventListener('keydown', ({ key }) => {
+    if (key !== 'Escape') return;
+    for (const row of sidebarRows()) if (labelled(row)) row.dataset.labelOff = '';
+  });
   document.addEventListener('click', (event) => {
     if (!(event.target instanceof Element)) return;
     if (event.target.closest('[data-nav-toggle]')) {

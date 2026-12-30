@@ -97,6 +97,12 @@ import {
   updateAssistSettings,
 } from './assist/service.js';
 import {
+  acceptPortrait,
+  suggestFraming,
+  suggestPortrait,
+  updateVisionConsent,
+} from './assist/framing-service.js';
+import {
   createPerson,
   createPattern,
   deletePattern,
@@ -243,6 +249,7 @@ import {
   getAnalyticsTracker,
   updateAnalyticsSettings,
 } from './analytics/service.js';
+import { getSiteVisits } from './analytics/visits.js';
 import {
   getIntegrationPlacement,
   getIntegrationSettings,
@@ -256,6 +263,7 @@ import {
   verifyHostnameUseCase,
 } from './tenants/service.js';
 import { getSiteVisibility, updateSiteVisibility } from './visibility/service.js';
+import { deleteExamples, listExamples } from './starter/examples.js';
 import { listExports, requestExport } from './tenants/exports.js';
 import {
   checkNavigationUseCase,
@@ -324,6 +332,10 @@ export const useCases = {
   suggestTranslation,
   suggestLead,
   suggestHeadline,
+  suggestFraming,
+  suggestPortrait,
+  acceptPortrait,
+  updateVisionConsent,
   suggestSection,
   approveTranslation,
   getSuggestion,
@@ -505,6 +517,8 @@ export const useCases = {
   deleteItem,
   restoreItem,
   listContentTrash,
+  listExamples,
+  deleteExamples,
   deleteMedia,
   bulkDeleteMedia,
   restoreMedia,
@@ -536,6 +550,7 @@ export const useCases = {
   getAnalyticsSettings,
   updateAnalyticsSettings,
   getAnalyticsTracker,
+  getSiteVisits,
   getIntegrationSettings,
   updateIntegrationSettings,
   getIntegrationPlacement,

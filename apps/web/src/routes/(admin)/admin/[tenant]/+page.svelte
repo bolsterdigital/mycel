@@ -1,6 +1,8 @@
 <!-- The dashboard: up to seven widgets in two columns, one on a phone (brief edit-screen § 4).
-     "Visits" says whether the site measures and links to the statistics, for a site administrator
-     (an empty contour for others); "Sign-ups" shows lists and campaigns of the last 30 days and
+     "Visits" links to the visits screen and, with JavaScript, shows today and yesterday from it
+     without the dashboard waiting for the counter (VisitBrief); under that it says whether the
+     site measures and links to the statistics. For a site administrator (an empty contour for
+     others); "Sign-ups" shows lists and campaigns of the last 30 days and
      "Gifts" the money of this month and what runs (MY-259). "Waiting work" shows the newest five of what asks
      for attention, from the layout's one `attention.list`, with a link to all of them; the bell
      reads the same list. "Recently edited" and "Scheduled"
@@ -12,6 +14,7 @@
   import AttentionList from '#lib/admin/attention/AttentionList.svelte';
   import SignupActivity from '#lib/admin/dashboard/SignupActivity.svelte';
   import GiftSummary from '#lib/admin/dashboard/GiftSummary.svelte';
+  import VisitBrief from '#lib/admin/dashboard/VisitBrief.svelte';
   import VisitStatus from '#lib/admin/dashboard/VisitStatus.svelte';
   import { formatWhen } from '#lib/admin/format.js';
   import { fill, ui, type UiKey } from '../../../../i18n/index.js';
@@ -133,6 +136,7 @@
     {/if}
     {#if data.visits}
       <DashboardWidget id="dash-visits" title={t('admin.dashboard.visits')} locale={data.locale}>
+        <VisitBrief base="/admin/{data.tenant.slug}" locale={data.locale} />
         <VisitStatus
           domain={data.visits.value.plausibleDomain}
           counting={data.visits.counting}

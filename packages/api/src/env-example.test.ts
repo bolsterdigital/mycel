@@ -77,9 +77,10 @@ const NOT_IN_EXAMPLE: Record<string, string> = {
   QUALITY_NEEDS: 'GitHub Actions upstream results and matrix, set by the quality gate step',
   QUALITY_DOWNLOAD_OUTCOME:
     'GitHub Actions artifact download outcome, set by the quality gate step',
-  QUALITY_REUSED: 'merge queue reuse answer, set by the quality gate step from the reuse job',
-  QUALITY_REUSED_RUN: 'the reused pull_request run, set by the quality gate step',
-  GITHUB_API_URL: 'GitHub Actions API base, merge queue reuse lookup (scripts/queue-reuse.mjs)',
+  QUALITY_REUSED: 'reuse answer of an earlier run, set by the quality gate step from the reuse job',
+  QUALITY_REUSED_RUN: 'the reused run, set by the quality gate step',
+  GITHUB_API_URL: 'GitHub Actions API base, reuse lookup (scripts/queue-reuse.mjs)',
+  GITHUB_REF: 'GitHub Actions ref, reuse of a queue run on main only (scripts/queue-reuse.mjs)',
   GITHUB_TOKEN: 'GitHub Actions job token, passed to the reuse job only',
   GITHUB_EVENT_PATH: 'GitHub Actions event payload, merge queue reference for reuse',
   GITHUB_STEP_SUMMARY: 'GitHub Actions step summary file, reuse decision',
@@ -110,6 +111,7 @@ const NOT_IN_COMPOSE: Record<string, string> = {
   MAILCHIMP_FIXTURE_ORIGIN: 'refused in production',
   MOLLIE_API_ORIGIN: 'refused in production',
   PAYMENT_FAKE_DIR: 'the fake payment provider, refused in production',
+  VISIT_COUNTER: 'only the fake differs from the default, and production refuses it',
 };
 
 /**

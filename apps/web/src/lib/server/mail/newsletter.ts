@@ -23,7 +23,7 @@ import { refusalOf } from '../http/refuse.js';
 import { runtime } from '../runtime.js';
 import { adminSiteUrls } from '../site.js';
 import { when } from '../content/content-admin.js';
-import { sendingDomainOf } from './sender.js';
+import { SENDING_REFUSED, sendingDomainOf } from './sender.js';
 import type { UiKey } from '../../../i18n/index.js';
 
 export interface NewsletterTenant {
@@ -48,7 +48,7 @@ export const NEWSLETTER_OUTCOMES = {
   'no-recipients': 'admin.newsletter.overview.noRecipients',
   'lists-differ': 'admin.email.refused.listsDiffer',
   limit: 'admin.email.refused.limit',
-  'no-sending-domain': 'admin.email.refused.noSendingDomain',
+  ...SENDING_REFUSED,
   forbidden: 'admin.error.forbidden',
   failed: 'admin.email.refused.other',
 } as const satisfies Record<string, UiKey>;
@@ -85,24 +85,44 @@ export type SendState =
       /** The most newsletters the site starts per 24 hours while its own domain is new. */
       dailyMax: number | null;
     }
-  | { ok: false; reason: NewsletterOutcome };
+  | {
+      ok: false;
+      reason: NewsletterOutcome;
+      /** The mail is ready and only the site may not send it: a test to oneself still goes. */
+      testable: boolean;
+    };
+
+interface PublishedItem {
+  id: string;
+  publication: readonly { locale: string; publishedRevisionId: string | null }[];
+}
+
+const refused = (reason: NewsletterOutcome) => ({ ok: false, reason, testable: false }) as const;
 
 /**
- * The send `mailing.edition.send` would make of every published locale of the item. One locale
- * that core refuses refuses the send, as core would: its reason is the answer.
+ * The send `mailing.edition.send` would make of every published locale of the item. What the site
+ * may not do is the answer before anything the item still needs: whoever filled that in first
+ * would find out only then.
  */
 export async function sendState(
   principal: Principal,
   tenant: NewsletterTenant,
-  item: {
-    id: string;
-    publication: readonly { locale: string; publishedRevisionId: string | null }[];
-  }
+  item: PublishedItem
+): Promise<SendState> {
+  const { refusal, dailyMax } = await sendingDomainOf(principal);
+  const mail = await mailState(principal, tenant, item, dailyMax);
+  return refusal ? { ok: false, reason: refusal, testable: mail.ok } : mail;
+}
+
+/** One locale that core refuses refuses the send, as core would: its reason is the answer. */
+async function mailState(
+  principal: Principal,
+  tenant: NewsletterTenant,
+  item: PublishedItem,
+  dailyMax: number | null
 ): Promise<SendState> {
   const published = item.publication.filter((p) => p.publishedRevisionId).map((p) => p.locale);
-  if (!published.length) return { ok: false, reason: 'not-published' };
-  const sending = await sendingDomainOf(principal);
-  if (!sending.sender) return { ok: false, reason: 'no-sending-domain' };
+  if (!published.length) return refused('not-published');
   const site = await emailSite(principal, tenant);
   const locales = [];
   let list = '';
@@ -115,14 +135,14 @@ export async function sendState(
         locale,
         site,
       });
-      if (list && mail.list !== list) return { ok: false, reason: 'lists-differ' };
+      if (list && mail.list !== list) return refused('lists-differ');
       ({ list, recipients, skipped } = mail);
       locales.push({ locale, subject: mail.subject });
     } catch (e) {
-      return { ok: false, reason: refusalOutcome(refusalOf(e)) };
+      return refused(refusalOutcome(refusalOf(e)));
     }
   }
-  return { ok: true, list, recipients, skipped, locales, dailyMax: sending.dailyMax };
+  return { ok: true, list, recipients, skipped, locales, dailyMax };
 }
 
 /** The lists a site signs people up to: one per list, named after its first signup form. */

@@ -44,7 +44,7 @@ export const PLAUSIBLE_EVENT_ENDPOINT = `${PLAUSIBLE_ORIGIN}/api/event`;
  *   pageview script of the site from the next request on; it does not erase what Plausible
  *   already holds.
  * - `arrivals`: whether an act keeps how the visitor reached the page (ADR 044 rules 4 to 7,
- *   `arrival.ts`). Off, nothing is derived, sent or stored from the next request on; what was
+ *   `arrival.ts`), and whether a counted pageview reports that class (rule 8). Off, nothing is derived, sent or stored from the next request on; what was
  *   stored stays and still counts.
  */
 export const AnalyticsSettings = z

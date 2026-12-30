@@ -30,10 +30,13 @@ it('is read and written by these files only', () => {
   expect(found.sort()).toEqual(
     [
       // The class, the setting and the port.
+      'core/src/analytics/arrival-class.ts',
       'core/src/analytics/arrival.ts',
       'core/src/analytics/model.ts',
       'core/src/analytics/ports.ts',
       'core/src/analytics/service.ts',
+      // The names of the classes only: visits counted elsewhere, of no act and no person.
+      'core/src/analytics/visits.ts',
       // Numbers per campaign.
       'core/src/campaigns/arrivals.ts',
       'core/src/campaigns/tally.ts',

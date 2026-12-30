@@ -1,7 +1,7 @@
 // How a visitor reached the page an act was done on (ADR 044 rules 4 to 7): the closed list of
-// classes, the one function that derives a class, and what may be stored. The referring address
-// and the query go in and only a class comes out: no host, search term, `utm_` value or click id
-// reaches a caller, so none can reach the database, a log or a message.
+// classes and what may be stored; `arrival-class.ts` derives a class. The referring address and the
+// query go in and only a class comes out: no host, search term, `utm_` value or click id reaches a
+// caller, so none can reach the database, a log or a message.
 //
 // The value travels through the visitor's browser as a hidden field and is not trusted when it
 // comes back: `acceptArrival` takes a class from the list and an edition this tenant sent, and
@@ -15,6 +15,7 @@ import { z } from 'zod';
 import type { TransactionContext } from '../ports.js';
 import '../mailing/ports.js';
 import '../tenants/ports.js';
+import { EDITION_PARAM, arrivalClassOf, type Visit } from './arrival-class.js';
 import { isOwnSite, sameSite } from './own-site.js';
 import './ports.js';
 
@@ -28,94 +29,6 @@ export const Arrival = z.discriminatedUnion('class', [
   z.object({ class: ArrivalClass.exclude(['edition']) }).strict(),
 ]);
 export type Arrival = z.infer<typeof Arrival>;
-
-/** What the server that renders a page knows of its request. */
-export interface Visit {
-  referrer: string | null;
-  url: URL;
-}
-
-/** The query parameter the click route of an edition adds to an address on the tenant's own site. */
-export const EDITION_PARAM = 'edition';
-
-/** Search engines by the registrable part of their name, whatever country they end in. */
-const SEARCH_ANY_COUNTRY =
-  /^(?:www\.)?(?:google|yandex)\.(?:[a-z]{2,3}|co\.[a-z]{2}|com\.[a-z]{2})$/;
-const SEARCH_HOSTS = [
-  'bing.com',
-  'duckduckgo.com',
-  'ecosia.org',
-  'search.yahoo.com',
-  'startpage.com',
-  'qwant.com',
-  'search.brave.com',
-  'kagi.com',
-  'baidu.com',
-  'ask.com',
-  'seznam.cz',
-  'naver.com',
-];
-const SOCIAL_HOSTS = [
-  'facebook.com',
-  'instagram.com',
-  'threads.com',
-  'threads.net',
-  'messenger.com',
-  'whatsapp.com',
-  'wa.me',
-  'linkedin.com',
-  'lnkd.in',
-  'x.com',
-  'twitter.com',
-  't.co',
-  'bsky.app',
-  'mastodon.social',
-  'mastodon.nl',
-  'mastodon.online',
-  'mstdn.social',
-  'youtube.com',
-  'youtu.be',
-  'tiktok.com',
-  'reddit.com',
-  'pinterest.com',
-  'snapchat.com',
-  'telegram.org',
-  't.me',
-  'tumblr.com',
-  'vk.com',
-];
-
-/** `host` is one of `list` or a name under it; `notbing.com` is not under `bing.com`. */
-const under = (host: string, list: readonly string[]) =>
-  list.some((known) => host === known || host.endsWith(`.${known}`));
-
-const parsed = (address: string | null | undefined): URL | null => {
-  try {
-    return address ? new URL(address) : null;
-  } catch {
-    return null;
-  }
-};
-
-/**
- * The class of a visit, first match wins; null for a visitor who came from another page of the
- * same site, which is not stored. `sentEdition` is the edition the address carries once the
- * caller knows this tenant sent it. An app that names itself instead of a web address gives no
- * referring host and reads as `direct`.
- */
-export function arrivalClassOf(
-  visit: Visit & { isOwnHost: (host: string) => boolean; sentEdition: string | null }
-): Arrival | null {
-  if (visit.sentEdition) return { class: 'edition', editionId: visit.sentEdition };
-  const from = parsed(visit.referrer);
-  const host = from && /^https?:$/.test(from.protocol) ? from.hostname.replace(/\.$/, '') : null;
-  if (host && (host === visit.url.hostname || visit.isOwnHost(host))) return null;
-  if ([...visit.url.searchParams.keys()].some((key) => key.toLowerCase().startsWith('utm_')))
-    return { class: 'tagged' };
-  if (!host) return { class: 'direct' };
-  if (SEARCH_ANY_COUNTRY.test(host) || under(host, SEARCH_HOSTS)) return { class: 'search' };
-  return { class: under(host, SOCIAL_HOSTS) ? 'social' : 'website' };
-}
 
 const recording = async (ctx: TransactionContext) =>
   (await ctx.analyticsSettings.get()).value.arrivals;

@@ -211,6 +211,51 @@
   width: auto;
   height: auto;
 }
+/* A site without a logo: the name is the identity, and it gives way to Menu instead of pushing it
+   to a second row (a new site has no logo yet, and organisations have long names). It starts from
+   the narrowest that still reads, some nine letters (`flex-basis`, which navigation.js reads too),
+   grows to its own width where there is room, and takes at most two lines, some two pixels more
+   than the 44 px tap target. The link's `aria-label` is the whole name. Only text so large that
+   less than that width is left beside Menu gives the name a row of its own, where all of it shows
+   (`data-stacked`, navigation.js). Rejected: smaller type on a phone, which sets a short name below
+   the word Menu, and a width in pixels, which 200% text overruns. */
+.site-identity[data-site-name-only] {
+  flex: 1 1 5em;
+  max-inline-size: max-content;
+}
+.site-identity[data-site-name-only] > span {
+  display: -webkit-box;
+  min-inline-size: 0;
+  /* Room inside the clip for what stands outside a line of 1.2: the accent on a capital (Vesper
+     Libre) and the tail of a g (Open Sans). No more than that below, where the accents of a line
+     that is cut would show. */
+  padding-block: 0.1em 0.05em;
+  overflow: hidden;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+/* A word that could fill a phone's line by itself breaks with a hyphen. Shorter words stay whole; a
+   browser that cannot tell them apart hyphenates none (as in blocks/row.css). */
+@supports (hyphenate-limit-chars: 16 5 5) {
+  .site-identity[data-site-name-only] > span {
+    hyphens: auto;
+    hyphenate-limit-chars: 16 5 5;
+  }
+}
+.site-header[data-stacked] .site-identity > span {
+  -webkit-line-clamp: none;
+}
+/* Without JavaScript the tools hold more than Menu and wrap as a whole: the name keeps its width. */
+@media (scripting: none) {
+  .site-identity[data-site-name-only] {
+    flex: 0 1 auto;
+  }
+  .site-identity[data-site-name-only] > span {
+    -webkit-line-clamp: none;
+  }
+}
 .site-header a,
 .site-footer a {
   display: inline-flex;
@@ -244,28 +289,20 @@
   --action-base-bg: var(--chrome-action-bg);
 }
 /* Tight (navigation.js, MY-266 PR D): logo, first call to action and Menu fit one row only when
-   the call to action's label wraps between its words inside the button, as on a Dreamkit phone
-   header. The row keeps; the button grows in height, never narrower than its longest word, and
-   never hyphenates. Rejected: dropping Menu's word (an icon alone) or shrinking the label. */
-.site-header[data-tight] {
-  flex-wrap: nowrap;
-}
-.site-header[data-tight] .site-identity {
-  flex: none;
-}
-.site-header[data-tight] .site-tools {
-  flex: 0 1 auto;
-  flex-wrap: nowrap;
-  min-width: 0;
-}
+   the call to action's label takes a second line inside the button, as on a Dreamkit phone
+   header. The row keeps; the button is as wide as its label on two lines, which the script
+   measured, breaks between words and never hyphenates; its lines stand closer than running text,
+   so they read as one label. Rejected: dropping Menu's word (an icon alone), shrinking the label,
+   and as many lines as the label has words, which made a header of 130 px out of "Teken de
+   petitie". */
 .site-header[data-tight] .site-tools > .site-action:not(.secondary) {
-  flex: 0 1 auto;
-  min-width: min-content;
+  inline-size: var(--site-action-size, min-content);
+  line-height: 1.25;
   hyphens: manual;
 }
-/* Out (navigation.js, MY-284): not even the longest word of the first call to action fits beside
-   the logo and Menu, so it leaves the bar; the panel holds it at the top. Display none, so it is
-   neither focusable nor announced twice. Rejected: shrinking it below its longest word. */
+/* Out (navigation.js, MY-284): not even on two lines does the first call to action fit beside the
+   logo and Menu, so it leaves the bar; the panel holds it at the top. Display none, so it is
+   neither focusable nor announced twice. Rejected: a third line. */
 .site-header[data-action-out] .site-tools > .site-action:not(.secondary) {
   display: none;
 }
@@ -281,11 +318,6 @@
   .site-header:not([data-action-placed]) .site-tools > .site-action:not(.secondary) {
     display: none;
   }
-}
-/* The narrowest the first call to action can be, for navigation.js to measure in one task. */
-.site-header[data-narrowest] .site-tools > .site-action:not(.secondary) {
-  inline-size: min-content;
-  hyphens: manual;
 }
 /* Search in the bar: a magnifier before the visible word, inline so it costs no request. */
 .site-search-link {
@@ -315,7 +347,7 @@
   min-height: var(--tap);
   min-width: var(--tap);
   padding-inline: var(--space-1);
-  border-radius: var(--radius);
+  border-radius: var(--radius-control, var(--radius));
   font-weight: 600;
   cursor: pointer;
   list-style: none;
@@ -628,6 +660,10 @@
   visibility: hidden;
   white-space: nowrap;
 }
+/* The two texts that may take a second line are measured on one. */
+.site-header[data-measuring] :is(.site-identity > span, .site-tools > .site-action) {
+  white-space: nowrap;
+}
 .site-bar a {
   min-width: var(--tap);
   justify-content: center;
@@ -645,7 +681,7 @@
   min-width: var(--tap);
   padding: 0 var(--space-1);
   border: 1px solid transparent; /* a shape in forced colours */
-  border-radius: var(--radius);
+  border-radius: var(--radius-control, var(--radius));
   color: inherit;
   background: none;
   font: inherit;
@@ -780,9 +816,9 @@
   gap: var(--space-1);
   min-height: var(--tap);
   min-width: var(--tap);
-  padding-inline: var(--space-1);
+  padding: 0 var(--space-1);
   border: 1px solid transparent; /* a shape in forced colours */
-  border-radius: var(--radius);
+  border-radius: var(--radius-control, var(--radius));
   color: inherit;
   background: none;
   font: inherit;
@@ -869,7 +905,7 @@
 .site-header .site-language-links a {
   padding-inline: min(var(--space-2), 5vw);
   border: 1px solid currentColor;
-  border-radius: var(--radius);
+  border-radius: var(--radius-control, var(--radius));
   white-space: nowrap;
 }
 @media (forced-colors: none) {

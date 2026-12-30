@@ -9,6 +9,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   DEFAULT_ENTITLEMENTS,
+  type Logger,
   noopLogger,
   operatorPrincipal,
   systemPrincipal,
@@ -17,6 +18,7 @@ import {
 } from '@mycel/core';
 import { FakeInputHasher, MemoryBlobStore, probeForm, runSuffix } from '@mycel/core/testing';
 import { createDb, uuidv7 } from '@mycel/db';
+import { Metrics } from '@mycel/observability';
 import { asRole, closeTenantWork, requireDatabase, migrateSchema } from '@mycel/db/testing';
 import { createApp } from './app.js';
 import { removeRegisteredTenants } from './tenants/removal.js';
@@ -503,6 +505,192 @@ describe.skipIf(skip)('platform API', () => {
       await operatorDb.destroy();
     }
   });
+  it('shows the hoster who has access to one site, and nobody of another', async () => {
+    // Every line as the code writes it: the real logger scrubs addresses, which would hide one.
+    const lines: string[] = [];
+    const write = (message: string, fields?: unknown) =>
+      void lines.push(`${message} ${JSON.stringify(fields)}`);
+    const log: Logger = { debug: write, info: write, warn: write, error: write, child: () => log };
+    const rt = runtime(TOKEN);
+    const app = createApp({
+      invoker: rt.invoker,
+      authenticate: rt.authenticateApiKey,
+      platform: rt.platformApi,
+      observability: {
+        log,
+        errors: { capture() {} },
+        metrics: new Metrics(),
+        newRequestId: uuidv7,
+        ready: async () => true,
+        metricsToken: undefined,
+      },
+    });
+    const call = (method: string, path: string, body?: unknown) =>
+      app.request(`/platform${path}`, {
+        method,
+        headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+    const site = async (name: string) => {
+      const res = await call('POST', '/tenants', {
+        slug: `${name}-${run}`,
+        name,
+        locales: ['nl'],
+      });
+      const { id } = (await res.json()) as { id: string };
+      made.push(id);
+      return id;
+    };
+    const invite = (id: string, email: string, capability: 'tenant:admin' | 'content:write') =>
+      rt.invoker.run(useCases.inviteMember, systemPrincipal(id, 'test'), {
+        email,
+        capabilities: [capability],
+      });
+    const mine = await site('members');
+    const other = await site('members-other');
+    const [admin, waiting, left, stranger] = ['admin', 'waiting', 'left', 'stranger'].map(
+      (who) => `members-${who}-${run}@example.org`
+    ) as [string, string, string, string];
+
+    const first = await invite(mine, admin, 'tenant:admin');
+    await rt.identity.login({
+      issuer: 'https://idp.test',
+      subject: admin,
+      email: admin,
+      emailVerified: true,
+    });
+    const second = await invite(mine, waiting, 'content:write');
+    const gone = await invite(mine, left, 'content:write');
+    await rt.invoker.run(useCases.removeMember, systemPrincipal(mine, 'test'), {
+      operatorId: gone.operatorId,
+    });
+    // The other site has a member of its own, and shares one with this site.
+    await invite(other, stranger, 'tenant:admin');
+    await invite(other, waiting, 'content:write');
+
+    const expected = {
+      members: [
+        { operatorId: first.operatorId, email: admin, invitationOpen: false },
+        { operatorId: second.operatorId, email: waiting, invitationOpen: true },
+      ],
+    };
+    const res = await call('GET', `/tenants/${mine}/members`);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual(expected);
+
+    // A suspended site still answers: the hoster may need its people then too.
+    await call('PUT', `/tenants/${mine}/status`, { status: 'suspended' });
+    expect(await (await call('GET', `/tenants/${mine}/members`)).json()).toEqual(expected);
+
+    expect((await call('GET', `/tenants/${uuidv7()}/members`)).status).toBe(404);
+    expect((await call('GET', '/tenants/nope/members')).status).toBe(400);
+    expect((await app.request(`/platform/tenants/${mine}/members`)).status).toBe(401);
+    expect(lines.length).toBeGreaterThan(0);
+    expect(lines.join('\n')).not.toContain('@example.org');
+  });
+
+  it('tells the hoster which sites belong to a login at the provider, and nothing of another', async () => {
+    const lines: string[] = [];
+    const write = (message: string, fields?: unknown) =>
+      void lines.push(`${message} ${JSON.stringify(fields)}`);
+    const log: Logger = { debug: write, info: write, warn: write, error: write, child: () => log };
+    const rt = runtime(TOKEN);
+    const app = createApp({
+      invoker: rt.invoker,
+      authenticate: rt.authenticateApiKey,
+      platform: rt.platformApi,
+      observability: {
+        log,
+        errors: { capture() {} },
+        metrics: new Metrics(),
+        newRequestId: uuidv7,
+        ready: async () => true,
+        metricsToken: undefined,
+      },
+    });
+    const issuer = 'https://idp.test';
+    const sites = (query: Record<string, string>, token = TOKEN) =>
+      app.request(`/platform/operators/sites?${new URLSearchParams(query)}`, {
+        headers: { authorization: `Bearer ${token}` },
+      });
+    const sitesOf = async (subject: string, at = issuer) => {
+      const res = await sites({ issuer: at, subject });
+      expect(res.status).toBe(200);
+      return ((await res.json()) as { sites: unknown[] }).sites;
+    };
+    const store = rt.platformApi!.store;
+    const site = async (name: string) => {
+      const { id } = await store.create({ slug: `${name}-${run}`, name, locales: ['nl'] });
+      made.push(id);
+      return id;
+    };
+    const invite = (id: string, email: string) =>
+      rt.invoker.run(useCases.inviteMember, systemPrincipal(id, 'test'), {
+        email,
+        capabilities: ['content:write'],
+      });
+    const login = (subject: string, at = issuer) =>
+      rt.identity.login({
+        issuer: at,
+        subject,
+        email: `${subject}@example.org`,
+        // The other provider vouches for nothing here, so it claims no invitation.
+        emailVerified: at === issuer,
+      });
+    const one = await site('login-one');
+    const two = await site('login-two');
+    const link = (name: string, tenantId: string, status = 'active') => ({
+      tenantId,
+      slug: `${name}-${run}`,
+      name,
+      status,
+      adminUrl: `${new URL(rt.config.PUBLIC_BASE_URL).origin}/admin/${name}-${run}`,
+    });
+    const [person, colleague] = [`login-person-${run}`, `login-colleague-${run}`] as const;
+
+    // Never logged in; then logged in, but a member of nothing.
+    expect(await sitesOf(person)).toEqual([]);
+    const { id: operatorId } = await login(person);
+    expect(await sitesOf(person)).toEqual([]);
+
+    // A membership of each site, and a colleague on one of them who has not come in yet.
+    await invite(two, `${person}@example.org`);
+    await invite(one, `${person}@example.org`);
+    await invite(two, `${colleague}@example.org`);
+    expect(await sitesOf(person)).toEqual([link('login-one', one), link('login-two', two)]);
+    expect(await sitesOf(colleague)).toEqual([]);
+    await login(colleague);
+    expect(await sitesOf(colleague)).toEqual([link('login-two', two)]);
+
+    // The same subject at another provider is somebody else.
+    await login(person, 'https://other.test');
+    expect(await sitesOf(person, 'https://other.test')).toEqual([]);
+
+    // A suspended site stays in the answer and says so; a membership taken away is gone at once.
+    await store.setStatus(two, 'suspended');
+    expect(await sitesOf(person)).toEqual([
+      link('login-one', one),
+      link('login-two', two, 'suspended'),
+    ]);
+    await rt.invoker.run(useCases.removeMember, systemPrincipal(one, 'test'), { operatorId });
+    expect(await sitesOf(person)).toEqual([link('login-two', two, 'suspended')]);
+    await store.eraseOperator(operatorId);
+    expect(await sitesOf(person)).toEqual([]);
+    expect(await sitesOf(colleague)).toEqual([link('login-two', two, 'suspended')]);
+
+    expect((await sites({ issuer, subject: colleague }, `${TOKEN}x`)).status).toBe(401);
+    // Both halves or nothing: there is no list by subject alone, and none by address.
+    for (const query of [
+      { subject: colleague },
+      { issuer },
+      { issuer, subject: '' },
+      { issuer, subject: colleague, email: `${colleague}@example.org` },
+    ])
+      expect((await sites(query as Record<string, string>)).status).toBe(400);
+    expect(lines.length).toBeGreaterThan(0);
+    expect(lines.join('\n')).not.toContain(colleague);
+  });
+
   it('registers the removal of a suspended site, and only the operator connection removes it (ADR 015 rule 7)', async () => {
     const rt = runtime(TOKEN);
     const app = appOf(rt);

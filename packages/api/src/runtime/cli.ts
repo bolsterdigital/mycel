@@ -11,6 +11,7 @@
 // with DATABASE_URL, ADR 011 rule 1). From a checkout: `npm run mycel -- <command>`.
 
 import { readFile } from 'node:fs/promises';
+import { text } from 'node:stream/consumers';
 import { fileURLToPath } from 'node:url';
 import {
   AdminRestoreInput,
@@ -23,8 +24,10 @@ import {
   SiteFontRole,
   SiteFontStyle,
   SiteFontWeight,
+  VisitConnectionInput,
   type SiteVisibility,
   type TenantStatus,
+  siteAdminUrl,
 } from '@mycel/core';
 import {
   applyErasures,
@@ -55,6 +58,7 @@ import {
 } from './compose.js';
 import { OPS_REFUSALS } from '../platform.js';
 import { removeRegisteredTenants, type RemovedSite } from '../tenants/removal.js';
+import { fillSite } from '../tenants/starter.js';
 import { runSetup, type SetupInput } from './setup.js';
 import type { WordpressOptions } from './wordpress.js';
 
@@ -66,10 +70,14 @@ export const USAGE = `usage:
   mycel status set <slug> active|suspended
   mycel operators erase <operator-id>
   mycel tenants admin-restore <slug> <e-mail>
+  mycel tenants starter <slug> --file <input.json>
   mycel tenants delete <slug> [--erase-operators]
   mycel tenants removals
   mycel tenants removals apply
   mycel tenants removals revoke <slug>
+  mycel visits connect <slug> <site in the counter> (the key on standard input)
+  mycel visits show <slug>
+  mycel visits disconnect <slug>
   mycel ops summary
   mycel ops list jobs|outbox|mail [<slug>]
   mycel ops retry jobs|outbox <id>
@@ -101,10 +109,13 @@ export type Command =
   | { kind: 'status.set'; slug: string; status: TenantStatus }
   | { kind: 'operators.erase'; operatorId: string }
   | { kind: 'tenants.admin-restore'; slug: string; email: string }
+  | { kind: 'tenants.starter'; slug: string; file: string }
   | { kind: 'tenants.delete'; slug: string; eraseOperators: boolean }
   | { kind: 'removals.list' }
   | { kind: 'removals.apply' }
   | { kind: 'removals.revoke'; slug: string }
+  | { kind: 'visits.connect'; slug: string; site: string }
+  | { kind: 'visits.show' | 'visits.disconnect'; slug: string }
   | { kind: 'ops.summary' }
   | { kind: 'ops.list'; list: 'jobs' | 'outbox' | 'mail'; slug?: string }
   | { kind: 'ops.recover'; action: 'retry' | 'close'; queue: 'jobs' | 'outbox'; id: string }
@@ -410,10 +421,20 @@ export function parseCommand(argv: readonly string[]): Command {
       throw new UsageError('status is active or suspended');
     return { kind: 'status.set', slug: rest[0], status };
   }
+  // The key is no argument: a command line is visible to every process and kept in a history.
+  if (noun === 'visits' && verb === 'connect' && rest[0] && rest[1] && rest.length === 2)
+    return { kind: 'visits.connect', slug: rest[0], site: rest[1] };
+  if (noun === 'visits' && (verb === 'show' || verb === 'disconnect') && rest[0] && !rest[1])
+    return { kind: `visits.${verb}`, slug: rest[0] };
   if (noun === 'operators' && verb === 'erase' && rest[0] && rest.length === 1)
     return { kind: 'operators.erase', operatorId: rest[0] };
   if (noun === 'tenants' && verb === 'admin-restore' && rest[0] && rest[1] && rest.length === 2)
     return { kind: 'tenants.admin-restore', slug: rest[0], email: rest[1] };
+  if (noun === 'tenants' && verb === 'starter' && rest[0] && !rest[0].startsWith('--')) {
+    const f = flags(rest.slice(1), ['file']);
+    if (!f['file']) throw new UsageError('tenants starter needs --file');
+    return { kind: 'tenants.starter', slug: rest[0], file: f['file'] };
+  }
   if (noun === 'tenants' && verb === 'delete') {
     const [slug, ...more] = rest.filter((arg) => arg !== '--erase-operators');
     if (slug && !slug.startsWith('--') && !more.length)
@@ -482,7 +503,7 @@ async function main(argv: string[]): Promise<number> {
   // Every mutation writes an audit row as `platform`, actor `cli` (TODO #17b).
   const by = { actorId: 'cli', hasher: inputHasherOf(config) };
   const platform = platformOf(config);
-  const store = platformOperations(db, platform, () => by);
+  const store = platformOperations(db, platform, () => by, config.CONNECTION_CREDENTIAL_KEY);
   const found = (t: PlatformTenant | null, slug: string) => {
     if (!t) throw new Error(`no tenant with slug "${slug}"`);
     return t;
@@ -495,6 +516,7 @@ async function main(argv: string[]): Promise<number> {
   const runtime =
     command.kind === 'setup' ||
     command.kind === 'wordpress.import' ||
+    command.kind === 'tenants.starter' ||
     command.kind === 'tenants.delete' ||
     command.kind === 'removals.apply'
       ? createRuntime(config, {
@@ -525,6 +547,30 @@ async function main(argv: string[]): Promise<number> {
         else console.log(`blob: bucket ${s3.bucket} ${await ensureS3Bucket(s3)}`);
         break;
       }
+      case 'visits.connect': {
+        const { id } = await bySlug(command.slug);
+        const input = VisitConnectionInput.safeParse({
+          site: command.site,
+          key: (await text(process.stdin)).trim(),
+        });
+        // Which of the two is wrong, never what it was.
+        if (!input.success)
+          throw new Error(`visits connect: ${input.error.issues[0]!.path.join('.')} is not valid`);
+        const made = await store.connectVisits(id, input.data);
+        console.log(`${command.slug}\t${made!.site}\tconnected`);
+        break;
+      }
+      case 'visits.show': {
+        const { connection } = (await store.visitConnection((await bySlug(command.slug)).id))!;
+        console.log(
+          `${command.slug}\t${connection ? `${connection.site}\tsince ${connection.connectedAt}` : 'not connected'}`
+        );
+        break;
+      }
+      case 'visits.disconnect':
+        await store.disconnectVisits((await bySlug(command.slug)).id);
+        console.log(`${command.slug}\tnot connected`);
+        break;
       case 'tenants.list':
         for (const t of await store.list()) console.log(show(t));
         break;
@@ -557,7 +603,7 @@ async function main(argv: string[]): Promise<number> {
         for (const line of report.lines) console.log(line);
         for (const line of report.differences) console.error(`  ${line}`);
         if (report.differences.length) return 1;
-        console.log(`admin: ${new URL(`/admin/${report.slug}`, platform.platformOrigin).href}`);
+        console.log(`admin: ${siteAdminUrl(platform, report.slug)}`);
         break;
       }
       case 'erasures.apply': {
@@ -704,6 +750,13 @@ async function main(argv: string[]): Promise<number> {
               ? `member ${r.operatorId} now holds tenant:admin`
               : `invited ${email} as tenant:admin (pending until the first login, ${r.operatorId})`)
         );
+        break;
+      }
+      // The worker places them, as for any site that asks: a terminal that closes stops nothing.
+      case 'tenants.starter': {
+        const t = await bySlug(command.slug);
+        const asked = JSON.parse(await readFile(command.file, 'utf8')) as object;
+        if (!(await fillSite(runtime!, t, asked, console.log))) return 1;
         break;
       }
       // ADR 015 rule 7: register, then remove at once; this connection may enter mycel_removal.

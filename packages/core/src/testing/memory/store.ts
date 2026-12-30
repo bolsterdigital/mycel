@@ -166,8 +166,12 @@ export interface TenantStore {
   mailFollowAnnouncements: Map<string, MailFollowAnnouncement>;
   /** `site_visibility` (0117). */
   visibility: SiteVisibility;
+  /** `visit_connections` (0120), without the encryption. */
+  visitConnection: { site: string; key: string } | null;
   /** `site_passes` (0117), keyed by id. */
   sitePasses: Map<string, NewSitePass & { tokenHash: string | null }>;
+  /** `site_starter` (0119): the site's one row. */
+  starter: import('../../starter/model.js').StarterRecord | null;
   /** `launch_steps` (0085), keyed by step id. */
   launchSteps: Map<string, import('../../launch/ports.js').LaunchStepRecord>;
   /** `<mail>:<subject>` of every result mail made (0108). */
@@ -251,6 +255,7 @@ const emptyTenant = (): TenantStore => ({
     consentedProvider: null,
     consentedBy: null,
     consentedAt: null,
+    vision: null,
   },
   suggestions: new Map(),
   assistUsage: new Map(),
@@ -306,7 +311,9 @@ const emptyTenant = (): TenantStore => ({
   sendingDomain: null,
   mailFollowAnnouncements: new Map(),
   visibility: 'public',
+  visitConnection: null,
   sitePasses: new Map(),
+  starter: null,
   launchSteps: new Map(),
   resultMails: new Set(),
   signinLinks: new Map(),

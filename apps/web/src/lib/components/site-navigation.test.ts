@@ -2,7 +2,13 @@
 // fits, in their order, with a margin before growing so a width on a boundary does not flicker.
 // The DOM adapter around it is proven in the browser (e2e/lib/site-navigation/visitor.ts).
 import { describe, expect, it } from 'vitest';
-import { actionFit, fit, priority, stickyFits } from '../../../static/_site/navigation.js';
+import {
+  actionFit,
+  fit,
+  nameYields,
+  priority,
+  stickyFits,
+} from '../../../static/_site/navigation.js';
 
 describe('site navigation bar fit', () => {
   it('takes the longest prefix that fits', () => {
@@ -84,18 +90,34 @@ describe('site header sticky rule', () => {
   });
 });
 
+// A site without a logo shows its name there, and a long one must not push Menu to a second row.
+describe('a name that stands alone', () => {
+  it('gives up what a second line saves', () => {
+    expect(nameYields({ one: 260, two: 140, floor: 90 })).toBe(120);
+  });
+
+  it('gives up nothing when it is one word, or already narrower than the row lets it be', () => {
+    expect(nameYields({ one: 320, two: 320, floor: 90 })).toBe(0);
+    expect(nameYields({ one: 80, two: 45, floor: 90 })).toBe(0);
+  });
+
+  it('never goes below the width at which the row wraps instead', () => {
+    expect(nameYields({ one: 130, two: 60, floor: 90 })).toBe(40);
+  });
+});
+
 describe('the first call to action', () => {
   it('keeps its width while the row fits', () => {
     expect(actionFit({ available: 0, natural: 200, narrowest: 90 })).toBe('natural');
     expect(actionFit({ available: 40, natural: 200, narrowest: 90 })).toBe('natural');
   });
 
-  it('wraps its label when the longest word makes the row fit', () => {
+  it('takes a second line when that makes the row fit', () => {
     expect(actionFit({ available: -110, natural: 200, narrowest: 90 })).toBe('tight');
     expect(actionFit({ available: -60, natural: 200, narrowest: 90 })).toBe('tight');
   });
 
-  it('leaves the bar when even its longest word overflows the row (MY-284)', () => {
+  it('leaves the bar when it overflows the row on two lines too (MY-284)', () => {
     expect(actionFit({ available: -111, natural: 200, narrowest: 90 })).toBe('out');
   });
 });

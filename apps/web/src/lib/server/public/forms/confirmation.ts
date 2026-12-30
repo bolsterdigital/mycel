@@ -7,6 +7,7 @@ import {
   formConfirmation,
   formConfirmationFlow,
   useCases,
+  readIn,
 } from '@mycel/core';
 import type { TenantRef } from '@mycel/core';
 import type { RenderBlock } from '#lib/blocks/model.js';
@@ -33,7 +34,7 @@ export function readConfirmation(
   preferred?: ReturnType<typeof confirmationBack>
 ) {
   const visitor = anonymousPrincipal(tenant, ['content:read', 'forms:read']);
-  return runtime().uow.run(visitor, (ctx) => formConfirmation(ctx, id, locale, preferred));
+  return readIn(runtime().uow, visitor, (ctx) => formConfirmation(ctx, id, locale, preferred));
 }
 
 export function placedForms(blocks: readonly RenderBlock[]) {
@@ -53,7 +54,7 @@ export async function specialConfirmationPath(
 ) {
   const visitor = anonymousPrincipal(siteTenant(site), ['content:read', 'forms:read']);
   const rt = runtime();
-  const flow = await rt.uow.run(visitor, (ctx) => formConfirmationFlow(ctx, id));
+  const flow = await readIn(rt.uow, visitor, (ctx) => formConfirmationFlow(ctx, id));
   const fallback = site.tenant.defaultLocale;
   if (flow.status === 'payment')
     return thanksPath(source, locale, fallback) + '?' + new URLSearchParams({ form: id });

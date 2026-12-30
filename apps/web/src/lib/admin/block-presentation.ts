@@ -44,7 +44,9 @@ export type RestView =
   /** The words as the page sets them (`BlockText`): a heading, a text, a quote, a callout, an FAQ, a CTA, a video's title, a form's shape, a paywall's boundary, a legacy hero's words under its picture. */
   | 'text'
   /** A row: its words beside its image in the box the page crops it to (`BlockRow`). */
-  | 'row';
+  | 'row'
+  /** A gallery: its photos as thumbnails, with its layout in words (`PhotoStrip`). */
+  | 'gallery';
 
 export interface BlockPresentation {
   rest: RestView;
@@ -69,12 +71,17 @@ export interface BlockPresentation {
    * them instead of under "Display".
    */
   row?: { list: string; style: string };
+  /**
+   * The open editor shows this list of images as a grid of photos: chosen from the library, several
+   * at once, with the fields of one photo in a dialog and none on the grid.
+   */
+  tiles?: { list: string };
 }
 
-/** The keys of the lists a block's form offers with an add button. */
-export const addButtonLists = (type: BlockType): readonly string[] => {
-  const row = BLOCK_PRESENTATION[type].row;
-  return row ? [row.list] : [];
+/** How a block's form offers new rows of its lists: with a button, or chosen from the library. */
+export const listOptions = (type: BlockType) => {
+  const { row, tiles } = BLOCK_PRESENTATION[type];
+  return { addButton: row ? [row.list] : [], chosen: tiles ? [tiles.list] : [] };
 };
 
 export const BLOCK_PRESENTATION: { readonly [T in BlockType]: BlockPresentation } = {
@@ -105,7 +112,13 @@ export const BLOCK_PRESENTATION: { readonly [T in BlockType]: BlockPresentation 
     row: { list: 'cards', style: 'accent' },
   },
   'file-download': { rest: 'text', display: [], source: [], stage: 'C2' },
-  gallery: { rest: 'text', display: ['variant', 'width'], source: [], stage: 'C2' },
+  gallery: {
+    rest: 'gallery',
+    display: ['variant', 'width'],
+    source: [],
+    stage: 'C2',
+    tiles: { list: 'images' },
+  },
   timeline: { rest: 'text', display: ['order'], source: [], stage: 'C2' },
   audio: { rest: 'text', display: [], source: [], stage: 'C2' },
   video: { rest: 'text', display: [], source: [], stage: 'C3' },

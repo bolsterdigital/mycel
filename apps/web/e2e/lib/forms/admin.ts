@@ -18,7 +18,10 @@ export function formAuthoring() {
       const { recoverField } = await import('./builder');
       await recoverField(page, flowLanguage());
     });
-    test('builds a contact form and reads the real submission', async ({ page }) => {
+    test('builds a form of the kind "other" and reads the real submission', async ({ page }) => {
+      // One task from an empty form to the mail it sends, over some thirty screens of the builder:
+      // 24 s on CI, too close to the default limit of 30 for a runner under load.
+      test.setTimeout(60_000);
       const { buildAndSubmit } = await import('./builder');
       await buildAndSubmit(page, flowLanguage());
     });

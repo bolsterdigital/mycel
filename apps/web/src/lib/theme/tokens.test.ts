@@ -6,6 +6,7 @@
 // the block conformance suite until that suite reached its size ceiling.
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import {
+  CARD_HOVERS,
   CARD_STYLES,
   CHROME_ROLES,
   chartColours,
@@ -20,6 +21,8 @@ import {
   contrastRatio,
   focusHalo,
   resolveTheme,
+  type CardHover,
+  type CardStyle,
   type ResolvedTheme,
 } from '@mycel/core';
 import { describe, expect, it } from 'vitest';
@@ -74,6 +77,38 @@ describe('heading case tokens', () => {
       expect(upper).toContain('--heading-case: uppercase;');
       expect(upper).toContain('--heading-tracking: 0.04em;');
       expect(await themeHash(upper)).not.toBe(await themeHash(normal));
+    }
+  });
+});
+
+// A panel, card or image takes the theme's whole corner; a button or field stops at 12 px, or a
+// site with soft cards gets pills for fields. Up to there the stylesheet says nothing about
+// controls, so a site keeps its stylesheet, its hash and its URL.
+describe('corner tokens', () => {
+  it('stops the corner of a control at 12 px, and adds no line up to there', () => {
+    const line = '  --radius-control: 0.75rem;\n';
+    for (const theme of themes) {
+      const at = (radius: number) => themeCss({ ...theme, radius });
+      const rest = (css: string) => css.replace(/--radius: [\d.]+rem;/, '--radius: _;');
+      for (const [radius, rem] of [
+        [0, '0'],
+        [4, '0.25'],
+        [12, '0.75'],
+      ] as const) {
+        expect(at(radius)).toContain(`  --radius: ${rem}rem;\n`);
+        expect(at(radius)).not.toContain('--radius-control');
+        expect(rest(at(radius)), `${radius}: the corner and nothing else`).toBe(rest(at(0)));
+      }
+      for (const [radius, rem] of [
+        [12.5, '0.7813'],
+        [16, '1'],
+        [24, '1.5'],
+      ] as const) {
+        const css = at(radius);
+        expect(css).toContain(`  --radius: ${rem}rem;\n${line}`);
+        expect(css.split('--radius-control')).toHaveLength(2);
+        expect(rest(css).replace(line, ''), `${radius}: one line more`).toBe(rest(at(0)));
+      }
     }
   });
 });
@@ -206,6 +241,10 @@ describe('theme tokens', () => {
     `^--[a-z0-9-]+: (#[0-9a-f]{6}|-?\\d+(\\.\\d+)?(rem|ch)?|'(${family})', (system-ui, -apple-system, 'Segoe UI', sans-serif|Georgia, 'Times New Roman', serif));$`,
     'i'
   );
+  // The lines of a card choice: fixed literals that name roles of the palette and set sizes, so no
+  // colour of their own and no unchecked contrast.
+  const cardLine =
+    /^--overview-card-([a-z-]+: (var\(--(color|space|radius)[a-z0-9-]*\)|transparent|currentColor|0)( (var\(--space-1\)|0))*|ratio: 16 \/ 9|zoom: 1|hover-line-width: 3px);$/;
 
   function problems(theme: ResolvedTheme): string[] {
     const css = themeCss(theme);
@@ -220,6 +259,7 @@ describe('theme tokens', () => {
       if (PAGE_TRANSITION_RULE.split('\n').some((l) => l.trim() === line)) continue;
       if (line.startsWith("@font-face { font-family: '") && line.includes("src: url('/fonts/"))
         continue;
+      if (cardLine.test(line)) continue;
       if (!declaration.test(line)) out.push(`outside the grammar: ${line}`);
     }
     return out;
@@ -346,7 +386,7 @@ describe('theme tokens', () => {
   });
 
   it('adds an article card choice as fixed lines, and nothing for the surface card at 3:2', () => {
-    const { cardStyle: _, cardImage: __, ...old } = DEFAULT_THEME;
+    const { cardStyle: _, cardImage: __, cardHover: ___, ...old } = DEFAULT_THEME;
     const base = themeCss(DEFAULT_THEME);
     expect(themeCss(old as ResolvedTheme)).toBe(base);
     expect(base).not.toContain('--overview-card-');
@@ -363,11 +403,7 @@ describe('theme tokens', () => {
     for (const cardStyle of CARD_STYLES) {
       const lines = added({ ...DEFAULT_THEME, cardStyle });
       expect(lines.length > 0, cardStyle).toBe(cardStyle !== 'surface');
-      // Role references and fixed sizes only: no colour of its own, so no unchecked contrast.
-      for (const line of lines)
-        expect(line, cardStyle).toMatch(
-          /^--overview-card-[a-z-]+: (var\(--(color|space|radius)[a-z0-9-]*\)|transparent|currentColor|0)( (var\(--space-1\)|0))*;$/
-        );
+      for (const line of lines) expect(line, cardStyle).toMatch(cardLine);
     }
     // A card on the page's own pair reads its facts in the caption colour made for that pair.
     for (const cardStyle of ['outline', 'plain'] as const)
@@ -390,6 +426,67 @@ describe('theme tokens', () => {
         '--overview-card-hover-bg: var(--color-primary-fg);',
       ])
     );
+  });
+
+  // The table of `cardHover`. Read as overview.css reads the lines, each with the value it falls
+  // back to there, so an absent line counts too; overview-card-styles.ts holds the browser to the
+  // same table.
+  it('answers a pointer as the theme chose, per card style', () => {
+    const card = (cardStyle: CardStyle, cardHover: CardHover) => {
+      const css = themeCss({ ...DEFAULT_THEME, cardStyle, cardHover });
+      const lines = css.split('\n').filter((l) => l.includes('--overview-card-'));
+      for (const l of lines) expect(l.trim(), `${cardStyle}, ${cardHover}`).toMatch(cardLine);
+      const names = lines.map((l) => l.trim().split(':')[0]);
+      expect(new Set(names).size, `${cardStyle}, ${cardHover}: one line each`).toBe(names.length);
+      const read = (name: string, fallback: string) =>
+        (new RegExp(`--overview-card-${name}: ([^;]+);`).exec(css)?.[1] ?? fallback).replace(
+          /var\(--color-([a-z-]+)\)/,
+          '$1'
+        );
+      return {
+        rest: {
+          panel: [read('fg', 'surface-fg'), read('bg', 'surface-bg')],
+          facts: read('meta', 'surface-caption-fg'),
+          line: ['1px', read('line', 'transparent')],
+          mark: ['inherit', 'transparent'],
+        },
+        pointed: {
+          panel: [read('hover-fg', 'primary-fg'), read('hover-bg', 'primary-bg')],
+          facts: read('hover-meta', 'currentColor'),
+          line: [read('hover-line-width', '1px'), read('hover-line', 'transparent')],
+          mark: [read('mark-fg', 'inherit'), read('mark-bg', 'transparent')],
+        },
+        zoom: read('zoom', '1.05'),
+      };
+    };
+    const none = { line: ['1px', 'transparent'], mark: ['inherit', 'transparent'] };
+    for (const cardStyle of CARD_STYLES) {
+      const pair = ['primary-fg', 'primary-bg'];
+      const other = cardStyle === 'primary' ? pair.toReversed() : pair;
+      const { rest, ...fill } = card(cardStyle, 'fill');
+      expect(fill, `${cardStyle}, fill`).toEqual({
+        pointed:
+          cardStyle === 'plain'
+            ? { ...none, panel: rest.panel, facts: 'currentColor', mark: pair }
+            : { ...none, panel: other, facts: 'currentColor' },
+        zoom: '1.05',
+      });
+      expect(card(cardStyle, 'still')).toEqual({ rest, ...fill, zoom: '1' });
+      // A card without a panel already marks its title; the others keep theirs as it is at rest.
+      const kept = (change: Partial<typeof rest>) =>
+        cardStyle === 'plain'
+          ? { rest, ...fill }
+          : { rest, pointed: { ...rest, ...change }, zoom: '1.05' };
+      const line = cardStyle === 'primary' ? 'primary-fg' : 'primary-bg';
+      expect(card(cardStyle, 'line'), `${cardStyle}, line`).toEqual(kept({ line: ['3px', line] }));
+      expect(card(cardStyle, 'image'), `${cardStyle}, image`).toEqual(kept({ mark: other }));
+    }
+    // `fill` is the default, without a line of its own for a card on a surface.
+    const base = themeCss(DEFAULT_THEME);
+    for (const cardHover of CARD_HOVERS)
+      expect(themeCss({ ...DEFAULT_THEME, cardHover }) === base, cardHover).toBe(
+        cardHover === 'fill'
+      );
   });
 
   it('loads Source Serif only for the serif pair, and both palettes explicitly', () => {

@@ -231,13 +231,16 @@ describe.skipIf(skip)('site settings conformance', () => {
           .execute();
       });
     await store(hostB);
-    expect(await invoker.run(useCases.getAnalyticsTracker, principal, {})).toEqual(off);
+    expect(await invoker.run(useCases.getAnalyticsTracker, principal, {})).toEqual({
+      ...off,
+      arrivals: false,
+    });
     expect(await invoker.run(useCases.getAnalyticsSettings, principal, {})).toMatchObject({
       value: { plausibleDomain: hostB },
       counting: false,
     });
     expect(await invoker.run(useCases.getAnalyticsTracker, systemPrincipal(b, 'test'), {})).toEqual(
-      { plausibleDomain: null }
+      { plausibleDomain: null, arrivals: false }
     );
     // The app role sees no other tenant's row, whatever it asks for.
     const leaked = await app.transaction().execute(async (trx) => {
@@ -250,14 +253,20 @@ describe.skipIf(skip)('site settings conformance', () => {
     });
     expect(leaked).toEqual([]);
     await store('https://evil.example/x.js');
-    expect(await invoker.run(useCases.getAnalyticsTracker, principal, {})).toEqual(off);
+    expect(await invoker.run(useCases.getAnalyticsTracker, principal, {})).toEqual({
+      ...off,
+      arrivals: false,
+    });
     // Clearing it at the current version stops the tracker read at once.
     const { version } = await invoker.run(useCases.getAnalyticsSettings, principal, {});
     await invoker.run(useCases.updateAnalyticsSettings, principal, {
       baseVersion: version,
       settings: { ...off, arrivals: false },
     });
-    expect(await invoker.run(useCases.getAnalyticsTracker, principal, {})).toEqual(off);
+    expect(await invoker.run(useCases.getAnalyticsTracker, principal, {})).toEqual({
+      ...off,
+      arrivals: false,
+    });
   });
   it('keeps the integration setting per tenant, off by default and off when unreadable', async () => {
     const principal = systemPrincipal(a, 'test');
@@ -377,14 +386,15 @@ describe.skipIf(skip)('site settings conformance', () => {
     ).toMatchObject({ version: 1 });
   });
 
-  it('reads one brand kind without the other kind’s bytes', async () => {
+  it('describes a brand file without reading either file', async () => {
     const principal = systemPrincipal(a, 'test');
     queries.length = 0;
     await invoker.run(useCases.getBrandAsset, principal, { kind: 'logo' });
     const read = queries.filter((q) => q.includes('from "site_settings"'));
     expect(read).toHaveLength(1);
-    expect(read[0]).toContain('"logo_bytes"');
-    expect(read[0]).not.toContain('"font_bytes"');
+    // Whether there is a file, never the file: neither column is selected as itself.
+    expect(read[0]).toContain('"logo_bytes" is not null');
+    expect(read[0]!.replace(/"(logo|font)_bytes" is not null/g, '')).not.toMatch(/_bytes"/);
     expect(read[0]).not.toContain('*');
   });
 });

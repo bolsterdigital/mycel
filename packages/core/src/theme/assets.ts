@@ -32,7 +32,7 @@ const AssetState = z.object({
   height: z.number().int().positive().nullable(),
   licence: z.string().nullable(),
 });
-const view = (version: number, asset: BrandAsset | null) => ({
+const view = (version: number, asset: Omit<BrandAsset, 'bytes'> | null) => ({
   version,
   active: asset !== null,
   contentType: asset?.contentType ?? null,
@@ -49,7 +49,7 @@ export const getBrandAsset = defineUseCase({
   output: AssetState,
   examples: [{ input: { kind: 'logo' } }],
   handler: async (ctx, { kind }) => {
-    const state = await ctx.brandAssets.get(kind);
+    const state = await ctx.brandAssets.describe(kind);
     return view(state.version, state.asset);
   },
 });

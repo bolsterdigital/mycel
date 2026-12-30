@@ -22,10 +22,13 @@
     MetaList,
     Notice,
     PageHeader,
+    Row,
+    Rows,
     Section,
     StatusLine,
     StatusSummary,
     Table,
+    Fold,
   } from '#lib/admin/ui/index.js';
   import { formatWhen } from '#lib/admin/format.js';
   import { actorLabel, operationKey, resultKey } from '#lib/admin/audit-words.js';
@@ -203,10 +206,10 @@
           checkedLabel={t('admin.status.checked')}
         />
       {:else}
-        <ul class="ui-rows">
+        <Rows>
           {#each status.jobs as job (job.id)}
             {@const name = taskName(job.type)}
-            <li class="ui-row block" data-job={job.id}>
+            <Row block data-job={job.id}>
               <form method="post" action="?/retry" class="status-job">
                 <h3>{name}</h3>
                 <p>{fill(t('admin.status.job.summary'), { attempts: job.attempts })}</p>
@@ -228,14 +231,13 @@
                     field={{ name: 'confirm', value: 'yes' }}
                   />
                 </Actions>
-                <details class="ui-fold">
-                  <summary>{t('admin.status.job.details')}</summary>
+                <Fold label={t('admin.status.job.details')}>
                   <MetaList items={jobDetails(job)} />
-                </details>
+                </Fold>
               </form>
-            </li>
+            </Row>
           {/each}
-        </ul>
+        </Rows>
       {/if}
     </Section>
 
@@ -263,31 +265,30 @@
       {#if waitingTotal === 0}
         <StatusLine tone="none" text={t('admin.status.waiting.none')} />
       {:else}
-        <ul class="ui-rows">
+        <Rows>
           {#each waiting as w (w.kind)}
-            <li class="ui-row">
-              <span>{w.label}</span>
-              <span class="ui-row-state"
-                >{fill(t('admin.status.waiting.state'), { count: String(w.count) })}</span
-              >
-              <span class="ui-row-time">
+            <Row>
+              {w.label}
+              {#snippet state()}{fill(t('admin.status.waiting.state'), {
+                  count: String(w.count),
+                })}{/snippet}
+              {#snippet time()}
                 {#if w.next}
                   {t('admin.status.waiting.next')}
                   <time datetime={w.next.iso} title={w.next.full}>{w.next.text}</time>
                 {/if}
-              </span>
-            </li>
+              {/snippet}
+            </Row>
           {/each}
           {#if settling}
-            <li class="ui-row">
-              <span>{t('admin.status.waiting.mail')}</span>
-              <span class="ui-row-state"
-                >{fill(t('admin.status.waiting.state'), { count: String(settling) })}</span
-              >
-              <span class="ui-row-time"></span>
-            </li>
+            <Row>
+              {t('admin.status.waiting.mail')}
+              {#snippet state()}{fill(t('admin.status.waiting.state'), {
+                  count: String(settling),
+                })}{/snippet}
+            </Row>
           {/if}
-        </ul>
+        </Rows>
       {/if}
     </Section>
 
@@ -311,9 +312,9 @@
             <Button>{t('admin.status.mail.retry')}</Button>
           </form>
         {/if}
-        <ul class="ui-rows">
+        <Rows>
           {#each status.mails as mail, i (i)}
-            <li class="ui-row block">
+            <Row block>
               <h3>
                 {t(
                   mail.state === 'abandoned'
@@ -322,9 +323,9 @@
                 )}
               </h3>
               <MetaList items={mailFacts(mail)} />
-            </li>
+            </Row>
           {/each}
-        </ul>
+        </Rows>
       {/if}
     </Section>
 
@@ -400,19 +401,16 @@
       {#if status.audit.length === 0}
         <StatusLine tone="none" text={t('admin.status.audit.none')} />
       {:else}
-        <ol class="ui-rows">
+        <Rows ordered>
           {#each status.audit as row (row.id)}
             {@const at = when(row.occurredAt)}
-            <li class="ui-row">
-              <span>{operationWords(row.operation)}</span>
-              <span class="ui-row-state">{actorLabel(t, row, {})} · {t(resultKey(row.result))}</span
-              >
-              <span class="ui-row-time"
-                ><time datetime={at.iso} title={at.full}>{at.text}</time></span
-              >
-            </li>
+            <Row>
+              {operationWords(row.operation)}
+              {#snippet state()}{actorLabel(t, row, {})} · {t(resultKey(row.result))}{/snippet}
+              {#snippet time()}<time datetime={at.iso} title={at.full}>{at.text}</time>{/snippet}
+            </Row>
           {/each}
-        </ol>
+        </Rows>
       {/if}
       <p><a href="{base}/status/audit">{t('admin.audit.all')}</a></p>
     </Section>
@@ -424,15 +422,14 @@
       info={t('admin.status.diagnosis.info')}
       locale={data.locale}
     >
-      <details class="ui-fold">
-        <summary>{t('admin.status.diagnosis.open')}</summary>
+      <Fold label={t('admin.status.diagnosis.open')}>
         <pre class="diagnosis">{status.diagnosis}</pre>
         <Field id="diagnosis-copy" label={t('admin.status.diagnosis.copy')} locale={data.locale}>
           {#snippet control(attributes)}
             <textarea {...attributes} readonly rows="8">{status.diagnosis}</textarea>
           {/snippet}
         </Field>
-      </details>
+      </Fold>
     </Section>
 
     <p class="status-export">

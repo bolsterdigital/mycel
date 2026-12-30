@@ -1,7 +1,8 @@
 // One image file dropped or pasted on an image that is already there replaces it (brief
 // drag-and-drop-upload, table stake 4): on an image block's card, on any image picker of the edit
-// screen (the header's image, a gallery row, the featured or share image), and on the picker of a
-// block still being added. `block-drop.js` decides that a drop is a replacement and calls this.
+// screen (the header's image, the featured or share image), and on the picker of a block still
+// being added; a gallery's library is no single image. `block-drop.js` decides that a drop is a
+// replacement and calls this.
 // The file goes through `media/upload` with its progress under the picker; then it becomes the
 // picker's choice exactly as an upload in the picker's dialog does (`addChoice`), so the form
 // holds it until Save like any other choice. The alt text of the locale on screen is emptied and
@@ -13,7 +14,7 @@
 import { send, isImage, progressRow } from './upload-file.js';
 import { addChoice, choose } from './media-picker.js';
 
-const IMAGE_PICKER = '[data-media-picker]:not([data-kind])';
+const IMAGE_PICKER = '[data-media-picker]:not([data-kind], [data-multiple])';
 
 /** The alt field and decorative box that describe the image a picker chooses, by name. */
 function describing(picker, work) {

@@ -25,8 +25,10 @@ import { defineUseCase } from '../../registry.js';
 import { normalizeCustomHostname } from '../../tenants/model.js';
 import { iso } from '../../util/date.js';
 import {
+  BulkRefusal,
   BulkRoute,
   SendingDomain,
+  bulkRefusal,
   bulkRoute,
   recordsVerify,
   warmUpDailyMax,
@@ -63,17 +65,21 @@ function toDomain(row: SendingDomainRow, now: Date): SendingDomain {
 }
 
 /**
- * Refuses, in words a front can explain, when this site may send no bulk mail: it has no domain
- * of its own where the installation asks for one, or that domain is not verified (yet, or any
- * more).
+ * Refuses, in words a front can explain, when this site may send no bulk mail: the installation
+ * sends none, or asks for a domain of the site's own and this site has none, or none that is
+ * verified (yet, or any more).
  */
 export async function requireBulkSender(ctx: TransactionContext): Promise<void> {
   const row = await ctx.sendingDomain.get();
-  if (bulkRoute(ctx.bulkMail, row) !== 'none') return;
+  const refusal = bulkRefusal(ctx.bulkMail, row);
+  if (!refusal) return;
+  const missing = row
+    ? 'the sending domain of this site is not verified'
+    : 'this site has no sending domain';
   throw new UseCaseError(
     'conflict',
-    row ? 'the sending domain of this site is not verified' : 'this site has no sending domain',
-    [{ path: '', message: 'mailing.edition.no-sending-domain' }]
+    refusal === 'not-offered' ? 'this installation sends no newsletters' : missing,
+    [{ path: '', message: `mailing.edition.${refusal}` }]
   );
 }
 
@@ -146,13 +152,14 @@ export const getSendingDomain = defineUseCase({
   name: 'mailing.domain.get',
   kind: 'query',
   description:
-    "The sending domain of this site with the DNS records it needs and whether each was found; where newsletters go out from now (`route`: the site's `own` domain, the address of the `installation`, or `none` when the site may send none); whether this installation sets up sending domains at all (`managed`) and whether a site needs one of its own (`required`).",
+    "The sending domain of this site with the DNS records it needs and whether each was found; where newsletters go out from now (`route`: the site's `own` domain, the address of the `installation`, or `none` when the site may send none) and why it may send none (`refusal`: `no-sending-domain` until the site has a verified one, `not-offered` where this installation sends no newsletters at all); whether this installation sets up sending domains at all (`managed`) and whether a site needs one of its own (`required`).",
   requires: 'content:read',
   input: z.object({}).strict(),
   output: z.object({
     managed: z.boolean(),
     required: z.boolean(),
     route: BulkRoute,
+    refusal: BulkRefusal.nullable(),
     domain: SendingDomain.nullable(),
   }),
   examples: [{ input: {} }],
@@ -160,8 +167,9 @@ export const getSendingDomain = defineUseCase({
     const row = await ctx.sendingDomain.get();
     return {
       managed: ctx.bulkMail.domains !== null,
-      required: ctx.bulkMail.ownDomain === 'required',
+      required: ctx.bulkMail.sendsFrom === 'site',
       route: bulkRoute(ctx.bulkMail, row),
+      refusal: bulkRefusal(ctx.bulkMail, row),
       domain: row ? toDomain(row, ctx.clock.now()) : null,
     };
   },

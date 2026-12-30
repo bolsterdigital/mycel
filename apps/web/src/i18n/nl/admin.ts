@@ -95,6 +95,34 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.visits.off': 'Deze site meet geen bezoek.',
   'admin.visits.setUp': 'Meten instellen',
   'admin.visits.settings': 'Instellingen voor meten',
+  'admin.visits.view': 'Bekijk het bezoek',
+  'admin.visits.estimate':
+    'Een schatting van een teller buiten de site: wie een blocker gebruikt, telt niet mee.',
+  'admin.visits.count.one': '{n} bezoeker',
+  'admin.visits.count.other': '{n} bezoekers',
+  'admin.visits.brief': 'Vandaag {today}, gisteren {yesterday}. Een schatting.',
+  'admin.visits.unavailable.not-connected':
+    'Niet beschikbaar: de hoster heeft deze site nog niet aan de bezoekteller gekoppeld.',
+  'admin.visits.unavailable.not-own-site':
+    'Niet beschikbaar: de bezoekteller telt onder een adres dat niet meer van deze site is.',
+  'admin.visits.unavailable.no-answer':
+    'Niet beschikbaar: de bezoekteller gaf geen antwoord. Probeer het later opnieuw.',
+  'admin.visits.period': 'Periode',
+  'admin.visits.period.label': 'Periode kiezen',
+  'admin.visits.period.days': 'Laatste {n} dagen',
+  'admin.visits.period.show': 'Toon',
+  'admin.visits.days.title': 'Per dag',
+  'admin.visits.days.intro':
+    'Wie op twee dagen kwam, telt op beide dagen. De dagen zijn dus niet op te tellen tot een aantal mensen.',
+  'admin.visits.pages.title': 'Meest bezochte pagina’s',
+  'admin.visits.pages.intro':
+    'Bezoekers per pagina over de hele periode, hoogstens vijftig pagina’s.',
+  'admin.visits.pages.none': 'In deze periode is geen pagina bezocht.',
+  'admin.visits.classes.title': 'Herkomst',
+  'admin.visits.classes.intro': 'Hoe bezoekers op de site kwamen, over de hele periode.',
+  'admin.visits.col.day': 'Dag',
+  'admin.visits.col.page': 'Pagina',
+  'admin.visits.col.visitors': 'Bezoekers',
   'admin.dashboard.usage': 'Gebruik en limieten',
   'admin.dashboard.waiting.all': 'Alle meldingen ({count})',
   'admin.attention.title': 'Meldingen',
@@ -151,6 +179,11 @@ export const admin: Partial<Record<UiKey, string>> = {
     'Je bent niet ingelogd, of je sessie is verlopen. Na het inloggen kom je terug op de pagina waar je was.',
   'admin.login.how': 'Je logt in met je account bij {idp} en komt daarna hier terug.',
   'admin.login.submit': 'Inloggen',
+  'admin.login.secondStep.title': 'Deze site vraagt een tweede inlogstap',
+  'admin.login.secondStep.body':
+    'Je bent met één stap ingelogd. Log opnieuw in met een tweede stap, zoals een passkey of een code uit een app. Daarna kom je terug op de pagina waar je was.',
+  'admin.login.secondStep.help':
+    'Je logt in met je account bij {idp}. Word je daar niet om een tweede stap gevraagd? Vraag je hoster om die voor je account aan te zetten.',
   'admin.login.retry': 'Opnieuw proberen',
   'admin.login.notConfigured':
     'Inloggen op het beheer is op deze installatie niet ingesteld. Vraag het aan wie hem beheert.',
@@ -338,7 +371,6 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.audit.title': 'Logboek',
   'admin.audit.lead':
     'Elke wijziging aan deze site, wie hem deed en hoe hij afliep. Nieuwste eerst.',
-  'admin.audit.list': 'Acties',
   'admin.audit.none': 'Geen acties die bij deze filters passen.',
   'admin.audit.empty': 'Nog geen acties vastgelegd.',
   'admin.audit.filter.from': 'Vanaf',
@@ -378,6 +410,10 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.status.subnav.overview': 'Overzicht',
   'admin.audit.op.assist.alt.suggest': 'Alt-tekst voorgesteld',
   'admin.audit.op.assist.headline.suggest': 'Kop voorgesteld',
+  'admin.audit.op.assist.framing.suggest': 'Uitsnede voorgesteld',
+  'admin.audit.op.assist.portrait.suggest': 'Uitsnede voor een portret voorgesteld',
+  'admin.audit.op.assist.portrait.accept': 'Uitsnede van een portret overgenomen',
+  'admin.audit.op.assist.vision.update': 'Toestemming voor afbeeldingen gewijzigd',
   'admin.audit.op.assist.lead.suggest': 'Lead voorgesteld',
   'admin.audit.op.assist.section.suggest': 'Rubriek voorgesteld',
   'admin.audit.op.assist.settings.update': 'Instellingen schrijfhulp gewijzigd',
@@ -437,6 +473,7 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.audit.op.content.item.duplicate': 'Gekopieerd',
   'admin.audit.op.content.item.delete': 'Naar de prullenbak',
   'admin.audit.op.content.item.restore': 'Hersteld',
+  'admin.audit.op.content.example.delete': 'Voorbeelden opgeruimd',
   'admin.audit.op.content.item.unpublish': 'Offline gehaald',
   'admin.audit.op.content.item.unschedule': 'Ingeplande publicatie geschrapt',
   'admin.audit.op.content.review.request': 'Ter publicatie aangeboden',
@@ -588,6 +625,7 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.status.kind.media.purge': 'Beelden die worden opgeruimd',
   'admin.status.kind.hostnames.reverify': 'Domeincontroles',
   'admin.status.kind.connections.run': 'Leveringen aan koppelingen',
+  'admin.status.kind.assist.framing': 'Uitsnedevoorstellen',
   'admin.status.kind.assist.run': 'Schrijfvoorstellen',
   'admin.status.kind.video.audio': 'Audio uit video’s',
   'admin.status.kind.other': 'Andere taken',
@@ -597,6 +635,7 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.status.task.media.purge': 'Beeld opruimen',
   'admin.status.task.hostnames.reverify': 'Domeincontrole',
   'admin.status.task.connections.run': 'Levering aan een koppeling',
+  'admin.status.task.assist.framing': 'Uitsnedevoorstel',
   'admin.status.task.assist.run': 'Schrijfvoorstel',
   'admin.status.task.video.audio': 'Audio uit een video',
   'admin.status.task.other': 'Andere taak',
@@ -627,13 +666,11 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.audit.op.connection.mailchimp.test': 'Mailchimp-account gecontroleerd',
   'admin.connections.title': 'Externe koppelingen',
   'admin.connections.back': 'Terug naar sitebeheer',
-  'admin.connections.intro':
-    'Waar wat op deze site binnenkomt naartoe gaat, en hoe elke levering afliep.',
+  'admin.connections.add': 'Koppeling toevoegen',
   'admin.connections.create.title': 'Webhook toevoegen',
   'admin.connections.create.help':
     'De bestemming moet uitsluitend naar publieke adressen verwijzen. Voeg een ondertekeningssleutel toe en hervat de koppeling voor de proef.',
   'admin.connections.create.submit': 'Webhook toevoegen',
-  'admin.connections.inventory': 'Geregistreerde koppelingen',
   'admin.connections.none': 'Er zijn nog geen externe koppelingen.',
   'admin.connections.provider': 'Aanbieder',
   'admin.connections.owner': 'Externe eigenaar',
@@ -742,9 +779,7 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.ui.catalogue.blockCard.text': 'Veelgestelde vragen over de buurtcampagne',
   'admin.ui.catalogue.blockCard.q1': 'Waarom voeren we campagne in de buurt?',
   'admin.ui.catalogue.blockCard.q2': 'Hoe kan ik meedoen als ik geen tijd heb?',
-  'admin.ui.catalogue.panel': 'Inklapbaar paneel',
-  'admin.ui.catalogue.panel.summary':
-    '3. Vragen en antwoorden: Waarom voeren we campagne in de buurt?',
+  'admin.ui.catalogue.fold': 'Uitklapper',
   'admin.ui.catalogue.panel.body':
     'De eigen velden en acties van het blok; open als het als laatste is bewerkt.',
   'admin.ui.catalogue.table': 'Tabel en paginering',
@@ -756,6 +791,8 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.ui.catalogue.empty.body': 'Artikelen verschijnen op de nieuwspagina en in de nieuwsbrief.',
   'admin.ui.catalogue.empty.action': 'Schrijf het eerste artikel',
   'admin.ui.catalogue.meta': 'Metadata',
+  'admin.ui.catalogue.rows': 'Rijen in een kaart',
+  'admin.ui.catalogue.actionLine': 'Regel met een actie',
   'admin.ui.catalogue.subnav': 'Subnavigatie',
   'admin.ui.catalogue.subnav.general': 'Algemeen',
   'admin.ui.catalogue.subnav.theme': 'Thema',
@@ -834,6 +871,7 @@ export const admin: Partial<Record<UiKey, string>> = {
     'Oproep met aanmeldformulier en een citaat van een vrijwilliger',
   'admin.ui.catalogue.blockInserter.intro':
     'Dezelfde native keuzes vóór een blok en aan het einde. Zoeken is een hulpmiddel.',
+  'admin.ui.catalogue.photos': 'Foto’s van een galerij',
   'admin.ui.catalogue.writingSheet': 'Schrijfvlak',
   'admin.ui.catalogue.writingSheet.intro':
     'Bediening en labels staan buiten de woorden; het vlak volgt het kleurenschema.',

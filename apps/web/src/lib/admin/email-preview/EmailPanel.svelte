@@ -5,7 +5,8 @@
      core would answer). Test is a button of the separate form `newsletter-form` (rendered by the
      item's layout, outside the editor's form); sending goes to a page of its own that names list,
      count and languages before anything goes out, so it needs no JavaScript and no dialog.
-     Without `mailing:send` the settings show and the two send actions do not. The actions stand
+     Without `mailing:send` the settings show and the two send actions do not; where only the site
+     may not send, the test stays, because it goes to the operator alone. The actions stand
      in one column (`Actions stack`): the side column is narrow and the nl/en labels are long
      (skill ui-action-layout). The preview is a link, not a form control: opening it must not post
      the editor's form. -->
@@ -96,13 +97,15 @@
     <Button variant="secondary" href={panel.previewHref}
       ><Icon name="mail" />{t('admin.email.preview')}</Button
     >
-    {#if panel.canSend && send.ok}
+    {#if panel.canSend && (send.ok || send.testable)}
       <Button
         variant="secondary"
         form="newsletter-form"
         formaction="{panel.sendHref}?/test&locale={encodeURIComponent(work)}"
         >{t('admin.email.test')}</Button
       >
+    {/if}
+    {#if panel.canSend && send.ok}
       <Button href="{panel.sendHref}?locale={encodeURIComponent(work)}"
         >{plural(t, 'admin.email.send', send.recipients)}</Button
       >

@@ -50,6 +50,24 @@ dc run --rm -T worker mycel setup --tenant demo --name Demo --locales nl,en \
   --operator admin@example.test --hostname www.demo-site.test |
   grep -q '^nothing changed$' && ok 'mycel setup is idempotent' || fail 'mycel setup rerun'
 
+# Every name that must have a certificate answers first, within 90 seconds together. On a fresh
+# start Caddy clears empty certificate folders and can take the one its first certificate is about
+# to be written to; it tries again after 60 seconds, and the checks below would call that a broken
+# release. A name that stays silent ends the proof here. The two names that must not get a
+# certificate do not wait: silence is their right answer. Rejected: a retry inside `outside`, which
+# would hide a site that answers only now and then.
+certificate_deadline=$(($(date +%s) + 90))
+for host in demo.example.test admin.example.test api.example.test; do
+  while [ "$(outside "$host" /healthz)" = 000 ]; do
+    if [ "$(date +%s)" -ge "$certificate_deadline" ]; then
+      fail "certificate for $host: no answer within 90 seconds"
+      exit 1
+    fi
+    sleep 2
+  done
+  ok "certificate for $host"
+done
+
 # From outside, through Caddy (on-demand certificate after Caddy asked the application).
 expect 'site /healthz via Caddy' 200 "$(outside demo.example.test /healthz)"
 expect 'admin origin /healthz via Caddy' 200 "$(outside admin.example.test /healthz)"
@@ -195,6 +213,16 @@ try {
 } finally {
   await rt.close();
 }" | tail -n 1)"
+
+# A new site filled from the image alone (docs/reference/starter.md): the command reads what was
+# asked from standard input, the running worker places the pack with the photos the image carries
+# and scales them into the bucket, and a visitor gets the petition. The browser suite walks the
+# pages; a photo missing from the image, or a worker that cannot place them, only shows here.
+dc run --rm -T worker mycel tenants create start 'Wilgenpark' nl >/dev/null
+expect 'a new site filled by the worker' 'start filled with its examples' \
+  "$(printf '{ "topic": "nature_climate" }' |
+    dc run --rm -T worker mycel tenants starter start --file /dev/stdin | tail -n 1 | tr '\t' ' ')"
+expect 'the petition of a new site' 200 "$(outside start.example.test /petitie)"
 
 if [ "$failures" -ne 0 ]; then
   echo "$failures check(s) failed" >&2

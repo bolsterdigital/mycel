@@ -1,8 +1,29 @@
 import { blockNaming } from './block-names.js';
 // The block summaries and the mapping of core's refusals onto block form fields (TODO #11 B).
-import { describe, expect, it } from 'vitest';
-import { BLOCK_DEFINITIONS, Block, FormDefinition, UseCaseError } from '@mycel/core';
-import { fieldIssues, imageRestOf, previewOf, summaryOf, textRestOf } from './content-blocks.js';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  BLOCK_DEFINITIONS,
+  Block,
+  ContentDocument,
+  FormDefinition,
+  Invoker,
+  UseCaseError,
+  buildRegistry,
+  systemPrincipal,
+  useCases,
+} from '@mycel/core';
+import { MemoryUnitOfWork, TENANT } from '@mycel/core/testing';
+import {
+  fieldIssues,
+  imageRestOf,
+  postedMedia,
+  previewOf,
+  summaryOf,
+  textRestOf,
+} from './content-blocks.js';
+
+const state = vi.hoisted(() => ({ invoker: null as Invoker | null }));
+vi.mock('../runtime.js', () => ({ runtime: () => state }));
 
 const example = (type: keyof typeof BLOCK_DEFINITIONS, n = 0) =>
   Block.parse({
@@ -128,13 +149,6 @@ describe('textRestOf', () => {
       from: 'b.b.p.files.0.name.nl',
     });
     expect(files.files[1]?.label).toBe('');
-
-    const gallery = textRestOf(example('gallery'), 'nl', 'b.b.');
-    if (gallery?.kind !== 'gallery') throw new Error('no gallery view');
-    expect(gallery.images).toHaveLength(24);
-    expect(gallery.images[0]?.from).toBe('b.b.p.images.0.alt.nl');
-    expect(gallery.images[0]?.label).toBeTruthy();
-    expect(gallery.images[2]?.label).toBe('');
 
     const timeline = textRestOf(example('timeline'), 'nl', 'b.b.');
     if (timeline?.kind !== 'timeline') throw new Error('no timeline view');
@@ -331,5 +345,42 @@ describe('editorial name candidates', () => {
     expect(blockNaming(block, 'en', 'nl', []).name).toBe('Nederlandse tekst');
     block.props.text = { de: 'Deutsch' };
     expect(blockNaming(block, 'en', 'nl', []).name).toBe('Author');
+  });
+});
+
+describe('postedMedia', () => {
+  // A photo found by searching is not among the newest files the screen offers.
+  it('reads each file a returning form chose, but not what the saved document shows', async () => {
+    const operator = systemPrincipal(TENANT, 'posted-media');
+    state.invoker = new Invoker(buildRegistry(), new MemoryUnitOfWork());
+    const upload = async (filename: string) =>
+      (
+        await state.invoker!.run(useCases.uploadMedia, operator, {
+          ...useCases.uploadMedia.examples[0]!.input,
+          filename,
+        })
+      ).id;
+    const [stored, found] = [await upload('bewaard.png'), await upload('gevonden.png')];
+    const gone = '01900000-0000-7000-8000-00000000dead';
+    const image = example('image');
+    const doc = ContentDocument.parse({
+      type: 'page',
+      defaultLocale: 'nl',
+      locales: ['nl', 'en'],
+      title: { nl: 'Pagina' },
+      blocks: [{ ...image, props: { ...image.props, mediaId: stored } }],
+    });
+    const files = await postedMedia(operator, doc, {
+      'b.b.p.mediaId': stored,
+      'new.p.images.0.mediaId': found,
+      'new.p.images.1.mediaId': gone,
+      heroImageId: found,
+      'new.p.images.0.alt.nl': gone,
+      'new.p.images.2.mediaId': '',
+    });
+    expect(files.map(({ label, thumb }) => ({ label, thumb }))).toEqual([
+      { label: 'gevonden.png', thumb: true },
+      { label: gone, thumb: false },
+    ]);
   });
 });

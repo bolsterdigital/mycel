@@ -44,7 +44,7 @@ import {
   testSubject,
   type EditionTestProps,
 } from './edition.js';
-import { bulkSender, warmUpDailyMax } from './domain/model.js';
+import { bulkSender, siteSender, warmUpDailyMax } from './domain/model.js';
 import { withUnsubscribeUrl } from './email.js';
 import { receivesBulk } from './outcomes/audience.js';
 import type { MailEdition, MailEditionLocale, MailMessage } from './ports.js';
@@ -280,7 +280,7 @@ export function editionTestMailSource(deps: EditionMailDeps): MailSource {
           store: true,
         });
         return {
-          from: { email: deps.from.email, name: p.site.name },
+          from: siteSender(deps.from, p.site),
           to: { email: member.email },
           subject: testSubject(p.locale, mail.subject),
           ...editionForViewing(mail, p.site),

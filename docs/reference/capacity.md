@@ -6,6 +6,33 @@ How much one installation takes, what to turn up when it is not enough, and how 
 
 A signature is stored at once; its confirmation mail follows from the queue. So a busy moment costs a visitor nothing as long as the web process keeps up, and shows as mail that comes later. Three things bound a day: the web process (pages and signatures), the worker (mails side by side) and the quota of the mail provider's account.
 
+## What a page costs
+
+A petition page asks the database 27 statements in two transactions, 100,000 signatures or none. Until 2026-12-29 it was 88 in 18, because every use case opened a transaction of its own and they read the same settings row fourteen times. Three things keep it low:
+
+- **One transaction per page.** The reads of a public request share it ([database.md](database.md)); it closes as soon as the page waits for something else.
+- **One read of the settings row**, shared by every setting on it, without the logo and font files.
+- **A large count is reused.** From ten thousand participations on, a page may show a count up to fifteen seconds old (ADR 033 rule 8); counting 100,000 takes longer than the rest of the page's statements together.
+
+On one development machine (web and Postgres side by side, twenty readers at a time) that took a page with 100,000 signatures from 337 to 517 a second.
+
+## On a server like production
+
+Measured on 2026-12-29 on the production server while it held no site: two shared ARM processors of 2 GHz and 4 GB of memory, with the load test below in containers of its own beside the running installation, a Postgres with the limit of production (448 MB), four mail workers and a provider that takes a quarter of a second per mail. The visitors of the test run on the same two processors, so a real crowd leaves the server a little more.
+
+| What                                                   | Before the shared transaction | With it                    |
+| ------------------------------------------------------ | ----------------------------- | -------------------------- |
+| processor time for one petition page, web and Postgres | 33 ms and 17 ms               | 27 ms and 10 ms            |
+| signatures a second it keeps up with, five pages each  | about 4                       | 6, with the edge at 7 or 8 |
+| a minute of 3,000 signatures                           | took more than 12 minutes     | took 6.5 to 7.5 minutes    |
+
+- **A day of 5,000** (`day`, `--speed 10`): the calm part and the busy hour sign in 0.2 seconds (p95). Every signature is stored and every mail leaves once.
+- **A day of 25,000 on a site with 100,000 supporters** (`big-day`, `--speed 4`, so 5.6 signatures a second for 66 minutes): 0.5 seconds in the calm part and 1.0 in the busy hour (p95), every signature stored, every mail left once, the queue empty 70 seconds after the last signature. Postgres held up to 425 MB of its 448.
+- **The busy minute of 50 a second fails in both.** Nothing is lost and no page fails, but the server works the 3,000 off in about seven minutes, so half the visitors wait more than three. That is the one line of the verdict the two days do not meet.
+- **The ceiling.** Up to 6 signatures a second, each with five pages, signing stays under 0.4 seconds (p95). At 7 and 8 it is 1 to 4 seconds, and from 10 on a queue builds. Six a second is 21,600 an hour, for all sites together.
+
+What bounds it is the web process: rendering a page takes 27 ms of processor time there, nearly three times what Postgres needs for it. More signatures a second ask for more or faster processors and more than one web process, which is not tried.
+
 ## Settings
 
 | Variable             | Default | Meaning                                                                                                                                                         |

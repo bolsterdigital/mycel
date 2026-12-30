@@ -174,7 +174,11 @@ export async function exerciseNavigationStress(
     const header = page.locator('.site-header');
     if (width && !text) {
       // The load's own shifts, before the test resizes text, focuses or clicks.
-      if (isA11y()) await expect(header).toHaveAttribute('data-enhanced', '');
+      if (isA11y()) {
+        await expect(header).toHaveAttribute('data-enhanced', '');
+        // At ordinary text Menu keeps its place in the row, however long the labels are.
+        await expect(header, description).not.toHaveAttribute('data-stacked', '');
+      }
       const shift = await loadLayoutShift(page, isA11y());
       cls.push({ cell: description, ...shift });
       expect

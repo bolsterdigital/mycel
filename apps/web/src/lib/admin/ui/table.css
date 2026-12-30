@@ -12,18 +12,33 @@
   }
   /* One outline deep: the section or the group of fields around the table has the outline, so
      the table's own card falls away and its cells line up with the text around it. */
-  :is(.ui-settings-section, .ui-fieldset) .ui-table-scroll {
+  :is(.ui-settings-section, .ui-form-card, .ui-fieldset) .ui-table-scroll {
     background: none;
     border: 0;
     border-radius: 0;
   }
-  :is(.ui-settings-section, .ui-fieldset) .ui-table-scroll .ui-table :is(th, td):first-child,
-  :is(.ui-settings-section, .ui-fieldset) .ui-table-scroll .ui-table caption {
+  :is(.ui-settings-section, .ui-form-card, .ui-fieldset)
+    .ui-table-scroll
+    .ui-table
+    :is(th, td):first-child,
+  :is(.ui-settings-section, .ui-form-card, .ui-fieldset) .ui-table-scroll .ui-table caption {
     padding-inline-start: 0;
   }
 
+  /* A list fills its card, however short: lines that stop halfway leave an empty half beside them
+     (owner decision, 2026-12-29). Without a card of its own there is no edge to reach, and a
+     table inside a section stays as wide as its content. Rejected: that content width for every
+     list of records, from before a list had a card. */
+  :is(.ui-settings-section, .ui-form-card, .ui-fieldset) .ui-table-scroll .ui-table.stack {
+    width: auto;
+    max-width: 100%;
+  }
+
   @container (max-width: 36rem) {
-    :is(.ui-settings-section, .ui-fieldset) .ui-table-scroll .ui-table.stack :is(th, td) {
+    :is(.ui-settings-section, .ui-form-card, .ui-fieldset)
+      .ui-table-scroll
+      .ui-table.stack
+      :is(th, td) {
       padding-inline: 0;
     }
   }
@@ -58,6 +73,27 @@
     justify-content: start;
     font-weight: 600;
   }
+  /* A file's title starts with its thumbnail, inside the link: as high as a target, so the row
+     keeps its one line, and one thing to open instead of a picture beside a name. A file without
+     a picture keeps the room, so the names of a list start on one line down the column. */
+  .ui-table tbody th > a:has(> .ui-thumb) {
+    align-items: center;
+    gap: var(--space-1);
+  }
+  .ui-table tbody th > a > .ui-thumb {
+    flex: none;
+    inline-size: var(--tap);
+  }
+  /* A title with a badge behind it (an example of a new site): one link, the badge on a line of
+     its own once the title fills the first. Under the pointer the title alone gets the line. */
+  .ui-table tbody th > a:has(> .ui-badge) {
+    flex-wrap: wrap;
+    gap: var(--space-0) var(--space-1);
+    text-decoration: none;
+  }
+  .ui-table tbody th > a:has(> .ui-badge):hover > :first-child {
+    text-decoration: underline;
+  }
   /* A moment stands at the end of its cell, muted: the eye finds the column by its edge. */
   .ui-table :is(th, td).time {
     text-align: end;
@@ -65,6 +101,13 @@
   }
   .ui-table td.time {
     color: var(--color-muted-fg);
+  }
+  /* In a stacked record the moment is one of its lines and starts where the others do. */
+  @container (max-width: 36rem) {
+    .ui-table.stack td.time {
+      text-align: start;
+      white-space: normal;
+    }
   }
   /* The column of boxes: as wide as one target and at the card's edge, with the title close
      beside it. The target is 44 CSS px and does not grow with the text, as the box hardly does:

@@ -2,7 +2,8 @@
 // `packages/db/src/supporters/arrivals.test.ts` follows a stored one through both adapters.
 import { describe, expect, it } from 'vitest';
 import { exampleId } from '../util/ids.js';
-import { Arrival, arrivalClassOf, arrivalText, parseArrivalText } from './arrival.js';
+import { arrivalClassOf } from './arrival-class.js';
+import { Arrival, arrivalText, parseArrivalText } from './arrival.js';
 
 const EDITION = exampleId(0xed);
 const PAGE = 'https://actie.example/teken';

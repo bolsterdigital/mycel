@@ -44,16 +44,17 @@ export function enforcement(policy, now, repository = process.env.GITHUB_REPOSIT
   return from !== null && Date.parse(now) >= Date.parse(from);
 }
 
-// `reused` is the queue's answer that this commit has exactly the tree of a PR head whose newest
-// pull_request run of this workflow passed this gate (scripts/queue-reuse.mjs). The jobs then
-// measured nothing on purpose, so the gate checks that they and the prepared matrix are as
-// expected and that the answer came from a queue run, and validates no shards. Rejected:
-// re-reading the PR run's shards here, which that run's own gate already validated.
+// `reused` is the answer that an earlier run of this workflow passed this gate on the same files:
+// in the queue the PR head's run on the same tree, on main the queue's run on the same commit
+// (scripts/queue-reuse.mjs). The jobs then measured nothing on purpose, so the gate checks that
+// they and the prepared matrix are as expected and that the event is one of those two, and
+// validates no shards. Rejected: re-reading the earlier run's shards here, which that run's own
+// gate already validated.
 export function gate({ run, load, needs, downloadOutcome, policy, now, repository, reused }) {
   const enforced = enforcement(policy, now, repository);
   const issues = [];
   if (reused) {
-    if (run.event !== 'merge_group') issues.push('reuse-outside-merge-queue');
+    if (!['merge_group', 'push'].includes(run.event)) issues.push('reuse-outside-queue-or-main');
     if (!/^https:\/\/\S+\/actions\/runs\/\d+$/.test(reused)) issues.push('reuse-without-run');
   } else if (downloadOutcome !== 'success') issues.push('artifact-download-non-success');
   if (!['push', 'pull_request', 'merge_group', 'schedule', 'workflow_dispatch'].includes(run.event))

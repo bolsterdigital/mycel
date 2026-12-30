@@ -1,0 +1,176 @@
+/* Facts in a white card (admin-patterns.md, Key and value list, Rows in a card and Action line):
+   the pairs of a MetaList, the rows of Rows and an ActionLine, in the card of a table. A file of
+   its own because ui.css is at its ceiling; same layer and tokens. */
+@layer tokens, base, components;
+@layer components {
+  .ui-meta-host {
+    container-type: inline-size;
+  }
+  .ui-meta {
+    display: grid;
+    margin: 0;
+    color: var(--color-surface-fg);
+    background: var(--color-surface-bg);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius);
+  }
+  .ui-meta > div {
+    display: grid;
+    gap: 0 var(--space-2);
+    min-width: 0;
+    padding: 0.625rem min(var(--space-2), 4vw);
+  }
+  .ui-meta > div + div {
+    border-block-start: var(--border-width) solid var(--color-border);
+  }
+  .ui-meta dt {
+    font-weight: 400;
+    overflow-wrap: break-word;
+    color: var(--color-muted-fg);
+  }
+  .ui-meta dd {
+    margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    /* An answer someone typed over several lines keeps them. */
+    white-space: pre-line;
+  }
+  @container (min-width: 32rem) {
+    .ui-meta > div {
+      grid-template-columns: 10rem minmax(0, 1fr);
+    }
+  }
+  /* One outline deep: what the facts stand in has the outline already, so their card falls away
+     and the terms line up with the text around them; the hairlines between the pairs stay. */
+  :is(
+      .ui-settings-section,
+      .ui-form-card,
+      .ui-widget,
+      .ui-card,
+      .card,
+      .ui-row,
+      .ui-panel,
+      .ui-fold.surface,
+      .ui-block-card,
+      .ui-dialog
+    )
+    .ui-meta {
+    background: none;
+    border: 0;
+    border-radius: 0;
+  }
+  :is(
+      .ui-settings-section,
+      .ui-form-card,
+      .ui-widget,
+      .ui-card,
+      .card,
+      .ui-row,
+      .ui-panel,
+      .ui-fold.surface,
+      .ui-block-card,
+      .ui-dialog
+    )
+    .ui-meta
+    > div {
+    padding-inline: 0;
+  }
+  /* Short facts side by side (an API key's prefix and dates): each term above its value,
+     the pairs in a wrapping row, so a card of four short facts is a few lines high instead of a
+     column of label-value lines with the values far to the right. A `wide` pair (a long role
+     list) takes a line of its own. Below 32rem the pairs stack like any meta list. */
+  .ui-meta.inline {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+  }
+  .ui-meta.inline > div {
+    grid-template-columns: none;
+    padding: 0;
+    border: 0;
+  }
+  .ui-meta.inline > .wide {
+    flex-basis: 100%;
+  }
+
+  .ui-meta-links {
+    margin: var(--space-0) 0 0;
+    padding-inline-start: var(--space-2);
+  }
+  .ui-meta-links a {
+    display: inline-block;
+    padding-block: 0.375rem;
+  }
+
+  .ui-action-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+    margin-block: 0 0.75rem;
+    padding: 0.625rem min(var(--space-2), 4vw);
+    color: var(--color-surface-fg);
+    background: var(--color-surface-bg);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius);
+  }
+  .ui-action-line > p {
+    flex: 1 1 14rem;
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: break-word;
+  }
+
+  /* A list as rows in one card (waiting work, stuck tasks, latest actions, connections): what on
+     the left, its state, the time on the right and muted. Below 36rem a row stacks. */
+  .ui-rows {
+    container-type: inline-size;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--color-surface-fg);
+    background: var(--color-surface-bg);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius);
+  }
+  .ui-row {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--space-0) var(--space-2);
+    align-items: baseline;
+    padding: 0.75rem min(var(--space-2), 4vw);
+    overflow-wrap: anywhere;
+  }
+  .ui-row + .ui-row {
+    border-block-start: var(--border-width) solid var(--color-border);
+  }
+  .ui-row > * {
+    margin: 0;
+  }
+  /* A row that holds more than three facts (a stuck task with its error and actions) is a block. A
+     block of a page has the same class and a margin under it; a row has its padding. */
+  .ui-row.block {
+    display: grid;
+    margin: 0;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+  .ui-row-state {
+    color: var(--color-muted-fg);
+  }
+  /* Always the last column, also in a row without a state. */
+  .ui-row-time {
+    grid-column: -2 / -1;
+    font-size: var(--step-0);
+    color: var(--color-muted-fg);
+    text-align: end;
+  }
+  @container (max-width: 36rem) {
+    .ui-row {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .ui-row-time {
+      text-align: start;
+    }
+  }
+}

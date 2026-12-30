@@ -12,6 +12,7 @@ import { withInvoker } from '../invoker';
 import { expectNoAxeViolations } from '../axe';
 import { forcedColorsProblems, layoutGate, setTextSize } from '../layout';
 import { isA11y } from '../project';
+import { cornerProblems } from '../theme/corners';
 import { openLanguageChoices } from './chrome/language-panel';
 
 const COPY = {
@@ -219,6 +220,7 @@ async function measuredBar(page: Page) {
   await page.keyboard.press('Escape');
   await expect(group).toBeFocused();
   await layoutGate(page, 'enhanced bar at 1440 px', '.site-header');
+  expect(await cornerProblems(page), 'the buttons of a menu group').toEqual([]);
 
   // At 200% text Over ons, which holds the focus, no longer fits: the focus moves to Menu.
   await setTextSize(page, '200%');

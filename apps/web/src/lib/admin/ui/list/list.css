@@ -22,6 +22,14 @@
     min-inline-size: 0;
     max-inline-size: 100%;
   }
+  /* A step of the path is a target higher than its words. On the title's line that height counts
+     for nothing, or it would push the title off the middle of the line. On a narrow screen the
+     path stands above the title and keeps its height, or its words would touch the title. */
+  @media (min-width: 60rem) {
+    .ui-breadcrumb.lead {
+      margin-block: calc((1.5 * var(--step--1) - var(--tap)) / 2);
+    }
+  }
   .ui-breadcrumb.lead li.ui-visually-hidden {
     inset-inline-start: 0;
     white-space: normal;
@@ -70,8 +78,26 @@
   .ui-overview-list > :is(.ui-table-scroll, .ui-empty) {
     margin-block-start: 0;
   }
+  /* A heading of the list's own that is in sight keeps the gap of a section. */
+  .ui-overview-bar:has(h2:not(.ui-visually-hidden)) {
+    margin-block-end: var(--space-1);
+  }
   .ui-overview .ui-filter-bar .ui-field-head > label {
     line-height: 1.25;
+  }
+  /* The ⓘ of what a screen is for, beside its title: level with the title, not on its baseline. */
+  .ui-page-heading > .ui-hint-toggle {
+    align-self: center;
+    margin-inline-start: calc(-1 * var(--space-1));
+  }
+  /* A filter with an ⓘ: the button is a target of 44 CSS px, which would make the label's line
+     taller than those beside it and push its field down. It takes the height of the label. */
+  .ui-filter-bar .ui-field-head > .ui-hint-toggle {
+    margin-block: calc((1.25 * var(--step--1) - var(--tap)) / 2);
+  }
+  /* The lists of one subject (payments, gifts that recur) stand one gap above the filters. */
+  .ui-overview > .ui-subnav ul {
+    margin-block-end: 0.75rem;
   }
 
   /* The form for several rows. Without a script it stands under the list, whole. With one it is

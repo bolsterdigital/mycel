@@ -20,6 +20,7 @@ import {
   type TenantAccess,
   type TenantInfo,
   type TenantRef,
+  readIn,
 } from '@mycel/core';
 import { runtime } from './runtime.js';
 import { refuse } from '#lib/server/http/refuse.js';
@@ -103,7 +104,7 @@ export async function siteUrls(site: Site): Promise<(path: string) => string> {
     site.primaryHostname !== undefined
       ? site.primaryHostname
       : ((
-          await rt.uow.run(anonymousPrincipal(siteTenant(site), []), (ctx) =>
+          await readIn(rt.uow, anonymousPrincipal(siteTenant(site), []), (ctx) =>
             ctx.hostnames.primary()
           )
         )?.hostname ?? null);

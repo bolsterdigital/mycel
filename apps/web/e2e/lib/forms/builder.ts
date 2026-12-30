@@ -1,9 +1,10 @@
-// An operator builds, places and publishes a contact form through native posts, then finds
-// a visitor's real submission through the administration UI.
-import { expect, test, type Page } from '@playwright/test';
+// An operator builds, places and publishes a form through native posts, then finds a visitor's
+// real submission through the administration UI.
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { closeTenantWork, testTenant } from '@mycel/db/testing';
-import { systemPrincipal, useCases } from '@mycel/core';
+import { systemPrincipal, useCases, type FormDefinition, type Principal } from '@mycel/core';
 import { expectNoAxeViolations } from '../axe';
+import { onTouchScreen, restAndHover } from '../blocks/action-samples';
 import { editorReady, reloadsEditor } from '../editor';
 import { openPublication } from '../publication';
 import { pastMinimumFillTime } from '../form';
@@ -12,7 +13,7 @@ import { layoutGate, NARROW, setTextSize } from '../layout';
 import { forwarded, login } from '../login';
 import { authorMail, expectMailDelivery, mailFixture } from './mail';
 
-async function contactFixture(page: Page, locale: string) {
+async function formFixture(page: Page, locale: string, kind: 'contact' | 'other' = 'contact') {
   const slug = `form-builder-${crypto.randomUUID().slice(0, 12)}`;
   const email = `${slug}@probe.test`;
   const tenant = await asOwner((db) =>
@@ -30,7 +31,8 @@ async function contactFixture(page: Page, locale: string) {
   await login(page, inventory, email, { 'accept-language': locale });
   const create = page.locator('form[action="?/create"]');
   await create.locator('[name="name"]').fill('Contact');
-  await create.locator('select').selectOption('contact');
+  await expect(create.locator('[name="kind"][value="contact"]')).toBeChecked();
+  if (kind === 'other') await chooseOther(page, create, locale);
   await create.locator('button').click();
   await expect(page).toHaveURL(/\/forms\/[a-f0-9-]+$/);
   const adminPath = new URL(page.url()).pathname;
@@ -46,7 +48,9 @@ async function contactFixture(page: Page, locale: string) {
     await page.goto(adminPath);
   };
 
-  await selectType(page, locale, 'text');
+  // Only the e-mail field yet: the types stand under it, without a button to press first.
+  await expect(addField(page, locale)).toHaveCount(0);
+  await page.locator('#form-add-field a[href^="?newField=text&"]').click();
   await expect(editor.locator('[name="name"], [name="id"], [name="min"]')).toHaveCount(0);
   await label('Naam', 'Name');
   await editor.locator('[name="maxLength"]').fill('80');
@@ -55,8 +59,57 @@ async function contactFixture(page: Page, locale: string) {
   return { slug, email, tenant, principal, adminPath, formId, editor, label, save };
 }
 
+/** The kinds as an operator meets them: a name and a line about each, the whole label a target,
+ *  the arrow keys through all of them in order, and room for it at 320 CSS px and 200% text. */
+async function chooseOther(page: Page, create: Locator, locale: string) {
+  const names =
+    locale === 'nl'
+      ? [
+          'Contact',
+          'Nieuwsbriefaanmelding',
+          'Petitie',
+          'Aanmelding (evenement, training)',
+          'Donatie',
+          'Ander formulier',
+        ]
+      : [
+          'Contact',
+          'Newsletter signup',
+          'Petition',
+          'Registration (event, training)',
+          'Donation',
+          'Other form',
+        ];
+  const kinds = create.getByRole('radio');
+  const about = create.locator('.ui-choice .ui-hint');
+  await expect(create.locator('.ui-choice-about > :first-child')).toHaveText(names);
+  await expect(about).toHaveText(names.map(() => /^\S.+\.$/));
+  await about.nth(2).click();
+  await expect(kinds.nth(2)).toBeChecked();
+  await about.first().click();
+  await kinds.first().focus();
+  for (let i = 1; i < names.length; i++) {
+    await page.keyboard.press('ArrowDown');
+    await expect(kinds.nth(i)).toBeFocused();
+    await expect(kinds.nth(i)).toBeChecked();
+    await expect(kinds.nth(i)).not.toHaveCSS('outline-style', 'none');
+    await expect(kinds.nth(i - 1)).toHaveCSS('outline-style', 'none');
+  }
+  const viewport = page.viewportSize()!;
+  await page.setViewportSize(NARROW);
+  await setTextSize(page, '200%');
+  await layoutGate(page, 'kinds of a new form at 320px / 200%', '#new-form');
+  await expectNoAxeViolations(page);
+  await page
+    .locator('#new-form')
+    .screenshot({ path: test.info().outputPath(`form-kinds-${locale}-320-200.png`) });
+  await setTextSize(page, '100%');
+  await page.setViewportSize(viewport);
+  await expect(kinds.last()).toBeChecked();
+}
+
 export async function recoverField(page: Page, locale: string) {
-  const { tenant, principal, formId, adminPath, editor, label, save } = await contactFixture(
+  const { tenant, principal, formId, adminPath, editor, label, save } = await formFixture(
     page,
     locale
   );
@@ -72,10 +125,11 @@ export async function recoverField(page: Page, locale: string) {
   await page.setViewportSize(NARROW);
   await setTextSize(page, '200%');
   expect(await columns()).toBe(1);
-  await layoutGate(page, 'field type tiles at 320px / 200%', '#field-type-picker');
+  await layoutGate(page, 'field type tiles at 320px / 200%', '#field-types');
   await expectNoAxeViolations(page);
   await picker.screenshot({ path: test.info().outputPath(`field-types-${locale}-320-200.png`) });
   await expect(tile.locator('svg use')).toHaveAttribute('href', '#icon-type');
+  // The dialog opens on its close button; the first type is the next stop.
   await page.keyboard.press('Tab');
   await expect(tile).toBeFocused();
   await tile.press('Enter');
@@ -127,12 +181,27 @@ export async function recoverField(page: Page, locale: string) {
   await decision('stay').press('Enter');
   await expect(editor.locator(`[name="label.${locale}"]`)).toBeFocused();
   await expect(limit).toHaveValue('-1');
-  await page.locator('[name="previewLocale"]').selectOption('en');
-  await page.locator('button[value="preview"]').click();
-  await decision('save').click();
+  // Another language of the preview leaves what was typed alone. The script changes the frame and
+  // nothing else; without it the server asks first, as before every other way out of the field.
+  const english = page.locator('button[name="leave"][value="preview:en"]');
+  const shown = page.frameLocator('[data-form-preview]').locator('html');
+  await expect(shown).toHaveAttribute('lang', 'nl');
+  await english.click();
+  if (test.info().project.name === 'a11y') {
+    await expect(shown).toHaveAttribute('lang', 'en');
+    await expect(decision('save')).toHaveCount(0);
+    await expect(limit).toHaveValue('-1');
+    await limit.press('Enter');
+    await expect(english).toHaveAttribute('aria-pressed', 'true');
+    await expect(shown).toHaveAttribute('lang', 'en');
+  } else {
+    await decision('stay').click();
+    await expect(limit).toHaveValue('-1');
+    await english.click();
+    await decision('save').click();
+  }
   await expect(summary.locator('[role="alert"]')).toBeVisible();
   await expect(help('en')).toHaveValue('Use your full name');
-  await expect(page.locator('[name="previewLocale"]')).toHaveValue('en');
   await limit.fill('80');
   await switchField.click();
   await decision('save').click();
@@ -153,7 +222,7 @@ export async function recoverField(page: Page, locale: string) {
   await expect(summary.locator('[role="alert"]')).toBeVisible();
   await expect(version).toHaveValue(base);
   await expect(help('en')).toHaveValue('Local draft');
-  await page.getByText(locale === 'nl' ? 'Veld toevoegen' : 'Add field', { exact: true }).click();
+  await addField(page, locale).last().click();
   await page.locator('button[value="new:text"]').click();
   await decision('stay').click();
   await expect(help('en')).toHaveValue('Local draft');
@@ -171,7 +240,6 @@ export async function recoverField(page: Page, locale: string) {
   const operator = dependent.locator('#edit-active-0-op');
   await mode.locator('xpath=ancestor::details[1]/summary').click();
   await mode.selectOption('atom');
-  await target.locator('xpath=ancestor::details[1]/summary').click();
   await target.selectOption('naam');
   await operator.selectOption('present');
   const removing = await page.context().newPage();
@@ -235,7 +303,7 @@ export async function recoverField(page: Page, locale: string) {
 
 export async function buildAndSubmit(page: Page, locale: string) {
   const { slug, email, tenant, principal, adminPath, formId, editor, label, save } =
-    await contactFixture(page, locale);
+    await formFixture(page, locale, 'other');
   await selectType(page, locale, 'choice');
   await label('Onderwerp', 'Subject');
   const onChoice = editor.locator('[name="optionStep"][value="add"]');
@@ -286,7 +354,6 @@ export async function buildAndSubmit(page: Page, locale: string) {
     .filter({ has: page.locator('[name="active.mode"]') })
     .first();
   await active.locator('[name="active.mode"]').selectOption('atom');
-  await active.locator('details > summary').click();
   await active
     .locator('[name="active.0.field"]')
     .selectOption({ label: locale === 'nl' ? 'Onderwerp' : 'Subject' });
@@ -296,9 +363,10 @@ export async function buildAndSubmit(page: Page, locale: string) {
   await save();
 
   await reorderFields(page, locale, adminPath);
-  await page.locator('[name="previewLocale"]').selectOption(locale);
-  await page.locator('form:has([name="previewLocale"]) button').click();
-  const rendered = page.locator('.builder-preview .signup');
+  const language = page.locator(`button[name="previewLocale"][value="${locale}"]`);
+  await language.click();
+  await expect(language).toHaveAttribute('aria-pressed', 'true');
+  const rendered = previewed(page);
   await expect(rendered.locator('textarea[name="wat_zag_je"]')).toBeDisabled();
   await expect(rendered.locator('button[type="submit"]')).toBeDisabled();
   await expect(rendered.locator('select[name="onderwerp"] option')).toHaveText(
@@ -311,6 +379,12 @@ export async function buildAndSubmit(page: Page, locale: string) {
       path: test.info().outputPath(`builder-preview-${locale}-${width}.png`),
     });
   }
+
+  // Ticked by the visitor below, and still nobody is on a list: this kind signs no one up.
+  await page.goto(adminPath);
+  await selectType(page, locale, 'consent');
+  await label('Houd me op de hoogte', 'Keep me posted');
+  await save();
 
   const fixture = mailFixture(slug);
   await page.goto(adminPath);
@@ -326,6 +400,7 @@ export async function buildAndSubmit(page: Page, locale: string) {
   await publicForm.getByLabel('Naam').fill('Ada');
   await publicForm.getByLabel('Onderwerp').selectOption({ label: 'Waarneming' });
   await publicForm.getByLabel('Wat zag je?').fill('Een otter in de stad');
+  await publicForm.getByLabel('Houd me op de hoogte').check();
   await pastMinimumFillTime(visitor);
   await publicForm.locator('button[type="submit"]').click();
   await expect(visitor).toHaveURL(/\/thanks(?:\?|$)/);
@@ -346,6 +421,15 @@ export async function buildAndSubmit(page: Page, locale: string) {
     .locator('a')
     .click();
   await expect(page.locator('main')).toContainText('Een otter in de stad');
+  await page.goto(`/admin/${slug}/forms`);
+  await expect(page.locator(`#form-${formId}`)).toContainText(
+    locale === 'nl' ? 'Ander formulier' : 'Other form'
+  );
+  // The worker has handled both submissions, since their mail went out.
+  const { total } = await withInvoker((invoker) =>
+    invoker.run(useCases.listSupporters, principal, {})
+  );
+  expect(total).toBe(0);
   await asOwner((db) => closeTenantWork(db, [tenant.id]));
 }
 
@@ -446,15 +530,61 @@ async function reorderFields(page: Page, locale: string, adminPath: string) {
   await expect(page.locator('#form-reorder')).toBeFocused();
   await expect(page.locator('button[name="step"][value^="up:"]')).toHaveCount(0);
   await expect(page.locator('#form-field-wat_zag_je')).toContainText(
-    nl ? 'Onderwerp Gelijk aan Waarneming' : 'Subject Equals Sighting'
+    nl ? 'Onderwerp gelijk aan Waarneming' : 'Subject equals Sighting'
   );
   await page.goto(adminPath);
 }
 
-async function selectType(page: Page, locale: string, type: string) {
-  await page.getByText(locale === 'nl' ? 'Veld toevoegen' : 'Add field', { exact: true }).click();
-  await page.locator(`a[href^="?newField=${type}&"]`).click();
+/** The button above the list of fields and the one under it. */
+const addField = (page: Page, locale: string) =>
+  page.getByRole('button', {
+    name: locale === 'nl' ? 'Veld toevoegen' : 'Add field',
+    exact: true,
+  });
+
+export async function selectType(page: Page, locale: string, type: string) {
+  await addField(page, locale).first().click();
+  await page.locator(`#field-types a[href^="?newField=${type}&"]`).click();
 }
+
+/** Change the fields as they are stored, beside the screen. */
+const revise = (
+  principal: Principal,
+  id: string,
+  change: (fields: FormDefinition['fields']) => FormDefinition['fields']
+) =>
+  withInvoker(async (invoker) => {
+    const { form, version } = await invoker.run(useCases.getFormForAuthoring, principal, { id });
+    const value = { ...form, fields: change(form.fields) };
+    await invoker.run(useCases.updateForm, principal, { baseVersion: version, value });
+  });
+
+/** The form in the frame beside the list. */
+const previewed = (page: Page) => page.frameLocator('[data-form-preview]').locator('form.signup');
+
+/** What the frame has left under the form in it: nothing with the script, so only the page scrolls. */
+const spare = (page: Page) =>
+  page.locator('[data-form-preview]').evaluate((el) => {
+    const { clientHeight, contentDocument } = el as HTMLIFrameElement;
+    return Math.floor(
+      clientHeight - contentDocument!.documentElement.getBoundingClientRect().height
+    );
+  });
+
+/** What the preview once had different from the site: where the half fields and the button stand,
+ *  the letter and the colour of the button. */
+const look = (form: Locator) =>
+  form.evaluate((el) => {
+    const box = (part: string) => el.querySelector(part)!.getBoundingClientRect();
+    const [name, photo] = [box('.field:has([name="naam"])'), box('.field:has([name="foto"])')];
+    const button = el.querySelector('button[type="submit"]')!;
+    return {
+      sideBySide: name.top === photo.top && name.right < photo.left,
+      aboveButton: Math.round(button.getBoundingClientRect().top - photo.bottom),
+      font: getComputedStyle(button).fontFamily,
+      colour: getComputedStyle(button).backgroundColor,
+    };
+  });
 
 async function publishFormPage(page: Page, site: string, formId: string, locale: string) {
   const nl = locale === 'nl';
@@ -485,7 +615,7 @@ async function publishFormPage(page: Page, site: string, formId: string, locale:
 
 // Exercise the stored definition through both projections, including a real two-language page.
 export async function localizedHelp(page: Page, locale: string) {
-  const { slug, tenant, principal, adminPath, formId, editor, label, save } = await contactFixture(
+  const { slug, tenant, principal, adminPath, formId, editor, label, save } = await formFixture(
     page,
     locale
   );
@@ -542,9 +672,28 @@ export async function localizedHelp(page: Page, locale: string) {
         locale: lang,
       });
   });
+  const frame = `/admin/${slug}/preview/form/${formId}`;
+  const document = (await page.request.get(frame + '?locale=en')).headers();
+  expect(document['content-security-policy']).toContain("frame-ancestors 'self'");
+  expect(document['cache-control']).toBe('private, no-store');
+  expect(document['x-robots-tag']).toBe('noindex');
+  for (const [path, status] of [
+    [frame + '?locale=de', 404],
+    [`/admin/${slug}/preview/form/${crypto.randomUUID()}`, 404],
+    [`/admin/probe/preview/form/${formId}`, 403],
+  ] as const)
+    expect((await page.request.get(path)).status(), path).toBe(status);
   const visitor = await page.context().newPage();
   await visitor.setExtraHTTPHeaders(forwarded());
+  await page.setViewportSize({ width: 1440, height: 900 });
   for (const mode of ['own', 'inherit', 'none']) {
+    // From the second round on two half fields, which share a row on the site.
+    if (mode === 'inherit')
+      await revise(principal, formId, (fields) =>
+        fields.map((field) =>
+          field.type === 'text' || field.type === 'url' ? { ...field, layout: 'half' } : field
+        )
+      );
     await page.goto(adminPath + '?field=foto&previewLocale=en');
     if (mode === 'own') await expect(en).toHaveValue('Original');
     else {
@@ -558,18 +707,97 @@ export async function localizedHelp(page: Page, locale: string) {
     for (const lang of ['nl', 'en']) {
       await page.goto(adminPath + '?previewLocale=' + lang);
       await visitor.goto('/' + slug + (lang === 'nl' ? '' : '/en') + '/photos');
-      for (const form of [
-        page.locator('.builder-preview .signup'),
-        visitor.locator('main .signup'),
-      ]) {
+      const site = visitor.locator('main .signup');
+      for (const form of [previewed(page), site]) {
         await expect(form.locator('[name="foto"]')).toBeVisible();
         const help = form.locator('p[id$="-help"]').filter({ hasText: /Original|Plak de link/ });
         if (lang === 'en' && mode === 'none') await expect(help).toHaveCount(0);
         else
           await expect(help).toHaveText(lang === 'nl' || mode === 'inherit' ? source : 'Original');
       }
+      const published = await look(site);
+      expect(published).toMatchObject(
+        mode === 'own'
+          ? { sideBySide: false, aboveButton: 24 }
+          : { sideBySide: true, aboveButton: 16 }
+      );
+      expect(await look(previewed(page))).toEqual(published);
+      if (test.info().project.name === 'a11y') await expect.poll(() => spare(page)).toBe(0);
     }
   }
+  // The site's button answers the pointer, and a finger only while it presses; the one in the
+  // preview sends nothing and stays still.
+  const [rest, pointed] = await restAndHover(visitor.locator('main .signup button'));
+  expect(pointed).toEqual([...rest].reverse());
+  const touched = await onTouchScreen(visitor, 'main .signup button');
+  expect(touched).toEqual({ rest, left: rest, pressed: pointed });
+  expect(await restAndHover(previewed(page).locator('button'))).toEqual([rest, rest]);
   await visitor.close();
+  await longList(page, locale, formId, principal, adminPath);
   await asOwner((db) => closeTenantWork(db, [tenant.id]));
+}
+
+/** Nine fields: adding one is in sight without scrolling and a row is as tall as its text. At the
+ *  most a form may have there is nothing to add. */
+async function longList(
+  page: Page,
+  locale: string,
+  formId: string,
+  principal: Principal,
+  adminPath: string
+) {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  for (const count of [9, 64]) {
+    await revise(principal, formId, (fields) => [
+      ...fields,
+      ...Array.from({ length: count - fields.length }, (_, i) => ({
+        type: 'text' as const,
+        name: `vraag_${fields.length + i}`,
+        label: { nl: `Vraag ${i}`, en: `Question ${i}` },
+        required: false,
+      })),
+    ]);
+    await page.goto(adminPath);
+    await expect(page.locator('.form-field-row')).toHaveCount(count);
+    const add = addField(page, locale);
+    if (count === 64) await expect(add).toHaveCount(0);
+    else {
+      await expect(add).toHaveCount(2);
+      await expect(add.first()).toBeInViewport({ ratio: 1 });
+      const row = await page.locator('.form-field-row').last().boundingBox();
+      expect(row?.height).toBeLessThanOrEqual(72);
+      await page.screenshot({ path: test.info().outputPath(`field-list-${locale}-1440.png`) });
+      await landsOnGeneral(page, adminPath);
+    }
+  }
+}
+
+/** "General" stands below the frame, which grows to the form in it while the page loads. The tab on
+ *  the settings screen and Save under "General" both end there with the section in sight, and it
+ *  stays where it is when the form grows once more. On a narrow screen the frame stands under the
+ *  list, so all of its growth counts. */
+async function landsOnGeneral(page: Page, adminPath: string) {
+  const enhanced = test.info().project.name === 'a11y';
+  const general = page.locator('#form-settings');
+  const title = general.locator('#form-settings-title');
+  const inSight = async (address: RegExp) => {
+    await expect(page).toHaveURL(address);
+    // Until the page has loaded, the frame may hold no document to measure.
+    await page.waitForLoadState();
+    if (enhanced) await expect.poll(() => spare(page)).toBe(0);
+    await expect(title).toBeInViewport({ ratio: 1 });
+  };
+  await page.setViewportSize(NARROW);
+  await page.goto(adminPath + '/settings/confirmations');
+  await page.locator('button[name="leave"][value="general"]').click();
+  await inSight(/\/forms\/[a-f0-9-]+#form-settings$/);
+  await general.locator('form button').first().click();
+  await inSight(/\?\/definition#form-settings$/);
+  if (!enhanced) return;
+  // As a letter does that arrives after the page has loaded.
+  const top = async () => Math.round((await title.boundingBox())!.y);
+  const before = await top();
+  await previewed(page).evaluate((form) => (form.style.paddingBlockEnd = '200px'));
+  await expect.poll(() => spare(page)).toBe(0);
+  expect(await top()).toBe(before);
 }

@@ -25,6 +25,7 @@ export const ADMIN_ROUTES: GateRoute[] = [
     within: 'main',
     folds: true,
   })),
+  { path: '/admin/probe/navigation/placements', within: 'main' },
   { path: '/admin/probe/sections', within: 'main' },
   { path: '/admin/probe/sections/new', within: 'main', folds: true },
   { path: '/admin/probe/beheer', menu: true },
@@ -59,6 +60,8 @@ export const ADMIN_ROUTES: GateRoute[] = [
   { path: '/admin/probe/nieuwsbrief/abonnees?list=newsletter&status=pending&q=a', within: 'main' },
   { path: '/admin/probe/connections', within: 'main', folds: true },
   { path: '/admin/probe/export', within: 'main', folds: true },
+  // Visits: the seeded site has no connection, so the screen says why there is no number.
+  { path: '/admin/probe/bezoek', within: 'main' },
   { path: '/admin/probe/status', within: 'main', folds: true },
   // The launch checklist with every fold open: a step's Adjust and a phase's steps that do not apply.
   { path: '/admin/probe/livegang', within: 'main', folds: true },

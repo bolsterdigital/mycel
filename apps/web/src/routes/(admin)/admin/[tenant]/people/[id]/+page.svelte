@@ -15,8 +15,9 @@
     MediaPicker,
     Notice,
     SiteLink,
+    Fold,
   } from '#lib/admin/ui/index.js';
-  import { ui } from '../../../../../../i18n/index.js';
+  import { fill, ui } from '../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
   let { data, form }: PageProps = $props();
   const t = $derived(ui(data.locale));
@@ -63,6 +64,13 @@
       ? [website, { kind: 'linkedin' as const, label: '', url: '' }, ...rest]
       : [website, fixed('linkedin'), ...rest];
   });
+  /** The links beside the fixed two: what is filled in stands in sight, also when half of it was
+   *  refused, and the empty places in a fold. */
+  const others = Array.from({ length: 10 }, (_, i) => i + 2);
+  const filled = (i: number) =>
+    !!value(`link.${i}.url`, links[i]?.url) || !!value(`link.${i}.label`, links[i]?.label);
+  const own = $derived(others.filter(filled));
+  const spare = $derived(others.filter((i) => !filled(i)));
 </script>
 
 <svelte:head
@@ -171,7 +179,7 @@
       />
     {/each}
   </Fieldset>
-  <Fieldset legend={t('admin.people.links')} collapsed={!form?.error}>
+  <Fieldset legend={t('admin.people.links')}>
     {#each organisation ? [0] : [0, 1] as i}
       <input type="hidden" name="link.{i}.kind" value={value(`link.${i}.kind`, links[i]?.kind)} />
       <input
@@ -188,36 +196,20 @@
         value={value(`link.${i}.url`, links[i]?.url)}
       />
     {/each}
-    {#each [2, 3, 4, 5, 6, 7, 8, 9, 10, 11] as i}
-      <details class="ui-fold" open={!!value(`link.${i}.url`, links[i]?.url)}>
-        <summary>{value(`link.${i}.label`, links[i]?.label) || t('admin.people.moreLinks')}</summary
-        >
-        <Select
-          id="link-kind-{i}"
-          name="link.{i}.kind"
-          label={t('admin.people.linkKind')}
-          locale={data.locale}
-          value={value(`link.${i}.kind`, links[i]?.kind ?? 'other')}
-          options={kinds.map((kind) => ({ value: kind, label: t(`admin.people.kind.${kind}`) }))}
-        />
-        <Field
-          id="link-label-{i}"
-          name="link.{i}.label"
-          label={t('admin.people.linkLabel')}
-          locale={data.locale}
-          value={value(`link.${i}.label`, links[i]?.label)}
-          maxlength={100}
-        />
-        <Field
-          id="link-url-{i}"
-          name="link.{i}.url"
-          type="url"
-          label={t('admin.people.linkUrl')}
-          locale={data.locale}
-          value={value(`link.${i}.url`, links[i]?.url)}
-        />
-      </details>
+    {#each own as i (i)}
+      <Fieldset legend={value(`link.${i}.label`, links[i]?.label) || t('admin.people.linkLabel')}>
+        {@render linkFields(i)}
+      </Fieldset>
     {/each}
+    {#if spare.length}
+      <Fold label={t('admin.people.moreLinks')}>
+        {#each spare as i (i)}
+          <Fieldset legend={fill(t('admin.sections.link'), { n: i + 1 })}>
+            {@render linkFields(i)}
+          </Fieldset>
+        {/each}
+      </Fold>
+    {/if}
   </Fieldset>
   <Fieldset legend={t('admin.people.settings')} collapsed={!form?.error}>
     {#if !organisation}<Select
@@ -243,3 +235,30 @@
       />{:else}<p>{person.slug}</p>{/if}
   </Fieldset>
 </FormPage>
+
+{#snippet linkFields(i: number)}
+  <Select
+    id="link-kind-{i}"
+    name="link.{i}.kind"
+    label={t('admin.people.linkKind')}
+    locale={data.locale}
+    value={value(`link.${i}.kind`, links[i]?.kind ?? 'other')}
+    options={kinds.map((kind) => ({ value: kind, label: t(`admin.people.kind.${kind}`) }))}
+  />
+  <Field
+    id="link-label-{i}"
+    name="link.{i}.label"
+    label={t('admin.people.linkLabel')}
+    locale={data.locale}
+    value={value(`link.${i}.label`, links[i]?.label)}
+    maxlength={100}
+  />
+  <Field
+    id="link-url-{i}"
+    name="link.{i}.url"
+    type="url"
+    label={t('admin.people.linkUrl')}
+    locale={data.locale}
+    value={value(`link.${i}.url`, links[i]?.url)}
+  />
+{/snippet}

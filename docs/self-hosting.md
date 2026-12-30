@@ -9,7 +9,7 @@ From an empty server to the first login with [`compose.yml`](../compose.yml): on
 - **Two more names** pointing at the server: the platform origin, where the admin lives (`PUBLIC_BASE_URL`, say `https://admin.example.org`), and the HTTP API (`API_HOST`, say `api.example.org`).
 - **An S3-compatible bucket** for media (any provider; private, no public access), or the `local-s3` profile below for a bucket on the same box.
 - **An OIDC issuer** for operator login (any OpenID Connect provider with authorization code and PKCE; a confidential or public client with redirect URI `<PUBLIC_BASE_URL>/admin/callback`). Without one the public sites work and the admin answers 503.
-- **Scaleway Transactional Email** credentials and a sending domain with SPF, DKIM and DMARC (docs/reference/mail.md). Confirmation mails go out through it; it is the only delivery adapter so far. Its terms exclude newsletters, and it sets up no sending domain per site: `MAIL_SENDING_DOMAIN` stays `installation` with it (docs/reference/mail.md § Sending domain).
+- **Scaleway Transactional Email** credentials and a sending domain with SPF, DKIM and DMARC (docs/reference/mail.md). Confirmation mails go out through it; it is the only delivery adapter so far. Its terms exclude newsletters, so set `MAIL_SENDING_DOMAIN=none` with it: every site then says that it cannot send them yet, and all other mail goes out (docs/reference/mail.md § Sending domain).
 
 ## Install
 
@@ -94,7 +94,7 @@ The bucket then lives on the same disk as the database: a lost disk loses both, 
 
 ## The command line
 
-`docker compose run --rm worker mycel <command>`; `mycel` without arguments prints the list. Besides `setup` and `blob init` it creates tenants, sets their entitlements and status, removes a suspended site, and lists and recovers stuck work: [`docs/reference/platform-api.md`](reference/platform-api.md) § The CLI. `mycel version` prints the version of the image.
+`docker compose run --rm worker mycel <command>`; `mycel` without arguments prints the list. Besides `setup` and `blob init` it creates tenants, fills a new one with [a campaign to start from](reference/starter.md), sets their entitlements and status, removes a suspended site, and lists and recovers stuck work: [`docs/reference/platform-api.md`](reference/platform-api.md) § The CLI. `mycel version` prints the version of the image.
 
 **Moving a WordPress site in.** `mycel wordpress plan --file <export.xml>` reads an export from Tools → Export, All content (or `wp export` without `--post_type`: the people grids of a Dreamkit site name their categories by term id, and only a full export carries those terms) and prints what would come over: pages, articles, files, authors, Wings people and organisations with their categories as person groups, sections, and every block, shortcode or image without alt text that does not. `mycel wordpress import --tenant <slug> --file <export.xml>` then fills an empty site through the same use cases an editor uses, with slugs, languages (Polylang) and publication dates kept. Files come from `--media-dir` (a copy of `wp-content/uploads`) or are downloaded over https from the export's own site. A site that already has content is refused unless `--into-existing`; the old ids and the new ones are written to `<export.xml>.mycel-ids.json`.
 

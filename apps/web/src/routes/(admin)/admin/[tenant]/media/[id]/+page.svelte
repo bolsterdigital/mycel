@@ -143,7 +143,7 @@
     {/if}
   {/snippet}
 
-  <form method="post" action="?/update" aria-labelledby="media-edit">
+  <form method="post" action="?/update" class="ui-form-card" aria-labelledby="media-edit">
     <h2 id="media-edit">{t('admin.media.edit')}</h2>
     {#if data.locales.length}
       <Fieldset legend={t('admin.media.group.caption')}>

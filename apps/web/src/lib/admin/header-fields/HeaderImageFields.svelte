@@ -2,7 +2,7 @@
 <script lang="ts">
   import { MediaPicker } from '#lib/admin/ui/index.js';
   import type { MediaChoice } from '../media-choice.js';
-  import HeroAltRow from '../hero-alt/HeroAltRow.svelte';
+  import HeroAltRow from '../ui/edit/HeroAltRow.svelte';
   import { ui } from '../../../i18n/index.js';
   import ImagePlacementFields from './ImagePlacementFields.svelte';
 

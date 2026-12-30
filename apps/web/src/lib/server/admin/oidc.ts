@@ -86,6 +86,8 @@ export interface VerifiedLogin {
     name: string | null;
   };
   profile: LoginProfile;
+  /** The ID token says more than one factor was used (`amr` has `mfa`, RFC 8176). */
+  secondStep: boolean;
   returnTo: string;
 }
 
@@ -134,6 +136,9 @@ export async function finishLogin(
   return {
     returnTo: pending.returnTo,
     profile,
+    // Dreamkit ID sends `mfa` for a password with a code or passkey and for a passkey alone, also
+    // when a running session answers. A service that sends no `amr` counts as one step.
+    secondStep: Array.isArray(claims['amr']) && claims['amr'].includes('mfa'),
     claims: {
       issuer: claims.iss,
       subject: claims.sub,

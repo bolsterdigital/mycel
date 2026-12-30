@@ -72,6 +72,19 @@ export type CardStyle = (typeof CARD_STYLES)[number];
 export const CARD_IMAGES = ['3:2', '16:9'] as const;
 export type CardImage = (typeof CARD_IMAGES)[number];
 
+/**
+ * How an article card answers the pointer and the keyboard focus. In `fill`, `line` and
+ * `image` the image zooms in a little inside its frame; what else happens differs: the panel turns
+ * to the primary pair, it stays and gets a line around it, or it stays and its title is marked.
+ * `still` is `fill` without the zoom, for images with text up to their edges. Closed, so every
+ * answer names checked pairs. The admin has no field for it: whoever makes the site sets it through
+ * `site.theme.update`, a preset or a recipe.
+ * Rejected: a darker or lighter image (the effect depends on the photo), zooming out (crops every
+ * image all the time) and a free zoom factor.
+ */
+export const CARD_HOVERS = ['fill', 'line', 'image', 'still'] as const;
+export type CardHover = (typeof CARD_HOVERS)[number];
+
 /** The role pairs of a palette: each a foreground on its background. */
 export const THEME_ROLES = ['body', 'surface', 'primary', 'accent', 'muted', 'warning'] as const;
 
@@ -216,6 +229,7 @@ export const ThemeInput = z
       buttonShape: z.enum(BUTTON_SHAPES, notAllowed).optional(),
       cardStyle: z.enum(CARD_STYLES, notAllowed).optional(),
       cardImage: z.enum(CARD_IMAGES, notAllowed).optional(),
+      cardHover: z.enum(CARD_HOVERS, notAllowed).optional(),
       /** Header and footer each in one of `CHROME_ROLES`; an absent one is `primary`. */
       chrome: z
         .object(
@@ -252,5 +266,6 @@ export interface ResolvedTheme {
   buttonShape: ButtonShape;
   cardStyle: CardStyle;
   cardImage: CardImage;
+  cardHover: CardHover;
   chrome: { header: ChromeRole; footer: ChromeRole };
 }

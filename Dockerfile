@@ -33,6 +33,15 @@ RUN npm ci --ignore-scripts
 COPY . .
 RUN npm run build
 
+# --- vision: the face detector, against the OpenCV the runtime installs ---------------------------
+FROM node:${NODE_VERSION}-trixie-slim AS vision
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends g++ libopencv-objdetect-dev \
+  && rm -rf /var/lib/apt/lists/*
+COPY docker/vision/detect-faces.cpp /src/
+RUN g++ -O2 -std=c++17 -Wall -Wextra -Werror -isystem /usr/include/opencv4 /src/detect-faces.cpp \
+  -o /src/mycel-detect-faces -lopencv_objdetect -lopencv_core
+
 # --- runtime: production dependencies plus the compiled output only -------------------------------
 FROM node:${NODE_VERSION}-trixie-slim AS runtime
 # Set by the release workflow from the tag (TODO #18b); read by `mycel version` and the gauge
@@ -44,9 +53,9 @@ ENV NODE_ENV=production \
 # The worker makes audio from uploaded video with the distribution's ffmpeg (GPL, a program of its
 # own beside ours), in the sandbox of packages/api/src/video/codec-sandbox.ts. About 450 MB, nearly
 # all of it libraries ffmpeg links to. Rejected: a static build from elsewhere, smaller and patched
-# by nobody here.
+# by nobody here. OpenCV's detection library (Apache-2.0, 25 MB) is for the face detector.
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends ffmpeg \
+  && apt-get install -y --no-install-recommends ffmpeg libopencv-objdetect410 \
   && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /app/package.json /app/package-lock.json ./
@@ -73,6 +82,7 @@ COPY --from=build /app/packages/chart/dist packages/chart/dist
 COPY --from=build /app/packages/db/dist packages/db/dist
 COPY --from=build /app/packages/db/migrations packages/db/migrations
 COPY --from=build /app/packages/api/dist packages/api/dist
+COPY --from=build /app/packages/api/starter packages/api/starter
 COPY --from=build /app/packages/mail-tem/dist packages/mail-tem/dist
 COPY --from=build /app/packages/assist-openai/dist packages/assist-openai/dist
 COPY --from=build /app/packages/pay-mollie/dist packages/pay-mollie/dist
@@ -84,6 +94,9 @@ COPY --from=build /app/packages/observability/dist packages/observability/dist
 COPY --from=build /app/packages/mcp/dist packages/mcp/dist
 COPY --from=build /app/packages/import-wordpress/dist packages/import-wordpress/dist
 COPY --from=build /app/apps/web/build apps/web/build
+# In /usr/bin, where the sandbox takes its programs from.
+COPY --from=vision /src/mycel-detect-faces /usr/bin/
+COPY docker/vision/face_detection_yunet_2023mar.onnx docker/vision/LICENSE.yunet /usr/local/share/mycel/
 COPY docker/entrypoint.sh docker/healthcheck.mjs /usr/local/lib/mycel/
 
 USER node

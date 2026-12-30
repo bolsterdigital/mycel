@@ -10,8 +10,21 @@ import { countFigures } from '../campaign-count.js';
 
 type Translate = (key: UiKey) => string;
 
+const optionWords = (name: string, t: Translate) => t(`admin.block.option.${name}` as UiKey);
+
+/** How a page lays a block out: the block's own choices in words, each by the field it follows. */
+export const layoutWords = (
+  values: Readonly<Record<string, string>>,
+  names: readonly string[],
+  t: Translate
+): { from: string; label: string }[] =>
+  names.flatMap((from) => {
+    const chosen = values[from];
+    return chosen ? [{ from, label: optionWords(chosen, t) }] : [];
+  });
+
 function kindLabel(view: TextRest, t: Translate, locale: string): string | undefined {
-  const option = (name: string) => t(`admin.block.option.${name}` as UiKey);
+  const option = (name: string) => optionWords(name, t);
   if (view.kind === 'callout') return option(view.variant);
   if (view.kind === 'video') return option(view.provider);
   if (view.kind === 'paywall') return t('admin.block.paywall.boundary');

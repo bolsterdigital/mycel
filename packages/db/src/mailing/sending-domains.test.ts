@@ -40,7 +40,7 @@ describe.skipIf(skip)('sending domains over Postgres', () => {
     inputHasher: new FakeInputHasher(),
     dns: new FakeDns(),
     platform: memoryPlatform,
-    bulkMail: { ownDomain: 'required', domains: provider },
+    bulkMail: { sendsFrom: 'site', domains: provider },
   });
   const invoker = new Invoker(buildRegistry(), uow);
   const run = runSuffix();

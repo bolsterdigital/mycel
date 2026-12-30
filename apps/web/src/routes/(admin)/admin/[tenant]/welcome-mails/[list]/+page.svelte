@@ -5,6 +5,7 @@
 <script lang="ts">
   import { page } from '$app/state';
   import { MAX_AUTOMATION_STEPS } from '@mycel/core';
+  import NotSending from '#lib/admin/email-preview/NotSending.svelte';
   import {
     Actions,
     Button,
@@ -44,7 +45,11 @@
       >{t('admin.welcome.saved')}</Notice
     >{:else if tested}<Notice tone="success"
       >{plural(t, 'admin.welcome.tested', Number(tested))}</Notice
-    >{/if}{/snippet}
+    >{/if}<NotSending
+    why={s.blocked}
+    means="admin.welcome.notSending"
+    locale={data.locale}
+  />{/snippet}
 {#if s.canSend}
   <FormPage
     {title}

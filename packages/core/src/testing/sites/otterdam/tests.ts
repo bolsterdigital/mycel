@@ -8,7 +8,7 @@
 import type { BlockInput } from '../../../content/blocks.js';
 import { BLOCK_DEFINITIONS } from '../../../content/block-types.js';
 import { INSERTABLE_BLOCK_TYPES } from '../../../content/blocks.js';
-import type { L } from '../rich.js';
+import type { L } from '../../../starter/rich.js';
 import {
   block,
   bold,
@@ -28,8 +28,8 @@ import {
   text,
   to,
   ul,
-} from '../rich.js';
-import type { ItemDef, SiteRefs } from '../runner.js';
+} from '../../../starter/rich.js';
+import type { ItemDef, SiteRefs } from '../../../starter/runner.js';
 import type { OtterPhotoKey } from './media.js';
 import { OTTERDAM_PHOTOS, galleryImage, headerImage, image } from './media.js';
 
