@@ -14,6 +14,7 @@ import '../operators/ports.js';
 import type { OperatorPreferences } from '../operators/preferences.js';
 import type { Subscriber } from '../ports.js';
 import { grants, systemPrincipal, type Capability } from '../principal.js';
+import { siteAdminUrl } from '../tenants/url.js';
 import type { ResultMail } from './model.js';
 import './ports.js';
 
@@ -72,8 +73,7 @@ export function resultMailSource<Report>(
     if (!inbox || !grants(inbox.capabilities, 'content:read')) return null;
     const tenant = await deps.tenants.findById(event.tenantId);
     if (!tenant) throw new Error(`tenant ${event.tenantId} not found`);
-    const admin = (path: string) =>
-      new URL(`/admin/${tenant.slug}${path}`, deps.platform.platformOrigin).href;
+    const admin = (path: string) => `${siteAdminUrl(deps.platform, tenant.slug)}${path}`;
     return render(parsed.data, {
       capabilities: inbox.capabilities,
       locale: (await deps.preferencesOf(operatorId)).uiLocale ?? tenant.defaultLocale,

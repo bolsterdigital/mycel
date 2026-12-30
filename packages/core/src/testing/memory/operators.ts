@@ -4,7 +4,7 @@
 import type { AttentionReads } from '../../attention/ports.js';
 import type { ResultMailsRepository } from '../../results/ports.js';
 import type { TenantAccess } from '../../entitlements/model.js';
-import type { ApiKeySummary, Member, Operator } from '../../operators/model.js';
+import type { ApiKeySummary, Member, Operator, OperatorIdentity } from '../../operators/model.js';
 import {
   DEFAULT_OPERATOR_PREFERENCES,
   type OperatorPreferences,
@@ -262,6 +262,19 @@ export class MemoryIdentityStore implements IdentityStore {
         out.push({ tenantId, slug: info.slug, name: info.name, capabilities: [...m.capabilities] });
     }
     return out.sort((a, b) => a.slug.localeCompare(b.slug));
+  }
+
+  async sitesOf({ issuer, subject }: OperatorIdentity) {
+    const row = [...this.store.operators.values()].find(
+      (o) => o.issuer === issuer && o.subject === subject
+    );
+    if (!row) return [];
+    return (await this.membershipsOf(row.id)).map(({ tenantId, slug, name }) => ({
+      tenantId,
+      slug,
+      name,
+      status: this.store.accessOf(tenantId).status,
+    }));
   }
 
   async apiKeyByHash(hash: string): Promise<ApiKeyRecord | null> {

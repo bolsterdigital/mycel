@@ -26,6 +26,8 @@ import {
   noopLogger,
   type OpenInvitation,
   type OperatorErasureResult,
+  OperatorIdentity,
+  type OperatorSite,
   notFound,
   type SiteMember,
   SiteVisibility,
@@ -89,6 +91,11 @@ export interface PlatformStore {
    * came in. Null for an unknown tenant.
    */
   members(id: string): Promise<SiteMember[] | null>;
+  /**
+   * The sites whoever has this identity at the provider may open the admin of, and where. Empty
+   * for an identity Mycel does not know: the caller learns no more than "no site".
+   */
+  sitesOf(identity: OperatorIdentity): Promise<OperatorSite[]>;
   /** Send the mail of one open invitation, once a day at most; null for an unknown tenant. */
   sendInvitation(id: string, operatorId: string): Promise<OpenInvitation | null>;
   /**
@@ -303,6 +310,14 @@ export function createPlatformApp({
     log.info('platform: visits disconnected', { tenantId: id });
     return c.json(answer);
   });
+
+  // The other direction of `members`: which sites belong to the person who is logged in at the
+  // hoster's portal, for a link to each admin. By issuer and subject, never by address: an address
+  // can change hands, and the portal has both claims from a token it validated. It grants nothing;
+  // the admin reads the membership again on every request.
+  app.get('/operators/sites', async (c) =>
+    c.json({ sites: await store.sitesOf(parse(OperatorIdentity, c.req.query())) })
+  );
 
   // ADR 035: the installation erases an operator account by explicit id, never derived
   // from an address, name or subject; the result lists the tenants left without an admin, which
