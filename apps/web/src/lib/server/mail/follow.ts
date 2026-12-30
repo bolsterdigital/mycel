@@ -7,11 +7,14 @@
 
 import { can, entitled, formDefinitionName, pickAny, useCases, type Principal } from '@mycel/core';
 import { runtime } from '../runtime.js';
+import { sendingBlocked } from './sender.js';
 import type { UiKey } from '../../../i18n/index.js';
 
 export interface FollowPanel {
   /** May switch and test (`mailing:send`); without it the panel reads only. */
   canSend: boolean;
+  /** Why the site can mail nobody now, in words; null when it can. */
+  blocked: UiKey | null;
   /** The signup forms to choose from, with their list. */
   forms: { value: string; label: string }[];
   follow: {
@@ -68,6 +71,7 @@ export async function followPanel(
     : '';
   return {
     canSend: can(principal, 'mailing:send'),
+    blocked: await sendingBlocked(principal),
     forms: signup,
     follow: found && {
       formId: found.formId,

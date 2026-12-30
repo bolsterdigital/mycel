@@ -12,6 +12,7 @@
 // days before (a second counter to keep, for a difference no site has yet).
 
 import { z } from 'zod';
+import type { BulkMailPolicy } from './ports.js';
 
 export const SendingDomainRecord = z.object({
   type: z.enum(['CNAME', 'TXT', 'MX']),
@@ -50,33 +51,55 @@ const localPart = (address: string): string => address.slice(0, address.lastInde
 export const BulkRoute = z.enum(['own', 'installation', 'none']);
 export type BulkRoute = z.infer<typeof BulkRoute>;
 
+/** Why that is nowhere: a domain the site has yet to set up, or an installation that sends none. */
+export const BulkRefusal = z.enum(['no-sending-domain', 'not-offered']);
+export type BulkRefusal = z.infer<typeof BulkRefusal>;
+
+type Policy = Pick<BulkMailPolicy, 'sendsFrom'>;
+
 /**
  * The one place that decides whether a site may send bulk mail and from where, for a send, its
  * preview and a retry alike: its own domain once that is verified, else the installation's
- * address where that is allowed.
+ * address where that is allowed, and nothing where the installation sends none.
  */
 export function bulkRoute(
-  policy: { ownDomain: 'optional' | 'required' },
+  { sendsFrom }: Policy,
   domain: { verifiedAt: Date | null } | null
 ): BulkRoute {
+  if (sendsFrom === 'none') return 'none';
   if (domain?.verifiedAt) return 'own';
-  return policy.ownDomain === 'required' ? 'none' : 'installation';
+  return sendsFrom === 'site' ? 'none' : 'installation';
+}
+
+/** Why a site may send no bulk mail, or null when it may; `mailing.edition.*` refuses with it. */
+export function bulkRefusal(
+  policy: Policy,
+  domain: { verifiedAt: Date | null } | null
+): BulkRefusal | null {
+  if (bulkRoute(policy, domain) !== 'none') return null;
+  return policy.sendsFrom === 'none' ? 'not-offered' : 'no-sending-domain';
 }
 
 /**
- * The address a site's bulk mail goes out from, or null when it may send none. `from` is the
+ * The address bulk mail goes out from on a route, or null when that is nowhere. `from` is the
  * installation's own address (MAIL_FROM); its local part names every site's sender, so
  * `news@host.example` becomes `news@site.example`.
  */
-export function bulkSender(
+export function bulkAddress(
   from: string,
-  policy: { ownDomain: 'optional' | 'required' },
-  domain: { domain: string; verifiedAt: Date | null } | null
+  route: BulkRoute,
+  domain: { domain: string } | null
 ): string | null {
-  const route = bulkRoute(policy, domain);
   if (route === 'none') return null;
   return route === 'own' && domain ? `${localPart(from)}@${domain.domain}` : from;
 }
+
+/** The address a site's bulk mail goes out from, or null when it may send none. */
+export const bulkSender = (
+  from: string,
+  policy: Policy,
+  domain: { domain: string; verifiedAt: Date | null } | null
+): string | null => bulkAddress(from, bulkRoute(policy, domain), domain);
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Bulk mails a domain may start in its first 24 hours; doubles every day after. */

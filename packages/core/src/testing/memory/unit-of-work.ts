@@ -159,7 +159,7 @@ export class MemoryUnitOfWork implements UnitOfWork {
     this.emailRenderer = deps.emailRenderer ?? memoryEmailRenderer;
     this.paymentProvider = deps.paymentProvider ?? null;
     this.visitCounter = deps.visitCounter;
-    this.bulkMail = { ownDomain: 'optional', domains: null, ...deps.bulkMail };
+    this.bulkMail = { sendsFrom: 'installation', domains: null, ...deps.bulkMail };
   }
 
   async run<T>(principal: Principal, fn: (tx: TransactionContext) => Promise<T>): Promise<T> {

@@ -10,6 +10,7 @@
 import { can, MAX_AUTOMATION_STEPS, pickAny, useCases, type Principal } from '@mycel/core';
 import { runtime } from '../runtime.js';
 import { signupLists } from './newsletter.js';
+import { sendingBlocked } from './sender.js';
 import type { UiKey } from '../../../i18n/index.js';
 
 /** A series as `mailing.automation.list` returns it. */
@@ -75,6 +76,8 @@ export interface WelcomeDetail {
   automation: WelcomeSeries | null;
   items: WelcomeItem[];
   canSend: boolean;
+  /** Why the site can send no welcome mail now, in words; null when it can. */
+  blocked: UiKey | null;
 }
 
 export async function welcomeDetail(
@@ -90,6 +93,7 @@ export async function welcomeDetail(
     automation: automations.find((a) => a.list === list) ?? null,
     items: await itemOptions(principal, site),
     canSend: can(principal, 'mailing:send'),
+    blocked: await sendingBlocked(principal),
   };
 }
 

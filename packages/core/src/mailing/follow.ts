@@ -139,7 +139,7 @@ export const updateFollow = defineUseCase({
   name: 'mailing.follow.update',
   kind: 'command',
   description:
-    "Let people follow a section by mail: name the signup form shown on the section's page, whose list then gets one short mail (title, image, lead, link) for every article first published in the section while this is on. Articles published before it was switched on are never mailed, nor restricted ones. Refuses an unknown section and a form that is not a signup form.",
+    "Let people follow a section by mail: name the signup form shown on the section's page, whose list then gets one short mail (title, image, lead, link) for every article first published in the section while this is on. Articles published before it was switched on are never mailed, nor restricted ones, nor any published while the site may send no newsletters (`route` of `mailing.domain.get`). Refuses an unknown section and a form that is not a signup form.",
   requires: 'mailing:send',
   input: z
     .object({ sectionId: z.string().guid(), formId: z.string().guid(), enabled: z.boolean() })

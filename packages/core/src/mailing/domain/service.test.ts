@@ -24,10 +24,19 @@ import {
 } from '../../testing/index.js';
 import { buildRegistry, useCases } from '../../use-cases.js';
 import { exampleId } from '../../util/ids.js';
-import { deliverEdition, editionMailSource, type EditionMailDeps } from '../edition-delivery.js';
-import { EDITION_SUBSCRIBER } from '../edition-delivery.js';
+import { PARTICIPATION_REQUESTED } from '../../forms/events.js';
+import { confirmationMailSubscriber } from '../confirmation.js';
+import {
+  deliverEdition,
+  EDITION_SUBSCRIBER,
+  editionMailSource,
+  editionTestMailSubscriber,
+  type EditionMailDeps,
+} from '../edition-delivery.js';
+import { EDITION_TEST_REQUESTED } from '../edition.js';
 import { recipientIntentKey } from '../send-attempts.js';
 import {
+  bulkRefusal,
   bulkRoute,
   bulkSender,
   recordsVerify,
@@ -79,15 +88,26 @@ describe('the sending domain rules', () => {
     const verified = { domain: DOMAIN, verifiedAt: new Date() };
     const pending = { domain: DOMAIN, verifiedAt: null };
     const from = 'news@host.example';
-    expect(bulkRoute({ ownDomain: 'optional' }, null)).toBe('installation');
-    expect(bulkRoute({ ownDomain: 'optional' }, pending)).toBe('installation');
-    expect(bulkRoute({ ownDomain: 'optional' }, verified)).toBe('own');
-    expect(bulkRoute({ ownDomain: 'required' }, null)).toBe('none');
-    expect(bulkRoute({ ownDomain: 'required' }, pending)).toBe('none');
-    expect(bulkRoute({ ownDomain: 'required' }, verified)).toBe('own');
-    expect(bulkSender(from, { ownDomain: 'optional' }, null)).toBe(from);
-    expect(bulkSender(from, { ownDomain: 'optional' }, verified)).toBe(`news@${DOMAIN}`);
-    expect(bulkSender(from, { ownDomain: 'required' }, pending)).toBeNull();
+    expect(bulkRoute({ sendsFrom: 'installation' }, null)).toBe('installation');
+    expect(bulkRoute({ sendsFrom: 'installation' }, pending)).toBe('installation');
+    expect(bulkRoute({ sendsFrom: 'installation' }, verified)).toBe('own');
+    expect(bulkRoute({ sendsFrom: 'site' }, null)).toBe('none');
+    expect(bulkRoute({ sendsFrom: 'site' }, pending)).toBe('none');
+    expect(bulkRoute({ sendsFrom: 'site' }, verified)).toBe('own');
+    expect(bulkSender(from, { sendsFrom: 'installation' }, null)).toBe(from);
+    expect(bulkSender(from, { sendsFrom: 'installation' }, verified)).toBe(`news@${DOMAIN}`);
+    expect(bulkSender(from, { sendsFrom: 'site' }, pending)).toBeNull();
+    expect(bulkRefusal({ sendsFrom: 'installation' }, null)).toBeNull();
+    expect(bulkRefusal({ sendsFrom: 'site' }, pending)).toBe('no-sending-domain');
+    expect(bulkRefusal({ sendsFrom: 'site' }, verified)).toBeNull();
+  });
+
+  it('sends from nowhere where the installation sends none, a verified domain or not', () => {
+    for (const domain of [null, { domain: DOMAIN, verifiedAt: new Date() }]) {
+      expect(bulkRoute({ sendsFrom: 'none' }, domain)).toBe('none');
+      expect(bulkSender('news@host.example', { sendsFrom: 'none' }, domain)).toBeNull();
+      expect(bulkRefusal({ sendsFrom: 'none' }, domain)).toBe('not-offered');
+    }
   });
 
   it('doubles the daily ceiling of a new domain for ten days', () => {
@@ -195,6 +215,7 @@ describe('mailing.domain', () => {
         managed: true,
         required: false,
         route: 'installation',
+        refusal: null,
         domain: { domain: DOMAIN },
       });
       expect(uow.store.jobs.filter((j) => j.type === 'mailing.domain.reverify')).toMatchObject([
@@ -258,6 +279,7 @@ describe('mailing.domain', () => {
         managed: false,
         required: false,
         route: 'installation',
+        refusal: null,
         domain: null,
       });
       await expectCode(
@@ -371,9 +393,13 @@ describe('mailing.domain', () => {
     });
 
     it('is refused where a site needs its own domain and has none verified', async () => {
-      uow.bulkMail.ownDomain = 'required';
+      uow.bulkMail.sendsFrom = 'site';
       await signup('ada@example.org');
-      expect(await get()).toMatchObject({ required: true, route: 'none' });
+      expect(await get()).toMatchObject({
+        required: true,
+        route: 'none',
+        refusal: 'no-sending-domain',
+      });
       await expectCode(send(), 'conflict', 'mailing.edition.no-sending-domain');
       await add();
       await expectCode(send(), 'conflict', 'mailing.edition.no-sending-domain');
@@ -385,8 +411,45 @@ describe('mailing.domain', () => {
       expect(senders()).toEqual([`noreply@${DOMAIN}`]);
     });
 
+    it('is refused where the installation sends none, and one on its way waits', async () => {
+      await signup('ada@example.org');
+      await verified();
+      const { editionId } = await send();
+      uow.bulkMail.sendsFrom = 'none';
+      expect(await get()).toMatchObject({ required: false, route: 'none', refusal: 'not-offered' });
+      await expectCode(send(), 'conflict', 'mailing.edition.not-offered');
+      expect(await deliver(editionId)).toEqual({ next: new Date(clock.now().getTime() + DAY) });
+      expect(mailer.sent).toEqual([]);
+    });
+
+    it('is all that waits there: a test to oneself and a confirmation still go', async () => {
+      uow.bulkMail.sendsFrom = 'none';
+      const { operatorId } = await invoker.run(useCases.inviteMember, admin, {
+        email: 'editor@example.org',
+        capabilities: ['content:read', 'mailing:send'],
+      });
+      const editor = principal({
+        actor: { kind: 'operator', operatorId },
+        capabilities: ['content:read', 'mailing:send'],
+      });
+      await invoker.run(useCases.testEdition, editor, { itemId, locale: 'nl', site: SITE });
+      const asked = uow.store.outbox.find((e) => e.type === EDITION_TEST_REQUESTED)!;
+      await editionTestMailSubscriber(deps).handle(asked);
+      const signature = { email: 'ada@example.org', submissionId: exampleId(904), locale: 'nl' };
+      await confirmationMailSubscriber(deps).handle({
+        ...asked,
+        id: exampleId(903),
+        type: PARTICIPATION_REQUESTED,
+        props: { ...signature, list: 'petition', confirmed: false },
+      });
+      expect(mailer.sent.map((m) => [m.to.email, m.from.email, m.stream])).toEqual([
+        ['editor@example.org', 'noreply@example.org', 'transactional'],
+        ['ada@example.org', 'noreply@example.org', 'transactional'],
+      ]);
+    });
+
     it('waits when the domain lost its verification after the send, and retries no recipient', async () => {
-      uow.bulkMail.ownDomain = 'required';
+      uow.bulkMail.sendsFrom = 'site';
       await signup('ada@example.org');
       await verified();
       const { editionId } = await send();

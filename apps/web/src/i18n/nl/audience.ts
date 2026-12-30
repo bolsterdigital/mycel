@@ -133,6 +133,7 @@ export const audience: Partial<Record<UiKey, string>> = {
   'admin.welcome.turnOn': 'Welkomstmails aanzetten',
   'admin.welcome.confirm':
     'Vanaf nu krijgt iedereen die zich voor {list} bevestigt deze mails. Wie al ingeschreven is krijgt niets. Aanzetten?',
+  'admin.welcome.notSending': 'De welkomstmails wachten tot de site ze kan versturen.',
   'admin.welcome.saved': 'Welkomstmails opgeslagen.',
   'admin.welcome.tested.one': 'Test verstuurd: {n} mail onderweg naar je eigen adres.',
   'admin.welcome.tested.other': 'Test verstuurd: {n} mails onderweg naar je eigen adres.',
@@ -355,6 +356,8 @@ export const audience: Partial<Record<UiKey, string>> = {
   'admin.email.refused.limit': 'Deze site heeft zijn maximum aan mails voor deze maand bereikt.',
   'admin.email.refused.noSendingDomain':
     'Deze site heeft nog geen geverifieerd verzenddomein. Stel het in bij Domeinen; daarna kan de nieuwsbrief uit.',
+  'admin.email.refused.notOffered':
+    'Deze site kan nog geen nieuwsbrieven versturen. Maken, bekijken en een test naar jezelf sturen kan wel.',
   'admin.email.refused.other': 'De nieuwsbrief kon niet worden verstuurd.',
   'admin.email.send.title': 'Per mail versturen: {title}',
   'admin.email.send.hint':
@@ -462,7 +465,9 @@ export const audience: Partial<Record<UiKey, string>> = {
   'admin.follow.skipped.no_recipients': 'niet verstuurd, de lijst had nog geen bevestigde leden',
   'admin.follow.skipped.monthly_limit': 'niet verstuurd, de maandlimiet voor mail was bereikt',
   'admin.follow.skipped.no_sending_domain':
-    'niet verstuurd, de site had geen geverifieerd verzenddomein',
+    'niet verstuurd, de site kon toen geen nieuwsbrieven versturen',
+  'admin.follow.notSending':
+    'Over artikelen die nu verschijnen krijgen volgers geen mail, ook later niet.',
   'admin.follow.readOnly':
     'Alleen wie mails mag versturen kan volgen per mail aanzetten of wijzigen.',
   'admin.follow.test': 'Testen',

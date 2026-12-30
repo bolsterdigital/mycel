@@ -175,7 +175,7 @@ export const updateAutomation = defineUseCase({
   name: 'mailing.automation.update',
   kind: 'command',
   description:
-    'Set the welcome series of a list: its steps (one to five, each a published public page or article sent so many days, 0 to 60, after a person joins the list) and whether it is on. Only people who confirm their subscription while it is on get it, each step once; leaving the list stops it. Steps are kept in order of delay. Refuses an unknown, unpublished or restricted item and two steps on the same day. Creates the series when the list has none.',
+    'Set the welcome series of a list: its steps (one to five, each a published public page or article sent so many days, 0 to 60, after a person joins the list) and whether it is on. Only people who confirm their subscription while it is on get it, each step once; leaving the list stops it. A step waits while the site may send no newsletters (`route` of `mailing.domain.get`). Steps are kept in order of delay. Refuses an unknown, unpublished or restricted item and two steps on the same day. Creates the series when the list has none.',
   requires: 'mailing:send',
   input: z
     .object({

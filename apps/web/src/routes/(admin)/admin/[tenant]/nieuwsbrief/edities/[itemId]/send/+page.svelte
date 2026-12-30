@@ -76,6 +76,6 @@
       </Actions>
     </form>
   {:else}
-    <Notice tone="warning"><p>{t('admin.newsletter.overview.blocked')}</p></Notice>
+    <Notice tone="warning"><p>{t(data.blocked ?? 'admin.newsletter.overview.blocked')}</p></Notice>
   {/if}
 </main>

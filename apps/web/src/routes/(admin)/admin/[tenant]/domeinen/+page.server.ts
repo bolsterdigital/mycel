@@ -8,8 +8,9 @@
 // removing act on both, and "use as the address" under each name posts that name as its button value.
 //
 // Below the hostnames: the site's sending domain for newsletters (ADR 010 rule 8), on this screen
-// because it is the same job with the same DNS provider open. Shown only where the installation's
-// mailer sets sending domains up and the site has mailing; elsewhere there is nothing to decide.
+// because it is the same job with the same DNS provider open. Shown only where the installation
+// sends newsletters, its mailer sets sending domains up and the site has mailing; elsewhere there
+// is nothing to decide.
 // Above them all: whether visitors may see the site at all (ADR 047), because it is the first thing
 // an address is about. The site directory forgets its answers after a change, as for a hostname.
 // Rejected: a screen of its own under the newsletter (an administrator sets DNS, an editor sends).
@@ -32,7 +33,7 @@ export const load: PageServerLoad = async ({ parent, locals }) => {
   return {
     visibility,
     entries: domainEntries(hostnames.map((h) => ({ ...h, display: domainToUnicode(h.hostname) }))),
-    sending: sending?.managed ? sending : null,
+    sending: sending?.managed && sending.refusal !== 'not-offered' ? sending : null,
   };
 };
 

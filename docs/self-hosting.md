@@ -9,7 +9,7 @@ From an empty server to the first login with [`compose.yml`](../compose.yml): on
 - **Two more names** pointing at the server: the platform origin, where the admin lives (`PUBLIC_BASE_URL`, say `https://admin.example.org`), and the HTTP API (`API_HOST`, say `api.example.org`).
 - **An S3-compatible bucket** for media (any provider; private, no public access), or the `local-s3` profile below for a bucket on the same box.
 - **An OIDC issuer** for operator login (any OpenID Connect provider with authorization code and PKCE; a confidential or public client with redirect URI `<PUBLIC_BASE_URL>/admin/callback`). Without one the public sites work and the admin answers 503.
-- **Scaleway Transactional Email** credentials and a sending domain with SPF, DKIM and DMARC (docs/reference/mail.md). Confirmation mails go out through it; it is the only delivery adapter so far. Its terms exclude newsletters, and it sets up no sending domain per site: `MAIL_SENDING_DOMAIN` stays `installation` with it (docs/reference/mail.md § Sending domain).
+- **Scaleway Transactional Email** credentials and a sending domain with SPF, DKIM and DMARC (docs/reference/mail.md). Confirmation mails go out through it; it is the only delivery adapter so far. Its terms exclude newsletters, so set `MAIL_SENDING_DOMAIN=none` with it: every site then says that it cannot send them yet, and all other mail goes out (docs/reference/mail.md § Sending domain).
 
 ## Install
 

@@ -5,6 +5,7 @@
 <script lang="ts">
   import { MAX_SECTION_LINKS, pickAny, SectionLinkKind } from '@mycel/core';
   import { page } from '$app/state';
+  import NotSending from '#lib/admin/email-preview/NotSending.svelte';
   import { formatWhen } from '#lib/admin/format.js';
   import ImagePlacementFields from '#lib/admin/header-fields/ImagePlacementFields.svelte';
   import { placementValues } from '#lib/admin/header-fields/placement-fields.js';
@@ -240,6 +241,7 @@
         {:else if page.url.searchParams.has('followTested')}
           <Notice tone="success">{t('admin.follow.tested')}</Notice>
         {/if}
+        <NotSending why={follow.blocked} means="admin.follow.notSending" locale={data.locale} />
         {#if follow.follow}
           {@const f = follow.follow}
           <p>
