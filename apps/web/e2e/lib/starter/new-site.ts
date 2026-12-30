@@ -14,14 +14,14 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { blobStoreFor, loadConfig } from '@mycel/api/compose';
-import { STARTER_SENDER, StarterInput, appDelivery, systemPrincipal } from '@mycel/core';
+import { STARTER_SENDER, StarterInput, appDelivery, systemPrincipal, useCases } from '@mycel/core';
 import { campaignPack, placeSite } from '@mycel/core/testing';
 import { testTenant } from '@mycel/db/testing';
 import { createSharpProcessor } from '@mycel/media-sharp';
 import { expectNoAxeViolations, headingOrderProblems } from '../axe';
 import { asOwner, withInvoker } from '../invoker';
 import { NARROW, layoutGate, setTextSize } from '../layout';
-import { onlyA11y } from '../project';
+import { flowLanguage, onlyA11y } from '../project';
 
 const PHOTOS = new URL('../../../../../packages/api/starter/', import.meta.url);
 /** As long as an organisation's name gets on a real site. */
@@ -50,6 +50,25 @@ export async function newSite(name: string, asked: Partial<StarterInput>) {
     { media: { blobs: blobStoreFor(loadConfig()), images, delivery: appDelivery } }
   );
   return { id: site.id, slug, origin: `http://${slug}.localhost:4173` };
+}
+
+/** The same site as a trial gets it: closed, with one administrator, who reads the flow's language. */
+export async function newTeamSite(name: string, asked: Partial<StarterInput>) {
+  const site = await newSite(name, asked);
+  const system = systemPrincipal(site.id, 'e2e');
+  const email = `${site.slug}@probe.test`;
+  await withInvoker(async (invoker) => {
+    await invoker.run(useCases.inviteMember, system, { email, capabilities: ['tenant:admin'] });
+    await invoker.run(useCases.updateSiteVisibility, system, { visibility: 'closed' });
+  });
+  await asOwner((owner) =>
+    owner
+      .updateTable('operators')
+      .set({ ui_locale: flowLanguage() })
+      .where('email', '=', email)
+      .execute()
+  );
+  return { ...site, system, email };
 }
 
 /** Holds every page a visitor can get to from the home page to the gate; returns their paths. */

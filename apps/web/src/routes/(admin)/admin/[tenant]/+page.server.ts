@@ -14,14 +14,25 @@
 // for them and stays a contour for everyone else.
 // "View the site" beside the site's name opens the front page; a closed site has that link in the
 // line above every screen already (`+layout.svelte`), so it is not repeated here.
+// "First steps" stands above them on a site that came filled with examples; a member puts
+// it away for themselves, and the answer to that offers to bring it back.
 // Rejected: a dashboard use case now (nothing to aggregate that the list cannot answer).
 import { can, entitled, pickAny, useCases, type ContentItem } from '@mycel/core';
+import { act, type ActionEvent } from '#lib/server/admin/admin-actions.js';
+import { dashboardSteps } from '#lib/server/admin/dashboard/first-steps.js';
 import { frontPageLink } from '#lib/server/content/address/view-links.js';
 import { runtime } from '#lib/server/runtime.js';
-import type { PageServerLoad } from './$types';
+import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ parent, locals }) => {
-  const { tenant, capabilities, contentLocale: work, timeZone, viewClosedSite } = await parent();
+  const {
+    tenant,
+    capabilities,
+    contentLocale: work,
+    timeZone,
+    viewClosedSite,
+    locale,
+  } = await parent();
   const { invoker } = runtime();
   const principal = locals.principal!;
   const row = (i: ContentItem) => ({
@@ -62,5 +73,19 @@ export const load: PageServerLoad = async ({ parent, locals }) => {
     ? await invoker.run(useCases.getAnalyticsSettings, principal, {})
     : null;
   const siteHref = viewClosedSite ? null : await frontPageLink(principal, tenant, work);
-  return { siteHref, usage, content, activity, gifts, visits };
+  const firstSteps = await dashboardSteps(principal, tenant, {
+    locale,
+    work,
+    pass: viewClosedSite,
+    front: siteHref,
+  });
+  return { siteHref, usage, content, activity, gifts, visits, firstSteps };
 };
+
+const putAway = (hidden: boolean) => (event: ActionEvent) =>
+  act(event, 'steps', { conflict: 'admin.error.invalid' }, async (principal) => {
+    await runtime().invoker.run(useCases.updateFirstSteps, principal, { hidden });
+    return { action: 'steps', hidden };
+  });
+
+export const actions: Actions = { hideSteps: putAway(true), showSteps: putAway(false) };

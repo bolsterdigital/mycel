@@ -281,15 +281,15 @@ export async function columnsOf(db: Kysely<Database>, table: string): Promise<st
 /**
  * The rows of one table as export lines; memberships name the operator by address and by their
  * id here (format 2, ADR 035 rule 5: the import maps history to whoever the address becomes) and
- * leave out `attention_seen_at` (0034) and `result_mails_off` (0108), a member's reading habit and
- * inbox choice rather than site data.
+ * leave out `attention_seen_at` (0034), `result_mails_off` (0108) and `first_steps_hidden` (0123), a
+ * member's reading habit, inbox choice and dashboard rather than site data.
  */
 function rowQuery(table: ExportTable, columns?: readonly string[]) {
   if (columns)
     return sql`select jsonb_build_object(${sql.join(columns.flatMap((c) => [sql`${c}::text`, sql.ref(c)]))})::text as line from ${sql.table(table)} order by 1`;
   if (table === 'tenant_memberships')
     return sql`
-      select ((to_jsonb(m) - 'attention_seen_at' - 'result_mails_off')
+      select ((to_jsonb(m) - 'attention_seen_at' - 'result_mails_off' - 'first_steps_hidden')
               || jsonb_build_object('operator_email', o.email))::text
         as line
       from tenant_memberships m join operators o on o.id = m.operator_id order by 1`;

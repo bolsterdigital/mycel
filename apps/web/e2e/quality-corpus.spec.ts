@@ -28,6 +28,7 @@ import { flowLocale, isA11y, onlyA11y } from './lib/project';
 import { exercisePodcast } from './lib/podcast/podcast';
 import { exerciseSectionArchive } from './lib/published/section-archive';
 import { exerciseExamples } from './lib/starter/examples';
+import { exerciseFirstSteps } from './lib/starter/first-steps';
 import { exerciseNewSite } from './lib/starter/new-site';
 import { cornerProblems } from './lib/theme/corners';
 import { callApi, requireApi } from './lib/api';
@@ -766,6 +767,12 @@ test.describe('the examples of a new site', () => {
   test.use({ locale: flowLocale });
   test('are labelled until someone saves one, and the rest goes in one go', async ({ page }) =>
     exerciseExamples(page));
+});
+
+test.describe('the first steps on a new site', () => {
+  test.use({ locale: flowLocale });
+  test('lead to where each is done, tick themselves, and can be put away', async ({ page }) =>
+    exerciseFirstSteps(page));
 });
 
 test.describe('a podcast', () => {

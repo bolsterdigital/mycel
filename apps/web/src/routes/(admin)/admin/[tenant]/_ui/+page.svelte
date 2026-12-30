@@ -23,7 +23,6 @@
     StatusCard,
     Card,
     CardGrid,
-    DashboardWidget,
     Checkbox,
     Choices,
     ConfirmAction,
@@ -41,7 +40,6 @@
     UploadDropZone,
     Icon,
     KeyReveal,
-    MetaList,
     OperatorAvatar,
     NavGroup,
     Notice,
@@ -69,6 +67,7 @@
   import { PATTERNS } from './patterns.js';
   import Facts from './Facts.svelte';
   import Photos from './Photos.svelte';
+  import Widgets from './Widgets.svelte';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
@@ -959,31 +958,5 @@
     </StatusCard>
   </section>
 
-  <section aria-labelledby="ui-widgets">
-    <h2 id="ui-widgets">{t('admin.ui.catalogue.widgets')}</h2>
-    <div class="ui-dashboard">
-      <DashboardWidget
-        id="ui-widget-waiting"
-        level={3}
-        title={t('admin.dashboard.waiting')}
-        locale={data.locale}
-      />
-      <DashboardWidget
-        id="ui-widget-usage"
-        level={3}
-        title={t('admin.dashboard.usage')}
-        locale={data.locale}
-      >
-        <MetaList
-          items={[
-            { term: t('admin.ui.catalogue.table.name'), value: 'campaign-poster.jpg' },
-            {
-              term: t('admin.ui.catalogue.table.changed'),
-              value: date('2026-10-28T09:00:00Z').text,
-            },
-          ]}
-        />
-      </DashboardWidget>
-    </div>
-  </section>
+  <Widgets changed={date('2026-10-28T09:00:00Z').text} locale={data.locale} />
 </main>

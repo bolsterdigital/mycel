@@ -83,6 +83,8 @@ describe('the examples as their hoster reads them', () => {
         branding: `${admin}/site?section=brand`,
         team: `${admin}/leden`,
       },
+      // Everybody can enter this site, so a look past the door is no step on it.
+      steps: { branding: null, petition: null, signature: null, team: null, examples: null },
       touched_at: null,
     });
   });
@@ -102,6 +104,36 @@ describe('the examples as their hoster reads them', () => {
       slug: 'red-het-park',
     });
     expect(Object.keys((await read())!.links!)).toEqual(['site', 'branding', 'team']);
+  });
+});
+
+describe('the first steps as their hoster reads them', () => {
+  it('have the moment they were first found done, whoever looked first, and keep it', async () => {
+    const { clock, invoker, read, itemAt } = await filled();
+    await invoker.run(useCases.updateSiteVisibility, operator, { visibility: 'closed' });
+    const steps = async () => (await read())!.steps;
+    const none = { view: null, branding: null, petition: null, signature: null };
+    expect(await steps()).toEqual({ ...none, team: null, examples: null });
+
+    const { id } = await itemAt('petitie');
+    const { revision } = await invoker.run(useCases.getItem, operator, { itemId: id });
+    const asked = { itemId: id, baseRevisionId: revision.id };
+    await invoker.run(useCases.updateItem, operator, { ...asked, document: revision.document });
+    clock.advance(60_000);
+    const petition = clock.now().toISOString();
+    expect(await steps()).toMatchObject({ petition, team: null });
+
+    // The dashboard saw this one before the hoster asked.
+    for (const email of ['een@example.org', 'twee@example.org'])
+      await invoker.run(useCases.inviteMember, adminOf(), {
+        email,
+        capabilities: ['tenant:admin'],
+      });
+    clock.advance(60_000);
+    const team = clock.now().toISOString();
+    await invoker.run(useCases.completeFirstSteps, operator, {});
+    clock.advance(60_000);
+    expect(await steps()).toEqual({ ...none, petition, team, examples: null });
   });
 });
 

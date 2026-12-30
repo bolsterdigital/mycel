@@ -9,7 +9,7 @@ import type { ParticipantPage, ParticipantPosition } from './participants.js';
 
 export interface CampaignFilter {
   kind?: CampaignKind | undefined;
-  /** Archived campaigns are left out unless asked for. */
+  /** The archived campaigns, or the others; never both. */
   archived: boolean;
 }
 

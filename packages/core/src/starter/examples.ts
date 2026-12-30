@@ -71,7 +71,7 @@ const Example = StarterExample.extend({
     .nullable(),
 });
 
-interface Plan {
+interface Clearing {
   examples: (StarterExample & { stays: Stays | null })[];
   /** The campaigns of the pages that go: they close and are archived. */
   campaigns: Campaign[];
@@ -112,7 +112,7 @@ async function headerTargets(ctx: TransactionContext, page: ItemRecord): Promise
 }
 
 /** What deleting the examples does, as the site stands now. */
-async function planned(ctx: TransactionContext): Promise<Plan> {
+export async function plannedClearing(ctx: TransactionContext): Promise<Clearing> {
   const settledAt = (await ctx.starter.get())?.settledAt;
   const examples = settledAt ? await ctx.starter.examples() : [];
   if (!settledAt || !examples.length) return { examples: [], campaigns: [], home: null };
@@ -143,7 +143,7 @@ async function planned(ctx: TransactionContext): Promise<Plan> {
     return bars.includes(id) ? { reason: 'announcement', by: [] } : null;
   };
 
-  const proposed: Plan['examples'] = [];
+  const proposed: Clearing['examples'] = [];
   for (const example of examples) proposed.push({ ...example, stays: await staysFor(example) });
   return {
     examples: proposed,
@@ -155,7 +155,9 @@ async function planned(ctx: TransactionContext): Promise<Plan> {
   };
 }
 
-const going = (plan: Plan): string[] => plan.examples.filter((e) => !e.stays).map((e) => e.id);
+/** The examples that go. */
+export const goingExamples = ({ examples }: Clearing): string[] =>
+  examples.filter((e) => !e.stays).map((e) => e.id);
 
 /** Take the lines that lead to `gone` out of the menus, live and in the draft. */
 async function clearMenus(ctx: TransactionContext, gone: ReadonlySet<string>): Promise<void> {
@@ -255,7 +257,7 @@ export const listExamples = defineUseCase({
   output: z.object({ examples: z.array(Example) }),
   examples: [{ input: {} }],
   async handler(ctx) {
-    const { examples, campaigns } = await planned(ctx);
+    const { examples, campaigns } = await plannedClearing(ctx);
     const petitionOn = async (itemId: string) => {
       const campaign = campaigns.find((c) => c.landingItemId === itemId);
       if (!campaign) return null;
@@ -287,8 +289,8 @@ export const deleteExamples = defineUseCase({
     const home = await ctx.content.findBySlug(HOME.type, HOME.slug);
     for (const id of [...new Set([...itemIds, ...(home ? [home.id] : [])])].sort())
       await ctx.content.lock(id);
-    const plan = await planned(ctx);
-    const gone = new Set(going(plan));
+    const plan = await plannedClearing(ctx);
+    const gone = new Set(goingExamples(plan));
     if (gone.size !== new Set(itemIds).size || !itemIds.every((id) => gone.has(id)))
       throw new UseCaseError('conflict', 'these are not the examples that would go now', [
         { path: 'itemIds', message: 'content.example.changed' },

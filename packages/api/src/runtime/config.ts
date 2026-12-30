@@ -179,6 +179,18 @@ const Config = z
     /** Where the "Runs on Mycel" footer credit links (ADR 015 rule 5). */
     PLATFORM_CREDIT_URL: z.string().url().default('https://mycel.dev'),
     /**
+     * The hoster's manual for people who work in the admin, as one address with `{topic}` where the
+     * subject goes and, for a manual in more than one language, `{locale}`. Unset: no screen links
+     * to a manual. The topics are in docs/reference/starter.md § First steps.
+     */
+    ADMIN_MANUAL_URL: z
+      .string()
+      .url()
+      .refine((url) => /^https?:/.test(url) && url.includes('{topic}'), {
+        message: 'is a web address with {topic} in it',
+      })
+      .optional(),
+    /**
      * Where media files live: `fs` (a directory, BLOB_DIR) for development, the e2e
      * gate and a small self-host; `s3` (any S3-compatible bucket, private) in production.
      */
