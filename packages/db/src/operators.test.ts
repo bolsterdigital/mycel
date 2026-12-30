@@ -308,6 +308,27 @@ describe.skipIf(skip)('operator and key conformance', () => {
     expect(Date.parse(member.lastLoginAt!)).toBeGreaterThanOrEqual(Date.parse(member.invitedAt));
   });
 
+  it('lets both of two first logins of one invited person in, and another subject not', async () => {
+    const email = addr('two-tabs');
+    const { operatorId } = await invoker.run(useCases.inviteMember, systemPrincipal(a, 't'), {
+      email,
+      capabilities: ['content:read'],
+    });
+    const login = (subject: string) =>
+      identity.login({ issuer: ISSUER, subject: `${subject}-${run}`, email, emailVerified: true });
+    // Hold the invitation until both logins have found their subject unknown and wait for the row.
+    const racing = await as(operatorUrl, async (c) => {
+      await c.query('begin');
+      await c.query('select 1 from operators where id = $1 for update', [operatorId]);
+      const both = Promise.all([login('two-tabs'), login('two-tabs')]);
+      await pause(300);
+      await c.query('commit');
+      return both;
+    });
+    expect(racing.map((o) => o?.id)).toEqual([operatorId, operatorId]);
+    expect(await login('someone-else')).toBeNull();
+  });
+
   it('stores nothing for a login nobody invited', async () => {
     for (const emailVerified of [true, false])
       expect(
