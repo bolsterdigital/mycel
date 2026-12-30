@@ -6,6 +6,7 @@
     description,
     head,
     feeds = [],
+    image = null,
   }: {
     title: string;
     description: string;
@@ -15,6 +16,8 @@
       share: { locale: string; alternates: readonly string[] };
     };
     feeds?: readonly { type: string; href: string; title: string }[];
+    /** An absolute address of a square picture, as a WebP variant; null without one. */
+    image?: string | null;
   } = $props();
 </script>
 
@@ -36,4 +39,9 @@
   <meta property="og:title" content={title} />
   <meta property="og:description" content={description} />
   <meta property="og:url" content={head.canonical} />
+  {#if image}
+    <meta property="og:image" content={image} />
+    <meta property="og:image:type" content="image/webp" />
+    <meta name="twitter:card" content="summary" />
+  {/if}
 </svelte:head>

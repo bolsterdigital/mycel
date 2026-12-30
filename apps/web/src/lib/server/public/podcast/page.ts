@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto';
 import { anonymousPrincipal, MAX_PAGE_SIZE, useCases, type Visit } from '@mycel/core';
 import { runtimeSource } from '../../../blocks/resolve.js';
 import { languageLinks } from '../../../public/language-links.js';
+import { podcastData } from '../../../public/podcast-data.js';
 import { podcastFeedPath, podcastPath, podcastsPath } from '../../../public/podcast-path.js';
 import { refuse, refusalOf } from '../../http/refuse.js';
 import { runtime } from '../../runtime.js';
@@ -100,12 +101,14 @@ export async function loadPodcastPage(
     `${sitePath(site, path(locale))}${start ? `?offset=${start}` : ''}`;
   const cards = <T extends (typeof news)[number]>(entries: readonly T[]) =>
     archiveCards(site, source, entries, locale, timeZone);
-  const [cover, shown, announced, placeholder] = await Promise.all([
+  const [cover, shown, announced, placeholder, absolute] = await Promise.all([
     archiveImage(source, locale)(podcast.imageId, podcast.imagePlacement),
     cards(episodes),
     cards(news),
     cardPlaceholder(site, sitePath(site, '')),
+    siteUrls(site),
   ]);
+  const shareImage = cover && absolute(cover.src);
   return framed(site, locale, path, offset, {
     podcast,
     maker: podcast.maker ?? site.tenant.name,
@@ -113,6 +116,11 @@ export async function loadPodcastPage(
     episodes: shown,
     news: announced,
     placeholder,
+    shareImage,
+    // The first page is the podcast's own address; a later one only lists older episodes.
+    structured: offset
+      ? null
+      : podcastData(podcast, site.tenant.name, shareImage, { locale, defaultLocale, absolute }),
     feed: sitePath(site, podcastFeedPath(slug, locale, defaultLocale)),
     previous: offset ? href(offset - PODCAST_PAGE_SIZE) : null,
     next: nextOffset === null ? null : href(nextOffset),

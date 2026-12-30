@@ -5,6 +5,7 @@ import { fromLocalInput } from './wall-clock.js';
 import { personPath } from './person-path.js';
 import { isoDuration } from '../blocks/recording.js';
 import type { RenderBlock } from '../blocks/model.js';
+import type { episodeData } from './podcast-data.js';
 
 export function jsonLd(value: unknown): string {
   return JSON.stringify(value)
@@ -131,7 +132,9 @@ export function articleData(
   defaultLocale: string,
   absolute: (path: string) => string,
   /** The watch page's recording (`videoData`), the article's main video. */
-  video: ReturnType<typeof videoData> = null
+  video: ReturnType<typeof videoData> = null,
+  /** The podcast episode this article is (`episodeData`). */
+  episode: ReturnType<typeof episodeData> = null
 ) {
   if (item.type !== 'article') return null;
   // NewsArticle: free access follows the served revision's level, the section is its public
@@ -177,5 +180,6 @@ export function articleData(
         : {}),
     })),
     ...(video ? { video } : {}),
+    ...(episode ? { mainEntity: episode } : {}),
   };
 }

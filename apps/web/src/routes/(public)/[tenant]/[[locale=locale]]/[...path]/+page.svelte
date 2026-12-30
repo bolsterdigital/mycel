@@ -84,6 +84,10 @@
     {:else}
       <meta name="twitter:card" content="summary" />
     {/if}
+    {#if data.head.audio}
+      <meta property="og:audio" content={data.head.audio.src} />
+      <meta property="og:audio:type" content={data.head.audio.type} />
+    {/if}
     {#if data.pageview}<script
         defer
         src="/_site/pageview.js"

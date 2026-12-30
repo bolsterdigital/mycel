@@ -8,6 +8,7 @@
   import { blockCopy } from '#lib/blocks/copy.js';
   import ArchiveCards from '#lib/public/archive/ArchiveCards.svelte';
   import ListHead from '#lib/public/archive/ListHead.svelte';
+  import StructuredData from '#lib/components/public/StructuredData.svelte';
   import SubscribeLinks from '#lib/public/archive/SubscribeLinks.svelte';
   import { episodePosition } from '#lib/public/episode-position.js';
   import { fill, ui } from '../../../../../../i18n/index.js';
@@ -29,7 +30,9 @@
   description={podcast.description ?? podcast.title}
   head={data.head}
   feeds={[{ type: 'application/rss+xml', href: data.feed, title: podcast.title }]}
+  image={data.shareImage}
 />
+{#if data.structured}<StructuredData value={data.structured} />{/if}
 
 <main class="page section-page podcast-page" data-layout="frame">
   <header class="page-opening podcast-opening" class:with-cover={data.cover}>

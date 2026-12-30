@@ -3,6 +3,7 @@
 - **Status**: accepted
 - **Date**: 2026-12-28
 - **Builds on**: [ADR 012](012-content-types-and-publishing.md) (articles, the revision), [ADR 016](016-readers-access-and-paywall.md) (access per item), [ADR 018](018-precise-editorial-operations.md) rule 5 (writing and publishing are separate), [ADR 025](025-one-document-header.md) (article profiles), [ADR 027](027-block-operations-rebase-and-entity-base.md) rule 5 (the base of an entity update), [ADR 039](039-managed-video.md) (video placement and playback)
+- **Amended**: 2026-12-30, the metadata of a public episode names the feed's address of its audio, see [Amendment](#amendment-2026-12-30-the-metadata-names-the-feeds-file).
 - **Supersedes in part**: [ADR 040](040-podcast-audio-and-feeds.md) rule 1 (the section owns the podcast) and, in its rule 3 and its amendment of 2026-12-09, every check on a section, the rule that a video's rendition is the only audio beside it, and the scope of the play grant where an episode has a file of its own (rule 7). Its other rules stand. Also the sentence in ADR 012's amendment of 2026-12-08 that lets a programme use a section.
 
 ## Context
@@ -60,3 +61,13 @@ The maintainer chose the model below: several podcasts per site, ordinary articl
 - The previous and next episode, the cover job, the feed and the file check move from the section to the podcast. The audio worker and ranged delivery do not change.
 - The read route names an article's podcast and its kind, so apps need no guess. MCP gets the same operations as the admin (ADR 009).
 - Until each step is built, the code on main still follows the section; `docs/reference/content-model.md` describes what runs.
+
+## Amendment 2026-12-30: the metadata names the feed's file
+
+Rule 9 keeps a file out of the metadata of a restricted episode and leaves open what a public one may name. An `AudioObject` and `og:audio` need an address that others can fetch.
+
+1. **The address is the enclosure's, `/_podcast/<article>/<locale>/episode.mp3`, and it stands in the page only while the feed names it.** The check of rule 7 decides both, so the page makes nothing public that the podcast has not. A page kept in a cache can still name it after a withdrawal; the address itself then refuses, as for a subscriber who kept it.
+2. **The player does not use it.** The visitor's press gives a play grant as before, and the grant's address stands in no page. An episode that the feed leaves out, because it is unindexed or its podcast is off, stays playable and names no file.
+3. **A video is not touched.** Its `VideoObject` follows ADR 039, whose amendment decides when it names a file.
+
+Rejected: an `AudioObject` without an address (it says there is audio and not where, although the feed does), and an address of its own for metadata (a second way to the same file, with a second moment at which it closes).
