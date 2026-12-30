@@ -3,7 +3,7 @@
 - **Status**: accepted
 - **Date**: 2026-12-28
 - **Builds on**: [ADR 012](012-content-types-and-publishing.md) (articles, the revision), [ADR 016](016-readers-access-and-paywall.md) (access per item), [ADR 018](018-precise-editorial-operations.md) rule 5 (writing and publishing are separate), [ADR 025](025-one-document-header.md) (article profiles), [ADR 027](027-block-operations-rebase-and-entity-base.md) rule 5 (the base of an entity update), [ADR 039](039-managed-video.md) (video placement and playback)
-- **Supersedes in part**: [ADR 040](040-podcast-audio-and-feeds.md) rule 1 (the section owns the podcast) and, in its rule 3 and its amendment of 2026-12-09, every check on a section and the rule that a video's rendition is the only audio beside it. Its other rules stand. Also the sentence in ADR 012's amendment of 2026-12-08 that lets a programme use a section.
+- **Supersedes in part**: [ADR 040](040-podcast-audio-and-feeds.md) rule 1 (the section owns the podcast) and, in its rule 3 and its amendment of 2026-12-09, every check on a section, the rule that a video's rendition is the only audio beside it, and the scope of the play grant where an episode has a file of its own (rule 7). Its other rules stand. Also the sentence in ADR 012's amendment of 2026-12-08 that lets a programme use a section.
 
 ## Context
 
@@ -17,7 +17,7 @@ The maintainer chose the model below: several podcasts per site, ordinary articl
 
 2. **An article belongs to at most one podcast, as an episode or as news.** The link is part of the article's revision: the podcast, the kind, and for an episode an optional season and number. The editor says which kind it is; it is never derived from whether there is a recording. Both kinds remain ordinary articles in overviews, search, sections, dossiers and the article feeds. A newsletter edition belongs to no podcast.
 
-3. **An episode has a recording, and publishing one without is refused.** Its video is the first managed video in the document, as in ADR 039 and 040. Its own audio is a field of the episode that names an uploaded file, not an audio block: a block stays independent content, wherever it stands. Either is enough. News needs neither and never enters the podcast feed.
+3. **An episode has a recording, and publishing one without is refused.** Its video is the first managed video in the document, as in ADR 039 and 040. Its own audio is a field of the episode that names a file uploaded for it, not an audio block: a block stays independent content, wherever it stands. That file is an episode file and not an item of the media library: it has no media id, no `access` of its own and no place in the picker, and the field takes no media id. Either is enough. News needs neither and never enters the podcast feed.
 
 4. **An episode's own audio goes before the audio of its video.** With an uploaded file the feed and the listening mode use that file; without one they use the rendition of ADR 040 rule 2. When a chosen file is missing or not ready the episode waits; it does not fall back to the other version. Only the rendition shares the video's timeline, so only there does the player switch between watching and listening at the same second, and do chapters and transcript follow in both modes. With an uploaded file each version keeps its own position.
 
@@ -25,7 +25,9 @@ The maintainer chose the model below: several podcasts per site, ordinary articl
 
 6. **Addresses.** `/podcasts` lists the podcasts that are on, `/podcasts/<slug>` is the page of one and `/podcasts/<slug>/feed.xml` its feed, each under the locale's prefix. The page shows the cover at a modest size beside title, description and subscription links, then the episodes, newest first, then the news as a separate row. An episode's address is `/articles/<slug>`. The slug of a podcast is fixed once it has been switched on, because subscribers keep the feed's address. `podcasts` becomes a reserved page slug.
 
-7. **One check decides for the feed and for every file.** The check of ADR 040 rule 3 stays in one place and asks, on current state, whether the published article in that locale is an episode of a podcast that is on, public and indexable, with ready audio. It runs before a conditional request is honoured or a byte is read. An uploaded episode file is private in the blob store and reached only through this check or through the play grant of ADR 040's amendment, which covers it on the same terms. A file that somebody also places in a public block is public through that placement.
+7. **One check decides for the feed and for every file.** The check of ADR 040 rule 3 stays in one place and asks, on current state, whether the published article in that locale is public, indexable and an episode, with ready audio, of a podcast that is on. It runs before a conditional request is honoured or a byte is read. An episode file is stored outside the media register, as the rendition is, so the media route has no address for it. A visitor reaches it only through this check or through a play grant, and an operator who may read the draft through the admin's own session. Unpublishing or restricting the article therefore closes both ways at the next request, and a replaced file is no longer served. Switching the podcast off closes the feed's addresses, while the article stays online and playable. The same recording uploaded to the library is another file, public or restricted by its own `access`, and nothing here governs it.
+
+   The play grant for an episode file is that of ADR 040's amendment, point 2, with another scope: the site, the article, the locale and the file, instead of a block and a rendition. Every request resolves the published episode again and refuses when it no longer names that file. The site's video delivery policy does not apply, because no video is played. A restricted article gets no grant, so until the supporters' feed of rule 9 or a later decision a restricted episode cannot be played anywhere, on the site included.
 
 8. **Identity survives a move.** The GUID remains article and locale. Moving an episode to another podcast, replacing its recording or renaming anything keeps it.
 
@@ -35,7 +37,7 @@ The maintainer chose the model below: several podcasts per site, ordinary articl
 
 ## Examples
 
-- **Sound only.** An editor uploads an MP3, joins the article to "Onder water" as an episode and files it under Background and Opinion. It stands in both sections, on the podcast's page and in the feed.
+- **Sound only.** An editor joins an article to "Onder water" as an episode, uploads its MP3 there and files it under Background and Opinion. It stands in both sections, on the podcast's page and in the feed.
 - **Forgotten file.** The same article without a recording cannot be published as an episode; the editor adds the file or makes it news.
 - **A loose video.** An article with a video under Background and without a podcast is in no feed.
 
@@ -45,6 +47,7 @@ The maintainer chose the model below: several podcasts per site, ordinary articl
 - **A page with a podcast profile**, as a dossier is: the feed and its files need a switch, a fixed slug and settings that must not wait in a draft revision of a page.
 - **A third content type for episodes**: it duplicates the article's revisions, locales, access and search, and leaves episodes out of every list of articles.
 - **Deriving the kind from the recording**: an episode whose file was forgotten would appear as news without a word.
+- **An MP3 from the media library as the episode's audio**: a public library file answers at `/media/<id>/<file>` on its own `access`, cached for a year as `immutable`, whatever happens to the episode. Making that route ask about episodes would give a file two authorities, and the year in caches would still outlive a withdrawal.
 - **The first audio block as the episode's audio**: moving a block would change what subscribers download.
 - **Episodes at `/podcasts/<podcast>/<episode>`**: joining, leaving or moving would change the address of an article.
 - **Two podcasts for public and supporters**: two pages, two covers and two sets of links for one show.
@@ -52,7 +55,8 @@ The maintainer chose the model below: several podcasts per site, ordinary articl
 ## Consequences
 
 - A migration adds the podcast's table with forced RLS and drops `sections.podcast`. Tenant export and import carry podcasts and the link.
-- Audio uploads need a limit well above today's 25 MiB, sent in parts, with size and duration measured on the server.
+- Episode files get an upload of their own, sent in parts, with a limit well above the library's 25 MiB and with size and duration measured on the server. The library's limit does not change.
+- An episode file counts towards the site's media storage and is kept while a retained revision names it; after that the orphan sweep removes it. Unlike a rendition it cannot be made again, so tenant export and import carry its bytes.
 - The previous and next episode, the cover job, the feed and the file check move from the section to the podcast. The audio worker and ranged delivery do not change.
 - The read route names an article's podcast and its kind, so apps need no guess. MCP gets the same operations as the admin (ADR 009).
 - Until each step is built, the code on main still follows the section; `docs/reference/content-model.md` describes what runs.
