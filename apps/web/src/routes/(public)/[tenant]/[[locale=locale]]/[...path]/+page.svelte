@@ -97,6 +97,10 @@
         type="module"
         src="/_site/managed-video.js"
       ></script>{/if}
+    {#if data.view === 'item' && data.intro.audio}<script
+        type="module"
+        src="/_site/episode-audio.js"
+      ></script>{/if}
     <!-- After managed-video.js: the read-along follows the player that script puts in the page. -->
     {#if data.view === 'item' && data.intro.recording?.play}<script
         type="module"

@@ -11,14 +11,18 @@
      the duration; the video's poster is the header's image. A front page in the frame layout
      (amended 2026-12-24) keeps its h1 for screen readers and search and does not show it: the logo
      above it says the same. Every other page in that layout opens with its lead beside the title
-     (`Opening`, amended 2026-12-25). -->
+     (`Opening`, amended 2026-12-25). An episode (ADR 046 rule 5) is drawn by its kind: the
+     podcast's name and cover as a link to its page, the title, the player (the recording on top,
+     its own MP3, or both), where to subscribe, then the meta line; the body is its show notes. -->
 <script lang="ts">
   import { withBase } from './rich-text.js';
   import Actions from './Actions.svelte';
   import Credit from './Credit.svelte';
+  import EpisodeAudio from './EpisodeAudio.svelte';
   import MediaStage from './MediaStage.svelte';
   import Opening from './Opening.svelte';
   import Picture from './Picture.svelte';
+  import SubscribeLinks from '../public/archive/SubscribeLinks.svelte';
   import { sizesOf } from './sizes.js';
   import type { RenderIntro, RenderModel } from './model.js';
 
@@ -126,10 +130,37 @@
   {/if}
 {/snippet}
 
-{#if intro.recording}
+{#if intro.recording || intro.episode || intro.audio}
+  {#if intro.episode}
+    <p class="episode-show">
+      <a href={withBase(model.base, intro.episode.href)}>
+        {#if intro.episode.cover}<Picture
+            image={intro.episode.cover}
+            base={model.base}
+            sizes="3rem"
+            framed
+            eager
+          />{/if}
+        <span>{intro.episode.title}</span>
+      </a>
+      {#if intro.episode.position}<span class="episode-position">{intro.episode.position}</span
+        >{/if}
+    </p>
+  {/if}
   <h1>{model.title}</h1>
   {@render lead()}
-  <MediaStage recording={intro.recording} {model} />
+  {#if intro.recording}<MediaStage recording={intro.recording} {model} />{/if}
+  {#if intro.audio}<EpisodeAudio audio={intro.audio} {model} beside={!!intro.recording} />{/if}
+  {#if intro.episode}
+    <div class="episode-subscribe width-normal">
+      <SubscribeLinks
+        links={intro.episode.links}
+        feed={intro.episode.feed}
+        support={intro.episode.support}
+        locale={model.locale}
+      />
+    </div>
+  {/if}
   {@render meta()}
 {:else if intro.header === 'wide'}
   <header class="wide-article-heading">

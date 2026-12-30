@@ -9,29 +9,16 @@
   import ArchiveCards from '#lib/public/archive/ArchiveCards.svelte';
   import ListHead from '#lib/public/archive/ListHead.svelte';
   import SubscribeLinks from '#lib/public/archive/SubscribeLinks.svelte';
+  import { episodePosition } from '#lib/public/episode-position.js';
   import { fill, ui } from '../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
   const t = $derived(ui(data.locale));
   const podcast = $derived(data.podcast);
-  const position = ({
-    season,
-    number,
-  }: {
-    season?: number | undefined;
-    number?: number | undefined;
-  }) =>
-    season && number
-      ? fill(t('public.podcasts.seasonEpisode'), { season, number })
-      : season
-        ? fill(t('public.podcasts.season'), { season })
-        : number
-          ? fill(t('public.podcasts.episode'), { number })
-          : undefined;
   const episodes = $derived(
     data.episodes.map((episode) => {
-      const at = position(episode);
+      const at = episodePosition(episode, data.locale);
       return { ...episode, ...(at ? { position: at } : {}) };
     })
   );

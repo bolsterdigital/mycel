@@ -16,14 +16,12 @@ const entry = (n: number, over: object = {}) => ({
   restricted: false,
   ...over,
 });
-const section = { slug: 'de-revolte', name: 'De Revolte' };
+const podcast = { kind: 'news' as const, slug: 'de-revolte', title: 'De Revolte' };
 
-describe('previous and next episode (MY-306)', () => {
-  it('shows nothing without a pair or without a section', () => {
-    expect(renderEpisodes({ section }, 'nl', 'nl')).toBeNull();
-    expect(
-      renderEpisodes({ episodes: { previous: entry(1), next: null }, section: null }, 'nl', 'nl')
-    ).toBeNull();
+describe('previous and next episode (ADR 046 rule 5)', () => {
+  it('shows nothing without a pair or without a podcast that is on', () => {
+    expect(renderEpisodes({ podcast }, 'nl', 'nl')).toBeNull();
+    expect(renderEpisodes({ episodes: { previous: entry(1), next: null } }, 'nl', 'nl')).toBeNull();
   });
 
   it('names each side, its address, recording and access, and links the archive', () => {
@@ -33,7 +31,7 @@ describe('previous and next episode (MY-306)', () => {
           previous: entry(1, { recording: { seconds: 754 } }),
           next: entry(2, { restricted: true }),
         },
-        section,
+        podcast,
       },
       'en',
       'nl'
@@ -57,15 +55,15 @@ describe('previous and next episode (MY-306)', () => {
         recording: null,
         restricted: 'Members only',
       }),
-      all: { href: '/en/sections/de-revolte', label: 'All episodes of De Revolte' },
+      all: { href: '/en/podcasts/de-revolte', label: 'All episodes of De Revolte' },
     });
     // Without either neighbour the archive link stays, in the default locale without a prefix.
     expect(
-      renderEpisodes({ episodes: { previous: null, next: null }, section }, 'nl', 'nl')
+      renderEpisodes({ episodes: { previous: null, next: null }, podcast }, 'nl', 'nl')
     ).toMatchObject({
       previous: null,
       next: null,
-      all: { href: '/sections/de-revolte', label: 'Alle afleveringen van De Revolte' },
+      all: { href: '/podcasts/de-revolte', label: 'Alle afleveringen van De Revolte' },
     });
   });
 });

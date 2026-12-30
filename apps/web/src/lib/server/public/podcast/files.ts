@@ -32,7 +32,7 @@ import {
 import { ifNoneMatch } from '@mycel/api/conditional';
 import type { TrafficCounter } from '@mycel/api/compose';
 import { blobResponse } from '../../http/blob-response.js';
-import { NO_STORE, REVALIDATE } from '../../http/http-cache.js';
+import { NO_STORE, PRIVATE_NO_STORE, REVALIDATE } from '../../http/http-cache.js';
 
 export interface PodcastFileDeps {
   uow: UnitOfWork;
@@ -48,22 +48,30 @@ const TYPES = {
   'chapters.json': 'application/json+chapters; charset=utf-8',
 } as const;
 
-const missing = () =>
+const missing = (granted = false) =>
   new Response(null, {
     status: 404,
-    headers: { 'cache-control': NO_STORE, 'x-content-type-options': 'nosniff' },
+    headers: {
+      'cache-control': granted ? PRIVATE_NO_STORE : NO_STORE,
+      'x-content-type-options': 'nosniff',
+    },
   });
 
-async function send(
+/**
+ * `granted` is the answer to a play grant (`play.ts`): the same bytes, for one visitor, kept by
+ * nobody, and with no word about where the visitor came from.
+ */
+export async function send(
   deps: PodcastFileDeps,
   file: PodcastFile | null,
   type: string,
   request: Request,
   tenantId: string,
   /** The bytes of an episode's sound count in the month of its site. */
-  counted = false
+  counted = false,
+  granted = false
 ): Promise<Response> {
-  if (!file) return missing();
+  if (!file) return missing(granted);
   const version =
     file.kind === 'text'
       ? createHash('sha256').update(file.body).digest('base64url')
@@ -71,7 +79,8 @@ async function send(
   const headers = {
     'content-type': type,
     etag: `"${version}"`,
-    'cache-control': REVALIDATE,
+    'cache-control': granted ? PRIVATE_NO_STORE : REVALIDATE,
+    ...(granted ? { 'referrer-policy': 'no-referrer' } : {}),
     'x-content-type-options': 'nosniff',
     'x-robots-tag': 'noindex',
     ...(file.kind === 'text' ? { 'access-control-allow-origin': '*' } : {}),
@@ -101,10 +110,10 @@ async function send(
   );
   if (response) return response;
   deps.log?.error('podcast: a file the feed names is not in the store', { key });
-  return missing();
+  return missing(granted);
 }
 
-const visitor = (tenant: Exclude<TenantRef, string>) =>
+export const visitor = (tenant: Exclude<TenantRef, string>) =>
   anonymousPrincipal(tenant, ['content:read']);
 
 export async function serveEpisodeFile(

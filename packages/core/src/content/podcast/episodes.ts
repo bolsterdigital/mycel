@@ -151,18 +151,28 @@ export type PodcastFile =
   | { kind: 'parts'; file: EpisodeAudio; version: string }
   | { kind: 'text'; body: string };
 
+/** The article a site publishes in a locale now, or null: what every check here starts from. */
+export async function publishedArticle(
+  ctx: TransactionContext,
+  itemId: string,
+  locale: string
+): Promise<Extract<ContentDocument, { type: 'article' }> | null> {
+  const item = await ctx.content.get(itemId);
+  if (item?.type !== 'article') return null;
+  const state = item.publication.find((s) => s.locale === locale);
+  if (!state || statusOf(state) !== 'published') return null;
+  const doc = (await ctx.content.revision(item.id, state.publishedRevisionId!))?.document;
+  return doc?.type === 'article' ? doc : null;
+}
+
 /** One file of an episode in a locale, or null unless the feed would name it now. */
 export async function podcastFile(
   ctx: TransactionContext,
   target: { itemId: string; locale: string; file: PodcastFileName }
 ): Promise<PodcastFile | null> {
   const { itemId, locale, file } = target;
-  const item = await ctx.content.get(itemId);
-  if (item?.type !== 'article') return null;
-  const state = item.publication.find((s) => s.locale === locale);
-  if (!state || statusOf(state) !== 'published') return null;
-  const doc = (await ctx.content.revision(item.id, state.publishedRevisionId!))?.document;
-  if (doc?.type !== 'article' || !doc.podcast) return null;
+  const doc = await publishedArticle(ctx, itemId, locale);
+  if (!doc?.podcast) return null;
   if (!(await ctx.podcasts.get(doc.podcast.podcastId))?.enabled) return null;
   const recording = await podcastRecording(ctx, doc, locale);
   if (!recording?.audio) return null;

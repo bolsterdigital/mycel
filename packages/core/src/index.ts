@@ -117,6 +117,11 @@ export {
   podcastFile,
   type PodcastFile,
 } from './content/podcast/episodes.js';
+export {
+  grantEpisodeAudio,
+  grantedEpisodeAudio,
+  type EpisodeAudioGrant,
+} from './content/podcast/play.js';
 export * from './content/published/share-card.js';
 export * from './content/blocks/overview.js';
 export * from './content/blocks/stories.js';

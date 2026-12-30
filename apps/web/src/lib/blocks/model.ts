@@ -26,6 +26,7 @@ import type {
   MediaCredit,
   ProofChallenge,
   RichTextDoc,
+  Section,
   socialConversationLinks,
   TranscriptCue,
   Chapter,
@@ -187,6 +188,38 @@ export interface RenderIntro {
    * model keeps the block and names it `lifted`, so the body skips it.
    */
   recording?: Extract<RenderBlock, { type: 'video' }>;
+  /**
+   * The show an episode belongs to, above its title and under its player (ADR 046 rule 5): the
+   * podcast's name and cover as one link to its page, the season and number, and where to
+   * subscribe. Absent on everything but an episode of a podcast that is on.
+   */
+  episode?: RenderEpisodeShow;
+  /**
+   * An episode's own MP3 (ADR 046 rules 4 and 7): the same-site play action, never the file. With
+   * a recording on top too, the video keeps its place and this is the listening version under it.
+   */
+  audio?: RenderEpisodeAudio;
+}
+
+export interface RenderEpisodeShow {
+  title: string;
+  /** The podcast's page, a site-root path the renderer bases. */
+  href: string;
+  cover: RenderImage | null;
+  /** "Season 2, episode 5", or null when the editor gave neither. */
+  position: string | null;
+  links: readonly { kind: Section['links'][number]['kind']; url: string; label: string | null }[];
+  /** The podcast's feed, a path under the site. */
+  feed: string;
+  support: { url: string; label: string | null } | null;
+}
+
+export interface RenderEpisodeAudio {
+  /** The play action, a site-root path a form posts to. */
+  play: string;
+  /** The article's title, for the player's name. */
+  title: string;
+  duration: { iso: string; label: string } | null;
 }
 
 export interface RenderAction {

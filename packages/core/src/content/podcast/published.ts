@@ -28,9 +28,44 @@ const position = {
   number: z.number().int().optional(),
 };
 
-/** The podcast an article belongs to, while that podcast is on (ADR 046 rule 9). */
+/** Where to follow a podcast elsewhere and how to support it, in one locale. */
+const Following = {
+  links: z.array(
+    z.object({
+      kind: SectionLinkKind,
+      url: z.string().url(),
+      label: z.string().nullable(),
+    })
+  ),
+  support: z.object({ url: z.string(), label: z.string().nullable() }).nullable(),
+};
+
+function following(podcast: Podcast, locale: string): z.infer<z.ZodObject<typeof Following>> {
+  const { support } = podcast;
+  return {
+    links: podcast.links.map(({ kind, url, label }) => ({
+      kind,
+      url,
+      label: kind === 'other' && label ? (pickAny(label, locale) ?? null) : null,
+    })),
+    support: support && { url: support.url, label: pickAny(support.label, locale) ?? null },
+  };
+}
+
+/**
+ * The podcast an article belongs to, while that podcast is on (ADR 046 rule 9). An episode is
+ * drawn with the show around it (rule 5), so it carries the cover and where to subscribe; news
+ * keeps its own layout and only names the show.
+ */
 export const PublishedPodcast = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('episode'), slug: Slug, title: z.string(), ...position }),
+  z.object({
+    kind: z.literal('episode'),
+    slug: Slug,
+    title: z.string(),
+    ...position,
+    ...Podcast.pick({ imageId: true, imagePlacement: true }).shape,
+    ...Following,
+  }),
   z.object({ kind: z.literal('news'), slug: Slug, title: z.string() }),
 ]);
 
@@ -43,9 +78,16 @@ export async function publishedPodcast(
   const podcast = await ctx.podcasts.get(doc.podcast.podcastId);
   if (!podcast?.enabled) return null;
   const show = { slug: podcast.slug, title: pickAny(podcast.title, locale) ?? podcast.slug };
-  return doc.podcast.kind === 'news'
-    ? { kind: 'news', ...show }
-    : { kind: 'episode', ...show, ...episodePosition(doc) };
+  if (doc.podcast.kind === 'news') return { kind: 'news', ...show };
+  const { imageId, imagePlacement } = podcast;
+  return {
+    kind: 'episode',
+    ...show,
+    ...episodePosition(doc),
+    imageId,
+    imagePlacement,
+    ...following(podcast, locale),
+  };
 }
 
 export const getPublicPodcast = defineUseCase({
@@ -65,14 +107,7 @@ export const getPublicPodcast = defineUseCase({
       title: z.string(),
       description: z.string().nullable(),
       maker: z.string().nullable(),
-      links: z.array(
-        z.object({
-          kind: SectionLinkKind,
-          url: z.string().url(),
-          label: z.string().nullable(),
-        })
-      ),
-      support: z.object({ url: z.string(), label: z.string().nullable() }).nullable(),
+      ...Following,
     }),
     locale: Locale,
     episodes: z.array(OverviewEntry.extend(position)),
@@ -102,7 +137,6 @@ export const getPublicPodcast = defineUseCase({
     );
     const card = (row: PublishedCardRow) =>
       cardEntry(row, false, locale, images, timeZone, recordings);
-    const { support } = podcast;
     return {
       podcast: {
         slug,
@@ -111,12 +145,7 @@ export const getPublicPodcast = defineUseCase({
         maker: podcast.maker,
         imageId: podcast.imageId,
         imagePlacement: podcast.imagePlacement,
-        links: podcast.links.map(({ kind, url, label }) => ({
-          kind,
-          url,
-          label: kind === 'other' && label ? (pickAny(label, locale) ?? null) : null,
-        })),
-        support: support && { url: support.url, label: pickAny(support.label, locale) ?? null },
+        ...following(podcast, locale),
       },
       locale,
       episodes: page.map((row) => ({ ...card(row), ...episodePosition(row.document) })),

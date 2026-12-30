@@ -17,6 +17,7 @@ import { tenantId, withInvoker } from '../invoker';
 import { NARROW, layoutGate, setTextSize } from '../layout';
 import { login } from '../login';
 import { isA11y } from '../project';
+import { exerciseEpisodePage, seedOwnEpisode } from './episode-page';
 
 const MP3 = new URL(
   '../../../../../packages/import-wordpress/fixtures/uploads/2025/03/gesprek.mp3',
@@ -315,6 +316,8 @@ export async function exercisePodcast(page: Page) {
   });
 
   await exerciseOwnFile(page, { itemId, feedPath });
+  const episode = await exerciseEpisodePage(page, { slug, title, ...(await seedOwnEpisode(slug)) });
+  await episode.withdrawn();
 
   // The feed names the site's own hostname; the suite reaches the same route under /probe.
   const kept: { url: string; etag: string }[] = [

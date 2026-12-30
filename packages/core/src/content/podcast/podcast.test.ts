@@ -474,12 +474,15 @@ describe('a podcast', () => {
     });
     await expect(page({ offset: 9 })).rejects.toMatchObject({ code: 'not_found' });
     expect(await names()).toMatchObject([{ slug: 'show', title: 'Show show', description: null }]);
+    // An episode is drawn with the show around it, so it carries where to follow and support it.
     expect(await shown('een')).toEqual({
       kind: 'episode',
       slug: 'show',
       title: 'Podcast show',
       season: 2,
       number: 5,
+      links: [],
+      support: { url: 'https://example.org/steun', label: 'Steun ons' },
     });
     expect(await shown('bericht')).toEqual({ kind: 'news', slug: 'show', title: 'Podcast show' });
     expect(await feed('show')).toMatchObject({

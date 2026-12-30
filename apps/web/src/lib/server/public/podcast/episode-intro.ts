@@ -1,0 +1,77 @@
+// What an episode's page shows of its podcast and of its own MP3 (ADR 046 rules 5 and 7), from the
+// published item: the show above the title and where to subscribe under the player, and the play
+// action for a file the episode names. The two do not depend on each other: a podcast that is off
+// leaves the article online and playable, without the show around it.
+//
+// An episode is drawn by its kind, not by a header the editor chose, so it has no hero image: the
+// player stands where the image would, above the fold. The image still serves cards and sharing.
+import type { PublishedItem } from '@mycel/core';
+import type { RenderImage, RenderIntro } from '../../../blocks/model.js';
+import { durationMinutes, isoDuration } from '../../../blocks/recording.js';
+import { episodePosition } from '../../../public/episode-position.js';
+import { podcastFeedPath, podcastPath } from '../../../public/podcast-path.js';
+import { ui } from '../../../../i18n/index.js';
+
+type Episode = Extract<NonNullable<PublishedItem['podcast']>, { kind: 'episode' }>;
+
+export interface EpisodeIntroDeps {
+  locale: string;
+  defaultLocale: string;
+  /** A path under the site, with its base: for a link the renderer does not base itself. */
+  sitePath: (path: string) => string;
+  /** The podcast's cover as a picture, or null without one. */
+  cover: (podcast: Episode) => Promise<RenderImage | null>;
+}
+
+export async function withEpisode(
+  intro: RenderIntro,
+  item: Pick<PublishedItem, 'id' | 'title' | 'podcast' | 'episodeAudio' | 'gate'>,
+  deps: EpisodeIntroDeps
+): Promise<RenderIntro> {
+  const { locale, defaultLocale, sitePath } = deps;
+  const show = item.podcast?.kind === 'episode' ? item.podcast : null;
+  const seconds = item.gate ? undefined : item.episodeAudio?.seconds;
+  if (!show && seconds === undefined) return intro;
+  const t = ui(locale);
+  // Sound alone: the button says how long it lasts, so the meta line counts no reading minutes.
+  const article =
+    intro.article && seconds !== undefined && !intro.recording
+      ? { article: { ...intro.article, readingTime: null } }
+      : {};
+  return {
+    ...intro,
+    ...article,
+    hero: null,
+    header: 'standard',
+    ...(show
+      ? {
+          episode: {
+            title: show.title,
+            href: podcastPath(show.slug, locale, defaultLocale),
+            cover: await deps.cover(show),
+            position: episodePosition(show, locale),
+            links: show.links,
+            feed: sitePath(podcastFeedPath(show.slug, locale, defaultLocale)),
+            support: show.support,
+          },
+        }
+      : {}),
+    ...(seconds === undefined
+      ? {}
+      : {
+          audio: {
+            play: `/_podcast/${item.id}/${locale}/play`,
+            title: item.title,
+            duration: seconds
+              ? {
+                  iso: isoDuration(seconds),
+                  label: t('block.meta.duration').replace(
+                    '{minutes}',
+                    String(durationMinutes(seconds))
+                  ),
+                }
+              : null,
+          },
+        }),
+  };
+}

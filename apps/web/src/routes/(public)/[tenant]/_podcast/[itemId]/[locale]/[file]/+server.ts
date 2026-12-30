@@ -1,10 +1,27 @@
 // The audio, transcript and chapters of one podcast episode; the rules are in
-// lib/server/public/podcast/files.ts. HEAD comes here too, and opens no file.
+// lib/server/public/podcast/files.ts. HEAD comes here too, and opens no file. `play` is the
+// article's own play action for an episode's MP3 and the address it grants
+// (lib/server/public/podcast/play.ts): a POST is the visitor's deliberate press.
+import { error } from '@sveltejs/kit';
 import { shareable } from '#lib/server/http/security-headers.js';
 import { serveEpisodeFile } from '#lib/server/public/podcast/files.js';
+import { grantAudioPlay, serveGrantedAudio } from '#lib/server/public/podcast/play.js';
 import { runtime } from '#lib/server/runtime.js';
-import { requireSite, siteTenant } from '#lib/server/site.js';
+import { requireSite, sitePath, siteTenant } from '#lib/server/site.js';
 import type { RequestHandler } from './$types';
 
-export const GET: RequestHandler = async ({ params, locals, request }) =>
-  shareable(await serveEpisodeFile(runtime(), siteTenant(requireSite(locals)), params, request));
+export const GET: RequestHandler = async ({ params, locals, request }) => {
+  const tenant = siteTenant(requireSite(locals));
+  return params.file === 'play'
+    ? serveGrantedAudio(runtime(), tenant, params, request)
+    : shareable(await serveEpisodeFile(runtime(), tenant, params, request));
+};
+
+export const POST: RequestHandler = async ({ params, locals, request }) => {
+  const site = requireSite(locals);
+  if (params.file !== 'play' || !site.tenant.locales.includes(params.locale)) error(404);
+  return grantAudioPlay(runtime(), siteTenant(site), params, request, {
+    back: (path) => sitePath(site, path),
+    defaultLocale: site.tenant.defaultLocale,
+  });
+};

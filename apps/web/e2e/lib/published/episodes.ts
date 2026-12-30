@@ -1,13 +1,14 @@
-// The previous and next episode under a Video/audio article (MY-306 step 1 PR 3) on a tenant of
-// its own, so parallel suites cannot publish into the programme: the older episode at the start,
-// the newer at the end and the link to all episodes, in nl and en, with and without JavaScript
-// (the project), axe-clean and without sideways scrolling at 320 px and 200% text. "Read more"
-// under it does not repeat the pair, and a newly published episode is a new link and a new
-// validator on the one before it. Which articles qualify one by one is the core suite
-// (episodes.test.ts in memory, read-more.test.ts in Postgres); the play mark is the card's.
-// Rejected: the shared probe tenant, where every suite that publishes an article could become a
-// neighbour of another's episode.
-import { randomBytes } from 'node:crypto';
+// The previous and next episode under an episode (ADR 046 rule 5) on a tenant of its own, so
+// parallel suites cannot publish into the podcast: the older episode at the start, the newer at
+// the end and the link to all episodes on the podcast's page, in nl and en, with and without
+// JavaScript (the project), axe-clean and without sideways scrolling at 320 px and 200% text.
+// "Read more" under it does not repeat the pair, and a newly published episode is a new link and a
+// new validator on the one before it. Which articles qualify one by one is the core suite
+// (episodes.test.ts in memory, read-more.test.ts in Postgres); the play mark is the card's. The
+// episodes share one uploaded file, written as a row: nothing here plays it.
+// Rejected: the shared probe tenant, where every suite that publishes an episode could become a
+// neighbour of another's.
+import { randomBytes, randomUUID } from 'node:crypto';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { systemPrincipal, useCases, type Principal } from '@mycel/core';
 import { testTenant } from '@mycel/db/testing';
@@ -27,7 +28,7 @@ const title = (locale: 'nl' | 'en', slug: string) =>
       : ' counterrevolutionaries'
     : '');
 
-async function episode(principal: Principal, slug: string, sectionId?: string) {
+async function episode(principal: Principal, slug: string, podcast?: object) {
   await withInvoker(async (invoker) => {
     const { item, revision } = await invoker.run(useCases.createItem, principal, {
       slug,
@@ -37,9 +38,8 @@ async function episode(principal: Principal, slug: string, sectionId?: string) {
         locales: ['nl', 'en'],
         title: { nl: title('nl', slug), en: title('en', slug) },
         lead: { nl: `Over ${slug}.`, en: `About ${slug}.` },
-        presentation: { profile: 'media' },
         blocks: [],
-        ...(sectionId ? { sectionId } : {}),
+        ...(podcast ? { podcast } : { presentation: { profile: 'media' } }),
       } as never,
     });
     for (const locale of ['nl', 'en'])
@@ -61,22 +61,43 @@ async function seed() {
     })
   );
   const principal = systemPrincipal(id, 'e2e');
-  const show = await withInvoker((invoker) =>
-    invoker.run(useCases.createSection, principal, {
+  const audioId = randomUUID();
+  const show = await withInvoker(async (invoker, uow) => {
+    const made = await invoker.run(useCases.createPodcast, principal, {
       slug: 'revolte',
       title: { nl: 'De Revolte', en: 'The Revolt' },
-    })
-  );
-  // Published one after the other: three in the programme, one outside it.
-  await episode(principal, 'een', show.id);
+      category: 'News',
+    });
+    await invoker.run(useCases.publishPodcast, principal, {
+      podcastId: made.id,
+      baseUpdatedAt: made.updatedAt,
+    });
+    await uow.run(principal, (ctx) =>
+      ctx.episodeAudio.insert({
+        id: audioId,
+        filename: 'aflevering.mp3',
+        bytes: 417,
+        partBytes: 417,
+        parts: ['0'.repeat(64)],
+        scan: null,
+        durationMs: 26,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+    );
+    return made;
+  });
+  const podcast = { kind: 'episode', podcastId: show.id, audioId };
+  // Published one after the other: three in the podcast, one recording outside it.
+  await episode(principal, 'een', podcast);
   await episode(principal, 'los');
-  await episode(principal, 'twee', show.id);
-  await episode(principal, 'drie', show.id);
-  return { slug, principal, sectionId: show.id };
+  await episode(principal, 'twee', podcast);
+  await episode(principal, 'drie', podcast);
+  return { slug, principal, podcast };
 }
 
 export async function exerciseEpisodes(page: Page, request: APIRequestContext) {
-  const { slug, principal, sectionId } = await seed();
+  const { slug, principal, podcast } = await seed();
   const path = (locale: 'nl' | 'en', episode: string) =>
     `/${slug}/${locale === 'nl' ? '' : 'en/'}articles/${episode}`;
 
@@ -87,7 +108,7 @@ export async function exerciseEpisodes(page: Page, request: APIRequestContext) {
       'Vorige aflevering',
       'Volgende aflevering',
       'Alle afleveringen van De Revolte',
-      `/${slug}/sections/revolte`,
+      `/${slug}/podcasts/revolte`,
     ],
     [
       'en',
@@ -95,7 +116,7 @@ export async function exerciseEpisodes(page: Page, request: APIRequestContext) {
       'Previous episode',
       'Next episode',
       'All episodes of The Revolt',
-      `/${slug}/en/sections/revolte`,
+      `/${slug}/en/podcasts/revolte`,
     ],
   ] as const) {
     await page.goto(path(locale, 'twee'));
@@ -110,7 +131,7 @@ export async function exerciseEpisodes(page: Page, request: APIRequestContext) {
       'href',
       path(locale, 'een')
     );
-    // "Read more" under it shows what is left: the article outside the programme.
+    // "Read more" under it shows what is left: the article outside the podcast.
     await expect(
       page
         .getByRole('region', { name: locale === 'nl' ? 'Lees verder' : 'Read more' })
@@ -134,7 +155,7 @@ export async function exerciseEpisodes(page: Page, request: APIRequestContext) {
         path: test.info().outputPath(`episodes-${locale}-1280.png`),
       });
     }
-    // The first episode has no older side; its section link leads to the archive.
+    // The first episode has no older side; the link to all episodes leads to the podcast's page.
     await page.goto(path(locale, 'een'));
     await expect(episodes.locator('.episode-nav-previous')).toHaveCount(0);
     await expect(episodes.locator('.episode-nav-next')).toContainText(title(locale, 'twee'));
@@ -150,7 +171,7 @@ export async function exerciseEpisodes(page: Page, request: APIRequestContext) {
     (await request.get(path('nl', 'drie'), { headers: { 'if-none-match': etag } })).status()
   ).toBe(304);
   expect(await before.text()).not.toContain('episode-nav-next');
-  await episode(principal, 'vier', sectionId);
+  await episode(principal, 'vier', podcast);
   const after = await request.get(path('nl', 'drie'), { headers: { 'if-none-match': etag } });
   expect(after.status()).toBe(200);
   expect(after.headers()['etag']).not.toBe(etag);
