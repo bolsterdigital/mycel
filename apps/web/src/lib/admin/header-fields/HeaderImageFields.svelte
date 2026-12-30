@@ -16,6 +16,7 @@
     media,
     upload,
     heroAltRefused,
+    suggest,
   }: {
     base: string;
     locale: string;
@@ -26,6 +27,8 @@
     media: MediaChoice[];
     upload: boolean;
     heroAltRefused: boolean;
+    /** Where a crop of the saved image can be asked for. */
+    suggest?: string | undefined;
   } = $props();
   const t = $derived(ui(locale));
   const photo = $derived(media.find((m) => m.id === v('heroImageId')));
@@ -85,6 +88,7 @@
       {locale}
       {layout}
       read={v}
+      {suggest}
     />
   {/if}
 </div>

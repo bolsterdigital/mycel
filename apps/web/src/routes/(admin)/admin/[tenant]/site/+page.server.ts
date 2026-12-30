@@ -45,7 +45,7 @@ import { act, failureOf, text as field } from '#lib/server/admin/admin-actions.j
 import { postedCapabilities } from '#lib/server/admin/roles.js';
 import { runtime } from '#lib/server/runtime.js';
 import { requireTenantPrincipal } from '#lib/server/admin/admin.js';
-import { saveAssistSettings, saveImageConsent } from '#lib/server/admin/assist-settings.js';
+import { saveAssistSettings, saveImageConsent } from '#lib/server/admin/assist/assist-settings.js';
 import { timeZoneOptions } from '#lib/server/admin/time-zones.js';
 import { mediaChoices } from '#lib/server/content/content-blocks.js';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';

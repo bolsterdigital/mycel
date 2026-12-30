@@ -127,7 +127,7 @@
         "apps/web/src/lib/server/mail/welcome.ts",
         "apps/web/src/routes/(preview)/**",
         "apps/web/src/lib/server/admin/export-download*",
-        "apps/web/src/lib/server/admin/assist-settings*",
+        "apps/web/src/lib/server/admin/assist/**",
         "apps/web/src/lib/server/admin/media-choices*",
         "packages/core/src/entitlements/**",
         "packages/core/src/tenants/**",

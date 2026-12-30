@@ -10,7 +10,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { VISION_MAX_EDGE, type SeenPicture, type VisionModel } from '@mycel/core';
+import { OWN_DETECTOR, VISION_MAX_EDGE, type SeenPicture, type VisionModel } from '@mycel/core';
 import { faceCanvas } from '@mycel/media-sharp';
 import { CodecStopped, codecSandbox, type CodecLimits } from '../video/codec-sandbox.js';
 
@@ -40,7 +40,7 @@ export function yunetVision({
   limits = LIMITS,
 }: { root?: string; limits?: CodecLimits } = {}): VisionModel {
   return {
-    describe: () => ({ label: 'YuNet (on this server)', model: 'yunet-2023mar' }),
+    describe: () => ({ label: OWN_DETECTOR, model: 'yunet-2023mar' }),
     async look({ bytes }): Promise<SeenPicture> {
       const picture = await faceCanvas(bytes, { side: SIDE, maxEdge: VISION_MAX_EDGE });
       if (!picture) return { kind: 'gave-up', reason: 'unreadable' };

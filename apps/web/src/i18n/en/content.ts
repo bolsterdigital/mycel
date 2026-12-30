@@ -750,6 +750,28 @@ export const content = {
   'admin.assist.images.consent': 'I agree that this processor looks at public images of this site',
   'admin.assist.images.save': 'Save choice for images',
   'admin.assist.images.saved': 'Choice for images saved.',
+  'admin.assist.images.own': 'YuNet (on this server)',
+  'admin.assist.crop': 'Suggest a crop',
+  'admin.assist.crop.saved': 'The suggestion is about the saved image, so save your changes first.',
+  'admin.assist.crop.hero': 'Crop of the header image',
+  'admin.assist.crop.featured': 'Crop of the featured image',
+  'admin.assist.crop.person': 'Crop of the portrait',
+  'admin.assist.crop.back': 'Back to the profile',
+  'admin.assist.crop.sent':
+    'Only this image, scaled down, goes to {provider}. We do not keep where faces are.',
+  'admin.assist.crop.now': 'How it is now',
+  'admin.assist.crop.proposal': 'Suggestion',
+  'admin.assist.crop.cropped': 'Every face stays in view with room around it.',
+  'admin.assist.crop.mixed':
+    'On one of the two screens a crop fits around every face. On the other the whole image stays in view.',
+  'admin.assist.crop.whole':
+    'Show the whole image. No face was recognised with enough certainty, or a crop would cut off too much.',
+  'admin.assist.crop.accept': 'Accept crop',
+  'admin.assist.crop.draft':
+    'Accepting makes an unpublished change. Prefer another crop? Set it yourself at the image.',
+  'admin.assist.crop.live':
+    'Once accepted, the crop is on the site at once. Prefer another? Set it yourself at the image.',
+  'admin.assist.error.crop': 'No crop can be suggested for this image.',
   'admin.assist.back': 'Back to content',
   'admin.assist.alt': 'Suggest image alt text',
   'admin.assist.translate': 'Suggest a translation',

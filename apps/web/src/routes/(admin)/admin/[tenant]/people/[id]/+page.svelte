@@ -137,6 +137,7 @@
         locale={data.locale}
         layout="person"
         read={frameValue}
+        suggest={data.cropLink}
       />
       <AdminScript src="/_admin/image-placement.js" />
     {/if}
