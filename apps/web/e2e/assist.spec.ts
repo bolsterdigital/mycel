@@ -224,7 +224,30 @@ test.describe('assistance', () => {
     // The former route is now a section of the settings (#81 PR 3); an old link lands there.
     await page.goto(`${base(page)}/assist`);
     await expect(page).toHaveURL(`${base(page)}/site?section=assist`);
+    // Consent for images is its own form: given and withdrawn apart from the texts, at 320 px too.
+    const form = page.locator('form[action*="assistImages"]');
+    const consent = form.getByRole('checkbox');
+    const save = form.getByRole('button', { name: /afbeeldingen opslaan|choice for images/ });
+    await expect(consent).not.toBeChecked();
+    await consent.check();
+    await save.click();
+    await expect(page).toHaveURL(/section=assist&saved=images$/);
+    await expect(consent).toBeChecked();
+    // The consent for texts did not come along.
+    await expect(
+      page.getByLabel(/AI-hulp voor deze site aanzetten|Enable assistance for this site/)
+    ).not.toBeChecked();
     await expectNoAxeViolations(page);
+    await page.setViewportSize({ width: 320, height: 900 });
+    for (const zoom of ['100%', '200%']) {
+      await setTextSize(page, zoom);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+      ).toBe(true);
+    }
+    await consent.uncheck();
+    await save.click();
+    await expect(consent).not.toBeChecked();
   });
 
   test('consent, pending translation, edited acceptance and human publication approval', async ({
@@ -763,36 +786,6 @@ test.describe('assistance', () => {
     await expect(page).toHaveURL(new RegExp(`${edit}\\?saved=1$`));
     await expect(page.locator('#sectionId')).toHaveValue(food);
   });
-});
-
-test('consent for images is its own form, given and withdrawn, and fits at 320 px', async ({
-  page,
-}) => {
-  await signInToFreshSite(page);
-  await page.goto(`${base(page)}/site?section=assist`);
-  const form = page.locator('form[action*="assistImages"]');
-  const consent = form.getByRole('checkbox');
-  const save = form.getByRole('button', { name: /afbeeldingen opslaan|choice for images/ });
-  await expect(consent).not.toBeChecked();
-  await consent.check();
-  await save.click();
-  await expect(page).toHaveURL(/section=assist&saved=images$/);
-  await expect(consent).toBeChecked();
-  // The consent for texts did not come along.
-  await expect(
-    page.getByLabel(/AI-hulp voor deze site aanzetten|Enable assistance for this site/)
-  ).not.toBeChecked();
-  await expectNoAxeViolations(page);
-  await page.setViewportSize({ width: 320, height: 900 });
-  for (const zoom of ['100%', '200%']) {
-    await setTextSize(page, zoom);
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
-    ).toBe(true);
-  }
-  await consent.uncheck();
-  await save.click();
-  await expect(consent).not.toBeChecked();
 });
 
 test('suggestion actions fit at 320 px and 200% text', async ({ browser }) => {
