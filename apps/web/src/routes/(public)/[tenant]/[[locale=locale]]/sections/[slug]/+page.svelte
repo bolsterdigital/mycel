@@ -1,13 +1,12 @@
-<!-- A section is a public archive with ordinary links. Following by mail
-     (MY-318) is the section's own signup form below the links, a native form like any other;
-     after a post the form's own thank-you takes its place. -->
+<!-- A section is a public archive with ordinary links. Following by mail is the section's own signup
+     form below the links. -->
 <script lang="ts">
-  import Blocks from '#lib/blocks/Blocks.svelte';
   import Opening from '#lib/blocks/Opening.svelte';
   import Picture from '#lib/blocks/Picture.svelte';
   import Credit from '#lib/blocks/Credit.svelte';
   import ArchiveCards from '#lib/public/archive/ArchiveCards.svelte';
   import ListHead from '#lib/public/archive/ListHead.svelte';
+  import FollowForm from '#lib/public/follow/FollowForm.svelte';
   import SubscribeLinks from '#lib/public/archive/SubscribeLinks.svelte';
   import { sizesOf } from '#lib/blocks/sizes.js';
   import { blockCopy } from '#lib/blocks/copy.js';
@@ -19,9 +18,6 @@
   const t = $derived(ui(data.locale));
   const sizes = sizesOf('frame');
   const description = $derived(data.section.description ?? data.section.title);
-  const followForm = $derived(
-    data.follow?.blocks[0]?.type === 'form' ? data.follow.blocks[0].form : null
-  );
 </script>
 
 <ListHead title={data.section.title} {description} head={data.head} feeds={data.head.feeds} />
@@ -52,14 +48,12 @@
     children={data.section.description || data.section.links.length ? introduction : undefined}
   />
   {#if data.follow}
-    <section class="section-follow" aria-labelledby="follow-by-mail-title">
-      <h2 id="follow-by-mail-title">{t('public.sections.follow')}</h2>
-      {#if data.followed}
-        <p role="status">{followForm?.thankYou || t('public.sections.followed')}</p>
-      {:else}
-        <Blocks model={data.follow} formState={form ?? null} />
-      {/if}
-    </section>
+    <FollowForm
+      model={data.follow}
+      followed={data.followed}
+      formState={form ?? null}
+      locale={data.locale}
+    />
   {/if}
   {#if data.articles.length}
     <ArchiveCards

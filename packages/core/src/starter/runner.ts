@@ -100,6 +100,9 @@ export interface SectionDef {
   links?: z.input<typeof SectionInput>['links'];
 }
 
+/** What can be followed by mail, by its key, and the key of the signup form for it. */
+export type FollowDef = ({ section: string } | { podcast: string }) & { form: string };
+
 /** A podcast of the site, switched on when the site first gets it. */
 export type PodcastDef = Omit<z.input<typeof PodcastInput>, 'imageId' | 'imagePlacement'> & {
   key: string;
@@ -219,7 +222,7 @@ export interface SiteDefinition {
    * Sections followed by mail: the key of the section and of its signup form. Switched
    * on at the end of the run, after the items, so the site's own articles announce nothing.
    */
-  follows?: { section: string; form: string }[];
+  follows?: FollowDef[];
 }
 
 export interface SeededItem {
@@ -697,22 +700,27 @@ async function seedForms(run: Run) {
   (run.created['form mail'] ??= []).push(...missing.map((d) => d.key));
 }
 
-/** A section without a follow gets the definition's, switched on; an existing one stays. */
+/** A section or podcast without a follow gets the definition's, switched on; an existing one stays. */
 async function seedFollows(run: Run) {
   const { invoker, principal, refs } = run;
   if (!run.site.follows?.length) return;
   const { follows } = await invoker.run(useCases.listFollows, principal, {});
   for (const def of run.site.follows) {
-    const sectionId = refs.section(def.section);
-    if (follows.some((f) => f.sectionId === sectionId)) continue;
-    await named(`follow ${def.section}`, () =>
+    const key = 'podcast' in def ? def.podcast : def.section;
+    const target =
+      'podcast' in def
+        ? { podcastId: refs.podcast(def.podcast) }
+        : { sectionId: refs.section(def.section) };
+    const id = target.podcastId ?? target.sectionId;
+    if (follows.some((f) => (f.podcastId ?? f.sectionId) === id)) continue;
+    await named(`follow ${key}`, () =>
       invoker.run(useCases.updateFollow, principal, {
-        sectionId,
+        ...target,
         formId: refs.form(def.form),
         enabled: true,
       })
     );
-    (run.created['follow'] ??= []).push(def.section);
+    (run.created['follow'] ??= []).push(key);
   }
 }
 

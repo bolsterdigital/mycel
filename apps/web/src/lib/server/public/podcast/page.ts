@@ -1,6 +1,7 @@
 // The pages of the podcasts (ADR 046 rules 6 and 7): one podcast with its episodes and news, and
 // the list of all that are on. The registry decides what is public; this adapter resolves images,
-// addresses and the validator. No page carries a form, so each has an ETag.
+// addresses and the validator. A podcast that can be followed by mail shows its signup form, which
+// has a fresh timing token per visit, so that page has no ETag.
 //
 // Rejected: `/podcasts` with one podcast sending the visitor on to it (the address would change its
 // meaning with the second podcast, and a redirect is kept).
@@ -17,6 +18,7 @@ import { siteBar } from '../announcement/site-bar.js';
 import { archiveCards, archiveImage } from '../archive/archive-cards.js';
 import { cardPlaceholder } from '../chrome.js';
 import { withArrival } from '../forms/arrival.js';
+import { followForm } from '../forms/follow-form.js';
 import { ogLocales } from '../share-locale.js';
 import { siteBrand, siteChrome, siteNavigation, siteTheme } from '../theme.js';
 
@@ -109,8 +111,10 @@ export async function loadPodcastPage(
     siteUrls(site),
   ]);
   const shareImage = cover && absolute(cover.src);
-  return framed(site, locale, path, offset, {
+  const follow = await followForm(source, podcast, { site, locale, timeZone });
+  const page = await framed(site, locale, path, offset, {
     podcast,
+    follow,
     maker: podcast.maker ?? site.tenant.name,
     cover,
     episodes: shown,
@@ -125,6 +129,7 @@ export async function loadPodcastPage(
     previous: offset ? href(offset - PODCAST_PAGE_SIZE) : null,
     next: nextOffset === null ? null : href(nextOffset),
   });
+  return follow ? { ...page, etag: null } : page;
 }
 
 /** Every podcast that is on, in one locale. */

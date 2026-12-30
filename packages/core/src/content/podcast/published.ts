@@ -7,6 +7,7 @@
 // announcement) and the feed as the source of this page, which leaves out teasers and a recording
 // that still waits for its audio.
 import { z } from 'zod';
+import { entitled } from '../../entitlements/guards.js';
 import { notFound } from '../../errors.js';
 import { Locale, pickAny } from '../../i18n/locale.js';
 import type { TransactionContext } from '../../ports.js';
@@ -19,6 +20,7 @@ import type { ContentDocument } from '../model.js';
 import type { PublishedCardRow } from '../ports.js';
 import { cardEntry, OverviewEntry } from '../published/overview.js';
 import { cardRecordings } from '../published/recording.js';
+import '../../mailing/ports.js';
 
 /** One row of news beside the episodes. */
 const NEWS = 3;
@@ -95,7 +97,7 @@ export const getPublicPodcast = defineUseCase({
   kind: 'query',
   requires: 'content:read',
   description:
-    'Read a podcast that is on in one locale: the show, its newest episode cards including teasers, and with the first page the latest news about it. Its feed is content.podcast_feed.get.',
+    'Read a podcast that is on in one locale: the show, its newest episode cards including teasers, with the first page the latest news about it, and the signup form to follow it by mail while that is on. Its feed is content.podcast_feed.get.',
   input: z.object({
     slug: Slug,
     locale: Locale,
@@ -108,6 +110,8 @@ export const getPublicPodcast = defineUseCase({
       description: z.string().nullable(),
       maker: z.string().nullable(),
       ...Following,
+      /** The signup form whose list hears of new episodes; null while following is off. */
+      follow: z.object({ formId: z.string().guid() }).nullable(),
     }),
     locale: Locale,
     episodes: z.array(OverviewEntry.extend(position)),
@@ -131,6 +135,9 @@ export const getPublicPodcast = defineUseCase({
     const news = offset ? [] : await read('news', 0, NEWS);
     const images = (await ctx.siteSettings.images()).value;
     const { timeZone } = (await ctx.siteSettings.general()).value;
+    const follow = entitled(ctx.principal, 'mailing.enabled')
+      ? await ctx.mailFollows.get({ kind: 'podcast', id: podcast.id })
+      : null;
     const recordings = await cardRecordings(
       ctx,
       [...page, ...news].map((row) => row.document)
@@ -146,6 +153,7 @@ export const getPublicPodcast = defineUseCase({
         imageId: podcast.imageId,
         imagePlacement: podcast.imagePlacement,
         ...following(podcast, locale),
+        follow: follow?.enabled ? { formId: follow.formId } : null,
       },
       locale,
       episodes: page.map((row) => ({ ...card(row), ...episodePosition(row.document) })),

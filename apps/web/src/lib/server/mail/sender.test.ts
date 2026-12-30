@@ -134,7 +134,7 @@ describe('an installation that sends no newsletters', () => {
       title: { nl: 'Nieuws' },
     });
     const blocked = async () => [
-      (await followPanel(admin, tenant, section, 'nl'))?.blocked,
+      (await followPanel(admin, tenant, { kind: 'section', ...section }, 'nl'))?.blocked,
       (await welcomeDetail(admin, LIST, { ui: 'nl', site: 'nl' })).blocked,
     ];
     expect(await blocked()).toEqual([

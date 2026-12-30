@@ -3,6 +3,7 @@
 import type {
   MailArchivesRepository,
   MailAutomationsRepository,
+  FollowTarget,
   MailFollowsRepository,
   MailDayCount,
   MailEditionsRepository,
@@ -235,7 +236,12 @@ export function memoryMailEditions(s: TenantStore): MailEditionsRepository {
       if (s.mailEditions.has(edition.id)) throw new Error('edition exists');
       s.mailEditions.set(
         edition.id,
-        structuredClone({ ...edition, deliveredThrough: null, completedAt: null })
+        structuredClone({
+          ...edition,
+          exceptList: edition.exceptList ?? null,
+          deliveredThrough: null,
+          completedAt: null,
+        })
       );
     },
     exists: async (id) => s.mailEditions.has(id),
@@ -247,7 +253,7 @@ export function memoryMailEditions(s: TenantStore): MailEditionsRepository {
       [...s.mailEditions.values()]
         .filter((e) => e.itemId === itemId)
         .sort((a, b) => b.sentAt.getTime() - a.sentAt.getTime() || (a.id < b.id ? 1 : -1))
-        .map(({ deliveredThrough: _d, locales, ...e }) =>
+        .map(({ deliveredThrough: _d, exceptList: _x, locales, ...e }) =>
           structuredClone({
             ...e,
             locales: locales
@@ -340,30 +346,38 @@ export function memoryMailAutomations(s: TenantStore): MailAutomationsRepository
   };
 }
 
-/** `mail_follows` and `mail_follow_announcements` in memory (0097): one follow per section. */
+/** Follows and announcements in memory (0097, 0126): one follow per section or podcast. */
 export function memoryMailFollows(s: TenantStore): MailFollowsRepository {
+  const followKey = ({ kind, id }: FollowTarget) => `${kind}:${id}`;
+  const announcementKey = (kind: FollowTarget['kind'], itemId: string) => `${kind}:${itemId}`;
   return {
+    // Sections before podcasts, each by id.
     list: async () =>
-      [...s.mailFollows.values()]
-        .sort((a, b) => (a.sectionId < b.sectionId ? -1 : 1))
-        .map((f) => structuredClone(f)),
-    get: async (sectionId) => {
-      const row = s.mailFollows.get(sectionId);
-      return row ? structuredClone(row) : null;
-    },
+      [...s.mailFollows.entries()]
+        .sort(
+          ([a, { target: x }], [b, { target: y }]) =>
+            Number(x.kind === 'podcast') - Number(y.kind === 'podcast') || (a < b ? -1 : 1)
+        )
+        .map(([, f]) => structuredClone(f)),
+    get: async (target) => structuredClone(s.mailFollows.get(followKey(target)) ?? null),
     async save(follow) {
-      s.mailFollows.set(follow.sectionId, structuredClone(follow));
+      s.mailFollows.set(followKey(follow.target), structuredClone(follow));
     },
+    announced: async (itemId) =>
+      (['section', 'podcast'] as const).some((kind) =>
+        s.mailFollowAnnouncements.has(announcementKey(kind, itemId))
+      ),
     async announce(announcement) {
-      if (s.mailFollowAnnouncements.has(announcement.itemId)) return false;
-      s.mailFollowAnnouncements.set(announcement.itemId, structuredClone(announcement));
+      const key = announcementKey(announcement.target.kind, announcement.itemId);
+      if (s.mailFollowAnnouncements.has(key)) return false;
+      s.mailFollowAnnouncements.set(key, structuredClone(announcement));
       return true;
     },
-    latest: async (sectionId) => {
+    latest: async (target) => {
       const rows = [...s.mailFollowAnnouncements.values()]
-        .filter((a) => a.sectionId === sectionId)
+        .filter((a) => followKey(a.target) === followKey(target))
         .sort((a, b) => b.announcedAt.getTime() - a.announcedAt.getTime());
-      return rows[0] ? structuredClone(rows[0]) : null;
+      return structuredClone(rows[0] ?? null);
     },
   };
 }

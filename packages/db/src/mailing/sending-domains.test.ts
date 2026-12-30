@@ -178,14 +178,16 @@ describe.skipIf(skip)('sending domains over Postgres', () => {
     const announced = await uow.run(admin(a), (ctx) =>
       ctx.mailFollows.announce({
         itemId,
-        sectionId,
+        target: { kind: 'section', id: sectionId },
         editionId: null,
         skipped: 'no_sending_domain',
         announcedAt: new Date(),
       })
     );
     expect(announced).toBe(true);
-    expect(await uow.run(admin(a), (ctx) => ctx.mailFollows.latest(sectionId))).toMatchObject({
+    expect(
+      await uow.run(admin(a), (ctx) => ctx.mailFollows.latest({ kind: 'section', id: sectionId }))
+    ).toMatchObject({
       itemId,
       skipped: 'no_sending_domain',
     });

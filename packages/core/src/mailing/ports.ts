@@ -228,6 +228,11 @@ export interface MailEdition {
   recipients: number;
   /** Confirmed members left out because mail to their address is blocked. */
   skipped: number;
+  /**
+   * The list whose confirmed members are left out, because they are told by another edition of the
+   * same announcement (follow.ts); null for any other edition.
+   */
+  exceptList: string | null;
   sentAt: Date;
   /** The last supporter id the delivery handled; null before the first. */
   deliveredThrough: string | null;
@@ -237,7 +242,10 @@ export interface MailEdition {
 }
 
 /** An edition without its mail, for a list of what an item was sent as. */
-export type MailEditionSummary = Omit<MailEdition, 'locales' | 'deliveredThrough'> & {
+export type MailEditionSummary = Omit<
+  MailEdition,
+  'locales' | 'deliveredThrough' | 'exceptList'
+> & {
   locales: Pick<MailEditionLocale, 'locale' | 'subject'>[];
 };
 
@@ -260,7 +268,10 @@ export interface MailEditionsRepository {
   schedule(itemId: string): Promise<EditionSchedule | null>;
   setSchedule(schedule: EditionSchedule): Promise<void>;
   clearSchedule(itemId: string): Promise<void>;
-  insert(edition: Omit<MailEdition, 'deliveredThrough' | 'completedAt'>): Promise<void>;
+  insert(
+    edition: Omit<MailEdition, 'deliveredThrough' | 'completedAt' | 'exceptList'> &
+      Partial<Pick<MailEdition, 'exceptList'>>
+  ): Promise<void>;
   get(id: string): Promise<MailEdition | null>;
   /** Whether this tenant sent the edition, without reading its mail. */
   exists(id: string): Promise<boolean>;
@@ -318,12 +329,19 @@ export interface MailAutomationsRepository {
   reach(automationId: string): Promise<{ started: number; reached: number[] }>;
 }
 
+/** What can be followed by mail: a section, or a podcast. */
+export interface FollowTarget {
+  kind: 'section' | 'podcast';
+  id: string;
+}
+
 /**
- * Following a section by mail (ADR 010 rule 10, MY-318): the signup form whose list hears of new
- * articles in the section, and since when it is on. Null `enabledSince` when off.
+ * Following a section or a podcast by mail (ADR 010 rule 10): the signup form whose list hears of
+ * new articles in the section or new episodes of the podcast, and since when it is on. Null
+ * `enabledSince` when off.
  */
 export interface MailFollow {
-  sectionId: string;
+  target: FollowTarget;
   formId: string;
   enabled: boolean;
   enabledSince: Date | null;
@@ -333,10 +351,10 @@ export interface MailFollow {
 /** Why an announcement sent nothing. */
 export type MailFollowSkip = 'monthly_limit' | 'no_recipients' | 'no_sending_domain';
 
-/** One article announced to the followers of its section: once per article, ever. */
+/** One article announced to the followers of its section or its podcast: once for each, ever. */
 export interface MailFollowAnnouncement {
   itemId: string;
-  sectionId: string;
+  target: FollowTarget;
   /** The edition that carried it; null when it was skipped. */
   editionId: string | null;
   skipped: MailFollowSkip | null;
@@ -345,13 +363,15 @@ export interface MailFollowAnnouncement {
 
 export interface MailFollowsRepository {
   list(): Promise<MailFollow[]>;
-  get(sectionId: string): Promise<MailFollow | null>;
-  /** Insert or replace the follow of this section. */
+  get(target: FollowTarget): Promise<MailFollow | null>;
+  /** Insert or replace the follow of its target. */
   save(follow: MailFollow): Promise<void>;
-  /** Record the announcement of an article; false when it was announced before (once is once). */
+  /** Whether the article was announced before, to any followers, sent or skipped. */
+  announced(itemId: string): Promise<boolean>;
+  /** Record an announcement; false when this kind of follower was told before (once is once). */
   announce(announcement: MailFollowAnnouncement): Promise<boolean>;
-  /** The latest announcement in a section, sent or skipped. */
-  latest(sectionId: string): Promise<MailFollowAnnouncement | null>;
+  /** The latest announcement of a section or podcast, sent or skipped. */
+  latest(target: FollowTarget): Promise<MailFollowAnnouncement | null>;
 }
 
 /** What a mail image is a drawing of; one key has one image, for good. */

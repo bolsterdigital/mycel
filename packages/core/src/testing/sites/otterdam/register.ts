@@ -202,6 +202,13 @@ export const OTTERDAM_FORMS: FormDef[] = [
     kind: 'signup',
     name: { nl: 'Nieuwsbrief Otterdam', en: 'Otterdam newsletter' },
   },
+  // Shown on the podcast's own page; its list hears of each new episode.
+  {
+    key: 'volg-podcast',
+    kind: 'signup',
+    name: { nl: 'Volg Onder water', en: 'Follow Under water' },
+    list: 'onder-water',
+  },
   {
     key: 'petitie',
     kind: 'petition',

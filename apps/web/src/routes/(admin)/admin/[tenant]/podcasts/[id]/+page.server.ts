@@ -1,7 +1,7 @@
 // One podcast: its settings on the timestamp the form displayed, and apart from them the switch that
 // publishes it and the removal. A refused save keeps what was typed and the timestamp it was typed
 // on. The use cases hold the authorization: changing a podcast that is on, and the switch, ask for
-// `content:publish`.
+// `content:publish`, following by mail for `mailing:send`.
 import { can, slugFromTitle, useCases, type Podcast } from '@mycel/core';
 import { fail, redirect, type RequestEvent } from '@sveltejs/kit';
 import type { UiKey } from '../../../../../../i18n/index.js';
@@ -10,12 +10,13 @@ import { requireTenantPrincipal } from '#lib/server/admin/admin.js';
 import { mediaChoices } from '#lib/server/content/content-blocks.js';
 import { contentLocale } from '#lib/server/content/content-locale.js';
 import { PODCAST_ISSUES, podcastPanel, postedPodcast } from '#lib/server/content/podcast/panel.js';
+import { followActions, followPanel } from '#lib/server/mail/follow.js';
 import { refusalOf, refuse } from '#lib/server/http/refuse.js';
 import { runtime } from '#lib/server/runtime.js';
 import type { Actions, PageServerLoad, RouteParams } from './$types';
 
 export const load: PageServerLoad = async ({ parent, locals, params, url }) => {
-  const { tenant } = await parent();
+  const { tenant, locale } = await parent();
   const principal = locals.principal!;
   if (!can(principal, 'content:write')) refuse(403);
   const podcast: Podcast | null =
@@ -38,6 +39,9 @@ export const load: PageServerLoad = async ({ parent, locals, params, url }) => {
       : null,
     upload: can(principal, 'media:write'),
     panel: podcast ? await podcastPanel(principal, tenant, podcast) : null,
+    follow: podcast
+      ? await followPanel(principal, tenant, { kind: 'podcast', ...podcast }, locale)
+      : null,
   };
 };
 
@@ -101,6 +105,7 @@ export const actions: Actions = {
   },
   publish: change('publish'),
   unpublish: change('unpublish'),
+  ...followActions('podcast'),
   remove: async ({ locals, url, params }) => {
     const { principal, tenant } = await requireTenantPrincipal(locals, url, params.tenant);
     try {
