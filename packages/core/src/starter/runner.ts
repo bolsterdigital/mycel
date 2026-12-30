@@ -14,6 +14,9 @@
 // that is a document nobody ever saved, so a run never undoes what an editor chose since. A
 // section's cover and subscription links likewise: set on an existing section only while it has
 // neither, so a programme added before covers existed gets them on the next run.
+// A managed video is never made here: it is large, lives at a provider only some installations have,
+// and is ready minutes later. A definition names one the site may have, and an item that shows it
+// waits for the run that finds it.
 // Rejected: SQL or a repository write (skips the checks a use case makes), a WXR file through the
 // importer (knows nothing of campaigns, forms or navigation), one script per feature (not
 // repeatable, not reviewed, never complete), and one transaction around the run, which would undo
@@ -49,6 +52,8 @@ export interface SiteRefs {
   group(key: string): string;
   section(key: string): string;
   podcast(key: string): string;
+  /** Only in an item that names it (`ItemDef.video`): the site may not have it. */
+  video(key: string): string;
   form(key: string): string;
   item(key: string): string;
   campaign(key: string): string;
@@ -103,6 +108,13 @@ export type PodcastDef = Omit<z.input<typeof PodcastInput>, 'imageId' | 'imagePl
   image?: string;
 };
 
+/** A managed video somebody uploaded into the site. */
+export interface VideoDef {
+  key: string;
+  /** How a run recognises the video, in the site's default locale. */
+  title: L;
+}
+
 export interface TierDef {
   key: string;
   /** Also how a later run recognises the tier. */
@@ -133,6 +145,13 @@ export interface ItemDef {
   key: string;
   slug: string;
   document(refs: SiteRefs): DocumentInput;
+  /**
+   * An episode's own MP3 (`content.episode_audio`), read through `load` and uploaded when the item
+   * is filled; the document says which podcast it is an episode of.
+   */
+  recording?: FileDef;
+  /** A video key: the item is left out of the run while the site has no such video ready. */
+  video?: string;
   /**
    * Earlier versions, saved before `document`: the item then has a revision history. Locales in
    * `behind` are published on the last of these, so their translation lags the latest revision.
@@ -188,6 +207,7 @@ export interface SiteDefinition {
   groups: GroupDef[];
   sections: SectionDef[];
   podcasts?: PodcastDef[];
+  videos?: VideoDef[];
   tiers: TierDef[];
   forms: FormDef[];
   items: ItemDef[];
@@ -212,6 +232,8 @@ export interface SeededItem {
 export interface SiteSeed {
   refs: SiteRefs;
   items: SeededItem[];
+  /** The keys of the items that wait for a video the site does not have. */
+  waiting: string[];
   /** Every key this run made, by kind, for the run's summary. */
   created: Record<string, string[]>;
 }
@@ -291,7 +313,7 @@ async function ensure<D extends { key: string }>(
 export async function placeSite(
   invoker: Invoker,
   principal: Principal,
-  site: SiteDefinition,
+  definition: SiteDefinition,
   { load, now = new Date(), resume = false }: PlaceOptions
 ): Promise<SiteSeed> {
   const kinds = [
@@ -300,6 +322,7 @@ export async function placeSite(
     'group',
     'section',
     'podcast',
+    'video',
     'form',
     'item',
     'campaign',
@@ -307,7 +330,10 @@ export async function placeSite(
     'tier',
   ] as const;
   const ids = Object.fromEntries(kinds.map((k) => [k, new Map<string, string>()])) as Run['ids'];
-  const existing = await findExisting(invoker, principal, site);
+  const existing = await findExisting(invoker, principal, definition);
+  ids.video = await findVideos(invoker, principal, definition);
+  const waits = ({ video }: ItemDef) => !!video && !ids.video.has(video);
+  const site = { ...definition, items: definition.items.filter((item) => !waits(item)) };
   const refs = {
     ...Object.fromEntries(kinds.map((k) => [k, lookup(k, ids[k])])),
     existing: (slug: string, type?: ContentType) => existing.get(existingKey(slug, type))!,
@@ -326,7 +352,7 @@ export async function placeSite(
   const opening = await seedCampaigns(run);
   const seeded: SeededItem[] = [];
   for (const entry of fresh)
-    seeded.push(await named(`item ${entry.def.key}`, () => fill(run, entry)));
+    seeded.push(await named(`item ${entry.def.key}`, () => fill(run, entry, load)));
   for (const campaignId of opening) {
     const campaign = await invoker.run(useCases.getCampaign, principal, { campaignId });
     await invoker.run(useCases.openCampaign, principal, {
@@ -338,7 +364,27 @@ export async function placeSite(
   await seedFollows(run);
 
   const byKey = new Map([...kept, ...seeded].map((s) => [s.key, s]));
-  return { refs, items: site.items.map((d) => byKey.get(d.key)!), created: run.created };
+  return {
+    refs,
+    items: site.items.map((d) => byKey.get(d.key)!),
+    waiting: definition.items.filter(waits).map((d) => d.key),
+    created: run.created,
+  };
+}
+
+/** The videos of the definition that the site has, ready to play, by key. */
+async function findVideos(invoker: Invoker, principal: Principal, site: SiteDefinition) {
+  const found = new Map<string, string>();
+  if (!site.videos?.length) return found;
+  const { videos } = await invoker.run(useCases.listVideos, principal, {});
+  for (const { key, title } of site.videos) {
+    const wanted = title[site.defaultLocale];
+    const video = videos.find(
+      (v) => v.state === 'ready' && v.metadata.title[site.defaultLocale] === wanted
+    );
+    if (video) found.set(key, video.id);
+  }
+  return found;
 }
 
 const existingKey = (slug: string, type?: ContentType) => `${type ?? '*'}:${slug}`;
@@ -779,7 +825,11 @@ async function seedCampaigns(run: Run): Promise<string[]> {
 }
 
 /** Round two: fill, revise and publish or schedule an item this run made. */
-async function fill(run: Run, { def, item, revisionId }: Fresh): Promise<SeededItem> {
+async function fill(
+  run: Run,
+  { def, item, revisionId }: Fresh,
+  load: LoadMedia
+): Promise<SeededItem> {
   const { invoker, principal, refs, now } = run;
   let base = revisionId;
   const save = async (document: DocumentInput) => {
@@ -798,7 +848,9 @@ async function fill(run: Run, { def, item, revisionId }: Fresh): Promise<SeededI
       locale,
       ...(first && { firstPublishedAt: def.publishedAt }),
     });
-  const document = def.document(refs);
+  const document = def.recording
+    ? withRecording(def.document(refs), await uploadRecording(run, def, load))
+    : def.document(refs);
   const status =
     def.status === 'scheduled' && Date.parse(def.at!) <= now.getTime()
       ? 'published'
@@ -818,6 +870,29 @@ async function fill(run: Run, { def, item, revisionId }: Fresh): Promise<SeededI
       });
   const latest = await invoker.run(useCases.getItem, principal, { itemId: item.id });
   return { key: def.key, item: latest.item, created: true };
+}
+
+/** The file goes in parts, as an editor's browser sends it, and is measured with the last. */
+async function uploadRecording(run: Run, { key, recording }: ItemDef, load: LoadMedia) {
+  const { invoker, principal } = run;
+  const bytes = await load({ key, ...recording! });
+  const { id, parts, partBytes } = await invoker.run(useCases.createEpisodeAudio, principal, {
+    filename: recording!.filename,
+    bytes: bytes.length,
+  });
+  for (let index = 0; index < parts; index++)
+    await invoker.run(useCases.uploadEpisodeAudio, principal, {
+      id,
+      index,
+      bytes: bytesToBase64(bytes.subarray(index * partBytes, (index + 1) * partBytes)),
+    });
+  return id;
+}
+
+function withRecording(document: DocumentInput, audioId: string): DocumentInput {
+  if (document.type !== 'article' || document.podcast?.kind !== 'episode')
+    throw new Error('a recording belongs to an episode of a podcast');
+  return { ...document, podcast: { ...document.podcast, audioId } };
 }
 
 /** Saved and published in every locale while the site has no published navigation. */
@@ -861,6 +936,7 @@ const placeholderRefs: SiteRefs = {
   group: () => PLACEHOLDER,
   section: () => PLACEHOLDER,
   podcast: () => PLACEHOLDER,
+  video: () => PLACEHOLDER,
   form: () => PLACEHOLDER,
   item: () => PLACEHOLDER,
   campaign: () => PLACEHOLDER,

@@ -1,8 +1,9 @@
-// Otterdam's articles: twenty, published between May 2025 and November 2026 (`publishedAt` is
+// Otterdam's articles: twenty-two, published between May 2025 and November 2026 (`publishedAt` is
 // their first publication, ADR 012 rule 4), plus one draft and one scheduled. Between them they
 // carry every article state a tester should see: the cover and the standard header, no image,
 // a lead, footnotes, links to other items, two authors, tags, dossiers, members only with a
-// paywall, an earlier revision, and an English translation that lags behind the Dutch.
+// paywall, an earlier revision, and an English translation that lags behind the Dutch. The podcast
+// has all it can have: news about it, an episode with only sound and one with a video.
 
 import type { z } from 'zod';
 import type { useCases } from '../../../use-cases.js';
@@ -22,7 +23,7 @@ import {
 } from '../../../starter/rich.js';
 import type { ItemDef, SiteRefs } from '../../../starter/runner.js';
 import type { OtterPhotoKey } from './media.js';
-import { headerImage, image } from './media.js';
+import { headerImage, image, PODCAST_FILENAME } from './media.js';
 import { otterGallery } from './pages.js';
 
 type Doc = Extract<z.input<typeof useCases.createItem.input>['document'], { type: 'article' }>;
@@ -511,6 +512,61 @@ export const OTTERDAM_ARTICLES: ItemDef[] = [
       text({ nl: [p('Tips voor gasten zijn welkom.')] }),
     ],
   }),
+  article(
+    {
+      key: 'aflevering-1',
+      slug: 'onder-water-de-zoutmeter',
+      title: { nl: 'De zoutmeter piept' },
+      date: '2026-03-06',
+      section: 'onderzoek',
+      authors: ['lotte'],
+      tags: ['podcast', 'waterkwaliteit'],
+      extra: (r) => ({
+        podcast: { kind: 'episode', podcastId: r.podcast('onder-water'), season: 1, number: 1 },
+      }),
+      photo: 'drinkt',
+      lead: { nl: 'Een paar seconden geluid van de oever: zo weet Joris of het water zoet is.' },
+      // What `demo-sound.ts` sounds like; change them together.
+      blocks: () => [
+        text({
+          nl: [
+            p(
+              'Je hoort de zoutmeter drie keer piepen. Daarna komt er één hogere toon: de meting is klaar.'
+            ),
+            h(2, 'Waarom we zout meten'),
+            p(
+              'Een otter die in zout water jaagt, moet zijn vacht daarna in zoet water spoelen. Anders houdt die hem niet warm. Daarom zoekt Joris bij elke telroute eerst het dichtstbijzijnde zoete water.'
+            ),
+          ],
+        }),
+      ],
+    },
+    { recording: { filename: PODCAST_FILENAME, contentType: 'audio/mpeg' } }
+  ),
+  article(
+    {
+      key: 'aflevering-2',
+      slug: 'onder-water-mee-op-jacht',
+      title: { nl: 'Mee op jacht met een rivierotter' },
+      date: '2026-04-07',
+      section: 'achtergrond',
+      authors: ['lotte'],
+      tags: ['podcast', 'video'],
+      extra: (r) => ({
+        podcast: { kind: 'episode', podcastId: r.podcast('onder-water'), season: 1, number: 2 },
+      }),
+      photo: 'oever',
+      lead: { nl: 'Bijna een minuut mee met een otter die zijn eten zoekt.' },
+      blocks: (r) => [
+        say({ nl: 'De otter zwemt langs de oever en zoekt zijn eten onder water.' }),
+        block('video', { videoId: r.video('rivierotter') }),
+        say({
+          nl: 'Zie je zelf een otter jagen? Blijf op afstand en meld waar en wanneer het was.',
+        }),
+      ],
+    },
+    { video: 'rivierotter' }
+  ),
   article({
     key: 'petitie-gestart',
     slug: 'petitie-veilige-vistrappen-gestart',

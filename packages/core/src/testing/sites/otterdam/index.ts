@@ -27,6 +27,7 @@ import {
   OTTERDAM_PEOPLE,
   OTTERDAM_PODCASTS,
   OTTERDAM_SECTIONS,
+  OTTERDAM_VIDEOS,
 } from './register.js';
 import { OTTERDAM_TESTS } from './tests.js';
 
@@ -215,6 +216,7 @@ export const OTTERDAM: DemoDefinition = {
   groups: OTTERDAM_GROUPS,
   sections: OTTERDAM_SECTIONS,
   podcasts: OTTERDAM_PODCASTS,
+  videos: OTTERDAM_VIDEOS,
   tiers: OTTERDAM_TIERS,
   forms: [
     ...OTTERDAM_FORMS.map((f) => (f.key === 'contact' ? { ...f, ...CONTACT_FORM } : f)),

@@ -12,7 +12,8 @@ import { Invoker } from '../../../invoke.js';
 import { buildRegistry, useCases } from '../../../use-cases.js';
 import { base64ToBytes } from '../../../util/bytes.js';
 import { exampleId } from '../../../util/ids.js';
-import { adminOf } from '../../fixtures.js';
+import type { VideoProvider } from '../../../media/ports.js';
+import { TENANT, adminOf } from '../../fixtures.js';
 import { FakeClock, FakePaymentProvider, MemoryUnitOfWork } from '../../memory.js';
 import { supporterIngestSubscriber } from '../../../supporters/service.js';
 import type { SiteRefs } from '../../../starter/runner.js';
@@ -33,6 +34,7 @@ const refs: SiteRefs = {
   group: fake('group'),
   section: fake('section'),
   podcast: fake('podcast'),
+  video: fake('video'),
   form: fake('form'),
   item: fake('item'),
   campaign: fake('campaign'),
@@ -95,12 +97,12 @@ describe('Otterdam is complete', () => {
       expect(rowLengthWarnings(stored as never, locale), locale).toEqual([]);
   });
 
-  it('has about twenty published articles spread over a year and a half', () => {
+  it('has over twenty published articles spread over a year and a half', () => {
     const published = OTTERDAM.items.filter(
       (i) => i.publishedAt && !i.key.startsWith('test-') && !OTTERDAM.editions?.includes(i.key)
     );
     const dates = published.map((i) => i.publishedAt!).sort();
-    expect(published.length).toBe(20);
+    expect(published.length).toBe(22);
     expect(Date.parse(dates.at(-1)!) - Date.parse(dates[0]!)).toBeGreaterThan(400 * 86_400_000);
   });
 });
@@ -139,7 +141,11 @@ describe('seedSite with Otterdam', () => {
     async () => {
       const now = new Date('2026-11-21T12:00:00.000Z');
       const provider = new FakePaymentProvider();
-      const uow = new MemoryUnitOfWork({ clock: new FakeClock(now), paymentProvider: provider });
+      const uow = new MemoryUnitOfWork({
+        clock: new FakeClock(now),
+        paymentProvider: provider,
+        videoProvider: { libraryId: 'lib' } as unknown as VideoProvider,
+      });
       const invoker = new Invoker(buildRegistry(), uow);
       const admin = adminOf();
       const load = async (m: { filename: string; contentType: string }) =>
@@ -164,7 +170,9 @@ describe('seedSite with Otterdam', () => {
       const options = { load, now, activity };
       const first = await seedSite(invoker, admin, OTTERDAM, options);
       expect(first.items.every((s) => s.created)).toBe(true);
-      expect(first.created['item']).toHaveLength(OTTERDAM.items.length);
+      // The episode with a video waits: nobody uploaded that video yet.
+      expect(first.waiting).toEqual(['aflevering-2']);
+      expect(first.created['item']).toHaveLength(OTTERDAM.items.length - 1);
       expect(first.created['navigation']).toEqual(['navigation']);
       // The look: theme, logo and footer text, each only while the tenant has the default.
       expect(first.created).toMatchObject({
@@ -243,6 +251,46 @@ describe('seedSite with Otterdam', () => {
       expect(second.created).toEqual({});
       expect((await invoker.run(useCases.getSiteTheme, admin, {})).value.radius).toBe(0);
       expect(second.items.map((s) => s.item.id)).toEqual(first.items.map((s) => s.item.id));
+
+      // The podcast: an episode with only sound, which the feed has, and news, which it has not.
+      const heard = async () => {
+        const feed = await invoker.run(useCases.getPodcastFeed, admin, {
+          podcast: 'onder-water',
+          locale: 'nl',
+        });
+        return JSON.stringify(feed);
+      };
+      expect(await heard()).toContain('De zoutmeter piept');
+      expect(await heard()).not.toContain('Nieuw: de podcast');
+
+      // Once the video is there, a run adds its episode and nothing else.
+      const store = uow.store.for(TENANT);
+      const id = exampleId(0xe101);
+      const { title } = OTTERDAM.videos![0]!;
+      store.videos.set(id, {
+        id,
+        posterId: first.refs.media('oever'),
+        metadata: { title, maker: 'Otterdam', licence: { code: 'own-work' }, watchUrl: null },
+        durationSeconds: 54,
+        hasSource: true,
+        sourceVersion: 1,
+        publishedTracks: {},
+        createdAt: now,
+        trashedAt: null,
+      });
+      store.videoUploads.set(id, {
+        videoId: id,
+        uploadKey: id,
+        libraryId: 'lib',
+        providerId: id,
+        mp4Height: 720,
+        state: 'ready',
+        storageBytes: 1,
+        durationSeconds: 54,
+      });
+      const third = await seedSite(invoker, admin, OTTERDAM, options);
+      expect(third.created).toEqual({ item: ['aflevering-2'] });
+      expect(third.waiting).toEqual([]);
     }
   );
 });
