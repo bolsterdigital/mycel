@@ -50,6 +50,7 @@
       .card,
       .ui-row,
       .ui-panel,
+      .ui-fold.surface,
       .ui-block-card,
       .ui-dialog
     )
@@ -66,6 +67,7 @@
       .card,
       .ui-row,
       .ui-panel,
+      .ui-fold.surface,
       .ui-block-card,
       .ui-dialog
     )

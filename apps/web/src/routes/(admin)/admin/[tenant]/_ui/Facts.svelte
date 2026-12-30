@@ -1,7 +1,7 @@
 <!-- Facts in a card in the catalogue: the pairs of a MetaList, Rows with a row of each kind, and
      the line that leads to what waits. A file of its own because the page is at its size limit. -->
 <script lang="ts">
-  import { ActionLine, MetaList, Row, Rows } from '#lib/admin/ui/index.js';
+  import { ActionLine, Fold, MetaList, Row, Rows } from '#lib/admin/ui/index.js';
   import { plural, ui } from '../../../../../i18n/index.js';
 
   let {
@@ -36,6 +36,10 @@
       },
     ]}
   />
+  <!-- One outline deep: in a fold the card falls away. -->
+  <Fold label={t('admin.export.details')}>
+    <MetaList items={[{ term: t('admin.media.size'), value: size(rows[0]?.size ?? 0) }]} />
+  </Fold>
 </section>
 
 <section aria-labelledby="ui-rows">
