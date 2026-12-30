@@ -19,7 +19,7 @@ import { isA11y } from '../project';
 import { tenantId, withInvoker } from '../invoker';
 
 /** The spooled mails to `to` whose subject is `subject`, or all mails to `to`. */
-const spooled = (to: string, subject?: string): { subject: string; text: string }[] => {
+export const spooled = (to: string, subject?: string): { subject: string; text: string }[] => {
   const dir = process.env['MAIL_SPOOL_DIR'];
   if (!dir) throw new Error('MAIL_SPOOL_DIR is not set; run through scripts/e2e/e2e.mjs');
   return readdirSync(dir)
@@ -28,7 +28,7 @@ const spooled = (to: string, subject?: string): { subject: string; text: string 
 };
 
 /** At 320 px and 200 % text: the layout gate and axe, with a screenshot for the PR. */
-async function narrowGate(page: Page, label: string) {
+export async function narrowGate(page: Page, label: string) {
   await page.setViewportSize(NARROW);
   await setTextSize(page, '200%');
   await layoutGate(page, label, 'main');

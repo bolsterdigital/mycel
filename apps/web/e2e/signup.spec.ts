@@ -62,6 +62,7 @@ import { exerciseMembership } from './lib/forms/membership';
 import { exerciseMollieConnection } from './lib/forms/mollie';
 import { exerciseFundraiser } from './lib/forms/fundraiser';
 import { exerciseFollowByMail } from './lib/mail/follow';
+import { exerciseFollowPodcast } from './lib/mail/follow-podcast';
 import { exerciseMailImages } from './lib/mail/images';
 import { exerciseSendingDomain } from './lib/mail/sending-domain';
 import { exerciseWelcomeMails } from './lib/mail/welcome';
@@ -981,6 +982,11 @@ test('welcome mails: set two steps, confirm switching on, send the test to me', 
 test('follow a section by mail: switch on, sign up, confirm, one announcement, no second', async ({
   page,
 }, testInfo) => exerciseFollowByMail(page, testInfo.project.name));
+
+// The same for a podcast; an episode that also stands in a followed section is one mail.
+test('follow a podcast by mail: switch on, sign up, confirm, one mail per episode', async ({
+  page,
+}, testInfo) => exerciseFollowPodcast(page, testInfo.project.name));
 
 // ADR 010 rule 8: the sending domain: set up, the provider's records, checked and found, removed.
 test('a sending domain for newsletters: set up, records, check, the own sender, remove', async ({

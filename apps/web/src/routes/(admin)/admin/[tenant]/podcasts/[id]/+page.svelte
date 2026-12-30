@@ -1,12 +1,14 @@
 <!-- One podcast. The form follows its page: title, description, cover, maker and links; then what
      podcast apps ask, of which the category is the one a feed cannot do without. Publishing stands
      apart under the form, because it opens files that listeners keep and asks for another right, with
-     the feeds' addresses and what is still missing. Rejected: a switch among the fields, where
+     the feeds' addresses and what is still missing; following by mail comes last. Rejected: a switch among the fields, where
      saving a title could publish. -->
 <script lang="ts">
   import { pickAny, PODCAST_CATEGORIES } from '@mycel/core';
   import { page } from '$app/state';
   import PodcastPublication from '#lib/admin/podcasts/PodcastPublication.svelte';
+  import FollowByMail from '#lib/admin/follow/FollowByMail.svelte';
+  import { followPosted } from '#lib/admin/follow/posted.js';
   import CoverFields from '#lib/admin/sections/CoverFields.svelte';
   import LinkSlots from '#lib/admin/sections/LinkSlots.svelte';
   import {
@@ -27,7 +29,11 @@
   const podcast = $derived(data.podcast);
   const locale = $derived(data.editLocale ?? data.contentLocale);
   // The form and the actions under it post apart; each part reads only its own refusal.
+  const followPost = $derived(followPosted(posted));
   const form = $derived(posted?.action === 'save' ? posted : null);
+  const failed = $derived(
+    posted && 'error' in posted && !form && !followPost ? { ...posted, error: posted.error! } : null
+  );
   const value = (key: string, stored = '') => form?.values?.[key] ?? stored;
   const heading = $derived(
     podcast
@@ -173,11 +179,16 @@
   </Fold>
   {#snippet after()}
     {#if podcast && data.panel}
-      <PodcastPublication
-        {podcast}
-        panel={data.panel}
-        failed={posted && posted.action !== 'save' ? posted : null}
+      <PodcastPublication {podcast} panel={data.panel} {failed} locale={data.locale} />
+    {/if}
+    {#if podcast && data.follow}
+      <FollowByMail
+        kind="podcast"
+        panel={data.follow}
+        posted={followPost}
+        off={!podcast.enabled}
         locale={data.locale}
+        timeZone={data.timeZone}
       />
     {/if}
   {/snippet}

@@ -1,5 +1,5 @@
 <!-- A podcast's page (ADR 046 rule 7): a modest square cover beside the title, who makes it, what it
-     is and where to subscribe, then the episodes, then the news about it. The title stands first in
+     is and where to subscribe, the form to follow it by mail, then the episodes, then the news about it. The title stands first in
      the HTML and the cover beside it by the grid (theme/layout/podcast-page.css). Rejected: the cover across the
      page as a section has it, because a square cover with a title in it is not a photograph. -->
 <script lang="ts">
@@ -9,12 +9,14 @@
   import ArchiveCards from '#lib/public/archive/ArchiveCards.svelte';
   import ListHead from '#lib/public/archive/ListHead.svelte';
   import StructuredData from '#lib/components/public/StructuredData.svelte';
+  import FollowForm from '#lib/public/follow/FollowForm.svelte';
   import SubscribeLinks from '#lib/public/archive/SubscribeLinks.svelte';
   import { episodePosition } from '#lib/public/episode-position.js';
   import { fill, ui } from '../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
 
-  let { data }: PageProps = $props();
+  let { data, form: failure }: PageProps = $props();
+  const form = $derived(failure ?? data.recovery);
   const t = $derived(ui(data.locale));
   const podcast = $derived(data.podcast);
   const episodes = $derived(
@@ -66,6 +68,14 @@
       />
     </div>
   </header>
+  {#if data.follow}
+    <FollowForm
+      model={data.follow}
+      followed={data.followed}
+      formState={form ?? null}
+      locale={data.locale}
+    />
+  {/if}
   {#if episodes.length}
     <ArchiveCards
       id="episodes"

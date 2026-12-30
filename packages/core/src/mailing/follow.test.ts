@@ -1,4 +1,4 @@
-// Following a section by mail (ADR 010 rule 10), in memory: which publication announces
+// Following a section or a podcast by mail (ADR 010 rule 10), in memory: which publication announces
 // an article, that it does so once, what is skipped, and what reaches the provider through the
 // edition delivery. The provider is the outside world: `MemoryMailer` records what it accepted.
 // The tables' RLS is in packages/db.
@@ -33,6 +33,9 @@ import { ONE_CLICK_VALUE } from './unsubscribe.js';
 const LIST = 'de-revolte';
 const FORM = '00000000-0000-7000-8002-000000000001';
 const OTHER_FORM = '00000000-0000-7000-8002-000000000002';
+const POD_FORM = '00000000-0000-7000-8002-000000000003';
+const POD_LIST = 'onder-water';
+const VIDEO = '00000000-0000-7000-8003-000000000001';
 const DAY = 24 * 60 * 60 * 1000;
 
 describe('mailing.follow', () => {
@@ -83,6 +86,28 @@ describe('mailing.follow', () => {
       )
     );
   const editions = () => uow.store.outbox.filter((e) => e.type === EDITION_SENT);
+  const podcastOf = async (slug: string, on = true) => {
+    const made = await invoker.run(useCases.createPodcast, admin, {
+      slug,
+      title: { nl: 'Onder water', en: 'Under water' },
+      category: 'Science',
+    });
+    if (on)
+      await invoker.run(useCases.publishPodcast, admin, {
+        podcastId: made.id,
+        baseUpdatedAt: made.updatedAt,
+      });
+    return made.id;
+  };
+  const followPodcast = (podcastId: string, formId = POD_FORM) =>
+    invoker.run(useCases.updateFollow, admin, { podcastId, formId, enabled: true });
+  /** The recording an episode needs before it can be published. */
+  const video = [{ type: 'video', version: 1, props: { videoId: VIDEO } }];
+  const episode = (podcastId: string, over: Record<string, unknown> = {}) => ({
+    podcast: { kind: 'episode', podcastId },
+    blocks: video,
+    ...over,
+  });
   const announcements = () =>
     [...uow.store.tenants.get(TENANT)!.mailFollowAnnouncements.values()].map((a) => ({
       itemId: a.itemId,
@@ -118,6 +143,7 @@ describe('mailing.follow', () => {
     await uow.run(admin, async (ctx) => {
       await ctx.forms.insert({ ...probeForm(FORM), list: LIST });
       await ctx.forms.insert({ ...probeForm(OTHER_FORM), kind: 'contact' });
+      await ctx.forms.insert({ ...probeForm(POD_FORM), list: POD_LIST });
     });
     revolte = (
       await invoker.run(useCases.createSection, admin, {
@@ -131,6 +157,30 @@ describe('mailing.follow', () => {
         title: { nl: 'Vandaag' },
       })
     ).id;
+    // The recording every episode here names: a managed video that plays.
+    const store = uow.store.for(TENANT);
+    store.videos.set(VIDEO, {
+      id: VIDEO,
+      posterId: null,
+      metadata: { title: { nl: 'Opname' }, maker: 'Studio Oever' },
+      durationSeconds: 754,
+      hasSource: true,
+      sourceVersion: 1,
+      publishedTracks: {},
+      publishedChapters: {},
+      createdAt: clock.now(),
+      trashedAt: null,
+    } as never);
+    store.videoUploads.set(VIDEO, {
+      videoId: VIDEO,
+      uploadKey: VIDEO,
+      libraryId: 'lib',
+      providerId: VIDEO,
+      mp4Height: 720,
+      state: 'ready',
+      storageBytes: 1,
+      durationSeconds: 754,
+    });
     uow.store.outbox.splice(0);
   });
 
@@ -383,6 +433,167 @@ describe('mailing.follow', () => {
     await follow();
     expect(await shown()).toEqual({ formId: FORM });
     await follow(false);
+    expect(await shown()).toBeNull();
+  });
+
+  it('announces an episode to the followers of its podcast, and never its news', async () => {
+    await join('ada@example.org', { list: POD_LIST });
+    const podcastId = await podcastOf('onder-water');
+    await followPodcast(podcastId);
+    clock.advance(1000);
+    const news = await article('Nieuw seizoen', null, { podcast: { kind: 'news', podcastId } });
+    await publish(news.item.id, news.revision.id);
+    const { item, revision } = await article('De rivier', null, episode(podcastId));
+    await publish(item.id, revision.id);
+    await settle();
+    expect(subjects()).toEqual(['ada@example.org Onder water: De rivier']);
+    expect(mailer.sent[0]!.text).toContain('Nieuwe aflevering van Onder water');
+    expect(mailer.sent[0]!.text).toContain('Naar de aflevering');
+    const { follows } = await invoker.run(useCases.listFollows, admin, {});
+    expect(follows).toEqual([
+      expect.objectContaining({
+        sectionId: null,
+        podcastId,
+        list: POD_LIST,
+        followers: 1,
+        latest: expect.objectContaining({ itemId: item.id, skipped: null }),
+      }),
+    ]);
+  });
+
+  it('announces nothing for a podcast that is off, nor a restricted episode', async () => {
+    await join('ada@example.org', { list: POD_LIST });
+    const off = await podcastOf('uit', false);
+    const on = await podcastOf('aan');
+    await followPodcast(off);
+    await followPodcast(on);
+    clock.advance(1000);
+    const early = await article('Te vroeg', null, episode(off));
+    await publish(early.item.id, early.revision.id);
+    const closed = await article(
+      'Voor steuners',
+      null,
+      episode(on, { access: { level: 'members', teaser: 'lead' } })
+    );
+    await publish(closed.item.id, closed.revision.id);
+    await settle();
+    expect(announcements()).toEqual([]);
+    expect(mailer.sent).toEqual([]);
+  });
+
+  it('tells the followers of the section and of the podcast of an episode, nobody twice', async () => {
+    await join('both@example.org');
+    await join('both@example.org', { list: POD_LIST });
+    await join('section@example.org');
+    await join('podcast@example.org', { list: POD_LIST });
+    const podcastId = await podcastOf('onder-water');
+    await follow();
+    await followPodcast(podcastId);
+    clock.advance(1000);
+    const { item, revision } = await article('De rivier', revolte, episode(podcastId));
+    await publish(item.id, revision.id, ['nl']);
+    await settle();
+    expect(subjects().sort()).toEqual([
+      'both@example.org Onder water: De rivier',
+      'podcast@example.org Onder water: De rivier',
+      'section@example.org De Revolte: De rivier',
+    ]);
+    const { editions: sent } = await invoker.run(useCases.listEditions, admin, {
+      itemId: item.id,
+    });
+    expect(sent.map((e) => [e.list, e.recipients]).sort()).toEqual([
+      [LIST, 1],
+      [POD_LIST, 2],
+    ]);
+    // A later translation is the same article: nobody hears of it again.
+    await publish(item.id, revision.id, ['en']);
+    await settle();
+    expect(mailer.sent).toHaveLength(3);
+  });
+
+  it('still tells the section when nobody follows the podcast, and not when all were told', async () => {
+    await join('ada@example.org');
+    const podcastId = await podcastOf('onder-water');
+    await follow();
+    await followPodcast(podcastId);
+    clock.advance(1000);
+    const first = await article('Zonder volgers', revolte, episode(podcastId));
+    await publish(first.item.id, first.revision.id);
+    await settle();
+    expect(subjects()).toEqual(['ada@example.org De Revolte: Zonder volgers']);
+
+    // One form for both: the podcast's announcement reaches everyone.
+    await followPodcast(podcastId, FORM);
+    clock.advance(1000);
+    const second = await article('Met een lijst', revolte, episode(podcastId));
+    await publish(second.item.id, second.revision.id);
+    await settle();
+    expect(subjects().slice(1)).toEqual(['ada@example.org Onder water: Met een lijst']);
+    const { follows } = await invoker.run(useCases.listFollows, admin, {});
+    expect(follows.map((f) => f.latest?.itemId)).toEqual([first.item.id, second.item.id]);
+  });
+
+  it('counts both announcements against the monthly limit', async () => {
+    await join('section@example.org');
+    await join('podcast@example.org', { list: POD_LIST });
+    const podcastId = await podcastOf('onder-water');
+    await follow();
+    await followPodcast(podcastId);
+    access = {
+      ...DEFAULT_ACCESS,
+      entitlements: { ...DEFAULT_ACCESS.entitlements, 'mail.monthly_max': 1 },
+    };
+    clock.advance(1000);
+    const { item, revision } = await article('De rivier', revolte, episode(podcastId));
+    await publish(item.id, revision.id);
+    await settle();
+    expect(subjects()).toEqual(['podcast@example.org Onder water: De rivier']);
+    expect(announcements()).toEqual([
+      { itemId: item.id, skipped: null, sent: true },
+      { itemId: item.id, skipped: 'monthly_limit', sent: false },
+    ]);
+  });
+
+  it('asks for exactly one section or podcast, one that exists', async () => {
+    const podcastId = await podcastOf('onder-water');
+    const run = (ids: Record<string, string>) =>
+      invoker.run(useCases.updateFollow, admin, { ...ids, formId: FORM, enabled: true });
+    await expectCode(run({}), 'invalid_input');
+    await expectCode(run({ sectionId: revolte, podcastId }), 'invalid_input');
+    await expectCode(run({ podcastId: revolte }), 'conflict');
+  });
+
+  it('tests the announcement of an episode, and names the form on the podcast page while on', async () => {
+    const podcastId = await podcastOf('onder-water');
+    await followPodcast(podcastId);
+    const { item, revision } = await article('Proef', null, episode(podcastId));
+    await publish(item.id, revision.id);
+    const member = await invoker.run(useCases.inviteMember, admin, {
+      email: 'editor@example.org',
+      capabilities: ['content:read', 'mailing:send'],
+    });
+    const editor = principal({
+      actor: { kind: 'operator', operatorId: member.operatorId },
+      capabilities: ['content:read', 'mailing:send'],
+    });
+    await invoker.run(useCases.testFollow, editor, { podcastId, itemId: item.id });
+    const event = uow.store.outbox.find((e) => e.type === FOLLOW_TEST_REQUESTED)!;
+    await followTestMailSubscriber(deps).handle(event);
+    expect(subjects()).toEqual(['editor@example.org [Test] Onder water: Proef']);
+
+    const shown = async () =>
+      (
+        await invoker.run(useCases.getPublicPodcast, anonymousPrincipal(TENANT, ['content:read']), {
+          slug: 'onder-water',
+          locale: 'nl',
+        })
+      ).podcast.follow;
+    expect(await shown()).toEqual({ formId: POD_FORM });
+    await invoker.run(useCases.updateFollow, admin, {
+      podcastId,
+      formId: POD_FORM,
+      enabled: false,
+    });
     expect(await shown()).toBeNull();
   });
 });

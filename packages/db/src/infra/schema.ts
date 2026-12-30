@@ -701,6 +701,7 @@ export interface Database extends AssistTables {
     text: string;
     recipients: number;
     skipped: Generated<number>;
+    except_list: string | null;
     sent_at: Timestamp;
     delivered_through: string | null;
     completed_at: Timestamp | null;
@@ -739,6 +740,22 @@ export interface Database extends AssistTables {
     tenant_id: string;
     item_id: string;
     section_id: string;
+    edition_id: string | null;
+    skipped: string | null;
+    announced_at: Timestamp;
+  };
+  mail_podcast_follows: {
+    tenant_id: string;
+    podcast_id: string;
+    form_id: string;
+    enabled: Generated<boolean>;
+    enabled_since: Timestamp | null;
+    updated_at: Timestamp;
+  };
+  mail_podcast_follow_announcements: {
+    tenant_id: string;
+    item_id: string;
+    podcast_id: string;
     edition_id: string | null;
     skipped: string | null;
     announced_at: Timestamp;

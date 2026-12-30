@@ -103,10 +103,10 @@ import {
   mailArchivesRepository,
   mailAutomationsRepository,
   mailEditionsRepository,
-  mailFollowsRepository,
   mailImagesRepository,
   mailSendsRepository,
 } from './mailing.js';
+import { mailFollowsRepository } from './mailing/follows.js';
 import { rateLimiter } from './operations/rate-limit.js';
 import { arrivalRepository } from './supporters/arrivals.js';
 import { supporterRecordReader } from './supporters/records.js';

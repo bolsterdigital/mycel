@@ -295,6 +295,36 @@ describe.skipIf(skip)('mail editions over Postgres', () => {
     await closeTenantWork(operatorDb, [other]);
   });
 
+  it('leaves the members of another list out of an edition that names it', async () => {
+    const admin = adminOf(tenantId);
+    await supporter('told', ['rubriek', 'podcast']);
+    const unconfirmed = await supporter('unconfirmed', ['rubriek'], ['podcast']);
+    const only = await supporter('only', ['rubriek']);
+    const count = (except?: string) =>
+      uow.run(admin, (ctx) => ctx.supporters.audience('rubriek', except));
+    expect(await count()).toEqual({ recipients: 3, skipped: 0 });
+    expect(await count('podcast')).toEqual({ recipients: 2, skipped: 0 });
+
+    const id = uuidv7();
+    await uow.run(admin, async (ctx) => {
+      const revisionId = (await ctx.content.get(itemId))!.latestRevisionId;
+      const mail = { subject: 'Rubriek', html: '<p>x</p>', text: 'x' };
+      await ctx.mailEditions.insert({
+        id,
+        itemId,
+        list: 'rubriek',
+        recipients: 2,
+        skipped: 0,
+        exceptList: 'podcast',
+        sentAt: new Date(),
+        locales: [{ locale: 'nl', revisionId, ...mail }],
+      });
+    });
+    const mailer = new RecordingMailer();
+    await deliverEdition(depsOn(mailer, appDb), tenantId, id);
+    expect(mailer.sent.map((m) => m.to.email).sort()).toEqual([only.email, unconfirmed.email]);
+  });
+
   it('serialises two workers on the same scheduled edition and reads the current key', async () => {
     const admin = adminOf(tenantId);
     const key = await invoker.run(useCases.createKey, admin, {

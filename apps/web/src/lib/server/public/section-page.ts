@@ -1,11 +1,11 @@
 // The registry projects the archive. This adapter resolves images, site URLs and validators;
 // rejected: reading editorial revisions or projecting teasers again in the web application.
-// While the section can be followed by mail (MY-318) its signup form renders as an ordinary form
+// While the section can be followed by mail its signup form renders as an ordinary form
 // block, so the page has a fresh timing token per visit and no ETag, like an item with a form
 // (public-page.ts).
 import { createHash } from 'node:crypto';
 import { anonymousPrincipal, useCases, type Visit } from '@mycel/core';
-import { resolveDocument, runtimeSource } from '../../blocks/resolve.js';
+import { runtimeSource } from '../../blocks/resolve.js';
 import { languageLinks } from '../../public/language-links.js';
 import { sectionPath } from '../../public/section-path.js';
 import { refusalOf, refuse } from '../http/refuse.js';
@@ -14,8 +14,8 @@ import { sitePath, siteTenant, siteUrls, type Site } from '../site.js';
 import { archiveCards, archiveImage } from './archive/archive-cards.js';
 import { siteBar } from './announcement/site-bar.js';
 import { withArrival } from './forms/arrival.js';
+import { followForm } from './forms/follow-form.js';
 import { feedLinks } from './text/feed.js';
-import { hasForm } from './has-form.js';
 import { ogLocales } from './share-locale.js';
 import { cardPlaceholder } from './chrome.js';
 import { siteBrand, siteChrome, siteNavigation, siteTheme } from './theme.js';
@@ -56,24 +56,7 @@ export async function loadSectionPage(
       siteNavigation(site, locale),
       siteBrand(site),
     ]);
-  const follow = section.follow
-    ? await resolveDocument(
-        source,
-        {
-          locale,
-          title: section.title,
-          blocks: [
-            {
-              id: 'follow-by-mail',
-              type: 'form',
-              version: 1,
-              props: { formId: section.follow.formId, variant: 'card', width: 'content' },
-            },
-          ],
-        },
-        { base, fallbackLocale: defaultLocale, timeZone }
-      )
-    : null;
+  const follow = await followForm(source, section, { site, locale, timeZone });
   const path = (lang: string) => sectionPath(slug, lang, defaultLocale);
   const pageHref = (start: number) =>
     `${sitePath(site, path(locale))}${start ? `?offset=${start}` : ''}`;
@@ -88,7 +71,7 @@ export async function loadSectionPage(
     locale,
     cover,
     articles,
-    follow: follow && hasForm(follow) ? follow : null,
+    follow,
     placeholder,
     base,
     // In the view, so its ETag knows the bar this page shows, or its absence (ADR 045 rule 10).

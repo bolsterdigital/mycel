@@ -475,6 +475,22 @@ export const audience = {
   'admin.follow.refused.notSignup': 'That form is not a signup form. Choose a signup form.',
   'admin.follow.refused.notMailable':
     'This article cannot be announced: it is not published as public content or it is in another section.',
+  'admin.follow.podcast.intro':
+    'Whoever signs up through the chosen signup form gets a short email for every new episode, with its title, image, lead and a link. News about the podcast sends nothing. The form shows on the podcast page while this is on.',
+  'admin.follow.podcast.enabled': 'Email followers about a new episode',
+  'admin.follow.podcast.enabled.hint':
+    'Only episodes first published after switching this on. A correction, a later translation and restricted episodes send nothing. Someone who also follows the section of the episode gets one email.',
+  'admin.follow.podcast.confirm':
+    'From now on the list {list} gets an email for every new episode of this podcast. Turn it on?',
+  'admin.follow.podcast.off':
+    'The podcast is off. While it is, the form shows nowhere and followers get no email about episodes that appear now, and none later either.',
+  'admin.follow.podcast.notSending':
+    'Followers get no mail about episodes that appear now, and none later either.',
+  'admin.follow.podcast.test.intro':
+    'Sends the announcement of an episode to your own address now, with [Test] in the subject. Nobody else gets anything.',
+  'admin.follow.podcast.test.item': 'Episode',
+  'admin.follow.podcast.notMailable':
+    'This episode cannot be announced: it is not published as public content or it belongs to another podcast.',
   // The newsletter's own environment (ADR 042 rule 4).
   'admin.newsletter.title': 'Newsletter',
   'admin.newsletter.nav.editions': 'Editions',

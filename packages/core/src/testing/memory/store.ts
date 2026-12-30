@@ -161,11 +161,11 @@ export interface TenantStore {
   mailAutomations: Map<string, MailAutomation>;
   /** `mail_automation_runs`, keyed by `<automationId>:<supporterId>`. */
   mailAutomationRuns: Map<string, MailAutomationRun>;
-  /** `mail_follows` (0097), keyed by section id. */
+  /** `mail_follows` (0097) and `mail_podcast_follows` (0126), keyed by `<kind>:<id>`. */
   mailFollows: Map<string, MailFollow>;
   /** `sending_domains` (0111): at most one per tenant; `MemoryStore.sendingDomainOwner` keeps it unique. */
   sendingDomain: import('../../mailing/domain/ports.js').SendingDomainRow | null;
-  /** `mail_follow_announcements` (0097), keyed by item id. */
+  /** The announcements of both (0097, 0126), keyed by `<kind>:<itemId>`. */
   mailFollowAnnouncements: Map<string, MailFollowAnnouncement>;
   /** `site_visibility` (0117). */
   visibility: SiteVisibility;

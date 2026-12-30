@@ -38,16 +38,19 @@ export function memorySupporters(s: TenantStore, ids: Ids): SupporterRepository 
       [...s.projections.values()].find((p) => p.email === email) ?? null,
     getProjectionById: async (id) => s.projections.get(id) ?? null,
     saveProjection: async (p) => void s.projections.set(p.id, structuredClone(p)),
-    members: async (list, { after, limit }) =>
+    members: async (list, { after, limit, except }) =>
       [...s.projections.values()]
         .filter((p) => p.lists.includes(list) && !p.mailBlock && (after === null || p.id > after))
+        .filter((p) => !except || !p.lists.includes(except))
         .sort((a, b) => (a.id < b.id ? -1 : 1))
         .slice(0, limit)
         .map((p) => structuredClone(p)),
     countMembers: async (list) =>
       [...s.projections.values()].filter((p) => p.lists.includes(list)).length,
-    async audience(list) {
-      const members = [...s.projections.values()].filter((p) => p.lists.includes(list));
+    async audience(list, except) {
+      const members = [...s.projections.values()].filter(
+        (p) => p.lists.includes(list) && !(except && p.lists.includes(except))
+      );
       const skipped = members.filter((p) => p.mailBlock).length;
       return { recipients: members.length - skipped, skipped };
     },

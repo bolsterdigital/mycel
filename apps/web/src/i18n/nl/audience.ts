@@ -484,6 +484,22 @@ export const audience: Partial<Record<UiKey, string>> = {
     'Dat formulier is geen aanmeldformulier. Kies een aanmeldformulier.',
   'admin.follow.refused.notMailable':
     'Dit artikel kan niet worden aangekondigd: het is niet openbaar gepubliceerd of staat in een andere rubriek.',
+  'admin.follow.podcast.intro':
+    'Wie zich via het gekozen aanmeldformulier aanmeldt, krijgt bij elke nieuwe aflevering een korte mail met titel, beeld, inleiding en een link. Een bericht over de podcast stuurt niets. Het formulier staat op de podcastpagina zolang dit aan staat.',
+  'admin.follow.podcast.enabled': 'Volgers mailen bij een nieuwe aflevering',
+  'admin.follow.podcast.enabled.hint':
+    'Alleen afleveringen die na het aanzetten voor het eerst verschijnen. Een correctie, een vertaling later en besloten afleveringen sturen niets. Wie ook de rubriek van de aflevering volgt, krijgt één mail.',
+  'admin.follow.podcast.confirm':
+    'Vanaf nu krijgt de lijst {list} een mail bij elke nieuwe aflevering van deze podcast. Aanzetten?',
+  'admin.follow.podcast.off':
+    'De podcast staat uit. Zolang dat zo is, staat het formulier nergens en krijgen volgers geen mail over afleveringen die nu verschijnen, ook later niet.',
+  'admin.follow.podcast.notSending':
+    'Over afleveringen die nu verschijnen krijgen volgers geen mail, ook later niet.',
+  'admin.follow.podcast.test.intro':
+    'Stuurt de aankondiging van een aflevering nu naar je eigen adres, met [Test] in het onderwerp. Verder krijgt niemand iets.',
+  'admin.follow.podcast.test.item': 'Aflevering',
+  'admin.follow.podcast.notMailable':
+    'Deze aflevering kan niet worden aangekondigd: ze is niet openbaar gepubliceerd of hoort bij een andere podcast.',
   // De eigen omgeving van de nieuwsbrief (ADR 042 regel 4).
   'admin.newsletter.title': 'Nieuwsbrief',
   'admin.newsletter.nav.editions': 'Edities',

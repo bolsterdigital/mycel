@@ -59,7 +59,7 @@ export const getPublicSection = defineUseCase({
     const images = (await ctx.siteSettings.images()).value;
     const { timeZone } = (await ctx.siteSettings.general()).value;
     const follow = entitled(ctx.principal, 'mailing.enabled')
-      ? await ctx.mailFollows.get(section.id)
+      ? await ctx.mailFollows.get({ kind: 'section', id: section.id })
       : null;
     const recordings = await cardRecordings(
       ctx,

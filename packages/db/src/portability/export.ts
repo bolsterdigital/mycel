@@ -166,10 +166,12 @@ export const TABLES = {
   // A sending domain is registered at this installation's mail provider (0111): an import sets
   // it up again, and never inherits a verification from elsewhere.
   sending_domains: 'operational',
-  // Who hears of new articles in a section, and which articles were announced (0097): site
+  // Who hears of new articles in a section or a podcast, and what was announced (0097, 0126): site
   // configuration and the history that keeps an import from announcing an article a second time.
   mail_follows: 'export',
   mail_follow_announcements: 'export',
+  mail_podcast_follows: 'export',
+  mail_podcast_follow_announcements: 'export',
   // A pending sign-in link and a reader session (0069) belong to this installation's hostname
   // and signing secret: an import starts without them and readers sign in again.
   reader_signin_links: 'operational',
@@ -250,6 +252,8 @@ export const EXPORT_ORDER: readonly ExportTable[] = [
   'mail_automation_steps',
   'mail_follows',
   'mail_follow_announcements',
+  'mail_podcast_follows',
+  'mail_podcast_follow_announcements',
   'launch_steps',
   'result_mails',
   'tenant_memberships',

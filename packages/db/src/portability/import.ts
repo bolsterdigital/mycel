@@ -91,6 +91,8 @@ const IMPORT_RULE = {
   mail_automation_steps: 'as-exported',
   mail_follows: 'as-exported',
   mail_follow_announcements: 'as-exported',
+  mail_podcast_follows: 'as-exported',
+  mail_podcast_follow_announcements: 'as-exported',
   launch_steps: 'as-exported',
   result_mails: 'as-exported',
   person_groups: 'as-exported',

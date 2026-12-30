@@ -216,6 +216,7 @@ export const OTTERDAM: DemoDefinition = {
   groups: OTTERDAM_GROUPS,
   sections: OTTERDAM_SECTIONS,
   podcasts: OTTERDAM_PODCASTS,
+  follows: [{ podcast: 'onder-water', form: 'volg-podcast' }],
   videos: OTTERDAM_VIDEOS,
   tiers: OTTERDAM_TIERS,
   forms: [

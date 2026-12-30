@@ -860,6 +860,14 @@ export const STORAGE = {
     copies: [],
     retention: SITE_KEPT,
   },
+  // The same for a podcast (0126).
+  mail_podcast_follows: { category: 'mail', owner: 'tenant', copies: [], retention: SITE_KEPT },
+  mail_podcast_follow_announcements: {
+    category: 'mail',
+    owner: 'tenant',
+    copies: [],
+    retention: SITE_KEPT,
+  },
   site_visibility: { category: 'site', owner: 'tenant', copies: [], retention: SITE_KEPT },
   visit_connections: {
     category: 'connections',

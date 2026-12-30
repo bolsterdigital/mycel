@@ -1,8 +1,9 @@
 // Seed one sent newsletter edition (migration 0070), a welcome series with one person in it
-// (0082), a launch step with a note (0085) and a followed section with one announcement (0097),
+// (0082), a launch step with a note (0085), a followed section (0097) and podcast (0126) with one
+// announcement each,
 // an image a mail shows (0107), a reported campaign (0108) and the row of a site that started with
 // examples (0119), so the export conformance carries `mail_editions`, `mail_automations` and their
-// steps, `launch_steps`, `mail_follows`, `mail_follow_announcements`, `result_mails` and
+// steps, `launch_steps`, `mail_follows`, `mail_follow_announcements`, their podcast pair, `result_mails` and
 // `site_starter` through export and import and the RLS conformance has a row to hide in each of
 // those tables.
 // Written through the repository, as `mailing.edition.send` writes it, against a real revision
@@ -84,22 +85,31 @@ export async function seedEdition(invoker: Invoker, uow: UnitOfWork, admin: Prin
     slug: 'volgen',
     title: { nl: 'Volgen' },
   });
+  const podcast = await invoker.run(useCases.createPodcast, admin, {
+    slug: 'volgen',
+    title: { nl: 'Volgen' },
+  });
   const form = await invoker.run(useCases.createForm, admin, { kind: 'signup' });
   await uow.run(admin, async (ctx) => {
-    await ctx.mailFollows.save({
-      sectionId: section.id,
-      formId: form.id,
-      enabled: true,
-      enabledSince: new Date(),
-      updatedAt: new Date(),
-    });
-    await ctx.mailFollows.announce({
-      itemId: item.id,
-      sectionId: section.id,
-      editionId,
-      skipped: null,
-      announcedAt: new Date(),
-    });
+    for (const target of [
+      { kind: 'section', id: section.id },
+      { kind: 'podcast', id: podcast.id },
+    ] as const) {
+      await ctx.mailFollows.save({
+        target,
+        formId: form.id,
+        enabled: true,
+        enabledSince: new Date(),
+        updatedAt: new Date(),
+      });
+      await ctx.mailFollows.announce({
+        itemId: item.id,
+        target,
+        editionId,
+        skipped: null,
+        announcedAt: new Date(),
+      });
+    }
     await ctx.resultMails.record('closing', uuidv7(), new Date());
     await ctx.starter.request({ pack: 'campaign', locale: 'nl', topic: 'other' }, new Date());
     await ctx.starter.settle('placed', new Date());
