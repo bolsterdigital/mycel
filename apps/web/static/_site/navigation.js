@@ -13,11 +13,14 @@
 //   row (MY-266 PR D); a short later link never jumps in for a long earlier one. A candidate that
 //   does not fit is `display: none`, so it is neither focusable nor in the accessibility tree;
 //   it is in the panel, which always holds everything.
-// - If the logo, the first call to action and Menu still do not fit one row, the call to action's
-//   label wraps between its words inside the button (`data-tight`) when that is enough (`actionFit`
-//   below); else the call to action leaves the bar for the top of the panel (`data-action-out`,
-//   MY-284), so a phone keeps the logo and Menu on one row. Only without JavaScript do whole tools
-//   wrap.
+// - A site without a logo shows its name there, which never leaves. If it, the first call to
+//   action and Menu do not fit one row, the name takes a second line first (`nameYields` below, the
+//   CSS does the rest): organisations have long names, and Menu keeps its place in the row.
+// - If the row still does not fit, the call to action's label takes a second line inside the button
+//   (`data-tight`) when that is enough (`actionFit` below); else the call to action leaves the bar
+//   for the top of the panel (`data-action-out`, MY-284), so a phone keeps the identity and Menu on
+//   one row. Whole tools wrap only without JavaScript, and Menu alone where the text is so large
+//   that no readable name fits beside it (`data-stacked`: the name then shows in full).
 // - While the header is one row and takes at most a fifth of the viewport's height
 //   (`stickyFits`), it gets `data-sticky` and the CSS keeps it at the top; its height goes to
 //   `--site-sticky-block-size`, the scroll padding that keeps an anchor or the focus from sliding
@@ -64,19 +67,30 @@ export function fit({ costs, available, shown = 0, slack = 8 }) {
  * entrance a visitor looks for in the bar; a link is a click away in the panel. The name is the
  * first of the header's own parts to go (MY-266 PR F): the logo still names the site, and the
  * link's `aria-label` keeps the name. Absent parts drop out (a site without a logo has no name
- * candidate: its name always stays).
+ * candidate: its name always stays, on two lines if it must, `nameYields`).
  */
 export function priority({ search, languages, second, name, links = [] }) {
   return [search, languages, second, name, ...links].filter(Boolean);
 }
 
 /**
- * Where the first call to action stands when the logo and the tools leave `available` pixels for
- * the bar (negative: they overflow the row): at its `natural` width, `tight` with its label wrapped
- * inside the button when its `narrowest` width (the longest word) makes the row fit, else `out` of
- * the bar, in the panel, where every call to action always is (MY-284: a long label such as
- * "Doe mee aan de massaclaim" otherwise pushed Menu to a third row on a phone). Rejected: a
- * shorter label per site, which only moves the boundary to the next long word.
+ * The width a name that stands alone gives up by taking a second line: from its width on `one` line
+ * to its narrowest on `two`, but never below `floor`, where the CSS lets the row wrap instead. It
+ * gives way before the first call to action does: two lines of text read as a name, a button of two
+ * lines as a lack of room.
+ */
+export function nameYields({ one, two, floor }) {
+  return one - Math.min(one, Math.max(two, floor));
+}
+
+/**
+ * Where the first call to action stands when the identity and the tools leave `available` pixels for
+ * the bar (negative: they overflow the row): at its `natural` width, `tight` with its label on two
+ * lines inside the button when that `narrowest` width makes the row fit, else `out` of the bar, in
+ * the panel, where every call to action always is (MY-284: a long label such as "Doe mee aan de
+ * massaclaim" otherwise pushed Menu to a third row on a phone). Rejected: a shorter label per site,
+ * which only moves the boundary to the next long word, and a line per word, which makes the header
+ * as high as two rows.
  */
 export function actionFit({ available, natural, narrowest }) {
   if (available >= 0) return 'natural';
@@ -110,21 +124,45 @@ function burger() {
 const px = (value) => Number.parseFloat(value) || 0;
 
 /**
- * The `:root` rule that carries the sticky header's height, in a stylesheet this module
- * constructs: no `style` attribute on the page (public pages carry none) and nothing for the
- * CSP's `style-src` to refuse. Without constructable stylesheets the header is never sticky, since
- * the scroll padding could not keep the focus below it. Rejected: `style` on `<html>`.
+ * The width of the text in `el` on `one` line, and the narrowest that holds it on `two`: the best of
+ * its breaks between words, where the wider line counts. `el` stands on one line while this reads it
+ * (`data-measuring`), so every break costs a range and no layout. A single word has no break here;
+ * the CSS still breaks it inside. Rejected: trying widths until the text wraps once, a layout of the
+ * page for each.
  */
-let rootRule;
-function stickyRule() {
-  if (rootRule !== undefined) return rootRule;
-  rootRule = null;
-  if (typeof CSSStyleSheet === 'undefined' || !('adoptedStyleSheets' in document)) return rootRule;
+function textWidths(el) {
+  const text = [...el.childNodes].find((child) => child.nodeType === Node.TEXT_NODE);
+  if (!text) return { one: 0, two: 0 };
+  const range = document.createRange();
+  const width = (from, to) => {
+    range.setStart(text, from);
+    range.setEnd(text, to);
+    return range.getBoundingClientRect().width;
+  };
+  const one = width(0, text.length);
+  const breaks = [...text.data.matchAll(/ +/g)].map(({ index, 0: space }) =>
+    Math.max(width(0, index), width(index + space.length, text.length))
+  );
+  return { one, two: Math.min(one, ...breaks) };
+}
+
+/**
+ * The `:root` rule that carries what this module measures (the sticky header's height, the width of a
+ * call to action on two lines), in a stylesheet it constructs: no `style` attribute on the page
+ * (public pages carry none) and nothing for the CSP's `style-src` to refuse. Without constructable
+ * stylesheets the header is never sticky, since the scroll padding could not keep the focus below
+ * it. Rejected: `style` on `<html>`.
+ */
+let measured;
+function rootRule() {
+  if (measured !== undefined) return measured;
+  measured = null;
+  if (typeof CSSStyleSheet === 'undefined' || !('adoptedStyleSheets' in document)) return measured;
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(':root {}');
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
-  rootRule = sheet.cssRules[0];
-  return rootRule;
+  measured = sheet.cssRules[0];
+  return measured;
 }
 
 function enhance(header) {
@@ -230,6 +268,8 @@ function enhance(header) {
   const languages = tools?.querySelector(':scope > .site-languages[data-site-yield]');
   const links = bar ? [...bar.querySelectorAll(':scope > ul > li')] : [];
   const name = identity?.querySelector(':scope > [data-site-name]');
+  const alone = identity?.matches('[data-site-name-only]') ? identity.querySelector('span') : null;
+  const first = tools?.querySelector(':scope > .site-action:not(.secondary)');
   const candidates = priority({ search, languages, second, name, links });
   const inTools = (c) => !links.includes(c) && c !== name;
   let shown = 0;
@@ -241,6 +281,7 @@ function enhance(header) {
     // nothing paints in between and the result does not depend on the state it is about to set.
     header.toggleAttribute('data-tight', false);
     header.toggleAttribute('data-action-out', false);
+    header.toggleAttribute('data-stacked', false);
     // From here on the CSS stops holding the first call to action back (site-chrome.css): it
     // waited, so a header whose call to action leaves never paints with it first (MY-284).
     header.toggleAttribute('data-action-placed', true);
@@ -270,24 +311,38 @@ function enhance(header) {
       // The first bar link brings the gap between the bar and the tools; later ones the bar's.
       return own + (c === links[0] ? gap : barGap);
     });
-    // The identity is measured while its name lies out of the flow: the logo alone.
-    const identityWidth = identity.getBoundingClientRect().width;
-    header.toggleAttribute('data-measuring', false);
-    const available = width - identityWidth - gap - toolsWidth;
-    // When the logo, the first call to action and Menu do not fit one row, the call to action's
-    // label may wrap between its words inside the button (Dreamkit's phone header), if that is
-    // enough: measured at its narrowest, the longest word. Otherwise it leaves for the panel.
-    const first = tools?.querySelector(':scope > .site-action:not(.secondary)');
-    let place = 'natural';
-    // Measured through a header attribute and the CSS, never `first.style`: removing an inline
-    // property leaves an empty `style` attribute behind, and public pages carry none.
-    if (available < 0 && first) {
-      const natural = first.getBoundingClientRect().width;
-      header.toggleAttribute('data-narrowest', true);
-      const narrowest = first.getBoundingClientRect().width;
-      header.toggleAttribute('data-narrowest', false);
-      place = actionFit({ available, natural, narrowest });
+    // The identity is measured while a name beside a logo lies out of the flow: the logo alone. A
+    // name that stands alone counts at its width on one line, so the bar's candidates leave before
+    // it takes a second.
+    let identityWidth = identity.getBoundingClientRect().width;
+    let yields = 0;
+    if (alone) {
+      const { flexBasis, minWidth } = getComputedStyle(identity);
+      const { one, two } = textWidths(alone);
+      identityWidth = Math.max(one, px(minWidth));
+      yields = nameYields({ one: identityWidth, two, floor: px(flexBasis) });
     }
+    const available = width - identityWidth - gap - toolsWidth;
+    // When the identity, the first call to action and Menu do not fit one row, the call to action's
+    // label may take a second line inside the button (Dreamkit's phone header), if that is enough.
+    // Otherwise it leaves for the panel. Its size there is the text with the button's own padding
+    // and border: the button is never wider than the row, so with a long label its width says
+    // nothing about the text. A fraction to spare: in a box of its exact width a label can still
+    // wrap once more, by rounding.
+    let place = 'natural';
+    let actionSize = 0;
+    if (available + yields < 0 && first) {
+      const natural = first.getBoundingClientRect().width;
+      const own = getComputedStyle(first);
+      const around =
+        px(own.paddingLeft) +
+        px(own.paddingRight) +
+        px(own.borderLeftWidth) +
+        px(own.borderRightWidth);
+      actionSize = Math.ceil(textWidths(first).two + around + 0.25);
+      place = actionFit({ available: available + yields, natural, narrowest: actionSize });
+    }
+    header.toggleAttribute('data-measuring', false);
     const count = fit({ costs, available, shown });
     // A candidate that leaves the bar never takes the focus with it: its dropdown or language
     // list closes and the focus moves to Menu, which stays and holds the same entry (brief § 2).
@@ -299,6 +354,9 @@ function enhance(header) {
     if (place === 'out') leaving.push(first);
     if (leaving.some((c) => c.contains(document.activeElement))) summary?.focus();
     shown = count;
+    // Through the constructed rule and the CSS, never `first.style`: removing an inline property
+    // leaves an empty `style` attribute behind, and public pages carry none.
+    if (place === 'tight') rootRule()?.style.setProperty('--site-action-size', `${actionSize}px`);
     header.toggleAttribute('data-tight', place === 'tight');
     header.toggleAttribute('data-action-out', place === 'out');
     candidates.forEach((c, i) => c.toggleAttribute('data-shown', i < count));
@@ -315,8 +373,9 @@ function enhance(header) {
       .filter((el) => el?.getClientRects().length)
       .map((el) => el.getBoundingClientRect());
     const oneRow = Math.max(...parts.map((r) => r.top)) < Math.min(...parts.map((r) => r.bottom));
+    header.toggleAttribute('data-stacked', !oneRow);
     const height = header.getBoundingClientRect().height;
-    const rule = stickyRule();
+    const rule = rootRule();
     const sticky = !!rule && stickyFits({ oneRow, height, viewport: window.innerHeight });
     header.toggleAttribute('data-sticky', sticky);
     if (sticky) rule.style.setProperty('--site-sticky-block-size', `${Math.ceil(height)}px`);

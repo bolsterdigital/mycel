@@ -11,7 +11,8 @@
 // is no taller than its logo (at most 3rem) or a tap target, plus 0.75rem above and below. A logo
 // that carries the name stands alone (MY-275). A first call to action whose longest word does not
 // fit beside the logo and Menu on a phone leaves the bar for the top of the panel (MY-284, as
-// Frisse Wind's "Doe mee aan de massaclaim"); Otterdam's keeps its place.
+// Frisse Wind's "Doe mee aan de massaclaim"); Otterdam's keeps its place. A site without a logo
+// comes last (name-only.ts).
 // Assertions are relational (a prefix of the order, one row, below the header), never a count of
 // links or a pixel width: CI's font is wider than a Mac's.
 // Rejected: a new spec file (the spec budget is full; ui-gate.spec.ts calls this) and checking
@@ -26,6 +27,7 @@ import { expectNoAxeViolations } from '../../axe';
 import { layoutGate, setTextSize } from '../../layout';
 import { isA11y } from '../../project';
 import { publishMenus } from '../seed';
+import { exerciseNameOnly } from './name-only';
 
 const doc = (content: object[]) => ({ type: 'doc' as const, content });
 const linked = (i: number) => ({
@@ -365,4 +367,6 @@ export async function exerciseSticky(page: Page, slug: string, tenantId: string)
   await expect(first).toBeHidden();
   await layoutGate(page, 'long call to action at 320 px and 200% text', '.site-header');
   await setTextSize(page, '');
+
+  await exerciseNameOnly(page, { slug, tenantId }, header);
 }
