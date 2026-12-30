@@ -138,6 +138,11 @@ export async function exerciseVisits(page: Page) {
     await expect(
       page.locator('#visits-classes-table tbody tr').filter({ hasText: 'Zoekmachine' })
     ).toContainText('5');
+    // No row for a class that is never reported: "direct" is in the last one.
+    await expect(page.locator('#visits-classes-table tbody tr')).toHaveCount(6);
+    await expect(page.locator('#visits-classes-table tbody tr').last()).toContainText(
+      'Direct of niet doorgegeven'
+    );
     await expectNoAxeViolations(page);
 
     // A counter that answers late holds up its own screen, never the dashboard.

@@ -50,6 +50,9 @@ export function requireOwnVisitSite(
     );
 }
 
+/** `direct` is never reported (ADR 044 rule 8): a row of it would say zero for "we do not know". */
+const REPORTED = ArrivalClass.exclude(['direct']);
+
 const Count = z.number().int().nonnegative();
 const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
@@ -70,10 +73,8 @@ export const SiteVisits = z.discriminatedUnion('available', [
     to: Day,
     days: z.array(z.object({ day: Day, visitors: Count })),
     pages: z.array(z.object({ path: z.string(), visitors: Count })),
-    /** Every class in a fixed order, then `none`: the visits that reported no class. */
-    classes: z.array(
-      z.object({ class: z.enum([...ArrivalClass.options, 'none']), visitors: Count })
-    ),
+    /** Every class a pageview reports, in a fixed order, then `none`: direct or not given. */
+    classes: z.array(z.object({ class: z.enum([...REPORTED.options, 'none']), visitors: Count })),
   }),
 ]);
 export type SiteVisits = z.infer<typeof SiteVisits>;
@@ -99,7 +100,7 @@ async function visitsOf(ctx: TransactionContext, period: VisitPeriod): Promise<S
       days,
       pages,
       classes: [
-        ...ArrivalClass.options.map((c) => ({ class: c, visitors: classes.get(c) ?? 0 })),
+        ...REPORTED.options.map((c) => ({ class: c, visitors: classes.get(c) ?? 0 })),
         { class: 'none' as const, visitors: classes.get(null) ?? 0 },
       ],
     };
@@ -114,7 +115,7 @@ export const getSiteVisits = defineUseCase({
   name: 'analytics.visit.get',
   kind: 'query',
   description:
-    "Read how many people visited this site's public pages in the last `days` days, today included: per day, per page (the fifty most visited) and per class of how they arrived, `none` for visits that reported none. An estimate by an outside counter, never an exact number: anyone can post a count, and blockers lower it. Somebody who came on two days counts on both, so the days do not add up to a number of people. `available: false` with a `reason` when the host has not connected the site (`not-connected`), the connected name is no longer this site's (`not-own-site`) or the counter did not answer (`no-answer`); that is not zero.",
+    "Read how many people visited this site's public pages in the last `days` days, today included: per day, per page (the fifty most visited) and per class of how they arrived, `none` for visits that came directly or reported no class. An estimate by an outside counter, never an exact number: anyone can post a count, and blockers lower it. Somebody who came on two days counts on both, so the days do not add up to a number of people. `available: false` with a `reason` when the host has not connected the site (`not-connected`), the connected name is no longer this site's (`not-own-site`) or the counter did not answer (`no-answer`); that is not zero.",
   requires: 'tenant:admin',
   input: z.object({ days: z.coerce.number().int().min(1).max(366).default(30) }).strict(),
   output: SiteVisits,

@@ -10,7 +10,7 @@ Measurement is optional and off for every site until an administrator names a Pl
 | --------------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `analytics.settings.get`    | `tenant:admin` | The setting with its version, whether anything is counted, the site's primary hostname and whether the configured site matches it |
 | `analytics.settings.update` | `tenant:admin` | Sets `plausibleDomain` to a hostname of this site, or clears it, and `arrivals`, at a known version; audited like every command   |
-| `analytics.tracker.get`     | `content:read` | `{ plausibleDomain }` only, null when nothing is counted, for the public site; readable by anonymous visitors                     |
+| `analytics.tracker.get`     | `content:read` | `{ plausibleDomain, arrivals }` only, null and false when nothing is counted, for the public site; readable by anonymous visitors |
 | `analytics.visit.get`       | `tenant:admin` | Visitors per day, page and class over the last `days` days, or why they are not available                                         |
 
 `plausibleDomain` is a Plausible **site identifier** such as `example.org`: lower-case DNS labels joined by dots, at least two labels, at most 253 characters. A scheme, port, path, query, fragment, user info or whitespace inside is refused; surrounding whitespace and upper case are normalised. It is never a URL Mycel fetches, never a script and never a CSP source. `null` is off, the default for every site. Editors cannot change it: which third party counts the site's visitors is the administrator's decision, like retention.
@@ -45,13 +45,17 @@ The reported path is rebuilt from the published item with `contentPath`, never t
 
 ## What the browser sends
 
-Only the published content route asks for the decision, after the item has loaded; every other public route (confirmation, reader, giving, donation, search, people, media, feeds, errors) has no published item and gets nothing. An eligible page carries one tag, `<script defer src="/_site/pageview.js">`, with three data attributes: the fixed Plausible endpoint, the site identifier and the absolute URL of the decided path on the site's primary hostname. The script reads those attributes and nothing else of the page: not the browser's address, title, referrer, cookies or storage. It posts one request:
+Only the published content route asks for the decision, after the item has loaded; every other public route (confirmation, reader, giving, donation, search, people, media, feeds, errors) has no published item and gets nothing. An eligible page carries one tag, `<script defer src="/_site/pageview.js">`, with three data attributes: the fixed Plausible endpoint, the site identifier and the absolute URL of the decided path on the site's primary hostname. The script reads those attributes and nothing else of the page: not the browser's address, title, referrer, cookies or storage; where the site records arrivals it reads the address and the referrer as well, as described below. It posts one request:
 
 ```json
 { "n": "pageview", "u": "https://example.org/articles/over-ons", "d": "example.org", "r": null }
 ```
 
-The request carries no referrer and no credentials. Plausible's own script is not used: it reports the browser's address and referrer and would be a third-party script on the page. The identifier is part of the page's ETag, so switching measurement on or off is never hidden behind a cached `304`.
+The request carries no referrer and no credentials.
+
+**Where the site records [arrivals](#arrivals)** the tag has a fourth attribute, `data-arrival`: the address of core's `arrival-class.ts`, published by the web build under a name that changes with its content. The script then reads the browser's referrer and address, gives them to that module, and adds the class to the decided address: `"u": "https://example.org/articles/over-ons?utm_source=search"`. So the browser and the server use one function and one list. Nothing the class was derived from is sent, and an edition is sent as `edition`, never with its id. `direct`, a visitor from the site itself, and a module that does not load are sent as no source. The class is derived in the browser because the page is cached and shared: its HTML is the same for every visitor. One difference with the server remains: a browser cannot ask whether this site sent the edition in the address, so the id of any edition reads as `edition`.
+
+Plausible's own script is not used: it reports the browser's address and referrer and would be a third-party script on the page. The identifier and the module's address are part of the page's ETag, so switching measurement or arrivals on or off is never hidden behind a cached `304`.
 
 All sites count to one Plausible installation, `PLAUSIBLE_ORIGIN` in core (`https://analytics.dreamkit.eu`, EU-hosted). It is the only origin added to the Content-Security-Policy, as `connect-src`; `script-src` stays `'self'`. A tenant never chooses where its visitors' browsers send requests: an installation with its own Plausible changes the constant and the policy together, in review.
 
@@ -69,7 +73,7 @@ When the script runs, the visitor's browser contacts Plausible directly. Plausib
 
 **The numbers are an estimate** ([ADR 044](../adr/044-results-from-own-data-and-arrival.md) rule 10). Anyone can post a count, blockers lower it, and a person who comes on two days counts on both. They feed no goal, milestone or public number.
 
-**The classes** are those of [Arrivals](#arrivals), as Plausible kept them under `visit:utm_source`; its own dimension `visit:source` rewrites some of them. The pageview script does not report a class yet, so every visit is under `none` until it does.
+**The classes** are those of [Arrivals](#arrivals), as Plausible kept them under `visit:utm_source`; its own dimension `visit:source` rewrites some of them. A visit that came directly or from which no class was given is under `none`, shown as "Direct or not given"; there is no row for `direct`, because no pageview reports it.
 
 **In the admin** the numbers stand on the visits screen, `/admin/<site>/bezoek`, for a site administrator: the days newest first, the pages and, where the site keeps arrivals, the classes, over the last 7, 30 or 90 days. It says "estimate" under its title, shows no total, and says "not available" with the reason in place of the tables. The dashboard's widget links there and does not ask the counter itself, because the use case waits for it up to four seconds: a script fetches the screen once the dashboard stands and copies its one sentence, today and yesterday or the reason (`static/_admin/visits-brief.js`). Without JavaScript the link is the path.
 
@@ -77,7 +81,7 @@ When the script runs, the visitor's browser contacts Plausible directly. Plausib
 
 ## Arrivals
 
-With `arrivals` on, a submission of a form keeps how the visitor reached the page ([ADR 044](../adr/044-results-from-own-data-and-arrival.md) rules 4 to 7): `{ "class": ..., "editionId"?: ... }`, with one class of a closed list. The first line that fits decides (`arrivalClassOf`, `packages/core/src/analytics/arrival.ts`):
+With `arrivals` on, a counted pageview reports the class of its visit ([What the browser sends](#what-the-browser-sends)), and a submission of a form keeps how the visitor reached the page ([ADR 044](../adr/044-results-from-own-data-and-arrival.md) rules 4 to 7): `{ "class": ..., "editionId"?: ... }`, with one class of a closed list. The first line that fits decides (`arrivalClassOf`, `packages/core/src/analytics/arrival-class.ts`):
 
 | Class     | When                                                                                             |
 | --------- | ------------------------------------------------------------------------------------------------ |
@@ -91,7 +95,7 @@ With `arrivals` on, a submission of a form keeps how the visitor reached the pag
 
 No link in a mail carries `edition` yet, so that class stays empty until the mail does.
 
-**What is never kept.** The server that renders the page derives the class and lets go of the rest: no referring address or host, search term, `utm_` value or click id reaches the database, a log line or another service. There is no cookie; the class travels in the form as the hidden field `_arrival` and comes back with the post, also after a refused one. A page with a form is served `no-store`, so no visitor gets the class of another. Mycel's request log has the route and not the address. A proxy or a load balancer in front can log the address and the referrer by itself; that is outside this contract ([self-hosting](../self-hosting.md#certificates-and-custom-domains)).
+**What is never kept.** The server that renders the page derives the class and lets go of the rest: no referring address or host, search term, `utm_` value or click id reaches the database, a log line or another service. The visit counter gets the class of a pageview and nothing else of it. There is no cookie; the class travels in the form as the hidden field `_arrival` and comes back with the post, also after a refused one. A page with a form is served `no-store`, so no visitor gets the class of another. Mycel's request log has the route and not the address. A proxy or a load balancer in front can log the address and the referrer by itself; that is outside this contract ([self-hosting](../self-hosting.md#certificates-and-custom-domains)).
 
 **It is not trusted.** `form.submit` takes `arrival` as an optional field; a class outside the list, or an edition this site did not send, is no arrival. That never refuses the submission. A visitor can claim another class, as they can send another referrer.
 

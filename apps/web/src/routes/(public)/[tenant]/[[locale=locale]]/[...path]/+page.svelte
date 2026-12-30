@@ -90,6 +90,7 @@
         data-endpoint={data.pageview.endpoint}
         data-domain={data.pageview.domain}
         data-url={data.pageview.url}
+        data-arrival={data.pageview.arrival}
       ></script>{/if}
     {#if data.embeds.length > 0}<script defer src="/_site/embed.js"></script>{/if}
     {#if data.model.blocks.some((block) => block.type === 'video' && block.play)}<script

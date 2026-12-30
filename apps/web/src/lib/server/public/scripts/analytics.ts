@@ -5,6 +5,9 @@
 // decision's path on the site's primary hostname (`siteUrls`, ADR 014 rule 6), so the request's
 // own address, query, fragment and alias host never reach `static/_site/pageview.js`.
 //
+// Where the site records arrivals the tag also names the module that classes a visit (ADR 044
+// rule 8). The page is cached and shared, so the class itself is derived in the browser, never here.
+//
 // Only `[...path]` asks: every other public route (confirm, reader, my-giving, donation, search,
 // people, media, feeds, errors) has no published item and therefore no tag. The identifier is
 // read once per request like the general settings, and it is part of the item's ETag
@@ -20,13 +23,21 @@ import {
   type PageviewRequest,
   type PublishedItem,
 } from '@mycel/core';
+import arrivalClassModule from '@mycel/core/arrival-class?url&no-inline';
 import { runtime } from '../../runtime.js';
 import { siteTenant, siteUrls, type Site } from '../../site.js';
 
-const trackerBySite = new WeakMap<Site, Promise<string | null>>();
+/** What a site's pageviews need, part of a page's ETag: a build that moves the module changes it. */
+export interface SiteTracker {
+  domain: string;
+  /** The address of core's `arrival-class.ts`, or null where the site records no arrivals. */
+  arrival: string | null;
+}
 
-/** The site's Plausible identifier, or null when measurement is off; read once per request. */
-export function siteTracker(site: Site): Promise<string | null> {
+const trackerBySite = new WeakMap<Site, Promise<SiteTracker | null>>();
+
+/** What the site counts with, or null when measurement is off; read once per request. */
+export function siteTracker(site: Site): Promise<SiteTracker | null> {
   let found = trackerBySite.get(site);
   if (!found) {
     found = runtime()
@@ -35,16 +46,17 @@ export function siteTracker(site: Site): Promise<string | null> {
         anonymousPrincipal(siteTenant(site), ['content:read']),
         {}
       )
-      .then(({ plausibleDomain }) => plausibleDomain);
+      .then(({ plausibleDomain: domain, arrivals }) =>
+        domain === null ? null : { domain, arrival: arrivals ? arrivalClassModule : null }
+      );
     trackerBySite.set(site, found);
   }
   return found;
 }
 
 /** What `static/_site/pageview.js` reads from its tag. */
-export interface PageviewTag {
+export interface PageviewTag extends SiteTracker {
   endpoint: string;
-  domain: string;
   /** Absolute, on the primary hostname, with the decision's path and nothing else. */
   url: string;
 }
@@ -60,11 +72,12 @@ export async function pageviewTag(
   item: Pick<PublishedItem, 'type' | 'slug' | 'access'>,
   locale: string
 ): Promise<PageviewTag | null> {
-  const domain = await siteTracker(site);
-  if (domain === null) return null;
+  const tracker = await siteTracker(site);
+  if (tracker === null) return null;
   const decision = pageviewDecision(publishedRequest(site, response, item, locale));
   if (!decision.eligible) return null;
-  return { endpoint: PLAUSIBLE_EVENT_ENDPOINT, domain, url: (await siteUrls(site))(decision.path) };
+  const url = (await siteUrls(site))(decision.path);
+  return { endpoint: PLAUSIBLE_EVENT_ENDPOINT, ...tracker, url };
 }
 
 /** The response a published item's route is about to send, as far as the route knows it. */

@@ -115,8 +115,6 @@ export const admin = {
   'admin.visits.pages.none': 'No page was visited in this period.',
   'admin.visits.classes.title': 'How visitors arrived',
   'admin.visits.classes.intro': 'How visitors reached the site, over the whole period.',
-  'admin.visits.classes.direct': 'Direct',
-  'admin.visits.classes.none': 'Not reported',
   'admin.visits.col.day': 'Day',
   'admin.visits.col.page': 'Page',
   'admin.visits.col.visitors': 'Visitors',

@@ -55,8 +55,7 @@
     social: 'admin.campaign.arrival.social',
     website: 'admin.campaign.arrival.website',
     tagged: 'admin.campaign.arrival.tagged',
-    direct: 'admin.visits.classes.direct',
-    none: 'admin.visits.classes.none',
+    none: 'admin.campaign.arrival.direct',
   } as const;
 </script>
 

@@ -4,7 +4,7 @@
 // network, not from the HTML: the address is the decision's path on the primary hostname, even
 // when the page was opened by its development path form with a token in a query value and a
 // fragment. A restricted item, a confirm page, a missing page and a failed form post get no tag.
-// The ETag follows the setting. In `a11y` the browser runs the script and the CSP refuses any
+// The ETag follows the setting. With arrivals on the request says the class of the visit too. In `a11y` the browser runs the script and the CSP refuses any
 // other origin; in `no-js` the same pages are whole without it. The pure decision is core's
 // `analytics.test.ts`; the script's refusal to read the page is `analytics.test.ts` in the web.
 import { expect, test, type Page, type Request } from '@playwright/test';
@@ -63,14 +63,14 @@ async function seed(slug: string) {
     await item('lid-12345678', 'page');
     await item('besloten', 'article', { level: 'members', teaser: 'lead' });
   });
-  const set = async (plausibleDomain: string | null) => {
+  const set = async (plausibleDomain: string | null, arrivals = false) => {
     const { version } = await withInvoker((invoker) =>
       invoker.run(useCases.getAnalyticsSettings, system, {})
     );
     await withInvoker((invoker) =>
       invoker.run(useCases.updateAnalyticsSettings, system, {
         baseVersion: version,
-        settings: { plausibleDomain, arrivals: false },
+        settings: { plausibleDomain, arrivals },
       })
     );
   };
@@ -78,13 +78,13 @@ async function seed(slug: string) {
 }
 
 /** The pageview the browser posts on `path`, read from the network; Plausible is not contacted. */
-async function sentPageview(page: Page, path: string) {
+async function sentPageview(page: Page, path: string, referer?: string) {
   const sent: Request[] = [];
   await page.route(PLAUSIBLE_EVENT_ENDPOINT, (route) => {
     sent.push(route.request());
     return route.fulfill({ status: 202, body: 'ok' });
   });
-  await page.goto(path);
+  await page.goto(path, referer ? { referer } : {});
   await expect.poll(() => sent.length).toBe(1);
   await page.unroute(PLAUSIBLE_EVENT_ENDPOINT);
   const [request] = sent as [Request];
@@ -142,6 +142,32 @@ export async function exercisePageviews(page: Page, baseURL: string) {
     });
     expect(post.status()).toBeGreaterThanOrEqual(400);
     expect((await post.text()).match(TAG)).toBeNull();
+
+    // Recording arrivals adds the module to the tag and changes the ETag, never the class: the page
+    // is the same for a visitor from a search engine, and any cache may keep it.
+    expect(on.body).not.toContain('data-arrival');
+    await set(platform, true);
+    const classed = await page.request.get(`/${slug}/over-ons`, {
+      headers: { referer: 'https://www.google.com/' },
+    });
+    const module = (await classed.text()).match(/data-arrival="([^"]+)"/)?.[1];
+    expect(classed.headers()['etag']).not.toBe(on.res.headers()['etag']);
+    expect(await (await page.request.get(`/${slug}/over-ons`)).text()).toBe(await classed.text());
+    const served = await page.request.get(module!);
+    expect(served.headers()['content-type']).toContain('javascript');
+    if (js) {
+      const from = async (referer?: string, query = '') =>
+        (await sentPageview(page, `/${slug}/over-ons${query}`, referer)).body.u;
+      const term = '?q=geheim';
+      expect(await from(`https://www.google.com/search${term}`)).toBe(
+        `${primary}/over-ons?utm_source=search`
+      );
+      expect(await from('https://t.co/x', '?utm_campaign=geheim')).toBe(
+        `${primary}/over-ons?utm_source=tagged`
+      );
+      expect(await from()).toBe(`${primary}/over-ons`);
+    }
+    await set(platform);
 
     // A slug shaped like a number is counted under its type, in either locale.
     expect((await html(`/${slug}/lid-12345678`)).body).toContain(`data-url="${primary}/-"`);

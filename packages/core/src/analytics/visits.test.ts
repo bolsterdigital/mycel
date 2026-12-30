@@ -53,7 +53,7 @@ function setup(answer?: () => never) {
 }
 
 describe('analytics.visit.get', () => {
-  it('answers the days, pages and every class, for the last days up to today', async () => {
+  it('answers the days, pages and every class a pageview reports, for the last days up to today', async () => {
     const { asked, connect, read } = setup();
     connect(SITE, 'example.org');
     expect(await read(SITE, { days: 7 })).toEqual({
@@ -68,7 +68,6 @@ describe('analytics.visit.get', () => {
         { class: 'social', visitors: 0 },
         { class: 'website', visitors: 0 },
         { class: 'tagged', visitors: 0 },
-        { class: 'direct', visitors: 0 },
         { class: 'none', visitors: 1 },
       ],
     });

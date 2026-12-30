@@ -3,10 +3,11 @@
 // and a token in a query value pass the route rules (neither is a `confirm` segment or a `token`
 // key), so the only thing that keeps them out of Plausible is that the reported URL comes from
 // `decision.path`. This runs the real static file in a sandbox whose `location`, `document.URL`,
-// `document.referrer`, `document.title`, cookies and storage throw when read.
+// `document.referrer`, `document.title`, cookies and storage throw when read. Where the site records
+// arrivals the script may read the address and the referrer, and only a class of them leaves.
 import { readFileSync } from 'node:fs';
-import { runInNewContext } from 'node:vm';
-import { describe, expect, it } from 'vitest';
+import { constants, runInNewContext } from 'node:vm';
+import { describe, expect, it, vi } from 'vitest';
 import { PLAUSIBLE_EVENT_ENDPOINT, PLAUSIBLE_ORIGIN, pageviewDecision } from '@mycel/core';
 
 const script = readFileSync(
@@ -18,7 +19,11 @@ function forbidden(name: string): never {
   throw new Error(`pageview.js read ${name}`);
 }
 
-function run(dataset: Record<string, string> | null) {
+/** Runs the script; with `visit` the two values a class is derived from can be read. */
+function run(
+  dataset: Record<string, string> | null,
+  visit?: { referrer: string; address: string }
+) {
   const sent: { url: string; init: RequestInit }[] = [];
   const trap = (name: string) =>
     new Proxy({}, { get: (_, key) => forbidden(`${name}.${String(key)}`) });
@@ -26,12 +31,17 @@ function run(dataset: Record<string, string> | null) {
     { currentScript: dataset ? { dataset } : null },
     {
       get: (target, key) =>
-        key === 'currentScript' ? target.currentScript : forbidden(`document.${String(key)}`),
+        key === 'currentScript'
+          ? target.currentScript
+          : key === 'referrer' && visit
+            ? visit.referrer
+            : forbidden(`document.${String(key)}`),
     }
   );
   const context = {
     document,
-    location: trap('location'),
+    location: visit ? { href: visit.address } : trap('location'),
+    URL,
     localStorage: trap('localStorage'),
     sessionStorage: trap('sessionStorage'),
     navigator: trap('navigator'),
@@ -42,7 +52,9 @@ function run(dataset: Record<string, string> | null) {
     },
   };
   (context as Record<string, unknown>)['window'] = context;
-  runInNewContext(script, context);
+  runInNewContext(script, context, {
+    importModuleDynamically: constants.USE_MAIN_CONTEXT_DEFAULT_LOADER,
+  });
   return sent;
 }
 
@@ -76,6 +88,50 @@ describe('the pageview script', () => {
     expect(run(null)).toEqual([]);
     expect(run({ ...dataset, url: '' })).toEqual([]);
     expect(run({ endpoint: dataset.endpoint, domain: dataset.domain })).toEqual([]);
+  });
+
+  describe('where the site records arrivals', () => {
+    // The file the build publishes, not a stand-in: the lists in it are the server's.
+    const arrival = import.meta.resolve('@mycel/core/arrival-class');
+    const EDITION = '01900000-0000-7000-8000-0000000000ed';
+    const reported = async (referrer: string, query = '', module = arrival) => {
+      const address = `https://www.example.org/x${query}#geheim`;
+      const sent = run({ ...dataset, arrival: module }, { referrer, address });
+      await vi.waitFor(() => expect(sent).toHaveLength(1));
+      const text = String(sent[0]!.init.body);
+      expect(text).not.toMatch(/geheim|google|t\.co|krant/);
+      expect(text).not.toContain(EDITION);
+      const { u, ...rest } = JSON.parse(text) as { u: string };
+      expect(rest).toEqual({ n: 'pageview', d: 'example.org', r: null });
+      expect(u.startsWith(dataset.url)).toBe(true);
+      return u.slice(dataset.url.length);
+    };
+
+    it('gets a file that imports nothing, because the build publishes it as it is', () => {
+      const code = readFileSync(new URL(arrival), 'utf8').replace(
+        /\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm,
+        ''
+      );
+      expect(code).toContain('reportedClass');
+      expect(code).not.toMatch(/\bimport\b|\bfrom\s*['"]/);
+    });
+
+    it('sends the class and nothing it was derived from', async () => {
+      expect(await reported('https://www.google.nl/search?q=geheim')).toBe('?utm_source=search');
+      expect(await reported('https://t.co/geheim')).toBe('?utm_source=social');
+      expect(await reported('https://krant.example/geheim')).toBe('?utm_source=website');
+      expect(await reported('', '?utm_campaign=geheim')).toBe('?utm_source=tagged');
+      expect(await reported('', `?edition=${EDITION}`)).toBe('?utm_source=edition');
+    });
+
+    it('sends no source for a direct visit or one from the site itself', async () => {
+      expect(await reported('')).toBe('');
+      expect(await reported('https://example.org/geheim')).toBe('');
+    });
+
+    it('still counts the visit when the module does not load', async () => {
+      expect(await reported('https://t.co/x', '', 'file:///nergens.js')).toBe('');
+    });
   });
 
   it('gets a path the route rules let through only as the published item', () => {

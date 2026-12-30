@@ -27,6 +27,7 @@ export * from './money/self-service.js';
 export * from './money/giving-mail.js';
 export * from './analytics/model.js';
 export * from './analytics/arrival.js';
+export * from './analytics/arrival-class.js';
 export * from './analytics/eligibility.js';
 export * from './analytics/ports.js';
 export * from './analytics/service.js';

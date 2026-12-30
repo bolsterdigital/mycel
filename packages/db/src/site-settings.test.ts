@@ -231,13 +231,16 @@ describe.skipIf(skip)('site settings conformance', () => {
           .execute();
       });
     await store(hostB);
-    expect(await invoker.run(useCases.getAnalyticsTracker, principal, {})).toEqual(off);
+    expect(await invoker.run(useCases.getAnalyticsTracker, principal, {})).toEqual({
+      ...off,
+      arrivals: false,
+    });
     expect(await invoker.run(useCases.getAnalyticsSettings, principal, {})).toMatchObject({
       value: { plausibleDomain: hostB },
       counting: false,
     });
     expect(await invoker.run(useCases.getAnalyticsTracker, systemPrincipal(b, 'test'), {})).toEqual(
-      { plausibleDomain: null }
+      { plausibleDomain: null, arrivals: false }
     );
     // The app role sees no other tenant's row, whatever it asks for.
     const leaked = await app.transaction().execute(async (trx) => {
@@ -250,14 +253,20 @@ describe.skipIf(skip)('site settings conformance', () => {
     });
     expect(leaked).toEqual([]);
     await store('https://evil.example/x.js');
-    expect(await invoker.run(useCases.getAnalyticsTracker, principal, {})).toEqual(off);
+    expect(await invoker.run(useCases.getAnalyticsTracker, principal, {})).toEqual({
+      ...off,
+      arrivals: false,
+    });
     // Clearing it at the current version stops the tracker read at once.
     const { version } = await invoker.run(useCases.getAnalyticsSettings, principal, {});
     await invoker.run(useCases.updateAnalyticsSettings, principal, {
       baseVersion: version,
       settings: { ...off, arrivals: false },
     });
-    expect(await invoker.run(useCases.getAnalyticsTracker, principal, {})).toEqual(off);
+    expect(await invoker.run(useCases.getAnalyticsTracker, principal, {})).toEqual({
+      ...off,
+      arrivals: false,
+    });
   });
   it('keeps the integration setting per tenant, off by default and off when unreadable', async () => {
     const principal = systemPrincipal(a, 'test');
