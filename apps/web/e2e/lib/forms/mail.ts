@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { useCases, type Principal } from '@mycel/core';
+import { outlineProblems } from '../admin/outline';
 import { expectNoAxeViolations } from '../axe';
 import { withInvoker } from '../invoker';
 import { layoutGate, NARROW, setTextSize } from '../layout';
@@ -50,12 +51,10 @@ export async function authorMail(
   for (const [index, address] of fixture.team.entries()) {
     await draft.locator('[name="recipient"]').nth(index).fill(address);
   }
+  const condition = draft.locator('details:has([name="when.mode"])');
+  await expect(condition.locator('summary')).toContainText(locale === 'nl' ? 'Altijd' : 'Always');
+  await condition.locator('summary').click();
   await draft.locator('[name="when.mode"]').selectOption('atom');
-  await draft
-    .locator('fieldset')
-    .filter({ has: page.locator('[name="when.mode"]') })
-    .locator('details > summary')
-    .click();
   await draft.locator('[name="when.0.field"]').selectOption({
     label: locale === 'nl' ? 'Onderwerp' : 'Subject',
   });
@@ -77,15 +76,23 @@ export async function authorMail(
   await panel.locator('a[href*="editMail=delivery"]').click();
   await expect(enabled).toBeChecked();
   await panel.locator('form:has(#mail-enabled) button').click();
-  const saved = panel.locator('details[id^="mail-notification-"]');
-  await saved.locator(':scope > summary').click();
+  // At rest the row says who gets it and when, so nobody opens it only to look.
+  const saved = panel.locator('li[id^="mail-notification-"]');
+  await expect(saved).toContainText(fixture.team[1]!);
+  await expect(saved).toContainText(
+    locale === 'nl' ? 'Aan · Onderwerp gelijk aan Waarneming' : 'On · Subject equals Sighting'
+  );
+  await page.setViewportSize(NARROW);
+  await setTextSize(page, '200%');
+  await layoutGate(page, 'form mail at rest at 320px / 200%', '#form-notifications');
+  await setTextSize(page, '100%');
   await saved.locator('a[href*="editMail=action"]').click();
   await expect(saved.locator('[name="recipient"]').nth(1)).toHaveValue(fixture.team[1]!);
   await expect(saved.locator('[name="subject.en"]')).toHaveValue('Sighting');
 
-  await page.setViewportSize(NARROW);
   await setTextSize(page, '200%');
   await layoutGate(page, 'form mail actions at 320px / 200%', '#form-notifications');
+  expect(await outlineProblems(page)).toEqual([]);
   const group = saved.locator('.ui-actions');
   for (const action of await group.locator('.ui-button').all()) {
     const box = await action.boundingBox();

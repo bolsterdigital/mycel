@@ -3,7 +3,8 @@
      done with the row goes in `actions` and behaves as in a table (RowActions): in sight on hover
      and focus, always on a screen without hover. The link keeps the whole row; the actions lie over
      it on the line of the title, before the chevron, so the chevrons of a list stay in line. A row
-     too narrow for both has them under the link, always in sight. Rejected: a menu there, one more
+     too narrow for both has them under the link, always in sight. An email address in the title
+     may break after its @, and there first. Rejected: a menu there, one more
      step for the two actions that fit, and the actions after the chevron, which then stands halfway
      the row. -->
 <script lang="ts">
@@ -34,7 +35,9 @@
 {#snippet link()}
   <Button {...attributes} variant="link">
     <span class="copy">
-      <strong>{title}</strong>
+      <strong
+        >{#each title.split(/(?<=@)/) as part, i}{#if i}<wbr />{/if}{part}{/each}</strong
+      >
       {#if children}<span class="facts">{@render children()}</span>{/if}
     </span>
     <Icon name="chevron-right" />
@@ -65,8 +68,10 @@
     flex: none;
     margin-inline-start: auto;
   }
+  /* A column of a grid would be as wide as its longest word, and an email address ran off the row. */
   .copy {
-    display: grid;
+    display: flex;
+    flex-direction: column;
     gap: var(--space-0);
     /* Give the longest word room before reserving space for the chevron. */
     flex: 1 1 min-content;

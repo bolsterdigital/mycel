@@ -64,9 +64,11 @@
       ? [website, { kind: 'linkedin' as const, label: '', url: '' }, ...rest]
       : [website, fixed('linkedin'), ...rest];
   });
-  /** The links beside the fixed two: those with an address in sight, the empty places in a fold. */
+  /** The links beside the fixed two: what is filled in stands in sight, also when half of it was
+   *  refused, and the empty places in a fold. */
   const others = Array.from({ length: 10 }, (_, i) => i + 2);
-  const filled = (i: number) => !!value(`link.${i}.url`, links[i]?.url);
+  const filled = (i: number) =>
+    !!value(`link.${i}.url`, links[i]?.url) || !!value(`link.${i}.label`, links[i]?.label);
   const own = $derived(others.filter(filled));
   const spare = $derived(others.filter((i) => !filled(i)));
 </script>

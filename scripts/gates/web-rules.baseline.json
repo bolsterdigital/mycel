@@ -40,11 +40,5 @@
     "apps/web/src/routes/(admin)/admin/[tenant]/media/[id]/+page.svelte": 1,
     "apps/web/src/routes/(admin)/admin/[tenant]/nieuwsbrief/edities/[itemId]/+page.svelte": 7
   },
-  "admin-details": {
-    "apps/web/src/lib/admin/forms/Condition.svelte": 1,
-    "apps/web/src/lib/admin/forms/CopyFields.svelte": 1,
-    "apps/web/src/lib/admin/forms/Feeds.svelte": 1,
-    "apps/web/src/lib/admin/forms/FieldEditor.svelte": 2,
-    "apps/web/src/lib/admin/forms/Mail.svelte": 6
-  }
+  "admin-details": {}
 }

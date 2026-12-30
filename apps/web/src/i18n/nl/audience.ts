@@ -261,6 +261,8 @@ export const audience: Partial<Record<UiKey, string>> = {
   'admin.people.save': 'Opslaan',
   'admin.people.cancel': 'Terug naar het overzicht',
   'admin.people.saved': 'Opgeslagen.',
+  'admin.people.invalid':
+    'Dit kon niet worden opgeslagen. Elke link heeft een linktekst en een volledig adres nodig. Controleer ook de naam en de e-mailadressen.',
   'admin.people.conflict':
     'Dit record is gewijzigd of het adres is al in gebruik. Je invoer is bewaard. Herlaad voordat je opnieuw probeert.',
   'admin.people.slug': 'Pagina-adres',

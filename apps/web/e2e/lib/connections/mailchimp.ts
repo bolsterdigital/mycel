@@ -93,7 +93,7 @@ export async function mailchimpFlow(page: Page, request: APIRequestContext, loca
     const saved = page
       .locator('form[action="?/feed"]')
       .filter({ has: page.locator('input[name=id][value=newsletter]') });
-    await saved.locator('xpath=..').locator('summary').first().click();
+    await saved.locator('xpath=ancestor::details[1]/summary').click();
     await measure('feed');
     await withInvoker(async (i) => {
       const created = await i.run(useCases.createItem, principal, {

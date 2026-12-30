@@ -134,7 +134,7 @@ A list in which opening the row is the main thing to do, such as the fields of a
 - **Do** make the whole row one link without an underline and keep any other action outside it, with a tab stop of its own. **Don't** add an "Edit" button to a row that already opens.
 - What else can be done with the row goes in `actions` and follows [Row actions](#row-actions): text links on the line of the title, before the chevron, on hover and focus. A row under 30rem has them under the title, always in sight. The question of a `ConfirmAction` opens under the actions, which stay where they were.
 - **Catalogue**: `_ui#ui-navigation-row`.
-- **In the code: yes**, on forms, their fields, editions and newsletter lists.
+- **In the code: yes**, on forms, their fields and notifications, editions and newsletter lists.
 
 ## Row actions
 
@@ -227,13 +227,13 @@ What few people change, behind one press on the spot it is about. Chosen: a surf
 - **Component**: [`Fold`](../../apps/web/src/lib/admin/ui/fold/Fold.svelte); a `Fieldset` with `collapsed` is one around a group of fields. The general rule, when to fold and when to use a tab, a panel, a dialog or a page of its own, is the owner's (29 December 2026): show what most people need, a required field and an error; fold a few settings that are rarely changed; when in doubt, show.
 - **Tokens**: `--color-border-strong` with `--radius`; the whole surface is the target, at least `--tap` high. The chevron stands on the left and points down while the fold is closed, up while it is open; to the right it would mean another page.
 - The label says what is behind it, never only "More", and does not change. Under it stands how things are now (`current`), as stored or filled in; without a state that line is absent.
-- A refusal inside opens the fold (`open`). Never a fold inside a fold: show the inner part, or keep the empty places of a list in one fold.
+- A refusal inside opens the fold (`open`). Never a fold inside a fold: show the inner part, or keep the empty places of a list in one fold. A group of [`Condition`](../../apps/web/src/lib/admin/forms/Condition.svelte) shows the places in use and one more, and has a fold of its own (`fold`) only where it stands in none. `outlineProblems` (`e2e/lib/admin/outline.ts`) refuses a fold in a fold on every route.
 - A form that makes something new is folded behind a button (`button`), the screen's main action.
 - In the row of a filter bar a closed fold is as wide as its words; open, it takes a line of its own.
 - What opens but is no fold has its own component beside it: a row's menu, `ConfirmAction`, the parts of a block's card, `InsertPoint`, `HeroAltRow`, `NativeFields` and the navigation.
 - **Do** fold on the spot the settings are about. **Don't** write a `<details>` in a screen; `scripts/gates/web-rules.test.mjs` refuses it.
 - **Catalogue**: `_ui#ui-fold`.
-- **In the code: component yes, screens partly.** The form screens (`lib/admin/forms`) still have bare ones, some inside each other.
+- **In the code: yes.**
 
 ## Photo grid
 

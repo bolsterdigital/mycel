@@ -255,6 +255,8 @@ export const audience = {
   'admin.people.save': 'Save',
   'admin.people.cancel': 'Back to the list',
   'admin.people.saved': 'Saved.',
+  'admin.people.invalid':
+    'This could not be saved. Every link needs a label and a full address. Check the name and the email addresses too.',
   'admin.people.conflict':
     'This record changed or the address is already in use. Your input is kept. Reload before trying again.',
   'admin.people.slug': 'Page address',

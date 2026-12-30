@@ -215,6 +215,7 @@
           connections={data.connections}
           locale={data.locale}
           editable={allowed('connections:configure')}
+          refused={form && 'error' in form && form.action === 'feed' ? form.id : undefined}
         />{/if}
     </Section>
   {/if}

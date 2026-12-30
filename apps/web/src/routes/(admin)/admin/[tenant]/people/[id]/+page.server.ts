@@ -69,6 +69,7 @@ export const actions: Actions = {
     } catch (e) {
       const { status, body } = failureOf(refusalOf(e), 'save', {
         conflict: 'admin.people.conflict',
+        invalid: 'admin.people.invalid',
       });
       return fail(status, { ...body, values: fields(data) });
     }

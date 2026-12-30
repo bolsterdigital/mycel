@@ -240,7 +240,6 @@ export async function recoverField(page: Page, locale: string) {
   const operator = dependent.locator('#edit-active-0-op');
   await mode.locator('xpath=ancestor::details[1]/summary').click();
   await mode.selectOption('atom');
-  await target.locator('xpath=ancestor::details[1]/summary').click();
   await target.selectOption('naam');
   await operator.selectOption('present');
   const removing = await page.context().newPage();
@@ -355,7 +354,6 @@ export async function buildAndSubmit(page: Page, locale: string) {
     .filter({ has: page.locator('[name="active.mode"]') })
     .first();
   await active.locator('[name="active.mode"]').selectOption('atom');
-  await active.locator('details > summary').click();
   await active
     .locator('[name="active.0.field"]')
     .selectOption({ label: locale === 'nl' ? 'Onderwerp' : 'Subject' });
@@ -532,7 +530,7 @@ async function reorderFields(page: Page, locale: string, adminPath: string) {
   await expect(page.locator('#form-reorder')).toBeFocused();
   await expect(page.locator('button[name="step"][value^="up:"]')).toHaveCount(0);
   await expect(page.locator('#form-field-wat_zag_je')).toContainText(
-    nl ? 'Onderwerp Gelijk aan Waarneming' : 'Subject Equals Sighting'
+    nl ? 'Onderwerp gelijk aan Waarneming' : 'Subject equals Sighting'
   );
   await page.goto(adminPath);
 }
