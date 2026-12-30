@@ -209,6 +209,12 @@ describe('members and keys', () => {
       expect(await identity.membershipsOf(verified.id)).toEqual([
         { tenantId: TENANT, slug: 'probe', name: 'Probe', capabilities: ['content:write'] },
       ]);
+      const sitesOf = (issuer: string, subject: string) => identity.sitesOf({ issuer, subject });
+      expect(await sitesOf(ISSUER, 'b')).toEqual([
+        { tenantId: TENANT, slug: 'probe', name: 'Probe', status: 'active' },
+      ]);
+      expect(await sitesOf(ISSUER, 'a')).toEqual([]);
+      expect(await sitesOf('https://elsewhere.test', 'b')).toEqual([]);
     });
 
     it('keys on (issuer, subject): a changed address follows the operator, its proof does not', async () => {

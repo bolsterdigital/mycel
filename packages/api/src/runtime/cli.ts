@@ -27,6 +27,7 @@ import {
   VisitConnectionInput,
   type SiteVisibility,
   type TenantStatus,
+  siteAdminUrl,
 } from '@mycel/core';
 import {
   applyErasures,
@@ -602,7 +603,7 @@ async function main(argv: string[]): Promise<number> {
         for (const line of report.lines) console.log(line);
         for (const line of report.differences) console.error(`  ${line}`);
         if (report.differences.length) return 1;
-        console.log(`admin: ${new URL(`/admin/${report.slug}`, platform.platformOrigin).href}`);
+        console.log(`admin: ${siteAdminUrl(platform, report.slug)}`);
         break;
       }
       case 'erasures.apply': {
