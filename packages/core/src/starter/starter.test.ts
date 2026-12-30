@@ -24,7 +24,8 @@ import { STARTER_ATTEMPTS, STARTER_SENDER, requestStarter, runStarter } from './
 const NOW = new Date('2027-01-05T10:00:00.000Z');
 /** An AVIF's first bytes: all the memory image processor reads of one. */
 const PHOTO = new TextEncoder().encode('\0\0\0\x1cftypavif');
-const SITE = { locales: ['nl', 'en'] };
+const SITE = { name: 'Wilgenpark', defaultLocale: 'nl', locales: ['nl', 'en'] };
+const BY = { actorId: '0a1b2c3d', requestId: 'req-1' };
 const INPUT = { name: 'Vrienden van het Wilgenpark', locale: 'nl', topic: 'nature_climate' };
 
 /** An invoker that stops the run at the command `breaks` names, as a worker that is killed there. */
@@ -50,7 +51,7 @@ function fresh(plan: Record<string, boolean | number> = {}) {
     status: 'active',
   });
   const ask = (input: unknown = INPUT, site = SITE) =>
-    uow.run(admin, (ctx) => requestStarter(ctx, site, input));
+    uow.run(admin, (ctx) => requestStarter(ctx, site, input, BY));
   const jobs = () => uow.store.jobs.filter((j) => j.type === 'starter.place');
   /** What the worker does with the open job, and what the queue keeps of it. */
   const work = async (attempt = 1) => {
@@ -104,6 +105,38 @@ describe('asking for the examples', () => {
     expect(await row()).toEqual(queued);
   });
 
+  it('leaves one audit row per time the site enters the queue, and none for a refusal', async () => {
+    const { ask, uow, admin } = fresh();
+    const rows = () => uow.store.for(TENANT).audit.filter((r) => r.actorKind === 'platform');
+    await expectCode(ask({ ...INPUT, topic: 'cats' }), 'invalid_input');
+    expect(rows()).toEqual([]);
+    await ask();
+    await ask();
+    expect(rows()).toEqual([
+      expect.objectContaining({
+        tenantId: TENANT,
+        actorId: BY.actorId,
+        operation: 'platform.starter.request',
+        effect: null,
+        result: 'ok',
+        requestId: BY.requestId,
+        subjectId: TENANT,
+      }),
+    ]);
+    // The answers are in no row: only their keyed hash is.
+    expect(JSON.stringify(rows())).not.toContain('Wilgenpark');
+    await uow.run(admin, (ctx) => ctx.starter.settle('failed', NOW));
+    await ask();
+    expect(rows()).toHaveLength(2);
+  });
+
+  it("takes the site's own name and first language for what is left out, and only from an object", async () => {
+    const { ask, jobs } = fresh();
+    await ask({ topic: 'other' });
+    expect(jobs()[0]!.payload).toMatchObject({ name: SITE.name, locale: 'nl' });
+    for (const none of [null, 5, 'nl', []]) await expectCode(fresh().ask(none), 'invalid_input');
+  });
+
   it('puts the job back when the queue lost it', async () => {
     const { ask, jobs, uow } = fresh();
     await ask();
@@ -139,9 +172,12 @@ describe('asking for the examples', () => {
     await expectCode(ask({ ...INPUT, locale: 'en' }), 'invalid_input', 'there are no examples');
     await expectCode(ask({ ...INPUT, topic: 'cats' }), 'invalid_input');
     await expectCode(ask({ ...INPUT, nmae: 'typo' }), 'invalid_input');
-    await expectCode(ask(INPUT, { locales: ['en'] }), 'invalid_input', 'the site is not in "nl"');
+    const english = { ...SITE, locales: ['en'] };
+    await expectCode(ask(INPUT, english), 'invalid_input', 'the site is not in "nl"');
     await expectCode(
-      uow.run({ ...admin, tenantStatus: 'suspended' }, (ctx) => requestStarter(ctx, SITE, INPUT)),
+      uow.run({ ...admin, tenantStatus: 'suspended' }, (ctx) =>
+        requestStarter(ctx, SITE, INPUT, BY)
+      ),
       'suspended'
     );
     expect(await row()).toBeNull();

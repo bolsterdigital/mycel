@@ -27,6 +27,14 @@ export interface AuditLog {
   /** Append one row to this tenant's log; there is no update and no delete. */
   record(entry: AuditEntry): Promise<void>;
   list(query: AuditListQuery): Promise<AuditEntry[]>;
+  /**
+   * When one of `operations` first succeeded for an actor of `actorKinds`, as far back as the log
+   * goes (`audit.retention`); null when none did.
+   */
+  firstSuccess(query: {
+    actorKinds: readonly AuditActorKind[];
+    operations: readonly string[];
+  }): Promise<Date | null>;
 }
 
 declare module '../ports.js' {

@@ -63,6 +63,9 @@ import {
   systemPrincipal,
   readUsage,
   releaseInvitation,
+  requestStarter,
+  siteChanges,
+  starterStanding,
   hasRunningGifts,
   paymentWebhookToken,
   supporterIngestSubscriber,
@@ -507,6 +510,7 @@ export function createRuntime(
   // The gifts are the site's own rows: read in its transaction, as its admin would (ADR 011).
   const runningGifts = (tenantId: string) =>
     uow.run(systemPrincipal(tenantId, 'platform'), hasRunningGifts);
+  const changes = siteChanges(invoker.registry);
   const platformApi: PlatformDeps | undefined = platformToken
     ? {
         token: platformToken,
@@ -537,6 +541,27 @@ export function createRuntime(
             return uow.run(
               systemPrincipal(id, 'platform', await identity.tenantAccess(id)),
               (ctx) => releaseInvitation(ctx, operatorId, { actorId, requestId: requestId ?? null })
+            );
+          },
+          get: async (id) => {
+            const tenant = await getTenant(authDb, id);
+            if (!tenant) return null;
+            const starter = await uow.run(
+              systemPrincipal(id, 'platform', await identity.tenantAccess(id)),
+              (ctx) => starterStanding(ctx, tenant, changes)
+            );
+            return { ...tenant, starter };
+          },
+          requestStarter: async (id, input) => {
+            const tenant = await getTenant(authDb, id);
+            if (!tenant) return null;
+            const { actorId, requestId } = by();
+            return uow.run(
+              systemPrincipal(id, 'platform', await identity.tenantAccess(id)),
+              async (ctx) => {
+                await requestStarter(ctx, tenant, input, { actorId, requestId: requestId ?? null });
+                return starterStanding(ctx, tenant, changes);
+              }
             );
           },
           remove: (id, input) => registerTenantRemoval(authDb, id, input, by(), runningGifts),

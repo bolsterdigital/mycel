@@ -1,5 +1,6 @@
 // The one row of `site_starter` (0119) over Postgres, in the tenant's transaction under RLS.
-// Settling is a conditional update, so of two runs that finish the same wait one finds the row.
+// Asking and settling are conditional writes, so of two requests at the same moment one puts the
+// site in the queue, and of two runs that finish the same wait one finds the row.
 
 import type { Kysely } from 'kysely';
 import type { StarterRepository } from '@mycel/core';
@@ -29,11 +30,14 @@ export function starterRepository(trx: Kysely<Database>, tenantId: string): Star
         requested_at: at,
         settled_at: null,
       };
-      await trx
+      const r = await trx
         .insertInto('site_starter')
         .values({ tenant_id: tenantId, ...asked })
-        .onConflict((oc) => oc.column('tenant_id').doUpdateSet(asked))
-        .execute();
+        .onConflict((oc) =>
+          oc.column('tenant_id').doUpdateSet(asked).where('site_starter.state', '=', 'failed')
+        )
+        .executeTakeFirst();
+      return (r.numInsertedOrUpdatedRows ?? 0n) > 0n;
     },
     async settle(state, at) {
       const r = await trx

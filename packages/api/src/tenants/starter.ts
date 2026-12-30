@@ -45,10 +45,13 @@ export async function awaitStarter(
   }
 }
 
+/** Who the audit row of the command names. */
+const CLI = { actorId: 'cli', requestId: null };
+
 /**
- * Ask for the examples of `site` and wait for them. `asked` is the input as its file holds it; the
- * site's own name and first language fill in for one that leaves them out. Says what happens, and
- * answers whether the site has its examples; a refusal is thrown as the use-case error it is.
+ * Ask for the examples of `site` and wait for them. `asked` is the input as its file holds it. Says
+ * what happens, and answers whether the site has its examples; a refusal is thrown as the use-case
+ * error it is.
  */
 export async function fillSite(
   { uow, identity }: { uow: UnitOfWork; identity: Pick<IdentityStore, 'tenantAccess'> },
@@ -58,8 +61,7 @@ export async function fillSite(
   wait?: Parameters<typeof awaitStarter>[1]
 ): Promise<boolean> {
   const principal = systemPrincipal(site.id, 'cli', await identity.tenantAccess(site.id));
-  const input = { name: site.name, locale: site.defaultLocale, ...asked };
-  const row = await uow.run(principal, (ctx) => requestStarter(ctx, site, input));
+  const row = await uow.run(principal, (ctx) => requestStarter(ctx, site, asked, CLI));
   if (row.state === 'placed') {
     say(
       `${site.slug}\thas had its examples since ${row.settledAt!.toISOString()}; nothing changed`

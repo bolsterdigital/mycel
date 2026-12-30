@@ -65,6 +65,21 @@ export function auditRepository(trx: Kysely<Database>, tenantId: string): AuditL
         exportedRows: r.exported_rows,
       }));
     },
+    // Walks the tenant's index from its oldest row and stops at the first match.
+    async firstSuccess({ actorKinds, operations }) {
+      const first = await trx
+        .selectFrom('audit_log')
+        .select('occurred_at')
+        .where('tenant_id', '=', tenantId)
+        .where('result', '=', 'ok')
+        .where('actor_kind', 'in', actorKinds)
+        .where('operation', 'in', operations)
+        .orderBy('occurred_at')
+        .orderBy('id')
+        .limit(1)
+        .executeTakeFirst();
+      return first?.occurred_at ?? null;
+    },
   };
 }
 
