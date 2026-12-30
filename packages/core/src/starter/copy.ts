@@ -1,6 +1,6 @@
 // The words the pack itself brings, per language: names, headings and the one article about the
-// examples. They are the same on every site; what differs per topic is a filling. A language
-// without an entry has no examples yet, and asking for it is refused.
+// examples. They are the same on every site; what differs per topic is a filling. A language has
+// every topic, and one without an entry has no examples yet: asking for it is refused.
 // Rejected: keys in the message catalogs of `i18n/`. Those fall back to English for a missing key,
 // and half a site in another language is no example; here a language is there whole or not at all.
 
@@ -40,7 +40,7 @@ export interface StarterCopy {
   /** Above the article about the examples, on a site that has no news to put it between. */
   start: string;
   howTo(site: { petition: boolean; replaces: boolean }): StarterArticle;
-  topics: Readonly<Partial<Record<StarterTopic, TopicCopy>>>;
+  topics: Readonly<Record<StarterTopic, TopicCopy>>;
 }
 
 const COPY: Readonly<Record<string, StarterCopy>> = { nl };

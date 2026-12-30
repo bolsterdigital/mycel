@@ -30,7 +30,7 @@ The file is a JSON object (`StarterInput` in `model.ts`). `name` and `locale` de
 | `texts`        | a filling (below)                                                                            | the site's own words instead of the topic's                                                  |
 | `pack`         | `campaign` (default)                                                                         | the set of pages; one exists                                                                 |
 
-A request is refused when the site already has a page, an article or a form of its own (`conflict`), when it is suspended, and when there are no examples in that language or about that topic (`invalid_input`, which names the field). Today there are examples in Dutch about nature and climate.
+A request is refused when the site already has a page, an article or a form of its own (`conflict`), when it is suspended, and when there are no examples in that language (`invalid_input`, which names the field). Today there are examples in Dutch, about every topic.
 
 ## What a site gets
 
@@ -42,7 +42,7 @@ A request is refused when the site already has a page, an article or a form of i
 | About                              | always     | what the organisation is, and its board, newsroom or team                                                     |
 | "Make this site yours", an article | always     | what to change first; it stands among the news, or by itself on the home page                                 |
 
-The main menu and the button in the header hold only what the site has. No example speaks of a part that is not there. Four photos go into the library with their maker, source and licence; one of them is on no page, to choose from. With their renditions they take about 10 MB of the site's storage. The pack fits a small plan: it uses no donations, no domain and no right to be public. The site keeps the visibility it had: a closed site stays closed ([entitlements.md](entitlements.md)).
+The main menu and the button in the header hold only what the site has. No example speaks of a part that is not there. Four photos go into the library with their maker, source and licence. With their renditions they take 2 to 7 MB of the site's storage, depending on the topic. The pack fits a small plan: it uses no donations, no domain and no right to be public. The site keeps the visibility it had: a closed site stays closed ([entitlements.md](entitlements.md)).
 
 ## How far it is
 
@@ -59,14 +59,16 @@ The row says which pack, language and topic, and when it was asked and settled. 
 
 ## How it is placed
 
-The worker runs `runStarter`, one site at a time per worker, in a pool of its own, so that a new site does not wait behind an export. On two cores and with 384 MB of memory for the worker that takes most of a minute, nearly all of it scaling the photos. It sends the same use cases an editor's work goes through, so every check applies and the audit log has a row for each command. Their sender is `{ "kind": "system", "job": "starter" }`; the latest revision of an example nobody touched has that actor, and that is how an example is told from the site's own work.
+The worker runs `runStarter`, one site at a time per worker, in a pool of its own, so that a new site does not wait behind an export. On a shared server that takes one to two minutes (64 seconds with four cores for the worker, 108 with two), nearly all of it scaling the photos. A worker held to 384 MB of memory needs `MALLOC_ARENA_MAX=2` in its environment: with it, it held 300 to 350 MB after four and five sites in a row, and without it, it was killed for its memory at the first or the second. It sends the same use cases an editor's work goes through, so every check applies and the audit log has a row for each command. Their sender is `{ "kind": "system", "job": "starter" }`; the latest revision of an example nobody touched has that actor, and that is how an example is told from the site's own work.
 
 Every command is its own transaction. A run that breaks off leaves what it made, and the next one finishes it: it finds pages by their address, forms and photos by their name, and fills only a draft that the starter itself left behind. A page a person changed in between stays as that person left it. After three runs the row says `failed`, the error goes to the error tracker, and the job ends, so that a new request gets a new job.
 
 ## Adding a topic or a language
 
-A topic has two halves. **The look** (`topics/<topic>.ts`, named in `TOPIC_LOOKS`) is its palette, its photos with maker, source and the point that stays in view when a frame has another shape than the photo, and which page opens with which photo. **The words** (`<language>/<topic>.ts`, named in that language's `topics`) are a `StarterFilling` and a file name and alt text per photo. `StarterFilling` is the one shape for ours and for a site's own `texts`: it holds each text to the length its place was designed for and refuses a link, a mail address and a phone number.
+A topic has two halves. **The look** (`topics/<topic>.ts`, named in `TOPIC_LOOKS`) is its palette, its photos with maker, source and the point that stays in view when a frame has another shape than the photo, and which page opens with which photo. The type and the chrome are the same for every topic (`coloured` in `topics/look.ts`). **The words** (`<language>/<topic>.ts`, named in that language's `topics`) are a `StarterFilling` and a file name and alt text per photo. What a language says about joining in, whatever the topic, stands once in `<language>/shared.ts`. A topic without a look, or without words in a language, does not compile. `StarterFilling` is the one shape for ours and for a site's own `texts`: it holds each text to the length its place was designed for and refuses a link, a mail address and a phone number.
+
+Begin with the photos: they decide the colours. Every text pair of the palette reads at Lc 75 (APCA) and at 4.5:1 (WCAG); a theme below the second is refused, the first is yours to measure. The words name no place and no person and give no number that may not be true, because a site may publish them as they are.
 
 A photo is CC0 or your own work, 1600 pixels wide and at most 200,000 bytes, as `packages/api/starter/<topic>/<photo>.avif`, with a row in [`packages/api/starter/README.md`](../../packages/api/starter/README.md). A new language is a new `StarterCopy` in `<language>/index.ts`: a language is there whole or it is refused, never half in another one.
 
-`pack.test.ts` places every topic with every combination of parts and checks each text; `packages/api/src/tenants/starter.test.ts` checks every photo. The browser suite walks every page of a filled site (`apps/web/e2e/lib/starter/new-site.ts`), and `scripts/compose-proof.sh` has the worker of the image fill one.
+`pack.test.ts` places every topic with every combination of parts and checks each text; `packages/api/src/tenants/starter.test.ts` checks every photo. The browser suite walks every page of a filled site (`apps/web/e2e/lib/starter/new-site.ts`), and `scripts/compose-proof.sh` has the worker of the image fill one. Neither does so for every topic, since the pages are the same: look at a new one yourself, wide, narrow and dark.

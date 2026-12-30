@@ -22,18 +22,16 @@ const GOAL = 250;
 /** The label of a menu's title in the footer is shorter than an organisation's name may be. */
 const FOOTER_TITLE_MAX = 120;
 
-const refuse = (path: string, message: string) =>
-  new UseCaseError('invalid_input', message, [{ path, message }]);
-
-/** What fills the pack, or a refusal that names what there are no examples for. */
+/** What fills the pack, or a refusal when there are no examples in the language. */
 function contentFor({ locale, topic, goals, texts }: StarterInput) {
   const copy = starterCopy(locale);
-  if (!copy) throw refuse('locale', `there are no examples in "${locale}" yet`);
-  const words = copy.topics[topic];
-  const look = TOPIC_LOOKS[topic];
-  if (!words || !look) throw refuse('topic', `there are no examples about "${topic}" yet`);
+  if (!copy) {
+    const message = `there are no examples in "${locale}" yet`;
+    throw new UseCaseError('invalid_input', message, [{ path: 'locale', message }]);
+  }
+  const { photos, filling } = copy.topics[topic];
   const parts = starterParts(goals);
-  return { copy, look, parts, photos: words.photos, filling: texts ?? words.filling(parts) };
+  return { copy, look: TOPIC_LOOKS[topic], parts, photos, filling: texts ?? filling(parts) };
 }
 
 /** The pack for `input`, dated from `now`: the newest article is today's. */

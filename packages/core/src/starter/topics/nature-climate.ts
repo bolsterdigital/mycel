@@ -1,43 +1,31 @@
 // Nature and climate: four photos of trees and water in a city, in the greens around them.
 
-import type { TopicLook, TopicPhoto } from './index.js';
+import { coloured, onCommons, type TopicLook } from './look.js';
 
-/** Released by the photographer into the public domain; the source page says so. */
-const byFonsHeijnsbroek = (file: string, x: number, y: number): TopicPhoto => ({
-  photographer: 'Fons Heijnsbroek',
-  source: `https://commons.wikimedia.org/wiki/File:${file}`,
-  focal: { x, y },
-});
+const byFonsHeijnsbroek = (file: string, x: number, y: number) =>
+  onCommons('Fons Heijnsbroek', file, x, y);
 
 export const natureClimate: TopicLook = {
-  theme: {
-    palettes: {
-      light: {
-        body: { foreground: '#1b1f1c', background: '#ffffff' },
-        surface: { foreground: '#1b1f1c', background: '#eef4ee' },
-        primary: { foreground: '#ffffff', background: '#2f7a4d' },
-        accent: { foreground: '#1b1f1c', background: '#cfe6b8' },
-        muted: { foreground: '#4f5a52', background: '#ffffff' },
-        warning: { foreground: '#1b1b1f', background: '#fbe2b4' },
-        link: '#1f6239',
-        focus: '#1b1f1c',
-      },
-      dark: {
-        body: { foreground: '#eef4ee', background: '#141a16' },
-        surface: { foreground: '#eef4ee', background: '#202a23' },
-        primary: { foreground: '#ffffff', background: '#2b6f46' },
-        accent: { foreground: '#d8efc2', background: '#26381c' },
-        muted: { foreground: '#b0bdb3', background: '#141a16' },
-        warning: { foreground: '#fbe2b4', background: '#4a3000' },
-        link: '#9ed8b4',
-        focus: '#d8efc2',
-      },
+  theme: coloured(
+    {
+      body: { foreground: '#1b1f1c', background: '#ffffff' },
+      surface: { foreground: '#1b1f1c', background: '#eef4ee' },
+      primary: { foreground: '#ffffff', background: '#2f7a4d' },
+      accent: { foreground: '#1b1f1c', background: '#cfe6b8' },
+      muted: { foreground: '#4f5a52', background: '#ffffff' },
+      link: '#1f6239',
+      focus: '#1b1f1c',
     },
-    headingFont: 'inter',
-    bodyFont: 'inter',
-    dropCap: 'off',
-    chrome: { header: 'surface', footer: 'primary' },
-  },
+    {
+      body: { foreground: '#eef4ee', background: '#141a16' },
+      surface: { foreground: '#eef4ee', background: '#202a23' },
+      primary: { foreground: '#ffffff', background: '#2b6f46' },
+      accent: { foreground: '#d8efc2', background: '#26381c' },
+      muted: { foreground: '#ccd5ce', background: '#141a16' },
+      link: '#addebf',
+      focus: '#d8efc2',
+    }
+  ),
   photos: {
     park: byFonsHeijnsbroek(
       'Photo_of_summer_in_urban_park_on_the_square_Frederiksplein_in_Amsterdam_city;_under_the_big_trees_are_benches_to_relax._Photo_july_2009_by_photographer_Fons_Heijnsbroek_-_free_download.jpg',
