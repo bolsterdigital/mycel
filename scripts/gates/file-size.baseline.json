@@ -2,7 +2,7 @@
   "ceilings": {
     "apps/web/src/lib/admin/ui/ui.css": 2833,
     "apps/web/src/lib/admin/ui/ui.test.ts": 1562,
-    "apps/web/src/routes/(admin)/admin/[tenant]/content/[itemId]/+page.server.ts": 1118,
+    "apps/web/src/routes/(admin)/admin/[tenant]/content/[itemId]/+page.server.ts": 1111,
     "apps/web/src/routes/(admin)/admin/[tenant]/content/[itemId]/+page.svelte": 1280,
     "packages/core/src/testing/demo-content.ts": 1269
   },

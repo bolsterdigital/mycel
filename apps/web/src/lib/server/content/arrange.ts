@@ -23,7 +23,7 @@ import { requireTenantPrincipal } from '#lib/server/admin/admin.js';
 import { langOf, ui } from '../../../i18n/index.js';
 import { valuesFromForm, type FormValues } from './content-admin.js';
 import { mediaById } from './content-blocks.js';
-import { NEW_BLOCK, arrangedList, pendingBlock, type PendingBlock } from './edit-form.js';
+import { NEW_BLOCK, arrangedList } from './edit-form.js';
 
 type Principal = Awaited<ReturnType<typeof requireTenantPrincipal>>['principal'];
 type Tenant = Awaited<ReturnType<typeof requireTenantPrincipal>>['tenant'];
@@ -39,7 +39,6 @@ export interface ArrangeDeps<R> {
     principal: Principal,
     itemId: string,
     values: FormValues,
-    pending: PendingBlock | null,
     outcome: {
       error: 'admin.content.arranged' | 'admin.content.arranged.photos';
       recovered: true;
@@ -84,12 +83,6 @@ export async function arrange<R>(event: RequestEvent, deps: ArrangeDeps<R>): Pro
     // A photo is added from the library: an empty row would be a photo without a photo.
     if (!list.chosen || step !== 'add')
       values = arrangeRows(values, name, step as ListMove, index, list);
-  const pending = pendingBlock(
-    text(data, `${NEW_BLOCK}type`),
-    text(data, `${NEW_BLOCK}place`),
-    text(data, `${NEW_BLOCK}anchor`),
-    document.blocks.map((b) => b.id)
-  );
   const outcome = {
     error: list?.chosen
       ? ('admin.content.arranged.photos' as const)
@@ -97,5 +90,5 @@ export async function arrange<R>(event: RequestEvent, deps: ArrangeDeps<R>): Pro
     recovered: true as const,
     arranged: { list: name, step, at: index, left },
   };
-  return (await deps.show(tenant, principal, itemId, values, pending, outcome)).data;
+  return (await deps.show(tenant, principal, itemId, values, outcome)).data;
 }

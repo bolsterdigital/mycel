@@ -88,6 +88,7 @@ import {
   pendingProps,
   pendingUntouched,
   pendingView,
+  postedBlock,
   droppedMedia,
   insertQuery,
   type PendingBlock,
@@ -435,15 +436,10 @@ async function commit(
     if (slugChange(item, data) && item.slug !== baseSlugOf(item, data))
       slugBoth = { theirs: item.slug, mine: text(data, 'slug').trim() };
     blocks = base.blocks;
-    pending = opts.discard
-      ? null
-      : pendingBlock(
-          text(data, `${NEW_BLOCK}type`),
-          text(data, `${NEW_BLOCK}place`),
-          text(data, `${NEW_BLOCK}anchor`),
-          base.blocks.map((b) => b.id)
-        );
+    pending = opts.discard ? null : postedBlock(values, base.blocks);
     if (!opts.always && pending && pendingUntouched(pending, post, base.locales)) pending = null;
+    // Not wanted after all, or never used: a form that is shown again (`refused`) leaves it out.
+    if (!pending) delete values[`${NEW_BLOCK}type`];
     const today = rt.clock.now().toISOString().slice(0, 10);
     const read = formDocument(
       base,
@@ -459,7 +455,7 @@ async function commit(
     const unread = [...read.errors, ...(added?.errors ?? [])];
     if (unread.length)
       return {
-        failure: await refused(tenant, principal, itemId, values, pending, {
+        failure: await refused(tenant, principal, itemId, values, {
           error: 'admin.block.error.invalid',
           fieldIssues: unread.map((e) => ({ name: e.name, ...blockIssueOf(e.message, e.values) })),
         }),
@@ -485,10 +481,7 @@ async function commit(
     )
       throw new UseCaseError('conflict', 'both changed the same values');
     const moved = await moveSlug(principal, item, data);
-    if (moved)
-      return {
-        failure: await refused(tenant, principal, itemId, values, null, moved),
-      };
+    if (moved) return { failure: await refused(tenant, principal, itemId, values, moved) };
     movedTo = slugChange(item, data);
     const untouched = formDocument(
       base,
@@ -551,7 +544,7 @@ async function commit(
     };
     if (e.code !== 'conflict')
       return {
-        failure: await refused(tenant, principal, itemId, saved, pending, {
+        failure: await refused(tenant, principal, itemId, saved, {
           ...body,
           ...(onFields.length
             ? { error: 'admin.content.error.invalid' as const }
@@ -586,7 +579,6 @@ async function commit(
         principal,
         itemId,
         conflictValues(conflict.values, conflict.newest, conflict.slug),
-        pending,
         { ...body, status, conflict: conflict.view }
       ),
     };
@@ -595,14 +587,15 @@ async function commit(
 
 /**
  * The failure of a save: what was typed, the pending block, the refused fields and the choices
- * the authors and section fields need to show what was posted.
+ * the authors and section fields need to show what was posted. The pending block is read from the
+ * posted fields here, for every action. Rejected: each action passing it, which a restored session
+ * and a refused address did not, so the words in it were gone.
  */
 async function refused(
   tenant: TenantInfo,
   principal: Principal,
   itemId: string,
   values: FormValues,
-  pending: PendingBlock | null,
   outcome: {
     error: UiKey;
     status?: number;
@@ -611,15 +604,16 @@ async function refused(
     [key: string]: unknown;
   }
 ) {
-  const { revision } = await latest(principal, itemId);
-  const choices = await postedChoices(principal, tenant.defaultLocale, revision.document, values);
+  const { document } = (await latest(principal, itemId)).revision;
+  const choices = await postedChoices(principal, tenant.defaultLocale, document, values);
+  const pending = postedBlock(values, document.blocks);
   const { status = 400, ...rest } = outcome;
   return fail(status, {
     action: 'save',
     ...rest,
     ...choices,
     values,
-    pending: pending && pendingView(pending, revision.document.locales, values),
+    pending: pending && pendingView(pending, document.locales, values),
     fieldIssues: outcome.fieldIssues ?? [],
     conflict: outcome.conflict ?? null,
   });
@@ -803,7 +797,7 @@ const editorActions = {
       item.latestRevisionId !== baseRevisionId ||
       (baseSlug !== undefined && baseSlug !== item.slug);
     const recovered = { error: 'admin.content.recovered.body' as const, recovered: true };
-    if (!stale) return (await refused(tenant, principal, itemId, values, null, recovered)).data;
+    if (!stale) return (await refused(tenant, principal, itemId, values, recovered)).data;
     const conflict = await changesSince(principal, itemId, baseRevisionId, event.locals, baseSlug);
     return (
       await refused(
@@ -811,7 +805,6 @@ const editorActions = {
         principal,
         itemId,
         conflictValues(values, conflict.newest, conflict.slug),
-        null,
         { ...recovered, conflict: conflict.view }
       )
     ).data;

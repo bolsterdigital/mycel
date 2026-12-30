@@ -128,6 +128,26 @@ export function pendingBlock(
   return at && { type: type as BlockType, place: at };
 }
 
+/**
+ * The pending block a post carries in those hidden fields, among the blocks that are there now.
+ * One whose neighbour is gone (someone else removed it meanwhile) goes to the end: the screen
+ * shows a new block beside a stored one, so at its old place its words would be gone too.
+ */
+export function postedBlock(
+  values: Readonly<Record<string, unknown>>,
+  blocks: readonly { id: string }[]
+): PendingBlock | null {
+  const field = (name: string) => {
+    const value = values[`${NEW_BLOCK}${name}`];
+    return typeof value === 'string' ? value : null;
+  };
+  const type = field('type');
+  const ids = blocks.map((b) => b.id);
+  return (
+    pendingBlock(type, field('place'), field('anchor'), ids) ?? pendingBlock(type, 'end', null, ids)
+  );
+}
+
 /** The hidden fields that carry a pending block through a post. */
 export function pendingFields(p: PendingBlock): Record<string, string> {
   const place = 'at' in p.place ? 'end' : 'before' in p.place ? 'before' : 'after';
