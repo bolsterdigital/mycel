@@ -10,10 +10,11 @@
 // one point for every frame, which is what cut foreheads off in the first place.
 
 import { z } from 'zod';
-import { ContentDocument } from '../content/model.js';
+import { ContentDocument, type Person } from '../content/model.js';
 import { articleView } from '../content/header/article-profile.js';
 import { effectiveImages } from '../content/header/effective.js';
-import { ImageFraming } from '../media/placement.js';
+import type { MediaRecord } from '../media/model.js';
+import { ImageFraming, type ImagePlacement } from '../media/placement.js';
 import type { AssistSuggestion, FaceRegion } from './ports.js';
 
 /** The places of a document that crop an image and store a framing for it. */
@@ -59,6 +60,11 @@ const FRAMES = {
     },
   },
   compact: { narrow: { size: [16, 9], also: [] }, wide: { size: [3, 2], also: [] } },
+  /** A person's card is 3:2 at every width; the square is the same portrait beside a byline. */
+  person: {
+    narrow: { size: [3, 2], also: [[1, 1]] },
+    wide: { size: [3, 2], also: [[1, 1]] },
+  },
 } as const satisfies Record<string, Record<'narrow' | 'wide', Frame>>;
 export type FramingLayout = keyof typeof FRAMES;
 
@@ -164,6 +170,32 @@ export function framingSource(doc: ContentDocument, place: FramingPlace): Framin
   if (!mediaId) return { ok: false, issue: 'framing-image' };
   const layout = place === 'featured' ? 'overview' : heroLayout(doc);
   return layout ? { ok: true, mediaId, layout } : { ok: false, issue: 'framing-whole' };
+}
+
+/** The portrait on a person's card; an organisation's card shows its logo whole. */
+export function portraitSource(person: Pick<Person, 'kind' | 'imageId'>): FramingSource {
+  if (!person.imageId) return { ok: false, issue: 'framing-image' };
+  if (person.kind === 'organisation') return { ok: false, issue: 'framing-whole' };
+  return { ok: true, mediaId: person.imageId, layout: 'person' };
+}
+
+/** Why an asset may not be looked at; null when it is a public image that is still there. */
+export const unseeable = (media: MediaRecord | null) =>
+  !media || media.deletedAt || media.kind !== 'image'
+    ? 'framing-image'
+    : media.access !== 'public'
+      ? 'framing-restricted'
+      : null;
+
+/** The placement a ready proposal gives the person's portrait; null when it is another one now. */
+export function framedPortrait(
+  person: Pick<Person, 'kind' | 'imageId'>,
+  row: Pick<AssistSuggestion, 'blockId' | 'value'>
+): ImagePlacement | null {
+  const source = portraitSource(person);
+  if (!source.ok || source.mediaId !== row.blockId || !row.value) return null;
+  const framing = FramingResult.safeParse(JSON.parse(row.value));
+  return framing.success ? { mediaId: source.mediaId, ...framing.data } : null;
 }
 
 /** The document with a ready proposal applied to its place; null when either no longer fits. */

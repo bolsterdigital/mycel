@@ -9,16 +9,42 @@
 import { active, entitled } from '../entitlements/guards.js';
 import type { TenantAccess } from '../entitlements/model.js';
 import { mediaKey, variantFile } from '../media/model.js';
-import type { UnitOfWork } from '../ports.js';
+import type { TransactionContext, UnitOfWork } from '../ports.js';
 import { systemPrincipal } from '../principal.js';
 import { errorMessage } from '../util/log.js';
-import { FramingPlace, framingSource, proposeFraming, type FramingResult } from './framing.js';
+import {
+  FramingPlace,
+  framingSource,
+  portraitSource,
+  proposeFraming,
+  unseeable,
+  type FramingResult,
+  type FramingSource,
+} from './framing.js';
 import { PENDING_TIMEOUT_MS } from './model.js';
-import type { ModelFailure, SeenPicture, VisionModel } from './ports.js';
+import type { AssistSuggestion, ModelFailure, SeenPicture, VisionModel } from './ports.js';
 
 /** The longest edge of a picture handed to the model. */
 export const VISION_MAX_EDGE = 1024;
 const RETRY_MS = 30_000;
+
+/** The image the row was asked for, if it is still the one shown to everybody; else null. */
+async function currentSource(
+  ctx: TransactionContext,
+  row: AssistSuggestion
+): Promise<FramingSource | null> {
+  if (row.personId !== null) {
+    const person = await ctx.authors.get(row.personId);
+    const source = person && portraitSource(person);
+    return source?.ok && source.mediaId === row.blockId ? source : null;
+  }
+  const item = await ctx.content.get(row.itemId);
+  if (item?.latestRevisionId !== row.baseRevisionId) return null;
+  const doc = (await ctx.content.revision(item.id, row.baseRevisionId))?.document;
+  return doc?.access.level === 'public'
+    ? framingSource(doc, FramingPlace.parse(row.blockId))
+    : null;
+}
 
 export async function runFramingSuggestion(options: {
   uow: UnitOfWork;
@@ -46,22 +72,9 @@ export async function runFramingSuggestion(options: {
       !active(ctx.principal)
     )
       return failed('rejected');
-    const item = await ctx.content.get(row.itemId);
-    const doc =
-      item?.latestRevisionId === row.baseRevisionId
-        ? (await ctx.content.revision(item.id, row.baseRevisionId))?.document
-        : undefined;
-    if (!doc || doc.access.level !== 'public') return failed('rejected');
-    const framed = framingSource(doc, FramingPlace.parse(row.blockId));
-    const media = framed.ok ? await ctx.media.get(framed.mediaId) : null;
-    if (
-      !framed.ok ||
-      !media ||
-      media.deletedAt ||
-      media.kind !== 'image' ||
-      media.access !== 'public'
-    )
-      return failed('rejected');
+    const framed = await currentSource(ctx, row);
+    const media = framed?.ok ? await ctx.media.get(framed.mediaId) : null;
+    if (!framed?.ok || !media || unseeable(media)) return failed('rejected');
     const variant = media.variants
       .filter(
         (v) =>

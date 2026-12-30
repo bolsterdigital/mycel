@@ -411,6 +411,8 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.audit.op.assist.alt.suggest': 'Alt-tekst voorgesteld',
   'admin.audit.op.assist.headline.suggest': 'Kop voorgesteld',
   'admin.audit.op.assist.framing.suggest': 'Uitsnede voorgesteld',
+  'admin.audit.op.assist.portrait.suggest': 'Uitsnede voor een portret voorgesteld',
+  'admin.audit.op.assist.portrait.accept': 'Uitsnede van een portret overgenomen',
   'admin.audit.op.assist.vision.update': 'Toestemming voor afbeeldingen gewijzigd',
   'admin.audit.op.assist.lead.suggest': 'Lead voorgesteld',
   'admin.audit.op.assist.section.suggest': 'Rubriek voorgesteld',

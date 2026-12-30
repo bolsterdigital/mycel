@@ -73,8 +73,10 @@ export const SettingsView = z.object({
 
 export const SuggestionView = z.object({
   id: z.string().guid(),
-  itemId: z.string().guid(),
-  baseRevisionId: z.string().guid(),
+  /** The item and revision it is for; null when it is for a person. */
+  itemId: z.string().guid().nullable(),
+  baseRevisionId: z.string().guid().nullable(),
+  personId: z.string().guid().nullable(),
   task: z.enum(['alt', 'translate', 'lead', 'headline', 'section', 'framing']),
   blockId: z.string(),
   sourceBlockIds: z.array(z.string()),

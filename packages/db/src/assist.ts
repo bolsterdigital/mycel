@@ -2,7 +2,12 @@
 // transaction; counting before insert without it would admit concurrent requests past the cap.
 
 import { sql, type Kysely, type Selectable } from 'kysely';
-import type { AssistRepository, AssistSettings, AssistSuggestion } from '@mycel/core';
+import type {
+  AssistRepository,
+  AssistSettings,
+  AssistSuggestion,
+  SuggestionTarget,
+} from '@mycel/core';
 import type { Timestamp, Database } from './infra/schema.js';
 import { advisoryLock } from './infra/roles.js';
 
@@ -22,8 +27,9 @@ export interface AssistTables {
   assist_suggestions: {
     id: string;
     tenant_id: string;
-    item_id: string;
-    base_revision_id: string;
+    item_id: string | null;
+    base_revision_id: string | null;
+    person_id: string | null;
     task: 'alt' | 'translate' | 'lead' | 'headline' | 'section' | 'framing';
     block_id: string;
     source_block_ids: string[];
@@ -54,10 +60,14 @@ const empty: AssistSettings = {
 };
 type Row = Selectable<Database['assist_suggestions']>;
 const date = (value: Date | string) => new Date(value);
+/** The check `assist_suggestions_target` keeps exactly one of the two. */
+const target = (r: Row): SuggestionTarget =>
+  r.person_id === null
+    ? { itemId: r.item_id!, baseRevisionId: r.base_revision_id!, personId: null }
+    : { itemId: null, baseRevisionId: null, personId: r.person_id };
 const suggestion = (r: Row): AssistSuggestion => ({
   id: r.id,
-  itemId: r.item_id,
-  baseRevisionId: r.base_revision_id,
+  ...target(r),
   task: r.task,
   blockId: r.block_id,
   sourceBlockIds: r.source_block_ids,
@@ -173,6 +183,7 @@ export function assistRepository(trx: Kysely<Database>, tenantId: string): Assis
           tenant_id: tenantId,
           item_id: s.itemId,
           base_revision_id: s.baseRevisionId,
+          person_id: s.personId,
           task: s.task,
           block_id: s.blockId,
           source_block_ids: s.sourceBlockIds,

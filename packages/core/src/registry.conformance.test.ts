@@ -108,6 +108,7 @@ describe('a use case that consumes a limit checks it (ADR 015)', () => {
       'assist.framing.suggest',
       'assist.headline.suggest',
       'assist.lead.suggest',
+      'assist.portrait.suggest',
       'assist.section.suggest',
       'assist.translation.suggest',
       'form.submit',
@@ -170,6 +171,7 @@ describe('every ai:assist command passes the assistance gate (ADR 015)', () => {
       'assist.framing.suggest',
       'assist.headline.suggest',
       'assist.lead.suggest',
+      'assist.portrait.suggest',
       'assist.section.suggest',
       'assist.translation.suggest',
     ]);

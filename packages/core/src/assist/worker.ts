@@ -79,6 +79,8 @@ export async function runAssistSuggestion(options: RunOptions): Promise<{ next?:
       !active(ctx.principal)
     )
       return { row, failure: 'rejected' as const };
+    // Only a crop is asked for a person, and `framing-worker.ts` runs those.
+    if (row.personId !== null) return { row, failure: 'rejected' as const };
     const item = await ctx.content.get(row.itemId);
     const revision = item && (await ctx.content.revision(item.id, item.latestRevisionId));
     if (
