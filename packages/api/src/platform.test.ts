@@ -429,12 +429,12 @@ describe.skipIf(skip)('platform API', () => {
     made.push(tenant.id);
     const adminEmail = `held-admin-${run}@example.org`;
     await call('POST', `/tenants/${tenant.id}/admin`, { email: adminEmail });
-    const op = await rt.identity.login({
+    const op = (await rt.identity.login({
       issuer: 'https://idp.test',
       subject: adminEmail,
       email: adminEmail,
       emailVerified: true,
-    });
+    }))!;
     const admin = (await operatorPrincipal(rt.identity, { operatorId: op.id }, tenant.id))!;
     const operatorDb = createDb(env['DATABASE_URL']!);
     const events = async () =>
@@ -648,15 +648,18 @@ describe.skipIf(skip)('platform API', () => {
     });
     const [person, colleague] = [`login-person-${run}`, `login-colleague-${run}`] as const;
 
-    // Never logged in; then logged in, but a member of nothing.
+    // Never logged in; then logged in without an invitation, which is nobody here.
     expect(await sitesOf(person)).toEqual([]);
-    const { id: operatorId } = await login(person);
+    expect(await login(person)).toBeNull();
     expect(await sitesOf(person)).toEqual([]);
 
-    // A membership of each site, and a colleague on one of them who has not come in yet.
+    // A membership of each site, and a colleague on one of them who has not come in yet. An open
+    // invitation has no identity until its first login.
     await invite(two, `${person}@example.org`);
     await invite(one, `${person}@example.org`);
     await invite(two, `${colleague}@example.org`);
+    expect(await sitesOf(person)).toEqual([]);
+    const { id: operatorId } = (await login(person))!;
     expect(await sitesOf(person)).toEqual([link('login-one', one), link('login-two', two)]);
     expect(await sitesOf(colleague)).toEqual([]);
     await login(colleague);

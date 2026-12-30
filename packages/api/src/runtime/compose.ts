@@ -433,7 +433,7 @@ export function createRuntime(
     bulkMail: { sendsFrom: config.MAIL_SENDING_DOMAIN, domains: consoleMailer },
   });
   const tenants = createTenantDirectory(appDb);
-  const identity = createIdentityStore(authDb, uuidv7Ids);
+  const identity = createIdentityStore(authDb);
   const sites = createSiteDirectory(authDb);
   const auth = createAuthenticator({
     identity,

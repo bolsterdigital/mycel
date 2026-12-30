@@ -1628,7 +1628,7 @@ test.describe('content-admin', () => {
       await login(page, '/admin/probe');
       const edit = await newPage(page, slugFor('restore-stranger'), 'Herstel');
       await typeAndExpire(page, edit, 'Niet voor vreemden');
-      await loginAgain(page, `stranger-${Date.now()}@probe.test`);
+      await loginAgain(page, 'nobody@probe.test');
       await expect(page.locator('input[name="title.nl"]')).toHaveCount(0);
       await expect(page.locator('main')).not.toContainText('Niet voor vreemden');
     });

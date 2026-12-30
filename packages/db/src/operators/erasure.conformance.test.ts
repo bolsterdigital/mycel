@@ -4,7 +4,7 @@
 // the account, both memberships and both keys in one go, leaves the revisions with X's id, writes
 // one audit row per tenant, expires A's archive and says B has no admin left; Y, C and P are
 // untouched until P is erased by its own id. A live session of X reaches no tenant and has no
-// account; a later login with X's subject is a new account without memberships. A restored
+// account; a later login with X's subject gets no account. A restored
 // database that holds X again is erased again from the register. The admin restore repairs B and
 // is refused where an admin exists, past `operators.max`, and for an unknown tenant. An archive
 // round trip into a second database maps the history of a current member to the id their
@@ -76,7 +76,7 @@ describe.skipIf(skip)('operator erasure and admin restore (ADR 035)', () => {
   const operatorDb = createDb(operatorUrl);
   const appDb = createDb(appUrl);
   const authDb = createDb(authUrl);
-  const identity = createIdentityStore(authDb, uuidv7Ids);
+  const identity = createIdentityStore(authDb);
   const uow = createUnitOfWork(appDb, {
     clock: { now: () => new Date() },
     ids: uuidv7Ids,
@@ -98,13 +98,14 @@ describe.skipIf(skip)('operator erasure and admin restore (ADR 035)', () => {
       email,
       capabilities,
     });
-  const login = (who: string) =>
+  const visit = (who: string) =>
     identity.login({
       issuer: ISSUER,
       subject: `${who}-${run}`,
       email: addr(who),
       emailVerified: true,
     });
+  const login = async (who: string) => (await visit(who))!;
   const tenant = async (name: string) => {
     const created = await testTenant(operatorDb, `${name}-${run}`);
     made.push(created.id);
@@ -252,10 +253,14 @@ describe.skipIf(skip)('operator erasure and admin restore (ADR 035)', () => {
     expect(left).toEqual([]);
   });
 
-  it('makes a later login with the old subject a new account without memberships', async () => {
-    const again = await login('x');
-    expect(again.id).not.toBe(op.x);
-    expect(await identity.membershipsOf(again.id)).toEqual([]);
+  it('gives a later login with the old subject no account', async () => {
+    expect(await visit('x')).toBeNull();
+    const left = await operatorDb
+      .selectFrom('operators')
+      .select('id')
+      .where('subject', '=', `x-${run}`)
+      .execute();
+    expect(left).toEqual([]);
   });
 
   it('erases a registered operator again when a restore brought the account back', async () => {

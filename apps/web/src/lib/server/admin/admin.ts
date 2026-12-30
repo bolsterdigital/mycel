@@ -36,6 +36,9 @@ export const allowLoginAttempt = (key: string): Promise<boolean> =>
 /** The `reason` with which the login page explains that one step was not enough. */
 export const SECOND_STEP = 'second-step';
 
+/** The `reason` with which the login page says that this account was never invited to a site. */
+export const NO_ACCOUNT = 'no-account';
+
 /** The login page that returns to `url`, with why the operator is sent there if there is more to say. */
 const loginPath = (url: URL, reason?: typeof SECOND_STEP) =>
   `/admin/login?${new URLSearchParams({ return: url.pathname + url.search, ...(reason && { reason }) })}`;

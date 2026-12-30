@@ -1,9 +1,11 @@
 // GET /admin/callback: the IdP's answer. Checks the attempt cookie (single use: it is cleared
 // whatever happens), exchanges the code, records the login, and issues a fresh session cookie;
-// an earlier session on this browser is replaced, never extended.
+// an earlier session on this browser is replaced, never extended. A login nobody invited is no
+// operator: it gets no session, ends the earlier one and lands on the login page, which says so.
 import { redirect } from '@sveltejs/kit';
 import { SESSION_TTL_MS, errorFields, issueSession } from '@mycel/core';
 import {
+  NO_ACCOUNT,
   SESSION_COOKIE,
   allowLoginAttempt,
   clearCookie,
@@ -31,6 +33,10 @@ export const load: PageServerLoad = async ({ url, cookies, getClientAddress }) =
   if (!login) refuse(400);
 
   const operator = await rt.identity.login(login.claims);
+  if (!operator) {
+    clearCookie(cookies, SESSION_COOKIE);
+    redirect(303, `/admin/login?reason=${NO_ACCOUNT}`);
+  }
   const { picture } = login.profile;
   const { token } = await issueSession(rt.signer, rt.clock, operator, {
     profile: { issuer: login.claims.issuer, picture },

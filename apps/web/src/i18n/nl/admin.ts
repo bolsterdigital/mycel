@@ -206,6 +206,10 @@ export const admin: Partial<Record<UiKey, string>> = {
     'Je bent met één stap ingelogd. Log opnieuw in met een tweede stap, zoals een passkey of een code uit een app. Daarna kom je terug op de pagina waar je was.',
   'admin.login.secondStep.help':
     'Je logt in met je account bij {idp}. Word je daar niet om een tweede stap gevraagd? Vraag je hoster om die voor je account aan te zetten.',
+  'admin.login.noAccount.title': 'Dit account heeft geen toegang tot een site',
+  'admin.login.noAccount.body':
+    'Niemand heeft het adres van dit account voor een site uitgenodigd. Je bent dus niet ingelogd en er is niets over je bewaard. Vraag een beheerder van je site om een uitnodiging. Ben je wel uitgenodigd? Bevestig dan eerst het mailadres van je account, of log in met het account waar de uitnodiging naartoe ging.',
+  'admin.login.noAccount.other': 'Inloggen met een ander account',
   'admin.login.retry': 'Opnieuw proberen',
   'admin.login.notConfigured':
     'Inloggen op het beheer is op deze installatie niet ingesteld. Vraag het aan wie hem beheert.',

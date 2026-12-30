@@ -51,7 +51,7 @@ describe.skipIf(skip)('operator and key conformance', () => {
     platform: memoryPlatform,
   });
   const invoker = new Invoker(buildRegistry(), uow);
-  const identity = createIdentityStore(authDb, uuidv7Ids);
+  const identity = createIdentityStore(authDb);
   const addr = (who: string) => `${who}-${run}@example.org`;
   const tenant = async (slug: string) =>
     (await testTenant(operatorDb, `${slug}-${run}`, { name: slug })).id;
@@ -284,17 +284,15 @@ describe.skipIf(skip)('operator and key conformance', () => {
       email: addr('pending').toUpperCase(),
       emailVerified: false,
     });
-    expect(unverified.id).not.toBe(invited.operatorId);
-    expect(unverified.emailVerifiedAt).toBeNull();
-    expect(await identity.membershipsOf(unverified.id)).toEqual([]);
+    expect(unverified).toBeNull();
 
-    const verified = await identity.login({
+    const verified = (await identity.login({
       issuer: ISSUER,
       subject: `v-${run}`,
       email: addr('pending'),
       emailVerified: true,
       name: 'Pending',
-    });
+    }))!;
     expect(verified).toMatchObject({ id: invited.operatorId, name: 'Pending' });
     expect(verified.emailVerifiedAt).not.toBeNull();
     expect(await identity.membershipsOf(verified.id)).toEqual([
@@ -310,19 +308,45 @@ describe.skipIf(skip)('operator and key conformance', () => {
     expect(Date.parse(member.lastLoginAt!)).toBeGreaterThanOrEqual(Date.parse(member.invitedAt));
   });
 
+  it('stores nothing for a login nobody invited', async () => {
+    for (const emailVerified of [true, false])
+      expect(
+        await identity.login({
+          issuer: ISSUER,
+          subject: `stranger-${run}`,
+          email: addr('stranger'),
+          emailVerified,
+          name: 'Stranger',
+        })
+      ).toBeNull();
+    const left = await operatorDb
+      .selectFrom('operators')
+      .select('id')
+      .where((eb) =>
+        eb.or([eb('subject', '=', `stranger-${run}`), eb('email', '=', addr('stranger'))])
+      )
+      .execute();
+    expect(left).toEqual([]);
+  });
+
   it('keeps preferences per operator, behind mycel_auth only (#88)', async () => {
-    const one = await identity.login({
+    for (const who of ['pref-1', 'pref-2'])
+      await invoker.run(useCases.inviteMember, systemPrincipal(b, 't'), {
+        email: addr(who),
+        capabilities: ['content:read'],
+      });
+    const one = (await identity.login({
       issuer: ISSUER,
       subject: `pref-1-${run}`,
       email: addr('pref-1'),
       emailVerified: true,
-    });
-    const two = await identity.login({
+    }))!;
+    const two = (await identity.login({
       issuer: ISSUER,
       subject: `pref-2-${run}`,
       email: addr('pref-2'),
       emailVerified: true,
-    });
+    }))!;
     expect(await identity.preferencesOf(one.id)).toEqual(DEFAULT_OPERATOR_PREFERENCES);
     const chosen = {
       uiLocale: 'nl',
@@ -367,12 +391,16 @@ describe.skipIf(skip)('operator and key conformance', () => {
 
   it('drops the verification when the address changes, and keys on (issuer, subject)', async () => {
     const subject = `move-${run}`;
-    const first = await identity.login({
+    await invoker.run(useCases.inviteMember, systemPrincipal(a, 't'), {
+      email: addr('before'),
+      capabilities: ['content:read'],
+    });
+    const first = (await identity.login({
       issuer: ISSUER,
       subject,
       email: addr('before'),
       emailVerified: true,
-    });
+    }))!;
     const moved = await identity.login({
       issuer: ISSUER,
       subject,
@@ -386,29 +414,37 @@ describe.skipIf(skip)('operator and key conformance', () => {
       email: addr('after'),
       emailVerified: true,
     });
-    expect(elsewhere.id).not.toBe(first.id);
+    // Same subject at another issuer is another person, and nobody invited that one.
+    expect(elsewhere).toBeNull();
   });
 
   it('invites a verified operator by address, and refuses an address two of them share', async () => {
-    const known = await identity.login({
+    await invoker.run(useCases.inviteMember, systemPrincipal(a, 't'), {
+      email: addr('known'),
+      capabilities: ['content:read'],
+    });
+    const known = (await identity.login({
       issuer: ISSUER,
       subject: `known-${run}`,
       email: addr('known'),
       emailVerified: true,
-    });
+    }))!;
     const m = await invoker.run(useCases.inviteMember, systemPrincipal(b, 't'), {
       email: addr('known'),
       capabilities: ['content:read'],
     });
     expect(m).toMatchObject({ operatorId: known.id, pending: false });
 
-    for (const s of ['s1', 's2'])
-      await identity.login({
-        issuer: ISSUER,
-        subject: `${s}-${run}`,
-        email: addr('twice'),
-        emailVerified: true,
+    // Two invited people whose accounts later moved to one address.
+    for (const s of ['s1', 's2']) {
+      const claims = { issuer: ISSUER, subject: `${s}-${run}`, emailVerified: true };
+      await invoker.run(useCases.inviteMember, systemPrincipal(a, 't'), {
+        email: addr(`twice-${s}`),
+        capabilities: ['content:read'],
       });
+      await identity.login({ ...claims, email: addr(`twice-${s}`) });
+      await identity.login({ ...claims, email: addr('twice') });
+    }
     await expect(
       invoker.run(useCases.inviteMember, systemPrincipal(b, 't'), {
         email: addr('twice'),
@@ -496,12 +532,12 @@ describe.skipIf(skip)('operator and key conformance', () => {
         email,
         capabilities: ['tenant:admin'],
       });
-      const op = await identity.login({
+      const op = (await identity.login({
         issuer: ISSUER,
         subject: `race-${who}-${run}`,
         email,
         emailVerified: true,
-      });
+      }))!;
       admins.push({
         id: op.id,
         principal: (await operatorPrincipal(identity, { operatorId: op.id }, c))!,
@@ -542,12 +578,12 @@ describe.skipIf(skip)('operator and key conformance', () => {
           email,
           capabilities: ['tenant:admin'],
         });
-        const op = await identity.login({
+        const op = (await identity.login({
           issuer: ISSUER,
           subject: `k${tag}-${who}-${run}`,
           email,
           emailVerified: true,
-        });
+        }))!;
         admins.push({
           id: op.id,
           principal: (await operatorPrincipal(identity, { operatorId: op.id }, t))!,

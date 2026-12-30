@@ -88,7 +88,7 @@ describe.skipIf(skip)('mail.reconcile against Postgres', () => {
     dns: new FakeDns(),
     platform: memoryPlatform,
   });
-  const identity = createIdentityStore(authDb, uuidv7Ids);
+  const identity = createIdentityStore(authDb);
   const run = runSuffix();
   const sub = `test-${run}`;
   const message = renderConfirmationMail({

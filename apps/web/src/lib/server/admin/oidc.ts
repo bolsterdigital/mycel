@@ -55,7 +55,10 @@ interface Pending {
 }
 
 /** The IdP URL to send the browser to, and the cookie value that remembers this attempt. */
-export async function startLogin(returnTo: string): Promise<{ url: URL; cookie: string }> {
+export async function startLogin(
+  returnTo: string,
+  chooseAccount = false
+): Promise<{ url: URL; cookie: string }> {
   const rt = runtime();
   const config = await configuration();
   const pending: Pending = {
@@ -73,6 +76,7 @@ export async function startLogin(returnTo: string): Promise<{ url: URL; cookie: 
     nonce: pending.nonce,
     code_challenge: await client.calculatePKCECodeChallenge(pending.verifier),
     code_challenge_method: 'S256',
+    ...(chooseAccount && { prompt: 'select_account' }),
   });
   return { url, cookie: await rt.signer.sign(JSON.stringify(pending)) };
 }

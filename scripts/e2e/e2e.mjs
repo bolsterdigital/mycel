@@ -43,6 +43,7 @@ import {
   seedSectionArchive,
 } from './probe-fixtures.mjs';
 import { closeProbeWork } from './probe-teardown.mjs';
+import { seedNeighbour } from './neighbour-fixture.mjs';
 
 const root = `${ROOT}/`;
 const qualityCorpus = JSON.parse(
@@ -163,8 +164,8 @@ run('npm', ['run', '-s', 'migrate', '-w', '@mycel/db']);
 // The fixture operators belong to this run's mock IdP. An operator is its issuer plus subject,
 // and the issuer carries the port, so one run with E2E_OIDC_PORT set claimed the invitations of
 // e2e-admin@probe.test and the others under that port; every later run on the default port then
-// logged in as a new operator without a membership ("Geen toegang tot deze site", TODO #27), and
-// the invitation could no longer repair it (two verified operators: ambiguous). Production keeps
+// found no invitation left to claim and got no account (TODO #27), and a new invitation went to
+// the operator of the other port. Production keeps
 // that rule; here a mock subject is one synthetic person whatever the port. Per subject: drop the
 // rows without a membership (a foreign key refuses the others), then move a remaining one onto
 // this issuer. The dev operator (`npm run dev`, its own port) is left alone.
@@ -302,6 +303,7 @@ run('npm', ['run', '-s', 'seed', '-w', '@mycel/db'], root, {
   // asks for it in English and checks the draft never reaches the HTML (brief #8a, audit).
   const invoker = new Invoker(buildRegistry(), uow);
   const admin = systemPrincipal(probe.id, 'e2e');
+  await seedNeighbour(operatorDb, invoker);
   const integration = await invoker.run(useCases.getIntegrationSettings, admin, {});
   if (!integration.value['bunny-stream'].enabled)
     await invoker.run(useCases.updateIntegrationSettings, admin, {

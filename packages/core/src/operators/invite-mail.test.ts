@@ -62,14 +62,14 @@ describe('the invitation mail', () => {
   const resend = (operatorId: string, by: Principal = system) =>
     invoker.run(useCases.resendInvitation, by, { operatorId });
   const intents = (tenant = TENANT) => uow.store.for(tenant).mailSends.size;
-  const login = (email: string, name: string | null = null) =>
-    identity.login({
+  const login = async (email: string, name: string | null = null) =>
+    (await identity.login({
       issuer: 'https://idp.example',
       subject: `sub-${email}`,
       email,
       emailVerified: true,
       name,
-    });
+    }))!;
 
   it('sends one mail per invitation, to the admin, and keeps the address out of the outbox', async () => {
     const m = await invite('editor@example.org');

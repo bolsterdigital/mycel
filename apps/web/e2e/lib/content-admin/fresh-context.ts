@@ -1,10 +1,11 @@
 // A second browser for the content-admin tests that need another person beside the test's own
-// page: a reader, a stranger without a membership or a stale tab. Same origin, headers and
+// page: a reader, a stranger who is a member of another site only, or a stale tab. Same origin, headers and
 // JavaScript setting as the project, with its own forwarded address so rate limits never couple
 // the two. Here, apart from the spec, because that spec is at its byte limit. Rejected:
 // `browser.newContext()` at each call site, which lets the settings drift apart.
 
 import type { Browser, Page } from '@playwright/test';
+import { NEIGHBOUR } from '../access/uninvited';
 import { login } from '../login';
 import { isA11y } from '../project';
 
@@ -29,7 +30,7 @@ export const freshContext = (
 export async function stranger(browser: Browser, fn: (page: Page) => Promise<void>) {
   const context = await freshContext(browser);
   const page = await context.newPage();
-  await login(page, '/admin', 'nobody@probe.test');
+  await login(page, '/admin?all', NEIGHBOUR);
   await fn(page);
   await context.close();
 }

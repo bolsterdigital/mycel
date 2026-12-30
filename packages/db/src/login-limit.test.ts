@@ -7,7 +7,7 @@
 
 import { afterAll, describe, expect, it } from 'vitest';
 import { FakeClock, runSuffix } from '@mycel/core/testing';
-import { createDb, createIdentityStore, sweepRateLimits, uuidv7Ids } from './index.js';
+import { createDb, createIdentityStore, sweepRateLimits } from './index.js';
 import { asRole } from './infra/roles.js';
 import { requireDatabase } from './testing.js';
 
@@ -21,8 +21,8 @@ describe.skipIf(skip)('shared login limit', () => {
   const limit = { max: 20, windowSeconds: 600 };
   // A fixed window boundary, so the test cannot straddle two windows.
   const clock = new FakeClock(new Date(Math.floor(Date.now() / 600_000) * 600_000 + 1_000));
-  const a = createIdentityStore(poolA, uuidv7Ids, clock);
-  const b = createIdentityStore(poolB, uuidv7Ids, clock);
+  const a = createIdentityStore(poolA, clock);
+  const b = createIdentityStore(poolB, clock);
   const key = (k: string) => `login-${run}-${k}`.padEnd(22, 'x');
 
   /** The windows of `k`, read as mycel_auth (the owner sees nothing under forced RLS). */
@@ -60,11 +60,7 @@ describe.skipIf(skip)('shared login limit', () => {
   });
 
   it('lets the janitor sweep windows older than a day, and no younger one', async () => {
-    const old = createIdentityStore(
-      poolA,
-      uuidv7Ids,
-      new FakeClock(new Date(Date.now() - 2 * 86_400_000))
-    );
+    const old = createIdentityStore(poolA, new FakeClock(new Date(Date.now() - 2 * 86_400_000)));
     expect(await old.loginAttempt(key('old'), limit)).toBe(true);
     expect(await windows('old')).toHaveLength(1);
     // The effect, not the count (TODO #27): the jobs and mailing suites sweep in parallel and may

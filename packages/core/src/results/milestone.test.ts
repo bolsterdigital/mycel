@@ -312,13 +312,13 @@ describe('the milestone report', () => {
       });
     const member = async (email: string, capabilities: Capability[]) => {
       await invoker.run(useCases.inviteMember, admin, { email, capabilities });
-      const { id } = await identity.login({
+      const { id } = (await identity.login({
         issuer: 'https://idp.example',
         subject: `sub-${email}`,
         email,
         emailVerified: true,
         name: null,
-      });
+      }))!;
       return (await operatorPrincipal(identity, { operatorId: id }, TENANT))!;
     };
     beforeEach(() => {
