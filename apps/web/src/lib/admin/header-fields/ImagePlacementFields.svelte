@@ -3,10 +3,10 @@
 <script lang="ts">
   import { ImageFraming, type ImagePlacement } from '@mycel/core';
   import { ui } from '../../../i18n/index.js';
-  import { framingAttributes } from '../../blocks/framing.js';
   import type { MediaChoice } from '../media-choice.js';
+  import FramePreviews from './FramePreviews.svelte';
   import { framingFrom } from './placement-fields.js';
-  import { Checkbox, Choices, Field, Fieldset, Fold } from '#lib/admin/ui/index.js';
+  import { Button, Checkbox, Choices, Field, Fieldset, Fold } from '#lib/admin/ui/index.js';
 
   let {
     name,
@@ -17,6 +17,7 @@
     layout,
     read,
     fallback = '',
+    suggest,
   }: {
     name: string;
     picker: string;
@@ -26,6 +27,8 @@
     layout: 'person' | 'overview' | 'cover' | 'split' | 'standard' | 'compact';
     read: (key: string) => string;
     fallback?: string;
+    /** Where a crop of the saved image can be asked for; absent where none can be. */
+    suggest?: string | undefined;
   } = $props();
 
   const t = $derived(ui(locale));
@@ -43,11 +46,9 @@
   });
   const focal = $derived(media.focal ?? { x: 0.5, y: 0.5 });
   const reset = $derived(stored(`${name}.reset`) === 'on');
-  const attributes = $derived(framingAttributes(reset ? undefined : placement, focal));
   const source = $derived(
     focal.mode === 'auto' ? t('admin.placement.sourceAuto') : t('admin.placement.sourceMedia')
   );
-  const src = $derived(media.card ? `${base}/media/${media.id}/variant/${media.card.file}` : '');
 </script>
 
 {#snippet controls(slot: 'framing' | 'narrow' | 'wide', label: string)}
@@ -102,33 +103,13 @@
   <div data-placement-fields>
     <input type="hidden" name="{name}.shown" value="on" />
     <input type="hidden" name="{name}.mediaId" value={media.id} data-placement-media />
-    <div class="placement-previews">
-      {#each ['narrow', 'wide'] as const as size (size)}
-        <figure data-frame-preview={size}>
-          <figcaption>{t(`admin.placement.${size}`)}</figcaption>
-          {#if media.card}
-            <img
-              {src}
-              alt=""
-              width={media.card.width}
-              height={media.card.height}
-              loading="lazy"
-              class="fx-{Math.round(focal.x * 10)} fy-{Math.round(focal.y * 10)}"
-              data-frame-fit={attributes['data-frame-fit']}
-              data-frame-x={attributes['data-frame-x']}
-              data-frame-y={attributes['data-frame-y']}
-              data-frame-fit-narrow={attributes['data-frame-fit-narrow']}
-              data-frame-x-narrow={attributes['data-frame-x-narrow']}
-              data-frame-y-narrow={attributes['data-frame-y-narrow']}
-              data-frame-fit-wide={attributes['data-frame-fit-wide']}
-              data-frame-x-wide={attributes['data-frame-x-wide']}
-              data-frame-y-wide={attributes['data-frame-y-wide']}
-              draggable="false"
-            />
-          {/if}
-        </figure>
-      {/each}
-    </div>
+    <FramePreviews {media} {base} {locale} placement={reset ? undefined : placement} />
+    {#if suggest}
+      <div class="placement-suggest">
+        <Button variant="secondary" href={suggest}>{t('admin.assist.crop')}</Button>
+        <p class="ui-hint">{t('admin.assist.crop.saved')}</p>
+      </div>
+    {/if}
     <p class="ui-hint">{t('admin.placement.hint')}</p>
     {@render controls('framing', t('admin.placement.general'))}
     <Fieldset legend={t('admin.placement.exceptions')}>
@@ -151,45 +132,16 @@
     min-width: 0;
     margin-block: 0.75rem;
   }
-  .placement-previews,
+  .placement-suggest {
+    display: grid;
+    gap: 0.25rem;
+    justify-items: start;
+    margin-block: 0.75rem;
+  }
   .placement-position {
     display: grid;
     gap: 0.75rem;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
-  }
-  figure {
-    margin: 0;
-    min-width: 0;
-  }
-  img {
-    display: block;
-    width: 100%;
-    height: auto;
-    object-fit: var(--frame-fit, cover);
-    background: var(--color-surface-bg);
-  }
-  :global(.image-placement:not([data-layout='standard'])) img {
-    aspect-ratio: 3 / 2;
-  }
-  :global(.image-placement[data-layout='compact']) [data-frame-preview='narrow'] img {
-    aspect-ratio: 16/9;
-  }
-  :global(.image-placement[data-layout='person']) [data-frame-preview='narrow'] img {
-    aspect-ratio: 286 / 200;
-  }
-  :global(.image-placement[data-layout='person']) [data-frame-preview='wide'] img {
-    aspect-ratio: 255 / 200;
-  }
-  :global(.image-placement[data-layout='cover']) [data-frame-preview='narrow'] img {
-    aspect-ratio: 390 / 830;
-    width: 48%;
-    margin-inline: auto;
-  }
-  :global(.image-placement[data-layout='cover']) [data-frame-preview='wide'] img {
-    aspect-ratio: 1440 / 830;
-  }
-  :global(.image-placement[data-layout='split']) img {
-    aspect-ratio: 4 / 3;
   }
   :global(.image-placement) :global(.ui-choice > label) {
     display: flex;
@@ -205,12 +157,5 @@
   }
   .placement-position {
     margin-block-start: 0.5rem;
-  }
-  :global(.image-placement[data-drag-ready]) img {
-    touch-action: pan-y;
-  }
-  :global(.image-placement[data-drag-ready]) img:global([data-draggable]) {
-    touch-action: none;
-    cursor: grab;
   }
 </style>

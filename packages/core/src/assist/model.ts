@@ -6,6 +6,12 @@ import { z } from 'zod';
 /** A pending proposal older than this has timed out; it also bounds the pending throttle. */
 export const PENDING_TIMEOUT_MS = 600_000;
 
+/**
+ * The name of the face detector that ships in the image. A site's consent rests on this exact
+ * text, so it never changes with a language: a screen words it (`processorName` in apps/web).
+ */
+export const OWN_DETECTOR = 'YuNet (on this server)';
+
 export const AltResult = z
   .object({
     alt: z

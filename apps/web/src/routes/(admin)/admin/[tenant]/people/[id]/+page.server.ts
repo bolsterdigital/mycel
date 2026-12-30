@@ -4,6 +4,7 @@ import { can, useCases } from '@mycel/core';
 import { fail, redirect } from '@sveltejs/kit';
 import { loaded, failureOf } from '#lib/server/admin/admin-actions.js';
 import { requireTenantPrincipal } from '#lib/server/admin/admin.js';
+import { cropLinkOf } from '#lib/server/admin/assist/crop-proposal.js';
 import { refusalOf, refuse } from '#lib/server/http/refuse.js';
 import { runtime } from '#lib/server/runtime.js';
 import { contentLocale } from '#lib/server/content/content-locale.js';
@@ -37,6 +38,9 @@ export const load: PageServerLoad = async ({ parent, locals, params, url }) => {
       ? await mediaChoices(principal, person?.imageId ? [person.imageId] : [])
       : null,
     upload: can(principal, 'media:write'),
+    cropLink: person
+      ? await cropLinkOf(runtime().invoker, principal, tenant.slug, person)
+      : undefined,
   };
 };
 export const actions: Actions = {

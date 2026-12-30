@@ -5,6 +5,7 @@
 <script lang="ts">
   import { Checkbox, MetaList, SettingsSection } from '#lib/admin/ui/index.js';
   import { ui } from '../../../i18n/index.js';
+  import { processorName } from './processor.js';
 
   let {
     action,
@@ -31,7 +32,7 @@
   saved={saved ? t('admin.assist.images.saved') : undefined}
   unsaved={t('admin.site.unsaved')}
 >
-  <MetaList items={[{ term: t('admin.assist.provider'), value: provider }]} />
+  <MetaList items={[{ term: t('admin.assist.provider'), value: processorName(t, provider) }]} />
   <input type="hidden" name="provider" value={provider} />
   <Checkbox
     id="site-assist-images-consent"

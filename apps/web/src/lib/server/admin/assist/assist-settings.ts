@@ -11,20 +11,22 @@ import {
   type Invoker,
   type Principal,
 } from '@mycel/core';
+import { cropLinksOf } from './crop-proposal.js';
 
 /**
  * What the edit screen offers (ADR 021): assistance at all, for a member who may ask and write on
  * a site that consented to its processor, a lead from an article's own prose, and a headline and
- * a section from its own lead, all in the working locale.
+ * a section from its own lead, all in the working locale; and where to ask for a crop.
  */
 export async function editAssist(
   invoker: Invoker,
   principal: Principal,
-  type: string,
+  item: { id: string; type: string },
   doc: ContentDocument,
   work: string,
   /** How many sections the site has; a section proposal needs a choice of at least two. */
-  sectionCount = 0
+  sectionCount: number,
+  tenant: string
 ) {
   const settings =
     can(principal, 'ai:assist') && can(principal, 'content:write')
@@ -37,7 +39,7 @@ export async function editAssist(
     principal.entitlements['ai.assist'] &&
     (doc.access.level === 'public' || settings.allowRestricted)
   );
-  const article = assistEnabled && type === 'article';
+  const article = assistEnabled && item.type === 'article';
   /** The task a field offers from the article itself, keyed by the field's translation target. */
   const ownAssist: Partial<Record<string, 'lead' | 'headline' | 'section'>> = {
     ...(article && leadCandidates(doc, work).length > 0 ? { lead: 'lead' as const } : {}),
@@ -46,7 +48,9 @@ export async function editAssist(
       ? { sectionId: 'section' as const }
       : {}),
   };
-  return { assistEnabled, ownAssist };
+  // Apart from the texts: the consent for images is another one, and neither implies the other.
+  const cropLinks = await cropLinksOf(invoker, principal, tenant, item.id, doc);
+  return { assistEnabled, ownAssist, cropLinks };
 }
 
 export async function saveAssistSettings(invoker: Invoker, principal: Principal, data: FormData) {

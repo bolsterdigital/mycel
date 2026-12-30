@@ -555,6 +555,7 @@
         {media}
         upload={data.upload}
         {heroAltRefused}
+        suggest={data.cropLinks.hero}
       />
       {#if data.heroConversion}
         <div id="hero-conversion">
@@ -681,9 +682,9 @@
 {/snippet}
 
 {#snippet featuredTab()}
+  {@const featured = chain(work).images.featured}
   {@const photo = media.find(
-    (m) =>
-      m.id === (v('featuredImageId') || v('heroImageId') || chain(work).images.featured.mediaId)
+    (m) => m.id === (v('featuredImageId') || v('heroImageId') || featured.mediaId)
   )}
   <MediaPicker
     id="featuredImageId"
@@ -696,7 +697,7 @@
     {base}
     upload={data.upload}
   />
-  {@render inheritedImage('featuredImageId', chain(work).images.featured)}
+  {@render inheritedImage('featuredImageId', featured)}
   {#if photo}
     <ImagePlacementFields
       name="featuredPlacement"
@@ -706,9 +707,8 @@
       locale={data.locale}
       layout="overview"
       read={v}
-      fallback={chain(work).images.featured.source === 'site'
-        ? (chain(work).images.featured.mediaId ?? '')
-        : ''}
+      fallback={featured.source === 'site' ? (featured.mediaId ?? '') : ''}
+      suggest={data.cropLinks.featured}
     />
   {/if}
   {@render text(`featuredTitle.${work}`, t('admin.content.field.featuredTitle'))}

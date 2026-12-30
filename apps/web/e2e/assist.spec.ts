@@ -8,6 +8,7 @@ import { expectNoAxeViolations } from './lib/axe';
 import { asOwner, tenantId, withInvoker } from './lib/invoker';
 import { NARROW, layoutGate, setTextSize } from './lib/layout';
 import { login } from './lib/login';
+import { exerciseCropProposal } from './lib/media/crop-proposal';
 import { flowLanguage, flowLocale, isA11y } from './lib/project';
 import { openPublication } from './lib/publication';
 
@@ -153,6 +154,7 @@ async function imagePage(page: Page, project: string) {
     return {
       edit: `${base(page)}/content/${created.item.id}`,
       blockId: created.revision.document.blocks[0]!.id,
+      mediaId: mediaId!,
     };
   }, FAKE_MODEL);
 }
@@ -518,7 +520,7 @@ test.describe('assistance', () => {
     await expect(publication).not.toContainText(/Machinevertaling|Machine translation/);
   });
 
-  test('alt proposal can be dismissed, requested again and accepted without JavaScript', async ({
+  test('alt and crop proposals can be dismissed, requested again and accepted without JavaScript', async ({
     page,
   }) => {
     await signInToFreshSite(page);
@@ -545,6 +547,11 @@ test.describe('assistance', () => {
     await expect(page).toHaveURL(`${fixture.edit}?saved=1`);
     const block = page.locator(`#block-${fixture.blockId}`);
     await expect(block.locator('[data-block-alt] textarea')).toHaveValue('Een geteste afbeelding');
+    await exerciseCropProposal(page, {
+      base: base(page),
+      mediaId: fixture.mediaId,
+      inSite: (action) => inSite(page, action),
+    });
   });
 
   test('lead proposal from chosen text: request, edit, dismiss, retry and accept without JavaScript', async ({

@@ -760,6 +760,29 @@ export const content: Partial<Record<UiKey, string>> = {
     'Ik ga ermee akkoord dat deze verwerker openbare afbeeldingen van deze site bekijkt',
   'admin.assist.images.save': 'Keuze voor afbeeldingen opslaan',
   'admin.assist.images.saved': 'Keuze voor afbeeldingen opgeslagen.',
+  'admin.assist.images.own': 'YuNet (op deze server)',
+  'admin.assist.crop': 'Uitsnede laten voorstellen',
+  'admin.assist.crop.saved':
+    'Het voorstel gaat over de opgeslagen afbeelding. Sla je wijzigingen dus eerst op.',
+  'admin.assist.crop.hero': 'Uitsnede van het kopbeeld',
+  'admin.assist.crop.featured': 'Uitsnede van het uitgelichte beeld',
+  'admin.assist.crop.person': 'Uitsnede van het portret',
+  'admin.assist.crop.back': 'Terug naar het profiel',
+  'admin.assist.crop.sent':
+    'Alleen deze afbeelding, verkleind, gaat naar {provider}. Waar gezichten staan, bewaren we niet.',
+  'admin.assist.crop.now': 'Zo staat het nu',
+  'admin.assist.crop.proposal': 'Voorstel',
+  'admin.assist.crop.cropped': 'Elk gezicht blijft met ruimte eromheen in beeld.',
+  'admin.assist.crop.mixed':
+    'Op één van de twee schermen past een uitsnede om elk gezicht heen. Op het andere blijft de hele afbeelding in beeld.',
+  'admin.assist.crop.whole':
+    'Toon de hele afbeelding. Er is geen gezicht zeker genoeg herkend, of een uitsnede zou te veel wegsnijden.',
+  'admin.assist.crop.accept': 'Uitsnede overnemen',
+  'admin.assist.crop.draft':
+    'Overnemen maakt een ongepubliceerde wijziging. Liever een andere uitsnede? Stel die zelf in bij de afbeelding.',
+  'admin.assist.crop.live':
+    'Na overnemen staat de uitsnede meteen op de site. Liever een andere? Stel die zelf in bij de afbeelding.',
+  'admin.assist.error.crop': 'Voor deze afbeelding kan geen uitsnede worden voorgesteld.',
   'admin.assist.back': 'Terug naar inhoud',
   'admin.assist.alt': 'Alt-tekst voor afbeelding voorstellen',
   'admin.assist.translate': 'Vertaling voorstellen',
