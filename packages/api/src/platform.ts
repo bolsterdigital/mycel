@@ -60,8 +60,11 @@ export interface PlatformTenantView {
   entitlements: Entitlements;
 }
 
-/** One tenant asked for by id: also how far its examples are; null for a site that never asked. */
+/** One tenant asked for by id: also where its admin is and how far its examples are. */
 export interface PlatformTenantDetail extends PlatformTenantView {
+  /** There from creation on: a site without examples has no `links` to welcome somebody with. */
+  adminUrl: string;
+  /** Null for a site that never asked. */
   starter: StarterStanding | null;
 }
 
