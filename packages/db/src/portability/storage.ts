@@ -143,6 +143,9 @@ const FREE_TEXT = (field: string, useCases: readonly string[]): Copy => ({
   subject: 'anyone',
   route: { kind: 'use-case', useCases, does: 'the tenant edits or removes the text' },
 });
+/** Several of those, edited by one use case. */
+const TEXTS = (useCase: string, ...fields: readonly string[]) =>
+  fields.map((field) => FREE_TEXT(field, [useCase]));
 /** A copy kept on purpose, for `reason`. */
 const KEPT = (field: string, subject: Subject, reason: string): Copy => ({
   field,
@@ -181,11 +184,7 @@ export const STORAGE = {
   connections: {
     category: 'connections',
     owner: 'tenant',
-    copies: [
-      FREE_TEXT('maintainer', ['connection.update']),
-      FREE_TEXT('external_owner', ['connection.update']),
-      FREE_TEXT('purpose', ['connection.update']),
-    ],
+    copies: TEXTS('connection.update', 'maintainer', 'external_owner', 'purpose'),
     retention: SITE_KEPT,
   },
   connection_intents: {
@@ -491,21 +490,19 @@ export const STORAGE = {
   access_tiers: {
     category: 'content',
     owner: 'tenant',
-    copies: [
-      FREE_TEXT('name', ['content.access_tier.update']),
-      FREE_TEXT('description', ['content.access_tier.update']),
-    ],
+    copies: TEXTS('content.access_tier.update', 'name', 'description'),
     retention: SITE_KEPT,
   },
   sections: {
     category: 'content',
     owner: 'tenant',
-    copies: [
-      FREE_TEXT('title', ['content.section.update']),
-      FREE_TEXT('description', ['content.section.update']),
-      FREE_TEXT('links', ['content.section.update']),
-      FREE_TEXT('podcast', ['content.podcast.update']),
-    ],
+    copies: TEXTS('content.section.update', 'title', 'description', 'links'),
+    retention: SITE_KEPT,
+  },
+  podcasts: {
+    category: 'content',
+    owner: 'tenant',
+    copies: TEXTS('content.podcast.update', 'title', 'description', 'maker', 'links', 'support'),
     retention: SITE_KEPT,
   },
   patterns: {

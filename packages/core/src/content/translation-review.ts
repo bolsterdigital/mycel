@@ -70,7 +70,15 @@ function unprojectedText(doc: ContentDocument): Map<string, string> {
   if (residual.type === 'article')
     for (const correction of residual.corrections) erase(correction, ['date']);
   const root = residual as unknown as JsonObject;
-  for (const key of ['type', 'defaultLocale', 'locales', 'access', 'authorIds', 'sectionId'])
+  for (const key of [
+    'type',
+    'defaultLocale',
+    'locales',
+    'access',
+    'authorIds',
+    'sectionId',
+    'podcast',
+  ])
     delete root[key];
   const strings = new Map<string, string>();
   const visit = (value: unknown, path: Path): void => {

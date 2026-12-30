@@ -32,7 +32,6 @@ import {
   recordMediaUsages,
   requireBlockTypes,
 } from './service.js';
-import { planPodcastCover } from './podcast/cover.js';
 import './ports.js';
 import { withoutErasedCredits } from './people/erasure.js';
 import { assertOrganisationFields } from './people/model.js';
@@ -215,19 +214,28 @@ export const listPeople = defineUseCase({
 
 // A cover and its usage travel in one transaction. The media lock also serialises trashing
 // against the section write, including a replacement that releases the former cover.
-async function recordSectionCover(ctx: TransactionContext, section: Section): Promise<void> {
-  const { id, imageId } = section;
+export async function recordCover(
+  ctx: TransactionContext,
+  owner: 'section' | 'podcast',
+  { id, imageId }: Pick<Section, 'id' | 'imageId'>
+): Promise<void> {
   const issue = imageId ? await imageIssue(ctx, imageId, 'imageId') : null;
-  if (issue) throw new UseCaseError('invalid_input', 'invalid section cover', [issue]);
+  if (issue) throw new UseCaseError('invalid_input', `invalid ${owner} cover`, [issue]);
   await recordMediaUsages(
     ctx,
-    `section:${id}`,
+    `${owner}:${id}`,
     [],
     imageId ? [{ slot: 'cover', mediaId: imageId }] : []
   );
 }
 
-function sectionFields(fields: z.infer<typeof SectionInput>, current?: Section) {
+type CoverAndLinks = Pick<z.infer<typeof SectionInput>, 'imageId' | 'imagePlacement' | 'links'>;
+
+/** The fields of a section or a podcast as stored: an omitted cover, crop or links stays. */
+export function withCoverAndLinks<T extends CoverAndLinks>(
+  fields: T,
+  current?: Pick<Section, 'imageId' | 'imagePlacement' | 'links'>
+) {
   const { imageId: postedId, imagePlacement: postedPlacement, links, ...details } = fields;
   const imageId = postedId === undefined ? current?.imageId : (postedId ?? undefined);
   const imagePlacement = placementFor(
@@ -260,14 +268,14 @@ export const createSection = defineUseCase({
     await assertFreeSlug(ctx.sections, slug, 'a section');
     const now = stamp(ctx);
     const section: Section = {
-      ...sectionFields(fields),
+      ...withCoverAndLinks(fields),
       id: ctx.ids.next(),
       slug,
       createdAt: now,
       updatedAt: now,
     };
     await ctx.media.lock();
-    await recordSectionCover(ctx, section);
+    await recordCover(ctx, 'section', section);
     if (!(await ctx.sections.insert(section))) throw slugTaken('a section', slug);
     return section;
   },
@@ -277,7 +285,7 @@ export const updateSection = defineUseCase({
   name: 'content.section.update',
   kind: 'command',
   description:
-    'Replace the title, description and order of a section. Omit cover and links to retain them, send null to clear a cover or crop and [] to clear links. The slug stays fixed, and content.podcast.update holds the podcast. baseUpdatedAt must match the current version.',
+    'Replace the title, description and order of a section. Omit cover and links to retain them, send null to clear a cover or crop and [] to clear links. The slug stays fixed. baseUpdatedAt must match the current version.',
   requires: 'content:write',
   input: SectionInput.extend({ sectionId: z.string().guid(), baseUpdatedAt: BaseUpdatedAt }),
   output: Section,
@@ -301,18 +309,16 @@ export const updateSection = defineUseCase({
       baseUpdatedAt,
       async (current, updatedAt) => {
         const next = {
-          ...sectionFields(fields, current),
-          ...(current.podcast ? { podcast: current.podcast } : {}),
+          ...withCoverAndLinks(fields, current),
           id: current.id,
           slug: current.slug,
           createdAt: current.createdAt,
           updatedAt,
         };
-        await recordSectionCover(ctx, next);
+        await recordCover(ctx, 'section', next);
         return next;
       }
     );
-    if (section.podcast?.enabled) await planPodcastCover(ctx, section);
     return section;
   },
 });

@@ -120,6 +120,7 @@ export function publishedCards(trx: Kysely<Database>): ContentRepository['publis
       locale,
       type,
       sectionId,
+      podcast,
       dossierId,
       profile,
       listId,
@@ -181,6 +182,7 @@ export function publishedCards(trx: Kysely<Database>): ContentRepository['publis
         ${restricted ? sql`` : sql`and coalesce(r.document->'access'->>'level', 'public') = 'public'`}
         ${type ? sql`and i.type = ${type}` : sql``}
         ${sectionId ? sql`and i.type = 'article' and r.document->>'sectionId' = ${sectionId}` : sql``}
+        ${podcast ? sql`and i.type = 'article' and r.document @> ${JSON.stringify({ podcast: { podcastId: podcast.id, kind: podcast.kind } })}::jsonb` : sql``}
         ${dossierId ? sql`and r.document->'dossiers' @> ${JSON.stringify([{ itemId: dossierId }])}::jsonb` : sql``}
         ${profile ? sql`and i.profile = ${profile}` : sql``}
         ${profile === 'edition' ? sql`and coalesce((r.document#>>'{delivery,web}')::boolean, true)` : sql`and i.profile is distinct from 'edition'`}

@@ -32,6 +32,7 @@ const refs: SiteRefs = {
   person: fake('person'),
   group: fake('group'),
   section: fake('section'),
+  podcast: fake('podcast'),
   form: fake('form'),
   item: fake('item'),
   campaign: fake('campaign'),

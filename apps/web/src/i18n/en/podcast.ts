@@ -1,37 +1,91 @@
-// The podcast of a section: its panel in the admin, its categories and its line in the audit log.
+// The podcasts of a site: their screens in the admin, an article's place in one, the categories and
+// the lines in the audit log.
 
 export const podcast = {
-  'admin.podcast.title': 'Podcast',
-  'admin.podcast.intro':
-    'Podcast apps can subscribe to this section. Each public article with a recording becomes an episode.',
-  'admin.podcast.enabled': 'Publish this section as a podcast',
-  'admin.podcast.enabled.hint':
-    'Podcast apps download the audio and can keep it, also after you turn this off or withdraw an article.',
+  'admin.podcasts.title': 'Podcasts',
+  'admin.podcasts.new': 'New podcast',
+  'admin.podcasts.empty': 'No podcast yet',
+  'admin.podcasts.empty.body':
+    'A podcast gets a page of its own and a feed for podcast apps. In an article you choose whether it is an episode or news about the podcast.',
+  'admin.podcasts.state': 'Status',
+  'admin.podcasts.changed': 'Changed',
+  'admin.podcast.on': 'On',
+  'admin.podcast.off': 'Off',
+  'admin.podcast.publication': 'Publishing',
+  'admin.podcast.publication.intro':
+    'The podcast page, and a feed for podcast apps in every language.',
+  'admin.podcast.state.on': 'The podcast is on.',
+  'admin.podcast.state.off': 'The podcast is off: there is no page and no feed.',
+  'admin.podcast.publish': 'Turn podcast on',
+  'admin.podcast.publish.hint':
+    'Podcast apps download the audio and can keep it, also after you turn the podcast off or withdraw an article. The address is fixed from then on.',
+  'admin.podcast.unpublish': 'Turn podcast off',
+  'admin.podcast.unpublish.question':
+    'The page and the feed disappear at once. The articles stay online.',
+  'admin.podcast.unpublish.confirm': 'Yes, turn off',
+  'admin.podcast.view': 'View the podcast page',
+  'admin.podcast.remove': 'Delete podcast',
+  'admin.podcast.remove.question': 'This cannot be undone.',
+  'admin.podcast.remove.confirm': 'Yes, delete',
+  'admin.podcast.locked': 'This podcast is on. Only someone who may publish can change it.',
+  'admin.podcast.maker': 'Maker',
+  'admin.podcast.maker.hint':
+    "The maker as podcast apps show it. Leave empty to use the site's name.",
+  'admin.podcast.format': 'Kind of podcast',
+  'admin.podcast.format.episodic': 'Separate episodes',
+  'admin.podcast.format.serial': 'A series to listen to in order',
+  'admin.podcast.cover.hint':
+    'At least 1400 by 1400 pixels. Podcast apps show the cover as a square.',
+  'admin.podcast.support': 'Support link',
+  'admin.podcast.address': 'Address',
+  'admin.podcast.slug.hint':
+    'The address of the podcast page. Leave empty to use the title. It is fixed once the podcast has been turned on.',
+  'admin.podcast.slug.fixed': 'The address is fixed, because subscribers follow the feed.',
+  'admin.podcast.conflict':
+    'Someone else has changed this podcast in the meantime. Reload the page and enter your change again.',
+  'admin.podcast.refused.slug': 'The address of a published podcast can no longer change.',
+  'admin.podcast.refused.inUse':
+    'Articles still belong to this podcast, perhaps in the trash. Take them out of the podcast first.',
+  'admin.podcast.article': 'Podcast',
+  'admin.podcast.article.none': 'No podcast',
+  'admin.podcast.article.kind': 'Kind of article',
+  'admin.podcast.article.kind.hint':
+    'An episode has a recording and is in the feed for podcast apps. News is on the podcast page only.',
+  'admin.podcast.article.kind.episode': 'Episode',
+  'admin.podcast.article.kind.news': 'News about the podcast',
+  'admin.podcast.article.season': 'Season',
+  'admin.podcast.article.number': 'Episode',
+  'admin.podcast.article.recordingRequired':
+    'An episode needs a recording. Add a video block or make it news.',
+  'admin.podcast.cover.missing': 'Choose a cover. Podcast apps need one.',
+  'admin.podcast.description': 'Write a description in: {languages}.',
+  'admin.podcast.supportUrl': 'Web address',
+  'admin.podcast.supportLabel': 'Link text',
+  'admin.podcast.readOnly': 'Someone who may publish can turn the podcast on or off.',
+  'admin.audit.op.content.podcast.create': 'Podcast created',
+  'admin.audit.op.content.podcast.update': 'Podcast changed',
+  'admin.audit.op.content.podcast.publish': 'Podcast turned on',
+  'admin.audit.op.content.podcast.unpublish': 'Podcast turned off',
+  'admin.audit.op.content.podcast.delete': 'Podcast deleted',
   'admin.podcast.category': 'Category',
   'admin.podcast.category.none': 'Choose a category',
   'admin.podcast.explicit': 'Contains explicit content',
   'admin.podcast.explicit.hint':
     'Strong language or topics that are not for children. Podcast apps show a mark.',
-  'admin.podcast.supportUrl': 'Support link (optional)',
   'admin.podcast.supportUrl.hint': 'A page where listeners can support you. Starts with https://.',
-  'admin.podcast.supportLabel': 'Text of the support link',
   'admin.podcast.save': 'Save podcast',
   'admin.podcast.saved': 'Podcast saved.',
   'admin.podcast.feed': 'Feed address ({language})',
-  'admin.podcast.off': 'Off.',
   'admin.podcast.episodes.one': '{n} episode in the feed',
   'admin.podcast.episodes.other': '{n} episodes in the feed',
   'admin.podcast.waiting.one': '{n} recording is waiting for its audio',
   'admin.podcast.waiting.other': '{n} recordings are waiting for their audio',
   'admin.podcast.missing': 'Podcast apps still miss something',
   'admin.podcast.cover.pending': 'The square cover is being made. It appears in the feed shortly.',
-  'admin.podcast.cover.missing': 'Add a cover image to this section. Podcast apps need one.',
   'admin.podcast.cover.unavailable':
     'The cover cannot be used. Choose a public photo, not an animation.',
   'admin.podcast.cover.too-small':
     'The cover is too small. Choose an image of at least {n} by {n} pixels.',
-  'admin.podcast.description': 'Write a description of this section in: {languages}.',
-  'admin.podcast.readOnly': 'Someone who may publish can change this.',
   'admin.podcast.refused.category': 'Choose a category before you publish the podcast.',
   'admin.podcast.refused.supportUrl': 'Enter a support link that starts with https://.',
   'admin.podcast.refused.supportLabel': 'Enter a text for the support link.',
@@ -54,5 +108,4 @@ export const podcast = {
   'admin.podcast.category.Technology': 'Technology',
   'admin.podcast.category.True Crime': 'True Crime',
   'admin.podcast.category.TV & Film': 'TV & Film',
-  'admin.audit.op.content.podcast.update': 'Podcast settings changed',
 };

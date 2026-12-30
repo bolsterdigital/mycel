@@ -1,4 +1,4 @@
-// A section's podcast feed; the rules are in lib/server/public/podcast/feed.ts.
+// A podcast's feed; the rules are in lib/server/public/podcast/feed.ts.
 import { Slug } from '@mycel/core';
 import { refuse } from '#lib/server/http/refuse.js';
 import { podcastResponse } from '#lib/server/public/podcast/feed.js';

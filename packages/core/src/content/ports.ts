@@ -5,6 +5,8 @@
 
 import type { VacancyFilterSelection } from './vacancy/filters.js';
 import type { PersonGroup } from './people/model.js';
+import type { PodcastLinkKind } from './podcast/link.js';
+import type { Podcast } from './podcast/model.js';
 import type { AccessTier } from './access/model.js';
 import type { SearchReader } from './published/search.js';
 import type { SearchFacets, SearchFilter, SearchSort } from './published/search-facets.js';
@@ -123,6 +125,8 @@ export interface PublishedCardFilter {
   locale: string;
   type?: ContentType | undefined;
   sectionId?: string | undefined;
+  /** Articles whose published revision joins this podcast as `kind` (ADR 046 rule 2). */
+  podcast?: { id: string; kind: PodcastLinkKind } | undefined;
   dossierId?: string | undefined;
   profile?: ContentProfile | undefined;
   listId?: string | undefined;
@@ -365,6 +369,18 @@ export interface SluggedRepository<
   findBySlug(slug: string): Promise<T | null>;
 }
 
+/** A podcast can be deleted while no article names it (ADR 046 rule 1). */
+export interface PodcastRepository extends SluggedRepository<Podcast> {
+  /**
+   * Whether an item, in the trash or not, names the podcast in its latest revision or in one that
+   * is published or scheduled. An older revision does not count: restoring it is a save, which
+   * checks its references.
+   */
+  named(id: string): Promise<boolean>;
+  /** Removes the row; false when there was none. */
+  remove(id: string): Promise<boolean>;
+}
+
 /**
  * The people register lists one kind at a time when asked, so a page of authors is a full page
  * of people. Rejected: filtering a page after the read, which leaves an author picker short of
@@ -433,6 +449,7 @@ declare module '../ports.js' {
     presence: PresenceRepository;
     authors: PersonRepository;
     sections: SluggedRepository<Section>;
+    podcasts: PodcastRepository;
     /**
      * The tenant's access tiers (ADR 016 rule 2). There is no delete: an article and a grant
      * point at a tier by id, and a tier that could vanish would leave published access to guess at.

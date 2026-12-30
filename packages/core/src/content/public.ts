@@ -43,6 +43,7 @@ import { PublishedVacancy, publishedVacancy } from './published/vacancy.js';
 import { PublishedEvent, projectEvent } from './published/event.js';
 import { PublishedDossier, dossierBoxes } from './published/dossier.js';
 import { OverviewEntry } from './published/overview.js';
+import { PublishedPodcast, publishedPodcast } from './podcast/published.js';
 import { readMore } from './published/read-more.js';
 import { Episodes, episodeNeighbours } from './published/episodes.js';
 import { PublishedWatchPage, watchPageOf } from './published/watch-page.js';
@@ -67,6 +68,8 @@ export const PublishedItem = z.object({
     })
     .optional(),
   archiveList: Slug.optional(),
+  /** The podcast it is an episode of or news about, while that podcast is on. */
+  podcast: PublishedPodcast.optional(),
   revisionId: z.string().guid(),
   /** The one locale this projection carries. */
   locale: Locale,
@@ -302,8 +305,10 @@ export const getPublished = defineUseCase({
       doc.type === 'article' && doc.profile === 'edition'
         ? []
         : await readMore(ctx, doc, item.id, chosen, dossiers, shown);
+    const podcast = await publishedPodcast(ctx, doc, chosen);
     const base = {
       id: item.id,
+      ...(podcast ? { podcast } : {}),
       ...(addresses && Object.keys(addresses).length ? { archiveSlugs: addresses } : {}),
       type: item.type,
       slug: item.slug,

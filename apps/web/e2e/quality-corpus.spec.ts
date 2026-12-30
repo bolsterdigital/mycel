@@ -82,7 +82,7 @@ for (const entry of entries)
       await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
         'href',
         new RegExp(
-          `${locale === 'en' ? '/en' : ''}/${entry.routeClass === 'article' ? 'articles/' : entry.routeClass === 'person' ? 'people/' : entry.routeClass === 'section' ? 'sections/' : ''}${entry.slug}$`
+          `${locale === 'en' ? '/en' : ''}/${entry.routeClass === 'article' ? 'articles/' : entry.routeClass === 'person' ? 'people/' : entry.routeClass === 'section' ? 'sections/' : entry.routeClass === 'podcast' ? 'podcasts/' : ''}${entry.slug}$`
         )
       );
       await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
@@ -770,6 +770,5 @@ test.describe('the examples of a new site', () => {
 
 test.describe('a podcast', () => {
   test.use({ locale: 'nl-NL' });
-  test('a section is a podcast from switching on to withdrawal', async ({ page }) =>
-    exercisePodcast(page));
+  test('a podcast from its first screen to withdrawal', async ({ page }) => exercisePodcast(page));
 });

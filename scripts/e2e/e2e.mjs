@@ -39,6 +39,7 @@ import {
   qualityArticleFixtures,
   seedManagedVideo,
   seedSampleArticle,
+  seedPodcast,
   seedSectionArchive,
 } from './probe-fixtures.mjs';
 import { closeProbeWork } from './probe-teardown.mjs';
@@ -784,6 +785,13 @@ run('npm', ['run', '-s', 'seed', '-w', '@mycel/db'], root, {
     uow,
     qualityCorpus.public.article.slug,
     qualityCorpus.public.section.slug
+  );
+  await seedPodcast(
+    invoker,
+    admin,
+    useCases,
+    qualityCorpus.public.article.slug,
+    qualityCorpus.public.podcast.slug
   );
   // The #46A information composition reuses the published campaign's resolved blocks.
   // Keep its existing identity: no hero/form, the same prose repeated as a distinct closing block.

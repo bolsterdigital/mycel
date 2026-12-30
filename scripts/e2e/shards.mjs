@@ -33,7 +33,7 @@ export const SHARDS = [
  * examples in two languages, and one run for its measures. From 810 to 811 for the sending domain
  * of a site's newsletters: one flow, in one language per project. From 811 to 815 for the carousel: two
  * more examples of the gallery in two languages; its flow replaced the one of the scrolling row.
- * From 815 to 816 for the podcast of a section: one flow, from switching on to withdrawal. From 816
+ * From 815 to 816 for a podcast: one flow, from its first screen to withdrawal. From 816
  * to 817 for a closed site: one flow, from the fixed page to opening and closing. From 817 to 818
  * for the announcement bar: one flow, from switching on to off, on a site of its own. From 818 to
  * 819 for the way from the admin to the site: one flow, open and closed, on a site of its own. From

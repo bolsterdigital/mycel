@@ -247,7 +247,7 @@ try {
       // and point at the empty form of their locale (`publicNoindex`, identity.mjs).
       indexable: entry.indexable !== false,
       publicNoindex: entry.indexable === false,
-      canonicalSuffix: `${locale === 'en' ? '/en' : ''}/${entry.routeClass === 'search' ? 'search' : `${entry.routeClass === 'article' ? 'articles/' : entry.routeClass === 'person' ? 'people/' : entry.routeClass === 'section' ? 'sections/' : ''}${entry.slug}`}`,
+      canonicalSuffix: `${locale === 'en' ? '/en' : ''}/${entry.routeClass === 'search' ? 'search' : `${entry.routeClass === 'article' ? 'articles/' : entry.routeClass === 'person' ? 'people/' : entry.routeClass === 'section' ? 'sections/' : entry.routeClass === 'podcast' ? 'podcasts/' : ''}${entry.slug}`}`,
       ...entry.expected,
       article: entry.routeClass === 'article',
     }));

@@ -14,6 +14,7 @@
 
 import { z } from 'zod';
 import type { TransactionContext } from '../../ports.js';
+import { articleProfile } from '../header/article-profile.js';
 import type { ContentDocument } from '../model.js';
 import { OverviewEntry, cardEntry } from './overview.js';
 import { cardRecordings } from './recording.js';
@@ -37,8 +38,7 @@ export async function episodeNeighbours(
   locale: string,
   firstPublishedAt: Date
 ): Promise<Episodes | null> {
-  if (doc.type !== 'article' || doc.presentation?.profile !== 'media' || !doc.sectionId)
-    return null;
+  if (doc.type !== 'article' || articleProfile(doc) !== 'media' || !doc.sectionId) return null;
   const sectionId = doc.sectionId;
   const side = async (side: 'older' | 'newer') =>
     (

@@ -48,6 +48,7 @@ export interface SiteRefs {
   person(key: string): string;
   group(key: string): string;
   section(key: string): string;
+  podcast(key: string): string;
   form(key: string): string;
   item(key: string): string;
   campaign(key: string): string;
@@ -92,9 +93,15 @@ export interface SectionDef {
   image?: string;
   /** Where to follow it elsewhere, in order (`content.section.create`). */
   links?: z.input<typeof SectionInput>['links'];
-  /** Its podcast (`content.podcast.update`), set when the site first gets the section. */
-  podcast?: PodcastInput;
 }
+
+/** A podcast of the site, switched on when the site first gets it. */
+export type PodcastDef = Omit<z.input<typeof PodcastInput>, 'imageId' | 'imagePlacement'> & {
+  key: string;
+  slug: string;
+  /** A media key: the square cover is cut from it. */
+  image?: string;
+};
 
 export interface TierDef {
   key: string;
@@ -180,6 +187,7 @@ export interface SiteDefinition {
   people: PersonDef[];
   groups: GroupDef[];
   sections: SectionDef[];
+  podcasts?: PodcastDef[];
   tiers: TierDef[];
   forms: FormDef[];
   items: ItemDef[];
@@ -291,6 +299,7 @@ export async function placeSite(
     'person',
     'group',
     'section',
+    'podcast',
     'form',
     'item',
     'campaign',
@@ -309,6 +318,7 @@ export async function placeSite(
   await seedMedia(run, load);
   await seedDefaultImage(run);
   await seedRegister(run);
+  await seedPodcasts(run);
   await seedTiers(run);
   await seedForms(run);
   const { fresh, kept } = await draftItems(run);
@@ -517,15 +527,8 @@ async function seedRegister(run: Run) {
     site.sections,
     (d) => sections.find((s) => s.slug === d.slug)?.id,
     async (d) => {
-      const { key: _key, image: _image, links: _links, podcast, ...input } = d;
-      const made = await invoker.run(useCases.createSection, principal, { ...input, ...cover(d) });
-      if (podcast)
-        await invoker.run(useCases.updatePodcast, principal, {
-          sectionId: made.id,
-          baseUpdatedAt: made.updatedAt,
-          podcast,
-        });
-      return made.id;
+      const { key: _key, image: _image, links: _links, ...input } = d;
+      return (await invoker.run(useCases.createSection, principal, { ...input, ...cover(d) })).id;
     }
   );
   for (const d of site.sections) {
@@ -543,6 +546,31 @@ async function seedRegister(run: Run) {
     );
     (run.created.section ??= []).push(`${d.key} cover`);
   }
+}
+
+async function seedPodcasts(run: Run) {
+  const { invoker, principal, refs } = run;
+  const podcasts = await all(async (after) => {
+    const page = await invoker.run(useCases.listPodcasts, principal, { after, limit: 100 });
+    return { rows: page.podcasts, next: page.next };
+  });
+  await ensure(
+    run,
+    'podcast',
+    run.site.podcasts ?? [],
+    (d) => podcasts.find((p) => p.slug === d.slug)?.id,
+    async ({ key: _key, image, ...input }) => {
+      const made = await invoker.run(useCases.createPodcast, principal, {
+        ...input,
+        ...(image && { imageId: refs.media(image) }),
+      });
+      await invoker.run(useCases.publishPodcast, principal, {
+        podcastId: made.id,
+        baseUpdatedAt: made.updatedAt,
+      });
+      return made.id;
+    }
+  );
 }
 
 async function seedTiers(run: Run) {
@@ -832,6 +860,7 @@ const placeholderRefs: SiteRefs = {
   person: () => PLACEHOLDER,
   group: () => PLACEHOLDER,
   section: () => PLACEHOLDER,
+  podcast: () => PLACEHOLDER,
   form: () => PLACEHOLDER,
   item: () => PLACEHOLDER,
   campaign: () => PLACEHOLDER,

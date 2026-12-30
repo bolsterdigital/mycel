@@ -109,7 +109,7 @@ export const ANONYMOUS_USE_CASES: ReadonlySet<string> = new Set([
   'content.overview.get',
   // A feed and llms.txt: the same public cards, without noindex or canonical-elsewhere items.
   'content.feed.get',
-  // The podcast feed of a section that has one switched on: public, indexable episodes only, without
+  // The feed of a podcast that is on: public, indexable episodes only, without
   // any address of a file; what is missing from it stays `content.podcast.get`'s.
   'content.podcast_feed.get',
   // Whether a generated share card exists: a fingerprint of a published, public locale, no text.
@@ -121,6 +121,9 @@ export const ANONYMOUS_USE_CASES: ReadonlySet<string> = new Set([
   'content.public_person.list',
   'content.public_section.get',
   'content.public_section.list',
+  // The pages of the podcasts that are on: the same public cards; a draft is not found or left out.
+  'content.public_podcast.get',
+  'content.public_podcast.list',
   // The donor's own return page (ADR 005): the signed token names one payment of this site; the
   // answer is its status, amount and checkout, never who gave. It asks the provider and may record
   // a step, as a webhook would; it takes no status, so it cannot mark anything paid.

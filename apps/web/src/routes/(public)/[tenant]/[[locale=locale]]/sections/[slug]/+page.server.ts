@@ -8,6 +8,7 @@ import { Slug } from '@mycel/core';
 import { localeOf } from '#lib/server/public/content-route.js';
 import { recover, takeRecovery } from '#lib/server/public/forms/recovery.js';
 import { refusedPost, submitPublicForm, thanked } from '#lib/server/public/forms/form-submit.js';
+import { pageOffset } from '#lib/server/public/archive/page-offset.js';
 import { loadSectionPage, SECTION_PAGE_SIZE } from '#lib/server/public/section-page.js';
 import { sectionPath } from '#lib/public/section-path.js';
 import { requireSite, sitePath, type Site } from '#lib/server/site.js';
@@ -31,10 +32,7 @@ export const load: PageServerLoad = async ({
   request,
 }) => {
   const { site, locale } = target(locals, params);
-  const offsetText = url.searchParams.get('offset') ?? '0';
-  if (!/^\d{1,7}$/.test(offsetText)) refuse(404);
-  const offset = Number(offsetText);
-  if (offset > 100_000 || offset % SECTION_PAGE_SIZE !== 0) refuse(404);
+  const offset = pageOffset(url, SECTION_PAGE_SIZE);
   const { view, etag } = await loadSectionPage(site, params.slug, locale, offset, {
     referrer: request.headers.get('referer'),
     url,

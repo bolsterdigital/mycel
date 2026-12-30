@@ -104,12 +104,14 @@ function merge(base: unknown, mine: unknown, theirs: unknown, path: string, out:
   }
   // Each crop option is one choice: merging its mode and coordinates independently can
   // produce an impossible union or combine the two editors' positions.
-  const frame = /^(heroPlacement|featuredPlacement)\.(framing|narrow|wide)$/.test(path);
+  // An article's podcast is one choice too: news has no season or number (ADR 046 rule 2).
+  const whole =
+    path === 'podcast' || /^(heroPlacement|featuredPlacement)\.(framing|narrow|wide)$/.test(path);
   if (
     isObject(base) &&
     isObject(mine) &&
     isObject(theirs) &&
-    !frame &&
+    !whole &&
     !atomic(base) &&
     !atomic(mine)
   ) {

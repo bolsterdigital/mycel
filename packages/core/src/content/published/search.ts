@@ -63,7 +63,7 @@ import { defineUseCase } from '../../registry.js';
 import { grantStands, hasAccess } from '../access/model.js';
 import { cardDocument, readerAccess, teaserDocument } from '../access/projection.js';
 import { allBlocks, blockLocalized } from '../blocks.js';
-import { mediaRecording } from '../header/article-profile.js';
+import { articleProfile, mediaRecording } from '../header/article-profile.js';
 import { effectiveOf } from '../header/effective.js';
 import { ContentType, Slug, type Access, type ContentDocument } from '../model.js';
 import { publicSection, sectionName } from '../public.js';
@@ -194,7 +194,7 @@ export function searchEntry(doc: ContentDocument, locale: string): SearchEntry |
     teaser,
     access: { level, tierIds: [...tierIds] },
     sectionId: article?.sectionId ?? null,
-    profile: article?.presentation?.profile ?? null,
+    profile: (article && articleProfile(article)) ?? null,
   };
 }
 

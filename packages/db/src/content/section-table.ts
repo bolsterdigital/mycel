@@ -12,8 +12,6 @@ export interface SectionTable {
   image_id: string | null;
   image_placement: Json<unknown> | null;
   links: Json<unknown[]>;
-  /** The podcast settings (0115), null for a section that never had one. */
-  podcast: Json<unknown> | null;
   created_at: Timestamp;
   updated_at: Timestamp;
 }

@@ -38,6 +38,7 @@ import { ui } from '../../../i18n/index.js';
 import { LIST_FIELDS } from '../../editor/form/list-fields.js';
 import { placementFrom, placementValues } from '../../admin/header-fields/placement-fields.js';
 import { localInput } from './content-admin-publication.js';
+import { podcastFrom, podcastValues } from './podcast/article-link.js';
 
 /** Form values: one string per field, a list for checkboxes and multi-selects. */
 export type FormValues = Record<string, string | string[]>;
@@ -259,6 +260,7 @@ export function valuesOf(doc: ContentDocument): FormValues {
     v.headerLayout = doc.presentation?.header ?? 'standard';
     v.authorIds = [...doc.authorIds];
     v.sectionId = doc.sectionId ?? '';
+    Object.assign(v, podcastValues(doc));
     v.tags = doc.tags.join(', ');
     if (doc.delivery.email) {
       v.emailOn = 'on';
@@ -500,10 +502,12 @@ export function documentFrom(
   const {
     presentation: _presentation,
     series: _series,
+    podcast: _podcast,
     ...article
   } = common as typeof common & {
     presentation?: { header?: 'standard' | 'cover' };
     series?: Partial<Record<string, string>>;
+    podcast?: unknown;
   };
   const header = 'headerLayout' in v ? one(v, 'headerLayout') : doc.presentation?.header;
   const profile = 'articleProfile' in v ? one(v, 'articleProfile') : doc.presentation?.profile;
@@ -541,6 +545,7 @@ export function documentFrom(
     ...(series ? { series } : {}),
     authorIds: keepOrder(doc.authorIds, many(v, 'authorIds')),
     sectionId: one(v, 'sectionId') || null,
+    ...podcastFrom(doc.podcast, v),
     tags: one(v, 'tags')
       .split(',')
       .map(canonicalTag)

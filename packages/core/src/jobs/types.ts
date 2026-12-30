@@ -128,10 +128,10 @@ export const JobPayloads = {
    */
   'content.share-cards': z.object({}).strict(),
   /**
-   * Tenant job: draw the square cover of one section's podcast (`renderPodcastCover`). Key
-   * `content.podcast-cover:<sectionId>:<updatedAt>`; the handler reads the section again.
+   * Tenant job: draw the square cover of one podcast (`renderPodcastCover`). Key
+   * `content.podcast-cover:<podcastId>:<updatedAt>`; the handler reads the podcast again.
    */
-  'content.podcast-cover': z.object({ sectionId: z.string().guid() }).strict(),
+  'content.podcast-cover': z.object({ podcastId: z.string().guid() }).strict(),
   /** Platform job, hourly: per tenant, plan the podcast covers that are still to be drawn. */
   'content.podcast-cover.plan': z.object({}).strict(),
   /**

@@ -1,24 +1,19 @@
-<!-- The form follows the archive: cover, title, description and links. Fixed link slots have
-     native controls and keep their order and state without client scripts. Below the form,
+<!-- The form follows the archive: cover, title, description and links. Below the form,
      following by mail (MY-318) has its own forms: with `mailing:send` the signup form, the switch
      and a test to yourself; without it the state to read and who can change it. -->
 <script lang="ts">
-  import { MAX_SECTION_LINKS, pickAny, SectionLinkKind } from '@mycel/core';
+  import { pickAny } from '@mycel/core';
   import { page } from '$app/state';
   import NotSending from '#lib/admin/email-preview/NotSending.svelte';
   import { formatWhen } from '#lib/admin/format.js';
-  import ImagePlacementFields from '#lib/admin/header-fields/ImagePlacementFields.svelte';
-  import { placementValues } from '#lib/admin/header-fields/placement-fields.js';
-  import PodcastSettings from '#lib/admin/sections/PodcastSettings.svelte';
-  import AdminScript from '#lib/admin/trusted/AdminScript.svelte';
+  import CoverFields from '#lib/admin/sections/CoverFields.svelte';
+  import LinkSlots from '#lib/admin/sections/LinkSlots.svelte';
   import {
     Actions,
     Button,
     Checkbox,
     Field,
-    Fieldset,
     FormPage,
-    MediaPicker,
     Notice,
     Section,
     Select,
@@ -35,10 +30,7 @@
       ? posted
       : null
   );
-  const podcastPost = $derived(
-    posted && 'action' in posted && posted.action === 'podcast' ? posted : null
-  );
-  const form = $derived(followPost || podcastPost ? null : posted);
+  const form = $derived(followPost ? null : posted);
   const follow = $derived(data.follow);
   const followValue = (key: string, initial = '') =>
     (followPost?.values as Record<string, string> | undefined)?.[key] ?? initial;
@@ -64,22 +56,6 @@
     section
       ? (pickAny(section.title, locale, data.tenant.defaultLocale) ?? section.slug)
       : t('admin.sections.new')
-  );
-  const imageId = $derived(value('imageId', section?.imageId));
-  const cover = $derived(data.media?.find((media) => media.id === imageId));
-  const placement = $derived(placementValues('imagePlacement', section?.imagePlacement));
-  const frameValue = (key: string) =>
-    form?.values ? (form.values[key] ?? '') : (placement[key] ?? '');
-  const slots = Array.from({ length: MAX_SECTION_LINKS }, (_, index) => index);
-  /** A place with a link stands in sight, an empty one in a fold. */
-  const filled = (index: number) =>
-    !!value(`link.${index}.url`, section?.links[index]?.url) ||
-    !!value(`link.${index}.label`, section?.links[index]?.label?.[locale]);
-  const kinds = $derived(
-    SectionLinkKind.options.map((kind) => ({
-      value: kind,
-      label: t(`public.sections.kind.${kind}`),
-    }))
   );
 </script>
 
@@ -115,28 +91,17 @@
   <input type="hidden" name="contentLocale" value={value('contentLocale', locale)} />
   <input type="hidden" name="baseUpdatedAt" value={value('baseUpdatedAt', section?.updatedAt)} />
   {#if data.media}
-    <MediaPicker
+    <CoverFields
       id="section-cover"
-      name="imageId"
       label={t('admin.sections.cover')}
-      locale={data.locale}
-      {base}
-      options={data.media}
+      media={data.media}
       upload={data.upload}
-      value={imageId}
+      stored={section}
+      {value}
+      posted={form?.values}
+      {base}
+      locale={data.locale}
     />
-    {#if cover}
-      <ImagePlacementFields
-        name="imagePlacement"
-        picker="imageId"
-        media={cover}
-        {base}
-        locale={data.locale}
-        layout="cover"
-        read={frameValue}
-      />
-      <AdminScript src="/_admin/image-placement.js" />
-    {/if}
   {/if}
   <Field
     id="section-title"
@@ -154,18 +119,7 @@
       >
     {/snippet}
   </Field>
-  <div data-section-links>
-    <Fieldset legend={t('admin.sections.links')}>
-      {#each slots.filter(filled) as index (index)}{@render linkFields(index)}{/each}
-      {#if !slots.every(filled)}
-        <Fold label={t('admin.people.moreLinks')}>
-          {#each slots.filter((index) => !filled(index)) as index (index)}
-            {@render linkFields(index)}
-          {/each}
-        </Fold>
-      {/if}
-    </Fieldset>
-  </div>
+  <LinkSlots links={section?.links ?? []} contentLocale={locale} locale={data.locale} {value} />
   <Fold label={t('admin.sections.settings')} open={Boolean(form?.values)}>
     <Field
       id="section-slug"
@@ -189,16 +143,6 @@
     />
   </Fold>
   {#snippet after()}
-    {#if section && data.podcast}
-      <PodcastSettings
-        panel={data.podcast}
-        failed={podcastPost}
-        saved={page.url.searchParams.has('podcastSaved') && !posted}
-        base={section.updatedAt}
-        contentLocale={locale}
-        locale={data.locale}
-      />
-    {/if}
     {#if follow}
       <Section
         id="follow-by-mail"
@@ -298,46 +242,3 @@
       </Section>
     {/if}{/snippet}
 </FormPage>
-
-{#snippet linkFields(index: number)}
-  {@const link = section?.links[index]}
-  {@const name = `link.${index}`}
-  {@const url = value(`${name}.url`, link?.url)}
-  {@const label = value(`${name}.label`, link?.label?.[locale])}
-  <div class="section-link" id="section-link-{index}">
-    <Fieldset legend={fill(t('admin.sections.link'), { n: index + 1 })}>
-      <Select
-        id="{name}-kind"
-        name="{name}.kind"
-        label={t('admin.sections.kind')}
-        locale={data.locale}
-        options={kinds}
-        value={value(`${name}.kind`, link?.kind ?? 'website')}
-      />
-      <Field
-        id="{name}-url"
-        name="{name}.url"
-        type="url"
-        label={t('admin.sections.url')}
-        locale={data.locale}
-        value={url}
-      />
-      <div class="custom-label">
-        <Field
-          id="{name}-label"
-          name="{name}.label"
-          maxlength={100}
-          label={t('admin.sections.label')}
-          locale={data.locale}
-          value={label}
-        />
-      </div>
-    </Fieldset>
-  </div>
-{/snippet}
-
-<style>
-  .section-link:not(:has(:global(option[value='other']:checked))) .custom-label {
-    display: none;
-  }
-</style>

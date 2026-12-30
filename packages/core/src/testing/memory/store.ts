@@ -18,6 +18,7 @@ import type { AssistSettings, AssistSuggestion } from '../../assist/ports.js';
 import type { ConnectionAttempt, ConnectionIntent } from '../../connections/intents.js';
 import type { ConnectionRecord } from '../../connections/ports.js';
 import type { Author, DocumentReference, Pattern, Revision, Section } from '../../content/model.js';
+import type { Podcast } from '../../content/podcast/model.js';
 import type {
   EntityRepository,
   ItemRecord,
@@ -130,6 +131,7 @@ export interface TenantStore {
   >;
   authors: Map<string, Author>;
   sections: Map<string, Section>;
+  podcasts: Map<string, Podcast>;
   accessTiers: Map<string, AccessTier>;
   presence: Map<string, PresenceEntry>;
   bulkPlans: Map<string, BulkPlan>;
@@ -284,6 +286,7 @@ const emptyTenant = (): TenantStore => ({
   subscriptionLedger: [],
   authors: new Map(),
   sections: new Map(),
+  podcasts: new Map(),
   accessTiers: new Map(),
   presence: new Map(),
   bulkPlans: new Map(),

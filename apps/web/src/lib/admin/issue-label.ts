@@ -21,6 +21,7 @@ const FIELD_LABELS: Record<string, UiKey> = {
   'featured.description': 'admin.content.field.featuredDescription',
   authorIds: 'admin.content.field.authors',
   sectionId: 'admin.content.field.section',
+  podcast: 'admin.podcast.article',
   access: 'admin.content.field.level',
   locales: 'admin.content.new.locales',
   at: 'admin.content.publication.at',
@@ -39,6 +40,7 @@ export const DOC_FIELDS: Record<string, UiKey> = {
   heroAlt: 'admin.content.field.heroAlt',
   series: 'admin.content.field.series',
   dossiers: 'admin.content.dossier.title',
+  podcastId: 'admin.podcast.article',
 };
 
 const isPlace = (part: string | undefined) => /^\d+$/.test(part ?? '');

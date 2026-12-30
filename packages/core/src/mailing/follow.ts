@@ -36,6 +36,7 @@ import { defineUseCase } from '../registry.js';
 import { iso } from '../util/date.js';
 import { exampleId } from '../util/ids.js';
 import { statusOf } from '../content/lifecycle.js';
+import { articleProfile } from '../content/header/article-profile.js';
 import type { ContentDocument } from '../content/model.js';
 import type { ItemRecord } from '../content/ports.js';
 import {
@@ -264,7 +265,7 @@ export async function followMail(
     site,
     unsubscribe: UNSUBSCRIBE_PLACEHOLDER,
   });
-  const media = doc.type === 'article' && doc.presentation?.profile === 'media';
+  const media = doc.type === 'article' && articleProfile(doc) === 'media';
   const subject = t(locale, 'mail.follow.subject', { section: name, title: email.title });
   return {
     subject,

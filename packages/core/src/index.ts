@@ -96,7 +96,7 @@ export { publishedVacancy } from './content/published/vacancy.js';
 export * from './content/published/dossier.js';
 export * from './content/published/feed.js';
 export * from './content/podcast/model.js';
-export type { PodcastFeed } from './content/podcast/service.js';
+export type { PodcastFeed } from './content/podcast/feed.js';
 export {
   PODCAST_COVER_MIN,
   planMissingPodcastCovers,

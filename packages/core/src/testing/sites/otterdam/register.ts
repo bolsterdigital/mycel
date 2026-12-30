@@ -3,7 +3,13 @@
 // people are made up, and so are the partners, so no real water board or municipality appears.
 // The portraits are otter photographs: a demo has no right to anyone's face.
 
-import type { FormDef, GroupDef, PersonDef, SectionDef } from '../../../starter/runner.js';
+import type {
+  FormDef,
+  GroupDef,
+  PersonDef,
+  PodcastDef,
+  SectionDef,
+} from '../../../starter/runner.js';
 
 export const OTTERDAM_PEOPLE: PersonDef[] = [
   {
@@ -147,7 +153,6 @@ export const OTTERDAM_SECTIONS: SectionDef[] = [
     key: 'achtergrond',
     slug: 'achtergrond',
     title: { nl: 'Achtergrond', en: 'Background' },
-    podcast: { enabled: true, category: 'Science' },
   },
   { key: 'op-pad', slug: 'op-pad', title: { nl: 'Op pad', en: 'Out and about' } },
   {
@@ -161,6 +166,22 @@ export const OTTERDAM_SECTIONS: SectionDef[] = [
     slug: 'test-lege-rubriek',
     title: { nl: 'Test: lege rubriek' },
     description: { nl: 'Een rubriek zonder artikelen, om te zien wat een lezer dan ziet.' },
+  },
+];
+
+/** On, with news about it; its first episode follows once Otterdam has a recording. */
+export const OTTERDAM_PODCASTS: PodcastDef[] = [
+  {
+    key: 'onder-water',
+    slug: 'onder-water',
+    title: { nl: 'Onder water', en: 'Under water' },
+    description: {
+      nl: 'Lotte praat elke maand met iemand die de otter van dichtbij kent.',
+      en: 'Every month Lotte talks to somebody who knows the otter up close.',
+    },
+    image: 'kijken',
+    maker: 'Lotte Visser',
+    category: 'Science',
   },
 ];
 

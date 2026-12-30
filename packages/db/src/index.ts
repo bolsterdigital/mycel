@@ -64,6 +64,7 @@ import {
   sectionRepository,
   accessTierRepository,
 } from './content.js';
+import { podcastRepository } from './content/podcasts.js';
 import { erasureRepository } from './erasures.js';
 import { readerSessionRepository, signinLinkRepository } from './supporters/readers.js';
 import { personErasureRepository } from './people/erasures.js';
@@ -372,6 +373,7 @@ export function createUnitOfWork(db: Kysely<Database>, deps: UnitOfWorkDeps): Sh
       authors: authorRepository(trx, tenantId),
       personGroups: personGroupRepository(trx, tenantId),
       sections: sectionRepository(trx, tenantId),
+      podcasts: podcastRepository(trx, tenantId),
       accessTiers: accessTierRepository(trx, tenantId),
       signinLinks: signinLinkRepository(trx, tenantId),
       readerSessions: readerSessionRepository(trx, tenantId),

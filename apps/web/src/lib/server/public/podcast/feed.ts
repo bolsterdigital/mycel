@@ -1,6 +1,6 @@
-// A section's podcast feed, `/sections/<slug>/podcast.xml` with the locale's prefix, from
-// `content.podcast_feed.get`: RSS 2.0 with Apple's tags and the Podcast Namespace. It stands beside
-// the section's article feeds, which keep listing articles without a recording and teasers.
+// A podcast's feed, `/podcasts/<slug>/feed.xml` with the locale's prefix, from
+// `content.podcast_feed.get`: RSS 2.0 with Apple's tags and the Podcast Namespace. The site's own
+// article feeds stand apart and keep listing articles without a recording and teasers.
 //
 // Every address in it is on the site's own primary hostname (`siteUrls`), never the video
 // provider's or the bucket's, and names the article and the locale, so two episodes of one
@@ -23,16 +23,14 @@ import {
   UseCaseError,
   type PodcastFeed,
 } from '@mycel/core';
-import { sectionPath } from '../../../public/section-path.js';
+import { localePrefix } from '../../../public/section-path.js';
+import { podcastFeedPath, podcastPath } from '../../../public/podcast-path.js';
 import { REVALIDATE } from '../../http/http-cache.js';
 import { refuse } from '../../http/refuse.js';
 import { runtime } from '../../runtime.js';
 import { siteTenant, siteUrls, type Site } from '../../site.js';
 import { localeOf } from '../content-route.js';
 import { xml } from '../text/feed.js';
-
-export const podcastPath = (slug: string, locale: string, defaultLocale: string) =>
-  `${sectionPath(slug, locale, defaultLocale)}/podcast.xml`;
 
 interface Show {
   slug: string;
@@ -56,7 +54,7 @@ function episodeXml(episode: PodcastFeed['episodes'][number], show: Show): strin
   const file = (name: string) => absolute(`/_podcast/${episode.itemId}/${locale}/${name}`);
   const names = episode.authors.map((author) => author.name).join(', ');
   const people = episode.authors.map((author) => {
-    const person = author.slug && `${sectionPrefix(show)}/people/${author.slug}`;
+    const person = author.slug && `${localePrefix(locale, defaultLocale)}/people/${author.slug}`;
     const href = person ? ` href="${xml(absolute(person))}"` : '';
     return `<podcast:person role="author" group="writing"${href}>${xml(author.name)}</podcast:person>`;
   });
@@ -71,6 +69,8 @@ function episodeXml(episode: PodcastFeed['episodes'][number], show: Show): strin
     tag('itunes:duration', episode.seconds),
     tag('itunes:author', names || episode.maker),
     ...people,
+    episode.season ? tag('itunes:season', episode.season) : '',
+    episode.number ? tag('itunes:episode', episode.number) : '',
     episode.transcript
       ? empty('podcast:transcript', {
           url: file('transcript.vtt'),
@@ -89,12 +89,9 @@ function episodeXml(episode: PodcastFeed['episodes'][number], show: Show): strin
   ].join('');
 }
 
-const sectionPrefix = ({ locale, defaultLocale }: Show) =>
-  locale === defaultLocale ? '' : `/${locale}`;
-
 export function podcastXml(feed: PodcastFeed, show: Show): string {
   const { slug, locale, defaultLocale, absolute } = show;
-  const home = absolute(sectionPath(slug, locale, defaultLocale));
+  const home = absolute(podcastPath(slug, locale, defaultLocale));
   const cover = feed.cover && absolute(`/_podcast/cover/${slug}/${feed.cover}.jpg`);
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
@@ -104,11 +101,12 @@ export function podcastXml(feed: PodcastFeed, show: Show): string {
     tag('description', feed.description),
     tag('language', locale),
     empty('atom:link', {
-      href: absolute(podcastPath(slug, locale, defaultLocale)),
+      href: absolute(podcastFeedPath(slug, locale, defaultLocale)),
       rel: 'self',
       type: 'application/rss+xml',
     }),
-    tag('itunes:author', show.siteName),
+    tag('itunes:author', feed.maker ?? show.siteName),
+    tag('itunes:type', feed.format),
     empty('itunes:category', { text: feed.category }),
     tag('itunes:explicit', String(feed.explicit)),
     cover ? empty('itunes:image', { href: cover }) : '',
@@ -130,7 +128,7 @@ export async function podcastResponse(
   const reader = anonymousPrincipal(siteTenant(site), ['content:read']);
   let feed;
   try {
-    feed = await runtime().invoker.run(useCases.getPodcastFeed, reader, { section: slug, locale });
+    feed = await runtime().invoker.run(useCases.getPodcastFeed, reader, { podcast: slug, locale });
   } catch (e) {
     if (e instanceof UseCaseError && e.code === 'not_found') refuse(404);
     throw e;

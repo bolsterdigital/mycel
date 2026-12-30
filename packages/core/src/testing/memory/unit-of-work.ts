@@ -34,7 +34,13 @@ import {
   memoryConnections,
   memoryMailchimpReceipts,
 } from './connections.js';
-import { memoryBulkPlans, memoryContent, memoryPresence, memorySite } from './content.js';
+import {
+  memoryBulkPlans,
+  memoryContent,
+  memoryPodcasts,
+  memoryPresence,
+  memorySite,
+} from './content.js';
 import { memoryErasures } from './erasures/repository.js';
 import { memoryPersonErasures } from './erasures/people.js';
 import { memoryCampaigns } from './campaigns.js';
@@ -236,6 +242,7 @@ export class MemoryUnitOfWork implements UnitOfWork {
           },
         },
         sections: sluggedRepository(s.sections),
+        podcasts: memoryPodcasts(s),
         accessTiers: sluggedRepository(s.accessTiers),
         patterns: {
           ...entityRepository(s.patterns),

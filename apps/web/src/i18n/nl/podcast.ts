@@ -1,39 +1,93 @@
-// The podcast of a section: its panel in the admin, its categories and its line in the audit log.
+// The podcasts of a site: their screens in the admin, an article's place in one, the categories and
+// the lines in the audit log.
 
 export const podcast = {
-  'admin.podcast.title': 'Podcast',
-  'admin.podcast.intro':
-    'Podcast-apps kunnen zich op deze rubriek abonneren. Elk openbaar artikel met een opname wordt een aflevering.',
-  'admin.podcast.enabled': 'Deze rubriek als podcast publiceren',
-  'admin.podcast.enabled.hint':
-    'Podcast-apps downloaden de audio en kunnen die bewaren, ook nadat je dit uitzet of een artikel intrekt.',
+  'admin.podcasts.title': 'Podcasts',
+  'admin.podcasts.new': 'Nieuwe podcast',
+  'admin.podcasts.empty': 'Nog geen podcast',
+  'admin.podcasts.empty.body':
+    'Een podcast krijgt een eigen pagina en een feed voor podcast-apps. Bij een artikel kies je of het een aflevering is of nieuws over de podcast.',
+  'admin.podcasts.state': 'Status',
+  'admin.podcasts.changed': 'Gewijzigd',
+  'admin.podcast.on': 'Aan',
+  'admin.podcast.off': 'Uit',
+  'admin.podcast.publication': 'Publiceren',
+  'admin.podcast.publication.intro':
+    'De podcastpagina, en een feed voor podcast-apps in elke taal.',
+  'admin.podcast.state.on': 'De podcast staat aan.',
+  'admin.podcast.state.off': 'De podcast staat uit: er is geen pagina en geen feed.',
+  'admin.podcast.publish': 'Podcast aanzetten',
+  'admin.podcast.publish.hint':
+    'Podcast-apps downloaden de audio en kunnen die bewaren, ook nadat je de podcast uitzet of een artikel intrekt. Het adres ligt daarna vast.',
+  'admin.podcast.unpublish': 'Podcast uitzetten',
+  'admin.podcast.unpublish.question':
+    'De pagina en de feed verdwijnen meteen. De artikelen blijven online.',
+  'admin.podcast.unpublish.confirm': 'Ja, zet uit',
+  'admin.podcast.view': 'Bekijk de podcastpagina',
+  'admin.podcast.remove': 'Podcast verwijderen',
+  'admin.podcast.remove.question': 'Dit kan niet ongedaan worden gemaakt.',
+  'admin.podcast.remove.confirm': 'Ja, verwijder',
+  'admin.podcast.locked':
+    'Deze podcast staat aan. Alleen iemand die mag publiceren kan hem wijzigen.',
+  'admin.podcast.maker': 'Maker',
+  'admin.podcast.maker.hint':
+    'Zo staat de maker in podcast-apps. Laat leeg om de naam van de site te gebruiken.',
+  'admin.podcast.format': 'Soort podcast',
+  'admin.podcast.format.episodic': 'Losse afleveringen',
+  'admin.podcast.format.serial': 'Een serie die je op volgorde beluistert',
+  'admin.podcast.cover.hint':
+    'Minstens 1400 bij 1400 pixels. Podcast-apps tonen de omslag vierkant.',
+  'admin.podcast.support': 'Steunlink',
+  'admin.podcast.address': 'Adres',
+  'admin.podcast.slug.hint':
+    'Het adres van de podcastpagina. Laat leeg om de titel te gebruiken. Na de eerste keer aanzetten ligt het vast.',
+  'admin.podcast.slug.fixed': 'Het adres ligt vast, omdat abonnees de feed volgen.',
+  'admin.podcast.conflict':
+    'Iemand anders heeft deze podcast intussen gewijzigd. Laad de pagina opnieuw en voer je wijziging nog eens in.',
+  'admin.podcast.refused.slug': 'Het adres van een gepubliceerde podcast kan niet meer veranderen.',
+  'admin.podcast.refused.inUse':
+    'Er horen nog artikelen bij deze podcast, misschien in de prullenbak. Haal ze eerst uit de podcast.',
+  'admin.podcast.article': 'Podcast',
+  'admin.podcast.article.none': 'Geen podcast',
+  'admin.podcast.article.kind': 'Soort artikel',
+  'admin.podcast.article.kind.hint':
+    'Een aflevering heeft een opname en staat in de feed voor podcast-apps. Nieuws staat alleen op de podcastpagina.',
+  'admin.podcast.article.kind.episode': 'Aflevering',
+  'admin.podcast.article.kind.news': 'Nieuws over de podcast',
+  'admin.podcast.article.season': 'Seizoen',
+  'admin.podcast.article.number': 'Aflevering',
+  'admin.podcast.article.recordingRequired':
+    'Een aflevering heeft een opname nodig. Voeg een videoblok toe of maak er nieuws van.',
+  'admin.podcast.cover.missing': 'Kies een omslag. Podcast-apps hebben die nodig.',
+  'admin.podcast.description': 'Schrijf een beschrijving in: {languages}.',
+  'admin.podcast.supportUrl': 'Webadres',
+  'admin.podcast.supportLabel': 'Linktekst',
+  'admin.podcast.readOnly': 'Iemand die mag publiceren kan de podcast aan- of uitzetten.',
+  'admin.audit.op.content.podcast.create': 'Podcast aangemaakt',
+  'admin.audit.op.content.podcast.update': 'Podcast gewijzigd',
+  'admin.audit.op.content.podcast.publish': 'Podcast aangezet',
+  'admin.audit.op.content.podcast.unpublish': 'Podcast uitgezet',
+  'admin.audit.op.content.podcast.delete': 'Podcast verwijderd',
   'admin.podcast.category': 'Categorie',
   'admin.podcast.category.none': 'Kies een categorie',
   'admin.podcast.explicit': 'Bevat expliciete inhoud',
   'admin.podcast.explicit.hint':
     'Grof taalgebruik of onderwerpen die niet voor kinderen zijn. Podcast-apps tonen een markering.',
-  'admin.podcast.supportUrl': 'Steunlink (optioneel)',
   'admin.podcast.supportUrl.hint':
     'Een pagina waar luisteraars je kunnen steunen. Begint met https://.',
-  'admin.podcast.supportLabel': 'Tekst van de steunlink',
   'admin.podcast.save': 'Podcast opslaan',
   'admin.podcast.saved': 'Podcast opgeslagen.',
   'admin.podcast.feed': 'Adres van de feed ({language})',
-  'admin.podcast.off': 'Uit.',
   'admin.podcast.episodes.one': '{n} aflevering in de feed',
   'admin.podcast.episodes.other': '{n} afleveringen in de feed',
   'admin.podcast.waiting.one': '{n} opname wacht nog op audio',
   'admin.podcast.waiting.other': '{n} opnamen wachten nog op audio',
   'admin.podcast.missing': 'Podcast-apps missen nog iets',
   'admin.podcast.cover.pending': 'De vierkante omslag wordt gemaakt en staat straks in de feed.',
-  'admin.podcast.cover.missing':
-    'Kies een omslag voor deze rubriek. Podcast-apps hebben die nodig.',
   'admin.podcast.cover.unavailable':
     'De omslag is niet bruikbaar. Kies een openbare foto, geen animatie.',
   'admin.podcast.cover.too-small':
     'De omslag is te klein. Kies een afbeelding van minstens {n} bij {n} pixels.',
-  'admin.podcast.description': 'Schrijf een beschrijving van deze rubriek in: {languages}.',
-  'admin.podcast.readOnly': 'Iemand die mag publiceren kan dit wijzigen.',
   'admin.podcast.refused.category': 'Kies een categorie voordat je de podcast publiceert.',
   'admin.podcast.refused.supportUrl': 'Vul een steunlink in die met https:// begint.',
   'admin.podcast.refused.supportLabel': 'Vul een tekst in voor de steunlink.',
@@ -56,5 +110,4 @@ export const podcast = {
   'admin.podcast.category.Technology': 'Technologie',
   'admin.podcast.category.True Crime': 'Waargebeurde misdaad',
   'admin.podcast.category.TV & Film': 'Tv en film',
-  'admin.audit.op.content.podcast.update': 'Podcastinstellingen gewijzigd',
 };
