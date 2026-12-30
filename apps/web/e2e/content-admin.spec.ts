@@ -163,6 +163,8 @@ test.describe('content-admin', () => {
     await expectNoAxeViolations(page);
 
     await page.getByRole('button', { name: 'Nieuwe pagina' }).click();
+    // Without this wait axe can read a page that is still loading and has no title yet.
+    await expect(page.getByRole('heading', { level: 1, name: 'Pagina bewerken' })).toBeVisible();
     await expectNoAxeViolations(page);
     const slug = slugFor('edit');
     const edit = await newPage(page, slug, 'Over de buurt');
