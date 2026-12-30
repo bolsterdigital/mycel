@@ -50,7 +50,7 @@ describe('the invitation mail', () => {
       clock,
       tenants,
       uow,
-      from: { email: 'noreply@example.org' },
+      from: { email: 'noreply@example.org', name: 'Installation' },
       platform: uow.platform,
     };
   });
@@ -82,6 +82,8 @@ describe('the invitation mail', () => {
     expect(intents()).toBe(1);
     expect(mailer.sent).toHaveLength(1);
     const [mail] = mailer.sent;
+    // The team signs in at the installation, so it keeps its name here; a visitor sees the site's.
+    expect(mail?.from.name).toBe('Installation');
     expect(mail?.to.email).toBe('editor@example.org');
     expect(mail?.stream).toBe('transactional');
     expect(mail?.subject).toBe('Je bent uitgenodigd voor Probe');

@@ -104,7 +104,7 @@ describe('donor self-service (ADR 005 rule 6)', () => {
       { ...probeTenant(OTHER), slug: 'other', name: 'Other' },
     ]),
     uow,
-    from: { email: 'noreply@example.org' },
+    from: { email: 'noreply@example.org', name: 'Installation' },
     platform: uow.platform,
   });
   /** Every notice the outbox held so far, in order; `drain` empties it, so read it first. */
@@ -167,6 +167,7 @@ describe('donor self-service (ADR 005 rule 6)', () => {
     expect(JSON.stringify(event.props)).not.toMatch(/@|token/);
     await deliver();
     const mail = mailer.sent.at(-1)!;
+    expect(mail.from).toEqual({ email: 'noreply@example.org', name: 'Probe' });
     expect(mail.to.email).toBe('noor@example.org');
     expect(mail.subject).toBe('Bedankt voor je gift aan Probe');
     expect(mail.text).toMatch(/€\s10 per maand/);

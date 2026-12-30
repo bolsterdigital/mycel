@@ -137,7 +137,7 @@ A sender that lands on a blocklist gets a hard bounce for every reader; taking t
 
 ## Sending domain
 
-A site's newsletters leave from a domain whose records are proven before the first send, and a new domain starts slowly (ADR 010 rule 8; `packages/core/src/mailing/domain/`). This covers bulk mail only: an edition, an announcement to followers and a step of a welcome series. Transactional mail keeps the installation's sender.
+A site's newsletters leave from a domain whose records are proven before the first send, and a new domain starts slowly (ADR 010 rule 8; `packages/core/src/mailing/domain/`). This covers bulk mail only: an edition, an announcement to followers and a step of a welcome series. Every other mail leaves from the address in `MAIL_FROM`. A confirmation, a sign-in link, a mail about a gift and everything a form sends carry the site's name, and so does a test of one (`siteSender`): whoever gets them knows the organisation, not the software or its host. Mail to the team (an invitation, a result) carries the name in `MAIL_FROM`.
 
 **Three ways to run an installation**, `MAIL_SENDING_DOMAIN`:
 

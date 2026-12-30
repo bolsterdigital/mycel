@@ -12,6 +12,7 @@
 // days before (a second counter to keep, for a difference no site has yet).
 
 import { z } from 'zod';
+import type { MailAddress } from '../ports.js';
 import type { BulkMailPolicy } from './ports.js';
 
 export const SendingDomainRecord = z.object({
@@ -100,6 +101,17 @@ export const bulkSender = (
   policy: Policy,
   domain: { domain: string; verifiedAt: Date | null } | null
 ): string | null => bulkAddress(from, bulkRoute(policy, domain), domain);
+
+/**
+ * Who a single mail to a visitor is from: the site, at the installation's own address. A visitor
+ * knows the organisation and not the software it runs on, so a mail under another name reads as
+ * spam. Mail to the team (an invitation, a result) keeps the installation's name, the one they
+ * sign in under.
+ */
+export const siteSender = (from: MailAddress, site: { name: string }): MailAddress => ({
+  email: from.email,
+  name: site.name,
+});
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Bulk mails a domain may start in its first 24 hours; doubles every day after. */

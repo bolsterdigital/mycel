@@ -3,6 +3,8 @@
 import type { Subscriber } from '../ports.js';
 import { systemPrincipal } from '../principal.js';
 import type { TenantAccess } from '../entitlements/model.js';
+import type { TenantDirectory } from '../tenants/ports.js';
+import { siteSender } from '../mailing/domain/model.js';
 import { testSubject } from '../mailing/edition.js';
 import { FormMailTestProps, FORM_MAIL_TEST_REQUESTED, testInbox } from './mail-test.js';
 import { entitled } from '../entitlements/guards.js';
@@ -11,6 +13,7 @@ import type { MailAddress, MailMessage } from '../mailing/ports.js';
 import { FORM_MAIL_SUBSCRIBER, formMailAllowed, type FormMailEventProps } from './mail-planning.js';
 
 export interface FormMailDeliveryDeps extends DeliveryDeps {
+  tenants: TenantDirectory;
   from: MailAddress;
   access(tenantId: string): Promise<TenantAccess>;
 }
@@ -33,6 +36,11 @@ function transactional(
   };
 }
 export function formMailSource(deps: FormMailDeliveryDeps): MailSource {
+  const sender = async (tenantId: string) => {
+    const tenant = await deps.tenants.findById(tenantId);
+    if (!tenant) throw new Error(`tenant ${tenantId} not found`);
+    return siteSender(deps.from, tenant);
+  };
   return async (event) => {
     if (event.type !== 'form.mail.planned' && event.type !== FORM_MAIL_TEST_REQUESTED) return null;
     const access = await deps.access(event.tenantId);
@@ -47,7 +55,7 @@ export function formMailSource(deps: FormMailDeliveryDeps): MailSource {
       const inbox = await deps.uow.run(principal, (ctx) => testInbox(ctx, operatorId));
       if (!inbox || inbox.key !== inboxKey) return null;
       return transactional(
-        deps.from,
+        await sender(event.tenantId),
         inbox.email,
         locale,
         testSubject(locale, copy.subject),
@@ -57,7 +65,13 @@ export function formMailSource(deps: FormMailDeliveryDeps): MailSource {
     const p = event.props as unknown as FormMailEventProps;
     if (typeof p.submissionId !== 'string' || typeof p.email !== 'string' || !p.copy) return null;
     if (!(await deps.uow.run(principal, (ctx) => formMailAllowed(ctx, p, event.id)))) return null;
-    return transactional(deps.from, p.recipient, p.locale, p.copy.subject, p.copy.text);
+    return transactional(
+      await sender(event.tenantId),
+      p.recipient,
+      p.locale,
+      p.copy.subject,
+      p.copy.text
+    );
   };
 }
 export function formMailSubscriber(deps: FormMailDeliveryDeps): Subscriber {

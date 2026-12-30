@@ -37,7 +37,8 @@ describe('form mail actions', () => {
     uow,
     clock,
     mailer,
-    from: { email: 'verified@example.org' },
+    tenants: new MemoryTenants([probeTenant(TENANT)]),
+    from: { email: 'verified@example.org', name: 'Installation' },
     access: async () => DEFAULT_ACCESS,
     reconcileLagMs: 0,
   });
@@ -130,6 +131,7 @@ describe('form mail actions', () => {
     await sender.handle(event);
     expect(mailer.sent).toHaveLength(1);
     expect(mailer.sent[0]).toMatchObject({
+      from: { email: 'verified@example.org', name: 'Probe' },
       to: { email: 'operator@example.org' },
       subject: '[Test] Team question',
       text: 'Message: <b>Hello</b>',
@@ -203,6 +205,7 @@ describe('form mail actions', () => {
     await sender.handle(original);
     await sender.handle(original);
     expect(mailer.sent).toHaveLength(1);
+    expect(mailer.sent[0]?.from).toEqual({ email: 'verified@example.org', name: 'Probe' });
     expect(mailer.sent[0]?.to.email).toBe('questions@example.org');
     expect(
       await invoker.run(useCases.getFormMailStatus, admin, { submissionId: id })

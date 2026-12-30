@@ -43,7 +43,7 @@ import { receivesBulk } from './outcomes/audience.js';
 import { ingest, toSupporterEvent } from '../supporters/service.js';
 import { siteUrl } from '../tenants/url.js';
 import type { ConfirmationMailDeps } from './confirmation.js';
-import { bulkRoute, bulkSender } from './domain/model.js';
+import { bulkRoute, bulkSender, siteSender } from './domain/model.js';
 import { signupLocale, type EditionMailDeps } from './edition-delivery.js';
 import { testSubject } from './edition.js';
 import { emailDocument, UNSUBSCRIBE_PLACEHOLDER, withUnsubscribeUrl } from './email.js';
@@ -529,7 +529,7 @@ export function automationTestMailSource(
       const step = await renderStep(ctx, deps, tenant, item, locale);
       if (!step?.subject) return null;
       return {
-        from: { email: deps.from.email, name: tenant.name },
+        from: siteSender(deps.from, tenant),
         to: { email: member.email },
         subject: testSubject(locale, step.subject),
         ...withUnsubscribeUrl(step.rendered, `${step.siteUrl}${UNSUBSCRIBE_PATH}`),

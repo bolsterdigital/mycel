@@ -45,6 +45,7 @@ import {
   applyRetention,
   readOutboxEvent,
   createDb,
+  createTenantDirectory,
   createUnitOfWork,
   sweepRateLimits,
   uuidv7,
@@ -499,7 +500,12 @@ describe.skipIf(skip)('mailing conformance', () => {
     settings.templates[0]!.text.en = 'Later edit';
     await invoker.run(useCases.updateFormMailSettings, admin, { baseVersion: 1, value: settings });
     const mailer = new FlakyMailer();
-    const delivery = { ...deps(mailer), from: message.from, access: async () => DEFAULT_ACCESS };
+    const delivery = {
+      ...deps(mailer),
+      tenants: createTenantDirectory(appDb),
+      from: message.from,
+      access: async () => DEFAULT_ACCESS,
+    };
     const source = formMailSource(delivery);
     expect((await source(event))?.text).toBe('Message: Pinned message');
     // Two workers race on the same durable event/version. Provider call happens once.
