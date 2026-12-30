@@ -6,7 +6,7 @@ import { expect, type Page } from '@playwright/test';
 import { expectNoAxeViolations } from '../axe';
 import { NARROW, layoutGate, setTextSize } from '../layout';
 import { isA11y } from '../project';
-import { swipe } from './lightbox';
+import { expectInView, swipe } from './lightbox';
 
 const PATH = '/probe/blok-gallery-carousel-content';
 
@@ -64,21 +64,15 @@ export async function exerciseCarousel(page: Page): Promise<void> {
   const list = page.getByRole('list', { name: 'Fotocarrousel' });
   const photos = list.getByRole('listitem');
   const controls = page.locator('.carousel-controls');
-  /** The one photo that fills the list, by its place. */
-  const inView = () =>
-    list.evaluate((el) => {
-      const at = el.getBoundingClientRect().left;
-      return [...el.children].findIndex((li) => Math.abs(li.getBoundingClientRect().left - at) < 2);
-    });
   await expect(photos).toHaveCount(3);
-  await expect.poll(inView).toBe(0);
+  await expectInView(list, 0);
 
   if (!isA11y()) {
     // No button that does nothing; the list scrolls and a photo opens its larger file.
     await expect(controls).toBeHidden();
     await list.focus();
     await page.keyboard.press('ArrowRight');
-    await expect.poll(inView).toBe(1);
+    await expectInView(list, 1);
     await photos.nth(2).getByRole('link').first().click();
     await expect(page).toHaveURL(/\/w\d+\.webp$/);
     return;
@@ -90,7 +84,7 @@ export async function exerciseCarousel(page: Page): Promise<void> {
   const at = async (n: number) => {
     await expect(count).toContainText(`${n} / 3`);
     await expect(count).toContainText(`Afbeelding ${n} van 3`);
-    await expect.poll(inView).toBe(n - 1);
+    await expectInView(list, n - 1);
   };
   await at(1);
   await expect(previous).toHaveAttribute('aria-disabled', 'true');
@@ -140,7 +134,7 @@ export async function exerciseCarousel(page: Page): Promise<void> {
   await expect
     .poll(() => page.evaluate((url) => performance.getEntriesByName(url).length, larger))
     .toBeGreaterThan(0);
-  await swipe(page, -120);
+  await swipe(page, -0.6);
   await expect(enlarged).toHaveText('Afbeelding 2 van 2');
   await dialog.getByRole('button', { name: 'Sluiten' }).click();
   await expect(dialog).toBeHidden();

@@ -44,7 +44,13 @@ import { exerciseWatchPage } from './lib/integrations/watch-page';
 import { exerciseImageEditor, exerciseImageEditorFailures } from './lib/media/image-editor';
 import { exerciseBrowserScale } from './lib/media/browser-scale';
 import { checkMediaList } from './lib/media/list-order';
-import { exerciseKeyboardLightbox, exerciseLoadingLightbox, swipe } from './lib/media/lightbox';
+import {
+  exerciseGalleryWalk,
+  exerciseKeyboardLightbox,
+  exerciseLightboxRoom,
+  exerciseLoadingLightbox,
+  exerciseLongCaption,
+} from './lib/media/lightbox';
 
 const SITE = 'http://probe.localhost:4173';
 
@@ -1998,8 +2004,11 @@ test.describe('an image that opens larger on the site', () => {
     const caption = (await page.locator('figure.image > figcaption').textContent())!.trim();
     expect(caption).not.toBe('');
     await expect(dialog.locator('.lightbox-caption')).toHaveText(caption);
-    // One image: no arrows and no count.
+    // One image: no arrows, no room kept for them and no count.
     await expect(dialog.getByRole('button', { name: 'Volgende afbeelding' })).toBeHidden();
+    const room = (await dialog.locator('.lightbox-strip').boundingBox())!;
+    const screen = page.viewportSize()!;
+    expect([room.width, room.y + room.height]).toEqual([screen.width, screen.height]);
     await expect(dialog.locator('.lightbox-count')).toHaveText('');
     await expectNoAxeViolations(page);
     await dialog.evaluate((element) => {
@@ -2030,53 +2039,12 @@ test.describe('an image that opens larger on the site', () => {
     expect(errors).toEqual([]);
   });
 
-  test('a gallery walks its images with the arrows and the buttons', async ({ page }) => {
+  test('a gallery walks its images by finger, key and button, from the first to the last', async ({
+    page,
+  }) => {
     onlyA11y('the dialog is the script');
     const errors = watchErrors(page);
-    await page.goto(GALLERY);
-    const links = page.locator('section.gallery a.enlarge');
-    const total = await links.count();
-    expect(total).toBeGreaterThan(1);
-    await links.nth(1).click();
-    const dialog = page.getByRole('dialog', { name: 'Beeld groter bekijken' });
-    const count = dialog.locator('.lightbox-count');
-    await expect(count).toHaveText(`Afbeelding 2 van ${total}`);
-    await expect(count).toHaveAttribute('aria-live', 'polite');
-    const alt = async (n: number) => (await links.nth(n).locator('img').getAttribute('alt'))!;
-    await page.keyboard.press('ArrowRight');
-    await expect(count).toHaveText(`Afbeelding ${(2 % total) + 1} van ${total}`);
-    await page.keyboard.press('End');
-    await expect(count).toHaveText(`Afbeelding ${total} van ${total}`);
-    await expect(dialog.locator('img.lightbox-image')).toHaveAttribute('alt', await alt(total - 1));
-    await dialog.getByRole('button', { name: 'Volgende afbeelding' }).click();
-    await expect(count).toHaveText(`Afbeelding 1 van ${total}`);
-    await page.keyboard.press('Home');
-    await dialog.getByRole('button', { name: 'Vorige afbeelding' }).click();
-    await expect(count).toHaveText(`Afbeelding ${total} van ${total}`);
-    // The larger file replaces the page's image once it is in.
-    await expect(dialog.locator('img.lightbox-image')).toHaveAttribute('src', /\/w\d+\.webp$/);
-    await expect
-      .poll(() =>
-        dialog.locator('img.lightbox-image').evaluate((i: HTMLImageElement) => i.naturalWidth)
-      )
-      .toBeGreaterThan(0);
-    // A swipe turns the page to either side; a short or a steep one does not, nor one at actual
-    // size, where a finger moves the photo.
-    await swipe(page, 120);
-    await expect(count).toHaveText(`Afbeelding ${total - 1} van ${total}`);
-    await swipe(page, -30);
-    await swipe(page, -80, 80);
-    await swipe(page, -120);
-    await expect(count).toHaveText(`Afbeelding ${total} van ${total}`);
-    const zoom = dialog.getByRole('button', { name: 'Ware grootte' });
-    await zoom.click();
-    await swipe(page, -120);
-    await expect(count).toHaveText(`Afbeelding ${total} van ${total}`);
-    await zoom.click();
-    await expectNoAxeViolations(page);
-    await dialog.getByRole('button', { name: 'Sluiten' }).click();
-    await expect(dialog).toBeHidden();
-    await expect(links.nth(1)).toBeFocused();
+    await exerciseGalleryWalk(page, GALLERY);
     expect(errors).toEqual([]);
   });
 
@@ -2105,7 +2073,7 @@ test.describe('an image that opens larger on the site', () => {
     await expect(dialog).toBeHidden();
   });
 
-  test('at 320 px and 200% text the dialog keeps its controls, and reduced motion is still', async ({
+  test('no button lies over the photo on any screen, and reduced motion is still', async ({
     page,
   }) => {
     onlyA11y('the dialog is the script');
@@ -2116,26 +2084,23 @@ test.describe('an image that opens larger on the site', () => {
       };
     });
     const errors = watchErrors(page);
-    await page.setViewportSize(NARROW);
+    await exerciseLightboxRoom(page, [GALLERY, GALLERY.replace('/probe/', '/probe/en/')]);
+    await exerciseLongCaption(page, '/probe/blok-gallery-carousel-wide');
     await page.goto(GALLERY);
-    await setTextSize(page, '200%');
     const link = page.locator('section.gallery a.enlarge').first();
     await link.click();
     const dialog = page.getByRole('dialog', { name: 'Beeld groter bekijken' });
     await expect(dialog).toBeVisible();
     expect(await dialog.evaluate((d) => getComputedStyle(d).animationName)).toBe('none');
-    for (const name of ['Sluiten', 'Vorige afbeelding', 'Volgende afbeelding']) {
-      const box = (await dialog.getByRole('button', { name }).boundingBox())!;
-      expect(box.width, name).toBeGreaterThanOrEqual(44);
-      expect(box.height, name).toBeGreaterThanOrEqual(44);
-      expect(box.x, name).toBeGreaterThanOrEqual(0);
-      expect(box.x + box.width, name).toBeLessThanOrEqual(NARROW.width);
-    }
-    const image = (await dialog.locator('img.lightbox-image').boundingBox())!;
-    expect(image.width).toBeLessThanOrEqual(NARROW.width);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-      NARROW.width
-    );
+    // An arrow has the next photo in its place at once.
+    const next = dialog.getByRole('button', { name: 'Volgende afbeelding' });
+    const places = await next.evaluate((button: HTMLButtonElement) => {
+      const strip = document.querySelector('.lightbox-strip')!;
+      button.click();
+      return [strip.scrollLeft, strip.scrollWidth - strip.clientWidth];
+    });
+    expect(places[0]).toBeGreaterThan(0);
+    expect(places[0]).toBe(places[1]);
     await dialog.getByRole('button', { name: 'Sluiten' }).click();
     await expect(dialog).toBeHidden();
     await expect(link).toBeFocused();
