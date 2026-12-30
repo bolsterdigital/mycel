@@ -491,6 +491,7 @@ export const OTTERDAM_ARTICLES: ItemDef[] = [
     section: 'nieuws',
     authors: ['lotte'],
     tags: ['podcast'],
+    extra: (r) => ({ podcast: { kind: 'news', podcastId: r.podcast('onder-water') } }),
     photo: 'zandbank',
     lead: { nl: 'Elke maand een gesprek met iemand die de otter van dichtbij kent.' },
     blocks: (r) => [

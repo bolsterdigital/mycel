@@ -1,7 +1,8 @@
 // The podcast feed as text: every tag an app reads, hostile text escaped, and no tag for what an
 // episode does not have. That a real parser reads it is the browser suite (`e2e/lib/podcast/podcast.ts`).
 import { describe, expect, it } from 'vitest';
-import { podcastPath, podcastXml } from './feed.js';
+import { podcastFeedPath } from '../../../public/podcast-path.js';
+import { podcastXml } from './feed.js';
 
 const id = '01900000-0000-7000-8000-000000000001';
 const episode = {
@@ -20,11 +21,15 @@ const episode = {
   maker: 'Studio',
   transcript: true,
   chapters: true,
+  season: 2,
+  number: 7,
 };
 const feed = {
   title: 'Show & co',
   description: 'About "it"',
   cover: 'a'.repeat(24),
+  maker: null,
+  format: 'serial' as const,
   category: 'Society & Culture' as const,
   explicit: false,
   support: { url: 'https://example.org/?a=1&b=2', label: 'Support' },
@@ -43,10 +48,13 @@ describe('the podcast feed', () => {
     const body = podcastXml(feed, show);
     const files = `https://site.example/_podcast/${id}/en`;
     for (const part of [
-      '<link>https://site.example/en/sections/show</link>',
-      '<atom:link href="https://site.example/en/sections/show/podcast.xml" rel="self" type="application/rss+xml"/>',
+      '<link>https://site.example/en/podcasts/show</link>',
+      '<atom:link href="https://site.example/en/podcasts/show/feed.xml" rel="self" type="application/rss+xml"/>',
       '<language>en</language>',
       '<itunes:author>Otterdam</itunes:author>',
+      '<itunes:type>serial</itunes:type>',
+      '<itunes:season>2</itunes:season>',
+      '<itunes:episode>7</itunes:episode>',
       '<itunes:category text="Society &amp; Culture"/>',
       '<itunes:explicit>false</itunes:explicit>',
       `<itunes:image href="https://site.example/_podcast/cover/show/${'a'.repeat(24)}.jpg"/>`,
@@ -68,11 +76,16 @@ describe('the podcast feed', () => {
   });
 
   it('leaves out what is not there, and credits the maker without authors', () => {
-    const bare = { ...episode, authors: [], summary: null, transcript: false, chapters: false };
-    const body = podcastXml({ ...feed, cover: null, support: null, episodes: [bare] }, show);
+    const { season: _season, number: _number, ...rest } = episode;
+    const bare = { ...rest, authors: [], summary: null, transcript: false, chapters: false };
+    const body = podcastXml(
+      { ...feed, maker: 'De Oever', cover: null, support: null, episodes: [bare] },
+      show
+    );
     expect(body).toContain('<itunes:author>Studio</itunes:author>');
-    for (const tag of ['image', 'funding', 'person', 'transcript', 'chapters'])
+    expect(body).toContain('<itunes:author>De Oever</itunes:author>');
+    for (const tag of ['image', 'season', 'episode', 'funding', 'person', 'transcript', 'chapters'])
       expect(body).not.toMatch(new RegExp(`<(itunes|podcast):${tag}`));
-    expect(podcastPath('show', 'nl', 'nl')).toBe('/sections/show/podcast.xml');
+    expect(podcastFeedPath('show', 'nl', 'nl')).toBe('/podcasts/show/feed.xml');
   });
 });

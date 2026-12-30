@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "fixtureVersion": "43a-v18",
+  "fixtureVersion": "43a-v19",
   "tenant": "probe",
   "themeProfiles": {
     "default": {
@@ -223,6 +223,30 @@
         "en": {
           "path": "/probe/en/sections/e2e-stad",
           "title": "City"
+        }
+      },
+      "expected": {
+        "status": 200,
+        "minImages": 2,
+        "font": "Inter",
+        "headings": [1, 2, 3],
+        "announcement": true
+      }
+    },
+    "podcast": {
+      "slug": "e2e-podcast",
+      "routeClass": "podcast",
+      "set": "demo",
+      "indexable": true,
+      "state": "populated",
+      "locales": {
+        "nl": {
+          "path": "/probe/podcasts/e2e-podcast",
+          "title": "Langs de oever"
+        },
+        "en": {
+          "path": "/probe/en/podcasts/e2e-podcast",
+          "title": "Along the bank"
         }
       },
       "expected": {

@@ -46,7 +46,7 @@ describe('the files of a podcast', () => {
   });
   const invoker = new Invoker(buildRegistry(), uow);
   const admin = systemPrincipal(TENANT, 'test');
-  let sectionId: string;
+  let podcastId: string;
   let itemId: string;
 
   const ask = (
@@ -67,12 +67,12 @@ describe('the files of a podcast', () => {
     );
 
   async function podcast(enabled: boolean) {
-    const { updatedAt } = await invoker.run(useCases.getSection, admin, { sectionId });
-    await invoker.run(useCases.updatePodcast, admin, {
-      sectionId,
-      baseUpdatedAt: updatedAt,
-      podcast: { enabled, category: 'News' },
+    const { podcast: stored } = await invoker.run(useCases.getPodcast, admin, {
+      podcastId,
+      locale: 'nl',
     });
+    const change = enabled ? useCases.publishPodcast : useCases.unpublishPodcast;
+    await invoker.run(change, admin, { podcastId, baseUpdatedAt: stored.updatedAt });
   }
 
   beforeAll(async () => {
@@ -81,11 +81,11 @@ describe('the files of a podcast', () => {
       baseVersion: version,
       settings: { ...value, 'bunny-stream': { enabled: true } },
     });
-    const section = await invoker.run(useCases.createSection, admin, {
+    ({ id: podcastId } = await invoker.run(useCases.createPodcast, admin, {
       slug: 'show',
       title: { nl: 'Show' },
-    });
-    sectionId = section.id;
+      category: 'News',
+    }));
     const memory = uow.store.for(TENANT);
     memory.videos.set(VIDEO, {
       id: VIDEO,
@@ -130,8 +130,7 @@ describe('the files of a podcast', () => {
         locales: ['nl'],
         title: { nl: 'Een' },
         lead: { nl: 'Over een.' },
-        presentation: { profile: 'media' },
-        sectionId,
+        podcast: { kind: 'episode', podcastId },
         blocks: [{ type: 'video', version: 1, props: { videoId: VIDEO } }],
       } as never,
     });
@@ -196,7 +195,7 @@ describe('the files of a podcast', () => {
       await servePodcastCover(
         { uow, blobs },
         { id: TENANT, ...DEFAULT_ACCESS },
-        { section: 'show', file: `${'0'.repeat(24)}.jpg` },
+        { podcast: 'show', file: `${'0'.repeat(24)}.jpg` },
         new Request('https://probe.example/')
       ),
     ]) {

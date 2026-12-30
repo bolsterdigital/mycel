@@ -29,7 +29,6 @@ export async function exerciseSectionArchive(page: Page) {
       locale === 'nl'
         ? 'Luister naar de hele reeks bij onze lokale omroep'
         : 'Find the complete series on our local community radio station',
-      locale === 'nl' ? 'Podcastfeed' : 'Podcast feed',
     ]);
     if (isA11y()) {
       await page.setViewportSize(NARROW);

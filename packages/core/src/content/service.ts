@@ -297,7 +297,7 @@ export async function imageIssue(
 
 /**
  * Block references, the document's own images (featured and share image, the same rule as an
- * image block), an article's authors and section, and the dossiers: what every save and publish
+ * image block), an article's authors, section and podcast, and the dossiers: what every save and publish
  * checks.
  */
 export async function referenceIssues(
@@ -344,6 +344,12 @@ export async function referenceIssues(
         });
     if (doc.sectionId && !(await ctx.sections.get(doc.sectionId)))
       issues.push({ path: 'sectionId', message: 'content.reference.section-unknown' });
+    if (doc.podcast) {
+      // `content.podcast.delete` takes this lock too, so an article never names a podcast that went.
+      await ctx.media.lock();
+      if (!(await ctx.podcasts.get(doc.podcast.podcastId)))
+        issues.push({ path: 'podcast', message: 'content.reference.podcast-unknown' });
+    }
   }
   // A dossier is a page with the `dossier` profile of this tenant, outside the trash: the read
   // runs in the tenant's context, so another tenant's id is an unknown one (brief dossiers).

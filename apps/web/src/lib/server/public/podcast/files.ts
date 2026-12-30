@@ -1,7 +1,7 @@
 // The files a podcast feed names, as a function over the ports so it is testable without a server:
 //
 //   /_podcast/<article>/<locale>/episode.mp3|transcript.vtt|chapters.json
-//   /_podcast/cover/<section>/<fingerprint>.jpg
+//   /_podcast/cover/<podcast>/<fingerprint>.jpg
 //
 // The core decides on every request, a HEAD, a range and a conditional one alike, whether the feed
 // would name the file now (`podcastFile`, `podcastCoverFile`). Only then is there an ETag to
@@ -120,14 +120,14 @@ export async function serveEpisodeFile(
 export async function servePodcastCover(
   deps: PodcastFileDeps,
   tenant: Exclude<TenantRef, string>,
-  params: { section: string; file: string },
+  params: { podcast: string; file: string },
   request: Request
 ): Promise<Response> {
   const fingerprint = /^([0-9a-f]{24})\.jpg$/.exec(params.file)?.[1];
-  if (!fingerprint || !Slug.safeParse(params.section).success) return missing();
-  const { section } = params;
+  if (!fingerprint || !Slug.safeParse(params.podcast).success) return missing();
+  const { podcast } = params;
   const file = await deps.uow.run(visitor(tenant), (ctx) =>
-    podcastCoverFile(ctx, { section, fingerprint })
+    podcastCoverFile(ctx, { podcast, fingerprint })
   );
   return send(deps, file, 'image/jpeg', request);
 }

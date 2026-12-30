@@ -1,11 +1,11 @@
-// A section as a podcast (ADR 040), in both projects, so the whole path also runs without
-// JavaScript: the admin switches it on, is refused without a category and with an http support
-// link, and reads what is still missing; a visitor finds the feed in the head and in the
-// subscription row; the browser's own XML parser reads it; the files it names answer whole, by
-// range and as 304, and after switching off the same addresses with the same validators are 404s.
-// The recording is the shared fixture with an audio row and a file written here as the worker
-// writes them, because this suite runs no codec. Its own section per run. Which articles are
-// episodes is core's `podcast.test.ts`.
+// A podcast (ADR 046), in both projects, so the whole path also runs without JavaScript: an editor
+// makes one, is refused an http support link and switching on without a category, reads what is
+// still missing, joins an article to it and reads that an episode needs a recording; a visitor finds
+// the list, the podcast's page and the feed; the browser's own XML parser reads it; the files it
+// names answer whole, by range and as 304, and after switching off the same addresses with the same
+// validators are 404s while the article stays. The recording is the shared fixture with an audio row
+// and a file written here as the worker writes them, because this suite runs no codec. Its own
+// podcast per run. Which articles are episodes is core's `podcast.test.ts`.
 import { createHash, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
@@ -47,12 +47,7 @@ async function seed(slug: string) {
         updatedAt: new Date(),
       });
     });
-    const section = await invoker.run(useCases.createSection, system, {
-      slug,
-      title: { nl: 'Langs de oever', en: 'Along the bank' },
-      description: { nl: 'Gesprekken aan het water.' },
-    });
-    const { item, revision } = await invoker.run(useCases.createItem, system, {
+    const { item } = await invoker.run(useCases.createItem, system, {
       slug: `${slug}-een`,
       document: {
         type: 'article',
@@ -60,18 +55,20 @@ async function seed(slug: string) {
         locales: ['nl', 'en'],
         title: { nl: 'Vis & otter', en: 'Fish & otter' },
         lead: { nl: 'Een gesprek.', en: 'A conversation.' },
-        presentation: { profile: 'media' },
-        sectionId: section.id,
         blocks: [{ id: 'film', type: 'video', version: 1, props: { videoId } }],
       } as never,
     });
+    return { itemId: item.id, size: bytes.length };
+  });
+}
+
+/** Publish what the editor saved, in both languages. */
+async function publish(itemId: string) {
+  const system = systemPrincipal(await tenantId(), 'e2e');
+  await withInvoker(async (invoker) => {
+    const { revision } = await invoker.run(useCases.getItem, system, { itemId });
     for (const locale of ['nl', 'en'])
-      await invoker.run(useCases.publishItem, system, {
-        itemId: item.id,
-        revisionId: revision.id,
-        locale,
-      });
-    return { sectionId: section.id, itemId: item.id, size: bytes.length };
+      await invoker.run(useCases.publishItem, system, { itemId, revisionId: revision.id, locale });
   });
 }
 
@@ -88,54 +85,104 @@ async function narrowGate(page: Page, label: string) {
 
 export async function exercisePodcast(page: Page) {
   test.setTimeout(120_000);
+  page.setDefaultTimeout(8_000);
   const slug = `podcast-${randomUUID().slice(0, 8)}`;
-  const { sectionId, itemId, size } = await seed(slug);
-  const path = `/probe/sections/${slug}`;
-  const feedPath = `${path}/podcast.xml`;
-  expect((await page.request.get(feedPath)).status()).toBe(404);
-  // Not in the browser: it may keep a public page for a minute, and the feed appears in this one.
-  expect(await (await page.request.get(path)).text()).not.toContain('podcast.xml');
+  const { itemId, size } = await seed(slug);
+  const path = `/probe/podcasts/${slug}`;
+  const feedPath = `${path}/feed.xml`;
+  const title = `Langs de oever ${slug}`;
 
-  await login(page, `/admin/probe/sections/${sectionId}`);
-  const panel = page.locator('#podcast');
-  const on = panel.getByLabel('Deze rubriek als podcast publiceren');
-  const save = panel.getByRole('button', { name: 'Podcast opslaan' });
-  await expect(panel).toContainText('kunnen die bewaren, ook nadat je dit uitzet');
-  await on.check();
-  await panel.getByLabel('Steunlink (optioneel)').fill('http://example.org/steun');
-  await panel.getByLabel('Tekst van de steunlink').fill('Steun ons');
+  await login(page, '/admin/probe/podcasts');
+  await page.locator('main').getByRole('link', { name: 'Nieuwe podcast' }).click();
+  const save = page.getByRole('button', { name: 'Podcast opslaan' });
+  const unfold = async (label: string) => {
+    const fold = page.locator('details', { has: page.locator('summary', { hasText: label }) });
+    if (!(await fold.evaluate((node: HTMLDetailsElement) => node.open)))
+      await fold.locator('summary').click();
+  };
+  await page.locator('#podcast-title').fill(title);
+  await page.locator('#podcast-description').fill('Gesprekken aan het water.');
+  await page.locator('#podcast-support-url').fill('http://example.org/steun');
+  await page.locator('#podcast-support-label').fill('Steun ons');
+  await unfold('Adres');
+  await page.locator('#podcast-slug').fill(slug);
+  if (isA11y()) await narrowGate(page, 'podcast-new-320-200');
   await save.click();
-  await expect(panel.getByRole('alert')).toContainText('https://');
-  await expect(on).toBeChecked();
-  await panel.getByLabel('Steunlink (optioneel)').fill('https://example.org/steun');
+  await expect(page.getByRole('alert')).toContainText('https://');
+  await expect(page.locator('#podcast-slug')).toHaveValue(slug);
+  await page.locator('#podcast-support-url').fill('https://example.org/steun');
   await save.click();
-  await expect(panel.getByRole('alert')).toContainText('Kies een categorie');
-  await panel.getByLabel('Categorie').selectOption({ label: 'Maatschappij en cultuur' });
+  await expect(page.locator('.ui-notice.success')).toHaveText(/Podcast opgeslagen/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
+  const podcastUrl = new URL(page.url()).pathname;
+
+  const panel = page.locator('#publication');
+  await expect(panel).toContainText('kunnen die bewaren, ook nadat je de podcast uitzet');
+  await panel.getByRole('button', { name: 'Podcast aanzetten' }).click();
+  await expect(page.locator('#publication').getByRole('alert')).toContainText('categorie');
+  await page.locator('#podcast-category').selectOption({ label: 'Maatschappij en cultuur' });
   await save.click();
-  await expect(panel.getByRole('status')).toHaveText('Podcast opgeslagen.');
-  await expect(on).toBeChecked();
-  await expect(panel.getByLabel('Categorie')).toHaveValue('Society & Culture');
-  await expect(panel).toContainText('1 aflevering in de feed');
-  await expect(panel).toContainText('Kies een omslag voor deze rubriek');
-  await expect(panel).toContainText('Schrijf een beschrijving van deze rubriek in: English.');
+  expect((await page.request.get(path)).status()).toBe(404);
+  expect((await page.request.get(feedPath)).status()).toBe(404);
+  await panel.getByRole('button', { name: 'Podcast aanzetten' }).click();
+  await expect(panel).toContainText('De podcast staat aan.');
+  await expect(page.locator('#podcast-category')).toHaveValue('Society & Culture');
+  await expect(panel).toContainText('Kies een omslag');
+  await expect(panel).toContainText('Schrijf een beschrijving in: Engels.');
   await expect(panel.locator('code')).toHaveText([
-    new RegExp(`/sections/${slug}/podcast.xml$`),
-    new RegExp(`/en/sections/${slug}/podcast.xml$`),
+    new RegExp(`/podcasts/${slug}/feed.xml$`),
+    new RegExp(`/en/podcasts/${slug}/feed.xml$`),
   ]);
   if (isA11y()) await narrowGate(page, 'podcast-admin-320-200');
 
-  for (const [prefix, name, label] of [
-    ['', 'Abonneren', 'Podcastfeed'],
-    ['/en', 'Subscribe', 'Podcast feed'],
+  // The article joins as an episode; the season and number show only for one.
+  await page.goto(`/admin/probe/content/${itemId}?tab=details`);
+  const choice = page.locator('#podcastId');
+  const reveal = async () => {
+    // The field may stand in a closed fold of the edit screen.
+    for (const fold of await page.locator('details:not([open])', { has: choice }).all())
+      await fold.locator('summary').first().click();
+  };
+  await reveal();
+  await expect(page.locator('#podcastKind')).toBeHidden();
+  await choice.selectOption({ label: title });
+  await expect(page.locator('#podcastNumber')).toBeVisible();
+  await page.locator('#podcastKind').selectOption('news');
+  await expect(page.locator('#podcastNumber')).toBeHidden();
+  await page.locator('#podcastKind').selectOption('episode');
+  await page.locator('#podcastNumber').fill('3');
+  await page.getByRole('button', { name: 'Opslaan', exact: true }).first().click();
+  await expect(page.locator('.ui-notice.error')).toHaveCount(0);
+  await reveal();
+  await expect(choice.locator('option:checked')).toHaveText(title);
+  await expect(page.locator('#podcastNumber')).toHaveValue('3');
+  await publish(itemId);
+
+  for (const [prefix, name, label, episode] of [
+    ['', 'Abonneren', 'Podcastfeed', 'Vis & otter'],
+    ['/en', 'Subscribe', 'Podcast feed', 'Fish & otter'],
   ] as const) {
-    await page.goto(`/probe${prefix}/sections/${slug}`);
+    await page.goto(`/probe${prefix}/podcasts`);
+    await page.locator('main').getByRole('link', { name: title }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
     const link = page.getByRole('navigation', { name }).getByRole('link', { name: label });
-    await expect(link).toHaveAttribute('href', `/probe${prefix}/sections/${slug}/podcast.xml`);
+    await expect(link).toHaveAttribute('href', `/probe${prefix}/podcasts/${slug}/feed.xml`);
+    await expect(page.locator('link[type="application/rss+xml"][href$="/feed.xml"]')).toHaveCount(
+      1
+    );
     await expect(
-      page.locator('link[type="application/rss+xml"][href$="/podcast.xml"]')
-    ).toHaveCount(1);
-    if (isA11y()) await narrowGate(page, `podcast-section${prefix.replace('/', '-')}-320-200`);
+      page.locator('.archive-articles').getByRole('link', { name: episode })
+    ).toBeVisible();
+    if (isA11y()) await narrowGate(page, `podcast-page${prefix.replace('/', '-')}-320-200`);
   }
+
+  // A podcast with a cover: modest, square and beside the title.
+  await page.goto('/probe/podcasts/e2e-podcast');
+  const cover = (await page.locator('.podcast-cover img').boundingBox())!;
+  const heading = (await page.getByRole('heading', { level: 1 }).boundingBox())!;
+  expect(cover.width).toBeLessThanOrEqual(256);
+  expect(Math.abs(cover.width - cover.height)).toBeLessThan(1);
+  expect(heading.x).toBeGreaterThan(cover.x + cover.width);
 
   const answer = await page.request.get(feedPath);
   expect(answer.headers()['content-type']).toBe('application/rss+xml; charset=utf-8');
@@ -207,10 +254,16 @@ export async function exercisePodcast(page: Page) {
     return [...new Set(seen)];
   };
   expect(await ask()).toEqual([304]);
-  await page.goto(`/admin/probe/sections/${sectionId}`);
-  await on.uncheck();
-  await save.click();
-  await expect(panel).toContainText('Uit.');
+  await page.goto(podcastUrl);
+  await expect(page.locator('#podcast-slug')).toHaveAttribute('readonly', '');
+  await expect(panel).toContainText('1 aflevering in de feed');
+  await panel.locator('summary', { hasText: 'Podcast verwijderen' }).click();
+  await panel.getByRole('button', { name: 'Ja, verwijder' }).click();
+  await expect(panel.getByRole('alert')).toContainText('Er horen nog artikelen bij');
+  await panel.locator('summary', { hasText: 'Podcast uitzetten' }).click();
+  await panel.getByRole('button', { name: 'Ja, zet uit' }).click();
+  await expect(panel).toContainText('De podcast staat uit');
   expect(await ask()).toEqual([404]);
-  expect(await (await page.request.get(path)).text()).not.toContain('podcast.xml');
+  expect((await page.request.get(path)).status()).toBe(404);
+  expect((await page.request.get(`/probe/articles/${slug}-een`)).status()).toBe(200);
 }

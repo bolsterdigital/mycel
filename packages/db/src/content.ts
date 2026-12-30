@@ -26,7 +26,6 @@ import {
   type PatternRepository,
   type ItemRecord,
   type LocaleState,
-  type Paged,
   type RevisionSummary,
   type PersonRepository,
   type SluggedRepository,
@@ -36,6 +35,7 @@ import {
 import type { Database } from './infra/schema.js';
 import { listPublished, publishedCards } from './content/published.js';
 import { readableDocument } from './content/read-document.js';
+import { hitKey, insertedUnlessTaken, paged } from './content/rows.js';
 import { indexPublished, searchFacets, searchPublished } from './content/search.js';
 import { toIso } from './infra/dates.js';
 
@@ -44,12 +44,6 @@ type ItemRow = Selectable<Database['content_items']>;
 type LocaleRow = Selectable<Database['content_item_locales']>;
 
 const date = (v: Date | string | null): Date | null => (v === null ? null : new Date(v));
-
-/** Keyset page: `limit + 1` rows were fetched, newest first. */
-function paged<T extends { id: string }>(rows: T[], limit: number): Paged<T> {
-  const page = rows.slice(0, limit);
-  return { rows: page, next: rows.length > limit ? (page.at(-1)?.id ?? null) : null };
-}
 
 const toLocale = (r: LocaleRow): LocaleState => ({
   locale: r.locale,
@@ -61,28 +55,6 @@ const toLocale = (r: LocaleRow): LocaleState => ({
   scheduleId: r.schedule_id,
   review: r.review_since ? { since: new Date(r.review_since), note: r.review_note } : null,
 });
-
-/** Whether `e` is Postgres refusing a row on this unique key, and not any other failure. */
-function hitKey(e: unknown, constraint: string): boolean {
-  const pg = e as { code?: string; constraint?: string };
-  return pg.code === '23505' && pg.constraint === constraint;
-}
-
-/**
- * Run an insert whose slug the use case checked just before: a second request can pass that check
- * too, and then the unique key decides. False says the slug is taken; core words the refusal, and
- * throwing it ends the transaction this failed statement has already aborted. Rejected: a lock
- * around check and insert (it would serialise every create of a tenant for a rare race).
- */
-async function insertedUnlessTaken(constraint: string, insert: () => Promise<void>) {
-  try {
-    await insert();
-    return true;
-  } catch (e) {
-    if (hitKey(e, constraint)) return false;
-    throw e;
-  }
-}
 
 export function contentRepository(trx: Trx, tenantId: string): ContentRepository {
   /** Items with their locale rows, in the item's locale order. */
@@ -734,7 +706,6 @@ export function sectionRepository(trx: Trx, tenantId: string): SluggedRepository
       ...(r.image_id ? { imageId: r.image_id } : {}),
       ...(r.image_placement ? { imagePlacement: r.image_placement } : {}),
       links: r.links,
-      ...(r.podcast ? { podcast: r.podcast } : {}),
       createdAt: toIso(r.created_at),
       updatedAt: toIso(r.updated_at),
     });
@@ -745,7 +716,6 @@ export function sectionRepository(trx: Trx, tenantId: string): SluggedRepository
     image_id: s.imageId ?? null,
     image_placement: s.imagePlacement ? JSON.stringify(s.imagePlacement) : null,
     links: JSON.stringify(s.links),
-    podcast: s.podcast ? JSON.stringify(s.podcast) : null,
     updated_at: s.updatedAt,
   });
   const rows = () => trx.selectFrom('sections').selectAll();

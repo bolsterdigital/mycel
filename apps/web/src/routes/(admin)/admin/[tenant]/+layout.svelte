@@ -173,6 +173,13 @@
       });
     if (has('content:read'))
       content.push({
+        href: `${base}/podcasts`,
+        label: t('admin.podcasts.title'),
+        icon: 'mic',
+        current: within('podcasts'),
+      });
+    if (has('content:read'))
+      content.push({
         href: `${base}/people`,
         label: t('admin.people.title'),
         icon: 'users',

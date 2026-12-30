@@ -17,6 +17,7 @@ import type { VisitConnectionTable } from '../analytics/visit-connections.js';
 import type { SiteStarterTable } from '../starter/table.js';
 import type { TenantRemovalTable } from '../operations/removal.js';
 import type { TrafficTable } from '../operations/traffic.js';
+import type { PodcastTable } from '../content/podcasts.js';
 import type { SectionTable } from '../content/section-table.js';
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
@@ -281,7 +282,8 @@ export interface Database extends AssistTables {
       | 'person'
       | 'person_group'
       | 'campaign'
-      | 'video';
+      | 'video'
+      | 'podcast';
     ref_id: string;
   };
   /** Search tokens of each published, public, indexable locale (0055); no readable text. */
@@ -521,6 +523,7 @@ export interface Database extends AssistTables {
     sort_order: number;
   };
   sections: SectionTable;
+  podcasts: PodcastTable;
   access_tiers: {
     id: string;
     tenant_id: string;

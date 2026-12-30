@@ -1,10 +1,10 @@
-// What a podcast publishes, decided in one place (ADR 040 rule 3): the feed lists an episode and a
+// What a podcast publishes, decided in one place (ADR 046 rule 7): the feed lists an episode and a
 // file of that episode is served by the same checks, on the same current state. So an address a
-// listener kept closes in the request after the article is withdrawn, restricted, moved to another
-// section or marked `noindex`, the podcast is switched off, or the recording is trashed.
+// listener kept closes in the request after the article is withdrawn, restricted, taken out of the
+// podcast or marked `noindex`, the podcast is switched off, or the recording is trashed.
 //
-// An episode is a public, indexable article of the section with the media profile whose recording
-// on top (`mediaRecording`, the one the watch page shows) has ready audio. The transcript and the
+// The feed lists the public, indexable articles that join the podcast as an episode and whose
+// recording on top (`mediaRecording`, the one the watch page shows) has ready audio. The transcript and the
 // chapters are the published tracks in the episode's locale, and follow the site's playback policy
 // too (ADR 039 rule 4): a site that switched its video off publishes no words from it either.
 //
@@ -18,11 +18,12 @@ import type { VideoRecord } from '../../media/video-model.js';
 import type { TransactionContext } from '../../ports.js';
 import { mediaRecording } from '../header/article-profile.js';
 import { statusOf } from '../lifecycle.js';
-import type { ContentDocument, Section } from '../model.js';
+import type { ContentDocument } from '../model.js';
 import type { PublishedCardRow } from '../ports.js';
 import { projectDocument } from '../public.js';
 import { indexable } from '../published/feed.js';
 import { podcastCover } from './cover.js';
+import type { Podcast } from './model.js';
 
 /** Most episodes one feed carries; a podcast app keeps the older ones it has seen. */
 export const PODCAST_FEED_MAX = 300;
@@ -35,6 +36,7 @@ async function podcastRecording(
   doc: ContentDocument,
   locale: string
 ): Promise<VideoRecord | null> {
+  if (doc.type !== 'article' || doc.podcast?.kind !== 'episode') return null;
   if (doc.access.level !== 'public' || !indexable(doc)) return null;
   // The blocks this locale is served: a recording the page does not show is not the episode.
   const block = mediaRecording({ ...doc, blocks: projectDocument(doc, locale).blocks });
@@ -66,12 +68,12 @@ export interface PodcastEpisode {
 }
 
 /**
- * The newest episodes of a section in one locale, by first publication and then item id, and how
+ * The newest episodes of a podcast in one locale, by first publication and then item id, and how
  * many recordings before the last of them still wait for their audio.
  */
 export async function podcastEpisodes(
   ctx: TransactionContext,
-  section: Section,
+  podcast: Podcast,
   locale: string,
   limit: number = PODCAST_FEED_MAX
 ): Promise<{ episodes: PodcastEpisode[]; waiting: number }> {
@@ -80,7 +82,7 @@ export async function podcastEpisodes(
   let waiting = 0;
   for (let offset = 0; ; offset += STEP) {
     const rows = await ctx.content.publishedCards(
-      { locale, type: 'article', sectionId: section.id, order: 'newest' },
+      { locale, podcast: { id: podcast.id, kind: 'episode' }, order: 'newest' },
       offset,
       STEP
     );
@@ -114,13 +116,12 @@ export async function podcastFile(
 ): Promise<PodcastFile | null> {
   const { itemId, locale, file } = target;
   const item = await ctx.content.get(itemId);
-  // An edition is left out of every section list, so it is no episode either.
-  if (!item || item.type !== 'article' || item.profile === 'edition') return null;
+  if (item?.type !== 'article') return null;
   const state = item.publication.find((s) => s.locale === locale);
   if (!state || statusOf(state) !== 'published') return null;
   const doc = (await ctx.content.revision(item.id, state.publishedRevisionId!))?.document;
-  if (doc?.type !== 'article' || !doc.sectionId) return null;
-  if (!(await ctx.sections.get(doc.sectionId))?.podcast?.enabled) return null;
+  if (doc?.type !== 'article' || !doc.podcast) return null;
+  if (!(await ctx.podcasts.get(doc.podcast.podcastId))?.enabled) return null;
   const video = await podcastRecording(ctx, doc, locale);
   const audio = video && (await readyAudio(ctx, video));
   if (!audio) return null;
@@ -141,14 +142,14 @@ export async function podcastFile(
   return { kind: 'text', body: JSON.stringify({ version: '1.2.0', chapters: listed }) };
 }
 
-/** The podcast cover of a section by its fingerprint, or null unless the feed would name it now. */
+/** The square cover of a podcast by its fingerprint, or null unless the feed would name it now. */
 export async function podcastCoverFile(
   ctx: TransactionContext,
-  target: { section: string; fingerprint: string }
+  target: { podcast: string; fingerprint: string }
 ): Promise<PodcastFile | null> {
-  const section = await ctx.sections.findBySlug(target.section);
-  if (!section?.podcast?.enabled) return null;
-  const { file } = await podcastCover(ctx, section);
+  const podcast = await ctx.podcasts.findBySlug(target.podcast);
+  if (!podcast?.enabled) return null;
+  const { file } = await podcastCover(ctx, podcast);
   return file?.fingerprint === target.fingerprint
     ? { kind: 'blob', key: file.key, version: file.fingerprint }
     : null;

@@ -133,7 +133,17 @@ import { getPublicSection, listPublicSections } from './content/published/sectio
 import { listPublished } from './content/published/list.js';
 import { getOverview } from './content/published/overview.js';
 import { getFeed } from './content/published/feed.js';
-import { getPodcast, getPodcastFeed, updatePodcast } from './content/podcast/service.js';
+import { getPublicPodcast, listPublicPodcasts } from './content/podcast/published.js';
+import { getPodcastFeed } from './content/podcast/feed.js';
+import {
+  createPodcast,
+  deletePodcast,
+  getPodcast,
+  listPodcasts,
+  publishPodcast,
+  unpublishPodcast,
+  updatePodcast,
+} from './content/podcast/service.js';
 import { getShareCard } from './content/published/share-card.js';
 import { findPublished } from './content/published/search.js';
 import { getPublicPerson, listPublicPeople } from './content/people/public.js';
@@ -346,9 +356,16 @@ export const useCases = {
   listPublished,
   getOverview,
   getFeed,
+  createPodcast,
   updatePodcast,
+  publishPodcast,
+  unpublishPodcast,
+  deletePodcast,
   getPodcast,
+  listPodcasts,
   getPodcastFeed,
+  getPublicPodcast,
+  listPublicPodcasts,
   getShareCard,
   findPublished,
   getPublicPerson,

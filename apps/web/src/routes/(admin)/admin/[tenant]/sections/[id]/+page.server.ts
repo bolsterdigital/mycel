@@ -3,31 +3,18 @@
 // Below it, following by mail (MY-318) has forms of its own: `follow` names the signup form and
 // switches it through `mailing.follow.update`, `followTest` posts `mailing.follow.test`; both use
 // cases hold the authorization (`mailing:send`). Switching on asks once more, as a welcome series
-// does, because from then on every article first published here mails the list. The podcast has its
-// own form too (`podcast`): `content.podcast.update` asks for `content:publish`.
-import { can, MAX_SECTION_LINKS, slugFromTitle, useCases, type Section } from '@mycel/core';
+// does, because from then on every article first published here mails the list.
+import { can, slugFromTitle, useCases } from '@mycel/core';
 import { fail, redirect } from '@sveltejs/kit';
-import { placementFrom } from '#lib/admin/header-fields/placement-fields.js';
 import { act, fields, loaded, failureOf, text } from '#lib/server/admin/admin-actions.js';
 import { requireTenantPrincipal } from '#lib/server/admin/admin.js';
 import { mediaChoices } from '#lib/server/content/content-blocks.js';
 import { FOLLOW_ISSUES, followPanel } from '#lib/server/mail/follow.js';
 import { contentLocale, localizedEdit } from '#lib/server/content/content-locale.js';
-import { PODCAST_COPY, podcastPanel, postedPodcast } from '#lib/server/content/podcast/panel.js';
+import { postedCover, postedLinks } from '#lib/server/content/archive/cover-and-links.js';
 import { refusalOf, refuse } from '#lib/server/http/refuse.js';
 import { runtime } from '#lib/server/runtime.js';
 import type { Actions, PageServerLoad } from './$types';
-
-function subscriptionLinks(data: FormData, locale: string, previous: Section['links'] = []) {
-  return Array.from({ length: MAX_SECTION_LINKS }, (_, index) => {
-    const read = (field: string) => text(data, `link.${index}.${field}`).trim();
-    const kind = read('kind') as Section['links'][number]['kind'];
-    const url = read('url');
-    const label =
-      kind === 'other' ? localizedEdit(previous[index]?.label, locale, read('label')) : {};
-    return { kind, url, label: Object.keys(label).length ? label : undefined };
-  }).filter(({ url }) => url);
-}
 
 const followCopy = { conflict: 'admin.follow.refused.other', issues: FOLLOW_ISSUES } as const;
 
@@ -50,7 +37,6 @@ export const load: PageServerLoad = async ({ parent, locals, params, url }) => {
       : null,
     upload: can(principal, 'media:write'),
     follow: section ? await followPanel(principal, tenant, section, locale) : null,
-    podcast: section ? await podcastPanel(principal, tenant, section) : null,
   };
 };
 
@@ -68,24 +54,12 @@ export const actions: Actions = {
         ? undefined
         : await invoker.run(useCases.getSection, principal, { sectionId: params.id });
       const description = localizedEdit(current?.description, locale, text(data, 'description'));
-      const imageId = text(data, 'imageId').trim() || null;
       const input = {
         title: localizedEdit(current?.title, locale, text(data, 'title')),
         description: Object.keys(description).length ? description : undefined,
         order: Number(text(data, 'order')),
-        links: subscriptionLinks(data, locale, current?.links),
-        ...(can(principal, 'media:read')
-          ? {
-              imageId,
-              imagePlacement:
-                placementFrom(
-                  (key) => text(data, key),
-                  'imagePlacement',
-                  imageId ?? undefined,
-                  current?.imagePlacement
-                ) ?? null,
-            }
-          : {}),
+        links: postedLinks(data, locale, current?.links),
+        ...postedCover(principal, data, current),
       };
       const saved = current
         ? await invoker.run(useCases.updateSection, principal, {
@@ -116,30 +90,6 @@ export const actions: Actions = {
       });
     }
     redirect(303, `/admin/${tenant.slug}/sections/${id}?saved=1&locale=${locale}`);
-  },
-  podcast: async ({ request, locals, url, params, cookies }) => {
-    const { principal, tenant } = await requireTenantPrincipal(locals, url, params.tenant);
-    const data = await request.formData();
-    const locale = contentLocale(cookies, tenant, text(data, 'contentLocale'));
-    try {
-      const { invoker } = runtime();
-      const { podcast } = await invoker.run(useCases.getPodcast, principal, {
-        sectionId: params.id,
-        locale,
-      });
-      await invoker.run(useCases.updatePodcast, principal, {
-        sectionId: params.id,
-        baseUpdatedAt: text(data, 'baseUpdatedAt'),
-        podcast: postedPodcast(data, locale, podcast),
-      });
-    } catch (e) {
-      const { status, body } = failureOf(refusalOf(e), 'podcast', PODCAST_COPY);
-      return fail(status, { ...body, values: fields(data) });
-    }
-    redirect(
-      303,
-      `/admin/${tenant.slug}/sections/${params.id}?podcastSaved=1&locale=${locale}#podcast`
-    );
   },
   follow: async ({ request, locals, url, params }) => {
     const { principal, tenant } = await requireTenantPrincipal(locals, url, params.tenant);

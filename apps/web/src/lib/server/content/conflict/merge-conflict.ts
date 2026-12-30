@@ -81,6 +81,7 @@ const FIELDS: Record<string, UiKey> = {
   'featured.description': 'admin.content.field.featuredDescription',
   authorIds: 'admin.content.field.authors',
   sectionId: 'admin.content.field.section',
+  podcast: 'admin.podcast.article',
   tags: 'admin.content.field.tags',
   corrections: 'admin.content.field.corrections',
   access: 'admin.content.field.level',

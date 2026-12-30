@@ -28,6 +28,8 @@ export const ADMIN_ROUTES: GateRoute[] = [
   { path: '/admin/probe/navigation/placements', within: 'main' },
   { path: '/admin/probe/sections', within: 'main' },
   { path: '/admin/probe/sections/new', within: 'main', folds: true },
+  { path: '/admin/probe/podcasts', within: 'main' },
+  { path: '/admin/probe/podcasts/new', within: 'main', folds: true },
   { path: '/admin/probe/beheer', menu: true },
   { path: '/admin/probe/leden', within: 'main', folds: true },
   { path: '/admin/probe/domeinen', within: 'main', folds: true },
@@ -110,6 +112,9 @@ export const PUBLIC_ROUTES: GateRoute[] = [
   { path: '/probe/en/people/e2e-auteur' },
   { path: '/probe/sections/e2e-stad' },
   { path: '/probe/en/sections/e2e-stad' },
+  { path: '/probe/podcasts' },
+  { path: '/probe/podcasts/e2e-podcast' },
+  { path: '/probe/en/podcasts/e2e-podcast' },
 ];
 
 export const ADMIN_LOCALES = ['nl-NL', 'en-GB'] as const;

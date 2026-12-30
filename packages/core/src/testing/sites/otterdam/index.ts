@@ -21,7 +21,13 @@ import {
 import { OTTERDAM_ARTICLES } from './articles.js';
 import { OTTERDAM_MEDIA } from './media.js';
 import { OTTERDAM_PAGES } from './pages.js';
-import { OTTERDAM_FORMS, OTTERDAM_GROUPS, OTTERDAM_PEOPLE, OTTERDAM_SECTIONS } from './register.js';
+import {
+  OTTERDAM_FORMS,
+  OTTERDAM_GROUPS,
+  OTTERDAM_PEOPLE,
+  OTTERDAM_PODCASTS,
+  OTTERDAM_SECTIONS,
+} from './register.js';
 import { OTTERDAM_TESTS } from './tests.js';
 
 export { OTTERDAM_PHOTOS, PODCAST_BASE64, reportPdf } from './media.js';
@@ -208,6 +214,7 @@ export const OTTERDAM: DemoDefinition = {
   people: OTTERDAM_PEOPLE,
   groups: OTTERDAM_GROUPS,
   sections: OTTERDAM_SECTIONS,
+  podcasts: OTTERDAM_PODCASTS,
   tiers: OTTERDAM_TIERS,
   forms: [
     ...OTTERDAM_FORMS.map((f) => (f.key === 'contact' ? { ...f, ...CONTACT_FORM } : f)),

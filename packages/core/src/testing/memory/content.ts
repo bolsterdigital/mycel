@@ -25,6 +25,7 @@ import type {
   ContentRepository,
   ItemMatch,
   ItemRecord,
+  PodcastRepository,
   PresenceRepository,
   PublishedEntry,
   PublishedHit,
@@ -33,7 +34,7 @@ import type {
 import { PRESENCE_READ_LIMIT } from '../../content/presence/model.js';
 import type { TransactionContext } from '../../ports.js';
 import { SiteRetention } from '../../ops/retention.js';
-import { paged, type TenantStore } from './store.js';
+import { paged, sluggedRepository, type TenantStore } from './store.js';
 import { memoryBrandProcessor } from './media.js';
 
 /** The trash half of the content port, split off so `memoryContent` stays readable. */
@@ -186,6 +187,7 @@ function memoryPublished(
         locale,
         type,
         sectionId,
+        podcast,
         dossierId,
         profile,
         listId,
@@ -219,6 +221,13 @@ function memoryPublished(
         if (listId && memoryEditionList(s, item, doc) !== listId) return [];
         if (doc.access.level !== 'public' && !restricted) return [];
         if (sectionId && (doc.type !== 'article' || doc.sectionId !== sectionId)) return [];
+        if (
+          podcast &&
+          (doc.type !== 'article' ||
+            doc.podcast?.podcastId !== podcast.id ||
+            doc.podcast.kind !== podcast.kind)
+        )
+          return [];
         if (dossierId && !doc.dossiers?.some((d) => d.itemId === dossierId)) return [];
         if (authorId && (doc.type !== 'article' || !doc.authorIds.includes(authorId))) return [];
         if (tags?.length && (doc.type !== 'article' || !tags.every((t) => doc.tags.includes(t))))
@@ -631,5 +640,23 @@ export function memoryPresence(s: TenantStore): PresenceRepository {
         .sort((a, b) => b.lastSeenAt.getTime() - a.lastSeenAt.getTime())
         .slice(0, PRESENCE_READ_LIMIT);
     },
+  };
+}
+
+export function memoryPodcasts(s: TenantStore): PodcastRepository {
+  return {
+    ...sluggedRepository(s.podcasts),
+    named: async (id) =>
+      [...s.items.values()].some((item) =>
+        [
+          item.latestRevisionId,
+          ...item.publication.flatMap((p) => [p.publishedRevisionId, p.scheduledRevisionId]),
+        ].some((revision) =>
+          (s.blockRefs.get(revision ?? '') ?? []).some(
+            (r) => r.type === 'podcast' && r.refId === id
+          )
+        )
+      ),
+    remove: async (id) => s.podcasts.delete(id),
   };
 }

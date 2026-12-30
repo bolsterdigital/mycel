@@ -46,6 +46,7 @@ describe.skipIf(skip)('storage catalog against the schema', () => {
         'switched-on catalogue entries and a tag container id, no person',
       ],
       ['sections.image_placement', 'an asset id and crop coordinates for the section cover'],
+      ['podcasts.image_placement', 'an asset id and crop coordinates for the podcast cover'],
       ['media.focal', 'a point in the image, no person'],
       ['managed_videos.watch_pages', 'an item id per locale, no person'],
       ['media.variants', 'derivative names, formats and sizes, no person'],

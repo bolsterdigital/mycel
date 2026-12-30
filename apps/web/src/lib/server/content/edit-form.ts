@@ -418,6 +418,7 @@ const DOCUMENT_FIELDS: [RegExp, string][] = [
   [/^document\.access\.teaser$/, 'teaser'],
   [/^document\.defaultLocale$/, 'locales'],
   [/^document\.series(\.[\w-]+)?$/, 'series'],
+  [/^document\.podcast(\.\w+)?$/, 'podcastId'],
   [/^document\.heroAlt(\.[\w-]+)?$/, 'heroAlt'],
   [/^document\.dossiers(\.\d+(\.itemId)?)?$/, 'dossiers'],
   // Only the newest correction comes from the form; the stored ones are read-only.

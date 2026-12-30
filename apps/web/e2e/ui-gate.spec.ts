@@ -1474,6 +1474,7 @@ test.describe('admin-shell', () => {
           'Zones',
           'Campaigns',
           'Sections',
+          'Podcasts',
           'People and organisations',
         ],
       ],

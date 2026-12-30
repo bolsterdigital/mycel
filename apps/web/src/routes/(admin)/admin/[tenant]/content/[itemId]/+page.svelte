@@ -24,6 +24,7 @@
   import ProfileFields from '#lib/admin/vacancy-fields/ProfileFields.svelte';
   import HeaderFields from '#lib/admin/header-fields/HeaderFields.svelte';
   import PrefooterSwitch from '#lib/admin/prefooter-switch/PrefooterSwitch.svelte';
+  import ArticlePlace from '#lib/admin/article-place/ArticlePlace.svelte';
   import DossierFields from '#lib/admin/dossier-fields/DossierFields.svelte';
   import SlugField from '#lib/admin/slug-field/SlugField.svelte';
   import ItemLocales from '#lib/admin/item-locales/ItemLocales.svelte';
@@ -1216,18 +1217,15 @@
             slug={v('newAuthorSlug')}
             action={action('addAuthor')}
           />
-          <Select
-            id="sectionId"
-            name="sectionId"
-            label={t('admin.content.field.section')}
+          <ArticlePlace
             locale={data.locale}
-            value={v('sectionId')}
-            options={[
-              { value: '', label: t('admin.content.edit.noSection') },
-              ...sections.map((s) => ({ value: s.id, label: s.title })),
-            ]}
-          />
-          {@render translateLinks('sectionId', 'sectionId', work, '')}
+            {sections}
+            podcasts={data.podcasts}
+            {v}
+            invalid={flagged('podcastId')}
+          >
+            {@render translateLinks('sectionId', 'sectionId', work, '')}
+          </ArticlePlace>
           {@render text('tags', t('admin.content.field.tags'), { max: 2000 })}
         {/if}
         <DossierFields

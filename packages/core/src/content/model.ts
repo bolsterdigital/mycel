@@ -10,9 +10,9 @@
 import { Uuid } from '../util/ids.js';
 import { ImagePlacement } from '../media/placement.js';
 import { VacancyDetails } from './vacancy/details.js';
-import { ArticlePresentation } from './header/article-profile.js';
+import { ArticlePresentation, mediaRecording } from './header/article-profile.js';
 import { z } from 'zod';
-import { SectionPodcast } from './podcast/model.js';
+import { PodcastLink } from './podcast/link.js';
 import { httpUrl } from '../util/http-url.js';
 import { Actor } from '../principal.js';
 import { Locale, localized } from '../i18n/locale.js';
@@ -51,6 +51,8 @@ export const RESERVED_PAGE_SLUGS = [
   'articles',
   'authors',
   'sections',
+  // `/podcasts`, a podcast's page and its feed (ADR 046 rule 6).
+  'podcasts',
   'tags',
   'assets',
   '_app',
@@ -365,6 +367,8 @@ function documentSchemas<B extends typeof Block | typeof BlockInput>(block: B) {
         .refine((a) => new Set(a).size === a.length, 'content.authors.duplicate')
         .default([]),
       sectionId: Uuid.nullable().default(null),
+      /** The podcast it belongs to, as an episode or as news (ADR 046 rule 2); absent: none. */
+      podcast: PodcastLink.optional(),
       series: localized(z.string().trim().min(1).max(160)).optional(),
       tags: Tags.default([]),
       corrections: z.array(Correction).max(100).default([]),
@@ -484,6 +488,8 @@ function documentIssues(doc: DocumentShape): { path: (string | number)[]; messag
     if (!Object.keys(doc.delivery.email.subject).length)
       issues.push({ path: ['delivery', 'email', 'subject'], message: 'i18n.localized.empty' });
   }
+  if (doc.type === 'article' && doc.profile === 'edition' && doc.podcast)
+    issues.push({ path: ['podcast'], message: 'content.podcast.on-edition' });
   if (doc.heroAlt && !doc.heroImageId)
     issues.push({ path: ['heroAlt'], message: 'content.hero.alt-without-image' });
   if (doc.type === 'page' && doc.vacancy && doc.profile !== 'vacancy')
@@ -569,6 +575,9 @@ export function readinessIssues(
   if (doc.type === 'article') {
     if (doc.access.level !== 'public' && doc.access.teaser === 'lead' && !doc.lead)
       issues.push({ path: 'lead', message: 'content.publish.teaser-lead-required' });
+    // The recording an episode plays: a managed video, the first in the document (ADR 046 rule 3).
+    if (doc.podcast?.kind === 'episode' && !mediaRecording(doc))
+      issues.push({ path: 'podcast', message: 'content.publish.episode-recording-required' });
     // An edition is published to be sent: a list and a subject (ADR 042 rule 1), the subject per
     // locale through `localizedFields` like every required visible field.
     if (doc.profile === 'edition' && !doc.delivery.email?.listId)
@@ -634,7 +643,7 @@ export interface DocumentReference {
 
 /**
  * Every structured reference of a stored document (ADR 020 rule 7): the blocks' forms, items and
- * media, plus an article's authors and section. The repositories derive `content_block_refs`
+ * media, plus an article's authors, section and podcast. The repositories derive `content_block_refs`
  * from this on every revision insert, and migration 0017's backfill is its SQL twin.
  */
 export function documentReferences(doc: ContentDocument): DocumentReference[] {
@@ -644,6 +653,7 @@ export function documentReferences(doc: ContentDocument): DocumentReference[] {
   if (doc.type === 'article') {
     for (const id of doc.authorIds) refs.push({ blockId: null, type: 'author', refId: id });
     if (doc.sectionId) refs.push({ blockId: null, type: 'section', refId: doc.sectionId });
+    if (doc.podcast) refs.push({ blockId: null, type: 'podcast', refId: doc.podcast.podcastId });
   }
   return refs;
 }
@@ -797,7 +807,7 @@ export const SectionLinkKind = z.enum([
   'other',
 ]);
 export const MAX_SECTION_LINKS = 8;
-const SectionLinks = z
+export const SectionLinks = z
   .array(
     z
       .strictObject({
@@ -828,8 +838,6 @@ export const Section = SectionInput.extend({
   imageId: Uuid.optional(),
   imagePlacement: ImagePlacement.optional(),
   links: SectionLinks.default([]),
-  /** Written by `content.podcast.update` alone (ADR 040); absent: never had a podcast. */
-  podcast: SectionPodcast.optional(),
 });
 export type Section = z.infer<typeof Section>;
 

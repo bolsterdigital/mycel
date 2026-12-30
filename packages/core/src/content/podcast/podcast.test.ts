@@ -1,7 +1,7 @@
-// The podcast of a section (ADR 040) in memory: which articles are episodes, that an episode keeps
-// its GUID, that its files answer by the same rule as the feed, and who may switch it on. The HTTP
+// A podcast (ADR 046) in memory: which articles are episodes, that an episode keeps its GUID, that
+// its files answer by the same rule as the feed, and who may change or delete what. The HTTP
 // half (HEAD, ranges, a kept ETag after a withdrawal) is apps/web `podcast/files.test.ts`; the
-// column in Postgres and its archive are packages/db `portability`.
+// table in Postgres and its archive are packages/db `portability`.
 
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Invoker } from '../../invoke.js';
@@ -27,7 +27,7 @@ function png(width: number, height: number): string {
   return btoa(String.fromCharCode(...bytes));
 }
 
-describe('the podcast of a section', () => {
+describe('a podcast', () => {
   let clock: FakeClock;
   let uow: MemoryUnitOfWork;
   let invoker: Invoker;
@@ -97,35 +97,33 @@ describe('the podcast of a section', () => {
     return id;
   }
 
-  const makeSection = (slug: string, over: Record<string, unknown> = {}) =>
-    invoker.run(useCases.createSection, admin, {
+  const writer = { ...admin, capabilities: ['content:read', 'content:write'] } as Principal;
+
+  const make = (slug: string, over: Record<string, unknown> = {}, by: Principal = writer) =>
+    invoker.run(useCases.createPodcast, by, {
       slug,
-      title: { nl: `Rubriek ${slug}`, en: `Section ${slug}` },
+      title: { nl: `Podcast ${slug}`, en: `Show ${slug}` },
       description: { nl: 'Gesprekken aan het water.' },
+      category: 'News',
+      support: { url: 'https://example.org/steun', label: { nl: 'Steun ons' } },
       ...over,
     });
+  const read = async (podcastId: string) =>
+    (await invoker.run(useCases.getPodcast, admin, { podcastId, locale: 'nl' })).podcast;
 
-  async function podcast(sectionId: string, enabled = true, by: Principal = admin) {
-    const { updatedAt } = await invoker.run(useCases.getSection, admin, { sectionId });
-    return invoker.run(useCases.updatePodcast, by, {
-      sectionId,
-      baseUpdatedAt: updatedAt,
-      podcast: {
-        enabled,
-        category: 'News',
-        support: { url: 'https://example.org/steun', label: { nl: 'Steun ons' } },
-      },
-    });
+  async function podcast(podcastId: string, enabled = true, by: Principal = admin) {
+    const { updatedAt: baseUpdatedAt } = await read(podcastId);
+    const change = enabled ? useCases.publishPodcast : useCases.unpublishPodcast;
+    return invoker.run(change, by, { podcastId, baseUpdatedAt });
   }
 
-  const document = (slug: string, sectionId: string, videoId: string, over = {}) => ({
+  const document = (slug: string, podcastId: string, videoId: string, over = {}) => ({
     type: 'article',
     defaultLocale: 'nl',
     locales: ['nl', 'en'],
     title: { nl: `NL ${slug}`, en: `EN ${slug}` },
     lead: { nl: `Over ${slug}.`, en: `About ${slug}.` },
-    presentation: { profile: 'media' },
-    sectionId,
+    podcast: { kind: 'episode', podcastId },
     blocks: [{ type: 'video', version: 1, props: { videoId } }],
     ...over,
   });
@@ -136,7 +134,7 @@ describe('the podcast of a section', () => {
   }
   async function episode(
     slug: string,
-    sectionId: string,
+    podcastId: string,
     videoId: string,
     over: Record<string, unknown> = {},
     locales = ['nl']
@@ -144,7 +142,7 @@ describe('the podcast of a section', () => {
     clock.advance(HOUR);
     const { item, revision } = await invoker.run(useCases.createItem, admin, {
       slug,
-      document: document(slug, sectionId, videoId, over) as never,
+      document: document(slug, podcastId, videoId, over) as never,
     });
     await publish(item.id, revision.id, locales);
     return item.id;
@@ -160,10 +158,10 @@ describe('the podcast of a section', () => {
     await publish(itemId, revision.id, ['nl']);
   }
 
-  const feed = (section: string, locale = 'nl', by: Principal = visitor) =>
-    invoker.run(useCases.getPodcastFeed, by, { section, locale });
-  const slugs = async (section: string, locale = 'nl') =>
-    (await feed(section, locale)).episodes.map((e) => e.slug);
+  const feed = (podcast: string, locale = 'nl', by: Principal = visitor) =>
+    invoker.run(useCases.getPodcastFeed, by, { podcast, locale });
+  const slugs = async (podcast: string, locale = 'nl') =>
+    (await feed(podcast, locale)).episodes.map((e) => e.slug);
   const file = (
     itemId: string,
     name: PodcastFileName = 'episode.mp3',
@@ -171,8 +169,8 @@ describe('the podcast of a section', () => {
     by: Principal = visitor
   ) => uow.run(by, (ctx) => podcastFile(ctx, { itemId, locale, file: name }));
 
-  it('lists the public episodes of one section and locale, newest first, and nothing else', async () => {
-    const [show, other] = [await makeSection('show'), await makeSection('ander')];
+  it('lists the public episodes of one podcast and locale, newest first, and nothing else', async () => {
+    const [show, other] = [await make('show'), await make('ander')];
     await podcast(show.id);
     const one = await episode('een', show.id, video(1), {}, ['nl', 'en']);
     // The same recording in a second article is an episode of its own.
@@ -187,17 +185,21 @@ describe('the podcast of a section', () => {
       canoniek: await episode('canoniek', show.id, video(2), {
         seo: { canonical: 'https://example.org/x' },
       }),
-      post: await episode('post', show.id, video(2), { presentation: { profile: 'post' } }),
+      nieuws: await episode('nieuws', show.id, video(2), {
+        podcast: { kind: 'news', podcastId: show.id },
+      }),
       wacht: await episode('wacht', show.id, video(3, { audio: false })),
     };
 
     const { episodes, ...head } = await feed('show');
     expect(head).toEqual({
-      title: 'Rubriek show',
+      title: 'Podcast show',
       description: 'Gesprekken aan het water.',
+      maker: null,
       cover: null,
       category: 'News',
       explicit: false,
+      format: 'episodic',
       support: { url: 'https://example.org/steun', label: 'Steun ons' },
     });
     expect(episodes.map((e) => e.slug)).toEqual(['twee', 'een']);
@@ -216,7 +218,7 @@ describe('the podcast of a section', () => {
       chapters: true,
     });
     const english = await feed('show', 'en');
-    expect(english.title).toBe('Section show');
+    expect(english.title).toBe('Show show');
     // No track is published in English, and the GUID is the translation's own.
     expect(english.episodes).toMatchObject([
       { slug: 'een', guid: `mycel:${one}:en`, transcript: false, chapters: false },
@@ -231,23 +233,23 @@ describe('the podcast of a section', () => {
     await expect(feed('show', 'nl', stranger)).rejects.toMatchObject({ code: 'not_found' });
 
     const { feed: state } = await invoker.run(useCases.getPodcast, admin, {
-      sectionId: show.id,
+      podcastId: show.id,
       locale: 'nl',
     });
     expect(state).toEqual({ cover: 'missing', description: true, episodes: 2, waiting: 1 });
   });
 
-  it('fills the feed past articles that are no episode', async () => {
-    const show = await makeSection('show');
+  it('fills the feed past episodes that may not be in it', async () => {
+    const show = await make('show');
     await podcast(show.id);
     const first = await episode('eerste', show.id, video(1));
     for (let n = 0; n < 101; n++)
-      await episode(`tekst-${n}`, show.id, video(1), { presentation: { profile: 'post' } });
+      await episode(`tekst-${n}`, show.id, video(1), { seo: { noindex: true } });
     expect((await feed('show')).episodes.map((e) => e.itemId)).toEqual([first]);
   });
 
   it('keeps the GUID and the address through a new slug, title and recording', async () => {
-    const show = await makeSection('show');
+    const show = await make('show');
     await podcast(show.id);
     const id = await episode('oud', show.id, video(1));
     const before = (await feed('show')).episodes[0]!;
@@ -262,8 +264,8 @@ describe('the podcast of a section', () => {
     ]);
   });
 
-  it('closes the feed and every file with the podcast, the article, the section or the video', async () => {
-    const [show, other] = [await makeSection('show'), await makeSection('ander')];
+  it('closes the feed and every file with the podcast, the article, its link or the video', async () => {
+    const [show, other] = [await make('show'), await make('ander')];
     await podcast(show.id);
     const id = await episode('een', show.id, video(1));
     const open = async () =>
@@ -282,9 +284,10 @@ describe('the podcast of a section', () => {
     await podcast(show.id);
     expect(await open()).toEqual(all);
 
-    // Moved to a section without a podcast, restricted, and back.
+    // Moved to a podcast that is off, turned into news, restricted, and back.
     for (const over of [
-      { sectionId: other.id },
+      { podcast: { kind: 'episode', podcastId: other.id } },
+      { podcast: { kind: 'news', podcastId: show.id } },
       { access: { level: 'members', teaser: 'lead' } },
     ]) {
       await change(id, document('een', show.id, video(1), over));
@@ -308,7 +311,7 @@ describe('the podcast of a section', () => {
   });
 
   it('gives no transcript or chapters while the site plays no video, and still the audio', async () => {
-    const show = await makeSection('show');
+    const show = await make('show');
     await podcast(show.id);
     const id = await episode('een', show.id, video(1));
     expect(await file(id, 'transcript.vtt')).toEqual({ kind: 'text', body: TRACK });
@@ -323,38 +326,167 @@ describe('the podcast of a section', () => {
     expect((await feed('show')).episodes[0]).toMatchObject({ transcript: false, chapters: false });
   });
 
-  it('is a publication decision on the version that was read, apart from the section form', async () => {
-    const show = await makeSection('show');
-    const writer = { ...admin, capabilities: ['content:read', 'content:write'] } as Principal;
-    await expect(podcast(show.id, true, writer)).rejects.toMatchObject({
-      code: 'forbidden',
-    });
-    const update = (input: Record<string, unknown>, baseUpdatedAt = show.updatedAt) =>
-      invoker.run(useCases.updatePodcast, admin, {
-        sectionId: show.id,
-        baseUpdatedAt,
-        podcast: { enabled: true, category: 'News', ...input },
+  it('is a draft of an editor until somebody who may publish switches it on', async () => {
+    const draft = await make('show', { category: null });
+    expect(draft).toMatchObject({ enabled: false, enabledAt: null });
+    await expect(feed('show')).rejects.toMatchObject({ code: 'not_found' });
+    const update = (by: Principal, over: Record<string, unknown> = {}, base = draft.updatedAt) =>
+      invoker.run(useCases.updatePodcast, by, {
+        podcastId: draft.id,
+        baseUpdatedAt: base,
+        title: { nl: 'Show' },
+        ...over,
       } as never);
+
+    await expect(podcast(draft.id, true, writer)).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(podcast(draft.id)).rejects.toMatchObject({
+      issues: [{ message: 'content.podcast.category-required' }],
+    });
     for (const [input, message] of [
-      [{ category: null }, 'content.podcast.category-required'],
       [
         { support: { url: 'http://example.org', label: { nl: 'x' } } },
         'content.podcast.support-url',
       ],
       [{ support: { url: 'https://example.org', label: {} } }, 'i18n.localized.empty'],
     ] as const)
-      await expect(update(input)).rejects.toMatchObject({ issues: [{ message }] });
-    const saved = await update({ explicit: true });
-    await expect(update({})).rejects.toMatchObject({ code: 'conflict' });
+      await expect(update(writer, input)).rejects.toMatchObject({ issues: [{ message }] });
+    const saved = await update(writer, { slug: 'programma', category: 'News' });
+    expect(saved.slug).toBe('programma');
+    await expect(update(writer)).rejects.toMatchObject({ code: 'conflict' });
 
-    // Saving the section's own form, which knows nothing of the podcast, leaves it on.
-    const section = await invoker.run(useCases.updateSection, writer, {
-      sectionId: show.id,
-      baseUpdatedAt: saved.updatedAt,
-      title: { nl: 'Andere titel' },
+    // On: every change is a publication, and the address stays, also after switching off again.
+    const live = await podcast(draft.id);
+    expect(live.enabledAt).toBe(live.updatedAt);
+    await expect(update(writer, { category: 'News' }, live.updatedAt)).rejects.toMatchObject({
+      issues: [{ message: 'content.podcast.on-needs-publish' }],
     });
-    expect(section.podcast).toEqual(saved.podcast);
-    expect((await feed('show')).explicit).toBe(true);
+    await expect(
+      update(admin, { category: 'News', slug: 'anders' }, live.updatedAt)
+    ).rejects.toMatchObject({ issues: [{ message: 'content.podcast.slug-fixed' }] });
+    await expect(update(admin, { category: null }, live.updatedAt)).rejects.toMatchObject({
+      issues: [{ message: 'content.podcast.category-required' }],
+    });
+    await update(admin, { category: 'News', explicit: true }, live.updatedAt);
+    expect((await feed('programma')).explicit).toBe(true);
+    const off = await podcast(draft.id, false);
+    await expect(
+      update(writer, { category: 'News', slug: 'anders' }, off.updatedAt)
+    ).rejects.toMatchObject({ issues: [{ message: 'content.podcast.slug-fixed' }] });
+    await expect(make('programma')).rejects.toMatchObject({ code: 'conflict' });
+  });
+
+  it('can be deleted only while no article names it, the trash included', async () => {
+    const show = await make('show');
+    const save = (podcastLink: object) =>
+      invoker.run(useCases.createItem, admin, {
+        slug: 'een',
+        document: document('een', show.id, video(1), { podcast: podcastLink }) as never,
+      });
+    await expect(save({ kind: 'news', podcastId: exampleId(0xffff) })).rejects.toMatchObject({
+      issues: [{ message: 'content.reference.podcast-unknown' }],
+    });
+    const { item } = await save({ kind: 'news', podcastId: show.id });
+    const remove = (by: Principal = writer) =>
+      invoker.run(useCases.deletePodcast, by, { podcastId: show.id });
+    const inUse = { code: 'conflict', issues: [{ message: 'content.podcast.in-use' }] };
+    await expect(remove()).rejects.toMatchObject(inUse);
+    await invoker.run(useCases.deleteItem, admin, { itemId: item.id });
+    await expect(remove()).rejects.toMatchObject(inUse);
+    await invoker.run(useCases.restoreItem, admin, { itemId: item.id });
+    // An older revision that names it does not hold it.
+    await invoker.run(useCases.updateItem, admin, {
+      itemId: item.id,
+      baseRevisionId: item.latestRevisionId,
+      document: document('een', show.id, video(1), { podcast: undefined }) as never,
+    });
+    await podcast(show.id);
+    await expect(remove()).rejects.toMatchObject({ code: 'forbidden' });
+    await remove(admin);
+    await expect(read(show.id)).rejects.toMatchObject({ code: 'not_found' });
+  });
+
+  it('refuses an episode without a recording and an edition in a podcast', async () => {
+    const show = await make('show');
+    const empty = { blocks: [] };
+    const saved = await invoker.run(useCases.createItem, admin, {
+      slug: 'leeg',
+      document: document('leeg', show.id, video(1), empty) as never,
+    });
+    await expect(publish(saved.item.id, saved.revision.id, ['nl'])).rejects.toMatchObject({
+      issues: [{ message: 'content.publish.episode-recording-required' }],
+    });
+    const news = await episode('nieuws', show.id, video(1), {
+      ...empty,
+      podcast: { kind: 'news', podcastId: show.id },
+    });
+    expect(news).toBeTruthy();
+    await expect(
+      invoker.run(useCases.createItem, admin, {
+        slug: 'editie',
+        document: document('editie', show.id, video(1), { profile: 'edition' }) as never,
+      })
+    ).rejects.toMatchObject({ issues: [{ message: 'content.podcast.on-edition' }] });
+    for (const link of [
+      { kind: 'news', podcastId: show.id, season: 1 },
+      { kind: 'episode', podcastId: show.id, season: 0 },
+    ])
+      await expect(
+        invoker.run(useCases.createItem, admin, {
+          slug: 'fout',
+          document: document('fout', show.id, video(1), { podcast: link }) as never,
+        })
+      ).rejects.toMatchObject({ code: 'invalid_input' });
+  });
+
+  it('shows its page with episodes, teasers and news while it is on', async () => {
+    const show = await make('show', { maker: 'Studio Oever', format: 'serial' });
+    const page = (over: object = {}, locale = 'nl') =>
+      invoker.run(useCases.getPublicPodcast, visitor, { slug: 'show', locale, ...over });
+    const names = async () =>
+      (await invoker.run(useCases.listPublicPodcasts, visitor, { locale: 'en' })).podcasts;
+    const shown = async (slug: string) =>
+      (await invoker.run(useCases.getPublished, visitor, { type: 'article', slug, locale: 'nl' }))
+        .podcast;
+    // The profile an editor chose before does not matter: an episode is a recording.
+    await episode('een', show.id, video(1), {
+      presentation: { profile: 'post' },
+      podcast: { kind: 'episode', podcastId: show.id, season: 2, number: 5 },
+    });
+    await expect(page()).rejects.toMatchObject({ code: 'not_found' });
+    expect([await names(), await shown('een')]).toEqual([[], undefined]);
+
+    await podcast(show.id);
+    await episode('leden', show.id, video(1), { access: { level: 'members', teaser: 'lead' } });
+    await episode('bericht', show.id, video(1), {
+      blocks: [],
+      podcast: { kind: 'news', podcastId: show.id },
+    });
+    const first = await page({ limit: 1 });
+    expect(first.podcast).toMatchObject({ title: 'Podcast show', maker: 'Studio Oever' });
+    expect(first.episodes).toMatchObject([{ slug: 'leden', restricted: true }]);
+    expect(first.news.map((n) => n.slug)).toEqual(['bericht']);
+    expect(first.nextOffset).toBe(1);
+    const second = await page({ limit: 1, offset: 1 });
+    expect(second).toMatchObject({
+      episodes: [{ slug: 'een', season: 2, number: 5, recording: { seconds: 754 } }],
+      news: [],
+      nextOffset: null,
+    });
+    await expect(page({ offset: 9 })).rejects.toMatchObject({ code: 'not_found' });
+    expect(await names()).toMatchObject([{ slug: 'show', title: 'Show show', description: null }]);
+    expect(await shown('een')).toEqual({
+      kind: 'episode',
+      slug: 'show',
+      title: 'Podcast show',
+      season: 2,
+      number: 5,
+    });
+    expect(await shown('bericht')).toEqual({ kind: 'news', slug: 'show', title: 'Podcast show' });
+    expect(await feed('show')).toMatchObject({
+      maker: 'Studio Oever',
+      format: 'serial',
+      episodes: [{ slug: 'een', season: 2, number: 5 }],
+    });
   });
 
   it('draws the square cover in a job and names it once it is there', async () => {
@@ -365,22 +497,23 @@ describe('the podcast of a section', () => {
         bytes: png(w, h),
       });
     const [small, large] = [await upload('klein', 3000, 1399), await upload('groot', 4000, 1400)];
-    const show = await makeSection('show', { imageId: small.id });
+    const show = await make('show', { imageId: small.id });
     await podcast(show.id);
     const cover = async () =>
-      (await invoker.run(useCases.getPodcast, admin, { sectionId: show.id, locale: 'nl' })).feed
+      (await invoker.run(useCases.getPodcast, admin, { podcastId: show.id, locale: 'nl' })).feed
         .cover;
-    const draw = () => uow.run(admin, (ctx) => renderPodcastCover(ctx, { sectionId: show.id }));
+    const draw = () => uow.run(admin, (ctx) => renderPodcastCover(ctx, { podcastId: show.id }));
     const drawn = () => [...blobs.blobs.keys()].filter((key) => key.includes('podcast-covers'));
     expect(await cover()).toBe('too-small');
     await draw();
     expect(drawn()).toEqual([]);
 
-    const current = await invoker.run(useCases.getSection, admin, { sectionId: show.id });
-    await invoker.run(useCases.updateSection, admin, {
-      sectionId: show.id,
+    const current = await read(show.id);
+    await invoker.run(useCases.updatePodcast, admin, {
+      podcastId: show.id,
       baseUpdatedAt: current.updatedAt,
       title: current.title,
+      category: current.category,
       imageId: large.id,
     });
     expect(await cover()).toBe('pending');
@@ -389,7 +522,7 @@ describe('the podcast of a section', () => {
     expect(await cover()).toBe('ready');
     const fingerprint = (await feed('show')).cover!;
     const served = (print: string) =>
-      uow.run(visitor, (ctx) => podcastCoverFile(ctx, { section: 'show', fingerprint: print }));
+      uow.run(visitor, (ctx) => podcastCoverFile(ctx, { podcast: 'show', fingerprint: print }));
     expect(await served(fingerprint)).toMatchObject({ kind: 'blob', key: drawn()[0] });
     expect(await served('0'.repeat(24))).toBeNull();
 

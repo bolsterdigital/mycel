@@ -64,22 +64,29 @@ function wordsOf(node: TextNode): string {
 }
 
 /**
+ * The profile an article is drawn with: an episode is a recording with show notes whatever its
+ * editor chose before (ADR 046 rule 5), every other article follows its own choice.
+ */
+export const articleProfile = (doc: Extract<ContentDocument, { type: 'article' }>) =>
+  doc.podcast?.kind === 'episode' ? ('media' as const) : doc.presentation?.profile;
+
+/**
  * The media profile's recording: the first `video` block of `doc` as given (so a card's teaser
  * projection, which has no blocks, has none), and whether its duration may show.
  */
 export function mediaRecording(doc: ContentDocument) {
-  if (doc.type !== 'article' || doc.presentation?.profile !== 'media') return undefined;
+  if (doc.type !== 'article' || articleProfile(doc) !== 'media') return undefined;
   const block = allBlocks(doc.blocks).find(
     (b): b is Extract<Block, { type: 'video' }> => b.type === 'video'
   );
-  return block && { ...block, duration: !doc.presentation.overrides?.media?.readingTime };
+  return block && { ...block, duration: !doc.presentation?.overrides?.media?.readingTime };
 }
 
 export function articleView(
   doc: Extract<ContentDocument, { type: 'article' }>,
   locale: string
 ): ArticleView | undefined {
-  const profile = doc.presentation?.profile;
+  const profile = articleProfile(doc);
   if (!profile) return undefined;
   const options = doc.presentation?.overrides?.[profile];
   const long = profile === 'longread';

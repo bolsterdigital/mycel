@@ -1,5 +1,6 @@
 // The site's sitemap: every published locale of a page or article from the public list
-// (`content.published.list`, the publication pointers, never a draft), plus public people and section archives.
+// (`content.published.list`, the publication pointers, never a draft), plus public people, section
+// archives and the podcasts that are on.
 // A `noindex` locale is left out, and so is one whose canonical is another address (that address
 // is the one to index). A restricted item is listed with its address only: the list
 // carries no text, and its body stays behind the access rule (ADR 018; its page serves the
@@ -8,7 +9,7 @@
 //
 // Size: one response holds at most SEGMENT list rows. A site with more gets a sitemap index at
 // this same address whose parts are `?from=start` and `?from=<cursor>`, each a cursor of the list
-// at a segment boundary; people and sections go in the first part. The index walks the light rows of the
+// at a segment boundary; people, sections and podcasts go in the first part. The index walks the light rows of the
 // list once to find those boundaries. Rejected: page numbers (`?page=n`, an offset: a
 // publication between the index and a part shifts every later part, so a crawl repeats or skips
 // URLs), a URL per row without a bound (a large site would be one unbounded response), and a
@@ -24,9 +25,11 @@ import {
   type PublishedListEntry,
 } from '@mycel/core';
 import { personPath } from '#lib/public/person-path.js';
+import { podcastPath, podcastsPath } from '#lib/public/podcast-path.js';
 import { sectionPath } from '#lib/public/section-path.js';
 import { PUBLIC_CACHE } from '#lib/server/http/http-cache.js';
 import { refuse } from '#lib/server/http/refuse.js';
+import { publicPodcasts } from '#lib/server/public/podcast/page.js';
 import { runtime } from '#lib/server/runtime.js';
 import { requireSite, siteTenant, siteUrls, type Site } from '#lib/server/site.js';
 import type { RequestHandler } from './$types';
@@ -96,6 +99,19 @@ async function sections(site: Site, reader: Principal, absolute: (path: string) 
   return urls;
 }
 
+/** The podcasts that are on and, while there is one, the page that lists them. */
+async function podcasts(site: Site, absolute: (path: string) => string) {
+  const { locales, defaultLocale } = site.tenant;
+  const slugs = (await publicPodcasts(site, defaultLocale)).map(({ slug }) => slug);
+  if (!slugs.length) return [];
+  return locales.flatMap((locale) =>
+    [
+      podcastsPath(locale, defaultLocale),
+      ...slugs.map((slug) => podcastPath(slug, locale, defaultLocale)),
+    ].map((path) => `<url><loc>${xml(absolute(path))}</loc></url>`)
+  );
+}
+
 function contentUrl(
   row: PublishedListEntry,
   defaultLocale: string,
@@ -139,6 +155,7 @@ export const GET: RequestHandler = async ({ locals, url }) => {
     const archives = await Promise.all([
       people(site, reader, absolute),
       sections(site, reader, absolute),
+      podcasts(site, absolute),
     ]);
     return respond(urlset([...content, ...archives.flat()]));
   }

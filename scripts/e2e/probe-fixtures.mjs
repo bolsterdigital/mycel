@@ -351,7 +351,7 @@ export async function seedManagedVideo({
 // real link shapes here keeps the archive's useful state in both the browser and Lighthouse runs.
 export async function seedSectionArchive(invoker, admin, useCases, uow, articleSlug, sectionSlug) {
   const section = await uow.run(admin, (ctx) => ctx.sections.findBySlug(sectionSlug));
-  if (section.imageId && section.links.length && section.podcast) return;
+  if (section.imageId && section.links.length) return;
   const { items } = await invoker.run(useCases.listItems, admin, {
     type: 'article',
     slug: articleSlug,
@@ -359,7 +359,7 @@ export async function seedSectionArchive(invoker, admin, useCases, uow, articleS
   const { revision } = await invoker.run(useCases.getItem, admin, { itemId: items[0].id });
   const imageId = revision.document.featuredImageId;
   if (!imageId) throw new Error('The quality article has no image for the section archive');
-  const updated = await invoker.run(useCases.updateSection, admin, {
+  await invoker.run(useCases.updateSection, admin, {
     sectionId: section.id,
     baseUpdatedAt: section.updatedAt,
     title: section.title,
@@ -379,11 +379,44 @@ export async function seedSectionArchive(invoker, admin, useCases, uow, articleS
       },
     ],
   });
-  await invoker.run(useCases.updatePodcast, admin, {
-    sectionId: section.id,
-    baseUpdatedAt: updated.updatedAt,
-    podcast: { enabled: true, category: 'Society & Culture' },
+}
+
+// A podcast that is on, with a cover, links and a published article as its news: the state the
+// layout, axe and Lighthouse runs measure. It shares its image with the section archive above.
+// Episodes are the podcast's own flow, which also writes the audio file they need.
+export async function seedPodcast(invoker, admin, useCases, articleSlug, slug) {
+  const { podcasts } = await invoker.run(useCases.listPodcasts, admin, { limit: 100 });
+  if (podcasts.some((podcast) => podcast.slug === slug)) return;
+  const { items } = await invoker.run(useCases.listItems, admin, {
+    type: 'article',
+    slug: articleSlug,
   });
+  const { item, revision } = await invoker.run(useCases.getItem, admin, { itemId: items[0].id });
+  const podcast = await invoker.run(useCases.createPodcast, admin, {
+    slug,
+    title: { nl: 'Langs de oever', en: 'Along the bank' },
+    description: { nl: 'Gesprekken aan het water.', en: 'Conversations by the water.' },
+    imageId: revision.document.featuredImageId,
+    maker: 'Mycel',
+    category: 'Society & Culture',
+    links: [{ kind: 'apple-podcasts', url: 'https://example.org/apple-podcasts' }],
+    support: { url: 'https://example.org/support', label: { nl: 'Steun ons', en: 'Support us' } },
+  });
+  await invoker.run(useCases.publishPodcast, admin, {
+    podcastId: podcast.id,
+    baseUpdatedAt: podcast.updatedAt,
+  });
+  const saved = await invoker.run(useCases.updateItem, admin, {
+    itemId: item.id,
+    baseRevisionId: revision.id,
+    document: { ...revision.document, podcast: { kind: 'news', podcastId: podcast.id } },
+  });
+  for (const locale of ['nl', 'en'])
+    await invoker.run(useCases.publishItem, admin, {
+      itemId: item.id,
+      revisionId: saved.revision.id,
+      locale,
+    });
 }
 
 // Seed the referenced article first so the same opening example works in both locales.
