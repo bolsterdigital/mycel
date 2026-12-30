@@ -22,7 +22,7 @@ Every request carries `Authorization: Bearer <PLATFORM_API_TOKEN>`; without it, 
 | --------------------------------------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | `POST /platform/tenants`                                  | `{ slug, name, locales, defaultLocale?, entitlements?, visibility? }` | `201` tenant; `409` on a collision                                                             |
 | `GET /platform/tenants`                                   |                                                                       | `{ tenants: [tenant] }`                                                                        |
-| `GET /platform/tenants/:id`                               |                                                                       | tenant with its `starter`, or `404`                                                            |
+| `GET /platform/tenants/:id`                               |                                                                       | tenant with its `adminUrl` and `starter`, or `404`                                             |
 | `GET /platform/tenants/:id/usage`                         |                                                                       | usage, or `404`                                                                                |
 | `GET /platform/tenants/:id/invitations`                   |                                                                       | `{ invitations: [{ operatorId, email, invitedAt }] }`, or `404`                                |
 | `GET /platform/tenants/:id/members`                       |                                                                       | `{ members: [{ operatorId, email, invitationOpen }] }`, or `404`                               |
@@ -56,6 +56,8 @@ A **tenant** in an answer:
   "entitlements": { "mailing.enabled": true, "…": "…", "supporters.max": 250 }
 }
 ```
+
+`GET /platform/tenants/:id` adds two fields that the list and the answer to a change leave out: `starter` ([below](#filling-a-new-site)) and `adminUrl`, the canonical address of the site's admin (`https://admin.example.eu/admin/example`). `adminUrl` is there from the moment the site is made, whether or not it has examples: use it to welcome the administrator of a site that starts empty, where `starter` is null and there are no `links`. Somebody who is not logged in gets the login first; an invited administrator whose verified address is the invited one is let in by that first login. It is the same address as in [Which sites belong to a login](#which-sites-belong-to-a-login), and like there: use it as it comes.
 
 `visibility` is the site's own setting, `public` or `closed` (ADR 047). Creation takes the first value, `public` when left out; after that only the site's administrator changes it. What the hoster decides is the entitlement `public_site`: with it off, visitors get the fixed page of a closed site and "make public" is refused.
 

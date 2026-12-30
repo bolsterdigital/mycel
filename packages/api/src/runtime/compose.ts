@@ -568,7 +568,7 @@ export function createRuntime(
               systemPrincipal(id, 'platform', await identity.tenantAccess(id)),
               (ctx) => starterStanding(ctx, tenant, changes)
             );
-            return { ...tenant, starter };
+            return { ...tenant, adminUrl: siteAdminUrl(platform, tenant.slug), starter };
           },
           requestStarter: async (id, input) => {
             const tenant = await getTenant(authDb, id);

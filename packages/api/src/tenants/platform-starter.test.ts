@@ -182,6 +182,22 @@ describe.skipIf(skip)('filling a new site over the platform API', () => {
     expect(Date.parse(touched_at)).toBeLessThanOrEqual(Date.now());
   });
 
+  it('says where the admin of a site is, with examples or without', async () => {
+    const { id, slug, ask } = await newSite('adres');
+    const adminUrl = `https://cms.example/admin/${slug}`;
+    const read = async () => (await call('GET', `/${id}`)).json();
+    // The admin's own origin, never the hostname of the site.
+    expect(await read()).toMatchObject({
+      primaryHostname: `${slug}.sites.example`,
+      adminUrl,
+      starter: null,
+    });
+    await ask();
+    expect(await read()).toMatchObject({ adminUrl, starter: { state: 'queued' } });
+    await call('PUT', `/${id}/status`, { status: 'suspended' });
+    expect(await read()).toMatchObject({ adminUrl, status: 'suspended' });
+  });
+
   it('is in the answer about one site only, and out of reach of the platform role', async () => {
     const { id, ask } = await newSite('alleen');
     await ask();
