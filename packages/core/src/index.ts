@@ -116,6 +116,7 @@ export {
   podcastCoverFile,
   podcastFile,
   type PodcastFile,
+  type PodcastFileName,
 } from './content/podcast/episodes.js';
 export {
   grantEpisodeAudio,

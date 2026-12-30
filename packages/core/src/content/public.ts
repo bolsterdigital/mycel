@@ -43,6 +43,7 @@ import { PublishedVacancy, publishedVacancy } from './published/vacancy.js';
 import { PublishedEvent, projectEvent } from './published/event.js';
 import { PublishedDossier, dossierBoxes } from './published/dossier.js';
 import { OverviewEntry } from './published/overview.js';
+import { feedAudio } from './podcast/episodes.js';
 import { playableEpisodeAudio } from './podcast/play.js';
 import { PublishedPodcast, publishedPodcast } from './podcast/published.js';
 import { readMore } from './published/read-more.js';
@@ -77,6 +78,15 @@ export const PublishedItem = z.object({
    * play action of the article grants one. It does not depend on the podcast being on.
    */
   episodeAudio: z.object({ seconds: z.number().int().nonnegative() }).strict().optional(),
+  /**
+   * The audio the podcast's feed names for this episode now, the enclosure, by its size and
+   * length; absent when the feed names none, so also for a restricted or unindexed episode. Its
+   * address is the feed's, which the site owns.
+   */
+  feedAudio: z
+    .object({ bytes: z.number().int().positive(), seconds: z.number().int().nonnegative() })
+    .strict()
+    .optional(),
   revisionId: z.string().guid(),
   /** The one locale this projection carries. */
   locale: Locale,
@@ -314,10 +324,12 @@ export const getPublished = defineUseCase({
         : await readMore(ctx, doc, item.id, chosen, dossiers, shown);
     const podcast = await publishedPodcast(ctx, doc, chosen);
     const episodeAudio = await playableEpisodeAudio(ctx, doc);
+    const enclosure = await feedAudio(ctx, doc, chosen);
     const base = {
       id: item.id,
       ...(podcast ? { podcast } : {}),
       ...(episodeAudio ? { episodeAudio } : {}),
+      ...(enclosure ? { feedAudio: enclosure } : {}),
       ...(addresses && Object.keys(addresses).length ? { archiveSlugs: addresses } : {}),
       type: item.type,
       slug: item.slug,

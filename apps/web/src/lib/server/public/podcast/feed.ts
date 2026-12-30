@@ -22,9 +22,10 @@ import {
   useCases,
   UseCaseError,
   type PodcastFeed,
+  type PodcastFileName,
 } from '@mycel/core';
 import { localePrefix } from '../../../public/section-path.js';
-import { podcastFeedPath, podcastPath } from '../../../public/podcast-path.js';
+import { podcastFeedPath, podcastFilePath, podcastPath } from '../../../public/podcast-path.js';
 import { REVALIDATE } from '../../http/http-cache.js';
 import { refuse } from '../../http/refuse.js';
 import { runtime } from '../../runtime.js';
@@ -51,7 +52,7 @@ function episodeXml(episode: PodcastFeed['episodes'][number], show: Show): strin
   const page = absolute(
     contentPath({ type: 'article', slug: episode.slug }, locale, defaultLocale)
   );
-  const file = (name: string) => absolute(`/_podcast/${episode.itemId}/${locale}/${name}`);
+  const file = (name: PodcastFileName) => absolute(podcastFilePath(episode.itemId, locale, name));
   const names = episode.authors.map((author) => author.name).join(', ');
   const people = episode.authors.map((author) => {
     const person = author.slug && `${localePrefix(locale, defaultLocale)}/people/${author.slug}`;

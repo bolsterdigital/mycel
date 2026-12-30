@@ -268,12 +268,19 @@ describe('a podcast', () => {
     const [show, other] = [await make('show'), await make('ander')];
     await podcast(show.id);
     const id = await episode('een', show.id, video(1));
-    const open = async () =>
-      Promise.all(
+    const open = async () => {
+      const files = await Promise.all(
         (['episode.mp3', 'transcript.vtt', 'chapters.json'] as const).map(
           async (name) => !!(await file(id, name))
         )
       );
+      // The article's metadata names the audio exactly while the address answers.
+      const page = await invoker
+        .run(useCases.getPublished, visitor, { type: 'article', slug: 'een', locale: 'nl' })
+        .catch(() => null);
+      expect(page?.feedAudio).toEqual(files[0] ? { bytes: 12_064_000, seconds: 754 } : undefined);
+      return files;
+    };
     const all = [true, true, true];
     const none = [false, false, false];
     expect(await open()).toEqual(all);
@@ -284,11 +291,12 @@ describe('a podcast', () => {
     await podcast(show.id);
     expect(await open()).toEqual(all);
 
-    // Moved to a podcast that is off, turned into news, restricted, and back.
+    // Moved to a podcast that is off, turned into news, restricted, unindexed, and back.
     for (const over of [
       { podcast: { kind: 'episode', podcastId: other.id } },
       { podcast: { kind: 'news', podcastId: show.id } },
       { access: { level: 'members', teaser: 'lead' } },
+      { seo: { noindex: true } },
     ]) {
       await change(id, document('een', show.id, video(1), over));
       expect(await open()).toEqual(none);

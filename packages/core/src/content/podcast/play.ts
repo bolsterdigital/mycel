@@ -13,8 +13,8 @@
 // site. A restricted article gets no grant, also for a reader who may read it, until the
 // supporters' feed has an ADR of its own (rule 9).
 //
-// Rejected: the feed's address in the page (it closes with the podcast, and a file without a play
-// action is an enclosure outside the feed), a grant over the revision (an unrelated edit would cut
+// Rejected: the feed's address as what the player plays (it closes with the podcast, while the
+// article stays playable; the head may name it for others, ADR 046 amendment), a grant over the revision (an unrelated edit would cut
 // a listener off) and the fifteen minutes of a track grant (the first range after a quarter hour
 // would stop the listen).
 import type { TransactionContext } from '../../ports.js';

@@ -206,6 +206,7 @@ describe("the play grant of an episode's own MP3", () => {
     const item = await read();
     expect(item.episodeAudio).toEqual({ seconds: 3 });
     expect(item.podcast).toBeUndefined();
+    expect(item.feedAudio).toBeUndefined();
   });
 
   it('grants nothing while the file is still uploading or the episode has only a video', async () => {

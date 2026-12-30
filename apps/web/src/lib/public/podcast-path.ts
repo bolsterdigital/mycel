@@ -1,5 +1,6 @@
 // The addresses of a site's podcasts (ADR 046 rule 6): one page with all of them, a page per podcast
 // and its feed under it. The locale stands in front, as in every public address.
+import type { PodcastFileName } from '@mycel/core';
 import { localePrefix } from './section-path.js';
 
 export const podcastsPath = (locale: string, defaultLocale: string): string =>
@@ -10,3 +11,10 @@ export const podcastPath = (slug: string, locale: string, defaultLocale: string)
 
 export const podcastFeedPath = (slug: string, locale: string, defaultLocale: string): string =>
   `${podcastPath(slug, locale, defaultLocale)}/feed.xml`;
+
+/**
+ * The address of a file of an episode, as the feed names it. The route answers it by the feed's
+ * own check, whoever asks.
+ */
+export const podcastFilePath = (itemId: string, locale: string, file: PodcastFileName): string =>
+  `/_podcast/${itemId}/${locale}/${file}`;

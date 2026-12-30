@@ -17,7 +17,7 @@ import { tenantId, withInvoker } from '../invoker';
 import { NARROW, layoutGate, setTextSize } from '../layout';
 import { login } from '../login';
 import { isA11y } from '../project';
-import { exerciseEpisodePage, seedOwnEpisode } from './episode-page';
+import { exerciseEpisodePage, schema, seedOwnEpisode } from './episode-page';
 
 const MP3 = new URL(
   '../../../../../packages/import-wordpress/fixtures/uploads/2025/03/gesprek.mp3',
@@ -275,6 +275,11 @@ export async function exercisePodcast(page: Page) {
   expect(cover.width).toBeLessThanOrEqual(256);
   expect(Math.abs(cover.width - cover.height)).toBeLessThan(1);
   expect(heading.x).toBeGreaterThan(cover.x + cover.width);
+  const image = await page.locator('meta[property="og:image"]').getAttribute('content');
+  expect(image).toMatch(/^https?:\/\/.+\.webp$/);
+  const show = await schema(page);
+  expect(show).toMatchObject({ '@type': 'PodcastSeries', image });
+  expect(new URL(show.webFeed).pathname).toMatch(/\/podcasts\/e2e-podcast\/feed\.xml$/);
 
   const answer = await page.request.get(feedPath);
   expect(answer.headers()['content-type']).toBe('application/rss+xml; charset=utf-8');
@@ -361,5 +366,7 @@ export async function exercisePodcast(page: Page) {
   await expect(panel).toContainText('De podcast staat uit');
   expect(await ask()).toEqual([404]);
   expect((await page.request.get(path)).status()).toBe(404);
-  expect((await page.request.get(`/probe/articles/${slug}-een`)).status()).toBe(200);
+  const article = await page.request.get(`/probe/articles/${slug}-een`);
+  expect(article.status()).toBe(200);
+  expect(await article.text()).not.toMatch(/PodcastEpisode|og:audio/);
 }

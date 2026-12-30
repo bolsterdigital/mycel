@@ -59,6 +59,10 @@ export async function seedOwnEpisode(slug: string) {
   );
 }
 
+/** The structured data of the page that is open. */
+export const schema = async (page: Page) =>
+  JSON.parse(await page.locator('script[type="application/ld+json"]').innerHTML());
+
 async function onFirstScreen(page: Page, selector: string, label: string) {
   for (const screen of SCREENS) {
     await page.setViewportSize(screen);
@@ -98,8 +102,29 @@ export async function exerciseEpisodePage(
   await expect(
     episodes.getByRole('link', { name: `Alle afleveringen van ${title}` })
   ).toHaveAttribute('href', `/probe/podcasts/${slug}`);
-  // No address of the file in the page: only the play action.
-  expect(await page.content()).not.toMatch(/play\?file=|episode\.mp3/);
+  // No address of the file where a visitor listens: only the play action. The head names the
+  // feed's address, for search and share previews.
+  expect(await page.content()).not.toContain('play?file=');
+  expect(await page.locator('body').innerHTML()).not.toContain('episode.mp3');
+  const data = await schema(page);
+  expect(data).toMatchObject({
+    '@type': 'NewsArticle',
+    mainEntity: {
+      '@type': 'PodcastEpisode',
+      name: 'Alleen geluid',
+      episodeNumber: 4,
+      partOfSeason: { seasonNumber: 2 },
+      partOfSeries: { '@type': 'PodcastSeries', name: title },
+      associatedMedia: { '@type': 'AudioObject', contentSize: String(bytes), duration: 'PT0M24S' },
+    },
+  });
+  const shared: string = data.mainEntity.associatedMedia.contentUrl;
+  expect(new URL(shared).pathname).toMatch(new RegExp(`/_podcast/${itemId}/nl/episode\\.mp3$`));
+  await expect(page.locator('meta[property="og:audio"]')).toHaveAttribute('content', shared);
+  await expect(page.locator('meta[property="og:audio:type"]')).toHaveAttribute(
+    'content',
+    'audio/mpeg'
+  );
 
   const press = page.getByRole('button', { name: 'Luister 1 min' });
   await expect(press).toBeVisible();

@@ -84,6 +84,7 @@ import type { ContentRoute } from './content-route.js';
 import { runtime } from '../runtime.js';
 import { jobPosting, vacancyFacts } from '../../public/vacancy.js';
 import { articleData, eventData, videoData } from '../../public/structured-data.js';
+import { episodeData, sharedAudio } from '../../public/podcast-data.js';
 import { sectionPath } from '../../public/section-path.js';
 import { personPath } from '../../public/person-path.js';
 import { ui } from '../../../i18n/index.js';
@@ -121,6 +122,8 @@ export interface PublicHead {
    * and of the uses the share chain can land on only the hero carries one.
    */
   image: { src: string; width: number; height: number; type: string; alt: string | null } | null;
+  /** `og:audio`: the episode's audio while its podcast's feed names it, else null. */
+  audio: { src: string; type: string } | null;
 }
 
 /**
@@ -378,6 +381,7 @@ export async function loadPublicItem(
             reader,
             url
           ))),
+    audio: sharedAudio(item, { locale, absolute: url }),
   };
 
   // The JSON-LD `url` is the same canonical as the link and og:url, explicit or not: three
@@ -386,6 +390,11 @@ export async function loadPublicItem(
   // The watch page's `VideoObject` hangs in the same hash as the rest (`digest` below), so a
   // change of selection or of the recording changes the ETag of every page it is on or off.
   const video = videoData(item, intro.recording, head.canonical, locale, url);
+  const episode = episodeData(item, head.canonical, {
+    locale,
+    defaultLocale: tenant.defaultLocale,
+    absolute: url,
+  });
   const logo = item.vacancy ? await employerLogo() : null;
   const employer = item.vacancy?.employer
     ? {
@@ -403,7 +412,7 @@ export async function loadPublicItem(
       }
     : null;
   const structured =
-    articleData(item, head.canonical, locale, tenant.defaultLocale, url, video) ??
+    articleData(item, head.canonical, locale, tenant.defaultLocale, url, video, episode) ??
     eventData(item, head.canonical, locale) ??
     (item.vacancy ? jobPosting(item, tenant.name, head.canonical, logo) : null);
   async function employerLogo() {

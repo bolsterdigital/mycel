@@ -165,6 +165,27 @@ export async function publishedArticle(
   return doc?.type === 'article' ? doc : null;
 }
 
+/** The recording a published document has in the feed of its podcast now, or null without one. */
+async function inFeed(ctx: TransactionContext, doc: ContentDocument, locale: string) {
+  if (doc.type !== 'article' || !doc.podcast) return null;
+  if (!(await ctx.podcasts.get(doc.podcast.podcastId))?.enabled) return null;
+  const recording = await podcastRecording(ctx, doc, locale);
+  return recording?.audio ? { video: recording.video, audio: recording.audio } : null;
+}
+
+/**
+ * The size and length of the audio the feed names for a published document in a locale, or null
+ * when it names none now: what the metadata of the article may point at (ADR 046, amendment).
+ */
+export async function feedAudio(
+  ctx: TransactionContext,
+  doc: ContentDocument,
+  locale: string
+): Promise<{ bytes: number; seconds: number } | null> {
+  const found = await inFeed(ctx, doc, locale);
+  return found && { bytes: found.audio.bytes, seconds: Math.round(found.audio.durationMs / 1000) };
+}
+
 /** One file of an episode in a locale, or null unless the feed would name it now. */
 export async function podcastFile(
   ctx: TransactionContext,
@@ -172,11 +193,9 @@ export async function podcastFile(
 ): Promise<PodcastFile | null> {
   const { itemId, locale, file } = target;
   const doc = await publishedArticle(ctx, itemId, locale);
-  if (!doc?.podcast) return null;
-  if (!(await ctx.podcasts.get(doc.podcast.podcastId))?.enabled) return null;
-  const recording = await podcastRecording(ctx, doc, locale);
-  if (!recording?.audio) return null;
-  const { video, audio } = recording;
+  const found = doc && (await inFeed(ctx, doc, locale));
+  if (!found) return null;
+  const { video, audio } = found;
   if (file === 'episode.mp3') return audio.file;
   const { transcript, chapters } = await companions(ctx, video, locale, await sitePlaysVideo(ctx));
   if (file === 'transcript.vtt') return transcript ? { kind: 'text', body: transcript } : null;
