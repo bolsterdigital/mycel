@@ -132,10 +132,14 @@ function setup() {
       ])
     );
   const trash = (itemId: string) => invoker.run(useCases.deleteItem, editor, { itemId });
+  const check = (input: Omit<Parameters<typeof checkOf>[0], 'locale'>, locale = 'nl') =>
+    checkOf({ locale, ...input });
+  const checkOf = (input: z.input<typeof useCases.checkAnnouncement.input>) =>
+    invoker.run(useCases.checkAnnouncement, editor, input);
   return {
     ...{ at, clock, invoker, editor, writer, visitor },
     ...{ item, event, change, publish, campaign, trash },
-    ...{ create, on, off, remove, update, bar, showing, standing, states },
+    ...{ create, on, off, remove, update, bar, showing, standing, states, check },
   };
 }
 
@@ -185,6 +189,185 @@ describe('which bar shows (rule 5)', () => {
     await t.on(first);
     t.at(startsAt);
     expect((await t.showing())?.text).toBe('Laatst');
+  });
+});
+
+describe('when each bar shows from now on', () => {
+  it('says when an event takes over from a petition and when the petition returns', async () => {
+    const t = setup();
+    const petition = await t.campaign('teken', { closesAt: '2027-03-01T00:00:00Z' });
+    const sign = await t.bar(petition.itemId);
+    const debate = await t.event('debat', '2027-01-14T20:00');
+    const come = await t.bar(debate, { startsAt: '2027-01-10T08:00:00Z' });
+    const [begins, starts] = ['2027-01-10T08:00:00.000Z', '2027-01-14T19:00:00.000Z'];
+    const event = { until: starts, after: sign.id };
+    const again = { from: starts, until: '2027-03-01T00:00:00.000Z', after: come.id };
+
+    expect(await t.standing(sign)).toMatchObject({
+      follows: 'petition',
+      turns: [{ from: null, until: begins, after: null }, again],
+    });
+    expect(await t.standing(come)).toMatchObject({
+      follows: 'event',
+      turns: [{ from: begins, ...event }],
+    });
+    t.at('2027-01-12T00:00:00Z');
+    expect((await t.standing(sign)).turns).toEqual([again]);
+    expect((await t.standing(come)).turns).toEqual([{ from: null, until: starts, after: null }]);
+    t.at('2027-01-15T00:00:00Z');
+    expect((await t.standing(sign)).turns).toEqual([{ ...again, from: null, after: null }]);
+    expect((await t.standing(come)).turns).toEqual([]);
+  });
+
+  it('foresees what visitors get at every moment, however the bars overlap', async () => {
+    const t = setup();
+    const day = (n: number, hour = 8) => new Date(Date.UTC(2027, 0, n, hour)).toISOString();
+    const page = await t.item('over-ons');
+    const periods = [
+      ...[[2, 25] as const, [3, 9] as const, [5, 7] as const, [6, 12] as const, [8, 10] as const],
+      ...[[14, 15] as const, [14, 20] as const, [27, 28] as const, [28, 30] as const],
+    ];
+    const bars = [];
+    for (const [from, until] of periods) {
+      t.clock.advance(1000);
+      const end = { kind: 'at' as const, at: day(until) };
+      bars.push(await t.bar(page, { text: { nl: `${from}-${until}` }, startsAt: day(from), end }));
+    }
+    const turns = new Map<string, { from: string | null; until: string | null }[]>();
+    for (const bar of bars) turns.set(bar.id, (await t.standing(bar)).turns);
+    expect([...turns.values()].map((of) => of.length)).toEqual([3, 1, 1, 2, 1, 0, 1, 1, 1]);
+    for (let n = 1; n <= 31; n++)
+      for (const hour of [7, 8, 9]) {
+        const now = day(n, hour);
+        t.at(now);
+        const foreseen = bars.filter((bar) =>
+          turns.get(bar.id)!.some(({ from, until }) => from! <= now && now < until!)
+        );
+        expect(foreseen.map((bar) => bar.text.nl)).toEqual(
+          [(await t.showing())?.text].filter(Boolean)
+        );
+      }
+  });
+
+  it('promises nothing it cannot know, and gives no turn to a bar that will not show', async () => {
+    const t = setup();
+    const petition = await t.campaign('teken');
+    const open = await t.bar(petition.itemId);
+    expect((await t.standing(open)).turns).toEqual([{ from: null, until: null, after: null }]);
+    // Someone has to open it, or it is not published in this locale.
+    const unopened = await t.campaign('later', { open: false });
+    expect((await t.standing(await t.bar(unopened.itemId))).turns).toEqual([]);
+    expect((await t.standing(await t.bar(await t.item('hier')), 'en')).turns).toEqual([]);
+    // It begins when its event has started; it ends before the one in front of it does.
+    const debate = await t.event('debat', '2027-01-14T20:00');
+    const late = await t.bar(debate, { startsAt: '2027-01-15T08:00:00Z' });
+    expect(await t.standing(late)).toMatchObject({ state: 'planned', turns: [] });
+    const earlier = await t.bar('/steun', {
+      text: { nl: 'Steun' },
+      startsAt: '2026-12-30T00:00:00Z',
+    });
+    expect(await t.standing(earlier)).toMatchObject({ state: 'waiting', turns: [] });
+  });
+});
+
+describe('checking a bar before it is saved', () => {
+  it('says what it takes over, how long it runs and what happens to the one that shows', async () => {
+    const t = setup();
+    const petition = await t.campaign('teken', { closesAt: '2027-03-01T00:00:00Z' });
+    const sign = await t.bar(petition.itemId);
+    const debate = await t.event('debat', '2027-01-14T20:00', {
+      featured: { title: { nl: 'Kom naar het debat' } },
+    });
+    const starts = '2027-01-14T19:00:00.000Z';
+    const target = to(debate);
+    const checked = await t.check({ target });
+    expect(checked).toMatchObject({
+      announcement: {
+        kind: 'event',
+        text: 'Kom naar het debat',
+        eventStartsAt: '2027-01-14T20:00',
+      },
+      standing: { state: 'showing', turns: [{ from: null, until: starts, after: null }] },
+      defaults: {
+        text: { text: 'Kom naar het debat', source: 'featured' },
+        end: { kind: 'target' },
+        endsAt: starts,
+        follows: 'event',
+      },
+      showing: {
+        id: sign.id,
+        text: 'Red het park',
+        standing: { state: 'waiting', turns: [{ from: starts, after: checked.announcement!.id }] },
+      },
+    });
+    // With words, a begin and an end of its own, beside what it would get without them; the one
+    // that shows keeps its place until then.
+    const end = { kind: 'at' as const, at: '2027-01-12T08:00:00Z' };
+    const own = { text: { nl: 'Kom!' }, startsAt: '2027-01-10T08:00:00Z', end };
+    expect(await t.check({ target, ...own })).toMatchObject({
+      announcement: { text: 'Kom!' },
+      defaults: { text: { text: 'Kom naar het debat' }, endsAt: starts },
+      standing: { state: 'planned', turns: [{ after: sign.id }] },
+      showing: {
+        standing: {
+          state: 'showing',
+          turns: [{ from: null }, { from: '2027-01-12T08:00:00.000Z' }],
+        },
+      },
+    });
+    // Nothing is kept of it.
+    expect(await t.states()).toEqual({ 'Red het park': 'showing' });
+    expect((await t.showing())?.id).toBe(sign.id);
+  });
+
+  it('takes the fields as a change of the bar they are of', async () => {
+    const t = setup();
+    const page = await t.item('over-ons');
+    const old = await t.bar(page, { text: { nl: 'Oud' } });
+    t.clock.advance(1000);
+    const live = await t.bar(page, { text: { nl: 'Nieuw' } });
+    const of = { announcementId: live.id, target: to(page) };
+    // It shows itself, so there is no other to tell about; its begin stays the one it had.
+    expect(await t.check({ ...of, text: { nl: 'Anders' } })).toMatchObject({
+      announcement: { id: live.id, text: 'Anders' },
+      defaults: { end: { kind: 'at', at: '2027-01-15T12:00:01.000Z' }, follows: null },
+      standing: { state: 'showing', startsAt: live.publishedAt },
+      showing: null,
+    });
+    // A draft is checked as if it were switched on now.
+    const draft = await t.off(live);
+    expect(await t.check({ ...of, text: live.text })).toMatchObject({
+      standing: { state: 'showing' },
+      showing: { id: old.id, standing: { state: 'waiting' } },
+    });
+    expect((await t.standing(draft)).state).toBe('draft');
+  });
+
+  it('answers a period in which it never shows, and refuses what it cannot answer', async () => {
+    const t = setup();
+    const debate = await t.event('debat', '2027-01-14T20:00');
+    const never = { startsAt: '2027-01-20T08:00:00Z' };
+    expect((await t.check({ target: to(debate), ...never })).standing.turns).toEqual([]);
+    const before = { kind: 'at' as const, at: '2027-01-19T08:00:00Z' };
+    const text = { nl: 'Steun ons' };
+    const checked = await t.check({ target: to('/steun-ons'), text, end: before, ...never });
+    expect(checked).toMatchObject({ announcement: { text: 'Steun ons' }, standing: { turns: [] } });
+    // An address has no title, and an item none in a locale it is not published in.
+    const nothing = { announcement: null, defaults: { text: null }, standing: { turns: [] } };
+    expect(await t.check({ target: to('/steun-ons') })).toMatchObject(nothing);
+    expect(await t.check({ target: to(debate) }, 'en')).toMatchObject(nothing);
+
+    const gone = exampleId(0x99);
+    await expectCode(
+      t.check({ target: to(gone) }),
+      'invalid_input',
+      'site.announcement.target.unknown'
+    );
+    await expectCode(t.check({ target: to(debate), announcementId: gone }), 'not_found');
+    // An address ends with nothing, so it gets the end of a new bar.
+    expect(
+      (await t.check({ target: to('/steun-ons'), text, end: { kind: 'target' } })).standing
+    ).toMatchObject({ endsAt: '2027-01-15T12:00:00.000Z', follows: null });
   });
 });
 
@@ -307,13 +490,19 @@ describe('when a bar ends (rule 4)', () => {
       window: { opensAt: null, closesAt: '2027-01-20T00:00:00Z' },
     });
     const bar = await t.create({ target: to(debate) });
-    expect((await t.standing(bar)).endsAt).toBe('2027-01-14T19:00:00.000Z');
+    expect(await t.standing(bar)).toMatchObject({
+      endsAt: '2027-01-14T19:00:00.000Z',
+      follows: 'event',
+    });
     await t.invoker.run(useCases.updateCampaign, t.editor, {
       campaignId: made.id,
       baseUpdatedAt: made.updatedAt,
       window: { opensAt: null, closesAt: '2027-01-12T00:00:00Z' },
     });
-    expect((await t.standing(bar)).endsAt).toBe('2027-01-12T00:00:00.000Z');
+    expect(await t.standing(bar)).toMatchObject({
+      endsAt: '2027-01-12T00:00:00.000Z',
+      follows: 'signup',
+    });
   });
 
   it('keeps the date of an event while people can sign up for it', async () => {

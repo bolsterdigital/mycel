@@ -286,6 +286,7 @@ import {
 } from './navigation/service.js';
 import { getPrefooter } from './navigation/prefooter.js';
 import {
+  checkAnnouncement,
   createAnnouncement,
   deleteAnnouncement,
   getAnnouncement,
@@ -590,6 +591,7 @@ export const useCases = {
   unpublishAnnouncement,
   deleteAnnouncement,
   resolveAnnouncement,
+  checkAnnouncement,
 } as const;
 
 export function buildRegistry(): UseCaseRegistry {
