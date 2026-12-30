@@ -50,8 +50,10 @@ export const SHARDS = [
  * of the closed site to putting the block away and back, on a site of its own.
  * From 826 to 827 for the announcement bar in the admin: one flow, from choosing where it leads to
  * the site and off again, on a site of its own.
+ * From 827 to 828 for following a podcast by mail: one consent flow on a page that had none, from
+ * switching it on through the double opt-in to one mail for an episode that two lists hear of.
  */
-export const MAX_RUNS = 827;
+export const MAX_RUNS = 828;
 
 /** The Playwright arguments for shard `plan`, counted from one; null when there is no such shard. */
 export const specsOf = (plan) =>
