@@ -8,6 +8,7 @@ import {
   Invoker,
   UseCaseError,
   normalizeHostname,
+  siteAdminUrl,
   systemPrincipal,
   useCases,
   type Entitlements,
@@ -130,7 +131,7 @@ export async function runSetup(deps: SetupDeps, input: SetupInput): Promise<Setu
     }
   }
 
-  lines.push(`admin: ${new URL(`/admin/${tenant.slug}`, deps.platformOrigin).href}`);
+  lines.push(`admin: ${siteAdminUrl(deps, tenant.slug)}`);
   if (!changed) lines.push('nothing changed');
   return { tenant, changed, lines };
 }

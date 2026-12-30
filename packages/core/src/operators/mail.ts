@@ -19,6 +19,7 @@ import { systemPrincipal } from '../principal.js';
 import type { ConfirmationMailDeps } from '../mailing/confirmation.js';
 import type { MailAddress, MailMessage } from '../mailing/ports.js';
 import { sendOnce, type MailSource } from '../mailing/send-attempts.js';
+import { siteAdminUrl } from '../tenants/url.js';
 import { MEMBER_INVITED, invitationOpen, type MemberInvitedProps } from './model.js';
 import { roleFor, type Role } from './roles.js';
 import './ports.js';
@@ -98,7 +99,7 @@ export function inviteMailSource(deps: ConfirmationMailDeps): MailSource {
       tenantName: tenant.name,
       inviter: inviter ? (inviter.name ?? inviter.email) : null,
       role: roleFor(member.capabilities),
-      adminUrl: new URL(`/admin/${tenant.slug}`, deps.platform.platformOrigin).href,
+      adminUrl: siteAdminUrl(deps.platform, tenant.slug),
       from: deps.from,
       to: member.email,
     });

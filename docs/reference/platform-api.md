@@ -29,6 +29,7 @@ Every request carries `Authorization: Bearer <PLATFORM_API_TOKEN>`; without it, 
 | `POST /platform/tenants/:id/invitations/:operatorId/send` |                                                                       | the invitation; `409` when it was used or a mail went today, `403` for a suspended site, `404` |
 | `PUT /platform/tenants/:id/entitlements`                  | the full document (any subset of the keys below)                      | tenant, `400` on an unknown key                                                                |
 | `PUT /platform/tenants/:id/status`                        | `{ status: "active" \| "suspended" }`                                 | tenant                                                                                         |
+| `GET /platform/operators/sites?issuer=…&subject=…`        |                                                                       | `{ sites: [{ tenantId, slug, name, status, adminUrl }] }`; `400` without either parameter      |
 | `POST /platform/operators/:id/erase`                      |                                                                       | erasure result; `404` for an id nobody knows                                                   |
 | `POST /platform/tenants/:id/admin`                        | `{ email }`                                                           | restore result; `409` when the site has an admin, `404` for an unknown tenant                  |
 | `POST /platform/tenants/:id/delete`                       | `{ eraseOperators? }`                                                 | `202` removal; `409` for a site that is active or has gifts that run, `404`                    |
@@ -103,6 +104,44 @@ ADR 035. An operator account belongs to the installation, not to a site, so only
 `invitationOpen` is true while the person has not logged in since they were invited. Such a person may have no account at the identity provider yet, so an unknown address there is no reason to stop; someone who is new to this site and works on another one has an account and is listed as open too. `false` means they have logged in.
 
 The answer holds no name, no capability and no login time, and the address is in no log line; do not store or log the list, read it again when it is needed. It is read in the site's own transaction, like the usage, so the platform role has no grant on members, and another site's members are never in it. A suspended site answers too. API keys are not in the list: a key belongs to the site, not to a person who logs in. The list is of the moment: a member invited after it was read is not in it.
+
+## Which sites belong to a login
+
+`GET /platform/operators/sites?issuer=…&subject=…` answers the opposite question of the members: the sites whose admin this person may open, by slug, for a hoster whose own portal shows a link to each.
+
+```json
+{
+  "sites": [
+    {
+      "tenantId": "0190…",
+      "slug": "example",
+      "name": "Example",
+      "status": "active",
+      "adminUrl": "https://admin.example.eu/admin/example"
+    }
+  ]
+}
+```
+
+**Who.** `issuer` and `subject` are the `iss` and `sub` of an ID token the caller validated itself, URL-encoded and otherwise unchanged; Mycel compares them exactly with what the same provider sent at the login here. The caller answers for that check: never pass a subject that came from a browser. There is no lookup by address, because an address can change hands.
+
+**Where.** `adminUrl` is the canonical address of the site's admin, on the installation's own origin (`PUBLIC_BASE_URL`) and never on the site's hostname. Use it as it comes; do not build it from the slug.
+
+**When a site is in the list:**
+
+| Situation                                                            | Answer                                                                                                         |
+| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Member of the site, whatever they may do there                       | listed                                                                                                         |
+| Never logged in to Mycel, member of nothing, or an erased account    | `200` with an empty list; the three look alike                                                                 |
+| Invited, but never logged in to Mycel                                | not listed until the first login, which ties the invitation to the identity; `invitationOpen` above shows them |
+| Membership taken away                                                | gone from the next answer                                                                                      |
+| Suspended site                                                       | listed with `status: "suspended"`; its admin still opens, to read and to export                                |
+| Removed site                                                         | gone once the removal is carried out; until then suspended                                                     |
+| Site that asks for a second login step (`single_step_login` `false`) | listed; its admin asks for that step                                                                           |
+
+**When Mycel does not answer.** Only a `200` says anything about access. On a timeout, a `5xx`, a `401` or a `404` (a server without the token or from before this route) the caller does not know: leave the links out or say they are unavailable, and do not tell the person they have no sites. Ask when the menu is shown and do not store the answer.
+
+The list grants nothing. The admin reads the membership on every request, so a link that is out of date ends in a refusal. The subject is in no log line of Mycel; it is in the query, so keep it out of the log of a proxy in between. The read runs as `mycel_auth`, the role that resolves a login's memberships (ADR 011 rule 1), and gives the platform role no new grant.
 
 ## Invitations that wait for the hoster
 

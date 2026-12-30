@@ -59,6 +59,7 @@ import {
   EDITION_TEST_SUBSCRIBER,
   confirmationMailSource,
   confirmationMailSubscriber,
+  siteAdminUrl,
   siteUrl,
   systemPrincipal,
   readUsage,
@@ -531,6 +532,13 @@ export function createRuntime(
                   listSiteMembers
                 )
               : null,
+          // As mycel_auth, which resolves a login's memberships already (ADR 011 rule 1): the same
+          // question before any site is known, so mycel_platform needs no grant for it.
+          sitesOf: async (who) =>
+            (await identity.sitesOf(who)).map((s) => ({
+              ...s,
+              adminUrl: siteAdminUrl(platform, s.slug),
+            })),
           sendInvitation: async (id, operatorId) => {
             if (!(await getTenant(authDb, id))) return null;
             const { actorId, requestId } = by();
