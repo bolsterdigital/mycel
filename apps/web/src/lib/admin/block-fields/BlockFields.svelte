@@ -18,7 +18,7 @@
      submits to `arrange`, which shows the form again with nothing saved, so both change the same
      way with and without JavaScript. -->
 <script lang="ts">
-  import HeroAltRow from '../hero-alt/HeroAltRow.svelte';
+  import HeroAltRow from '../ui/edit/HeroAltRow.svelte';
   import WritingSurface from '#lib/editor/WritingSurface.svelte';
   import { toTiptap } from '#lib/editor/article-document.js';
   import { mediaKeyOf, type Arranged } from '#lib/editor/block-form.js';
@@ -49,6 +49,7 @@
     MediaPicker,
     PhotoCaption,
     PhotoGrid,
+    Fold,
   } from '../ui/index.js';
   import type { MediaChoice } from '../media-choice.js';
   import { fill, isUiKey, ui, type UiKey } from '../../../i18n/index.js';
@@ -689,13 +690,13 @@
         <div class="ui-image-use">
           {#each f.fields.filter((sub) => sub.key !== media) as sub (sub.key)}
             {#if sub.kind === 'group'}
-              <details
-                class="ui-fold ui-block-group"
+              <Fold
+                class="ui-block-group"
+                label={t('admin.block.group.source')}
                 open={invalid.some((n) => n.startsWith(`${name}.${sub.key}`))}
               >
-                <summary>{t('admin.block.group.source')}</summary>
                 {@render field(sub, `${name}.${sub.key}`)}
-              </details>
+              </Fold>
             {:else}{@render field(sub, `${name}.${sub.key}`)}{/if}
           {/each}
         </div>
@@ -869,23 +870,21 @@
 {/if}
 {#if unfilled}<div hidden>{@render ungrouped()}</div>{:else}{@render ungrouped()}{/if}
 {#each folds as { label, keys } (label)}
-  <details class="ui-fold ui-block-group" open={refusedIn(keys)} hidden={unfilled}>
-    <summary>{label}</summary>
+  <Fold class="ui-block-group" {label} open={refusedIn(keys)} hidden={unfilled}>
     {#each fields.filter((f) => keys.includes(f.key) && shown(f)) as f (f.key)}
       {@render field(f, `${prefix}p.${f.key}`)}
     {/each}
-  </details>
+  </Fold>
 {/each}
 {#if fields.length === 0}
   <p class="ui-hint">{t('admin.block.noFields')}</p>
 {/if}
 {#if hasRichText(fields)}
-  <details class="ui-fold markdown-help" id={help}>
-    <summary>{t('admin.block.markdown.title')}</summary>
+  <Fold id={help} label={t('admin.block.markdown.title')}>
     <ul>
       {#each ['headings', 'marks', 'lists', 'breaks', 'links', 'notes', 'lang', 'escape'] as k (k)}
         <li>{t(`admin.block.markdown.${k}` as UiKey)}</li>
       {/each}
     </ul>
-  </details>
+  </Fold>
 {/if}

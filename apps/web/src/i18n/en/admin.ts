@@ -765,9 +765,7 @@ export const admin = {
     'Frequently asked questions about the neighbourhood campaign',
   'admin.ui.catalogue.blockCard.q1': 'Why do we campaign in the neighbourhood?',
   'admin.ui.catalogue.blockCard.q2': 'How can I take part if I have no time?',
-  'admin.ui.catalogue.panel': 'Foldable panel',
-  'admin.ui.catalogue.panel.summary':
-    '3. Questions and answers: Why are we campaigning in the neighbourhood?',
+  'admin.ui.catalogue.fold': 'Fold',
   'admin.ui.catalogue.panel.body':
     'The block’s own fields and actions; open when it was the last one edited.',
   'admin.ui.catalogue.table': 'Table and pagination',

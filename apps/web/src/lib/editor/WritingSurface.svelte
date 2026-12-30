@@ -12,9 +12,10 @@
   import { isSafeHref } from '@mycel/core';
   import { DOMParser as PMDOMParser } from '@tiptap/pm/model';
   import { parseInert, withoutLineBreakNodes } from './inert-html.js';
-  import HeroAltRow from '#lib/admin/hero-alt/HeroAltRow.svelte';
+  import NativeFields from '#lib/admin/ui/edit/NativeFields.svelte';
+  import HeroAltRow from '#lib/admin/ui/edit/HeroAltRow.svelte';
   import { imageAltProps } from '#lib/admin/hero-alt/hero-alt.js';
-  import { Actions, Button, Icon, MediaPicker, WritingSheet } from '#lib/admin/ui/index.js';
+  import { Actions, Button, MediaPicker, WritingSheet } from '#lib/admin/ui/index.js';
   import type { MediaChoice } from '#lib/admin/media-choice.js';
   import { dropIndex, type DropIndex } from './drop-index.js';
   import FormatBar from './FormatBar.svelte';
@@ -602,16 +603,9 @@
 
 {#snippet nativeStyle()}
   {#if native}
-    <details
-      class="writing-native"
-      data-native-article
-      hidden={active}
-      aria-hidden={active ? 'true' : undefined}
-      open={fallback}
-    >
-      <summary><Icon name="chevron-down" /><span>{t('admin.editor.editFields')}</span></summary>
+    <NativeFields label={t('admin.editor.editFields')} hidden={active} open={fallback}>
       {@render native()}
-    </details>
+    </NativeFields>
   {/if}
 {/snippet}
 
@@ -751,38 +745,6 @@
   /* The selection bar and the link field are placed in this frame, at the words. */
   .writing {
     position: relative;
-  }
-  /* The native disclosure fills the style control's intrinsic grid slot. It remains measured
-     but inert after enhancement; the live select then fills exactly that same space. */
-  .writing-native > summary {
-    display: flex;
-    align-items: center;
-    gap: var(--space-0);
-    min-block-size: var(--tap);
-    padding-inline: 0.35em;
-    border: var(--border-width) solid transparent;
-    border-radius: var(--radius);
-    color: var(--color-link);
-    font: inherit;
-    font-weight: 600;
-    white-space: normal;
-    hyphens: manual;
-    list-style: none;
-    cursor: pointer;
-  }
-  .writing-native > summary :global(svg) {
-    flex-shrink: 0;
-  }
-  .writing-native > summary span {
-    min-inline-size: 0;
-    overflow-wrap: normal;
-  }
-  .writing-native > summary::-webkit-details-marker {
-    display: none;
-  }
-  .writing-native[hidden] {
-    display: block;
-    visibility: hidden;
   }
   .writing:has(:global(.writing-native[open]:not([hidden]))) :global(.ui-writing-sheet-content) {
     display: none;

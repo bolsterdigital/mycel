@@ -772,9 +772,7 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.ui.catalogue.blockCard.text': 'Veelgestelde vragen over de buurtcampagne',
   'admin.ui.catalogue.blockCard.q1': 'Waarom voeren we campagne in de buurt?',
   'admin.ui.catalogue.blockCard.q2': 'Hoe kan ik meedoen als ik geen tijd heb?',
-  'admin.ui.catalogue.panel': 'Inklapbaar paneel',
-  'admin.ui.catalogue.panel.summary':
-    '3. Vragen en antwoorden: Waarom voeren we campagne in de buurt?',
+  'admin.ui.catalogue.fold': 'Uitklapper',
   'admin.ui.catalogue.panel.body':
     'De eigen velden en acties van het blok; open als het als laatste is bewerkt.',
   'admin.ui.catalogue.table': 'Tabel en paginering',

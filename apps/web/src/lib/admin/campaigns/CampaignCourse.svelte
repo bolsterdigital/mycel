@@ -9,7 +9,7 @@
      chart library (JavaScript for a row of rectangles). -->
 <script lang="ts">
   import type { CampaignCourse } from '@mycel/core';
-  import { Table } from '#lib/admin/ui/index.js';
+  import { Table, Fold } from '#lib/admin/ui/index.js';
   import { formatMoney } from '../../money.js';
   import { fill, plural, ui } from '../../../i18n/index.js';
 
@@ -102,8 +102,7 @@
       <line x1="0" y1={line} x2={width} y2={line} />
     </svg>
   </div>
-  <details class="ui-fold">
-    <summary>{t(`admin.campaign.result.table.${course.step}`)}</summary>
+  <Fold label={t(`admin.campaign.result.table.${course.step}`)}>
     <Table
       id="course"
       caption={t(`admin.campaign.result.table.${course.step}`)}
@@ -128,7 +127,7 @@
         {/each}
       {/snippet}
     </Table>
-  </details>
+  </Fold>
 {/if}
 {#if course.undated}
   <p class="muted">

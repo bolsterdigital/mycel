@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { render } from 'svelte/server';
-import HeroAltRow from './HeroAltRow.svelte';
+import HeroAltRow from '../ui/edit/HeroAltRow.svelte';
 import { heroAltView, imageAltProps } from './hero-alt.js';
 
 const base = { text: '', others: {}, replaced: false, clearing: false, flagged: false };

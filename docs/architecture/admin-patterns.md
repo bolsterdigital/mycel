@@ -215,11 +215,25 @@ Facts about one thing. Chosen: two columns, stacked when narrow.
 
 - **Component**: [`SettingsSection`](../../apps/web/src/lib/admin/ui/page/SettingsSection.svelte) for a part with its own save, [`FormPage`](../../apps/web/src/lib/admin/ui/page/FormPage.svelte) for something new, [`Fieldset`](../../apps/web/src/lib/admin/ui/form/Fieldset.svelte) for a group and [`Field`](../../apps/web/src/lib/admin/ui/form/Field.svelte) for one control.
 - **Tokens**: a white card with `--radius-lg` and `--space-2` padding, at most `--form-width`; heading `--step-1`; `--space-2` between fields. A group inside the card has a subheading and no outline; a hairline stands between one group and the next, and after a group that a single field follows. A group inside a group has only its subheading.
-- `FormPage` draws the card. A form on another screen that is no `SettingsSection` takes the class `ui-form-card`. In a fold the summary is the subheading, and the legend is said to a screen reader only.
-- A fold can say what holds now before it opens (`current` on a folded `Fieldset`): a surface over the full width with a chevron, the label, and under it the current state, which follows what is filled in. A refusal inside opens it.
+- `FormPage` draws the card. A form on another screen that is no `SettingsSection` takes the class `ui-form-card`. In a [fold](#fold) the summary is the subheading, and the legend is said to a screen reader only.
 - **Do** order fields the way the site shows them and fold what rarely changes (`collapsed`). **Don't** draw a legend through a border, or give a two-digit number a full line.
 - **Catalogue**: `_ui/settings`, `_ui/form`, `_ui#ui-form`.
-- **In the code: components yes, screens partly.** The groups of the edit screen, a form's fields and the secret of a connection stand on the ground without a card. Only the maker of a gallery's photo folds with its current state; the other folds show their label alone.
+- **In the code: components yes, screens partly.** The groups of the edit screen, a form's fields and the secret of a connection stand on the ground without a card.
+
+## Fold
+
+What few people change, behind one press on the spot it is about. Chosen: a surface over the full width with a chevron. Not chosen: the browser's own triangle, which 41 files showed or hid each in its own way.
+
+- **Component**: [`Fold`](../../apps/web/src/lib/admin/ui/fold/Fold.svelte); a `Fieldset` with `collapsed` is one around a group of fields. The general rule, when to fold and when to use a tab, a panel, a dialog or a page of its own, is the owner's (29 December 2026): show what most people need, a required field and an error; fold a few settings that are rarely changed; when in doubt, show.
+- **Tokens**: `--color-border-strong` with `--radius`; the whole surface is the target, at least `--tap` high. The chevron stands on the left and points down while the fold is closed, up while it is open; to the right it would mean another page.
+- The label says what is behind it, never only "More", and does not change. Under it stands how things are now (`current`), as stored or filled in; without a state that line is absent.
+- A refusal inside opens the fold (`open`). Never a fold inside a fold: show the inner part, or keep the empty places of a list in one fold.
+- A form that makes something new is folded behind a button (`button`), the screen's main action.
+- In the row of a filter bar a closed fold is as wide as its words; open, it takes a line of its own.
+- What opens but is no fold has its own component beside it: a row's menu, `ConfirmAction`, the parts of a block's card, `InsertPoint`, `HeroAltRow`, `NativeFields` and the navigation.
+- **Do** fold on the spot the settings are about. **Don't** write a `<details>` in a screen; `scripts/gates/web-rules.test.mjs` refuses it.
+- **Catalogue**: `_ui#ui-fold`.
+- **In the code: component yes, screens partly.** The form screens (`lib/admin/forms`) still have bare ones, some inside each other.
 
 ## Photo grid
 

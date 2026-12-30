@@ -3,7 +3,7 @@
      name a link to the connection's own page where every action lives; an empty state that says
      what a connection is, under the plug icon. The screen starts with its list
      (admin-patterns.md, Page order), so what adds a connection stands under it, in a section of
-     its own: a native <details> per kind, whose summary looks like a button and whose form opens
+     its own: a Fold per kind, whose summary looks like a button and whose form opens
      in place without JavaScript. The primary action beside the title leads there; while there is
      no connection the empty state offers the webhook (#116), whose form lands on the new
      connection's page. What a connection is waits behind the ⓘ beside the title. Rejected: the
@@ -21,6 +21,7 @@
     OverviewPage,
     Section,
     Table,
+    Fold,
   } from '#lib/admin/ui/index.js';
   import { formatWhen } from '#lib/admin/format.js';
   import { STAND_TONE, lastActivity, standOf } from '#lib/admin/connection-stand.js';
@@ -149,8 +150,7 @@
 </OverviewPage>
 
 {#snippet create(variant: 'primary' | 'secondary')}
-  <details class="ui-create" open={!!failed}>
-    <summary class={['ui-button', variant]}>{t('admin.connections.create.title')}</summary>
+  <Fold button={variant} label={t('admin.connections.create.title')} open={!!failed}>
     <form method="post" action="?/create" class="ui-fields">
       <Field
         id="create-owner"
@@ -199,7 +199,7 @@
       <p class="ui-hint">{t('admin.connections.create.help')}</p>
       <Actions><Button>{t('admin.connections.create.submit')}</Button></Actions>
     </form>
-  </details>
+  </Fold>
 {/snippet}
 
 {#snippet addFirst()}

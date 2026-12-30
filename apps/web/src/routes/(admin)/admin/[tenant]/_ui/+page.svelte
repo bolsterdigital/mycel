@@ -47,7 +47,6 @@
     Notice,
     PageHeader,
     Pagination,
-    Panel,
     RowAction,
     RowActions,
     RowSelect,
@@ -57,6 +56,8 @@
     Table,
     Tabs,
     WritingSheet,
+    Fold,
+    InsertPoint,
   } from '#lib/admin/ui/index.js';
   import { BLOCK_ICONS } from '#lib/admin/block-presentation.js';
   import SavePattern from '#lib/admin/patterns/SavePattern.svelte';
@@ -358,16 +359,19 @@
     </form>
   </section>
 
-  <section aria-labelledby="ui-panel">
-    <h2 id="ui-panel">{t('admin.ui.catalogue.panel')}</h2>
-    <Panel id="ui-panel-open" summary={t('admin.ui.catalogue.panel.summary')} open>
+  <section aria-labelledby="ui-fold">
+    <h2 id="ui-fold">{t('admin.ui.catalogue.fold')}</h2>
+    <Fold id="ui-fold-stated" label={t('admin.content.slug.change')} current="over-ons">
+      <p>{t('admin.ui.catalogue.panel.body')}</p>
+    </Fold>
+    <Fold id="ui-fold-open" label={t('admin.status.job.details')} open>
       <p>{t('admin.ui.catalogue.panel.body')}</p>
       <Actions stack>
         <Button variant="secondary">{t('admin.block.move.up')}</Button>
         <Button variant="secondary">{t('admin.block.move.down')}</Button>
         <Button variant="secondary" href={here}>{t('admin.block.remove')}</Button>
       </Actions>
-    </Panel>
+    </Fold>
   </section>
 
   <section aria-labelledby="ui-block-card">
@@ -411,9 +415,7 @@
       {/snippet}
       <p>{t('admin.ui.catalogue.panel.body')}</p>
     </BlockCard>
-    <details class="ui-block-insert">
-      <summary><Icon name="plus" />{t('admin.block.insert.fold')}</summary>
-    </details>
+    <InsertPoint id="ui-insert-point" label={t('admin.block.insert.fold')} />
     <BlockCard
       id="ui-block-card-empty"
       number={4}
@@ -677,7 +679,7 @@
           kind: t('admin.block.type.signup-form'),
           text: t('admin.ui.catalogue.blockCard.q1'),
         },
-        { href: `${here}#ui-panel`, kind: t('admin.block.type.image'), text: '' },
+        { href: `${here}#ui-fold`, kind: t('admin.block.type.image'), text: '' },
         {
           href: `${here}#ui-table`,
           kind: t('admin.block.type.faq'),
@@ -950,10 +952,9 @@
         <Button variant="secondary" type="button">{t('admin.content.action.unpublish')}</Button>
       {/snippet}
       {#snippet more()}
-        <details class="ui-fold">
-          <summary>{t('admin.content.action.scheduleFold')}</summary>
+        <Fold label={t('admin.content.action.scheduleFold')}>
           <p>{t('admin.content.publication.zone')} Europe/Amsterdam</p>
-        </details>
+        </Fold>
       {/snippet}
     </StatusCard>
   </section>

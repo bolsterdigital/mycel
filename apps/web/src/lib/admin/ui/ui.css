@@ -9,6 +9,7 @@
    nothing scrolls sideways but a table inside its own region; labels wrap at word boundaries
    inside their own control; every target is at least 44 CSS px. */
 @import './buttons.css';
+@import './fold/fold.css';
 @import './page/form.css';
 @import './facts/facts.css';
 
@@ -1367,25 +1368,6 @@
     border: var(--border-width) solid var(--color-border);
     border-radius: var(--radius-lg);
   }
-  .ui-panel > summary {
-    display: flex;
-    align-items: center;
-    min-height: var(--tap);
-    padding: var(--space-0) var(--space-2);
-    font-weight: 600;
-    color: var(--color-link);
-    overflow-wrap: anywhere;
-    cursor: pointer;
-  }
-  .ui-panel-body {
-    display: grid;
-    gap: var(--space-2);
-    padding: 0 var(--space-2) var(--space-2);
-  }
-  .ui-panel-body > form {
-    display: grid;
-    gap: var(--space-2);
-  }
 
   /* BlockCard (#66 PR 3, MY-110 A, #159): a tinted head that names the block and holds its
      actions, so a card reads apart from the running text around it, then the block at rest as the
@@ -2429,7 +2411,7 @@
     flex: 1 1 100%;
   }
   .ui-status-card .ui-button.secondary,
-  .ui-status-card .ui-actions > .ui-fold > summary {
+  .ui-status-card .ui-actions > .ui-confirm > summary {
     padding-inline: 0;
     font-weight: 400;
     color: var(--color-link);
@@ -2437,13 +2419,13 @@
     box-shadow: none;
     text-decoration: underline;
   }
-  .ui-status-card .ui-actions > .ui-fold > summary {
+  .ui-status-card .ui-actions > .ui-confirm > summary {
     display: inline-flex;
     align-items: center;
     min-height: var(--tap);
     cursor: pointer;
   }
-  .ui-status-card .ui-actions > .ui-fold[open] {
+  .ui-status-card .ui-actions > .ui-confirm[open] {
     flex-basis: 100%;
   }
 
@@ -2699,11 +2681,6 @@
     color: var(--color-muted-fg);
   }
   /* Closed, one more thing in the row; open, the fields take a row of their own. */
-  .ui-filter-more > summary {
-    display: flex;
-    align-items: center;
-    min-block-size: var(--tap);
-  }
   .ui-filter-more[open] {
     flex-basis: 100%;
   }
@@ -2796,20 +2773,6 @@
   }
   .ui-status-card.panel .ui-actions {
     gap: var(--space-2);
-  }
-  .ui-status-card.panel .ui-publication-option {
-    flex: 1 1 100%;
-    border-block-start: var(--border-width) solid var(--color-border);
-  }
-  .ui-status-card.panel .ui-publication-option > summary {
-    display: list-item;
-    list-style: disclosure-closed inside;
-    padding-block: var(--space-2);
-    font-weight: 600;
-    text-decoration: none;
-  }
-  .ui-status-card.panel .ui-publication-option[open] > summary {
-    list-style-type: disclosure-open;
   }
   .ui-status-card.panel .ui-button.secondary {
     padding-inline: min(0.875rem, 4vw);

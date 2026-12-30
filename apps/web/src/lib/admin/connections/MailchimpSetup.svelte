@@ -1,15 +1,14 @@
 <!-- Discovery never echoes a credential. Re-entering it when saving avoids a browser/session
      copy; the server verifies the selected audience belongs to that account before storage. -->
 <script lang="ts">
-  import { Actions, Button, Field } from '../ui/index.js';
+  import { Actions, Button, Field, Fold } from '../ui/index.js';
   import { ui } from '../../../i18n/index.js';
   import type { MailchimpAccount } from '@mycel/core';
   let { locale, account }: { locale: string; account: MailchimpAccount | null } = $props();
   const t = $derived(ui(locale));
 </script>
 
-<details open={!!account}>
-  <summary class="ui-button secondary">{t('admin.mailchimp.connect')}</summary>
+<Fold button="secondary" label={t('admin.mailchimp.connect')} open={!!account}>
   <p>{t('admin.mailchimp.setupHelp')}</p>
   <form method="post" action="?/inspect" class="ui-fields">
     <Field
@@ -77,14 +76,13 @@
       <Actions><Button>{t('admin.mailchimp.save')}</Button></Actions>
     </form>
     {#each account.audiences as audience}
-      <details>
-        <summary>{audience.name}</summary>
+      <Fold label={audience.name}>
         <ul>
           {#each audience.fields as field}<li>
               <code>{field.tag}</code>: {field.name} ({field.type}{field.required ? ' *' : ''})
             </li>{/each}
         </ul>
-      </details>
+      </Fold>
     {/each}
   {/if}
-</details>
+</Fold>

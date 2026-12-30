@@ -2,8 +2,8 @@
      also switch the visible group before hydration and when the browser has no JavaScript. -->
 <script lang="ts">
   import { ARTICLE_OPTIONS, ARTICLE_PROFILES } from '@mycel/core';
-  import { Choices } from '#lib/admin/ui/index.js';
-  import { ui } from '../../../i18n/index.js';
+  import { Choices, Fold } from '#lib/admin/ui/index.js';
+  import { plural, ui } from '../../../i18n/index.js';
   let { locale, v, legacy }: { locale: string; v: (key: string) => string; legacy: boolean } =
     $props();
   const t = $derived(ui(locale));
@@ -29,13 +29,13 @@
     ]}
   />
   {#each ARTICLE_PROFILES as profile (profile)}
-    <details class={profile} onchange={(e) => count(e, profile)}>
-      <summary
-        >{t('article.profile.advanced').replace(
-          '{count}',
-          String(counts[profile] ?? keys.filter((key) => v(`profile.${profile}.${key}`)).length)
-        )}</summary
-      >
+    {@const own = counts[profile] ?? keys.filter((key) => v(`profile.${profile}.${key}`)).length}
+    <Fold
+      class={profile}
+      label={t('article.profile.advanced')}
+      current={own ? plural(t, 'article.profile.own', own) : t('article.profile.own.none')}
+      onchange={(e) => count(e, profile)}
+    >
       {#each keys as key (key)}
         {@const name = `profile.${profile}.${key}`}
         <Choices
@@ -53,29 +53,21 @@
           ]}
         />
       {/each}
-    </details>
+    </Fold>
   {/each}
 </div>
 
 <style>
-  details {
+  .article-profile-fields > :global(.ui-fold) {
     display: none;
   }
   .article-profile-fields:has(:global(input[name='articleProfile'][value='post']:checked))
-    details.post,
+    > :global(.ui-fold.post),
   .article-profile-fields:has(:global(input[name='articleProfile'][value='longread']:checked))
-    details.longread,
+    > :global(.ui-fold.longread),
   .article-profile-fields:has(:global(input[name='articleProfile'][value='media']:checked))
-    details.media {
+    > :global(.ui-fold.media) {
     display: block;
-  }
-  summary {
-    padding-block: 0.75rem;
-    cursor: pointer;
-    min-height: 44px;
-  }
-  details > :global(.ui-choices + .ui-choices) {
-    margin-block-start: var(--space-2);
   }
   .article-profile-fields :global(.ui-choice label) {
     display: flex;
