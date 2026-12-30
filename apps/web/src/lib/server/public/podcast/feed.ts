@@ -25,7 +25,12 @@ import {
   type PodcastFileName,
 } from '@mycel/core';
 import { localePrefix } from '../../../public/section-path.js';
-import { podcastFeedPath, podcastFilePath, podcastPath } from '../../../public/podcast-path.js';
+import {
+  podcastCoverPath,
+  podcastFeedPath,
+  podcastFilePath,
+  podcastPath,
+} from '../../../public/podcast-path.js';
 import { REVALIDATE } from '../../http/http-cache.js';
 import { refuse } from '../../http/refuse.js';
 import { runtime } from '../../runtime.js';
@@ -93,7 +98,7 @@ function episodeXml(episode: PodcastFeed['episodes'][number], show: Show): strin
 export function podcastXml(feed: PodcastFeed, show: Show): string {
   const { slug, locale, defaultLocale, absolute } = show;
   const home = absolute(podcastPath(slug, locale, defaultLocale));
-  const cover = feed.cover && absolute(`/_podcast/cover/${slug}/${feed.cover}.jpg`);
+  const cover = feed.cover && absolute(podcastCoverPath(slug, feed.cover));
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:podcast="https://podcastindex.org/namespace/1.0"><channel>',

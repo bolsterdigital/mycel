@@ -8,6 +8,10 @@
 // do not control, and a preload entry cannot be taken back. Rejected: a second CSP built here
 // next to the SvelteKit one, which would drift from it and lose the per-response nonce.
 //
+// One public response may be framed by any site: the small player of a podcast episode, which writes
+// its own policy (lib/server/public/podcast/embed.ts). Every page keeps `frame-ancestors 'self'` from
+// the config. Rejected: a switch here, which a second route could take without anyone weighing it.
+//
 // Cross-origin isolation is the opener and resource half only. A page keeps no opener across
 // origins and no other origin may load a response as a subresource, except what a site publishes
 // for use elsewhere: a mail client or another site shows its images (`shareable`). Rejected:

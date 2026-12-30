@@ -18,3 +18,11 @@ export const podcastFeedPath = (slug: string, locale: string, defaultLocale: str
  */
 export const podcastFilePath = (itemId: string, locale: string, file: PodcastFileName): string =>
   `/_podcast/${itemId}/${locale}/${file}`;
+
+/** The small player of an episode that other sites may frame. */
+export const episodeEmbedPath = (itemId: string, locale: string): string =>
+  `/_podcast/${itemId}/${locale}/embed`;
+
+/** The podcast's square cover by its fingerprint. */
+export const podcastCoverPath = (slug: string, fingerprint: string): string =>
+  `/_podcast/cover/${slug}/${fingerprint}.jpg`;

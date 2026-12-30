@@ -80,13 +80,29 @@
       <meta property="og:image:width" content={String(data.head.image.width)} />
       <meta property="og:image:height" content={String(data.head.image.height)} />
       {#if data.head.image.alt}<meta property="og:image:alt" content={data.head.image.alt} />{/if}
-      <meta name="twitter:card" content="summary_large_image" />
+      <!-- X takes a player only with an image beside it. -->
+      <meta name="twitter:card" content={data.head.player ? 'player' : 'summary_large_image'} />
+      {#if data.head.player}
+        <meta name="twitter:player" content={data.head.player.src} />
+        <meta name="twitter:player:width" content={String(data.head.player.width)} />
+        <meta name="twitter:player:height" content={String(data.head.player.height)} />
+      {/if}
     {:else}
       <meta name="twitter:card" content="summary" />
     {/if}
     {#if data.head.audio}
       <meta property="og:audio" content={data.head.audio.src} />
       <meta property="og:audio:type" content={data.head.audio.type} />
+    {/if}
+    {#if data.head.player}
+      <meta property="og:video" content={data.head.player.src} />
+      {#if data.head.player.src.startsWith('https:')}<meta
+          property="og:video:secure_url"
+          content={data.head.player.src}
+        />{/if}
+      <meta property="og:video:type" content={data.head.player.type} />
+      <meta property="og:video:width" content={String(data.head.player.width)} />
+      <meta property="og:video:height" content={String(data.head.player.height)} />
     {/if}
     {#if data.pageview}<script
         defer

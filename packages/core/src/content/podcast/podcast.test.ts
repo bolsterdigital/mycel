@@ -11,7 +11,7 @@ import { anonymousPrincipal, systemPrincipal, type Principal } from '../../princ
 import { FakeClock, MemoryBlobStore, MemoryUnitOfWork, TENANT } from '../../testing/index.js';
 import { buildRegistry, useCases } from '../../use-cases.js';
 import { exampleId } from '../../util/ids.js';
-import { podcastCoverFile, podcastFile, type PodcastFileName } from './episodes.js';
+import { episodeEmbed, podcastCoverFile, podcastFile, type PodcastFileName } from './episodes.js';
 import { planMissingPodcastCovers, renderPodcastCover } from './cover.js';
 
 const HOUR = 60 * 60 * 1000;
@@ -279,6 +279,20 @@ describe('a podcast', () => {
         .run(useCases.getPublished, visitor, { type: 'article', slug: 'een', locale: 'nl' })
         .catch(() => null);
       expect(page?.feedAudio).toEqual(files[0] ? { bytes: 12_064_000, seconds: 754 } : undefined);
+      // So does the player for other sites, which says nothing at all about a closed episode.
+      const embed = await uow.run(visitor, (ctx) =>
+        episodeEmbed(ctx, { itemId: id, locale: 'nl' })
+      );
+      expect(embed).toEqual(
+        files[0]
+          ? {
+              slug: 'een',
+              title: 'NL een',
+              seconds: 754,
+              show: { slug: 'show', title: 'Podcast show', cover: null },
+            }
+          : null
+      );
       return files;
     };
     const all = [true, true, true];
@@ -536,6 +550,9 @@ describe('a podcast', () => {
       uow.run(visitor, (ctx) => podcastCoverFile(ctx, { podcast: 'show', fingerprint: print }));
     expect(await served(fingerprint)).toMatchObject({ kind: 'blob', key: drawn()[0] });
     expect(await served('0'.repeat(24))).toBeNull();
+    const itemId = await episode('een', show.id, video(1));
+    const embed = await uow.run(visitor, (ctx) => episodeEmbed(ctx, { itemId, locale: 'nl' }));
+    expect(embed?.show.cover).toBe(fingerprint);
 
     // A moved focal point is another picture: the hourly round finds it and the old one goes.
     await invoker.run(useCases.updateMedia, admin, { id: large.id, focal: { x: 0, y: 0 } });

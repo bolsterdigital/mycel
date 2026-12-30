@@ -84,7 +84,7 @@ import type { ContentRoute } from './content-route.js';
 import { runtime } from '../runtime.js';
 import { jobPosting, vacancyFacts } from '../../public/vacancy.js';
 import { articleData, eventData, videoData } from '../../public/structured-data.js';
-import { episodeData, sharedAudio } from '../../public/podcast-data.js';
+import { episodeData, sharedAudio, sharedPlayer } from '../../public/podcast-data.js';
 import { sectionPath } from '../../public/section-path.js';
 import { personPath } from '../../public/person-path.js';
 import { ui } from '../../../i18n/index.js';
@@ -124,6 +124,8 @@ export interface PublicHead {
   image: { src: string; width: number; height: number; type: string; alt: string | null } | null;
   /** `og:audio`: the episode's audio while its podcast's feed names it, else null. */
   audio: { src: string; type: string } | null;
+  /** `og:video` and X's player card: the episode's small player, on the same condition. */
+  player: ReturnType<typeof sharedPlayer>;
 }
 
 /**
@@ -382,6 +384,7 @@ export async function loadPublicItem(
             url
           ))),
     audio: sharedAudio(item, { locale, absolute: url }),
+    player: sharedPlayer(item, { locale, absolute: url }),
   };
 
   // The JSON-LD `url` is the same canonical as the link and og:url, explicit or not: three

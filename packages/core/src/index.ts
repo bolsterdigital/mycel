@@ -113,6 +113,7 @@ export {
 } from './content/podcast/episode-audio.js';
 export {
   PODCAST_FILES,
+  episodeEmbed,
   podcastCoverFile,
   podcastFile,
   type PodcastFile,
