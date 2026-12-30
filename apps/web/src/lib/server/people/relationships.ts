@@ -13,6 +13,7 @@ import { orNull } from '../admin/admin-actions.js';
 import { withAssigned } from '../content/content-admin.js';
 import { postedMedia } from '../content/content-blocks.js';
 import { dossiersOf } from '../content/dossier-choices.js';
+import { episodeAudioOf } from '../content/podcast/episode-audio.js';
 import { podcastChoices } from '../content/podcast/panel.js';
 /** Resolve picker choices under the operator's tenant, including a failed post's selections. */
 export async function relationshipChoices(
@@ -138,6 +139,9 @@ export async function editorRelationships(
     doc.type === 'page' && doc.profile === 'vacancy'
       ? (await runtime().invoker.run(useCases.getSiteGeneral, principal, {})).value.vacancyFacets
       : undefined;
-  const podcasts = await podcastChoices(principal, locale, doc);
+  const podcasts = {
+    choices: await podcastChoices(principal, locale, doc),
+    audio: await episodeAudioOf(runtime().invoker, principal, doc),
+  };
   return { ...relations, organisations, vacancyFacets, podcasts };
 }

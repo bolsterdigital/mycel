@@ -2,7 +2,8 @@
 // an episode, over a directory store: whole, by HEAD, by range and with the ETag it kept. The heart
 // is the withdrawal: after it the same address with the same validator is a 404 nobody may store,
 // in every form, and not a byte is read. Which articles are episodes is core's `podcast.test.ts`;
-// a file over the upload limit goes through the same `blobResponse` as `media-delivery.test.ts`.
+// an uploaded episode is read across its parts, for a listener and in the editor's preview; a file
+// over the upload limit goes through the same `blobResponse` as `media-delivery.test.ts`.
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -12,6 +13,7 @@ import { blobStoreFor, type RuntimeConfig } from '@mycel/api/compose';
 import {
   AUDIO_PROFILE,
   DEFAULT_ACCESS,
+  EPISODE_AUDIO_PART_BYTES,
   EXAMPLE_IDS,
   Invoker,
   buildRegistry,
@@ -21,7 +23,8 @@ import {
   type BlobStore,
   type VideoProvider,
 } from '@mycel/core';
-import { FakeClock, MemoryUnitOfWork } from '@mycel/core/testing';
+import { FakeClock, MemoryUnitOfWork, silentMp3 } from '@mycel/core/testing';
+import { postEpisodeAudio, previewEpisodeAudio } from '../../content/podcast/episode-audio.js';
 import { serveEpisodeFile, servePodcastCover } from './files.js';
 
 const TENANT = '01900000-0000-7000-8000-00000000aaaa';
@@ -31,6 +34,9 @@ const VIDEO = EXAMPLE_IDS.video;
 const FILES = ['episode.mp3', 'transcript.vtt', 'chapters.json'];
 const dir = await mkdtemp(join(tmpdir(), 'mycel-podcast-'));
 afterAll(() => rm(dir, { recursive: true, force: true }));
+
+/** Silence of just over one part, so a range can cross from the first into the second. */
+const OWN = silentMp3(Math.ceil(EPISODE_AUDIO_PART_BYTES / 417) + 10);
 
 describe('the files of a podcast', () => {
   const store = blobStoreFor({ BLOB_STORE: 'fs', BLOB_DIR: dir } as RuntimeConfig);
@@ -228,6 +234,88 @@ describe('the files of a podcast', () => {
     expect(await conditional()).toEqual([304]);
     await invoker.run(useCases.unpublishItem, admin, { itemId, locale: 'nl' });
     expect(await conditional()).toEqual([404]);
+    expect(reads).toBe(0);
+  });
+
+  it('sends an uploaded episode across its parts, for as long as the article is public', async () => {
+    const post = async (fields: Record<string, string | Blob>) => {
+      const data = new FormData();
+      for (const [name, value] of Object.entries(fields)) data.set(name, value);
+      return postEpisodeAudio(own, admin, data);
+    };
+    const uploads = new MemoryUnitOfWork({ clock, blobs: store as never });
+    Object.assign(uploads, { store: uow.store });
+    const own = new Invoker(buildRegistry(), uploads);
+    expect(await post({ filename: 'a.mp3', bytes: String(2 ** 31) })).toEqual({
+      ok: false,
+      status: 400,
+      error: 'admin.podcast.audio.tooLarge',
+    });
+    const begun = await post({ filename: 'a.mp3', bytes: String(OWN.length) });
+    if (!begun.ok) throw new Error(begun.error);
+    const { id } = begun.file;
+    const preview = (
+      request = new Request('https://admin.example/'),
+      by: typeof admin | null = admin
+    ) => previewEpisodeAudio({ uow, blobs }, by, id, request);
+    expect((await preview()).status).toBe(404);
+    const part = (index: number) =>
+      new Blob([
+        OWN.slice(index * EPISODE_AUDIO_PART_BYTES, (index + 1) * EPISODE_AUDIO_PART_BYTES),
+      ]);
+    expect(await post({ id, index: '0', part: new Blob(['no mp3 at all']) })).toMatchObject({
+      ok: false,
+      error: 'admin.podcast.audio.failed',
+    });
+    for (const index of [0, 1])
+      expect(await post({ id, index: String(index), part: part(index) })).toMatchObject({
+        ok: true,
+      });
+
+    const { item, revision } = await own.run(useCases.createItem, admin, {
+      document: {
+        type: 'article',
+        defaultLocale: 'nl',
+        locales: ['nl'],
+        title: { nl: 'Zelf opgenomen' },
+        podcast: { kind: 'episode', podcastId, audioId: id },
+        blocks: [],
+      },
+    });
+    const listen = (method = 'GET', headers: Record<string, string> = {}) =>
+      ask('episode.mp3', { id: item.id, method, headers });
+    // Only the editor hears it before the article is published.
+    expect((await listen()).status).toBe(404);
+    const edge = EPISODE_AUDIO_PART_BYTES;
+    const range = { range: `bytes=${edge - 100}-${edge + 99}` };
+    const heard = await preview(new Request('https://admin.example/', { headers: range }));
+    expect([heard.status, heard.headers.get('cache-control')]).toEqual([206, 'private, no-store']);
+    expect((await preview(undefined, null)).status).toBe(403);
+    const elsewhere = systemPrincipal(OTHER, 'test');
+    expect((await preview(undefined, elsewhere)).status).toBe(404);
+
+    await own.run(useCases.publishItem, admin, {
+      itemId: item.id,
+      revisionId: revision.id,
+      locale: 'nl',
+    });
+    const whole = await listen();
+    expect([whole.status, whole.headers.get('content-length')]).toEqual([200, String(OWN.length)]);
+    expect(Buffer.from(await whole.arrayBuffer()).equals(OWN)).toBe(true);
+    const across = await listen('GET', range);
+    expect(across.headers.get('content-range')).toBe(
+      `bytes ${edge - 100}-${edge + 99}/${OWN.length}`
+    );
+    expect(
+      Buffer.from(await across.arrayBuffer()).equals(OWN.subarray(edge - 100, edge + 100))
+    ).toBe(true);
+    reads = 0;
+    expect((await listen('HEAD')).headers.get('content-length')).toBe(String(OWN.length));
+    const kept = { 'if-none-match': whole.headers.get('etag')! };
+    expect((await listen('GET', kept)).status).toBe(304);
+    await own.run(useCases.unpublishItem, admin, { itemId: item.id, locale: 'nl' });
+    expect((await listen('GET', kept)).status).toBe(404);
+    expect((await listen('HEAD')).status).toBe(404);
     expect(reads).toBe(0);
   });
 });

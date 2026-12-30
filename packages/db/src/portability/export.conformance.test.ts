@@ -12,6 +12,7 @@ import { seedFormActions } from './form-actions.fixture.js';
 import { checkLegacyActorImport } from './legacy-actors.fixture.js';
 import { checkLegacyPeopleImport, seedGroupedPerson } from './legacy-people.fixture.js';
 import { seedSectionCover } from './fixtures/section-cover.js';
+import { expectFilesCarried } from './fixtures/episode-audio.js';
 import { seedCampaign } from './campaigns.fixture.js';
 import { expectVideoArchive, seedVideo } from './video.fixture.js';
 import { seedPayment } from './payments.fixture.js';
@@ -705,8 +706,7 @@ describe.skipIf(skip)('tenant export and import', () => {
             expect.stringMatching(/^fingerprint: equal/),
           ])
         );
-        for (const [key, entry] of Object.entries(manifestA.media))
-          expect((await targetBlobs.get(key))?.byteLength).toBe(entry.bytes);
+        await expectFilesCarried(manifestA, targetBlobs);
 
         // Read back as an export from the target: equal files, the hostnames and the import's
         // own audit row excepted.

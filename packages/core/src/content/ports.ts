@@ -6,6 +6,7 @@
 import type { VacancyFilterSelection } from './vacancy/filters.js';
 import type { PersonGroup } from './people/model.js';
 import type { PodcastLinkKind } from './podcast/link.js';
+import type { EpisodeAudioRepository } from './podcast/episode-audio.js';
 import type { Podcast } from './podcast/model.js';
 import type { AccessTier } from './access/model.js';
 import type { SearchReader } from './published/search.js';
@@ -450,6 +451,7 @@ declare module '../ports.js' {
     authors: PersonRepository;
     sections: SluggedRepository<Section>;
     podcasts: PodcastRepository;
+    episodeAudio: EpisodeAudioRepository;
     /**
      * The tenant's access tiers (ADR 016 rule 2). There is no delete: an article and a grant
      * point at a tier by id, and a tier that could vanish would leave published access to guess at.

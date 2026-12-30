@@ -37,6 +37,7 @@ import {
 import {
   memoryBulkPlans,
   memoryContent,
+  memoryEpisodeAudio,
   memoryPodcasts,
   memoryPresence,
   memorySite,
@@ -243,6 +244,7 @@ export class MemoryUnitOfWork implements UnitOfWork {
         },
         sections: sluggedRepository(s.sections),
         podcasts: memoryPodcasts(s),
+        episodeAudio: memoryEpisodeAudio(s),
         accessTiers: sluggedRepository(s.accessTiers),
         patterns: {
           ...entityRepository(s.patterns),

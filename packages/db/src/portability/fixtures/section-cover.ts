@@ -1,8 +1,16 @@
 // Populate the round-trip archive with a section's cover, its media usage and a podcast with news
-// about it. The shared export suite compares their table digests along with the rest of the tenant
-// instead of copying its restore.
+// about it, and an episode with a file of its own. The shared export suite compares their table
+// digests along with the rest of the tenant instead of copying its restore.
 import { expect } from 'vitest';
 import { useCases, type Invoker, type Principal } from '@mycel/core';
+import { seedEpisode } from './episode-audio.js';
+
+/** A section, a podcast and an upload that began: one row in each table, for the RLS suite. */
+export async function seedPlaces(invoker: Invoker, admin: Principal) {
+  await invoker.run(useCases.createSection, admin, { slug: 'rls', title: { nl: 'RLS' } });
+  await invoker.run(useCases.createPodcast, admin, { slug: 'rls', title: { nl: 'RLS' } });
+  await invoker.run(useCases.createEpisodeAudio, admin, { filename: 'rls.mp3', bytes: 1 });
+}
 
 export async function seedSectionCover(invoker: Invoker, admin: Principal, mediaId: string) {
   const cover = {
@@ -43,6 +51,7 @@ export async function seedSectionCover(invoker: Invoker, admin: Principal, media
       blocks: [],
     },
   });
+  await seedEpisode(invoker, admin, podcast.id);
   expect(
     (await invoker.run(useCases.getPodcast, admin, { podcastId: podcast.id, locale: 'nl' })).podcast
   ).toEqual({

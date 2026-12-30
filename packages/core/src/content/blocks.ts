@@ -284,6 +284,7 @@ export const REFERENCE_TYPES = [
   'campaign',
   'video',
   'podcast',
+  'episode_audio',
 ] as const;
 export type ReferenceType = (typeof REFERENCE_TYPES)[number];
 

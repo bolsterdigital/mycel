@@ -7,6 +7,8 @@
   import type { Snippet } from 'svelte';
   import { Field, Select } from '#lib/admin/ui/index.js';
   import { ui } from '../../../i18n/index.js';
+  import EpisodeAudio from './EpisodeAudio.svelte';
+  import type { EpisodeFile } from './episode-audio-upload.js';
 
   let {
     locale,
@@ -19,8 +21,12 @@
     /** The admin's language. */
     locale: string;
     sections: readonly { id: string; title: string }[];
-    /** Empty for a site without a podcast and for an edition: then nothing about one shows. */
-    podcasts: readonly { id: string; title: string }[];
+    podcasts: {
+      /** Empty for a site without a podcast and for an edition: then nothing about one shows. */
+      choices: readonly { id: string; title: string }[];
+      /** The MP3 the article names, and how large another may be. */
+      audio: { stored: EpisodeFile | null; maxBytes: number };
+    };
     v: (key: string) => string;
     invalid?: boolean;
     /** What stands under the choice of a section. */
@@ -42,7 +48,7 @@
   options={options(t('admin.content.edit.noSection'), sections)}
 />
 {@render children?.()}
-{#if podcasts.length}
+{#if podcasts.choices.length}
   <div class="article-podcast">
     <Select
       id="podcastId"
@@ -51,7 +57,7 @@
       {locale}
       {invalid}
       value={v('podcastId')}
-      options={options(t('admin.podcast.article.none'), podcasts)}
+      options={options(t('admin.podcast.article.none'), podcasts.choices)}
     />
     <div class="of-podcast">
       <Select
@@ -86,6 +92,15 @@
           label={t('admin.podcast.article.number')}
           {locale}
           value={v('podcastNumber')}
+        />
+      </div>
+      <div class="of-episode">
+        <EpisodeAudio
+          {locale}
+          stored={podcasts.audio.stored}
+          audioId={v('podcastAudio')}
+          removing={!!v('podcastAudioRemove')}
+          maxBytes={podcasts.audio.maxBytes}
         />
       </div>
     </div>

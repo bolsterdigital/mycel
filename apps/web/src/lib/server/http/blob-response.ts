@@ -100,7 +100,7 @@ export interface AskedBytes {
 
 /** 200, 206 or 416 with `headers`; null when the store has no such file. */
 export async function blobResponse(
-  deps: { blobs: BlobStore; log?: Logger },
+  deps: { blobs: Pick<BlobStore, 'head' | 'getStream'>; log?: Logger },
   key: string,
   headers: Record<string, string> & { etag: string },
   /** Null for a file that is always sent whole. */

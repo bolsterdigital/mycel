@@ -19,6 +19,7 @@ import { ACCESS_STORAGE } from './storage/access.js';
 import { ASSIST_STORAGE } from './storage/assist.js';
 import { ARRIVAL, MONEY_STORAGE } from './storage/money.js';
 import { NAVIGATION_STORAGE } from './storage/navigation.js';
+import { PODCAST_STORAGE } from './storage/podcast.js';
 import { VIDEO_STORAGE } from './storage/video.js';
 
 export { OFF_TABLE_STORAGE } from './storage/off-table.js';
@@ -499,12 +500,7 @@ export const STORAGE = {
     copies: TEXTS('content.section.update', 'title', 'description', 'links'),
     retention: SITE_KEPT,
   },
-  podcasts: {
-    category: 'content',
-    owner: 'tenant',
-    copies: TEXTS('content.podcast.update', 'title', 'description', 'maker', 'links', 'support'),
-    retention: SITE_KEPT,
-  },
+  ...PODCAST_STORAGE,
   patterns: {
     category: 'content',
     owner: 'tenant',
