@@ -16,6 +16,7 @@ import type { Subscriber } from '../ports.js';
 import { systemPrincipal } from '../principal.js';
 import { siteUrl } from '../tenants/url.js';
 import type { ConfirmationMailDeps } from '../mailing/confirmation.js';
+import { siteSender } from '../mailing/domain/model.js';
 import type { MailAddress, MailMessage } from '../mailing/ports.js';
 import { sendOnce, type MailSource } from '../mailing/send-attempts.js';
 import { SIGNIN_REQUESTED, signinToken, type SigninRequestedProps } from './model.js';
@@ -96,7 +97,7 @@ export function signinMailSource(deps: ConfirmationMailDeps): MailSource {
       locale: link.locale,
       tenantName: tenant.name,
       signinUrl,
-      from: deps.from,
+      from: siteSender(deps.from, tenant),
       to: link.email,
     });
   };

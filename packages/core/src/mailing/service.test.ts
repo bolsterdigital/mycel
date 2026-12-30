@@ -206,7 +206,7 @@ describe('confirmationMailSubscriber', () => {
       clock,
       tenants: new MemoryTenants([probeTenant(TENANT)]),
       uow,
-      from: { email: 'noreply@example.org' },
+      from: { email: 'noreply@example.org', name: 'Installation' },
       platform: { platformOrigin: 'https://example.org', siteUrlMode: 'path' },
     });
     const event = {
@@ -231,6 +231,7 @@ describe('confirmationMailSubscriber', () => {
     expect(mailer.sent).toHaveLength(1);
     expect([...mailer.keys]).toEqual([`${CONFIRMATION_SUBSCRIBER}:${event.id}`]);
     expect(mailer.sent[0]?.text).toContain('https://example.org/probe/confirm?token=');
+    expect(mailer.sent[0]?.from).toEqual({ email: 'noreply@example.org', name: 'Probe' });
 
     // An already confirmed signup (trusted integration) gets no mail and no intent.
     await subscriber.handle({ ...event, id: 'e3', props: { ...event.props, confirmed: true } });

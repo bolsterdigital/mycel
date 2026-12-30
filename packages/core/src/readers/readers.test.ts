@@ -119,7 +119,7 @@ describe('reader sign-in', () => {
         { ...probeTenant(OTHER), slug: 'other', name: 'Other' },
       ]),
       uow,
-      from: { email: 'noreply@example.org' },
+      from: { email: 'noreply@example.org', name: 'Installation' },
       platform: uow.platform,
     };
   });
@@ -160,6 +160,7 @@ describe('reader sign-in', () => {
       await deliver();
       expect(mailer.sent).toHaveLength(1);
       expect(mailer.sent[0]).toMatchObject({
+        from: { email: 'noreply@example.org', name: 'Probe' },
         to: { email: 'ada@example.org' },
         stream: 'transactional',
         subject: 'Je inloglink voor Probe',
