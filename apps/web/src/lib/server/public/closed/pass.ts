@@ -17,6 +17,7 @@
 
 import type { Cookies } from '@sveltejs/kit';
 import {
+  SITE_PASS_PATH,
   SITE_PASS_START_TTL_MS,
   anonymousPrincipal,
   redeemSitePassCode,
@@ -29,8 +30,6 @@ import { sitePath, siteTenant, type Site } from '../../site.js';
 
 const START = 'mycel_view_start';
 const PASS = 'mycel_view';
-
-export const PASS_PATH = '/_pass';
 
 export interface PassCookie {
   name: string;
@@ -62,12 +61,12 @@ export function returnPathOf(site: Site, raw: string | null): string {
   const path = safeReturnPath(raw);
   const base = sitePath(site, '');
   if (!path || (base && path !== base && !path.startsWith(`${base}/`))) return home;
-  return path.startsWith(sitePath(site, PASS_PATH)) ? home : path;
+  return path.startsWith(sitePath(site, SITE_PASS_PATH)) ? home : path;
 }
 
 /** Where the fixed page's button goes: the start, with the page the visitor asked for. */
 export function passStart(site: Site, request: Request, url: URL): string {
-  const start = sitePath(site, PASS_PATH);
+  const start = sitePath(site, SITE_PASS_PATH);
   // What a post was sent to is no page to come back to.
   if (request.method !== 'GET' && request.method !== 'HEAD') return start;
   const back = returnPathOf(site, url.pathname + url.search);

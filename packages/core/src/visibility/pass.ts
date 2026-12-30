@@ -30,6 +30,9 @@ export const SITE_PASS_START_TTL_MS = 30 * MINUTE_MS;
 /** Passes and open codes of one operator on one site; a newer one ends the oldest. */
 export const SITE_PASSES_PER_OPERATOR = 5;
 
+/** Where a pass begins, on the site's own address. */
+export const SITE_PASS_PATH = '/_pass';
+
 /** What the site gives the admin instead of the secret. */
 export const SITE_PASS_STATE = /^[0-9a-f]{64}$/;
 

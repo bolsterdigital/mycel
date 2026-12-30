@@ -85,8 +85,9 @@ function worker(load = loadStarterPhoto) {
     uow.run(admin, (ctx) =>
       requestStarter(
         ctx,
-        { locales: ['nl'] },
-        { name: 'Wilgenpark', locale: 'nl', topic: 'nature_climate' }
+        { name: 'Wilgenpark', defaultLocale: 'nl', locales: ['nl'] },
+        { topic: 'nature_climate' },
+        { actorId: 'test', requestId: null }
       )
     );
   const job = (over: Partial<JobRecord> = {}) =>

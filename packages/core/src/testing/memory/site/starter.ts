@@ -6,7 +6,9 @@ import type { TenantStore } from '../store.js';
 export const memoryStarter = (s: TenantStore): StarterRepository => ({
   get: async () => structuredClone(s.starter),
   async request({ pack, locale, topic }, at) {
+    if (s.starter && s.starter.state !== 'failed') return false;
     s.starter = { pack, locale, topic, state: 'queued', requestedAt: at, settledAt: null };
+    return true;
   },
   async settle(state, at) {
     if (s.starter?.state !== 'queued') return false;

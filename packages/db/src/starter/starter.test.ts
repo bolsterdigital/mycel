@@ -35,7 +35,8 @@ import { closeTenantWork, migrateSchema, requireDatabase, testTenant } from '../
 
 const { skip, operator: operatorUrl, app: appUrl } = requireDatabase('app');
 
-const SITE = { locales: ['nl'] };
+const SITE = { name: 'Wilgenpark', defaultLocale: 'nl', locales: ['nl'] };
+const BY = { actorId: '0a1b2c3d', requestId: null };
 const INPUT = { name: 'Vrienden van het Wilgenpark', locale: 'nl', topic: 'nature_climate' };
 /** An AVIF's first bytes: all the memory image processor reads of one. */
 const PHOTO = new TextEncoder().encode('\0\0\0\x1cftypavif');
@@ -71,7 +72,7 @@ describe.skipIf(skip)('the examples of a new site, conformance', () => {
     return {
       id,
       admin,
-      ask: () => uow.run(admin, (ctx) => requestStarter(ctx, SITE, INPUT)),
+      ask: () => uow.run(admin, (ctx) => requestStarter(ctx, SITE, INPUT, BY)),
       row: () => uow.run(admin, (ctx) => ctx.starter.get()),
       place: (load = async () => PHOTO, attempt = 1) =>
         runStarter(

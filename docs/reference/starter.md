@@ -17,7 +17,9 @@ The command puts the site in the queue, waits until the worker is done and says 
 docker compose run --rm -T worker mycel tenants starter wilg --file /dev/stdin < start.json
 ```
 
-The file is a JSON object (`StarterInput` in `model.ts`). `name` and `locale` default to the site's own.
+A hoster's own software asks over the platform API: `POST /platform/tenants/:id/starter` answers at once, and `GET /platform/tenants/:id` says how far it is and where to send people ([platform-api.md](platform-api.md#filling-a-new-site)).
+
+The file, or the body of that request, is a JSON object (`StarterInput` in `model.ts`). `name` and `locale` default to the site's own.
 
 | Field          | Value                                                                                        | What it does                                                                                 |
 | -------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
@@ -55,11 +57,11 @@ One row per site, `site_starter` (migration 0119), read with `ctx.starter.get()`
 | `placed` | everything is there                | changes nothing, whatever the site did with it since                 |
 | `failed` | three runs in a row did not finish | puts it back in the queue; what is there stays and the rest is added |
 
-The row says which pack, language and topic, and when it was asked and settled. It holds no answers and nobody's name. What was asked travels in the payload of the job, which is deleted with it: thirty days after it finished (`JOBS_RETENTION_DAYS`). The row goes along in an export and with the removal of a site.
+The row says which pack, language and topic, and when it was asked and settled. It holds no answers and nobody's name. Whoever asked, a request that puts the site in the queue leaves one row in the site's audit log, `platform.starter.request`; a request that changes nothing, or is refused, leaves none. What was asked travels in the payload of the job, which is deleted with it: thirty days after it finished (`JOBS_RETENTION_DAYS`). The row goes along in an export and with the removal of a site.
 
 ## How it is placed
 
-The worker runs `runStarter`, one site at a time per worker, in a pool of its own, so that a new site does not wait behind an export. On a shared server that takes one to two minutes (64 seconds with four cores for the worker, 108 with two), nearly all of it scaling the photos. A worker held to 384 MB of memory needs `MALLOC_ARENA_MAX=2` in its environment: with it, it held 300 to 350 MB after four and five sites in a row, and without it, it was killed for its memory at the first or the second. It sends the same use cases an editor's work goes through, so every check applies and the audit log has a row for each command. Their sender is `{ "kind": "system", "job": "starter" }`; the latest revision of an example nobody touched has that actor, and that is how an example is told from the site's own work.
+The worker runs `runStarter`, one site at a time per worker, in a pool of its own, so that a new site does not wait behind an export. On a shared server that takes one to two minutes (64 seconds with four cores for the worker, 108 with two), nearly all of it scaling the photos. Of two sites asked for at the same moment the second waits for the first, so it takes almost twice as long from the request (57 seconds against 32, on two cores faster than a server's). A worker held to 384 MB of memory needs `MALLOC_ARENA_MAX=2` in its environment: with it, it held 300 to 350 MB after four and five sites in a row, and without it, it was killed for its memory at the first or the second. It sends the same use cases an editor's work goes through, so every check applies and the audit log has a row for each command. Their sender is `{ "kind": "system", "job": "starter" }`; the latest revision of an example nobody touched has that actor, and that is how an example is told from the site's own work.
 
 Every command is its own transaction. A run that breaks off leaves what it made, and the next one finishes it: it finds pages by their address, forms and photos by their name, and fills only a draft that the starter itself left behind. A page a person changed in between stays as that person left it. After three runs the row says `failed`, the error goes to the error tracker, and the job ends, so that a new request gets a new job.
 

@@ -13,6 +13,7 @@
 // reads of the same sources on those pages, for a list of at most a few hundred short rows).
 import {
   DEFAULT_OPERATOR_PREFERENCES,
+  SITE_PASS_PATH,
   can,
   heldCapabilities,
   siteIsOpen,
@@ -37,7 +38,7 @@ export const load: LayoutServerLoad = async ({ locals, url, params, cookies }) =
   const open = siteIsOpen(await runtime().identity.tenantAccess(tenant.id));
   return {
     /** On a closed site, the address that arranges the view pass (ADR 047 rule 5). */
-    viewClosedSite: open ? null : (await adminSiteUrls(principal, tenant.slug))('/_pass'),
+    viewClosedSite: open ? null : (await adminSiteUrls(principal, tenant.slug))(SITE_PASS_PATH),
     tenant: {
       slug: tenant.slug,
       name: tenant.name,

@@ -6,8 +6,11 @@ import type { StarterRecord, StarterTopic } from './model.js';
 export interface StarterRepository {
   /** Null for a site that never asked for examples. */
   get(): Promise<StarterRecord | null>;
-  /** Puts the site in the queue, whatever its row said before. */
-  request(asked: Pick<StarterRecord, 'pack' | 'locale' | 'topic'>, at: Date): Promise<void>;
+  /**
+   * Puts the site in the queue; false when it waits there already or has its examples. One
+   * statement decides, so of two requests at the same moment exactly one hears true.
+   */
+  request(asked: Pick<StarterRecord, 'pack' | 'locale' | 'topic'>, at: Date): Promise<boolean>;
   /** Ends the wait; false when the site was not in the queue. */
   settle(state: 'placed' | 'failed', at: Date): Promise<boolean>;
 }

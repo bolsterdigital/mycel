@@ -267,6 +267,7 @@ export * from './launch/service.js';
 export * from './starter/model.js';
 export * from './starter/ports.js';
 export * from './starter/service.js';
+export * from './starter/standing.js';
 
 export * from './content/presence/model.js';
 export { type PresenceView } from './content/presence/service.js';

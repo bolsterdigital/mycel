@@ -22,11 +22,12 @@ Every request carries `Authorization: Bearer <PLATFORM_API_TOKEN>`; without it, 
 | --------------------------------------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | `POST /platform/tenants`                                  | `{ slug, name, locales, defaultLocale?, entitlements?, visibility? }` | `201` tenant; `409` on a collision                                                             |
 | `GET /platform/tenants`                                   |                                                                       | `{ tenants: [tenant] }`                                                                        |
-| `GET /platform/tenants/:id`                               |                                                                       | tenant, or `404`                                                                               |
+| `GET /platform/tenants/:id`                               |                                                                       | tenant with its `starter`, or `404`                                                            |
 | `GET /platform/tenants/:id/usage`                         |                                                                       | usage, or `404`                                                                                |
 | `GET /platform/tenants/:id/invitations`                   |                                                                       | `{ invitations: [{ operatorId, email, invitedAt }] }`, or `404`                                |
 | `GET /platform/tenants/:id/members`                       |                                                                       | `{ members: [{ operatorId, email, invitationOpen }] }`, or `404`                               |
 | `POST /platform/tenants/:id/invitations/:operatorId/send` |                                                                       | the invitation; `409` when it was used or a mail went today, `403` for a suspended site, `404` |
+| `POST /platform/tenants/:id/starter`                      | the organisation's answers ([below](#filling-a-new-site))             | `202` starter; `409` for a site with content of its own, `403` for a suspended site, `404`     |
 | `PUT /platform/tenants/:id/entitlements`                  | the full document (any subset of the keys below)                      | tenant, `400` on an unknown key                                                                |
 | `PUT /platform/tenants/:id/status`                        | `{ status: "active" \| "suspended" }`                                 | tenant                                                                                         |
 | `GET /platform/operators/sites?issuer=…&subject=…`        |                                                                       | `{ sites: [{ tenantId, slug, name, status, adminUrl }] }`; `400` without either parameter      |
@@ -80,7 +81,40 @@ A **tenant** in an answer:
 
 `POST /platform/tenants` refuses an existing slug, a slug whose platform hostname (`<slug>.<PLATFORM_DOMAIN>`) is the host of `PUBLIC_BASE_URL` or a development host, and a slug whose platform hostname some tenant already holds. It creates the platform hostname, verified and primary, in the same transaction.
 
-Every mutation writes one row to the tenant's audit log in the same transaction (`docs/reference/audit.md`): actor kind `platform`, actor id the first eight hex characters of the SHA-256 of the token (the `mycel` CLI writes `cli`), operation `platform.tenant.create`, `platform.set_entitlements`, `platform.set_status`, `platform.operator.erase` (one row per affected site), `platform.visits.connect`, `platform.visits.disconnect` or `platform.tenant.admin_restore`. A refused mutation writes nothing. The server log keeps one operational line per mutation as well.
+Every mutation writes one row to the tenant's audit log in the same transaction (`docs/reference/audit.md`): actor kind `platform`, actor id the first eight hex characters of the SHA-256 of the token (the `mycel` CLI writes `cli`), operation `platform.tenant.create`, `platform.set_entitlements`, `platform.set_status`, `platform.starter.request`, `platform.operator.erase` (one row per affected site), `platform.visits.connect`, `platform.visits.disconnect` or `platform.tenant.admin_restore`. A refused mutation writes nothing. The server log keeps one operational line per mutation as well.
+
+## Filling a new site
+
+A new site can start with examples: a small, finished campaign about the organisation's topic ([starter.md](starter.md)). `POST /platform/tenants/:id/starter` asks for them, with what the organisation told the hoster as the body. The fields are those of [starter.md § Asking](starter.md#asking), and every one may be left out; `name` and `locale` are then the site's own.
+
+```json
+{ "topic": "nature_climate", "organisation": "residents", "goals": ["petition", "news"] }
+```
+
+It answers `202` at once with the site's **starter**; the worker makes the examples. `GET /platform/tenants/:id` gives the same object as `starter`, null for a site that never asked. The list of tenants and the answer to a change leave it out.
+
+```json
+{
+  "pack": "campaign",
+  "state": "placed",
+  "links": {
+    "site": "https://wilg.example.eu/_pass",
+    "petition": "https://admin.example.eu/admin/wilg/content/0190…",
+    "news": "https://admin.example.eu/admin/wilg/content/0190…",
+    "branding": "https://admin.example.eu/admin/wilg/site?section=brand",
+    "team": "https://admin.example.eu/admin/wilg/leden"
+  },
+  "touched_at": null
+}
+```
+
+**How far.** `state` is `queued` until the worker is done, then `placed`, or `failed` after three runs that did not finish. Read it every few seconds; how long it takes is in [starter.md](starter.md#how-it-is-placed). Asking again changes nothing while the site waits or once it is filled, and tries again after `failed`.
+
+**Where to.** `links` are there from `placed` on, whole addresses for the mail that welcomes somebody; use them as they come. `site` is the site itself, and lets a member of the team in while it is closed, after the login. `petition` and `news` open the example petition and an example article in the editor; each is found by its address, so it is left out when it was never asked for, was removed or moved to another address. `branding` is where the logo goes in; the colours are the entry above it in the same menu. `team` is the team screen.
+
+**Whether somebody began.** `touched_at` is when a person, or a key somebody made, first changed the site: its pages, menu, look, forms, campaigns or files. A login, an invitation, a signature and the examples themselves do not count. It is a time and nothing else, never who or what. It comes from the site's audit log and reaches back as far as that is kept (`AUDIT_RETENTION_DAYS`), so keep the first answer that is not null.
+
+Refused with `409` for a site that has a page, an article or a form of its own, with `403` for a suspended site and with `400`, naming the field, for an answer that does not fit. A closed site is filled and stays closed. Both routes work in the site's own transaction, like the usage: the platform role has no right on the starter or on anything a site holds (ADR 011). The request that puts a site in the queue is audited in the site's log; what the organisation answered is in no audit row and no log line.
 
 ## Erasing an operator and restoring an admin
 

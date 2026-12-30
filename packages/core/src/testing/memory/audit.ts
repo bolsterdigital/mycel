@@ -27,5 +27,17 @@ export function memoryAudit(s: TenantStore): AuditLog {
         .slice(0, limit)
         .map((r) => ({ ...r }));
     },
+    async firstSuccess({ actorKinds, operations }) {
+      const first = s.audit
+        .filter(
+          (r) =>
+            r.result === 'ok' &&
+            actorKinds.includes(r.actorKind) &&
+            operations.includes(r.operation)
+        )
+        .sort(newestFirst)
+        .at(-1);
+      return first?.occurredAt ?? null;
+    },
   };
 }

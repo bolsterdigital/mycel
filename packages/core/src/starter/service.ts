@@ -8,11 +8,15 @@
 // a site that has them is left alone.
 //
 // Not in the use-case registry: a site does not ask for its own examples, its hoster does, once,
-// before anybody works in it (the CLI, `mycel tenants starter`).
+// before anybody works in it: `mycel tenants starter`, or the platform API. Both call
+// `requestStarter`, in the site's own transaction, so both refuse and accept the same things and
+// neither can leave out the audit row, which no Invoker writes here.
 // Rejected: filling the site inside `createTenant` (minutes in a platform transaction that has no
 // tenant context), and copying a finished example site row by row (skips every check, and carries
 // that site's ids and dates along).
 
+import { hashInput } from '../audit/model.js';
+import '../audit/ports.js';
 import { UseCaseError } from '../errors.js';
 import { requireActive } from '../entitlements/guards.js';
 import { zodIssues, type Invoker } from '../invoke.js';
@@ -41,18 +45,28 @@ async function hasContent(ctx: TransactionContext): Promise<boolean> {
   return total > 0 || (await ctx.forms.list()).length > 0;
 }
 
+/** `raw` with the site's own name and first language where it leaves them out. */
+const withDefaults = (raw: unknown, { name, defaultLocale }: StarterSite): unknown =>
+  typeof raw === 'object' && raw !== null && !Array.isArray(raw)
+    ? { name, locale: defaultLocale, ...raw }
+    : raw;
+
+export type StarterSite = Pick<TenantInfo, 'name' | 'defaultLocale' | 'locales'>;
+
 /**
  * Put the examples of `raw` in the queue for this site and answer where it stands. Asked again
  * while they wait it changes nothing, and neither does it once they are there; after a failure it
- * tries again.
+ * tries again. A request that does put the site in the queue leaves one audit row, which names
+ * `by`: the fingerprint of the platform token, or `cli`.
  */
 export async function requestStarter(
   ctx: TransactionContext,
-  site: Pick<TenantInfo, 'locales'>,
-  raw: unknown
+  site: StarterSite,
+  raw: unknown,
+  by: { actorId: string; requestId: string | null }
 ): Promise<StarterRecord> {
   requireActive(ctx.principal);
-  const parsed = StarterInput.safeParse(raw);
+  const parsed = StarterInput.safeParse(withDefaults(raw, site));
   if (!parsed.success)
     throw new UseCaseError(
       'invalid_input',
@@ -75,11 +89,25 @@ export async function requestStarter(
       'conflict',
       'this site already has pages, articles or forms; the examples only go into an empty site'
     );
-  if (current?.state !== 'queued') await ctx.starter.request(input, now);
+  const { tenantId } = ctx.principal;
+  if (await ctx.starter.request(input, now))
+    await ctx.audit.record({
+      id: ctx.ids.next(),
+      tenantId,
+      occurredAt: now,
+      actorKind: 'platform',
+      actorId: by.actorId,
+      operation: 'platform.starter.request',
+      effect: null,
+      inputHash: await hashInput(ctx.inputHasher, input),
+      result: 'ok',
+      requestId: by.requestId,
+      subjectId: tenantId,
+    });
   // Also for a site that is waiting: a job that is still there is left as it is.
   await ctx.jobs.enqueue({
     type: 'starter.place',
-    key: jobKey('starter.place', ctx.principal.tenantId),
+    key: jobKey('starter.place', tenantId),
     runAt: now,
     payload: input,
   });

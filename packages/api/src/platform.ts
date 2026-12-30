@@ -31,6 +31,7 @@ import {
   notFound,
   type SiteMember,
   SiteVisibility,
+  type StarterStanding,
   TenantRemovalInput,
   type TenantRemoval,
   TenantStatus,
@@ -59,6 +60,11 @@ export interface PlatformTenantView {
   entitlements: Entitlements;
 }
 
+/** One tenant asked for by id: also how far its examples are; null for a site that never asked. */
+export interface PlatformTenantDetail extends PlatformTenantView {
+  starter: StarterStanding | null;
+}
+
 /** The platform functions of packages/db, bound to the authentication login (compose.ts). */
 export interface PlatformStore {
   create(input: {
@@ -70,7 +76,7 @@ export interface PlatformStore {
     visibility?: SiteVisibility | undefined;
   }): Promise<PlatformTenantView>;
   list(): Promise<PlatformTenantView[]>;
-  get(id: string): Promise<PlatformTenantView | null>;
+  get(id: string): Promise<PlatformTenantDetail | null>;
   setEntitlements(id: string, document: unknown): Promise<PlatformTenantView | null>;
   setStatus(id: string, status: TenantStatus): Promise<PlatformTenantView | null>;
   /** What `tenant.usage.get` answers the site's own admin; null for an unknown tenant. */
@@ -92,6 +98,11 @@ export interface PlatformStore {
   sitesOf(identity: OperatorIdentity): Promise<OperatorSite[]>;
   /** Send the mail of one open invitation, once a day at most; null for an unknown tenant. */
   sendInvitation(id: string, operatorId: string): Promise<OpenInvitation | null>;
+  /**
+   * Put the examples of a new site in the queue, in its own transaction; the worker places them.
+   * `input` is a `StarterInput` as it came in. Null for an unknown tenant.
+   */
+  requestStarter(id: string, input: unknown): Promise<StarterStanding | null>;
   /** ADR 035 rules 1 to 3: the account, its memberships and keys on every tenant, by id. */
   eraseOperator(operatorId: string): Promise<OperatorErasureResult>;
   /** ADR 035 rule 3: `tenant:admin` for an address, only on a tenant without an admin. */
@@ -248,6 +259,17 @@ export function createPlatformApp({
     const invitation = found(await store.sendInvitation(id, operatorId));
     log.info('platform: invitation sent', { tenantId: id, operatorId });
     return c.json(invitation);
+  });
+
+  // The one route that puts content in a site: the examples a new one starts with, from the asker's
+  // answers about the organisation (docs/reference/starter.md). Core refuses a site that has
+  // something of its own; the worker places them, and `GET /tenants/:id` says how far it is. The
+  // log names the site, never what was answered.
+  app.post('/tenants/:id/starter', async (c) => {
+    const id = parse(Id, c.req.param('id'));
+    const starter = found(await store.requestStarter(id, await readJson(c.req)));
+    log.info('platform: starter asked', { tenantId: id, state: starter.state });
+    return c.json(starter, 202);
   });
 
   app.put('/tenants/:id/entitlements', async (c) => {
