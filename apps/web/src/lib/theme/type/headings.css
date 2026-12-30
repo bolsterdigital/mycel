@@ -44,6 +44,30 @@ h5,
 h6 {
   font-size: var(--step-0);
 }
+/* The title of a campaign card and of a dossier box is a link, and a link is not hyphenated: a
+   hyphen in a URL reads as another address (base.css). A title is prose, so a word longer than its
+   line breaks with a hyphen there, never without one. Only from fourteen letters, or a title would
+   split "bezuinigingen" on a phone where it fits on the next line; with large text on a narrow
+   screen a shorter word is wider than the card too. A browser that cannot count the letters
+   hyphenates none while the text is small enough. Rejected: the ten letters of a news card
+   (overview.css), whose title is smaller, and every link in a heading, since a text may link an
+   address there. */
+@supports (hyphenate-limit-chars: 14 5 5) {
+  :is(.campaign-card :is(.campaign-intro, .campaign-card-text), .dossier-box)
+    > :is(h2, h3, h4, h5, h6)
+    > a {
+    hyphens: auto;
+    hyphenate-limit-chars: 14 5 5;
+  }
+}
+@container (max-width: 14rem) {
+  :is(.campaign-card :is(.campaign-intro, .campaign-card-text), .dossier-box)
+    > :is(h2, h3, h4, h5, h6)
+    > a {
+    hyphens: auto;
+    hyphenate-limit-chars: auto;
+  }
+}
 /* The flow: the page itself, prose, and the sections that open with a title on the page. `:where`
    keeps the weight of an element, so a component's own margin still wins. A new section that
    opens with a title joins this list; a card or panel never does, and sets its own distance. */
