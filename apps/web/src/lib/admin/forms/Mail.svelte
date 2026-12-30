@@ -1,8 +1,13 @@
 <!-- Private mail settings stay versioned. A contact receipt and subscription opt-in copy
-     have separate roles, so turning off a receipt cannot turn off double opt-in. -->
+     have separate roles, so turning off a receipt cannot turn off double opt-in. One part is
+     edited at a time and stands in sight; a notification at rest is a navigation row, as a field
+     of the form is. Folded are the templates, which most forms have none of, the condition and
+     the spare places for recipients. Rejected: a fold per notification, a press to find the
+     button that opens it, and folds in there for its condition and its template. -->
 <script lang="ts">
-  import { Actions, Button, Checkbox, Field, Fieldset } from '../ui/index.js';
-  import { ui } from '../../../i18n/index.js';
+  import '../navigation/menu-list.css';
+  import { Actions, Button, Checkbox, Field, Fieldset, Fold, RowAction } from '../ui/index.js';
+  import { fill, ui } from '../../../i18n/index.js';
   import {
     JOINING_KINDS,
     pickAny,
@@ -14,6 +19,7 @@
   import { settingsDestination, type SettingsDraft } from './settings-navigation.js';
   import Condition from './Condition.svelte';
   import CopyFields from './CopyFields.svelte';
+  import { conditionText } from './field-list.js';
 
   let {
     form,
@@ -78,6 +84,11 @@
     'data-unsaved': '',
     'data-dirty': draft ? 'true' : undefined,
   });
+  /** Where a button leads: while something is edited the draft comes first, so it posts. */
+  const go = (target: string) =>
+    edit && editable
+      ? { form: 'settings-editor', name: 'leave', value: target, formnovalidate: true }
+      : { href: settingsDestination(basePath, context, target)! };
   const copy = (prefix: string, saved?: Record<string, string>) =>
     posted
       ? Object.fromEntries(locales.map((lang) => [lang, posted?.[prefix + '.' + lang] ?? '']))
@@ -127,26 +138,51 @@
       t('admin.forms.visitorConfirmation')
     )}
   {/if}
+  {#if joins && (receipt || edit === 'receipt')}
+    <h4>{t('admin.forms.receipt')}</h4>
+    {#if visible('receipt')}{@render editReceipt(receipt)}
+    {:else}{@render destination('edit:receipt', t('admin.forms.editMail'))}{/if}
+  {/if}
 
   <h3>{t('admin.forms.notifications')}</h3>
-  {#each notifications as action (action.id)}
-    {@const section = 'action:' + action.id}
-    <details id="mail-{action.id}" open={edit === section}>
-      <summary>
-        {action.recipients.join(', ')}
-        {' · '}
-        {t(action.enabled ? 'admin.forms.mailOn' : 'admin.forms.mailOff')}
-      </summary>
-      {#if visible(section)}
-        {@render editNotification(action)}
-      {:else}
-        <Actions stack>
-          {@render destination('edit:' + section, t('admin.forms.editMail'))}
-          {@render destination('preview:' + action.id, t('admin.forms.previewNotification'))}
-        </Actions>
-      {/if}
-    </details>
-  {/each}
+  {#if notifications.length}
+    <ul class="ui-menu-list" role="list">
+      {#each notifications as action (action.id)}
+        {@const section = 'action:' + action.id}
+        {@const title = action.recipients.join(', ')}
+        {@const facts = [
+          t(action.enabled ? 'admin.forms.mailOn' : 'admin.forms.mailOff'),
+          ...(action.when
+            ? [conditionText(action.when, { fields: form.fields, t, locale, fallback })]
+            : []),
+        ]}
+        <li id="mail-{action.id}">
+          {#if visible(section)}
+            <div class="ui-menu-item">
+              <h4>
+                {#each title.split(/(?<=@)/) as part, i}{#if i}<wbr />{/if}{part}{/each}
+              </h4>
+              {@render editNotification(action)}
+            </div>
+          {:else}
+            <div class="ui-menu-item navigation">
+              <RowAction {title} {...go('edit:' + section)}>
+                {facts.join(' · ')}
+                {#snippet actions()}
+                  <Button
+                    variant="link"
+                    {...go('preview:' + action.id)}
+                    aria-label="{t('admin.forms.previewNotification')}, {title}"
+                    >{t('admin.forms.previewNotification')}</Button
+                  >
+                {/snippet}
+              </RowAction>
+            </div>
+          {/if}
+        </li>
+      {/each}
+    </ul>
+  {/if}
   {#if missingAction}
     {@render editNotification(undefined)}
   {/if}
@@ -161,33 +197,36 @@
     </div>
   {/if}
 
-  {#if editable || state.value.templates.length || (joins && receipt)}
-    <details
-      id="form-mail-advanced"
-      open={edit.startsWith('template:') || (joins && edit === 'receipt')}
+  {#if templates.length}
+    <Fold
+      id="form-mail-templates"
+      label={t('admin.forms.templates')}
+      current={state.value.templates.map(({ id }) => id).join(', ') || undefined}
+      open={edit.startsWith('template:')}
     >
-      <summary>{t('admin.forms.advanced')}</summary>
-      {#if joins && (receipt || edit === 'receipt')}
-        <h4>{t('admin.forms.receipt')}</h4>
-        {#if visible('receipt')}{@render editReceipt(receipt)}
-        {:else}{@render destination('edit:receipt', t('admin.forms.editMail'))}{/if}
+      {@const others = templates.filter((item) => !visible('template:' + (item?.id ?? '')))}
+      {#if others.length}
+        <Actions stack>
+          {#each others as template (template?.id)}
+            {@render destination(
+              'edit:template:' + (template?.id ?? ''),
+              template
+                ? fill(t('admin.forms.editTemplate'), { id: template.id })
+                : t('admin.forms.newTemplate')
+            )}
+          {/each}
+        </Actions>
       {/if}
-      <h4>{t('admin.forms.templates')}</h4>
-      {#each templates as template, index}
-        {@const section = 'template:' + (template?.id ?? '')}
-        <details open={edit === section}>
-          <summary>{template?.id ?? t('admin.forms.newTemplate')}</summary>
-          {#if visible(section)}
-            {@render editTemplate(index, template)}
-          {:else}
-            {@render destination('edit:' + section, t('admin.forms.editMail'))}
-          {/if}
-        </details>
+      {#each templates as template, index (template?.id)}
+        {#if visible('template:' + (template?.id ?? ''))}
+          <h4>{template?.id ?? t('admin.forms.newTemplate')}</h4>
+          {@render editTemplate(index, template)}
+        {/if}
       {/each}
       {#if missingTemplate}
         {@render editTemplate(templates.length)}
       {/if}
-    </details>
+    </Fold>
   {/if}
 </div>
 
@@ -222,15 +261,7 @@
 {/snippet}
 
 {#snippet destination(target: string, label: string)}
-  {#if edit && editable}
-    <Button form="settings-editor" name="leave" value={target} formnovalidate variant="secondary"
-      >{label}</Button
-    >
-  {:else}
-    <Button href={settingsDestination(basePath, context, target)!} variant="secondary"
-      >{label}</Button
-    >
-  {/if}
+  <Button variant="secondary" {...go(target)}>{label}</Button>
 {/snippet}
 
 {#snippet base(command?: string)}
@@ -264,28 +295,27 @@
 
 {#snippet reference(id: string, ref?: FormMailAction['template'])}
   {@render copyFields(id, ref?.override)}
-  <details open={!!draft && !!posted?.templateId}>
-    <summary>{t('admin.forms.advanced')}</summary>
-    <Field id="{id}-template" label={t('admin.forms.templateId')} {locale}>
+  {@const chosen = posted ? posted.templateId : ref?.templateId}
+  {#if state.value.templates.length || chosen}
+    <Field
+      id="{id}-template"
+      label={t('admin.forms.templateId')}
+      hint={t('admin.forms.templateHint')}
+      {locale}
+    >
       {#snippet control(attrs)}
         <select {...attrs} name="templateId" disabled={!editable}>
           <option value=""></option>
-          {#if posted?.templateId && !state.value.templates.some((template) => template.id === posted?.templateId)}
-            <option value={posted.templateId} selected>{posted.templateId}</option>
+          {#if chosen && !state.value.templates.some((template) => template.id === chosen)}
+            <option value={chosen} selected>{chosen}</option>
           {/if}
           {#each state.value.templates as template (template.id)}
-            <option
-              value={template.id}
-              selected={template.id === (posted?.templateId ?? ref?.templateId)}
-            >
-              {template.id}
-            </option>
+            <option value={template.id} selected={template.id === chosen}>{template.id}</option>
           {/each}
         </select>
       {/snippet}
     </Field>
-    <p>{t('admin.forms.override')}</p>
-  </details>
+  {/if}
 {/snippet}
 
 {#snippet editReceipt(action?: FormMailAction)}
@@ -300,19 +330,17 @@
     />
     {@render reference('receipt', action?.template)}
     {#if action?.when || posted?.['when.mode']}
-      <details open={!!posted?.['when.mode']}>
-        <summary>{t('admin.forms.condition')}</summary>
-        <Condition
-          scope="receipt"
-          prefix="when"
-          label={t('admin.forms.condition')}
-          {locale}
-          {fallback}
-          fields={form.fields}
-          value={action?.when}
-          {posted}
-        />
-      </details>
+      <Condition
+        fold
+        scope="receipt"
+        prefix="when"
+        label={t('admin.forms.condition')}
+        {locale}
+        {fallback}
+        fields={form.fields}
+        value={action?.when}
+        {posted}
+      />
     {/if}
     <Actions><Button disabled={!editable}>{t('admin.forms.save')}</Button></Actions>
   </form>
@@ -337,15 +365,18 @@
         {@render recipient(id, recipients, index)}
       {/each}
       {#if visible < 8 && editable}
-        <details open={recipients.slice(visible).some(Boolean)}>
-          <summary>{t('admin.forms.moreRecipients')}</summary>
+        <Fold
+          label={t('admin.forms.moreRecipients')}
+          open={recipients.slice(visible).some(Boolean)}
+        >
           {#each Array.from({ length: 8 - visible }, (_, offset) => visible + offset) as index}
             {@render recipient(id, recipients, index)}
           {/each}
-        </details>
+        </Fold>
       {/if}
     </Fieldset>
     <Condition
+      fold
       scope={id}
       prefix="when"
       label={t('admin.forms.whenSend')}
@@ -387,7 +418,14 @@
 {/snippet}
 
 <style>
-  summary {
+  /* Addresses and keys: a hyphen at the end of a line would read as part of them. An address
+     breaks after its @ first, as in its row at rest (RowAction). */
+  h4 {
+    hyphens: none;
     overflow-wrap: anywhere;
+  }
+  /* The link and its action fill the card, as on a field of the form. */
+  .navigation {
+    padding: 0;
   }
 </style>

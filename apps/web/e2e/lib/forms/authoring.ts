@@ -61,9 +61,14 @@ export async function authorForm(page: Page, locale: string) {
     .filter({ has: page.locator('form[action="?/feed"]') })
     .last();
   await feed.locator('summary').first().click();
+  // A refused feed stands open again, under the notice that says why.
+  await feed.locator('[name="id"]').fill('news');
+  await feed.locator('[name="scope"]').fill('elsewhere');
+  await feed.locator('[name="command"][value="feed"]').click();
+  await expect(page.getByRole('alert')).toBeVisible();
   await feed.locator('[name="id"]').fill('news');
   await feed.locator('[name="command"][value="feed"]').click();
-  await expect(page.locator('main')).toContainText('news');
+  await expect(page.locator('#feeds summary').first()).toContainText('news');
   await page.goto(formPath + '/settings/notifications');
   const [actionId] = await configureMessages(page);
   const preview = page.locator('form[action="?/preview"]');
@@ -397,10 +402,8 @@ async function configureMessages(page: Page) {
     ['other', 'Beta', 'other'],
   ]) {
     const template = page.locator('#settings-editor');
-    await page.locator('#form-mail-advanced > summary').click();
-    const createTemplate = page.locator('a[href*="editMail=template%3A#"]');
-    await createTemplate.locator('..').locator(':scope > summary').click();
-    await createTemplate.click();
+    await page.locator('#form-mail-templates > summary').click();
+    await page.locator('a[href*="editMail=template%3A#"]').click();
     await template.locator('[name="id"]').fill(id!);
     for (const lang of ['nl', 'en']) {
       await template.locator(`[name="subject.${lang}"]`).fill(subject!);
@@ -410,19 +413,14 @@ async function configureMessages(page: Page) {
     const action = page.locator('#mail-new');
     await action.locator('a').click();
     await action.locator('[name="recipient"]').first().fill('team@example.org');
-    await action.getByText(/^(Advanced|Geavanceerd)$/).click();
     await action.locator('[name="templateId"]').selectOption(id!);
+    await action.locator('details:has([name="when.mode"]) > summary').click();
     await action.locator('[name="when.mode"]').selectOption('atom');
-    await action
-      .locator('fieldset')
-      .filter({ has: page.locator('[name="when.mode"]') })
-      .locator('details > summary')
-      .click();
     await action.locator('[name="when.0.field"]').selectOption('onderwerp');
     await action.locator('[name="when.0.value"]').fill(topic!);
     await action.locator('button[type="submit"]').click();
     await expect(page.locator('[role="alert"]')).toHaveCount(0);
-    const saved = page.locator('details[id^="mail-notification-"]').last();
+    const saved = page.locator('li[id^="mail-notification-"]').last();
     ids.push((await saved.getAttribute('id'))!.slice('mail-'.length));
   }
   return ids;

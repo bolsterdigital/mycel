@@ -1,9 +1,9 @@
 <!-- Summarise the stored field without opening its controls. Show the triggering field and
      option in the current language so a generic "conditional" badge is not the only signal. -->
 <script lang="ts">
-  import { pickAny, type FormField } from '@mycel/core';
+  import type { FormField } from '@mycel/core';
   import { fill, ui } from '../../../i18n/index.js';
-  import { conditionAtoms, fieldKey } from './field-list.js';
+  import { conditionText } from './field-list.js';
 
   let {
     field,
@@ -56,27 +56,7 @@
 {/if}
 
 {#snippet condition(predicate: NonNullable<FormField['activeWhen']>, heading: string)}
-  <span class="fact">
-    {heading}:
-    {#each conditionAtoms(predicate) as atom, index}
-      {@const source = fields.find((candidate) => fieldKey(candidate) === atom.fieldId)}
-      {@const sourceLabel = source
-        ? (pickAny(source.label, locale, fallback) ?? source.name)
-        : atom.fieldId}
-      {@const option =
-        source && 'options' in source && 'value' in atom
-          ? source.options.find((item) => item.value === atom.value)
-          : undefined}
-      {#if index && 'conditions' in predicate}
-        {t(`admin.forms.conditionJoin.${predicate.op}`)}
-      {/if}
-      {sourceLabel}
-      {t(`admin.forms.${atom.op}`)}
-      {#if 'value' in atom}{option
-          ? (pickAny(option.label, locale, fallback) ?? option.value)
-          : String(atom.value)}{/if}
-    {/each}
-  </span>
+  <span class="fact">{heading}: {conditionText(predicate, { fields, t, locale, fallback })}</span>
 {/snippet}
 
 <style>
