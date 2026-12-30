@@ -264,6 +264,7 @@ import {
 } from './tenants/service.js';
 import { getSiteVisibility, updateSiteVisibility } from './visibility/service.js';
 import { deleteExamples, listExamples } from './starter/examples.js';
+import { completeFirstSteps, listFirstSteps, updateFirstSteps } from './starter/steps.js';
 import { listExports, requestExport } from './tenants/exports.js';
 import {
   checkNavigationUseCase,
@@ -565,6 +566,9 @@ export const useCases = {
   updateLaunchStep,
   getResultMails,
   updateResultMails,
+  listFirstSteps,
+  completeFirstSteps,
+  updateFirstSteps,
   listAnnouncements,
   getAnnouncement,
   createAnnouncement,

@@ -170,6 +170,12 @@
       align-items: start;
     }
   }
+  /* A badge breaks between words only, so a column of statuses is as wide as its longest word. The
+     hyphenation it inherited let the column shrink to a syllable. Rejected: `nowrap`, which gives a
+     status of four words a line of its own length on a phone. */
+  .ui-badge {
+    hyphens: manual;
+  }
   /* The status and the other languages of a row share its one line. */
   .ui-table td:has(> .ui-badge + .ui-locale-codes) {
     white-space: nowrap;

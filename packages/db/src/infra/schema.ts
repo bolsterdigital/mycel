@@ -773,6 +773,7 @@ export interface Database extends AssistTables {
     created_at: Timestamp;
     attention_seen_at: Timestamp | null;
     result_mails_off: Generated<string[]>;
+    first_steps_hidden: Generated<boolean>;
   };
   result_mails: {
     tenant_id: string;

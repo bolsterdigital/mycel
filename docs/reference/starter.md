@@ -57,7 +57,7 @@ One row per site, `site_starter` (migration 0119), read with `ctx.starter.get()`
 | `placed` | everything is there                | changes nothing, whatever the site did with it since                 |
 | `failed` | three runs in a row did not finish | puts it back in the queue; what is there stays and the rest is added |
 
-The row says which pack, language and topic, and when it was asked and settled. It holds no answers and nobody's name. Whoever asked, a request that puts the site in the queue leaves one row in the site's audit log, `platform.starter.request`; a request that changes nothing, or is refused, leaves none. What was asked travels in the payload of the job, which is deleted with it: thirty days after it finished (`JOBS_RETENTION_DAYS`). The row goes along in an export and with the removal of a site.
+The row says which pack, language and topic, when it was asked and settled, and when each of the [first steps](#first-steps) was first found done. It holds no answers and nobody's name. Whoever asked, a request that puts the site in the queue leaves one row in the site's audit log, `platform.starter.request`; a request that changes nothing, or is refused, leaves none. What was asked travels in the payload of the job, which is deleted with it: thirty days after it finished (`JOBS_RETENTION_DAYS`). The row goes along in an export and with the removal of a site.
 
 ## How it is placed
 
@@ -78,6 +78,27 @@ A page or article stays an example while the starter sent every revision of it. 
 | The home page                               | Always stays. While it is an example itself, the button in its header, the card of the petition and the news go when they have nothing left to lead to. The starter sends that revision, so the home page still is an example     |
 | The petition                                | Closes and is archived, which cannot be undone. Its form stays, since no use case deletes a form, and so does everyone who signed                                                                                                 |
 | An example that something of the site needs | Stays, with the reason: `linked` (a page or article of their own leads to it, named in `by`), `campaign` (someone changed the petition itself), `menu` (other lines hang under it), `announcement` (a bar that is on leads to it) |
+
+## First steps
+
+The dashboard of a site that came filled opens with what a team does first to make it its own (`steps.ts`). Nobody ticks a step off; each follows from the site itself.
+
+| Step        | Done when                                                               | Shown to                  |
+| ----------- | ----------------------------------------------------------------------- | ------------------------- |
+| `view`      | a member of the team saw the closed site; an open site has no such step | everyone                  |
+| `branding`  | there is a logo, and the main colour is no longer that of the topic     | who writes content        |
+| `petition`  | somebody saved the example petition                                     | who writes content        |
+| `signature` | somebody signed it, and confirmed                                       | everyone                  |
+| `team`      | there is a second member, or an open invitation                         | the site's administrators |
+| `examples`  | nothing is left that clearing would take away                           | who writes and publishes  |
+
+A site without a petition has neither `petition` nor `signature`, and neither has one that cleared it away unused.
+
+**What was done stays done.** The view of a closed site, a signature, a colleague and a logo can go again, so the moment a step was first found done is kept on the row, in `steps`. Whoever looks keeps it: the dashboard, and the hoster who reads the site ([platform-api.md](platform-api.md#filling-a-new-site)). It is therefore at most one look later than what it is about. Only `view` is kept at the moment itself, since nothing of it is left a day later.
+
+**When it goes.** The block is gone once every step is done. A member can hide it before that, for themselves alone (`tenant_memberships.first_steps_hidden`, which is not in an export). The use cases are `tenant.first_step.list`, `tenant.first_step.complete`, which keeps the moments, and `tenant.first_step.update`, which hides the steps or brings them back.
+
+**A manual beside them.** With `ADMIN_MANUAL_URL` every step links to the hoster's own manual, in a new tab. The setting is one address: `{topic}` becomes the word of the step in the table above, and `{locale}`, for a manual in more than one language, the language of the admin (`nl` or `en`), as in `https://docs.example.org/{locale}/{topic}`. The manual needs a page for each of the six words. Without the setting there are no such links.
 
 ## Adding a topic or a language
 

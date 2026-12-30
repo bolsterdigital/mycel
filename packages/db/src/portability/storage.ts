@@ -874,7 +874,7 @@ export const STORAGE = {
     copies: IDS_ONLY,
     retention: { kind: 'kept', why: 'until the platform disconnects the site' },
   },
-  // Which examples a new site got and when (0119); not who asked for them.
+  // Which examples a new site got, when, and when its first steps were done (0119, 0123); never who.
   site_starter: { category: 'site', owner: 'tenant', copies: [], retention: SITE_KEPT },
   // What a person decided per launch step (0085); the note is free text an administrator writes.
   launch_steps: {

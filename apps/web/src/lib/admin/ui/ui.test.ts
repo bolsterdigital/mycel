@@ -1246,13 +1246,13 @@ describe('DashboardWidget', () => {
       children: text('3 of 5'),
     });
     expect(out).toMatch(
-      /^<section class="ui-widget" aria-labelledby="w"><h2 class="ui-widget-title" id="w">Usage and limits<\/h2>\s*<span>3 of 5<\/span>/
+      /^<section class="ui-widget[^"]*" aria-labelledby="w"><h2 class="ui-widget-title[^"]*" id="w">Usage and limits<\/h2>\s*<span>3 of 5<\/span>/
     );
   });
   it('says in the admin locale that an empty widget comes later', () => {
     const out = html(DashboardWidget, { id: 'w', title: 'Bezoek', locale: 'nl', level: 3 });
-    expect(out).toContain('class="ui-widget empty"');
-    expect(out).toContain('<h3 class="ui-widget-title" id="w">Bezoek</h3>');
+    expect(out).toContain('class="ui-widget empty');
+    expect(out).toMatch(/<h3 class="ui-widget-title[^"]*" id="w">Bezoek<\/h3>/);
     expect(out).toContain('<p class="ui-widget-later">Komt later.</p>');
   });
 });

@@ -18,6 +18,7 @@
 
 import '../operators/ports.js';
 import type { TransactionContext } from '../ports.js';
+import '../starter/ports.js';
 import { sha256Hex } from '../util/digest.js';
 import { randomToken } from '../util/token.js';
 import './ports.js';
@@ -78,7 +79,11 @@ export async function redeemSitePassCode(
     { codeHash: await sha256Hex(code), stateHash: await sha256Hex(secret) },
     { tokenHash: await sha256Hex(token), at, expiresAt }
   );
-  return redeemed ? { token, expiresAt } : null;
+  if (!redeemed) return null;
+  // Somebody of the team saw the site. The pass is gone in a day, so this is the one moment to keep
+  // it for the first steps of a site that came filled (starter/steps.ts); any other keeps nothing.
+  await ctx.starter.keepSteps(['view'], at);
+  return { token, expiresAt };
 }
 
 export const sitePassStands = async (ctx: TransactionContext, token: string): Promise<boolean> =>

@@ -159,11 +159,14 @@ describe.skipIf(skip)('filling a new site over the platform API', () => {
         branding: `${site}/site?section=brand`,
         team: `${site}/leden`,
       },
+      // No petition came with this site, and nothing on it is an example that can still go.
+      steps: { view: null, branding: null, team: null, examples: expect.any(String) },
       touched_at: null,
     };
-    expect(await read()).toEqual(placed);
-    // Asked again, a filled site stays as it is and says so.
-    expect(await (await ask()).json()).toEqual(placed);
+    const first = await read();
+    expect(first).toEqual(placed);
+    // Asked again, a filled site stays as it is and says so, down to the moment of a first step.
+    expect(await (await ask()).json()).toEqual(first);
 
     const actor = { kind: 'operator' as const, operatorId: uuidv7() };
     const somebody = principal({ tenantId: id, actor });

@@ -6,7 +6,10 @@
      too narrow for both has them under the link, always in sight. An email address in the title
      may break after its @, and there first. Rejected: a menu there, one more
      step for the two actions that fit, and the actions after the chevron, which then stands halfway
-     the row. -->
+     the row.
+     `lead` stands before the title, inside the link: the mark of a step, which its facts repeat in
+     words. In a row with no room for a long word beside it, it shares a first line with the chevron.
+     A list in a card that has room around it already sets `--row-inline` and `--row-block`. -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import type { HTMLAnchorAttributes, HTMLButtonAttributes } from 'svelte/elements';
@@ -14,11 +17,14 @@
   import RowActions from '../display/RowActions.svelte';
   import Icon from '../Icon.svelte';
 
-  type Props = { title: string; children?: Snippet; actions?: Snippet | undefined } & (
-    | ({ href: string } & Omit<HTMLAnchorAttributes, 'title' | 'children'>)
-    | ({ href?: undefined } & Omit<HTMLButtonAttributes, 'title' | 'children'>)
-  );
-  let { title, children, actions, ...attributes }: Props = $props();
+  type Props = { title: string; children?: Snippet } & (
+    { lead?: undefined; actions?: Snippet | undefined } | { lead: Snippet; actions?: undefined }
+  ) &
+    (
+      | ({ href: string } & Omit<HTMLAnchorAttributes, 'title' | 'children'>)
+      | ({ href?: undefined } & Omit<HTMLButtonAttributes, 'title' | 'children'>)
+    );
+  let { title, children, lead, actions, ...attributes }: Props = $props();
 </script>
 
 {#if actions}
@@ -28,12 +34,17 @@
       <RowActions>{@render actions()}</RowActions>
     </div>
   </div>
+{:else if lead}
+  <div class="host">
+    <div class="row-action with-lead">{@render link()}</div>
+  </div>
 {:else}
   <div class="row-action">{@render link()}</div>
 {/if}
 
 {#snippet link()}
   <Button {...attributes} variant="link">
+    {#if lead}<span class="lead">{@render lead()}</span>{/if}
     <span class="copy">
       <strong
         >{#each title.split(/(?<=@)/) as part, i}{#if i}<wbr />{/if}{part}{/each}</strong
@@ -51,7 +62,7 @@
     justify-content: space-between;
     gap: var(--space-2);
     inline-size: 100%;
-    padding: var(--space-2) min(var(--space-2), 2vw);
+    padding: var(--row-block, var(--space-2)) var(--row-inline, min(var(--space-2), 2vw));
     min-block-size: var(--tap);
     text-decoration: none;
   }
@@ -64,9 +75,17 @@
   .row-action > :global(.ui-button:focus-visible) {
     outline-offset: -2px;
   }
-  .row-action :global(.ui-icon) {
+  .row-action > :global(.ui-button > .ui-icon) {
     flex: none;
     margin-inline-start: auto;
+  }
+  /* On the line of the title, however many lines the facts take. */
+  .lead {
+    display: flex;
+    flex: none;
+    align-items: center;
+    align-self: start;
+    block-size: 1.25em;
   }
   /* A column of a grid would be as wide as its longest word, and an email address ran off the row. */
   .copy {
@@ -86,6 +105,19 @@
   /* Not on a row in a table, whose column would lose the width of its content. */
   .host {
     container-type: inline-size;
+  }
+  @container (width < 14rem) {
+    .with-lead > :global(.ui-button) {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: var(--space-0);
+    }
+    .with-lead .copy {
+      grid-area: 2 / 1 / auto / -1;
+    }
+    .with-lead > :global(.ui-button > .ui-icon) {
+      grid-area: 1 / 2;
+    }
   }
   /* Under the text, whose own room at the bottom the height of an action already gives. */
   .with-actions > :global(.ui-button) {
@@ -126,7 +158,7 @@
     .with-actions .facts {
       grid-area: 2 / 1 / auto / 3;
     }
-    .with-actions :global(.ui-icon) {
+    .with-actions > :global(.ui-button > .ui-icon) {
       grid-area: 1 / 3 / span 2;
     }
     .with-actions > :global(.ui-row-actions) {

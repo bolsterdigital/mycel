@@ -187,6 +187,7 @@ export interface TenantStore {
       createdAt: Date;
       attentionSeenAt?: Date;
       resultMailsOff?: import('../../results/model.js').ResultMail[];
+      firstStepsHidden?: boolean;
     }
   >;
   apiKeys: Map<string, StoredApiKey>;
