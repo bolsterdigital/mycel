@@ -20,6 +20,7 @@ import type { Capability } from '../principal.js';
 import type { UseCaseRegistry } from '../registry.js';
 import type { TenantInfo } from '../tenants/ports.js';
 import { siteAdminUrl, siteUrl } from '../tenants/url.js';
+import { iso } from '../util/date.js';
 import { SITE_PASS_PATH } from '../visibility/pass.js';
 import { starterCopy } from './copy.js';
 import type { StarterPack, StarterState } from './model.js';
@@ -105,6 +106,6 @@ export async function starterStanding(
     pack: row.pack,
     state: row.state,
     ...(row.state === 'placed' && { links: await linksOf(ctx, slug, row.locale) }),
-    touched_at: touched?.toISOString() ?? null,
+    touched_at: iso(touched),
   };
 }

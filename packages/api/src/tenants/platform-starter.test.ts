@@ -13,7 +13,7 @@ import { expectCode, principal, runSuffix } from '@mycel/core/testing';
 import { createDb, uuidv7 } from '@mycel/db';
 import { asRole, closeTenantWork, migrateSchema, requireDatabase } from '@mycel/db/testing';
 import { createApp } from '../app.js';
-import { createRuntime, loadConfig, tokenFingerprint } from '../runtime/compose.js';
+import { createRuntime, loadConfig, tokenFingerprint, type Runtime } from '../runtime/compose.js';
 
 const env = process.env;
 const { skip } = requireDatabase('app', 'auth');
@@ -23,25 +23,9 @@ const ASKED = { name: 'Vrienden van het Wilgenpark', locale: 'nl', topic: 'natur
 describe.skipIf(skip)('filling a new site over the platform API', () => {
   const run = runSuffix();
   const operatorDb = createDb(env['DATABASE_URL']!);
-  const rt = createRuntime(
-    loadConfig({
-      ...env,
-      DATABASE_URL: undefined,
-      SIGNING_SECRET: env['SIGNING_SECRET'] ?? 'conformance-signing-secret',
-      PUBLIC_BASE_URL: 'https://cms.example',
-      SITE_URL_MODE: 'hostnames',
-      PLATFORM_DOMAIN: 'sites.example',
-      MAIL_FROM: env['MAIL_FROM'] ?? 'noreply@example.org',
-      MAILER: 'console',
-      MAIL_SPOOL_DIR: undefined,
-      PLATFORM_API_TOKEN: TOKEN,
-    })
-  );
-  const app = createApp({
-    invoker: rt.invoker,
-    authenticate: rt.authenticateApiKey,
-    platform: rt.platformApi,
-  });
+  // Made in `beforeAll`: collecting this file must not need a database.
+  let rt: Runtime;
+  let app: ReturnType<typeof createApp>;
   const call = (method: string, path: string, body?: unknown) =>
     app.request(`/platform/tenants${path}`, {
       method,
@@ -83,7 +67,28 @@ describe.skipIf(skip)('filling a new site over the platform API', () => {
     };
   }
 
-  beforeAll(() => migrateSchema(env['DATABASE_URL']!));
+  beforeAll(async () => {
+    await migrateSchema(env['DATABASE_URL']!);
+    rt = createRuntime(
+      loadConfig({
+        ...env,
+        DATABASE_URL: undefined,
+        SIGNING_SECRET: env['SIGNING_SECRET'] ?? 'conformance-signing-secret',
+        PUBLIC_BASE_URL: 'https://cms.example',
+        SITE_URL_MODE: 'hostnames',
+        PLATFORM_DOMAIN: 'sites.example',
+        MAIL_FROM: env['MAIL_FROM'] ?? 'noreply@example.org',
+        MAILER: 'console',
+        MAIL_SPOOL_DIR: undefined,
+        PLATFORM_API_TOKEN: TOKEN,
+      })
+    );
+    app = createApp({
+      invoker: rt.invoker,
+      authenticate: rt.authenticateApiKey,
+      platform: rt.platformApi,
+    });
+  });
   afterAll(async () => {
     await closeTenantWork(operatorDb, made);
     await operatorDb.destroy();
