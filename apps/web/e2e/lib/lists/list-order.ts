@@ -22,6 +22,8 @@ const HEADINGS = 45;
 export const LIST_SCREENS: readonly { path: string; tabs?: boolean }[] = [
   { path: 'donations', tabs: true },
   { path: 'donations/recurring', tabs: true },
+  { path: 'campaigns', tabs: true },
+  { path: 'announcements', tabs: true },
   { path: 'supporters' },
   { path: 'nieuwsbrief/abonnees' },
   { path: 'people' },

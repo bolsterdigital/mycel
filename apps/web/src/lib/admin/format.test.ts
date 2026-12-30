@@ -2,7 +2,7 @@
 // in two zones, because the calendar day ("today", "yesterday") is the operator's, not the
 // server's.
 import { describe, expect, it } from 'vitest';
-import { formatWhen } from './format.js';
+import { formatPlanned, formatWhen } from './format.js';
 
 // Friday 30 October 2026, 14:05 in Amsterdam (CET, UTC+1).
 const now = new Date('2026-10-30T13:05:00Z');
@@ -54,5 +54,27 @@ describe('formatWhen', () => {
         relative: false,
       }).text
     ).toBe('30 okt 2026, 13:50');
+  });
+});
+
+describe('formatPlanned', () => {
+  const planned = (iso: string, locale = 'nl', relative = true) =>
+    formatPlanned(iso, { locale, zone: 'Europe/Amsterdam', now, relative }).text;
+
+  it('keeps the time however far away the moment is', () => {
+    expect(planned('2026-10-30T19:00:00Z')).toBe('vandaag 20:00');
+    expect(planned('2026-10-31T08:00:00Z')).toBe('morgen 09:00');
+    expect(planned('2026-11-14T19:00:00Z')).toBe('14 nov, 20:00');
+    expect(planned('2027-01-14T19:00:00Z')).toBe('14 jan 2027, 20:00');
+    expect(planned('2027-01-14T19:00:00Z', 'en')).toBe('Jan 14, 2027, 8:00 PM');
+  });
+
+  it('says the same of a moment that has passed, without counting back', () => {
+    expect(planned('2026-10-30T12:50:00Z')).toBe('vandaag 13:50');
+    expect(planned('2026-10-27T15:30:00Z')).toBe('27 okt, 16:30');
+  });
+
+  it('is absolute on request, like the other dates', () => {
+    expect(planned('2026-10-31T08:00:00Z', 'nl', false)).toBe('31 okt 2026, 09:00');
   });
 });

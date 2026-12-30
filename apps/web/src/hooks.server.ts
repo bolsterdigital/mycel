@@ -137,8 +137,8 @@ export const handle: Handle = async (input) => {
     )
       response.headers.append('link', API_CATALOG_LINK);
     if (kind === 'public') response = conditional(event.request, response);
-    // The previews its own pages frame: the live draft, an e-mail and a form.
-    const framed = /^\/admin\/[^/]+\/preview\/(draft|(email|form)\/[^/]+)$/.test(
+    // The previews its own pages frame: the live draft, an announcement bar, an e-mail and a form.
+    const framed = /^\/admin\/[^/]+\/preview\/(draft|announcement|(email|form)\/[^/]+)$/.test(
       event.url.pathname
     );
     if (framed) {

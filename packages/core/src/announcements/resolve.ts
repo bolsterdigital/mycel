@@ -149,12 +149,15 @@ const inheritedFrom = (found: PublishedTarget | null): InheritedText | null =>
       ? { text: found.title, source: 'title' }
       : null;
 
-/** What the bar says and where it leads in the locale, or null when it has nothing to show. */
+/**
+ * What the bar says and where it leads in the locale, or null when it has nothing to show. `open`
+ * is the campaign people can take part in while the bar shows: any other lends no words (rule 3).
+ */
 function shown(
   bar: Announcement,
   found: PublishedTarget | null,
-  campaign: Campaign | null,
-  { locale, now }: AnnouncementFacts
+  open: Campaign | null,
+  locale: string
 ): ResolvedAnnouncement | null {
   const own = {
     id: bar.id,
@@ -169,7 +172,6 @@ function shown(
   }
   const text = bar.text[locale] ?? inheritedFrom(found)?.text;
   if (!found || !text) return null;
-  const open = campaign && phaseOf(campaign, now) === 'open' ? campaign : null;
   const kind = open ? open.kind : found.profile === 'event' ? 'event' : found.type;
   return {
     ...own,
@@ -196,13 +198,15 @@ function place(bar: Announcement, facts: AnnouncementFacts): Placed {
   // A zone has no address, so it is no target (rule 2).
   const found = published && published.profile !== 'zone' ? published : null;
   const campaign = (itemId && facts.campaigns.get(itemId)) || null;
-  const resolved = shown(bar, found, campaign, facts);
+  const phase = campaign && phaseOf(campaign, now);
 
   const followed =
     bar.end.kind === 'target'
       ? targetEnd(campaign, found?.startsAt ? instantOf(found.startsAt, timeZone) : null, now)
       : null;
-  const unopened = followed && campaign && phaseOf(campaign, now) === 'upcoming' ? campaign : null;
+  // A bar that waits for its campaign shows only once that is open, so it has those words already.
+  const unopened = followed && phase === 'upcoming' ? campaign : null;
+  const resolved = shown(bar, found, phase === 'open' ? campaign : unopened, facts.locale);
   const begin = beginOf(bar);
   const state = (): AnnouncementStanding['state'] => {
     if (!bar.publishedAt) return 'draft';

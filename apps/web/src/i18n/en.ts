@@ -9,6 +9,7 @@
 // the area of the screen that shows it; `catalog.test.ts` refuses a key declared in two areas.
 
 import { admin } from './en/admin.js';
+import { announcement } from './en/announcement.js';
 import { audience } from './en/audience.js';
 import { blocks } from './en/blocks.js';
 import { content } from './en/content.js';
@@ -23,6 +24,7 @@ import { site } from './en/site.js';
 /** The areas in merge order; a key in two of them would be silently overwritten by the spread. */
 export const enAreas = [
   admin,
+  announcement,
   launch,
   podcast,
   profile,
@@ -37,6 +39,7 @@ export const enAreas = [
 
 export const en = {
   ...admin,
+  ...announcement,
   ...launch,
   ...podcast,
   ...profile,

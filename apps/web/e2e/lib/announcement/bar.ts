@@ -101,7 +101,8 @@ async function campaign(
   return landingItemId;
 }
 
-async function seed() {
+/** A site with an open petition and an open signup, an event, and a page with and without a bar. */
+export async function seed() {
   const slug = `balk-${randomBytes(4).toString('hex')}`;
   const { id } = await asOwner((owner) =>
     testTenant(owner, slug, {
@@ -111,14 +112,14 @@ async function seed() {
     })
   );
   const by = systemPrincipal(id, 'e2e');
-  const { petition, event } = await withInvoker(async (invoker) => {
+  const made = await withInvoker(async (invoker) => {
     await page(invoker, by, 'over', { title: { nl: 'Over ons', en: 'About us' } });
-    await page(invoker, by, 'stil', {
-      title: { nl: 'Zonder balk', en: 'Without the bar' },
-      announcement: false,
-    });
-    await campaign(invoker, by, 'aanmelden', 'signup', 0);
     return {
+      silent: await page(invoker, by, 'stil', {
+        title: { nl: 'Zonder balk', en: 'Without the bar' },
+        announcement: false,
+      }),
+      signup: await campaign(invoker, by, 'aanmelden', 'signup', 0),
       petition: await campaign(invoker, by, 'petitie', 'petition', 1_299_999),
       event: await page(invoker, by, 'bewonersavond', {
         profile: 'event',
@@ -127,7 +128,7 @@ async function seed() {
       }),
     };
   });
-  return { slug, by, petition, event };
+  return { slug, by, ...made };
 }
 
 /** Makes a bar and switches it on; the returned function switches it off. */

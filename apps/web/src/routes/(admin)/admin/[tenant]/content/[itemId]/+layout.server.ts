@@ -58,6 +58,7 @@ export const load: LayoutServerLoad = async ({ parent, locals, params, url, cook
     campaign: {
       panel,
       action: `/admin/${tenant.slug}/campaigns/${panel.id}`,
+      announce: `/admin/${tenant.slug}/announcements/new?target=${params.itemId}`,
       outcome: outcome ? { copy: CAMPAIGN_OUTCOMES[outcome], refused: isRefusal(outcome) } : null,
       timeZone: zone !== site ? zone : null,
     },

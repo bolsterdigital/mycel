@@ -5,7 +5,7 @@
 // thank-you view) is the loader's to say; that a bar never leads to the page it stands on is
 // decided here, for every kind of page alike.
 
-import { anonymousPrincipal, publicTally } from '@mycel/core';
+import { anonymousPrincipal, publicTally, type ResolvedAnnouncement } from '@mycel/core';
 import { withBase } from '../../../blocks/rich-text.js';
 import { announcementBar, opensPage, type AnnouncementBar } from '../../../public/announcement.js';
 import { navigationHref } from '../../../public/navigation-href.js';
@@ -23,6 +23,22 @@ const publicCount = tallyMemory({
     runtime().errors.capture(error, { tags: { operation: 'site.announcement.count' } }),
 });
 
+/** A bar in the words, addresses and figures of this site, for its pages and the admin's preview. */
+export async function renderedBar(
+  site: Site,
+  announcement: ResolvedAnnouncement,
+  locale: string
+): Promise<AnnouncementBar> {
+  const { target, campaignId, eventStartsAt } = announcement;
+  return announcementBar(
+    announcement,
+    withBase(sitePath(site, ''), navigationHref(target, locale, site.tenant.defaultLocale)),
+    // An event shows its date, also while people can sign up for it, so it needs no count.
+    campaignId && !eventStartsAt ? await publicCount(site, campaignId) : null,
+    locale
+  );
+}
+
 /** `page` is where the bar would stand: its path from the site's root, and its item if it is one. */
 export async function siteBar(
   site: Site,
@@ -31,17 +47,11 @@ export async function siteBar(
 ): Promise<AnnouncementBar | null> {
   const announcement = await siteAnnouncement(site, locale);
   if (!announcement) return null;
-  const { target, campaignId, eventStartsAt } = announcement;
+  const { target } = announcement;
   if (target.kind === 'content' && target.itemId === page.itemId) return null;
   const href = navigationHref(target, locale, site.tenant.defaultLocale);
   // Compared as public addresses: an editor may paste the full address of a page of this site.
   const absolute = await siteUrls(site);
   if (opensPage(href.startsWith('/') ? absolute(href) : href, absolute(page.path))) return null;
-  return announcementBar(
-    announcement,
-    withBase(sitePath(site, ''), href),
-    // An event shows its date, also while people can sign up for it, so it needs no count.
-    campaignId && !eventStartsAt ? await publicCount(site, campaignId) : null,
-    locale
-  );
+  return renderedBar(site, announcement, locale);
 }

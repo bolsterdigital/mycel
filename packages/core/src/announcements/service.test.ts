@@ -343,6 +343,22 @@ describe('checking a bar before it is saved', () => {
     expect((await t.standing(draft)).state).toBe('draft');
   });
 
+  it('has the words of a campaign that still has to open, since it shows only from then', async () => {
+    const t = setup();
+    const { itemId } = await t.campaign('teken', { open: false });
+    const checked = await t.check({ target: to(itemId) });
+    expect(checked).toMatchObject({
+      announcement: { kind: 'petition', text: 'Red het park' },
+      standing: { state: 'planned', startsAt: null, turns: [] },
+    });
+    // With an end of its own it shows now, while nobody can sign: then it announces a page.
+    const end = { kind: 'at' as const, at: '2027-02-01T08:00:00Z' };
+    expect(await t.check({ target: to(itemId), end })).toMatchObject({
+      announcement: { kind: 'page', campaignId: null },
+      standing: { state: 'showing' },
+    });
+  });
+
   it('answers a period in which it never shows, and refuses what it cannot answer', async () => {
     const t = setup();
     const debate = await t.event('debat', '2027-01-14T20:00');

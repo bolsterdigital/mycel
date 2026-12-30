@@ -255,6 +255,22 @@ const NewAnnouncement = z
   })
   .strict();
 
+/** What a bar would be if it were on now, and what that does to the one visitors see. */
+export const AnnouncementCheck = z.object({
+  /** As visitors get it when it first shows; null when it has nothing to show in this locale. */
+  announcement: ResolvedAnnouncement.nullable(),
+  standing: AnnouncementStanding,
+  defaults: AnnouncementStanding.pick({ endsAt: true, follows: true }).extend({
+    /** Null where the target lends no title: an address, or an item not published here. */
+    text: InheritedText.nullable(),
+    end: AnnouncementEnd,
+  }),
+  showing: z
+    .object({ id: AnnouncementId, text: z.string(), standing: AnnouncementStanding })
+    .nullable(),
+});
+export type AnnouncementCheck = z.infer<typeof AnnouncementCheck>;
+
 export const checkAnnouncement = defineUseCase({
   name: 'site.announcement.check',
   kind: 'query',
@@ -262,19 +278,7 @@ export const checkAnnouncement = defineUseCase({
   description:
     'What an announcement bar with these fields would be in one locale if it were on now, without storing anything: the bar visitors would get, when it would show, and in `defaults` the title and the end it gets without its own. `showing` is another bar that visitors see at this moment, with where that one would stand then. `announcementId` names the bar the fields are a change of. A period in which it can never show is no refusal: it has no `turns`.',
   input: NewAnnouncement.extend({ locale: Locale, announcementId: AnnouncementId.optional() }),
-  output: z.object({
-    /** Null when it has nothing to show in this locale. */
-    announcement: ResolvedAnnouncement.nullable(),
-    standing: AnnouncementStanding,
-    defaults: AnnouncementStanding.pick({ endsAt: true, follows: true }).extend({
-      /** Null where the target lends no title: an address, or an item not published here. */
-      text: InheritedText.nullable(),
-      end: AnnouncementEnd,
-    }),
-    showing: z
-      .object({ id: AnnouncementId, text: z.string(), standing: AnnouncementStanding })
-      .nullable(),
-  }),
+  output: AnnouncementCheck,
   examples: [
     {
       input: {

@@ -1,10 +1,12 @@
 <!-- The campaigns of a site on the overview pattern: per campaign its landing page's
      title (to the page's editor, where the campaign panel is), kind, participation, where the page
      is published and the count, which links to the campaign's result. One primary action: a new campaign, whose kind is chosen on the
-     next screen. Native links and a plain table; nothing needs JavaScript. -->
+     next screen. The announcement bar is the second list here, behind a SubNav of links. Native
+     links and a plain table; nothing needs JavaScript. -->
 <script lang="ts">
   import { pickAny } from '@mycel/core';
-  import { Badge, Button, OverviewPage, Table } from '#lib/admin/ui/index.js';
+  import { campaignTabs } from '#lib/admin/campaigns/tabs.js';
+  import { Badge, Button, OverviewPage, SubNav, Table } from '#lib/admin/ui/index.js';
   import { fill, ui } from '../../../../../i18n/index.js';
   import { countFigures } from '#lib/campaign-count.js';
   import type { PageProps } from './$types';
@@ -28,8 +30,8 @@
   {title}
   locale={data.locale}
   breadcrumb={[{ label: data.tenant.name, href: base }, { label: title }]}
-  description={t('admin.campaign.intro')}
   listTitle={data.archived ? t('admin.campaign.archivedList') : title}
+  listInfo={t('admin.campaign.intro')}
   empty={data.campaigns.length
     ? undefined
     : {
@@ -47,6 +49,7 @@
       >{t(data.archived ? 'admin.campaign.showActive' : 'admin.campaign.showArchived')}</Button
     >
   {/snippet}
+  {#snippet intro()}<SubNav label={title} items={campaignTabs(t, base, 'campaigns')} />{/snippet}
   <Table
     id="campaigns"
     caption={data.archived ? t('admin.campaign.archivedList') : title}
@@ -65,12 +68,12 @@
       {#each data.campaigns as c (c.id)}
         {@const figures = countFigures(c, c.goal?.target ?? null, data.locale)}
         <tr>
-          <td data-label={t('admin.campaign.column.title')}>
+          <th scope="row" data-label={t('admin.campaign.column.title')}>
             {#if c.landing}<a href="{base}/content/{c.landingItemId}"
                 >{pickAny(c.landing.title, data.locale, data.tenant.defaultLocale) ??
                   c.landing.slug}</a
               >{:else}{t('admin.campaign.landingTrashed')}{/if}
-          </td>
+          </th>
           <td data-label={t('admin.campaign.column.kind')}>{t(`admin.campaign.kind.${c.kind}`)}</td>
           <td data-label={t('admin.campaign.column.state')}
             ><Badge tone={tone[c.participation.state]}

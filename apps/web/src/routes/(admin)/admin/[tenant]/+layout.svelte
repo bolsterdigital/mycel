@@ -156,13 +156,13 @@
         }))
       );
     // Campaigns are content under Content (navigation choice 2026-10-31), after the two
-    // stored types they are built from.
+    // stored types they are built from. The announcement bar is a tab there (campaigns/tabs.ts).
     if (has('content:read'))
       content.push({
         href: `${base}/campaigns`,
         label: t('admin.campaign.title'),
         icon: 'megaphone',
-        current: within('campaigns') || campaignPage,
+        current: within('campaigns') || within('announcements') || campaignPage,
       });
     if (has('content:read'))
       content.push({

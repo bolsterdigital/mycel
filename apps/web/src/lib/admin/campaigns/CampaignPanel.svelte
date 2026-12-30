@@ -6,7 +6,9 @@
      without it sees the window as text. The buttons stand in one column (`Actions stack`): the
      side column is narrow, and long nl/en labels never share a line (skill ui-action-layout).
      The result and, for a reader of supporters, who took part are links to screens of their own:
-     a column this narrow holds no chart and no addresses. -->
+     a column this narrow holds no chart and no addresses. So is the button that makes an
+     announcement bar: it opens that form filled in and stores nothing yet (ADR 045). A campaign
+     that is closed has none, since a bar about it would be over at once. -->
 <script lang="ts">
   import { Actions, Badge, Button, Field, MetaList, Notice } from '#lib/admin/ui/index.js';
   import { fill, ui } from '../../../i18n/index.js';
@@ -17,6 +19,7 @@
   let {
     panel,
     action,
+    announce,
     outcome,
     locale,
     timeZone,
@@ -24,6 +27,8 @@
     panel: CampaignPanel;
     /** Where the form posts, `/admin/<tenant>/campaigns/<id>`. */
     action: string;
+    /** The form of a new announcement bar that leads here. */
+    announce: string;
     /** The outcome of the last post, as catalog copy; `refused` says how to show it. */
     outcome: { copy: UiKey; refused: boolean } | null;
     locale: string;
@@ -166,6 +171,9 @@
         <Button variant="secondary" form={f} formaction="{action}?/close"
           >{t('admin.campaign.action.close')}</Button
         >
+      {/if}
+      {#if panel.state !== 'closed'}
+        <Button variant="secondary" href={announce}>{t('admin.campaign.action.announce')}</Button>
       {/if}
     </Actions>
     {#if !panel.canPublish}<p class="ui-hint">{t('admin.campaign.openNeedsPublish')}</p>{/if}

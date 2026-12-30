@@ -264,6 +264,7 @@
         "apps/web/src/lib/server/people/**",
         "apps/web/src/lib/server/access/**",
         "apps/web/src/lib/server/navigation/**",
+        "apps/web/src/lib/server/announcements/**",
         "apps/web/src/lib/server/content/content-list*",
         "apps/web/src/lib/server/content/content-bulk*",
         "apps/web/src/lib/server/admin/media-list*",
