@@ -27,8 +27,8 @@ const PHOTOS = new URL('../../../../../packages/api/starter/', import.meta.url);
 /** As long as an organisation's name gets on a real site. */
 const NAME = 'Bewonerscomité Wilgenpark en omgeving';
 
-/** A new site with the examples it asked for; returns its address. */
-async function newSite(name: string, asked: Partial<StarterInput>): Promise<string> {
+/** A new site with the examples it asked for, as the worker leaves it. */
+export async function newSite(name: string, asked: Partial<StarterInput>) {
   const slug = `${name}-${Date.now().toString(36)}`;
   const platformDomain = process.env['PLATFORM_DOMAIN']!;
   const site = await asOwner((owner) => testTenant(owner, slug, { name: NAME, platformDomain }));
@@ -42,14 +42,18 @@ async function newSite(name: string, asked: Partial<StarterInput>): Promise<stri
   };
   const sender = systemPrincipal(site.id, STARTER_SENDER);
   await withInvoker(
-    (invoker) => placeSite(invoker, sender, campaignPack(input, new Date()), { load }),
+    async (invoker, uow) => {
+      await uow.run(sender, (ctx) => ctx.starter.request(input, new Date()));
+      await placeSite(invoker, sender, campaignPack(input, new Date()), { load });
+      await uow.run(sender, (ctx) => ctx.starter.settle('placed', new Date()));
+    },
     { media: { blobs: blobStoreFor(loadConfig()), images, delivery: appDelivery } }
   );
-  return `http://${slug}.localhost:4173`;
+  return { id: site.id, slug, origin: `http://${slug}.localhost:4173` };
 }
 
 /** Holds every page a visitor can get to from the home page to the gate; returns their paths. */
-async function walk(page: Page, origin: string): Promise<string[]> {
+export async function walk(page: Page, origin: string): Promise<string[]> {
   const wide = page.viewportSize()!;
   const paths = ['/'];
   // Grows while it runs: a page adds the links nobody saw before it.
@@ -78,7 +82,7 @@ async function walk(page: Page, origin: string): Promise<string[]> {
 export async function exerciseNewSite(page: Page) {
   onlyA11y('axe and layout; the blocks are proven without JavaScript where they are defined');
   test.setTimeout(120_000); // two sites, ten pages, each analysed twice and measured at two sizes
-  const site = await newSite('start', { topic: 'nature_climate' });
+  const { origin: site } = await newSite('start', { topic: 'nature_climate' });
   expect(await walk(page, site)).toEqual([
     '/',
     '/articles/nieuwsbericht-1',
@@ -94,7 +98,7 @@ export async function exerciseNewSite(page: Page) {
   for (const name of ['Nieuws', 'Over ons', 'Teken de petitie'])
     await expect(header.getByRole('link', { name })).toBeVisible();
 
-  const small = await newSite('klein', { goals: ['newsletter'] });
+  const { origin: small } = await newSite('klein', { goals: ['newsletter'] });
   expect(await walk(page, small)).toEqual([
     '/',
     '/articles/zo-maak-je-deze-site-van-jullie',

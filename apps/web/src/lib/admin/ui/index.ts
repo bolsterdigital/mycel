@@ -3,6 +3,7 @@
 // keeps screens from reaching into single files, so a component can be split or renamed here
 // without touching them. The files sit in groups (page, nav, form, feedback, display, facts, fold,
 // list, photos, edit; #94) so a new component lands next to its kind instead of at the bottom of one flat list.
+export { default as ActionLine } from './facts/ActionLine.svelte';
 export { default as Actions } from './display/Actions.svelte';
 export { default as ArrangeMenu } from './display/ArrangeMenu.svelte';
 export { default as Badge } from './feedback/Badge.svelte';

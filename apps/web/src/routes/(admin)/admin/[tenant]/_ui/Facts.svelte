@@ -1,7 +1,7 @@
-<!-- The two lists of facts in the catalogue: the pairs of a MetaList, and Rows with a row of each
-     kind. A file of its own because the page is at its size limit. -->
+<!-- Facts in a card in the catalogue: the pairs of a MetaList, Rows with a row of each kind, and
+     the line that leads to what waits. A file of its own because the page is at its size limit. -->
 <script lang="ts">
-  import { MetaList, Row, Rows } from '#lib/admin/ui/index.js';
+  import { ActionLine, MetaList, Row, Rows } from '#lib/admin/ui/index.js';
   import { plural, ui } from '../../../../../i18n/index.js';
 
   let {
@@ -58,4 +58,14 @@
       />
     </Row>
   </Rows>
+</section>
+
+<section aria-labelledby="ui-action-line">
+  <h2 id="ui-action-line">{t('admin.ui.catalogue.actionLine')}</h2>
+  <ActionLine href="{base}/content/examples" action={t('admin.content.examples.title')}
+    >{t('admin.content.examples.left').replace(
+      '{count}',
+      plural(t, 'admin.content.examples.count', 4)
+    )}</ActionLine
+  >
 </section>

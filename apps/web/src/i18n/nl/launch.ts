@@ -63,6 +63,7 @@ export const launch = {
   'admin.launch.fix.custom-domain': 'Naar domeinen',
   'admin.launch.fix.site-public': 'Naar domeinen',
   'admin.launch.fix.ops-healthy': 'Naar de statuspagina',
+  'admin.launch.fix.examples': 'Naar de voorbeelden',
   'admin.launch.check.home-published.missing': 'Er is nog geen homepage.',
   'admin.launch.check.home-published.unpublished':
     'De homepage is in geen enkele taal gepubliceerd.',
@@ -98,6 +99,8 @@ export const launch = {
   'admin.launch.check.ops-healthy.attention':
     'De statuspagina heeft iets dat een beheerder nodig heeft.',
   'admin.launch.check.ops-healthy.ok': 'Achtergrondwerk en mail lopen.',
+  'admin.launch.check.examples.left': 'Voorbeelden die nog niemand heeft aangepast: {count}.',
+  'admin.launch.check.examples.none': 'Er staan geen voorbeelden op de site.',
   'admin.launch.step.site-public.title': 'De site is openbaar',
   'admin.launch.step.site-public.description': 'Bezoekers kunnen de site bekijken.',
   'admin.launch.check.site-public.ok': 'De site is openbaar.',
@@ -132,6 +135,9 @@ export const launch = {
   'admin.launch.step.consent-banner.title': 'Toestemmingsbanner nagelopen',
   'admin.launch.step.consent-banner.description':
     'De cookiebanner vraagt om wat de site echt laadt, in de juiste categorie.',
+  'admin.launch.step.examples.title': 'Voorbeelden aangepast of opgeruimd',
+  'admin.launch.step.examples.description':
+    'Elke pagina en elk artikel waar de site mee begon, is aangepast of weggehaald.',
   'admin.launch.step.content-reviewed.title': 'Inhoud nagelopen',
   'admin.launch.step.content-reviewed.description':
     "Pagina's en formulieren doorgelopen op telefoon en desktop.",

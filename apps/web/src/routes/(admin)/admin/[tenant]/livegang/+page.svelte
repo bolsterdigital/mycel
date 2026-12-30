@@ -59,6 +59,7 @@
     'custom-domain': 'domeinen',
     'site-public': 'domeinen#visibility',
     'ops-healthy': 'status',
+    examples: 'content/examples',
   };
   const fix = (step: LaunchStepView) => (step.check ? `${base}/${FIX[step.check]}` : null);
 

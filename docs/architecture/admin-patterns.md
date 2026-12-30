@@ -35,7 +35,7 @@ A worksheet, not a reading medium. A calm warm-grey ground, white fields with a 
 
 ## Page order
 
-A list screen starts with its work. From top to bottom: one line with the title and its action, one row of filters, the list. Nothing else stands above the first row.
+A list screen starts with its work. From top to bottom: one line with the title and its action, one row of filters, the list. Nothing else stands above the first row, except an [action line](#action-line) for as long as its work waits.
 
 - **Component**: `OverviewPage`, with `PageHeader` and the filter bar inside it. A screen fills the snippets and keeps the order.
 - **Tokens**: 0.75rem between header, filters and list.
@@ -110,6 +110,7 @@ Equal things, compared on their columns. Chosen: small capitals as column headin
 - A table is as wide as its card, however short its list. Only inside a settings section or a group of fields, where it has no card, is a `stack` table as wide as its content.
 - A row of one line is 3rem high whatever it holds, in a table with `level` or `stack`: a title, a box or a row action is a target of `--tap` and takes the room the padding would, and every cell centres on the line. A row whose title wraps grows. A table of plain cells keeps 0.75rem above and below.
 - What it is stands on the left as the row's heading and link, as wide as its cell. A time stands in the last column of facts, at the end of its cell and in `--color-muted-fg`: `time` on the column and `class="time"` on its cells. Figures use `numeric`.
+- A badge about the thing itself, such as "Example" on what a new site started with, stands behind its title and inside its link. It goes to a line of its own when the title fills the first.
 - **Do** hide the caption when it repeats the title (`hideCaption`). **Don't** style a heading, a cell or a width in the route.
 - **Catalogue**: `_ui#ui-table`.
 - **In the code: partly.** The look is the same on every screen. The list screens under [Page order](#page-order) mark their times; in forms, the trash and the tables inside a detail screen they stand left and unmuted.
@@ -180,6 +181,17 @@ How a part of the site stands when there is nothing to list.
 - **Do** use it for a state ("No task is stuck"). **Don't** use it for a list that can be filled, which is an empty state, or for the answer to an action, which is a `Notice`.
 - **Catalogue**: `_ui#ui-status-lines`.
 - **In the code: yes.**
+
+## Action line
+
+One sentence about work that waits in a list, and the way to the screen that does it. Chosen for the examples of a new site: "4 examples on this site you have not changed yet", with "Clear the examples" at the end.
+
+- **Component**: [`ActionLine`](../../apps/web/src/lib/admin/ui/facts/ActionLine.svelte), in `intro` of `OverviewPage`.
+- **Tokens**: the card of a table, 0.625rem by `--space-2`; the sentence, and at its end one `secondary` button, which takes a line of its own where the two do not fit; 0.75rem to what follows.
+- It is the one thing above a list that is not its work, so it goes as soon as there is nothing left to do.
+- **Do** say how many wait, and lead to a screen that shows what will happen before it happens. **Don't** use it for an action that is always there (the header), for a state (a status line) or for the answer to an action (a `Notice`).
+- **Catalogue**: `_ui#ui-action-line`.
+- **In the code: yes**, on pages and articles.
 
 ## Badge
 

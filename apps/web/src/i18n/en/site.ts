@@ -355,6 +355,13 @@ export const site = {
   'admin.domains.visibility.notAllowed':
     'You cannot make it public now: that is switched off for this site. Ask your host to switch it on.',
   'admin.domains.visibility.open': 'Make the site public',
+  'admin.domains.visibility.examples': 'May the examples go first?',
+  'admin.domains.visibility.examples.left.one':
+    '{n} example you have not changed can go. Otherwise visitors will see it too.',
+  'admin.domains.visibility.examples.left.other':
+    '{n} examples you have not changed can go. Otherwise visitors will see them too.',
+  'admin.domains.visibility.examples.clear': 'Clear the examples first',
+  'admin.domains.visibility.examples.keep': 'Make it public with the examples',
   'admin.domains.visibility.close': 'Close the site',
   'admin.domains.visibility.closeQuestion':
     'Visitors then see nothing of the site and can no longer send a form. Links to confirm or unsubscribe keep working.',

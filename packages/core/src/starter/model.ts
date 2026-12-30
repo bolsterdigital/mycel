@@ -6,8 +6,13 @@
 // go with it (docs/reference/starter.md).
 
 import { z } from 'zod';
-import { Locale } from '../i18n/locale.js';
+import { ContentType, Slug } from '../content/model.js';
+import { Locale, localized } from '../i18n/locale.js';
+import { Uuid } from '../util/ids.js';
 import { StarterFilling } from './filling.js';
+
+/** The `job` of the system actor that sends the examples: how an example is told from own work. */
+export const STARTER_SENDER = 'starter';
 
 /** Which set of pages. One today: a campaign with a petition, news, an about page and a signup. */
 export const StarterPack = z.enum(['campaign']);
@@ -84,3 +89,13 @@ export interface StarterRecord {
   /** When it was placed or failed; null while it waits. */
   settledAt: Date | null;
 }
+
+/** A page or article that is still as the starter left it. */
+export const StarterExample = z.object({
+  id: Uuid,
+  type: ContentType,
+  slug: Slug,
+  title: localized(z.string()),
+  defaultLocale: Locale,
+});
+export type StarterExample = z.infer<typeof StarterExample>;

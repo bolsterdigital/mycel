@@ -44,8 +44,10 @@ export const SHARDS = [
  * sites.
  * From 823 to 824 for the visits of a site: one flow over the three ways of not knowing, the
  * numbers and a dashboard that does not wait, which only a page with and without a script shows.
+ * From 824 to 825 for clearing the examples of a new site: one flow, from the label to a public
+ * site without them, on a site of its own.
  */
-export const MAX_RUNS = 824;
+export const MAX_RUNS = 825;
 
 /** The Playwright arguments for shard `plan`, counted from one; null when there is no such shard. */
 export const specsOf = (plan) =>
