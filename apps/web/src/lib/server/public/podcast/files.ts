@@ -17,6 +17,7 @@
 import { createHash } from 'node:crypto';
 import {
   PODCAST_FILES,
+  episodeAudioBlob,
   Slug,
   anonymousPrincipal,
   isUuid,
@@ -58,14 +59,15 @@ async function send(
   file: PodcastFile | null,
   type: string,
   request: Request,
-  /** Set for an episode: the site whose month the bytes of its sound count in. */
-  countFor?: string
+  tenantId: string,
+  /** The bytes of an episode's sound count in the month of its site. */
+  counted = false
 ): Promise<Response> {
   if (!file) return missing();
   const version =
-    file.kind === 'blob'
-      ? file.version
-      : createHash('sha256').update(file.body).digest('base64url');
+    file.kind === 'text'
+      ? createHash('sha256').update(file.body).digest('base64url')
+      : file.version;
   const headers = {
     'content-type': type,
     etag: `"${version}"`,
@@ -82,19 +84,23 @@ async function send(
       headers: { ...headers, 'content-length': String(body.length) },
     });
   }
+  const [blobs, key] =
+    file.kind === 'parts'
+      ? [episodeAudioBlob(deps.blobs, tenantId, file.file), file.file.id]
+      : [deps.blobs, file.key];
   const response = await blobResponse(
-    deps,
-    file.key,
+    { ...deps, blobs },
+    key,
     headers,
     {
       method: request.method,
       range: request.headers.get('range'),
       ifRange: request.headers.get('if-range'),
     },
-    countFor ? (bytes) => deps.traffic?.count(countFor, bytes) : undefined
+    counted ? (bytes) => deps.traffic?.count(tenantId, bytes) : undefined
   );
   if (response) return response;
-  deps.log?.error('podcast: a file the feed names is not in the store', { key: file.key });
+  deps.log?.error('podcast: a file the feed names is not in the store', { key });
   return missing();
 }
 
@@ -114,7 +120,7 @@ export async function serveEpisodeFile(
   const file = await deps.uow.run(visitor(tenant), (ctx) =>
     podcastFile(ctx, { itemId, locale, file: name })
   );
-  return send(deps, file, TYPES[name], request, name === 'episode.mp3' ? tenant.id : undefined);
+  return send(deps, file, TYPES[name], request, tenant.id, name === 'episode.mp3');
 }
 
 export async function servePodcastCover(
@@ -129,5 +135,5 @@ export async function servePodcastCover(
   const file = await deps.uow.run(visitor(tenant), (ctx) =>
     podcastCoverFile(ctx, { podcast, fingerprint })
   );
-  return send(deps, file, 'image/jpeg', request);
+  return send(deps, file, 'image/jpeg', request, tenant.id);
 }

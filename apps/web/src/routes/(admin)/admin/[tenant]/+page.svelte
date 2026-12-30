@@ -1,4 +1,5 @@
-<!-- The dashboard: up to seven widgets in two columns, one on a phone (brief edit-screen § 4).
+<!-- The dashboard: up to seven widgets in two columns, one on a phone (brief edit-screen § 4), and
+     above them the first steps of a site that came filled, until they are done or put away.
      "Visits" links to the visits screen and, with JavaScript, shows today and yesterday from it
      without the dashboard waiting for the counter (VisitBrief); under that it says whether the
      site measures and links to the statistics. For a site administrator (an empty contour for
@@ -9,18 +10,19 @@
      link to the items in the content locale. "Usage and limits" shows the usage the
      tenant home showed, with its suspended notice; the settings show the same list. -->
 <script lang="ts">
-  import { DashboardWidget, Notice, PageHeader, SiteLink } from '#lib/admin/ui/index.js';
+  import { Button, DashboardWidget, Notice, PageHeader, SiteLink } from '#lib/admin/ui/index.js';
   import UsageList from '#lib/admin/UsageList.svelte';
   import AttentionList from '#lib/admin/attention/AttentionList.svelte';
+  import FirstSteps from '#lib/admin/dashboard/FirstSteps.svelte';
   import SignupActivity from '#lib/admin/dashboard/SignupActivity.svelte';
   import GiftSummary from '#lib/admin/dashboard/GiftSummary.svelte';
   import VisitBrief from '#lib/admin/dashboard/VisitBrief.svelte';
   import VisitStatus from '#lib/admin/dashboard/VisitStatus.svelte';
   import { formatWhen } from '#lib/admin/format.js';
-  import { fill, ui, type UiKey } from '../../../../i18n/index.js';
+  import { fill, refusalCopy, ui, type UiKey } from '../../../../i18n/index.js';
   import type { PageProps } from './$types';
 
-  let { data }: PageProps = $props();
+  let { data, form }: PageProps = $props();
   const t = $derived(ui(data.locale));
   // The admin renders on the server only (csr = false), so `now` is the moment of the request.
   const now = new Date();
@@ -30,6 +32,8 @@
   /** The newest few on the dashboard; the page lists them all. */
   const WAITING = 5;
   type Row = NonNullable<typeof data.content>['recent'][number];
+  const failed = $derived(form && 'error' in form ? form : null);
+  const newTab = $derived(!!data.siteHref || !!data.firstSteps?.some((step) => step.manual));
 </script>
 
 {#snippet items(
@@ -61,12 +65,25 @@
 <main class="page admin">
   <PageHeader title={data.tenant.name} locale={data.locale}>
     {#snippet actions()}
-      {#if data.siteHref}
-        <SiteLink href={data.siteHref} locale={data.locale} front />
+      <SiteLink href={data.siteHref} locale={data.locale} front />
+      {#if newTab}
         <p id="new-tab" class="ui-visually-hidden">{t('admin.content.edit.newTab')}</p>
       {/if}
     {/snippet}
   </PageHeader>
+
+  {#if failed}
+    <Notice tone="error"><p>{refusalCopy(t, failed)}</p></Notice>
+  {:else if form && 'hidden' in form}
+    <Notice tone="success">
+      <p>{t(form.hidden ? 'admin.dashboard.steps.hidden' : 'admin.dashboard.steps.shown')}</p>
+      {#if form.hidden}
+        <form method="post" action="?/showSteps">
+          <Button variant="secondary">{t('admin.dashboard.steps.show')}</Button>
+        </form>
+      {/if}
+    </Notice>
+  {/if}
 
   {#if data.usage?.status === 'suspended'}
     <Notice tone="warning">
@@ -76,6 +93,7 @@
   {/if}
 
   <div class="ui-dashboard">
+    {#if data.firstSteps}<FirstSteps steps={data.firstSteps} locale={data.locale} />{/if}
     {#if data.content}
       {@const content = data.content}
       <DashboardWidget id="dash-recent" title={t('admin.dashboard.recent')} locale={data.locale}>

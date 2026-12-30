@@ -1,5 +1,6 @@
 // What the hoster reads back about a site's examples: how far they are, the addresses a welcome
-// mail needs, and when somebody first made something of them. Read in the site's own transaction,
+// mail needs, which first steps the team took and when, and when somebody first made something of
+// them. Read in the site's own transaction,
 // like the usage the hoster reads (ADR 011 rule 1); a function and no use case, because the hoster
 // acts under no membership (operators/open-invitations.ts says why).
 //
@@ -23,8 +24,9 @@ import { siteAdminUrl, siteUrl } from '../tenants/url.js';
 import { iso } from '../util/date.js';
 import { SITE_PASS_PATH } from '../visibility/pass.js';
 import { starterCopy } from './copy.js';
-import type { StarterPack, StarterState } from './model.js';
+import type { FirstStep, StarterPack, StarterState } from './model.js';
 import './ports.js';
+import { keepFirstSteps } from './steps.js';
 
 export interface StarterLinks {
   /** Lets the team in on a closed site, after the login; an open site shows its home page. */
@@ -42,6 +44,11 @@ export interface StarterStanding {
   state: StarterState;
   /** From the moment the examples are there. */
   links?: StarterLinks;
+  /**
+   * Beside the links: every first step this site has, with when it was first found done, or null.
+   * Reading keeps the moments, so what was done stays done here too.
+   */
+  steps?: Partial<Record<FirstStep, string | null>>;
   /** When somebody first changed the site, by hand or with a key; null while nobody did. */
   touched_at: string | null;
 }
@@ -102,10 +109,11 @@ export async function starterStanding(
   const row = await ctx.starter.get();
   if (!row) return null;
   const touched = await ctx.audit.firstSuccess({ actorKinds: SOMEBODY, operations: changes });
-  return {
-    pack: row.pack,
-    state: row.state,
-    ...(row.state === 'placed' && { links: await linksOf(ctx, slug, row.locale) }),
-    touched_at: iso(touched),
+  const placed = row.state === 'placed' && {
+    links: await linksOf(ctx, slug, row.locale),
+    steps: Object.fromEntries(
+      (await keepFirstSteps(ctx, row)).steps.map(({ step, keptAt }) => [step, iso(keptAt)])
+    ),
   };
+  return { pack: row.pack, state: row.state, ...placed, touched_at: iso(touched) };
 }

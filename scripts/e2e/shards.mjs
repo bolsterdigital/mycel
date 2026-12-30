@@ -46,10 +46,12 @@ export const SHARDS = [
  * numbers and a dashboard that does not wait, which only a page with and without a script shows.
  * From 824 to 825 for clearing the examples of a new site: one flow, from the label to a public
  * site without them, on a site of its own.
- * From 825 to 826 for the announcement bar in the admin: one flow, from choosing where it leads to
+ * From 825 to 826 for the first steps on a new site: one flow, from an empty list through the door
+ * of the closed site to putting the block away and back, on a site of its own.
+ * From 826 to 827 for the announcement bar in the admin: one flow, from choosing where it leads to
  * the site and off again, on a site of its own.
  */
-export const MAX_RUNS = 826;
+export const MAX_RUNS = 827;
 
 /** The Playwright arguments for shard `plan`, counted from one; null when there is no such shard. */
 export const specsOf = (plan) =>

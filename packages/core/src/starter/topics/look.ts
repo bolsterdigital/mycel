@@ -7,7 +7,7 @@
 // dark page that takes a lighter grey and lighter links than 4.5:1 would.
 
 import type { MediaFocal } from '../../media/model.js';
-import type { Palette } from '../../theme/model.js';
+import type { Palette, ThemeMode } from '../../theme/model.js';
 import type { SiteDefinition } from '../runner.js';
 
 /** All photos are CC0: a site that keeps an example owes nobody anything. */
@@ -23,7 +23,7 @@ export interface TopicPhoto {
 }
 
 export interface TopicLook {
-  theme: NonNullable<SiteDefinition['theme']>;
+  theme: NonNullable<SiteDefinition['theme']> & { palettes: Record<ThemeMode, Palette> };
   /** By key; every one goes into the site's library. */
   photos: Readonly<Record<string, TopicPhoto>>;
   /** Which photo each page opens with. */

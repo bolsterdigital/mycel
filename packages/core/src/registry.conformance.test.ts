@@ -111,6 +111,7 @@ describe('a use case that consumes a limit checks it (ADR 015)', () => {
       'assist.portrait.suggest',
       'assist.section.suggest',
       'assist.translation.suggest',
+      'content.episode_audio.create',
       'form.submit',
       'mailing.edition.send',
       'media.upload',

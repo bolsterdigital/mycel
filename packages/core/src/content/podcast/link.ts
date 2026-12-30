@@ -17,6 +17,8 @@ export const PodcastLink = z.discriminatedUnion('kind', [
     podcastId: Uuid,
     season: position.max(999).optional(),
     number: position.max(99_999).optional(),
+    /** Its own MP3 (`episode-audio.ts`), which goes before the audio of its video. */
+    audioId: Uuid.optional(),
   }),
   z.strictObject({ kind: z.literal('news'), podcastId: Uuid }),
 ]);

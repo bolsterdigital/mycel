@@ -1,7 +1,13 @@
 // Storage of a site's one starter row, in the tenant's transaction like any repository, and the
 // photos, which come with the installation and are no tenant data.
 
-import type { StarterExample, StarterRecord, StarterTopic } from './model.js';
+import type {
+  FirstStep,
+  FirstStepMoments,
+  StarterExample,
+  StarterRecord,
+  StarterTopic,
+} from './model.js';
 
 export interface StarterRepository {
   /** Null for a site that never asked for examples. */
@@ -20,6 +26,16 @@ export interface StarterRepository {
    * the first signup form, the starter's too, and belongs to that form.
    */
   examples(): Promise<StarterExample[]>;
+  /**
+   * Keep `at` as the moment these steps were first done and answer every moment kept. A step that
+   * has one keeps it, also against a transaction that found the same step a moment later. Only a
+   * site whose examples are there has steps: any other keeps nothing.
+   */
+  keepSteps(steps: readonly FirstStep[], at: Date): Promise<FirstStepMoments>;
+  /** Whether this member put the first steps away; null when they are no member of this site. */
+  stepsHidden(operatorId: string): Promise<boolean | null>;
+  /** Put them away for this member alone, or bring them back; false when they are no member. */
+  hideSteps(operatorId: string, hidden: boolean): Promise<boolean>;
 }
 
 /** The AVIF of one of a topic's photos, by its key in `topics/`. */

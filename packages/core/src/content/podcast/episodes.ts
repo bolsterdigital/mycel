@@ -1,19 +1,21 @@
 // What a podcast publishes, decided in one place (ADR 046 rule 7): the feed lists an episode and a
 // file of that episode is served by the same checks, on the same current state. So an address a
 // listener kept closes in the request after the article is withdrawn, restricted, taken out of the
-// podcast or marked `noindex`, the podcast is switched off, or the recording is trashed.
+// podcast or marked `noindex`, the podcast is switched off, or the recording is trashed or replaced.
 //
 // The feed lists the public, indexable articles that join the podcast as an episode and whose
-// recording on top (`mediaRecording`, the one the watch page shows) has ready audio. The transcript and the
-// chapters are the published tracks in the episode's locale, and follow the site's playback policy
-// too (ADR 039 rule 4): a site that switched its video off publishes no words from it either.
+// recording has ready audio: the MP3 uploaded for the episode, or else that of the video on top
+// (`mediaRecording`, the one the watch page shows). An episode with a file of its own never falls
+// back to the video. The transcript and the chapters are the published tracks in the episode's
+// locale, and follow the site's playback policy too (ADR 039 rule 4): a site that switched its
+// video off publishes no words from it either. They keep the video's time, so an uploaded file,
+// which may be cut differently, goes without (ADR 046 rule 4).
 //
 // Rejected: trusting an address because the feed once named it, and a signature in the address
 // (it expires in the subscriber's library, ADR 040).
 import { chapterList, type Chapter } from '../../media/transcript.js';
 import { playableUpload, sitePlaysVideo } from '../../media/video-playback.js';
 import { readyAudio, videoAudioKey } from '../../media/video-audio.js';
-import type { VideoAudio } from '../../media/ports.js';
 import type { VideoRecord } from '../../media/video-model.js';
 import type { TransactionContext } from '../../ports.js';
 import { mediaRecording } from '../header/article-profile.js';
@@ -23,6 +25,7 @@ import type { PublishedCardRow } from '../ports.js';
 import { projectDocument } from '../public.js';
 import { indexable } from '../published/feed.js';
 import { podcastCover } from './cover.js';
+import { episodeAudioVersion, type EpisodeAudio } from './episode-audio.js';
 import type { Podcast } from './model.js';
 
 /** Most episodes one feed carries; a podcast app keeps the older ones it has seen. */
@@ -30,28 +33,62 @@ export const PODCAST_FEED_MAX = 300;
 /** Articles read per step while the feed fills up. */
 const STEP = 100;
 
+/** What an episode sounds like now, wherever the bytes are. */
+interface EpisodeSound {
+  bytes: number;
+  durationMs: number;
+  file: PodcastFile;
+}
+
+/** `audio` is null while the recording waits for it; `video` for a file of the episode's own. */
+interface EpisodeRecording {
+  video: VideoRecord | null;
+  audio: EpisodeSound | null;
+}
+
 /** The recording a published document puts in a podcast, or null when it may not or has none. */
 async function podcastRecording(
   ctx: TransactionContext,
   doc: ContentDocument,
   locale: string
-): Promise<VideoRecord | null> {
+): Promise<EpisodeRecording | null> {
   if (doc.type !== 'article' || doc.podcast?.kind !== 'episode') return null;
   if (doc.access.level !== 'public' || !indexable(doc)) return null;
+  if (doc.podcast.audioId) {
+    const own = await ctx.episodeAudio.get(doc.podcast.audioId);
+    if (!own || own.durationMs === null) return { video: null, audio: null };
+    const { bytes, durationMs } = own;
+    const file = { kind: 'parts', file: own, version: await episodeAudioVersion(own) } as const;
+    return { video: null, audio: { bytes, durationMs, file } };
+  }
   // The blocks this locale is served: a recording the page does not show is not the episode.
   const block = mediaRecording({ ...doc, blocks: projectDocument(doc, locale).blocks });
   const video = block && (await ctx.videos.get(block.props.videoId));
-  return video && !video.trashedAt ? video : null;
+  if (!video || video.trashedAt) return null;
+  const made = await readyAudio(ctx, video);
+  return {
+    video,
+    audio: made && {
+      bytes: made.bytes!,
+      durationMs: made.durationMs!,
+      file: {
+        kind: 'blob',
+        key: videoAudioKey(ctx.principal.tenantId, video.id, made.fileId!),
+        version: made.sha256!,
+      },
+    },
+  };
 }
 
 /** The published tracks of a recording in one locale; none while the site plays no video. */
 async function companions(
   ctx: TransactionContext,
-  video: VideoRecord,
+  video: VideoRecord | null,
   locale: string,
   plays: boolean
 ): Promise<{ transcript: string | null; chapters: Chapter[] | null }> {
-  if (!plays || !(await playableUpload(ctx, video))) return { transcript: null, chapters: null };
+  if (!video || !plays || !(await playableUpload(ctx, video)))
+    return { transcript: null, chapters: null };
   const chapters = chapterList(video.publishedChapters?.[locale] ?? '');
   return {
     transcript: video.publishedTracks[locale] || null,
@@ -61,8 +98,8 @@ async function companions(
 
 export interface PodcastEpisode {
   row: PublishedCardRow;
-  video: VideoRecord;
-  audio: VideoAudio;
+  video: VideoRecord | null;
+  audio: EpisodeSound;
   transcript: boolean;
   chapters: boolean;
 }
@@ -87,9 +124,9 @@ export async function podcastEpisodes(
       STEP
     );
     for (const row of rows) {
-      const video = await podcastRecording(ctx, row.document, locale);
-      if (!video) continue;
-      const audio = await readyAudio(ctx, video);
+      const recording = await podcastRecording(ctx, row.document, locale);
+      if (!recording) continue;
+      const { video, audio } = recording;
       if (!audio) {
         waiting++;
         continue;
@@ -105,9 +142,14 @@ export async function podcastEpisodes(
 export const PODCAST_FILES = ['episode.mp3', 'transcript.vtt', 'chapters.json'] as const;
 export type PodcastFileName = (typeof PODCAST_FILES)[number];
 
-/** A file as the route sends it: bytes in the private store, or text that is made here. */
+/**
+ * A file as the route sends it: bytes in the private store, in one blob or in the parts of an
+ * uploaded episode (`episodeAudioBlob`), or text that is made here.
+ */
 export type PodcastFile =
-  { kind: 'blob'; key: string; version: string } | { kind: 'text'; body: string };
+  | { kind: 'blob'; key: string; version: string }
+  | { kind: 'parts'; file: EpisodeAudio; version: string }
+  | { kind: 'text'; body: string };
 
 /** One file of an episode in a locale, or null unless the feed would name it now. */
 export async function podcastFile(
@@ -122,15 +164,10 @@ export async function podcastFile(
   const doc = (await ctx.content.revision(item.id, state.publishedRevisionId!))?.document;
   if (doc?.type !== 'article' || !doc.podcast) return null;
   if (!(await ctx.podcasts.get(doc.podcast.podcastId))?.enabled) return null;
-  const video = await podcastRecording(ctx, doc, locale);
-  const audio = video && (await readyAudio(ctx, video));
-  if (!audio) return null;
-  if (file === 'episode.mp3')
-    return {
-      kind: 'blob',
-      key: videoAudioKey(ctx.principal.tenantId, video.id, audio.fileId!),
-      version: audio.sha256!,
-    };
+  const recording = await podcastRecording(ctx, doc, locale);
+  if (!recording?.audio) return null;
+  const { video, audio } = recording;
+  if (file === 'episode.mp3') return audio.file;
   const { transcript, chapters } = await companions(ctx, video, locale, await sitePlaysVideo(ctx));
   if (file === 'transcript.vtt') return transcript ? { kind: 'text', body: transcript } : null;
   if (!chapters) return null;

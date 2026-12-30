@@ -2,18 +2,17 @@
 // label is on what nobody saved, an administrator changes one page, and the question before the
 // site goes public leads to the screen that shows what goes and what stays. After it that page and
 // the home page are left, with a menu and links that all lead somewhere. A site of its own.
-// Each screen of this flow is measured here, at 320 CSS px in both text sizes, because site
-// `probe` of the UI gate has no examples. What stays for which reason, and what happens to menu,
-// home page and petition, is core's `starter/examples.test.ts`.
+// The list here is that of a site in one language, so its statuses stand without language codes.
+// What stays for which reason, and what happens to menu, home page and petition, is core's
+// `starter/examples.test.ts`.
 import { expect, test, type Page } from '@playwright/test';
-import { systemPrincipal, useCases } from '@mycel/core';
-import { expectNoAxeViolations } from '../axe';
+import { useCases } from '@mycel/core';
 import { editorReady, reloadsEditor } from '../editor';
 import { asOwner, withInvoker } from '../invoker';
-import { NARROW, TEXT_SIZES, layoutGate, setTextSize } from '../layout';
 import { login } from '../login';
 import { flowLanguage, isA11y } from '../project';
-import { newSite, walk } from './new-site';
+import { measure } from './measure';
+import { newTeamSite, walk } from './new-site';
 
 const COPY = {
   nl: {
@@ -58,54 +57,26 @@ const rows = (page: Page) =>
         .sort()
     );
 
-async function measure(page: Page, label: string, within = 'main') {
-  const wide = page.viewportSize()!;
-  const shot = (size: string) =>
-    page.screenshot({ path: test.info().outputPath(`${label}-${size}.png`), fullPage: true });
-  if (isA11y()) await expectNoAxeViolations(page, { label, dark: true });
-  await layoutGate(page, label, within);
-  await shot('1280');
-  await page.setViewportSize(NARROW);
-  for (const size of TEXT_SIZES) {
-    await setTextSize(page, size);
-    await layoutGate(page, `${label} at 320px / ${size}`, within);
-    await shot(`320-${size}`);
-  }
-  await setTextSize(page, '16px');
-  await page.setViewportSize(wide);
-}
-
 export async function exerciseExamples(page: Page) {
   test.setTimeout(90_000); // a site is made, and every page of it is walked at the end
   const lang = flowLanguage();
   const copy = COPY[lang];
-  const site = await newSite(`voorbeeld-${lang}`, { topic: 'nature_climate' });
-  const system = systemPrincipal(site.id, 'e2e');
-  const email = `${site.slug}@probe.test`;
+  const site = await newTeamSite(`voorbeeld-${lang}`, { topic: 'nature_climate' });
   const close = () =>
     withInvoker((invoker) =>
-      invoker.run(useCases.updateSiteVisibility, system, { visibility: 'closed' })
+      invoker.run(useCases.updateSiteVisibility, site.system, { visibility: 'closed' })
     );
-  await withInvoker((invoker) =>
-    invoker.run(useCases.inviteMember, system, { email, capabilities: ['tenant:admin'] })
-  );
-  await asOwner(async (owner) => {
-    await owner
-      .updateTable('operators')
-      .set({ ui_locale: lang })
-      .where('email', '=', email)
-      .execute();
-    await owner
+  await asOwner((owner) =>
+    owner
       .updateTable('tenants')
       .set({ entitlements: JSON.stringify({ public_site: true }) })
       .where('id', '=', site.id)
-      .execute();
-  });
-  await close();
+      .execute()
+  );
 
   const list = `/admin/${site.slug}/content?type=page`;
   const domains = `/admin/${site.slug}/domeinen`;
-  await login(page, list, email);
+  await login(page, list, site.email);
   expect(await rows(page)).toEqual([
     'Bewonerscomité Wilgenpark en omgeving *',
     'Meer groen in de buurt *',

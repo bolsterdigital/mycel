@@ -132,6 +132,7 @@ export interface TenantStore {
   authors: Map<string, Author>;
   sections: Map<string, Section>;
   podcasts: Map<string, Podcast>;
+  episodeAudio: Map<string, import('../../content/podcast/episode-audio.js').EpisodeAudio>;
   accessTiers: Map<string, AccessTier>;
   presence: Map<string, PresenceEntry>;
   bulkPlans: Map<string, BulkPlan>;
@@ -189,6 +190,7 @@ export interface TenantStore {
       createdAt: Date;
       attentionSeenAt?: Date;
       resultMailsOff?: import('../../results/model.js').ResultMail[];
+      firstStepsHidden?: boolean;
     }
   >;
   apiKeys: Map<string, StoredApiKey>;
@@ -287,6 +289,7 @@ const emptyTenant = (): TenantStore => ({
   authors: new Map(),
   sections: new Map(),
   podcasts: new Map(),
+  episodeAudio: new Map(),
   accessTiers: new Map(),
   presence: new Map(),
   bulkPlans: new Map(),

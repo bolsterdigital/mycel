@@ -103,6 +103,15 @@ export {
   renderPodcastCover,
 } from './content/podcast/cover.js';
 export {
+  EPISODE_AUDIO_PART_BYTES,
+  MAX_EPISODE_AUDIO_BYTES,
+  episodeAudioBlob,
+  episodeAudioKeys,
+  episodeAudioVersion,
+  type EpisodeAudio,
+  type EpisodeAudioRepository,
+} from './content/podcast/episode-audio.js';
+export {
   PODCAST_FILES,
   podcastCoverFile,
   podcastFile,

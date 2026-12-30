@@ -42,6 +42,7 @@ import {
   withTenant,
 } from './index.js';
 import { closeTenantWork, requireDatabase, testTenant, migrateSchema } from './testing.js';
+import { seedPlaces } from './portability/fixtures/section-cover.js';
 import { seedVideo } from './portability/video.fixture.js';
 import { seedCampaign } from './portability/campaigns.fixture.js';
 import { seedPayment } from './portability/payments.fixture.js';
@@ -342,8 +343,7 @@ describe.skipIf(skip)('row level security conformance', () => {
       name: { en: 'Team' },
       personIds: [person.id],
     });
-    await invoker.run(useCases.createSection, admin, { slug: 'rls', title: { nl: 'RLS' } });
-    await invoker.run(useCases.createPodcast, admin, { slug: 'rls', title: { nl: 'RLS' } });
+    await seedPlaces(invoker, admin);
     await invoker.run(useCases.createAccessTier, admin, { slug: 'rls', name: { nl: 'RLS' } });
     await invoker.run(useCases.createPattern, admin, {
       name: { nl: 'RLS' },

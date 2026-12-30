@@ -38,6 +38,7 @@ import {
   mediaKeys,
   videoAudioFile,
   videoSourceKey,
+  episodeAudioKeys,
   type BlobStore,
   type ExportManifest,
   type MediaRecord,
@@ -94,6 +95,7 @@ export const TABLES = {
   person_group_members: 'export',
   sections: 'export',
   podcasts: 'export',
+  episode_audio: 'export',
   access_tiers: 'export',
   patterns: 'export',
   media: 'export',
@@ -210,6 +212,7 @@ export const EXPORT_ORDER: readonly ExportTable[] = [
   'media',
   'sections',
   'podcasts',
+  'episode_audio',
   'access_tiers',
   'patterns',
   'media_usages',
@@ -278,15 +281,15 @@ export async function columnsOf(db: Kysely<Database>, table: string): Promise<st
 /**
  * The rows of one table as export lines; memberships name the operator by address and by their
  * id here (format 2, ADR 035 rule 5: the import maps history to whoever the address becomes) and
- * leave out `attention_seen_at` (0034) and `result_mails_off` (0108), a member's reading habit and
- * inbox choice rather than site data.
+ * leave out `attention_seen_at` (0034), `result_mails_off` (0108) and `first_steps_hidden` (0123), a
+ * member's reading habit, inbox choice and dashboard rather than site data.
  */
 function rowQuery(table: ExportTable, columns?: readonly string[]) {
   if (columns)
     return sql`select jsonb_build_object(${sql.join(columns.flatMap((c) => [sql`${c}::text`, sql.ref(c)]))})::text as line from ${sql.table(table)} order by 1`;
   if (table === 'tenant_memberships')
     return sql`
-      select ((to_jsonb(m) - 'attention_seen_at' - 'result_mails_off')
+      select ((to_jsonb(m) - 'attention_seen_at' - 'result_mails_off' - 'first_steps_hidden')
               || jsonb_build_object('operator_email', o.email))::text
         as line
       from tenant_memberships m join operators o on o.id = m.operator_id order by 1`;
@@ -426,6 +429,16 @@ export async function exportTenant(options: ExportOptions): Promise<ExportManife
         if (table === 'managed_videos') {
           const video = JSON.parse(line) as { id: string; has_source: boolean };
           if (video.has_source) required.set(videoSourceKey(tenant.id, video.id), video.id);
+        }
+        // An episode's own file cannot be made again; one still uploading may miss parts.
+        if (table === 'episode_audio') {
+          const file = JSON.parse(line) as Record<'id' | 'bytes' | 'part_bytes', string> & {
+            duration_ms: number | null;
+          };
+          const { id, bytes, part_bytes } = file;
+          const stored = { id, bytes: Number(bytes), partBytes: Number(part_bytes) };
+          if (file.duration_ms !== null)
+            for (const key of episodeAudioKeys(tenant.id, stored)) required.set(key, id);
         }
         // The image of a sent mail cannot be drawn again as it was; its rows are never deleted.
         if (table === 'mail_images') {

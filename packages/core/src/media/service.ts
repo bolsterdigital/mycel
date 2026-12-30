@@ -25,6 +25,7 @@ import { defaultMediaDirection, MediaSort, MediaSortDirection } from './listing.
 import {
   CENTRE,
   CONTENT_TYPE_OF,
+  Filename,
   MAX_PIXELS,
   MAX_STORED_EDGE,
   MAX_UPLOAD_BYTES,
@@ -53,6 +54,8 @@ import {
   type StoredVariant,
 } from './model.js';
 import './ports.js';
+import { isMp3 } from './mp3.js';
+import { orphanedEpisodeAudio } from '../content/podcast/episode-audio.js';
 import { orphanedAudio } from './video-audio.js';
 import { knownPerson, withoutErasedCredits } from '../content/people/erasure.js';
 import { exampleId } from '../util/ids.js';
@@ -72,19 +75,6 @@ export const ORPHAN_AGE_MS = 24 * 60 * 60 * 1000;
 
 const invalid = (path: string, message: string, detail: string) =>
   new UseCaseError('invalid_input', detail, [{ path, message }]);
-
-/** The name as uploaded, without any directory part, trimmed; control characters refused. */
-const Filename = z
-  .string()
-  .transform((name) => (name.split(/[\\/]/).at(-1) ?? '').trim())
-  .pipe(
-    z
-      .string()
-      .min(1, 'media.filename.empty')
-      .max(200, 'media.filename.too-long')
-      // eslint-disable-next-line no-control-regex
-      .regex(/^[^\u0000-\u001f\u007f"]+$/, 'media.filename.invalid')
-  );
 
 const Editorial = {
   caption: MediaCaption.optional(),
@@ -151,24 +141,6 @@ interface Prepared {
 
 const startsWith = (bytes: Uint8Array, prefix: string) =>
   prefix.length <= bytes.length && [...prefix].every((c, i) => bytes[i] === c.charCodeAt(0));
-
-/**
- * An ID3 tag, or an MPEG Layer III frame header with a legal version, bitrate and sample rate.
- * Delivered with `nosniff` and as `audio/mpeg`, so this only keeps a wrong file out of the library;
- * rejected: decoding the file, which would put an audio library in the core for no safer outcome.
- */
-function isMp3(b: Uint8Array): boolean {
-  if (startsWith(b, 'ID3')) return true;
-  const [sync, flags, rates] = [b[0] ?? 0, b[1] ?? 0, b[2] ?? 0];
-  return (
-    sync === 0xff &&
-    (flags & 0xe0) === 0xe0 &&
-    (flags & 0x18) !== 0x08 &&
-    (flags & 0x06) === 0x02 &&
-    rates >> 4 !== 0x0f &&
-    ((rates >> 2) & 0x03) !== 0x03
-  );
-}
 
 /** A file kept as it came: one `file` variant, which the checksum and size describe. */
 function asStored(
@@ -714,15 +686,21 @@ async function removeExpiredTrashRows(ctx: TransactionContext): Promise<string[]
  * The daily media sweep for one tenant (`media.orphans`, ADR 011 rule 1), in two transactions:
  * first the rows of expired trash, then, with the media lock released, their files and every
  * other key under the tenant's media prefix whose media id has no row and which is older than
- * `ORPHAN_AGE_MS`, and the audio no video names (`orphanedAudio`). Younger files may belong to an upload that has not committed yet. Returns the
- * deleted keys.
+ * `ORPHAN_AGE_MS`, the audio no video names (`orphanedAudio`) and the parts of an episode's file
+ * without a row (`orphanedEpisodeAudio`); a file no revision names loses its row after the same
+ * time. Younger files may belong to an upload that has not committed yet. Returns the deleted keys.
  *
  * A file whose delete fails or never runs has no row any more, so it is an orphan and a later
  * sweep removes it. Rejected: deleting the files under the media lock, which made every upload
  * and every content save with media wait for the blob store, and a failed delete keep the row.
  */
 export async function sweepMediaOrphans(uow: UnitOfWork, principal: Principal): Promise<string[]> {
-  const expired = await uow.run(principal, removeExpiredTrashRows);
+  const expired = await uow.run(principal, async (ctx) => {
+    const keys = await removeExpiredTrashRows(ctx);
+    // Under the same lock: a save that names an episode's file takes it too.
+    await ctx.episodeAudio.removeUnnamed(new Date(ctx.clock.now().getTime() - ORPHAN_AGE_MS));
+    return keys;
+  });
   return uow.run(principal, async (ctx) => {
     if (expired.length) await ctx.blobs.delete(expired);
     const known = new Set(await ctx.media.idsOf());
@@ -734,6 +712,7 @@ export async function sweepMediaOrphans(uow: UnitOfWork, principal: Principal): 
       if (!known.has(id) && modifiedAt.getTime() < cutoff) stale.push(key);
     }
     stale.push(...(await orphanedAudio(ctx, cutoff)));
+    stale.push(...(await orphanedEpisodeAudio(ctx, cutoff)));
     if (stale.length) await ctx.blobs.delete(stale);
     return [...expired, ...stale];
   });

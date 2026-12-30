@@ -68,6 +68,20 @@ export function layoutProblems(page: Page, within = 'body'): Promise<string[]> {
     const out: string[] = [];
     // A scope that matches nothing would measure no action at all, and pass.
     if (!document.querySelector(scope)) out.push(`nothing to measure: ${scope}`);
+    /** The words of `el` that stand on more than one line; an empty box at a line end is no line. */
+    const brokenWords = (el: Element) => {
+      const broken: string[] = [];
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode())
+        for (const match of (node.textContent ?? '').matchAll(/[^\s-]+/g)) {
+          const range = document.createRange();
+          range.setStart(node, match.index);
+          range.setEnd(node, match.index + match[0].length);
+          if ([...range.getClientRects()].filter((box) => box.width > 0).length > 1)
+            broken.push(match[0]);
+        }
+      return broken;
+    };
     const width = document.documentElement.clientWidth;
     if (document.documentElement.scrollWidth > width) {
       out.push(`page scrolls sideways: ${document.documentElement.scrollWidth} > ${width}`);
@@ -181,16 +195,14 @@ export function layoutProblems(page: Page, within = 'body'): Promise<string[]> {
           getComputedStyle(b).hyphens === 'auto'
         )
           continue;
-        const walker = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
-        for (let node = walker.nextNode(); node; node = walker.nextNode())
-          for (const match of (node.textContent ?? '').matchAll(/[^\s-]+/g)) {
-            const range = document.createRange();
-            range.setStart(node, match.index);
-            range.setEnd(node, match.index + match[0].length);
-            if ([...range.getClientRects()].filter((box) => box.width > 0).length > 1)
-              out.push(`word broken: ${match[0]} in ${label}`);
-          }
+        for (const word of brokenWords(b)) out.push(`word broken: ${word} in ${label}`);
       }
+    // A badge breaks between words only (admin-patterns.md § Badge): with the hyphenation it
+    // inherited, a status in a list was as narrow as its longest syllable, four lines high.
+    for (const root of document.querySelectorAll(scope))
+      for (const badge of root.querySelectorAll('.ui-badge'))
+        if (badge.checkVisibility())
+          for (const word of brokenWords(badge)) out.push(`word broken: ${word} in a badge`);
     // Inside an action group no label ends in an ellipsis, and reading and focus order follow
     // the DOM: a later action is never above an earlier one, or left of it on the same line.
     for (const root of document.querySelectorAll(scope))

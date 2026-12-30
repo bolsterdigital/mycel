@@ -11,6 +11,7 @@ These routes are **not** use cases: they run under no tenant (ADR 002 rule 4), s
 | `PLATFORM_API_TOKEN`       | Bearer token, at least 32 characters. Unset: `/platform/*` does not exist (404). Needs nothing but `AUTH_DATABASE_URL`: the routes run as `mycel_platform`, entered from the authentication login (ADR 011 rule 1). |
 | `INVITATIONS_AWAIT_HOSTER` | `1`: an invitation from a site's admin sends no mail until the hoster lets it go ([Invitations that wait](#invitations-that-wait-for-the-hoster)). Default `0`.                                                     |
 | `PLATFORM_CREDIT_URL`      | Where the "Runs on Mycel" footer credit links (ADR 015 rule 5). Default `https://mycel.dev`.                                                                                                                        |
+| `ADMIN_MANUAL_URL`         | Your manual for people who work in the admin, as one address with `{topic}` in it ([starter.md](starter.md#first-steps)). Unset: the admin links to no manual.                                                      |
 
 The token is compared in constant time. It grants everything this page describes for every tenant, so it lives in the hoster's secret store and nowhere else, and the routes should not be reachable from the public internet ([`docker/caddy/Caddyfile`](../../docker/caddy/Caddyfile) answers 404 for `/platform/*` on the API host; a portal calls it over a private network).
 
@@ -22,7 +23,7 @@ Every request carries `Authorization: Bearer <PLATFORM_API_TOKEN>`; without it, 
 | --------------------------------------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | `POST /platform/tenants`                                  | `{ slug, name, locales, defaultLocale?, entitlements?, visibility? }` | `201` tenant; `409` on a collision                                                             |
 | `GET /platform/tenants`                                   |                                                                       | `{ tenants: [tenant] }`                                                                        |
-| `GET /platform/tenants/:id`                               |                                                                       | tenant with its `starter`, or `404`                                                            |
+| `GET /platform/tenants/:id`                               |                                                                       | tenant with its `adminUrl` and `starter`, or `404`                                             |
 | `GET /platform/tenants/:id/usage`                         |                                                                       | usage, or `404`                                                                                |
 | `GET /platform/tenants/:id/invitations`                   |                                                                       | `{ invitations: [{ operatorId, email, invitedAt }] }`, or `404`                                |
 | `GET /platform/tenants/:id/members`                       |                                                                       | `{ members: [{ operatorId, email, invitationOpen }] }`, or `404`                               |
@@ -56,6 +57,8 @@ A **tenant** in an answer:
   "entitlements": { "mailing.enabled": true, "…": "…", "supporters.max": 250 }
 }
 ```
+
+`GET /platform/tenants/:id` adds two fields that the list and the answer to a change leave out: `starter` ([below](#filling-a-new-site)) and `adminUrl`, the canonical address of the site's admin (`https://admin.example.eu/admin/example`). `adminUrl` is there from the moment the site is made, whether or not it has examples: use it to welcome the administrator of a site that starts empty, where `starter` is null and there are no `links`. Somebody who is not logged in gets the login first; an invited administrator whose verified address is the invited one is let in by that first login. It is the same address as in [Which sites belong to a login](#which-sites-belong-to-a-login), and like there: use it as it comes.
 
 `visibility` is the site's own setting, `public` or `closed` (ADR 047). Creation takes the first value, `public` when left out; after that only the site's administrator changes it. What the hoster decides is the entitlement `public_site`: with it off, visitors get the fixed page of a closed site and "make public" is refused.
 
@@ -104,6 +107,14 @@ It answers `202` at once with the site's **starter**; the worker makes the examp
     "branding": "https://admin.example.eu/admin/wilg/site?section=brand",
     "team": "https://admin.example.eu/admin/wilg/leden"
   },
+  "steps": {
+    "view": "2027-01-05T09:12:44.000Z",
+    "branding": null,
+    "petition": null,
+    "signature": null,
+    "team": null,
+    "examples": null
+  },
   "touched_at": null
 }
 ```
@@ -111,6 +122,8 @@ It answers `202` at once with the site's **starter**; the worker makes the examp
 **How far.** `state` is `queued` until the worker is done, then `placed`, or `failed` after three runs that did not finish. Read it every few seconds; how long it takes is in [starter.md](starter.md#how-it-is-placed). Asking again changes nothing while the site waits or once it is filled, and tries again after `failed`.
 
 **Where to.** `links` are there from `placed` on, whole addresses for the mail that welcomes somebody; use them as they come. `site` is the site itself, and lets a member of the team in while it is closed, after the login. `petition` and `news` open the example petition and an example article in the editor; each is found by its address, so it is left out when it was never asked for, was removed or moved to another address. `branding` is where the logo goes in; the colours are the entry above it in the same menu. `team` is the team screen.
+
+**Which first steps.** `steps` is there from `placed` on too: each of the [first steps](starter.md#first-steps) this site has, with when it was first found done, or null. A step the site does not have is left out, such as `petition` on a site without one. Reading the answer finds a step done just as the dashboard does, so what you read once a day is right to the day, and what was done stays done. It says when, never who.
 
 **Whether somebody began.** `touched_at` is when a person, or a key somebody made, first changed the site: its pages, menu, look, forms, campaigns or files. A login, an invitation, a signature and the examples themselves do not count. It is a time and nothing else, never who or what. It comes from the site's audit log and reaches back as far as that is kept (`AUDIT_RETENTION_DAYS`), so keep the first answer that is not null.
 

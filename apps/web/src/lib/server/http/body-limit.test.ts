@@ -3,6 +3,8 @@
 import { expect, it } from 'vitest';
 import { REPORTS_BODY, SMALL_BODY, bodyLimit, boundedBody } from './body-limit.js';
 
+const EPISODE_PART = 8 * 1024 * 1024 + 64 * 1024;
+
 it('stops reading chunked bytes on overflow, even with a falsely small length', async () => {
   for (const length of [undefined, '1']) {
     let reads = 0;
@@ -60,6 +62,11 @@ it('only raises multipart POST limits for the selected upload action', () => {
     ['/admin/probe/media/upload', 'POST', 'application/x-www-form-urlencoded', SMALL_BODY],
     ['/admin/probe/media/upload/x', 'POST', 'multipart/form-data', SMALL_BODY],
     ['/signup/media/upload', 'POST', 'multipart/form-data', SMALL_BODY],
+    ['/admin/probe/podcasts/audio', 'POST', 'multipart/form-data; boundary=a', EPISODE_PART],
+    ['/admin/probe/podcasts/audio?/save', 'POST', 'multipart/form-data', SMALL_BODY],
+    ['/admin/probe/podcasts/audio', 'POST', 'application/json', SMALL_BODY],
+    ['/admin/probe/podcasts/audio/x', 'POST', 'multipart/form-data', SMALL_BODY],
+    ['/probe/podcasts/audio', 'POST', 'multipart/form-data', SMALL_BODY],
   ] as const) {
     const url = new URL(path, 'http://localhost');
     const request = new Request(url, { method, headers: { 'content-type': type } });

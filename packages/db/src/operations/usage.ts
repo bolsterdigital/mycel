@@ -6,6 +6,7 @@
 import { sql, type Kysely } from 'kysely';
 import type { Clock, UsageReader } from '@mycel/core';
 import { mediaStorageBytes } from '../media.js';
+import { episodeAudioBytes } from '../content/episode-audio.js';
 import { videoAudioBytes } from '../media/video-audio.js';
 import type { Database } from '../infra/schema.js';
 
@@ -29,7 +30,9 @@ export function usageReader(trx: Trx, tenantId: string, clock: Clock): UsageRead
       return count('mail_sends', (q) => q.where(sql<boolean>`sent_at >= ${start}`));
     },
     storageBytes: async () =>
-      (await mediaStorageBytes(trx, tenantId)) + (await videoAudioBytes(trx, tenantId)),
+      (await mediaStorageBytes(trx, tenantId)) +
+      (await videoAudioBytes(trx, tenantId)) +
+      (await episodeAudioBytes(trx, tenantId)),
     customHostnames: () => count('tenant_hostnames', (q) => q.where(sql<boolean>`kind = 'custom'`)),
     operators: () => count('tenant_memberships'),
   };

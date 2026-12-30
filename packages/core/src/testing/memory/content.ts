@@ -31,6 +31,7 @@ import type {
   PublishedHit,
   SearchQuery,
 } from '../../content/ports.js';
+import type { EpisodeAudioRepository } from '../../content/podcast/episode-audio.js';
 import { PRESENCE_READ_LIMIT } from '../../content/presence/model.js';
 import type { TransactionContext } from '../../ports.js';
 import { SiteRetention } from '../../ops/retention.js';
@@ -658,5 +659,27 @@ export function memoryPodcasts(s: TenantStore): PodcastRepository {
         )
       ),
     remove: async (id) => s.podcasts.delete(id),
+  };
+}
+
+export function memoryEpisodeAudio(s: TenantStore): EpisodeAudioRepository {
+  const files = s.episodeAudio;
+  const get = async (id: string) => structuredClone(files.get(id) ?? null);
+  const named = (id: string) =>
+    [...s.blockRefs.values()].some((refs) =>
+      refs.some((r) => r.type === 'episode_audio' && r.refId === id)
+    );
+  return {
+    get,
+    lock: get,
+    insert: async (file) => void files.set(file.id, structuredClone(file)),
+    save: async (file) => void files.set(file.id, structuredClone(file)),
+    named: async (id) => named(id),
+    remove: async (id) => void files.delete(id),
+    async removeUnnamed(before) {
+      for (const { id, updatedAt } of [...files.values()])
+        if (updatedAt < before && !named(id)) files.delete(id);
+    },
+    ids: async () => [...files.keys()],
   };
 }

@@ -43,6 +43,7 @@ export const ISSUE_COPY: Record<string, UiKey> = {
   'content.reference.author-organisation': 'admin.content.issue.authorOrganisation',
   'content.reference.section-unknown': 'admin.content.issue.referenceUnknown',
   'content.reference.podcast-unknown': 'admin.content.issue.referenceUnknown',
+  'content.reference.episode-audio-unknown': 'admin.podcast.audio.gone',
   'content.reference.tier-unknown': 'admin.content.issue.referenceUnknown',
   'content.reference.item-unknown': 'admin.content.issue.referenceUnknown',
   'content.reference.form-unknown': 'admin.content.issue.referenceUnknown',

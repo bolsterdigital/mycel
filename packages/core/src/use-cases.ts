@@ -134,6 +134,12 @@ import { listPublished } from './content/published/list.js';
 import { getOverview } from './content/published/overview.js';
 import { getFeed } from './content/published/feed.js';
 import { getPublicPodcast, listPublicPodcasts } from './content/podcast/published.js';
+import {
+  createEpisodeAudio,
+  deleteEpisodeAudio,
+  getEpisodeAudio,
+  uploadEpisodeAudio,
+} from './content/podcast/episode-audio.js';
 import { getPodcastFeed } from './content/podcast/feed.js';
 import {
   createPodcast,
@@ -274,6 +280,7 @@ import {
 } from './tenants/service.js';
 import { getSiteVisibility, updateSiteVisibility } from './visibility/service.js';
 import { deleteExamples, listExamples } from './starter/examples.js';
+import { completeFirstSteps, listFirstSteps, updateFirstSteps } from './starter/steps.js';
 import { listExports, requestExport } from './tenants/exports.js';
 import {
   checkNavigationUseCase,
@@ -364,6 +371,10 @@ export const useCases = {
   deletePodcast,
   getPodcast,
   listPodcasts,
+  createEpisodeAudio,
+  uploadEpisodeAudio,
+  getEpisodeAudio,
+  deleteEpisodeAudio,
   getPodcastFeed,
   getPublicPodcast,
   listPublicPodcasts,
@@ -583,6 +594,9 @@ export const useCases = {
   updateLaunchStep,
   getResultMails,
   updateResultMails,
+  listFirstSteps,
+  completeFirstSteps,
+  updateFirstSteps,
   listAnnouncements,
   getAnnouncement,
   createAnnouncement,

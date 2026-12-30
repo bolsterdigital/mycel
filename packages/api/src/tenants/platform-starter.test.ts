@@ -159,11 +159,14 @@ describe.skipIf(skip)('filling a new site over the platform API', () => {
         branding: `${site}/site?section=brand`,
         team: `${site}/leden`,
       },
+      // No petition came with this site, and nothing on it is an example that can still go.
+      steps: { view: null, branding: null, team: null, examples: expect.any(String) },
       touched_at: null,
     };
-    expect(await read()).toEqual(placed);
-    // Asked again, a filled site stays as it is and says so.
-    expect(await (await ask()).json()).toEqual(placed);
+    const first = await read();
+    expect(first).toEqual(placed);
+    // Asked again, a filled site stays as it is and says so, down to the moment of a first step.
+    expect(await (await ask()).json()).toEqual(first);
 
     const actor = { kind: 'operator' as const, operatorId: uuidv7() };
     const somebody = principal({ tenantId: id, actor });
@@ -180,6 +183,22 @@ describe.skipIf(skip)('filling a new site over the platform API', () => {
     expect(Object.keys(links)).toEqual(['site', 'branding', 'team']);
     expect(Date.parse(touched_at)).toBeGreaterThanOrEqual(before);
     expect(Date.parse(touched_at)).toBeLessThanOrEqual(Date.now());
+  });
+
+  it('says where the admin of a site is, with examples or without', async () => {
+    const { id, slug, ask } = await newSite('adres');
+    const adminUrl = `https://cms.example/admin/${slug}`;
+    const read = async () => (await call('GET', `/${id}`)).json();
+    // The admin's own origin, never the hostname of the site.
+    expect(await read()).toMatchObject({
+      primaryHostname: `${slug}.sites.example`,
+      adminUrl,
+      starter: null,
+    });
+    await ask();
+    expect(await read()).toMatchObject({ adminUrl, starter: { state: 'queued' } });
+    await call('PUT', `/${id}/status`, { status: 'suspended' });
+    expect(await read()).toMatchObject({ adminUrl, status: 'suspended' });
   });
 
   it('is in the answer about one site only, and out of reach of the platform role', async () => {

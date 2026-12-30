@@ -79,6 +79,17 @@ export function starterParts(goals: readonly StarterGoal[]): StarterParts {
 export const StarterState = z.enum(['queued', 'placed', 'failed']);
 export type StarterState = z.infer<typeof StarterState>;
 
+/**
+ * What a team does first with a site that came filled, in the order it is shown (`steps.ts`). A
+ * hoster's software reads these words, and so do the addresses of its manual: one that is changed
+ * or taken away breaks both.
+ */
+export const FirstStep = z.enum(['view', 'branding', 'petition', 'signature', 'team', 'examples']);
+export type FirstStep = z.infer<typeof FirstStep>;
+
+/** When each step was first found done; a step nobody finished yet is not in it. */
+export type FirstStepMoments = Partial<Record<FirstStep, Date>>;
+
 /** The site's one row. */
 export interface StarterRecord {
   pack: StarterPack;
@@ -88,6 +99,7 @@ export interface StarterRecord {
   requestedAt: Date;
   /** When it was placed or failed; null while it waits. */
   settledAt: Date | null;
+  steps: FirstStepMoments;
 }
 
 /** A page or article that is still as the starter left it. */

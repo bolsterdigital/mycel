@@ -182,6 +182,16 @@ describe('HmacSigner', () => {
 // TODO #17b: the audit input hash. The core's test hasher (Web Crypto) is the same HMAC, so the
 // seed's and the API's rows hash alike under one key.
 describe('HmacInputHasher', () => {
+  /** The least an installation has to set. */
+  const base = {
+    APP_DATABASE_URL: 'postgres://a@localhost/x',
+    AUTH_DATABASE_URL: 'postgres://b@localhost/x',
+    SIGNING_SECRET: 'test-only-signing-secret',
+    PUBLIC_BASE_URL: 'https://example.org',
+    MAIL_FROM: 'noreply@example.org',
+    PLATFORM_DOMAIN: 'example.org',
+  };
+
   it('is HMAC-SHA256 in hex, equal to the core test hasher under the same key', async () => {
     const key = 'audit-key-0123456789';
     const hash = await new HmacInputHasher(key).hash('{"a":1}');
@@ -192,14 +202,6 @@ describe('HmacInputHasher', () => {
   });
 
   it('is required in production', () => {
-    const base = {
-      APP_DATABASE_URL: 'postgres://a@localhost/x',
-      AUTH_DATABASE_URL: 'postgres://b@localhost/x',
-      SIGNING_SECRET: 'test-only-signing-secret',
-      PUBLIC_BASE_URL: 'https://example.org',
-      MAIL_FROM: 'noreply@example.org',
-      PLATFORM_DOMAIN: 'example.org',
-    };
     expect(() => loadConfig({ ...base, NODE_ENV: 'production' })).toThrow(
       /AUDIT_HASH_KEY is required in production/
     );
@@ -210,14 +212,6 @@ describe('HmacInputHasher', () => {
   });
 
   it('refuses a mail setup that cannot work: a domain without its mailer, too few connections', () => {
-    const base = {
-      APP_DATABASE_URL: 'postgres://a@localhost/x',
-      AUTH_DATABASE_URL: 'postgres://b@localhost/x',
-      SIGNING_SECRET: 'test-only-signing-secret',
-      PUBLIC_BASE_URL: 'https://example.org',
-      MAIL_FROM: 'noreply@example.org',
-      PLATFORM_DOMAIN: 'example.org',
-    };
     expect(loadConfig(base).MAIL_SENDING_DOMAIN).toBe('installation');
     expect(loadConfig({ ...base, MAIL_SENDING_DOMAIN: 'site' }).MAIL_SENDING_DOMAIN).toBe('site');
     expect(() => loadConfig({ ...base, MAIL_SENDING_DOMAIN: 'site', MAILER: 'tem' })).toThrow(
@@ -229,6 +223,13 @@ describe('HmacInputHasher', () => {
     expect(loadConfig({ ...base, MAIL_WORKERS: '5' }).MAIL_WORKERS).toBe(5);
     expect(() => loadConfig({ ...base, MAIL_WORKERS: '6' })).toThrow(/a DB_POOL_MAX at least 5/);
     expect(loadConfig({ ...base, MAIL_WORKERS: '6', DB_POOL_MAX: '11' }).DB_POOL_MAX).toBe(11);
+  });
+
+  it('refuses a manual every step would lead to the same page of, or that is no web address', () => {
+    const manual = (ADMIN_MANUAL_URL: string) => () => loadConfig({ ...base, ADMIN_MANUAL_URL });
+    expect(manual('https://docs.example.org/{locale}/{topic}/')).not.toThrow();
+    for (const address of ['https://docs.example.org', 'javascript:{topic}', 'docs/{topic}'])
+      expect(manual(address)).toThrow(/ADMIN_MANUAL_URL/);
   });
 });
 

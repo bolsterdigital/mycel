@@ -1,4 +1,5 @@
-// A site's starter row in memory, the twin of packages/db/src/starter/repository.ts.
+// A site's starter row in memory, and what a member put away of it, the twin of
+// packages/db/src/starter/repository.ts.
 
 import { STARTER_SENDER } from '../../../starter/model.js';
 import type { StarterRepository } from '../../../starter/ports.js';
@@ -8,7 +9,10 @@ export const memoryStarter = (s: TenantStore): StarterRepository => ({
   get: async () => structuredClone(s.starter),
   async request({ pack, locale, topic }, at) {
     if (s.starter && s.starter.state !== 'failed') return false;
-    s.starter = { pack, locale, topic, state: 'queued', requestedAt: at, settledAt: null };
+    s.starter = {
+      ...{ pack, locale, topic, state: 'queued', requestedAt: at, settledAt: null },
+      steps: s.starter?.steps ?? {},
+    };
     return true;
   },
   async settle(state, at) {
@@ -32,5 +36,20 @@ export const memoryStarter = (s: TenantStore): StarterRepository => ({
       .map(({ id, type, slug, title, defaultLocale }) =>
         structuredClone({ id, type, slug, title, defaultLocale })
       );
+  },
+  async keepSteps(steps, at) {
+    if (s.starter?.state !== 'placed') return {};
+    const found = Object.fromEntries(steps.map((step) => [step, at]));
+    s.starter = { ...s.starter, steps: { ...found, ...s.starter.steps } };
+    return structuredClone(s.starter.steps);
+  },
+  async stepsHidden(operatorId) {
+    const member = s.members.get(operatorId);
+    return member ? (member.firstStepsHidden ?? false) : null;
+  },
+  async hideSteps(operatorId, hidden) {
+    const member = s.members.get(operatorId);
+    if (member) member.firstStepsHidden = hidden;
+    return member !== undefined;
   },
 });

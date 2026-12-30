@@ -1,6 +1,6 @@
 // A podcast (ADR 046), in both projects, so the whole path also runs without JavaScript: an editor
 // makes one, is refused an http support link and switching on without a category, reads what is
-// still missing, joins an article to it and reads that an episode needs a recording; a visitor finds
+// still missing, joins an article to it and reads that an episode needs a recording, and gives it an MP3 of its own; a visitor finds
 // the list, the podcast's page and the feed; the browser's own XML parser reads it; the files it
 // names answer whole, by range and as 304, and after switching off the same addresses with the same
 // validators are 404s while the article stays. The recording is the shared fixture with an audio row
@@ -8,9 +8,10 @@
 // podcast per run. Which articles are episodes is core's `podcast.test.ts`.
 import { createHash, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { blobStoreFor, loadConfig } from '@mycel/api/compose';
 import { AUDIO_PROFILE, EXAMPLE_IDS, systemPrincipal, useCases, videoAudioKey } from '@mycel/core';
+import { silentMp3 } from '@mycel/core/testing';
 import { expectNoAxeViolations } from '../axe';
 import { tenantId, withInvoker } from '../invoker';
 import { NARROW, layoutGate, setTextSize } from '../layout';
@@ -73,18 +74,108 @@ async function publish(itemId: string) {
 }
 
 /** At 320 px and 200 % text: the layout gate and axe, with a screenshot for the PR. */
-async function narrowGate(page: Page, label: string) {
+async function narrowGate(page: Page, label: string, part?: Locator) {
   await page.setViewportSize(NARROW);
   await setTextSize(page, '200%');
   await layoutGate(page, label, 'main');
   await expectNoAxeViolations(page, { label });
-  await page.screenshot({ path: test.info().outputPath(`${label}.png`), fullPage: true });
+  // Tall, so the item bar at the bottom of the window covers nothing of a part.
+  if (part) await page.setViewportSize({ ...NARROW, height: 2400 });
+  const path = test.info().outputPath(`${label}.png`);
+  await (part ? part.screenshot({ path }) : page.screenshot({ path, fullPage: true }));
   await setTextSize(page, '');
   await page.setViewportSize({ width: 1280, height: 900 });
 }
 
+/**
+ * The episode's own MP3, in the article's form. With JavaScript it uploads in two parts, also over a
+ * lost answer, and holds a save until it is there; without, the form says what is missing and still
+ * takes the file out. The last word is the feed's: the file it names has the uploaded size.
+ */
+async function exerciseOwnFile(page: Page, target: { itemId: string; feedPath: string }) {
+  const { itemId, feedPath } = target;
+  const form = `/admin/probe/content/${itemId}?tab=details`;
+  const field = page.locator('#podcastAudioFile');
+  const open = async () => {
+    await page.goto(form);
+    const place = page.locator('.episode-audio');
+    for (const fold of await page.locator('details:not([open])', { has: place }).all())
+      await fold.locator('summary').first().click();
+    await expect(place).toBeVisible();
+    return place;
+  };
+  const save = () => page.getByRole('button', { name: 'Opslaan', exact: true }).first().click();
+  const length = async () =>
+    /<enclosure[^>]* length="(\d+)"/.exec(await (await page.request.get(feedPath)).text())?.[1];
+
+  const place = await open();
+  const before = await length();
+  if (!isA11y()) {
+    await expect(place).toContainText('is JavaScript nodig');
+    await expect(field).toHaveCount(0);
+    return;
+  }
+  await field.setInputFiles({
+    name: 'foto.mp3',
+    mimeType: 'audio/mpeg',
+    buffer: Buffer.from('dit is geen geluid'),
+  });
+  await expect(place).toContainText('geen bruikbare mp3');
+  await narrowGate(page, 'episode-audio-refused-320-200', place);
+
+  const sound = Buffer.from(silentMp3(20_500));
+  const route = '**/admin/probe/podcasts/audio';
+  let requests = 0;
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(route, async (request) => {
+    requests++;
+    if (requests === 2) return request.abort('connectionreset');
+    if (requests === 3) await held;
+    return request.continue();
+  });
+  await field.setInputFiles({ name: 'aflevering-drie.mp3', mimeType: 'audio/mpeg', buffer: sound });
+  const stop = place.getByRole('button', { name: 'Stop uploaden' });
+  await expect(stop).toBeVisible();
+  await expect.poll(() => requests).toBe(3);
+  await narrowGate(page, 'episode-audio-busy-320-200', place);
+  await save();
+  expect(await field.evaluate((input: HTMLInputElement) => input.validationMessage)).toContain(
+    'Wacht tot de mp3'
+  );
+  expect(page.url()).toContain(form);
+  release();
+  await expect(place.getByRole('status')).toContainText('Sla het artikel op');
+  await expect(stop).toHaveCount(0);
+  await expect(page.locator('#item-edit')).toHaveAttribute('data-has-unsaved', '');
+  await page.unroute(route);
+  await save();
+  await open();
+  await expect(place).toContainText('aflevering-drie.mp3');
+  // 20 500 frames of 1152 samples at 44.1 kHz.
+  await expect(place).toContainText('8:56');
+  const player = place.locator('audio');
+  const heard = await page.request.get((await player.getAttribute('src'))!, {
+    headers: { range: 'bytes=8388600-8388615' },
+  });
+  expect([heard.status(), (await heard.body()).length]).toEqual([206, 16]);
+  await narrowGate(page, 'episode-audio-320-200', place);
+
+  expect(await length()).toBe(before);
+  await publish(itemId);
+  expect(await length()).toBe(String(sound.length));
+
+  await open();
+  await page.locator('#podcastAudioRemove').check();
+  await save();
+  await open();
+  await expect(player).toHaveCount(0);
+  await publish(itemId);
+  expect(await length()).toBe(before);
+}
+
 export async function exercisePodcast(page: Page) {
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   page.setDefaultTimeout(8_000);
   const slug = `podcast-${randomUUID().slice(0, 8)}`;
   const { itemId, size } = await seed(slug);
@@ -223,9 +314,11 @@ export async function exercisePodcast(page: Page) {
     type: 'audio/mpeg',
   });
 
+  await exerciseOwnFile(page, { itemId, feedPath });
+
   // The feed names the site's own hostname; the suite reaches the same route under /probe.
   const kept: { url: string; etag: string }[] = [
-    { url: feedPath, etag: answer.headers()['etag']! },
+    { url: feedPath, etag: (await page.request.get(feedPath)).headers()['etag']! },
   ];
   for (const file of read.files) {
     const url = `/probe${new URL(file).pathname.replace(/^\/probe(?=\/)/, '')}`;

@@ -98,6 +98,7 @@ describe('asking for the examples', () => {
       state: 'queued',
       requestedAt: NOW,
       settledAt: null,
+      steps: {},
     };
     expect(await ask()).toEqual(queued);
     expect(await ask()).toEqual(queued);
