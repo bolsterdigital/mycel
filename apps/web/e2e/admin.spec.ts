@@ -20,6 +20,7 @@ import { asOwner, finishJobs, stuckJob, tenantId, withInvoker } from './lib/invo
 import { NARROW, TEXT_SIZES, layoutGate, setTextSize } from './lib/layout';
 import { ADMIN, erased, login } from './lib/login';
 import { operatorProfile } from './lib/operators/profile';
+import { neighbourGetsNothing, uninvitedLogin } from './lib/access/uninvited';
 import { OTHER_SCRIPTS, flowLanguage, flowLocale, isA11y, onlyA11y, onlyNoJs } from './lib/project';
 import { editorReady } from './lib/editor';
 import * as menus from './lib/site-navigation/admin';
@@ -216,18 +217,11 @@ test.describe('admin', () => {
     }
   });
 
-  test('an operator without a membership sees no sites and gets 403 on one', async ({ page }) => {
-    await login(page, '/admin', 'nobody@probe.test');
-    await expect(page.getByRole('heading', { level: 1, name: 'Jouw sites' })).toBeVisible();
-    await expect(page.getByText('Nog geen sites.')).toBeVisible();
-    await expectNoAxeViolations(page);
-
-    const response = await page.goto('/admin/probe');
-    expect(response?.status()).toBe(403);
-    await expect(
-      page.getByRole('heading', { level: 1, name: 'Geen toegang tot deze site' })
-    ).toBeVisible();
-    await expectNoAxeViolations(page);
+  test('a login nobody invited is no operator, and another site gives no way in', async ({
+    page,
+  }) => {
+    await uninvitedLogin(page);
+    await neighbourGetsNothing(page);
   });
 
   // A refusal by the use case in a page load is the 403 page, not a server error; the

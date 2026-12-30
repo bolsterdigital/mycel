@@ -683,7 +683,7 @@ describe.skipIf(skip)('tenant export and import', () => {
         platform: otherPlatform,
         by,
       });
-      expect(await createIdentityStore(target.db!, uuidv7Ids).apiKeyByHash(hash)).toBeNull();
+      expect(await createIdentityStore(target.db!).apiKeyByHash(hash)).toBeNull();
       expect(report.lines).toContainEqual(expect.stringMatching(/^api_keys: 1 not imported/));
     });
 

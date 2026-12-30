@@ -208,7 +208,22 @@ export class MemoryIdentityStore implements IdentityStore {
     readonly ids: Ids = new SequentialIds()
   ) {}
 
-  async login(claims: LoginClaims): Promise<Operator> {
+  /** An open invitation without a membership, for a test that only needs someone to log in. */
+  pending(email: string): string {
+    const id = this.ids.next();
+    this.store.operators.set(id, {
+      id,
+      issuer: null,
+      subject: null,
+      email: normalizeEmail(email),
+      emailVerifiedAt: null,
+      name: null,
+      lastLoginAt: null,
+    });
+    return id;
+  }
+
+  async login(claims: LoginClaims): Promise<Operator | null> {
     const email = normalizeEmail(claims.email);
     const now = this.clock.now();
     const rows = [...this.store.operators.values()];
@@ -226,23 +241,15 @@ export class MemoryIdentityStore implements IdentityStore {
       const pending = claims.emailVerified
         ? rows.find((o) => o.subject === null && o.email === email)
         : undefined;
-      row = pending ?? {
-        id: this.ids.next(),
-        issuer: null,
-        subject: null,
-        email,
-        emailVerifiedAt: null,
-        name: null,
-        lastLoginAt: null,
-      };
+      if (!pending) return null;
+      row = pending;
       Object.assign(row, {
         issuer: claims.issuer,
         subject: claims.subject,
-        emailVerifiedAt: claims.emailVerified ? now : null,
+        emailVerifiedAt: now,
         name: claims.name ?? null,
         lastLoginAt: now,
       });
-      this.store.operators.set(row.id, row);
     }
     return {
       id: row.id,

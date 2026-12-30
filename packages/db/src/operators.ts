@@ -21,7 +21,6 @@ import {
   type Capability,
   type Clock,
   type IdentityStore,
-  type Ids,
   type KeyCapability,
   type Member,
   type MembershipRepository,
@@ -280,7 +279,6 @@ const toOperator = (r: OperatorRow): Operator => ({
  */
 export function createIdentityStore(
   authDb: Kysely<Database>,
-  ids: Ids,
   clock: Clock = { now: () => new Date() }
 ): IdentityStore {
   const returning = ['id', 'email', 'name', 'email_verified_at', 'last_login_at'] as const;
@@ -337,7 +335,7 @@ export function createIdentityStore(
         }
         if (claims.emailVerified) {
           // A verified address claims its pending invitation. FOR UPDATE: of two first logins
-          // racing for one invitation, the second finds it linked and becomes a new operator.
+          // racing for one invitation, the second finds it linked and is nobody here.
           const claimed = await trx
             .updateTable('operators')
             .set({
@@ -362,24 +360,8 @@ export function createIdentityStore(
             .executeTakeFirst();
           if (claimed) return toOperator(claimed);
         }
-        const row = await trx
-          .insertInto('operators')
-          .values({
-            id: ids.next(),
-            issuer: claims.issuer,
-            subject: claims.subject,
-            email,
-            email_verified_at: claims.emailVerified ? sql<Date>`now()` : null,
-            name,
-            last_login_at: sql<Date>`now()`,
-          })
-          // Two first logins of one subject at once: the second updates what the first made.
-          .onConflict((oc) =>
-            oc.columns(['issuer', 'subject']).doUpdateSet({ last_login_at: sql<Date>`now()` })
-          )
-          .returning(returning)
-          .executeTakeFirstOrThrow();
-        return toOperator(row);
+        // Nobody invited this identity: no row, so no address of someone who never gets a site.
+        return null;
       });
     },
 

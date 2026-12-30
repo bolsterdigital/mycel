@@ -318,13 +318,13 @@ describe('the month report', () => {
     const member = async (name: string, capabilities: Capability[]) => {
       const email = `${name}@example.org`;
       await invoker.run(useCases.inviteMember, admin, { email, capabilities });
-      const { id } = await identity.login({
+      const { id } = (await identity.login({
         issuer: 'https://idp.example',
         subject: `sub-${name}`,
         email,
         emailVerified: true,
         name: null,
-      });
+      }))!;
       return (await operatorPrincipal(identity, { operatorId: id }, TENANT))!;
     };
     const text = (name: string) =>

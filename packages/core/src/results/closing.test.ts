@@ -131,13 +131,13 @@ describe('the closing report', () => {
   const deliver = () => uow.drain([closingMailSubscriber(deps())]);
   const member = async (email: string, capabilities: Capability[]) => {
     await invoker.run(useCases.inviteMember, admin, { email, capabilities });
-    const operator = await identity.login({
+    const operator = (await identity.login({
       issuer: 'https://idp.example',
       subject: `sub-${email}`,
       email,
       emailVerified: true,
       name: null,
-    });
+    }))!;
     return (await operatorPrincipal(identity, { operatorId: operator.id }, TENANT))!;
   };
   const sentTo = () => mailer.sent.map((m) => m.to.email).sort();

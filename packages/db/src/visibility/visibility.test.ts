@@ -56,7 +56,7 @@ describe.skipIf(skip)('closed site conformance', () => {
   });
   const invoker = new Invoker(buildRegistry(), uow);
   const sites = createSiteDirectory(authDb, { ttlMs: 0 });
-  const identity = createIdentityStore(authDb, uuidv7Ids);
+  const identity = createIdentityStore(authDb);
   let site = { id: '', hostname: '' };
   let other = '';
 

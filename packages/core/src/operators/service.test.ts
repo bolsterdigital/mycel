@@ -49,12 +49,12 @@ describe('members and keys', () => {
   /** Invite, then log in with a verified address: the operator's admin principal. */
   async function loggedIn(email: string, caps: Principal['capabilities'] = ['tenant:admin']) {
     await invoker.run(useCases.inviteMember, system, { email, capabilities: caps });
-    const op = await identity.login({
+    const op = (await identity.login({
       issuer: ISSUER,
       subject: `sub-${email}`,
       email,
       emailVerified: true,
-    });
+    }))!;
     const principal = await operatorPrincipal(identity, { operatorId: op.id }, TENANT);
     return { op, principal: principal! };
   }
@@ -83,13 +83,14 @@ describe('members and keys', () => {
     });
 
     it('goes to the operator who logged in with that verified address', async () => {
-      const op = await identity.login({
+      identity.pending('known@example.org');
+      const op = (await identity.login({
         issuer: ISSUER,
         subject: 's1',
         email: 'known@example.org',
         emailVerified: true,
         name: 'Known',
-      });
+      }))!;
       const m = await invoker.run(useCases.inviteMember, system, {
         email: 'known@example.org',
         capabilities: ['content:read'],
@@ -98,12 +99,14 @@ describe('members and keys', () => {
     });
 
     it('never goes to an operator whose address is unverified', async () => {
-      const op = await identity.login({
-        issuer: ISSUER,
-        subject: 's1',
+      identity.pending('first@example.org');
+      const claims = { issuer: ISSUER, subject: 's1', emailVerified: true };
+      await identity.login({ ...claims, email: 'first@example.org' });
+      const op = (await identity.login({
+        ...claims,
         email: 'claimed@example.org',
         emailVerified: false,
-      });
+      }))!;
       const m = await invoker.run(useCases.inviteMember, system, {
         email: 'claimed@example.org',
         capabilities: ['content:read'],
@@ -113,13 +116,13 @@ describe('members and keys', () => {
     });
 
     it('refuses an address several verified operators share', async () => {
-      for (const subject of ['s1', 's2'])
-        await identity.login({
-          issuer: ISSUER,
-          subject,
-          email: 'shared@example.org',
-          emailVerified: true,
-        });
+      // Two invited people whose accounts later moved to one address.
+      for (const subject of ['s1', 's2']) {
+        const claims = { issuer: ISSUER, subject, emailVerified: true };
+        identity.pending(`${subject}@example.org`);
+        await identity.login({ ...claims, email: `${subject}@example.org` });
+        await identity.login({ ...claims, email: 'shared@example.org' });
+      }
       await expectCode(
         invoker.run(useCases.inviteMember, system, {
           email: 'shared@example.org',
@@ -149,17 +152,17 @@ describe('members and keys', () => {
 
   describe('member names', () => {
     it('names members who logged in, and leaves an open invitation out', async () => {
-      const named = await identity.login({
+      await invoker.run(useCases.inviteMember, system, {
+        email: 'named@example.org',
+        capabilities: ['content:write'],
+      });
+      const named = (await identity.login({
         issuer: ISSUER,
         subject: 'named',
         email: 'named@example.org',
         emailVerified: true,
         name: 'Named',
-      });
-      await invoker.run(useCases.inviteMember, system, {
-        email: 'named@example.org',
-        capabilities: ['content:write'],
-      });
+      }))!;
       const { op: nameless } = await loggedIn('nameless@example.org', ['content:write']);
       const invited = await invoker.run(useCases.inviteMember, system, {
         email: 'invited@example.org',
@@ -195,16 +198,15 @@ describe('members and keys', () => {
         email: 'new@example.org',
         emailVerified: false,
       });
-      expect(unverified.id).not.toBe(invited.operatorId);
-      expect(await identity.membershipsOf(unverified.id)).toEqual([]);
+      expect(unverified).toBeNull();
 
-      const verified = await identity.login({
+      const verified = (await identity.login({
         issuer: ISSUER,
         subject: 'b',
         email: 'NEW@example.org',
         emailVerified: true,
         name: 'New',
-      });
+      }))!;
       expect(verified.id).toBe(invited.operatorId);
       expect(await identity.membershipsOf(verified.id)).toEqual([
         { tenantId: TENANT, slug: 'probe', name: 'Probe', capabilities: ['content:write'] },
@@ -217,39 +219,55 @@ describe('members and keys', () => {
       expect(await sitesOf('https://elsewhere.test', 'b')).toEqual([]);
     });
 
+    it('is nobody without an invitation, and stores nothing', async () => {
+      for (const emailVerified of [true, false])
+        expect(
+          await identity.login({
+            issuer: ISSUER,
+            subject: 'stranger',
+            email: 'stranger@example.org',
+            emailVerified,
+            name: 'Stranger',
+          })
+        ).toBeNull();
+      expect(uow.store.operators.size).toBe(0);
+      expect(await identity.sitesOf({ issuer: ISSUER, subject: 'stranger' })).toEqual([]);
+    });
+
     it('keys on (issuer, subject): a changed address follows the operator, its proof does not', async () => {
-      const first = await identity.login({
+      identity.pending('old@example.org');
+      const first = (await identity.login({
         issuer: ISSUER,
         subject: 's',
         email: 'old@example.org',
         emailVerified: true,
-      });
+      }))!;
       clock.advance(1000);
-      const moved = await identity.login({
+      const moved = (await identity.login({
         issuer: ISSUER,
         subject: 's',
         email: 'new@example.org',
         emailVerified: false,
-      });
+      }))!;
       expect(moved.id).toBe(first.id);
       expect(moved.email).toBe('new@example.org');
       expect(moved.emailVerifiedAt).toBeNull();
 
-      const reverified = await identity.login({
+      const reverified = (await identity.login({
         issuer: ISSUER,
         subject: 's',
         email: 'new@example.org',
         emailVerified: true,
-      });
+      }))!;
       expect(reverified.emailVerifiedAt).toBe(clock.now().toISOString());
-      // Same subject at another issuer is another person.
+      // Same subject at another issuer is another person, and nobody invited that one.
       const other = await identity.login({
         issuer: 'https://other.example',
         subject: 's',
         email: 'new@example.org',
         emailVerified: true,
       });
-      expect(other.id).not.toBe(first.id);
+      expect(other).toBeNull();
     });
 
     it('a second verified subject with the same address does not take over a claimed invitation', async () => {
@@ -260,8 +278,8 @@ describe('members and keys', () => {
         email: 'a@example.org',
         emailVerified: true,
       });
-      expect(second.id).not.toBe(op.id);
-      expect(await identity.membershipsOf(second.id)).toEqual([]);
+      expect(second).toBeNull();
+      expect(await identity.membershipsOf(op.id)).toHaveLength(1);
     });
   });
 

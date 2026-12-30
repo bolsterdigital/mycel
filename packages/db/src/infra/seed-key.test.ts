@@ -38,7 +38,7 @@ describe.skipIf(skip)('seed key', () => {
     dns: new FakeDns(),
     platform: memoryPlatform,
   });
-  const identity = createIdentityStore(operatorDb, uuidv7Ids);
+  const identity = createIdentityStore(operatorDb);
   const seed = (p: Principal, token: string) => seedApiKey(uow, identity, p, token);
   let admin = systemPrincipal(uuidv7(), 'seed');
   let other = admin;

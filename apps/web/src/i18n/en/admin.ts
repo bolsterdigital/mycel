@@ -201,6 +201,10 @@ export const admin = {
     'You logged in with one step. Log in again with a second step, such as a passkey or a code from an app. After that you return to the page you were on.',
   'admin.login.secondStep.help':
     'You log in with your account at {idp}. Does it not ask for a second step? Ask your host to switch it on for your account.',
+  'admin.login.noAccount.title': 'This account has no access to a site',
+  'admin.login.noAccount.body':
+    'Nobody has invited the address of this account to a site, so you are not logged in and nothing about you was stored. Ask an administrator of your site for an invitation. Were you invited? Then confirm the e-mail address of your account first, or log in with the account the invitation went to.',
+  'admin.login.noAccount.other': 'Log in with another account',
   'admin.login.retry': 'Try again',
   'admin.login.notConfigured':
     'Logging in to the admin is not set up on this installation. Ask whoever runs it.',

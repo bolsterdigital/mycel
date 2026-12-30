@@ -70,13 +70,13 @@ describe('invitations that wait for the hoster', () => {
     mailer.sent.length = 0;
   };
   let deliver: () => Promise<unknown>;
-  const login = (email: string) =>
-    identity.login({
+  const login = async (email: string) =>
+    (await identity.login({
       issuer: 'https://idp.example',
       subject: `sub-${email}`,
       email,
       emailVerified: true,
-    });
+    }))!;
   const invite = (email: string) =>
     invoker.run(useCases.inviteMember, admin, { email, capabilities: ['content:write'] });
   const resend = (operatorId: string) =>

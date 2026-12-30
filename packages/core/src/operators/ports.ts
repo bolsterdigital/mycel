@@ -44,10 +44,12 @@ export interface IdentityStore {
    * Record a login and return the operator. `(issuer, subject)` is the identity: a known pair
    * updates address, name and last login, and keeps `emailVerifiedAt` only while the address is
    * unchanged and still verified. An unknown pair claims the pending invitation for its address
-   * only when the IdP vouches for the address (`emailVerified`); otherwise it becomes a new
-   * operator without memberships.
+   * only when the IdP vouches for the address (`emailVerified`). Any other unknown pair is no
+   * operator: the answer is null and nothing is stored, so a login nobody invited leaves no
+   * address behind. Rejected: an account per login, swept after a term (personal data of people
+   * who never get a site, kept for as long as the term runs).
    */
-  login(claims: LoginClaims): Promise<Operator>;
+  login(claims: LoginClaims): Promise<Operator | null>;
   membershipsOf(operatorId: string): Promise<OperatorMembership[]>;
   /**
    * The sites of the operator with this identity, by slug, for the hoster's menu. Empty for an

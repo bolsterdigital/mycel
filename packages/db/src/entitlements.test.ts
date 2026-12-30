@@ -76,7 +76,7 @@ describe.skipIf(skip)('entitlements conformance', () => {
     });
   const uow = unitOfWork();
   const invoker = new Invoker(buildRegistry(), uow);
-  const identity = createIdentityStore(authDb, uuidv7Ids);
+  const identity = createIdentityStore(authDb);
   const sites = createSiteDirectory(authDb, { ttlMs: 0 });
   const created: string[] = [];
   const create = async (slug: string, entitlements?: Record<string, unknown>) => {

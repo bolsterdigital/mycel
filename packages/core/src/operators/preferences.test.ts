@@ -13,13 +13,15 @@ import { MemoryIdentityStore, MemoryStore, MemoryTenants } from '../testing/memo
 async function setup() {
   const store = new MemoryStore();
   const identity = new MemoryIdentityStore(store, new MemoryTenants());
-  const login = (subject: string) =>
-    identity.login({
+  const login = async (subject: string) => {
+    identity.pending(`${subject}@example.org`);
+    return (await identity.login({
       issuer: 'https://idp.test',
       subject,
       email: `${subject}@example.org`,
       emailVerified: true,
-    });
+    }))!;
+  };
   return { identity, own: await login('own'), other: await login('other') };
 }
 
