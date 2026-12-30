@@ -556,7 +556,7 @@ export const site = {
     'This Plausible site does not belong to this site. Enter the address of this site, or a domain of its own that is verified.',
   'admin.site.analytics.arrivals': 'Record how someone reached the page',
   'admin.site.analytics.arrivals.hint':
-    'Mycel then keeps only a kind with a submission, signature or gift: search engine, social network, other website, campaign link, own newsletter or direct. Never the address or the search term. You see numbers only, with the result of a campaign. Whether your site needs consent for this is for you to assess. Switching it off stops recording; what is there still counts.',
+    'Mycel then keeps only a kind with a submission, signature or gift: search engine, social network, other website, campaign link, own newsletter or direct. Never the address or the search term. You see numbers only, with the result of a campaign. If the site also measures visits, that kind goes to the visit counter with every visit. Whether your site needs consent for this is for you to assess. Switching it off stops recording; what is there still counts.',
   'admin.site.analytics.save': 'Save statistics',
   'admin.site.integrations.title': 'Integrations',
   'admin.site.integrations.off':

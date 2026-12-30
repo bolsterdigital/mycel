@@ -60,7 +60,7 @@ export const updateAnalyticsSettings = defineUseCase({
   name: 'analytics.settings.update',
   kind: 'command',
   description:
-    'Set or clear the Plausible site this site counts pageviews of its published public pages to, at a known version. The name must be a hostname of this site, its platform address or a verified custom domain, with or without `www.`; null stops counting from the next request on and does not erase what Plausible already holds. `arrivals` switches on that a submission, signature or gift keeps the class of how the visitor reached the page (`campaign.arrival.get`); switching it off keeps what was stored.',
+    'Set or clear the Plausible site this site counts pageviews of its published public pages to, at a known version. The name must be a hostname of this site, its platform address or a verified custom domain, with or without `www.`; null stops counting from the next request on and does not erase what Plausible already holds. `arrivals` switches on that a submission, signature or gift keeps the class of how the visitor reached the page (`campaign.arrival.get`), and that a counted pageview reports that class (`analytics.visit.get`); switching it off keeps what was stored.',
   requires: 'tenant:admin',
   input: z.object({ baseVersion: version, settings: AnalyticsSettings }).strict(),
   output: z.object({ version, value: AnalyticsSettings }),
@@ -84,18 +84,22 @@ export const updateAnalyticsSettings = defineUseCase({
 });
 
 /**
- * The public site's read: the identifier when this site counts, null otherwise (`measuredSite`). The script gate
- * and nothing else needs it; it is readable with `content:read` because the identifier is
+ * The public site's read: the identifier when this site counts, null otherwise (`measuredSite`), and
+ * whether its pageviews report a class (ADR 044 rule 8). The script gate and nothing else needs it; it is readable with `content:read` because the identifier is
  * in every counted page anyway.
  */
 export const getAnalyticsTracker = defineUseCase({
   name: 'analytics.tracker.get',
   kind: 'query',
   description:
-    'Read the Plausible site this public site counts pageviews to, or null when measurement is off.',
+    'Read the Plausible site this public site counts pageviews to, or null when measurement is off, and whether a pageview says how the visitor arrived.',
   requires: 'content:read',
   input: z.object({}).strict(),
-  output: z.object({ plausibleDomain: PlausibleDomain.nullable() }).strict(),
+  output: z.object({ plausibleDomain: PlausibleDomain.nullable(), arrivals: z.boolean() }).strict(),
   examples: [{ input: {} }],
-  handler: async (ctx) => ({ plausibleDomain: await measuredSite(ctx) }),
+  handler: async (ctx) => {
+    const plausibleDomain = await measuredSite(ctx);
+    if (plausibleDomain === null) return { plausibleDomain, arrivals: false };
+    return { plausibleDomain, arrivals: (await ctx.analyticsSettings.get()).value.arrivals };
+  },
 });

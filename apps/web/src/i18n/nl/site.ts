@@ -569,7 +569,7 @@ export const site: Partial<Record<UiKey, string>> = {
     'Deze Plausible-site hoort niet bij deze site. Vul het adres van deze site in, of een eigen domein dat geverifieerd is.',
   'admin.site.analytics.arrivals': 'Bijhouden hoe iemand op de pagina kwam',
   'admin.site.analytics.arrivals.hint':
-    'Mycel bewaart dan bij een inzending, handtekening of gift alleen een soort: zoekmachine, sociaal netwerk, andere website, campagnelink, eigen nieuwsbrief of direct. Nooit het adres of de zoekterm. Je ziet alleen aantallen, bij het resultaat van een campagne. Of je site hiervoor toestemming moet vragen, beoordeel je zelf. Uitzetten stopt het bewaren; wat er al is blijft meetellen.',
+    'Mycel bewaart dan bij een inzending, handtekening of gift alleen een soort: zoekmachine, sociaal netwerk, andere website, campagnelink, eigen nieuwsbrief of direct. Nooit het adres of de zoekterm. Je ziet alleen aantallen, bij het resultaat van een campagne. Meet de site ook bezoek, dan gaat die soort met elk bezoek mee naar de bezoekteller. Of je site hiervoor toestemming moet vragen, beoordeel je zelf. Uitzetten stopt het bewaren; wat er al is blijft meetellen.',
   'admin.site.analytics.save': 'Statistiek opslaan',
   'admin.site.integrations.title': 'Integraties',
   'admin.site.integrations.off':

@@ -76,7 +76,7 @@ describe('analytics settings', () => {
         anonymousPrincipal(TENANT, ['content:read']),
         {}
       )
-    ).toEqual({ plausibleDomain: 'probe.mycel.site' });
+    ).toEqual({ plausibleDomain: 'probe.mycel.site', arrivals: false });
     await invoker.run(useCases.updateAnalyticsSettings, admin, {
       baseVersion: 1,
       settings: { plausibleDomain: null, arrivals: false },
@@ -87,7 +87,25 @@ describe('analytics settings', () => {
         anonymousPrincipal(TENANT, ['content:read']),
         {}
       )
-    ).toEqual({ plausibleDomain: null });
+    ).toEqual({ plausibleDomain: null, arrivals: false });
+  });
+
+  it('tells the public site to report arrivals only while it counts', async () => {
+    const { invoker } = setup();
+    const tracker = async (baseVersion: number, plausibleDomain: string | null) => {
+      await invoker.run(useCases.updateAnalyticsSettings, principal(), {
+        baseVersion,
+        settings: { plausibleDomain, arrivals: true },
+      });
+      return invoker.run(
+        useCases.getAnalyticsTracker,
+        anonymousPrincipal(TENANT, ['content:read']),
+        {}
+      );
+    };
+    const domain = 'probe.mycel.site';
+    expect(await tracker(0, domain)).toEqual({ plausibleDomain: domain, arrivals: true });
+    expect(await tracker(1, null)).toEqual({ plausibleDomain: null, arrivals: false });
   });
 
   it('counts under an own domain that is not the primary one, and shows the mismatch', async () => {
@@ -271,7 +289,7 @@ describe('analytics settings', () => {
         anonymousPrincipal(OTHER, ['content:read']),
         {}
       )
-    ).toEqual({ plausibleDomain: null });
+    ).toEqual({ plausibleDomain: null, arrivals: false });
     expect(
       await invoker.run(useCases.getAnalyticsSettings, principal({ tenantId: OTHER }), {})
     ).toMatchObject({ version: 0, value: { plausibleDomain: null } });
@@ -326,6 +344,7 @@ describe('a signup on a site that measures', () => {
     // The site does count: the pageview script would be on the page of this form.
     expect(await invoker.run(useCases.getAnalyticsTracker, reader, {})).toEqual({
       plausibleDomain: 'probe.mycel.site',
+      arrivals: false,
     });
     const { form, startedToken } = await invoker.run(useCases.getForm, reader, { id: FORM });
     expect(form.kind).toBe('signup');

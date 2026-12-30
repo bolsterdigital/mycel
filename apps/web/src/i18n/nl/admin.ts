@@ -120,8 +120,6 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.visits.pages.none': 'In deze periode is geen pagina bezocht.',
   'admin.visits.classes.title': 'Herkomst',
   'admin.visits.classes.intro': 'Hoe bezoekers op de site kwamen, over de hele periode.',
-  'admin.visits.classes.direct': 'Direct',
-  'admin.visits.classes.none': 'Niet doorgegeven',
   'admin.visits.col.day': 'Dag',
   'admin.visits.col.page': 'Pagina',
   'admin.visits.col.visitors': 'Bezoekers',

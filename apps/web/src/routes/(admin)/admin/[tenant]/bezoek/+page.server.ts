@@ -23,7 +23,7 @@ export const load: PageServerLoad = async ({ parent, locals, url }) => {
   return {
     days,
     periods: PERIODS,
-    // Until the pageview reports a class, every visit is `none`: a table of that says nothing.
+    // Without arrivals a pageview reports no class and every visit is `none`: that says nothing.
     arrivals: settings.value.arrivals,
     visits: await loaded(invoker.run(useCases.getSiteVisits, principal, { days })),
   };

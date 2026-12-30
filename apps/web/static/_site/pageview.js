@@ -1,8 +1,14 @@
 // One pageview for a site that opted into measurement (docs/reference/analytics.md § Pageviews).
 // The server decided before this tag existed that the page counts, and under which address
-// (`pageviewDecision`); this file only sends that decision. It reads the three values on its own
-// tag and nothing else of the page: never the browser's address, title, referrer or storage, so a
-// query, fragment, token or alias host that passed the route rules still cannot reach Plausible.
+// (`pageviewDecision`); this file sends that decision, read from its own tag.
+//
+// Where the site records arrivals (`data-arrival`) it also says what kind of place the visitor came
+// from, as the `utm_source` of the decided address: one class of a closed list, or nothing. Only
+// then does it read the referrer and the address, and hands them to core's own function
+// (`arrival-class.ts`, the module the tag names); neither leaves the browser, nor does an edition's
+// id. Without that module the visit still counts, without a class. Otherwise it reads nothing of the page:
+// never its title or storage, and without `data-arrival` not its address or referrer either, so a
+// query, fragment, token or alias host that passed the route rules cannot reach Plausible.
 // `r` is null and the request carries no referrer and no credentials.
 //
 // A plain classic file in `static/`, served from the site's own origin, so `script-src 'self'`
@@ -14,15 +20,23 @@
 (() => {
   const tag = document.currentScript;
   if (!tag) return;
-  const { endpoint, domain, url } = tag.dataset;
+  const { endpoint, domain, url, arrival } = tag.dataset;
   if (!endpoint || !domain || !url) return;
-  fetch(endpoint, {
-    method: 'POST',
-    mode: 'no-cors',
-    credentials: 'omit',
-    referrerPolicy: 'no-referrer',
-    keepalive: true,
-    headers: { 'content-type': 'text/plain' },
-    body: JSON.stringify({ n: 'pageview', u: url, d: domain, r: null }),
-  }).catch(() => {});
+  const send = (address) =>
+    fetch(endpoint, {
+      method: 'POST',
+      mode: 'no-cors',
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+      keepalive: true,
+      headers: { 'content-type': 'text/plain' },
+      body: JSON.stringify({ n: 'pageview', u: address, d: domain, r: null }),
+    }).catch(() => {});
+  if (!arrival) return void send(url);
+  // Read before the module is there: the address can change while it loads.
+  const visit = { referrer: document.referrer, url: new URL(location.href) };
+  import(arrival)
+    .then(({ reportedClass }) => reportedClass(visit, [domain, new URL(url).hostname]))
+    .catch(() => null)
+    .then((found) => send(found ? `${url}?utm_source=${found}` : url));
 })();
