@@ -35,6 +35,7 @@ import {
   type ContentDocumentInput,
 } from '@mycel/core';
 import { ui } from '../../../i18n/index.js';
+import { LIST_FIELDS } from '../../editor/form/list-fields.js';
 import { placementFrom, placementValues } from '../../admin/header-fields/placement-fields.js';
 import { localInput } from './content-admin-publication.js';
 
@@ -46,9 +47,9 @@ export function valuesFromForm(data: FormData): FormValues {
   const out: FormValues = {};
   for (const key of new Set(data.keys())) {
     const all = data.getAll(key).filter((v): v is string => typeof v === 'string');
-    out[key] = LISTS.has(key) ? all : (all[0] ?? '');
+    out[key] = LIST_FIELDS.has(key) ? all : (all[0] ?? '');
   }
-  for (const key of LISTS) out[key] ??= [];
+  for (const key of LIST_FIELDS) out[key] ??= [];
   // A new item's title is a stand-in the field shows as placeholder (P185-79); left empty, it stays
   // what is stored instead of refusing a save that only added a block.
   const untitled = out.untitled;
@@ -56,8 +57,6 @@ export function valuesFromForm(data: FormData): FormValues {
     out[`title.${untitled}`] = ui(untitled)('admin.content.untitled');
   return out;
 }
-
-const LISTS = new Set(['locales', 'authorIds', 'tierIds', 'dossierIds']);
 
 const one = (v: FormValues, key: string): string => {
   const x = v[key];

@@ -10,10 +10,11 @@
      made deep in the list stays in view. Both have their place from the first HTML, the line filled
      and the search disabled until its script runs, so nothing below them moves; without scripting
      ui.css leaves them out. Only the form changes: what is posted is still the checkboxes, and the
-     order of the list says nothing about the order saved. Rejected: moving a box to the top the
-     moment it is ticked (the row leaves under the pointer and takes focus with it), a listbox
-     widget (it needs a script to choose at all), and a search that takes text before its script
-     runs (Enter would save the whole form). -->
+     order of the list says nothing about the order saved. `first` is what the server listed as
+     chosen, for a screen that hydrates with a box ticked meanwhile: that row stays where it is.
+     Rejected: moving a box to the top the moment it is ticked (the row leaves under the pointer
+     and takes focus with it), a listbox widget (it needs a script to choose at all), and a search
+     that takes text before its script runs (Enter would save the whole form). -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { ui } from '../../../../i18n/index.js';
@@ -34,6 +35,7 @@
     type = 'radio',
     options,
     selected = [],
+    first = selected,
     hint,
     error,
     invalid = false,
@@ -49,6 +51,8 @@
     type?: 'radio' | 'checkbox';
     options: readonly Option[];
     selected?: readonly string[];
+    /** The options a long list starts with, when they are not simply the chosen ones. */
+    first?: readonly string[];
     hint?: string | undefined;
     error?: string | undefined;
     /** Marks the options invalid when the message stands elsewhere (an error summary). */
@@ -70,8 +74,8 @@
   const rows = $derived(
     long
       ? [
-          ...options.filter((o) => selected.includes(o.value)),
-          ...options.filter((o) => !selected.includes(o.value)),
+          ...options.filter((o) => first.includes(o.value)),
+          ...options.filter((o) => !first.includes(o.value)),
         ]
       : options
   );

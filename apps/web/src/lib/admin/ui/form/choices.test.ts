@@ -8,7 +8,7 @@ import { Choices } from '../index.js';
 
 const options = Array.from({ length: 9 }, (_, i) => ({ value: `a${i}`, label: `Naam ${i}` }));
 /** The markup without Svelte's hydration markers. */
-const list = (selected: string[] = [], shown = options) =>
+const list = (selected: string[] = [], shown = options, first?: string[]) =>
   render(Choices, {
     props: {
       id: 'author',
@@ -19,6 +19,7 @@ const list = (selected: string[] = [], shown = options) =>
       searchable: true,
       options: shown,
       selected,
+      ...(first ? { first } : {}),
     },
   }).body.replace(/<!--[^]*?-->/g, '');
 const order = (out: string) => [...out.matchAll(/value="(a\d)"/g)].map((m) => m[1]);
@@ -34,6 +35,12 @@ describe('a searchable Choices', () => {
     const out = list(['a5', 'a2']);
     expect(order(out)).toEqual(['a2', 'a5', 'a0', 'a1', 'a3', 'a4', 'a6', 'a7', 'a8']);
     expect(out).toMatch(/value="a2" checked/);
+  });
+
+  it('leaves a box ticked before the screen started on the row the server gave it', () => {
+    const out = list(['a5', 'a7'], options, ['a5']);
+    expect(order(out)).toEqual(['a5', 'a0', 'a1', 'a2', 'a3', 'a4', 'a6', 'a7', 'a8']);
+    expect(out).toMatch(/value="a7" checked/);
   });
 
   it('gives the search its place before the script enables it, and never posts it', () => {

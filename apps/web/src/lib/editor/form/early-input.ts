@@ -1,5 +1,8 @@
 // Hydration must not replace native input typed while the enhancement bundle was loading.
 // Capture changed controls before Svelte claims the form; untouched server values stay data.
+
+import { LIST_FIELDS } from './list-fields.js';
+
 export function earlyInput(id: string): Record<string, string | string[]> {
   if (typeof document === 'undefined') return {};
   const form = document.getElementById(id);
@@ -28,7 +31,7 @@ export function earlyInput(id: string): Record<string, string | string[]> {
       .filter(Boolean)
       .map((name) => {
         const values = data.getAll(name).filter((v): v is string => typeof v === 'string');
-        return [name, name === 'locales' || name === 'authorIds' ? values : (values[0] ?? '')];
+        return [name, LIST_FIELDS.has(name) ? values : (values[0] ?? '')];
       })
   );
   return {
