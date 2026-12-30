@@ -67,7 +67,7 @@ function episodeXml(episode: PodcastFeed['episodes'][number], show: Show): strin
     episode.summary ? tag('description', episode.summary) : '',
     empty('enclosure', { url: file('episode.mp3'), length: episode.bytes, type: 'audio/mpeg' }),
     tag('itunes:duration', episode.seconds),
-    tag('itunes:author', names || episode.maker),
+    names || episode.maker ? tag('itunes:author', names || episode.maker!) : '',
     ...people,
     episode.season ? tag('itunes:season', episode.season) : '',
     episode.number ? tag('itunes:episode', episode.number) : '',

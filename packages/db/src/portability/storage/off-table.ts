@@ -75,6 +75,26 @@ export const OFF_TABLE_STORAGE = {
       by: 'media.orphans',
     },
   },
+  'episode audio': {
+    where: 'the blob store, the parts of each uploaded episode (episode_audio rows)',
+    owner: 'tenant',
+    copies: [
+      {
+        field: 'voice',
+        subject: 'person',
+        route: {
+          kind: 'use-case',
+          useCases: ['content.episode_audio.delete'],
+          does: 'a voice is not found from a person id; a file goes once no version of an article names it',
+        },
+      },
+    ],
+    retention: {
+      kind: 'term',
+      term: 'with the row; a part without a row after a day',
+      by: 'media.orphans',
+    },
+  },
   'export archives': {
     where: 'the blob store, exports/<tenant>/<id>.tar per tenant_exports row',
     owner: 'tenant',

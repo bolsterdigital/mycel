@@ -38,6 +38,7 @@ import {
   mediaKeys,
   videoAudioFile,
   videoSourceKey,
+  episodeAudioKeys,
   type BlobStore,
   type ExportManifest,
   type MediaRecord,
@@ -94,6 +95,7 @@ export const TABLES = {
   person_group_members: 'export',
   sections: 'export',
   podcasts: 'export',
+  episode_audio: 'export',
   access_tiers: 'export',
   patterns: 'export',
   media: 'export',
@@ -210,6 +212,7 @@ export const EXPORT_ORDER: readonly ExportTable[] = [
   'media',
   'sections',
   'podcasts',
+  'episode_audio',
   'access_tiers',
   'patterns',
   'media_usages',
@@ -426,6 +429,16 @@ export async function exportTenant(options: ExportOptions): Promise<ExportManife
         if (table === 'managed_videos') {
           const video = JSON.parse(line) as { id: string; has_source: boolean };
           if (video.has_source) required.set(videoSourceKey(tenant.id, video.id), video.id);
+        }
+        // An episode's own file cannot be made again; one still uploading may miss parts.
+        if (table === 'episode_audio') {
+          const file = JSON.parse(line) as Record<'id' | 'bytes' | 'part_bytes', string> & {
+            duration_ms: number | null;
+          };
+          const { id, bytes, part_bytes } = file;
+          const stored = { id, bytes: Number(bytes), partBytes: Number(part_bytes) };
+          if (file.duration_ms !== null)
+            for (const key of episodeAudioKeys(tenant.id, stored)) required.set(key, id);
         }
         // The image of a sent mail cannot be drawn again as it was; its rows are never deleted.
         if (table === 'mail_images') {

@@ -8,6 +8,7 @@
 // editorial: off the anonymous allowlist, so anonymous principals stay out whatever they carry,
 // because drafts must never reach a public visitor (the public projection is `public.ts`).
 
+import { podcastLinkIssues } from './podcast/link-issues.js';
 import { z } from 'zod';
 import { assertEditionWritable } from '../mailing/edition-guard.js';
 import { publishFirstPublications } from './publication/first-published.js';
@@ -344,12 +345,7 @@ export async function referenceIssues(
         });
     if (doc.sectionId && !(await ctx.sections.get(doc.sectionId)))
       issues.push({ path: 'sectionId', message: 'content.reference.section-unknown' });
-    if (doc.podcast) {
-      // `content.podcast.delete` takes this lock too, so an article never names a podcast that went.
-      await ctx.media.lock();
-      if (!(await ctx.podcasts.get(doc.podcast.podcastId)))
-        issues.push({ path: 'podcast', message: 'content.reference.podcast-unknown' });
-    }
+    if (doc.podcast) issues.push(...(await podcastLinkIssues(ctx, doc.podcast)));
   }
   // A dossier is a page with the `dossier` profile of this tenant, outside the trash: the read
   // runs in the tenant's context, so another tenant's id is an unknown one (brief dossiers).

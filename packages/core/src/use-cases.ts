@@ -134,6 +134,12 @@ import { listPublished } from './content/published/list.js';
 import { getOverview } from './content/published/overview.js';
 import { getFeed } from './content/published/feed.js';
 import { getPublicPodcast, listPublicPodcasts } from './content/podcast/published.js';
+import {
+  createEpisodeAudio,
+  deleteEpisodeAudio,
+  getEpisodeAudio,
+  uploadEpisodeAudio,
+} from './content/podcast/episode-audio.js';
 import { getPodcastFeed } from './content/podcast/feed.js';
 import {
   createPodcast,
@@ -363,6 +369,10 @@ export const useCases = {
   deletePodcast,
   getPodcast,
   listPodcasts,
+  createEpisodeAudio,
+  uploadEpisodeAudio,
+  getEpisodeAudio,
+  deleteEpisodeAudio,
   getPodcastFeed,
   getPublicPodcast,
   listPublicPodcasts,

@@ -575,8 +575,9 @@ export function readinessIssues(
   if (doc.type === 'article') {
     if (doc.access.level !== 'public' && doc.access.teaser === 'lead' && !doc.lead)
       issues.push({ path: 'lead', message: 'content.publish.teaser-lead-required' });
-    // The recording an episode plays: a managed video, the first in the document (ADR 046 rule 3).
-    if (doc.podcast?.kind === 'episode' && !mediaRecording(doc))
+    // The recording an episode plays: a file of its own, or a managed video, the first in the
+    // document (ADR 046 rule 3).
+    if (doc.podcast?.kind === 'episode' && !doc.podcast.audioId && !mediaRecording(doc))
       issues.push({ path: 'podcast', message: 'content.publish.episode-recording-required' });
     // An edition is published to be sent: a list and a subject (ADR 042 rule 1), the subject per
     // locale through `localizedFields` like every required visible field.
@@ -643,7 +644,7 @@ export interface DocumentReference {
 
 /**
  * Every structured reference of a stored document (ADR 020 rule 7): the blocks' forms, items and
- * media, plus an article's authors, section and podcast. The repositories derive `content_block_refs`
+ * media, plus an article's authors, section, podcast and episode file. The repositories derive `content_block_refs`
  * from this on every revision insert, and migration 0017's backfill is its SQL twin.
  */
 export function documentReferences(doc: ContentDocument): DocumentReference[] {
@@ -654,6 +655,8 @@ export function documentReferences(doc: ContentDocument): DocumentReference[] {
     for (const id of doc.authorIds) refs.push({ blockId: null, type: 'author', refId: id });
     if (doc.sectionId) refs.push({ blockId: null, type: 'section', refId: doc.sectionId });
     if (doc.podcast) refs.push({ blockId: null, type: 'podcast', refId: doc.podcast.podcastId });
+    if (doc.podcast?.kind === 'episode' && doc.podcast.audioId)
+      refs.push({ blockId: null, type: 'episode_audio', refId: doc.podcast.audioId });
   }
   return refs;
 }

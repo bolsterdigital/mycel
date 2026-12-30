@@ -342,3 +342,16 @@ export const MediaView = z.object({
   ),
 });
 export type MediaView = z.infer<typeof MediaView>;
+
+/** The name as uploaded, without any directory part, trimmed; control characters refused. */
+export const Filename = z
+  .string()
+  .transform((name) => (name.split(/[\\/]/).at(-1) ?? '').trim())
+  .pipe(
+    z
+      .string()
+      .min(1, 'media.filename.empty')
+      .max(200, 'media.filename.too-long')
+      // eslint-disable-next-line no-control-regex
+      .regex(/^[^\u0000-\u001f\u007f"]+$/, 'media.filename.invalid')
+  );

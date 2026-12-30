@@ -47,8 +47,8 @@ const PodcastFeed = z.object({
           slug: Slug.nullable(),
         })
       ),
-      /** Who made the recording, as its credit says. */
-      maker: z.string(),
+      /** Who made the recording, as its credit says; null for an uploaded file, which has none. */
+      maker: z.string().nullable(),
       season: z.number().int().optional(),
       number: z.number().int().optional(),
       transcript: z.boolean(),
@@ -106,10 +106,10 @@ export const getPodcastFeed = defineUseCase({
         title: shown.text,
         summary: summary.text,
         date: row.firstPublishedAt.toISOString(),
-        bytes: audio.bytes!,
-        seconds: Math.round(audio.durationMs! / 1000),
+        bytes: audio.bytes,
+        seconds: Math.round(audio.durationMs / 1000),
         authors: await authorsOf(doc.type === 'article' ? doc.authorIds : []),
-        maker: video.metadata.maker,
+        maker: video?.metadata.maker ?? null,
         ...episodePosition(doc),
         transcript,
         chapters,

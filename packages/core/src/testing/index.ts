@@ -18,3 +18,4 @@ export { TOPIC_LOOKS } from '../starter/topics/index.js';
 export * from './sites/otterdam/index.js';
 export * from './content/locale-sentinel.js';
 export * from './newsletter-archive.js';
+export * from './mp3.js';
