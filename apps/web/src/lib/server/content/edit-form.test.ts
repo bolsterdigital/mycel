@@ -31,6 +31,7 @@ import {
   pendingProps,
   pendingUntouched,
   pendingView,
+  postedBlock,
   droppedMedia,
   insertQuery,
 } from './edit-form.js';
@@ -220,6 +221,16 @@ describe('the one edit form', () => {
     const read = pendingProps(p, postedValues({ ...hidden, 'new.p.text.nl': 'Kop' }));
     expect(read.errors).toEqual([]);
     expect(read.props).toMatchObject({ text: { nl: 'Kop' } });
+  });
+
+  it('reads the pending block of a post, at the end once its neighbour is gone', () => {
+    const p = pendingBlock('heading', 'after', 'a', ['a', 'b'])!;
+    const post = { ...pendingFields(p), 'new.p.text.nl': 'Kop' };
+    expect(postedBlock(post, [{ id: 'a' }, { id: 'b' }])).toEqual(p);
+    expect(postedBlock(post, [{ id: 'b' }])).toEqual({ type: 'heading', place: { at: 'end' } });
+    // No block in the form, and one new content may not get.
+    expect(postedBlock({ 'new.p.text.nl': 'Kop' }, [{ id: 'a' }])).toBeNull();
+    expect(postedBlock({ ...post, 'new.type': 'hero' }, [{ id: 'a' }])).toBeNull();
   });
 
   it('puts core issues on the field of the block they are about', () => {
