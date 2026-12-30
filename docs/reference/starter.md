@@ -42,7 +42,7 @@ A request is refused when the site already has a page, an article or a form of i
 | About                              | always     | what the organisation is, and its board, newsroom or team                                                     |
 | "Make this site yours", an article | always     | what to change first; it stands among the news, or by itself on the home page                                 |
 
-The main menu and the button in the header hold only what the site has. No example speaks of a part that is not there. Four photos go into the library with their maker, source and licence. With their renditions they take 2 to 10 MB of the site's storage, depending on the topic. The pack fits a small plan: it uses no donations, no domain and no right to be public. The site keeps the visibility it had: a closed site stays closed ([entitlements.md](entitlements.md)).
+The main menu and the button in the header hold only what the site has. No example speaks of a part that is not there. Four photos go into the library with their maker, source and licence. With their renditions they take 2 to 7 MB of the site's storage, depending on the topic. The pack fits a small plan: it uses no donations, no domain and no right to be public. The site keeps the visibility it had: a closed site stays closed ([entitlements.md](entitlements.md)).
 
 ## How far it is
 
