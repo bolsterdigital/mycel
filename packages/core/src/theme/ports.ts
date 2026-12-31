@@ -8,7 +8,7 @@ import type { BrandAsset, BrandKind } from './assets.js';
 import type { Theme } from './contrast.js';
 import type { SiteRetention, SiteRetentionInput } from '../ops/retention.js';
 import type { SiteChrome, SiteGeneral, SiteImages } from './settings.js';
-import type { SiteFont, SiteFontRole, SiteFontStyle } from './site-fonts.js';
+import type { SiteFont, SiteFontFamilyInput, SiteFontRole, SiteFontStyle } from './site-fonts.js';
 
 export interface SiteSettingsRepository {
   theme(): Promise<{ version: number; value: z.output<typeof Theme> }>;
@@ -32,12 +32,39 @@ export interface BrandProcessor {
    */
   icon(logo: Uint8Array, size: number, background: string): Promise<Uint8Array>;
 }
+/** One face to store, already parsed and with its bytes checked by the caller. */
+export interface SiteFontFaceWrite {
+  family: SiteFontFamilyInput;
+  weight: number;
+  style: SiteFontStyle;
+  bytes: Uint8Array;
+  /** Hex sha256 of `bytes`. */
+  sha256: string;
+  /** Replace the role's family and every face it had; without it, a different name is refused. */
+  replaceFamily: boolean;
+  /** When the licence was confirmed: the moment of this upload. */
+  now: Date;
+}
 /**
- * A site's uploaded fonts, read in the tenant context. The platform writes them outside a use case
- * (`site-fonts.ts`), so the port has no write.
+ * A site's uploaded fonts in the tenant context. Both writers use the same two writes: the
+ * platform's command (`mycel fonts`) and the use cases a hoster's key may call (`site-fonts.ts`).
  */
 export interface SiteFontsRepository {
   list(): Promise<SiteFont[]>;
+  /**
+   * Add or replace one face with its family and licence. Holds the role against a second writer
+   * and applies `checkSiteFontFace` to what is stored at that moment, so two uploads cannot
+   * together pass the bounds.
+   */
+  put(face: SiteFontFaceWrite): Promise<SiteFont>;
+  /**
+   * Remove one face, or the whole family when `face` is null; removing the last face removes the
+   * family. False when there was nothing to remove.
+   */
+  remove(
+    role: SiteFontRole,
+    face: { weight: number; style: SiteFontStyle } | null
+  ): Promise<boolean>;
   /** One face's bytes, by role, weight and style; null when the site has no such face. */
   face(
     role: SiteFontRole,

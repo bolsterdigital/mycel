@@ -424,7 +424,7 @@ export function createIdentityStore(
       return asRole(authDb, 'mycel_auth', async (trx) => {
         const r = await trx
           .selectFrom('api_keys')
-          .select(['id', 'tenant_id', 'capabilities', 'expires_at', 'revoked_at'])
+          .select(['id', 'tenant_id', 'capabilities', 'created_by', 'expires_at', 'revoked_at'])
           .where('key_hash', '=', hash)
           .executeTakeFirst();
         return r
@@ -432,6 +432,7 @@ export function createIdentityStore(
               id: r.id,
               tenantId: r.tenant_id,
               capabilities: r.capabilities as KeyCapability[],
+              createdBy: Actor.parse(r.created_by),
               expiresAt: r.expires_at === null ? null : new Date(r.expires_at),
               revokedAt: r.revoked_at === null ? null : new Date(r.revoked_at),
             }

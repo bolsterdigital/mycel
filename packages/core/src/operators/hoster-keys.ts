@@ -27,6 +27,8 @@ import './ports.js';
 
 /**
  * Fill a site and publish it; nobody's data, no newsletter, no connections, no management.
+ * Beside these, such a key is the only caller of what the registry marks `hosterOnly` (a site's
+ * own font, ADR 013 rule 1): that is not a capability, because an administrator would hold it.
  * `forms:write` is here because `campaign.create` asks it to bind a form: without it a petition
  * page can be made that nobody can sign. It also lets the key hand in a form as a visitor does,
  * but as a trusted caller, so without the spam defence; it reads no submission back.

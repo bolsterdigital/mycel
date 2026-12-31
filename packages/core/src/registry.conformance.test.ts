@@ -269,6 +269,37 @@ describe('alsoRequires: the gate wants every capability', () => {
   });
 });
 
+// ADR 013 rule 1 (amended 2026-12-31): what the hoster keeps to itself is closed to everyone who
+// is not a key the hoster issued, whatever they hold, and such a key still needs the capability.
+describe('hosterOnly: the gate wants a key the hoster issued', () => {
+  const registry = buildRegistry();
+  const closed = registry.list().filter((u) => u.hosterOnly);
+  const key = { kind: 'api-key', keyId: 'gate' } as const;
+  it('covers the two writes of a site font and nothing else', () => {
+    expect(closed.map((u) => u.name).sort()).toEqual(['site.font.delete', 'site.font.upload']);
+  });
+  it.each(closed.map((u) => [u.name, u] as const))('%s', (_n, u) => {
+    const everything = [...Capability.options];
+    for (const refused of [
+      principal({ actor: { kind: 'operator', operatorId: 'admin' }, capabilities: everything }),
+      principal({ actor: key, capabilities: everything }),
+      principal({
+        actor: { kind: 'agent', sessionId: 's', keyId: 'gate' },
+        capabilities: everything,
+      }),
+      systemPrincipal(TENANT, 'job'),
+      principal({ actor: key, capabilities: [], issuedByHoster: true }),
+    ])
+      expect(registry.authorize(u, refused)).toBe(false);
+    expect(
+      registry.authorize(
+        u,
+        principal({ actor: key, capabilities: requiredCapabilities(u), issuedByHoster: true })
+      )
+    ).toBe(true);
+  });
+});
+
 // ADR 018 rule 5 (amended 2026-11-16): a writer reads what they write. Every use case that needs
 // no more than content:read and content:write admits a key holding content:write alone; the
 // implication runs one way and stops there.
@@ -279,6 +310,8 @@ describe('content:write holds content:read', () => {
   const content = registry
     .list()
     .filter((u) => !u.actors || u.actors.includes('api-key'))
+    // What only a hoster's key may call is closed to this key whatever it holds (below).
+    .filter((u) => !u.hosterOnly)
     .filter((u) =>
       requiredCapabilities(u).every((c) => c === 'content:read' || c === 'content:write')
     );
@@ -425,7 +458,7 @@ describe('registry rules catch violations', () => {
 describe('a NUL in any text input is invalid input and reaches no handler', () => {
   const invoker = new Invoker(buildRegistry(), new MemoryUnitOfWork());
   // Open to any actor, because this is about the text and not about who sends it.
-  const unreachable = ({ actors: _anyone, ...useCase }: UseCase): UseCase => ({
+  const unreachable = ({ actors: _anyone, hosterOnly: _open, ...useCase }: UseCase): UseCase => ({
     ...useCase,
     handler: () => Promise.reject(new Error(`${useCase.name} reached its handler`)),
   });
@@ -565,6 +598,12 @@ describe('every command leaves exactly one audit row (TODO #17b)', () => {
     });
   // A use case closed to operators (a reader's own sign-in) runs as the actor it admits.
   const callerOf = (useCase: UseCase): Principal => {
+    if (useCase.hosterOnly)
+      return principal({
+        actor: { kind: 'api-key', keyId: 'hoster' },
+        capabilities: requiredCapabilities(useCase),
+        issuedByHoster: true,
+      });
     if (!useCase.actors || useCase.actors.includes('operator')) return operator(Capability.options);
     if (useCase.actors.includes('anonymous'))
       return anonymousPrincipal(TENANT, [...Capability.options]);

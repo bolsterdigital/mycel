@@ -1,9 +1,10 @@
-// A site's uploaded fonts (MY-302, ADR 013 amendment of 2026-11-26). Reading is the tenant
-// port `siteFonts`; writing is a platform operation the `mycel fonts` command runs: the rows as
-// mycel_app in the tenant's context (forced RLS, 0092), then the audit row as mycel_platform in
-// the same transaction, as every platform mutation does (platform.ts). The rules are core's
-// (`theme/site-fonts.ts`); the bytes are checked by the caller's woff2 validator before anything
-// is written. Rejected: writing as mycel_platform (it has no grant on tenant rows, and should not
+// A site's uploaded fonts (MY-302, ADR 013 amendments of 2026-11-26 and 2026-12-31). The tenant
+// port `siteFonts` reads them and holds the one write, which two callers share: the use cases a
+// hoster's key may call (audited by the Invoker, like every command), and the `mycel fonts`
+// command, which writes the rows as mycel_app in the tenant's context (forced RLS, 0092) and then
+// the audit row as mycel_platform in the same transaction, as every platform mutation does
+// (platform.ts). The rules are core's (`theme/site-fonts.ts`); the bytes are checked by the
+// caller's woff2 validator before anything is written. Rejected: writing as mycel_platform (it has no grant on tenant rows, and should not
 // get one for this), and a use case with a constructed principal (ADR 035 rejected the same).
 import { createHash } from 'node:crypto';
 import type { Kysely } from 'kysely';
@@ -16,6 +17,7 @@ import {
   checkSiteFontFace,
   hashInput,
   type SiteFont,
+  type SiteFontFaceWrite,
   type SiteFontRole,
   type SiteFontsRepository,
 } from '@mycel/core';
@@ -64,7 +66,94 @@ async function readFonts(trx: Trx, role?: SiteFontRole): Promise<SiteFont[]> {
   }));
 }
 
-export function siteFontsRepository(db: Trx, _tenantId: string): SiteFontsRepository {
+/**
+ * Add or replace one face in the tenant context `trx` is in; the write both writers share.
+ */
+async function putFace(trx: Trx, tenantId: string, write: SiteFontFaceWrite): Promise<SiteFont> {
+  const { family, weight, style, bytes, sha256, replaceFamily, now } = write;
+  // One writer per role at a time: the row lock orders two uploads to the same family.
+  await trx
+    .selectFrom('site_fonts')
+    .select('role')
+    .where('role', '=', family.role)
+    .forUpdate()
+    .execute();
+  const [existing] = await readFonts(trx, family.role);
+  checkSiteFontFace(existing ?? null, family, { weight, style, size: bytes.length }, replaceFamily);
+  const row = {
+    tenant_id: tenantId,
+    role: family.role,
+    family: family.family,
+    category: family.category,
+    licence_holder: family.licence.holder,
+    licence_source: family.licence.source,
+    licence_domains: [...new Set(family.licence.domains)],
+    licence_confirmed_at: now,
+    updated_at: now,
+  };
+  if (existing && replaceFamily)
+    await trx.deleteFrom('site_font_faces').where('role', '=', family.role).execute();
+  await trx
+    .insertInto('site_fonts')
+    .values(row)
+    .onConflict((oc) =>
+      oc.columns(['tenant_id', 'role']).doUpdateSet({
+        family: row.family,
+        category: row.category,
+        licence_holder: row.licence_holder,
+        licence_source: row.licence_source,
+        licence_domains: row.licence_domains,
+        licence_confirmed_at: row.licence_confirmed_at,
+        updated_at: row.updated_at,
+      })
+    )
+    .execute();
+  await trx
+    .insertInto('site_font_faces')
+    .values({
+      tenant_id: tenantId,
+      role: family.role,
+      weight,
+      style,
+      bytes: Buffer.from(bytes),
+      sha256,
+    })
+    .onConflict((oc) =>
+      oc
+        .columns(['tenant_id', 'role', 'weight', 'style'])
+        .doUpdateSet({ bytes: Buffer.from(bytes), sha256 })
+    )
+    .execute();
+  const [font] = await readFonts(trx, family.role);
+  return font!;
+}
+
+/** Remove one face, or the family when `face` is null; the last face takes the family with it. */
+async function removeFace(
+  trx: Trx,
+  role: SiteFontRole,
+  face: { weight: number; style: SiteFontStyle } | null
+): Promise<boolean> {
+  if (!face) {
+    const r = await trx.deleteFrom('site_fonts').where('role', '=', role).executeTakeFirst();
+    return r.numDeletedRows > 0n;
+  }
+  const r = await trx
+    .deleteFrom('site_font_faces')
+    .where('role', '=', role)
+    .where('weight', '=', face.weight)
+    .where('style', '=', face.style)
+    .executeTakeFirst();
+  const left = await trx
+    .selectFrom('site_font_faces')
+    .select('weight')
+    .where('role', '=', role)
+    .executeTakeFirst();
+  if (!left) await trx.deleteFrom('site_fonts').where('role', '=', role).execute();
+  return r.numDeletedRows > 0n;
+}
+
+export function siteFontsRepository(db: Trx, tenantId: string): SiteFontsRepository {
   return {
     list: () => readFonts(db),
     async face(role, weight, style) {
@@ -77,6 +166,8 @@ export function siteFontsRepository(db: Trx, _tenantId: string): SiteFontsReposi
         .executeTakeFirst();
       return row ? { bytes: new Uint8Array(row.bytes), sha256: row.sha256 } : null;
     },
+    put: (write) => putFace(db, tenantId, write),
+    remove: (role, face) => removeFace(db, role, face),
   };
 }
 
@@ -131,66 +222,15 @@ export async function uploadSiteFontFace(
   const sha256 = createHash('sha256').update(upload.bytes).digest('hex');
   return operatorDb.transaction().execute(async (trx) => {
     await enterTenant(trx, tenantId);
-    // One writer per role at a time: the row lock orders two uploads to the same family.
-    await trx
-      .selectFrom('site_fonts')
-      .select('role')
-      .where('role', '=', family.role)
-      .forUpdate()
-      .execute();
-    const [existing] = await readFonts(trx, family.role);
-    checkSiteFontFace(
-      existing ?? null,
+    const font = await putFace(trx, tenantId, {
       family,
-      { weight, style, size: upload.bytes.length },
-      upload.replaceFamily
-    );
-    const now = new Date();
-    const row = {
-      tenant_id: tenantId,
-      role: family.role,
-      family: family.family,
-      category: family.category,
-      licence_holder: family.licence.holder,
-      licence_source: family.licence.source,
-      licence_domains: [...new Set(family.licence.domains)],
-      licence_confirmed_at: now,
-      updated_at: now,
-    };
-    if (existing && upload.replaceFamily)
-      await trx.deleteFrom('site_font_faces').where('role', '=', family.role).execute();
-    await trx
-      .insertInto('site_fonts')
-      .values(row)
-      .onConflict((oc) =>
-        oc.columns(['tenant_id', 'role']).doUpdateSet({
-          family: row.family,
-          category: row.category,
-          licence_holder: row.licence_holder,
-          licence_source: row.licence_source,
-          licence_domains: row.licence_domains,
-          licence_confirmed_at: row.licence_confirmed_at,
-          updated_at: row.updated_at,
-        })
-      )
-      .execute();
-    await trx
-      .insertInto('site_font_faces')
-      .values({
-        tenant_id: tenantId,
-        role: family.role,
-        weight,
-        style,
-        bytes: Buffer.from(upload.bytes),
-        sha256,
-      })
-      .onConflict((oc) =>
-        oc
-          .columns(['tenant_id', 'role', 'weight', 'style'])
-          .doUpdateSet({ bytes: Buffer.from(upload.bytes), sha256 })
-      )
-      .execute();
-    const [font] = await readFonts(trx, family.role);
+      weight,
+      style,
+      bytes: upload.bytes,
+      sha256,
+      replaceFamily: upload.replaceFamily,
+      now: new Date(),
+    });
     await audit(trx, by, tenantId, SITE_FONT_UPLOAD, {
       family,
       weight,
@@ -198,7 +238,7 @@ export async function uploadSiteFontFace(
       sha256,
       replaceFamily: upload.replaceFamily,
     });
-    return font!;
+    return font;
   });
 }
 
@@ -216,26 +256,7 @@ export async function removeSiteFont(
 ): Promise<boolean> {
   return operatorDb.transaction().execute(async (trx) => {
     await enterTenant(trx, tenantId);
-    let removed: bigint;
-    if (face) {
-      const r = await trx
-        .deleteFrom('site_font_faces')
-        .where('role', '=', role)
-        .where('weight', '=', face.weight)
-        .where('style', '=', face.style)
-        .executeTakeFirst();
-      removed = r.numDeletedRows;
-      const left = await trx
-        .selectFrom('site_font_faces')
-        .select('weight')
-        .where('role', '=', role)
-        .executeTakeFirst();
-      if (!left) await trx.deleteFrom('site_fonts').where('role', '=', role).execute();
-    } else {
-      const r = await trx.deleteFrom('site_fonts').where('role', '=', role).executeTakeFirst();
-      removed = r.numDeletedRows;
-    }
-    if (removed === 0n) return false;
+    if (!(await removeFace(trx, role, face))) return false;
     await audit(trx, by, tenantId, SITE_FONT_REMOVE, { role, face });
     return true;
   });

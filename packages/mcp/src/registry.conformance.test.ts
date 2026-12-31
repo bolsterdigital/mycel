@@ -100,6 +100,15 @@ const partsOf = <T>(all: readonly T[]): T[][] => [
   ...(all.length > 2 ? all.map((c) => [c]) : []),
 ];
 
+/**
+ * Closed to the session these cases run as, whatever it holds: another kind of actor only, or only
+ * a key the hoster issued, which this one is not.
+ */
+const closedToAgent = (useCase: UseCase): boolean =>
+  !!useCase.hosterOnly ||
+  (!!useCase.actors &&
+    !useCase.actors.includes(useCase.requires === 'tenant:admin' ? 'system' : 'agent'));
+
 describe.each(useCases.map((u) => [u.name, u] as const))('MCP conformance: %s', (_n, useCase) => {
   const call = async (capabilities: Capability[], args: unknown) =>
     (await connect(capabilities)).callTool({
@@ -127,10 +136,7 @@ describe.each(useCases.map((u) => [u.name, u] as const))('MCP conformance: %s', 
     const result = await call(requiredCapabilities(useCase), brokenArgs(useCase));
     expect(result.isError).toBe(true);
     const error = payload(result);
-    if (
-      useCase.actors &&
-      !useCase.actors.includes(useCase.requires === 'tenant:admin' ? 'system' : 'agent')
-    ) {
+    if (closedToAgent(useCase)) {
       expect(error).toMatchObject({ code: 'forbidden' });
       return;
     }
@@ -140,10 +146,7 @@ describe.each(useCases.map((u) => [u.name, u] as const))('MCP conformance: %s', 
 
   it('accepts examples[0] with exactly the required capability', async () => {
     const result = await call(requiredCapabilities(useCase), useCase.examples[0].input);
-    if (
-      useCase.actors &&
-      !useCase.actors.includes(useCase.requires === 'tenant:admin' ? 'system' : 'agent')
-    ) {
+    if (closedToAgent(useCase)) {
       expect(result.isError).toBe(true);
       expect(payload(result)).toMatchObject({ code: 'forbidden' });
       return;

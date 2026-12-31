@@ -133,4 +133,17 @@ describe('a key the hoster issues for one site', () => {
     );
     expect(await uow.run(suspended, (ctx) => revokeHosterKey(ctx, id, BY))).toEqual({ id });
   });
+
+  it("is known as the hoster's on both fronts, and a key of the site itself is not", async () => {
+    const mark = async (token: string) => [
+      (await apiKeyPrincipal(identity, `Bearer ${token}`, clock.now()))?.principal.issuedByHoster,
+      (await agentPrincipalFor(identity, token, 'session', clock.now()))?.principal.issuedByHoster,
+    ];
+    expect(await mark((await issue()).token)).toEqual([true, true]);
+    const own = await invoker.run(useCases.createKey, systemPrincipal(TENANT, 'test'), {
+      name: 'Own',
+      capabilities: [...HOSTER_KEY_CAPABILITIES],
+    });
+    expect(await mark(own.token)).toEqual([undefined, undefined]);
+  });
 });

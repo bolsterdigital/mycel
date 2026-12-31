@@ -143,7 +143,7 @@ A commercial font cannot be in this catalogue (the repository is public), so a s
 
 An image an editor makes in Media does carry the uploaded font ([media.md § Making an image](media.md#making-an-image)): it is a web image of that site. The organisation is responsible for a licence that covers its site and those images; `fonts add` and the page that makes the image say so, and Mycel does not enforce it.
 
-Uploading is a platform operation, not a use case: for now only the platform uploads, and a capability cannot say that because `tenant:admin` holds every capability. Reading is the query `site.font.list` (`content:read`), which the admin, the renderer and an agent share.
+Only the hoster uploads, in one of two ways: the command `mycel fonts` on the server, or the use cases `site.font.upload` and `site.font.delete` with a key the hoster issued for that site ([platform-api.md](platform-api.md#a-key-for-one-site), amendment of 2026-12-31). A capability cannot say "only the hoster", because `tenant:admin` holds every capability, so the registry refuses every other caller of those two (`hosterOnly`): an administrator of the site and a key the site made itself get a 403. Reading is the query `site.font.list` (`content:read`), which the admin, the renderer and an agent share.
 
 ```sh
 npm run mycel -- fonts add --tenant <slug> --role heading --family Gottak --category sans \
@@ -154,15 +154,36 @@ npm run mycel -- fonts list --tenant <slug>
 npm run mycel -- fonts remove --tenant <slug> --role heading [--weight 700 --style normal]
 ```
 
-| Rule               | Value                                                                                                                                           |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| File               | WOFF2 only, at most 1 MiB per face, structurally checked by the wordmark's validator (`validateWoff2` in `@mycel/media-sharp`) before any write |
-| Faces              | weights 100 to 900 in steps of 100, `normal` or `italic`, at most eight per role                                                                |
-| Family             | one per role; a different name for a role that has one is refused unless `--replace-family`, which removes the old faces                        |
-| Licence            | holder, source and one to twenty domains; `--self-hosting-allowed` is required and records when it was confirmed                                |
-| Served at          | `<site>/_font/<role>-<weight>-<style>-<hash>.woff2`, immutable, from the site's own hostname; an older hash is a 404                            |
-| In the stylesheet  | the fixed family `Mycel Site Heading` or `Mycel Site Body`, then the system face of the uploaded category; never the uploaded name              |
-| Export and erasure | `site_fonts` and `site_font_faces` travel in a tenant export and are deleted with the tenant                                                    |
-| Audit              | `platform.site.font.upload` and `platform.site.font.remove`, actor `cli`                                                                        |
+With a key of the hoster, the same face is one call. `bytes` is the WOFF2 file in base64, `style` is `normal` when left out, and `replaceFamily` does what `--replace-family` does:
+
+```json
+POST /v1/site.font.upload
+{
+  "role": "heading",
+  "family": "Gottak",
+  "category": "sans",
+  "weight": 700,
+  "bytes": "d09GMgABAAAA…",
+  "licence": {
+    "holder": "<who bought it>",
+    "source": "<foundry or reseller>",
+    "domains": ["example.org", "www.example.org"]
+  },
+  "selfHostingAllowed": true
+}
+```
+
+`selfHostingAllowed` must be `true`: it is the caller's statement that the licence allows self-hosting on those domains, and a call without it, or without the licence, is a 400 that stores nothing. `POST /v1/site.font.delete` with `{ "role": "heading" }` removes the family, and with `"face": { "weight": 700, "style": "normal" }` one face; a 404 when there was nothing to remove. Both writers go through the same rules and the same write (`SiteFontsRepository.put`).
+
+| Rule               | Value                                                                                                                                                                                                                                              |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| File               | WOFF2 only, at most 1 MiB per face, structurally checked by the wordmark's validator (`validateWoff2` in `@mycel/media-sharp`) before any write; the use case checks the size first and then asks the same validator through `brandProcessor.font` |
+| Faces              | weights 100 to 900 in steps of 100, `normal` or `italic`, at most eight per role                                                                                                                                                                   |
+| Family             | one per role; a different name for a role that has one is refused unless `--replace-family`, which removes the old faces                                                                                                                           |
+| Licence            | holder, source and one to twenty domains; `--self-hosting-allowed` is required and records when it was confirmed                                                                                                                                   |
+| Served at          | `<site>/_font/<role>-<weight>-<style>-<hash>.woff2`, immutable, from the site's own hostname; an older hash is a 404                                                                                                                               |
+| In the stylesheet  | the fixed family `Mycel Site Heading` or `Mycel Site Body`, then the system face of the uploaded category; never the uploaded name                                                                                                                 |
+| Export and erasure | `site_fonts` and `site_font_faces` travel in a tenant export and are deleted with the tenant                                                                                                                                                       |
+| Audit              | the command: `platform.site.font.upload` and `platform.site.font.remove`, actor `cli`; the use cases: `site.font.upload` and `site.font.delete`, actor the key                                                                                     |
 
 Not built: a licence counter some licences require (Monotype, MyFonts; a fixed host list, named in the site's privacy statement) and an external font kit (Adobe Fonts, Fonts.com) as an ADR 022 exception per site.

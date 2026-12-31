@@ -34,6 +34,7 @@ import type {
 import type { EpisodeAudioRepository } from '../../content/podcast/episode-audio.js';
 import { PRESENCE_READ_LIMIT } from '../../content/presence/model.js';
 import type { TransactionContext } from '../../ports.js';
+import { checkSiteFontFace, type SiteFont } from '../../theme/site-fonts.js';
 import { SiteRetention } from '../../ops/retention.js';
 import { paged, sluggedRepository, type TenantStore } from './store.js';
 import { memoryBrandProcessor } from './media.js';
@@ -590,6 +591,43 @@ export function memorySite(
         const face = font?.faces.find((f) => f.weight === weight && f.style === style);
         const bytes = s.siteFontBytes.get(`${role}:${weight}:${style}`);
         return face && bytes ? { bytes: bytes.slice(), sha256: face.sha256 } : null;
+      },
+      put: async ({ family, weight, style, bytes, sha256, replaceFamily, now }) => {
+        const existing = s.siteFonts.find((f) => f.role === family.role) ?? null;
+        checkSiteFontFace(existing, family, { weight, style, size: bytes.length }, replaceFamily);
+        const key = (f: { weight: number; style: string }) =>
+          `${family.role}:${f.weight}:${f.style}`;
+        if (replaceFamily) for (const f of existing?.faces ?? []) s.siteFontBytes.delete(key(f));
+        const kept = (replaceFamily ? [] : (existing?.faces ?? [])).filter(
+          (f) => f.weight !== weight || f.style !== style
+        );
+        const font: SiteFont = {
+          role: family.role,
+          family: family.family,
+          category: family.category,
+          licence: {
+            ...family.licence,
+            domains: [...new Set(family.licence.domains)],
+            confirmedAt: now.toISOString(),
+          },
+          updatedAt: now.toISOString(),
+          faces: [...kept, { weight, style, sha256, bytes: bytes.length }],
+        };
+        s.siteFonts = [...s.siteFonts.filter((f) => f.role !== family.role), font];
+        s.siteFontBytes.set(key({ weight, style }), bytes.slice());
+        return structuredClone(font);
+      },
+      remove: async (role, face) => {
+        const font = s.siteFonts.find((f) => f.role === role);
+        if (!font) return false;
+        const gone = font.faces.filter(
+          (f) => !face || (f.weight === face.weight && f.style === face.style)
+        );
+        if (!gone.length) return false;
+        for (const f of gone) s.siteFontBytes.delete(`${role}:${f.weight}:${f.style}`);
+        font.faces = font.faces.filter((f) => !gone.includes(f));
+        if (!font.faces.length) s.siteFonts = s.siteFonts.filter((f) => f !== font);
+        return true;
       },
     },
   };
