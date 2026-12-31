@@ -19,7 +19,7 @@ export async function exerciseAdminHeader(page: Page, language: string, email: s
 
   await page.setViewportSize({ width: 880, height: 600 });
   await expect(menu).toBeVisible();
-  const brand = sidebar.getByRole('link', { name: 'Mycel' });
+  const brand = sidebar.getByRole('link', { name: 'Dreamkit CMS' });
   const site = sidebar.locator('.admin-site-name');
   const [brandBox, siteBox] = await Promise.all([brand.boundingBox(), site.boundingBox()]);
   expect(siteBox!.x).toBeGreaterThanOrEqual(brandBox!.x + brandBox!.width);

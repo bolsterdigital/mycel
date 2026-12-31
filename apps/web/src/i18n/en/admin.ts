@@ -8,12 +8,12 @@ export const admin = {
   'admin.manage.hint.tiers': 'Groups of readers that restricted items can be for.',
   'admin.nav.footer': 'Footer text',
   'admin.manage.hint.footer': 'The text at the bottom of every page.',
-  'admin.title': 'Mycel admin',
+  'admin.title': 'Dreamkit CMS',
   'admin.closed.label': 'Visibility of the site',
   'admin.closed.line': 'This site is not public; only you and your team see it.',
   'admin.shell.skip': 'Skip to main content',
   'admin.shell.navigation': 'Site navigation',
-  'admin.shell.brand': 'Mycel',
+  'admin.shell.brand': 'Dreamkit CMS',
   'admin.shell.account': 'Your account',
   'admin.shell.menu': 'Menu',
   'admin.shell.collapse': 'Collapse menu',
@@ -54,7 +54,7 @@ export const admin = {
   'admin.dashboard.title': 'Dashboard',
   'admin.dashboard.steps.title': 'First steps',
   'admin.dashboard.steps.progress': '{done} of {total} done',
-  'admin.dashboard.steps.intro': 'Your site is full of examples. This is how you make it your own.',
+  'admin.dashboard.steps.intro': 'This is how you make the site your own.',
   'admin.dashboard.steps.done': 'Done',
   'admin.dashboard.steps.open': 'To do',
   'admin.dashboard.steps.view': 'View your site',
@@ -639,7 +639,7 @@ export const admin = {
   'admin.status.mail.info':
     'Unknown: we could not establish whether the mail arrived; the system keeps checking. Given up: we stopped after three failed attempts, after a day without certainty, or after a week of refusals by the mail provider. Without certainty we never send a mail twice.',
   'admin.status.mailDays.info':
-    'Bounces and refusals are not shown yet: Mycel does not receive them from the mail provider.',
+    'Bounces and refusals are not shown yet: they do not come in from the mail provider.',
   'admin.status.diagnosis.info':
     'Ids, counts, times and error texts. Nothing is sent automatically; copy it yourself if you want help.',
   'admin.status.export': 'Create an export of this site',
@@ -736,7 +736,7 @@ export const admin = {
   'admin.connections.replay': 'Request guarded retry',
   'admin.connections.resolve': 'Mark as handled',
   'admin.connections.unknown.help':
-    'Mycel cannot tell whether the receiver processed this event. Ask the receiver to check the event ID, then mark it as handled. A webhook is never sent again automatically.',
+    'It is not known whether the receiver processed this event. Ask the receiver to check the event ID, then mark it as handled. A webhook is never sent again automatically.',
   'admin.connections.error.conflict':
     'The connection changed or cannot perform this action. Reload and check its state.',
   'admin.connections.error.invalid': 'Check the connection details and public HTTPS destination.',
@@ -862,7 +862,7 @@ export const admin = {
   'admin.connections.empty.title': 'No connections yet',
   'admin.connections.empty.body': 'Add a webhook to pass sign-ups to your own system.',
   'admin.connections.info':
-    'A connection passes what comes in on this site, such as a sign-up, to a service outside Mycel: a webhook to your own system, later a mailing or CRM tool. Mycel keeps a record of every delivery, and you can pause a connection at any time. Which form feeds a connection is set on the form itself. A webhook test sends synthetic data only.',
+    'A connection passes what comes in on this site, such as a sign-up, to another service: a webhook to your own system, later a mailing or CRM tool. You see how every delivery went, and you can pause a connection at any time. Which form feeds a connection is set on the form itself. A webhook test sends synthetic data only.',
   'admin.connections.created':
     'Webhook added and paused. Set a signing secret below, then resume delivery to start.',
   'admin.connections.switch.title': 'Delivery',

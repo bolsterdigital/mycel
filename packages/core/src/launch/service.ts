@@ -211,7 +211,7 @@ export const getLaunchChecklist = defineUseCase({
   name: 'launch.checklist.get',
   kind: 'query',
   description:
-    "Read this site's launch checklist: every step before, on and after the launch day, who owns it, whether it is done or what Mycel found when it checked, and whether the site is ready to go live.",
+    "Read this site's launch checklist: every step before, on and after the launch day, who owns it, whether it is done or what Dreamkit CMS found when it checked, and whether the site is ready to go live.",
   requires: 'tenant:admin',
   input: z.object({}).strict(),
   output: LaunchChecklist,

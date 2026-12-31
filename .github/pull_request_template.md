@@ -1,4 +1,4 @@
-<!-- Title: conventional commit, written for someone who runs Mycel (CONTRIBUTING.md § Pull requests). -->
+<!-- Title: conventional commit, written for someone who runs Dreamkit CMS (CONTRIBUTING.md § Pull requests). -->
 
 **Item.** Its key (`MY-…`), or what prompted the change if it has none. Deviations from the plan, numbered, with the reason.
 

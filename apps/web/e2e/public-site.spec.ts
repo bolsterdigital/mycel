@@ -475,7 +475,9 @@ test.describe('content-routes', () => {
       ],
     });
     // The footer credit follows the path too, not the Dutch browser.
-    await expect(page.getByRole('contentinfo').getByRole('link')).toHaveText('Runs on Mycel');
+    const credit = page.getByRole('contentinfo').getByRole('link');
+    await expect(credit).toHaveText('Runs on Dreamkit CMS');
+    await expect(credit).toHaveAttribute('href', 'https://dreamkit.eu');
 
     // A Dutch-only page lists itself and nothing else.
     await page.goto('/probe/draft-check');

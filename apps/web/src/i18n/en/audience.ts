@@ -369,7 +369,7 @@ export const audience = {
     'Everything of this site in one archive, to keep or to move to another host.',
   'admin.export.request.title': 'Create export',
   'admin.export.intro.contents':
-    'An archive holds everything of this site: pages and articles, media, forms and submissions, supporters, the team, API keys and the log of actions. Another host can import it with Mycel.',
+    'An archive holds everything of this site: pages and articles, media, forms and submissions, supporters, the team, API keys and the log of actions. Another host can import it with Dreamkit CMS.',
   'admin.export.intro.lifetime':
     'It is built in the background, usually within minutes, and can be downloaded for {days} days; then it is deleted. It is also deleted when someone in it is erased.',
   'admin.export.request.button': 'Create export',
@@ -418,7 +418,7 @@ export const audience = {
   'admin.mailchimp.profile': 'Update profile only',
   'admin.mailchimp.resubscribe': 'Explicit resubscription with new confirmation evidence',
   'admin.mailchimp.setupHelp':
-    'Mapped form values and subscription status go to Mailchimp. The named external owner manages that copy; check the processing location before activation. Use a dedicated API key. Choose one confirmation owner for this form and scope. Mycel sends only after its own confirmation; Mailchimp sends the confirmation when selected.',
+    'Mapped form values and subscription status go to Mailchimp. The named external owner manages that copy; check the processing location before activation. Use a dedicated API key. Choose one confirmation owner for this form and scope. Dreamkit CMS sends only after its own confirmation; Mailchimp sends the confirmation when selected.',
   'admin.mailchimp.mappingHelp':
     'Map the email field to email and other fields to exact Mailchimp merge tags such as FNAME. Select allowed forms on the connection, then configure the same owner on the form feed. A resubscription is a separate feed operation requiring a new submission after the provider withdrawal.',
   'admin.mailchimp.callback': 'Incoming audience changes',

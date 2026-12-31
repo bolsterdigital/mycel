@@ -1,6 +1,6 @@
 # Architecture decision records
 
-The contract the code is built against. How a decision gets here, and when one is superseded instead of edited: [ADR 000](000-adr-process.md). The status column repeats each file's `Status` line; `npm run lint:infra` fails when they differ or a file is missing from this table.
+The contract the code is built against. Mycel, in these records and the other documents here, is the codename of Dreamkit CMS ([ADR 006](006-open-core-licensing.md)). How a decision gets here, and when one is superseded instead of edited: [ADR 000](000-adr-process.md). The status column repeats each file's `Status` line; `npm run lint:infra` fails when they differ or a file is missing from this table.
 
 | ADR | Decision                                                                                                                                                        | Status   |
 | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |

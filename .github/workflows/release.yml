@@ -74,7 +74,7 @@ jobs:
             type=semver,pattern={{major}}
             type=raw,value=latest,enable=${{ steps.version.outputs.prerelease == 'false' }}
           labels: |
-            org.opencontainers.image.title=Mycel
+            org.opencontainers.image.title=Dreamkit CMS
             org.opencontainers.image.licenses=AGPL-3.0-only
 
       - id: build

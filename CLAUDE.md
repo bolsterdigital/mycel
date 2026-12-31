@@ -1,6 +1,6 @@
 # Mycel - agent context
 
-Open-core successor to Dreamkit: campaign sites, forms, donations, supporters and mailing in one EU-hosted application. AGPL-3.0, TypeScript monorepo. This file is also `AGENTS.md`.
+Codename of Dreamkit CMS, the open-core successor to Dreamkit's WordPress platform: campaign sites, forms, donations, supporters and mailing in one EU-hosted application. AGPL-3.0, TypeScript monorepo. This file is also `AGENTS.md`.
 
 **Read first, every session**: `docs/adr/` (the contract you build against), `docs/architecture/overview.md` (package map and import rules), `docs/architecture/testing.md` (which conformance suite your change must grow) and, when reviewing, `docs/architecture/review.md` (the six-field record, one extra counterproof at most, `scripts/review-signals.mjs`). A brief or TODO item that contradicts an accepted ADR is wrong until the ADR is superseded: stop and flag it.
 
@@ -51,6 +51,7 @@ For frontend plans, changes and quality regressions, load `.agents/skills/mycel-
 - TypeScript strict + `noUncheckedIndexedAccess`; ESM; Prettier 2 spaces, single quotes, 100 columns.
 - Config files and non-trivial modules open with a _why_ comment including the rejected alternative.
 - Public UI: native elements first, no ARIA where semantics suffice, works without JavaScript. Admin may be interactive but passes the same axe gate.
+- What a person reads says Dreamkit CMS, or no name; what a machine reads stays `mycel` (ADR 006 rule 5). `apps/web/src/i18n/catalog.test.ts` guards the catalogs.
 - English in code, docs and ADRs (public repo). Dutch in the private planning sibling. No em dashes in prose.
 - Never commit secrets, client data or prices: this repo is public. Those live in private siblings.
 
@@ -58,7 +59,7 @@ For frontend plans, changes and quality regressions, load `.agents/skills/mycel-
 
 This repository follows the owner's general way of working (skill `werkwijze` in `~/.claude`):
 
-- **Now**: `docs/plans/TODO.md`: claim board and open work, budget under 300 lines.
+- **Now**: `docs/plans/TODO.md`: claim board and open work, budget 100 items and 100 KB.
 - **Briefs**: `docs/plans/briefs/<slug>.md`; once carried out, `docs/plans/done/`.
 - **Handoff per lane**: `/handoff` reads `docs/plans/handoff/<lane>.md` (`mbp` or `dev`) plus the shared `handoff/queue.md`; a session that finishes work overwrites only its own lane's file and ends with the closing line. `docs/plans/HANDOFF.md` is a stub.
 - **Lanes**: `dev` builds platform and operations, `mbp` content and publishing; which code and which TODO items belong to which lane, and how shared registration points and migration numbers work: `docs/plans/lanes.md`. Build only items of your own lane.

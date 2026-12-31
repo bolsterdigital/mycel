@@ -127,7 +127,7 @@ export function openApiDocument(registry: UseCaseRegistry): Record<string, unkno
   return {
     openapi: '3.1.0',
     info: {
-      title: 'Mycel API',
+      title: 'Dreamkit CMS API',
       version: buildVersion(),
       description: 'Generated from the use-case registry; the MCP server exposes the same set.',
       license: { name: 'AGPL-3.0-only', identifier: 'AGPL-3.0-only' },

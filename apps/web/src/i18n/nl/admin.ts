@@ -12,12 +12,12 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.manage.hint.tiers': 'Groepen lezers waarvoor besloten items kunnen zijn.',
   'admin.nav.footer': 'Voettekst',
   'admin.manage.hint.footer': 'De tekst onderaan elke pagina.',
-  'admin.title': 'Mycel-beheer',
+  'admin.title': 'Dreamkit CMS',
   'admin.closed.label': 'Zichtbaarheid van de site',
   'admin.closed.line': 'Deze site is niet openbaar; alleen jij en je team zien hem.',
   'admin.shell.skip': 'Ga naar hoofdinhoud',
   'admin.shell.navigation': 'Sitenavigatie',
-  'admin.shell.brand': 'Mycel',
+  'admin.shell.brand': 'Dreamkit CMS',
   'admin.shell.account': 'Je account',
   'admin.shell.menu': 'Menu',
   'admin.shell.collapse': 'Menu inklappen',
@@ -58,7 +58,7 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.dashboard.title': 'Dashboard',
   'admin.dashboard.steps.title': 'Eerste stappen',
   'admin.dashboard.steps.progress': '{done} van {total} klaar',
-  'admin.dashboard.steps.intro': 'Je site staat vol voorbeelden. Zo maak je hem van jullie.',
+  'admin.dashboard.steps.intro': 'Zo maak je de site van jullie.',
   'admin.dashboard.steps.done': 'Klaar',
   'admin.dashboard.steps.open': 'Nog te doen',
   'admin.dashboard.steps.view': 'Bekijk je site',
@@ -646,7 +646,7 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.status.mail.info':
     'Onbekend: we konden niet vaststellen of de mail aankwam; het systeem blijft controleren. Opgegeven: na drie mislukte pogingen, na een dag zonder zekerheid of na een week weigering door de mailbezorger stopten we. Zonder zekerheid sturen we een mail nooit twee keer.',
   'admin.status.mailDays.info':
-    'Bounces en weigeringen staan hier nog niet: die krijgt Mycel nog niet van de mailprovider.',
+    'Bounces en weigeringen staan hier nog niet: die komen nog niet binnen van de mailprovider.',
   'admin.status.diagnosis.info':
     'Id’s, aantallen, tijden en foutteksten. Er wordt niets automatisch verstuurd; kopieer het zelf als je hulp wilt.',
   'admin.status.export': 'Een export van deze site maken',
@@ -744,7 +744,7 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.connections.replay': 'Probeer opnieuw',
   'admin.connections.resolve': 'Markeer als afgehandeld',
   'admin.connections.unknown.help':
-    'Mycel weet niet of de ontvanger dit event heeft verwerkt. Vraag de ontvanger het event-ID te controleren en markeer het daarna als afgehandeld. Een webhook wordt nooit automatisch opnieuw verzonden.',
+    'Het is niet bekend of de ontvanger dit event heeft verwerkt. Vraag de ontvanger het event-ID te controleren en markeer het daarna als afgehandeld. Een webhook wordt nooit automatisch opnieuw verzonden.',
   'admin.connections.error.conflict':
     'De koppeling is gewijzigd of deze actie kan niet. Laad opnieuw en controleer de status.',
   'admin.connections.error.invalid':
@@ -871,7 +871,7 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.connections.empty.body':
     'Voeg een webhook toe om aanmeldingen door te geven aan je eigen systeem.',
   'admin.connections.info':
-    'Een koppeling geeft door wat op deze site binnenkomt, zoals een aanmelding, aan een dienst buiten Mycel: een webhook naar je eigen systeem, later een mailing- of CRM-pakket. Mycel houdt van elke levering bij hoe die afliep, en je kunt een koppeling altijd pauzeren. Welk formulier een koppeling voedt, stel je in bij het formulier zelf. Een webhookproef verstuurt alleen synthetische gegevens.',
+    'Een koppeling geeft door wat op deze site binnenkomt, zoals een aanmelding, aan een andere dienst: een webhook naar je eigen systeem, later een mailing- of CRM-pakket. Van elke levering zie je hoe die afliep, en je kunt een koppeling altijd pauzeren. Welk formulier een koppeling voedt, stel je in bij het formulier zelf. Een webhookproef verstuurt alleen synthetische gegevens.',
   'admin.connections.created':
     'Webhook toegevoegd en gepauzeerd. Stel hieronder een ondertekeningssleutel in en hervat de aflevering om te beginnen.',
   'admin.connections.switch.title': 'Aflevering',

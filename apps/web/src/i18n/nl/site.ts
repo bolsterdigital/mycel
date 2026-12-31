@@ -540,7 +540,7 @@ export const site: Partial<Record<UiKey, string>> = {
   'admin.site.ai.title': 'Gebruik door AI',
   'admin.site.ai.label': 'Wat mogen AI-diensten met de gepubliceerde inhoud?',
   'admin.site.ai.hint':
-    'Zoekmachines blijven de site altijd vinden. De keuze staat in robots.txt en in elke pagina; een dienst die zich er niet aan houdt, houdt Mycel niet tegen.',
+    'Zoekmachines blijven de site altijd vinden. De keuze staat in robots.txt en in elke pagina; een dienst die zich er niet aan houdt, houd je er niet mee tegen.',
   'admin.site.ai.open': 'Alles: lezen, antwoorden en trainen',
   'admin.site.ai.no-training': 'Lezen en antwoorden, niet trainen',
   'admin.site.ai.search-only': 'Alleen zoekmachines',
@@ -569,14 +569,14 @@ export const site: Partial<Record<UiKey, string>> = {
   'admin.site.analytics.hint':
     'Het adres van deze site of een eigen geverifieerd domein, met of zonder www., zoals de site in Plausible heet. Laat leeg om te stoppen met tellen; wat Plausible al heeft blijft daar tot je het in Plausible verwijdert.',
   'admin.site.analytics.mismatch':
-    'De Plausible-site {domain} is niet het hoofdadres van deze site, {hostname}. Mycel past hem niet aan: verbeter hem hier als het adres is veranderd.',
+    'De Plausible-site {domain} is niet het hoofdadres van deze site, {hostname}. Dat verandert niet vanzelf: verbeter het hier als het adres is veranderd.',
   'admin.site.analytics.stopped':
-    'De Plausible-site {domain} is geen geverifieerd adres van deze site. Daarom telt Mycel niets. Verifieer het domein opnieuw of vul een ander adres van deze site in.',
+    'De Plausible-site {domain} is geen geverifieerd adres van deze site. Daarom wordt er niets geteld. Verifieer het domein opnieuw of vul een ander adres van deze site in.',
   'admin.site.analytics.notOwn':
     'Deze Plausible-site hoort niet bij deze site. Vul het adres van deze site in, of een eigen domein dat geverifieerd is.',
   'admin.site.analytics.arrivals': 'Bijhouden hoe iemand op de pagina kwam',
   'admin.site.analytics.arrivals.hint':
-    'Mycel bewaart dan bij een inzending, handtekening of gift alleen een soort: zoekmachine, sociaal netwerk, andere website, campagnelink, eigen nieuwsbrief of direct. Nooit het adres of de zoekterm. Je ziet alleen aantallen, bij het resultaat van een campagne. Meet de site ook bezoek, dan gaat die soort met elk bezoek mee naar de bezoekteller. Of je site hiervoor toestemming moet vragen, beoordeel je zelf. Uitzetten stopt het bewaren; wat er al is blijft meetellen.',
+    'Bij een inzending, handtekening of gift wordt dan alleen een soort bewaard: zoekmachine, sociaal netwerk, andere website, campagnelink, eigen nieuwsbrief of direct. Nooit het adres of de zoekterm. Je ziet alleen aantallen, bij het resultaat van een campagne. Meet de site ook bezoek, dan gaat die soort met elk bezoek mee naar de bezoekteller. Of je site hiervoor toestemming moet vragen, beoordeel je zelf. Uitzetten stopt het bewaren; wat er al is blijft meetellen.',
   'admin.site.analytics.save': 'Statistiek opslaan',
   'admin.site.integrations.title': 'Integraties',
   'admin.site.integrations.off':

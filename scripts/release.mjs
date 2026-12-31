@@ -95,7 +95,7 @@ export function renderEntries(entries) {
 
 const HEADER = `# Changelog
 
-All notable changes to Mycel. Each line is the title of a merged pull request (a conventional commit, see [CONTRIBUTING.md](CONTRIBUTING.md)); \`npm run release\` writes the sections, and \`## Unreleased\` is a preview it replaces. Upgrading between versions: [docs/upgrading.md](docs/upgrading.md). Versions before 1.0 may break in a minor release; the changelog says so under "Breaking changes".
+All notable changes to Dreamkit CMS (codename Mycel). Each line is the title of a merged pull request (a conventional commit, see [CONTRIBUTING.md](CONTRIBUTING.md)); \`npm run release\` writes the sections, and \`## Unreleased\` is a preview it replaces. Upgrading between versions: [docs/upgrading.md](docs/upgrading.md). Versions before 1.0 may break in a minor release; the changelog says so under "Breaking changes".
 `;
 
 /** Section headings (`## …`) with their start offset. */

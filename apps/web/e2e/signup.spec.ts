@@ -110,8 +110,8 @@ test('signup page renders from blocks without JavaScript and passes axe', async 
   await expectFormScripts(page);
   // The seed keeps the footer credit on (ADR 015 rule 5): a plain link, nothing else.
   await expect(
-    page.getByRole('contentinfo').getByRole('link', { name: 'Draait op Mycel' })
-  ).toHaveAttribute('href', 'https://mycel.dev');
+    page.getByRole('contentinfo').getByRole('link', { name: 'Draait op Dreamkit CMS' })
+  ).toHaveAttribute('href', 'https://dreamkit.eu');
   await expectNoAxeViolations(page);
 });
 

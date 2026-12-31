@@ -3,7 +3,7 @@
 export const launch = {
   'admin.launch.title': 'Launch',
   'admin.launch.intro':
-    'Everything that has to happen before, on and after the day this site goes live, who does it, and what Mycel checked itself. The list advises; it never stops anything.',
+    'Everything that has to happen before, on and after the day this site goes live, who does it, and what was checked automatically. The list advises; it never stops anything.',
   'admin.launch.verdict.ready': 'Ready to go live',
   'admin.launch.verdict.one': '{n} step before the launch is still open',
   'admin.launch.verdict.other': '{n} steps before the launch are still open',
@@ -80,7 +80,7 @@ export const launch = {
   'admin.launch.check.mollie-live.missing': 'There is no Mollie connection.',
   'admin.launch.check.mollie-live.test': 'Mollie is on a test key: no real money comes in.',
   'admin.launch.check.mollie-live.unknown':
-    'Mycel does not know whether the Mollie key is a test or a live key. Save the key again.',
+    'It is not known whether the Mollie key is a test or a live key. Save the key again.',
   'admin.launch.check.mollie-live.ok': 'Mollie is on the live key.',
   'admin.launch.check.analytics.off': 'Statistics are off.',
   'admin.launch.check.analytics.mismatch':

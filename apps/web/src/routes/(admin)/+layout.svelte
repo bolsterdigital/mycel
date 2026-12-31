@@ -11,7 +11,7 @@
   import '#lib/admin/ui/block-row.css';
   import '#lib/admin/ui/target-picker.css';
   import '#lib/admin/ui/color-field.css';
-  import icon from '#lib/assets/mycel-icon.svg';
+  import icon from '#lib/assets/dreamkit-icon.svg';
   import type { LayoutProps } from './$types';
 
   let { children }: LayoutProps = $props();

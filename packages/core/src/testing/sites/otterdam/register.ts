@@ -160,7 +160,7 @@ export const OTTERDAM_SECTIONS: SectionDef[] = [
     key: 'test',
     slug: 'test',
     title: { nl: 'Test' },
-    description: { nl: 'Testmateriaal om Mycel te proeven; geen echte berichten.' },
+    description: { nl: 'Testmateriaal; geen echte berichten.' },
   },
   {
     key: 'leeg',

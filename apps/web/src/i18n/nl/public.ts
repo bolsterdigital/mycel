@@ -242,7 +242,7 @@ export const publicSite: Partial<Record<UiKey, string>> = {
   'consent.category.nothing': 'Deze site laadt niets in deze categorie.',
   'public.navigation.home': 'Home',
   'public.navigation.search': 'Zoeken',
-  'credit.runsOnMycel': 'Draait op Mycel',
+  'credit.runsOnMycel': 'Draait op Dreamkit CMS',
   'site.closed.title': 'Deze site is niet openbaar',
   'site.closed.body': 'Hoor je bij het team? Log dan in om de site te bekijken.',
   'site.closed.retry':

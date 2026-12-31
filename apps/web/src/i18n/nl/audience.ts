@@ -377,7 +377,7 @@ export const audience: Partial<Record<UiKey, string>> = {
     'Alles van deze site in één archief, om te bewaren of naar een andere hoster te verhuizen.',
   'admin.export.request.title': 'Export maken',
   'admin.export.intro.contents':
-    "Een archief bevat alles van deze site: pagina's en artikelen, media, formulieren en inzendingen, supporters, het team, API-sleutels en het logboek van acties. Een andere hoster kan het met Mycel importeren.",
+    "Een archief bevat alles van deze site: pagina's en artikelen, media, formulieren en inzendingen, supporters, het team, API-sleutels en het logboek van acties. Een andere hoster kan het met Dreamkit CMS importeren.",
   'admin.export.intro.lifetime':
     'Het wordt op de achtergrond gemaakt, meestal binnen een paar minuten, en is {days} dagen te downloaden; daarna wordt het verwijderd. Het wordt ook verwijderd als iemand die erin staat gewist wordt.',
   'admin.export.request.button': 'Export maken',
@@ -426,7 +426,7 @@ export const audience: Partial<Record<UiKey, string>> = {
   'admin.mailchimp.profile': 'Alleen profiel bijwerken',
   'admin.mailchimp.resubscribe': 'Expliciete herinschrijving met nieuw bevestigingsbewijs',
   'admin.mailchimp.setupHelp':
-    'Gemapte formuliergegevens en de inschrijfstatus gaan naar Mailchimp. De genoemde externe eigenaar beheert die kopie; controleer de verwerkingslocatie vóór activering. Gebruik een aparte API-sleutel. Kies één bevestigingseigenaar voor dit formulier en deze scope. Mycel verstuurt pas na eigen bevestiging; bij Mailchimp verstuurt Mailchimp de bevestiging.',
+    'Gemapte formuliergegevens en de inschrijfstatus gaan naar Mailchimp. De genoemde externe eigenaar beheert die kopie; controleer de verwerkingslocatie vóór activering. Gebruik een aparte API-sleutel. Kies één bevestigingseigenaar voor dit formulier en deze scope. Dreamkit CMS verstuurt pas na eigen bevestiging; bij Mailchimp verstuurt Mailchimp de bevestiging.',
   'admin.mailchimp.mappingHelp':
     'Map het e-mailveld naar email en andere velden naar exacte Mailchimp-mergetags zoals FNAME. Kies toegestane formulieren op de verbinding en dezelfde eigenaar op de formulierfeed. Herinschrijving is een aparte feedhandeling met een nieuwe inzending na de provideruitschrijving.',
   'admin.mailchimp.callback': 'Inkomende audiencewijzigingen',
