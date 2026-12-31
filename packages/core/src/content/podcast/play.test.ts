@@ -1,10 +1,19 @@
 // The play grant of an episode's own MP3 (ADR 046 rule 7) in memory: who gets one, that it names
 // one file of one article in one locale, and that a kept grant closes with the next request after
 // the article is withdrawn, restricted, made news or given another file, and stays open when only
-// the podcast is switched off. The HTTP half is apps/web `podcast/play.test.ts`.
+// the podcast is switched off. For an episode that is not public (ADR 048 rule 12): only a reader
+// with access gets one, it plays in their session alone, and it closes when the access, the session
+// or the person ends. The HTTP half is apps/web `podcast/play.test.ts`.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Invoker } from '../../invoke.js';
-import { anonymousPrincipal, systemPrincipal } from '../../principal.js';
+import {
+  anonymousPrincipal,
+  readerPrincipal,
+  systemPrincipal,
+  type Principal,
+} from '../../principal.js';
+import { SupporterEvent } from '../../supporters/events.js';
+import { ingest } from '../../supporters/service.js';
 import {
   FakeClock,
   MemoryBlobStore,
@@ -92,18 +101,24 @@ describe("the play grant of an episode's own MP3", () => {
       locale: 'nl',
     });
   }
-  const grant = (itemId: string, locale = 'nl') =>
-    uow.run(visitor, (ctx) => grantEpisodeAudio(ctx, { itemId, locale }));
-  const play = (itemId: string, g: EpisodeAudioGrant, over: object = {}, locale = 'nl') =>
-    uow.run(visitor, (ctx) =>
+  const grant = (itemId: string, locale = 'nl', by: Principal = visitor) =>
+    uow.run(by, (ctx) => grantEpisodeAudio(ctx, { itemId, locale }));
+  const play = (
+    itemId: string,
+    g: EpisodeAudioGrant,
+    over: object = {},
+    locale = 'nl',
+    by: Principal = visitor
+  ) =>
+    uow.run(by, (ctx) =>
       grantedEpisodeAudio(
         ctx,
         { itemId, locale },
         { file: g.file, exp: g.expires, signature: g.signature, ...over }
       )
     );
-  const read = (locale = 'nl') =>
-    invoker.run(useCases.getPublished, visitor, { type: 'article', slug: 'aflevering', locale });
+  const read = (locale = 'nl', by: Principal = visitor) =>
+    invoker.run(useCases.getPublished, by, { type: 'article', slug: 'aflevering', locale });
 
   it('grants the file the published episode names, for twice its length within bounds', async () => {
     const audioId = await upload(100);
@@ -185,6 +200,142 @@ describe("the play grant of an episode's own MP3", () => {
     await republish(itemId, article({ podcast: { kind: 'news', podcastId } }));
     expect(await grant(itemId)).toBeNull();
     expect((await read()).episodeAudio).toBeUndefined();
+  });
+
+  describe('of an episode for supporters', () => {
+    let tierId: string;
+    let itemId: string;
+    let podcast: object;
+    let sam: Awaited<ReturnType<typeof reader>>;
+
+    /** A supporter, and as many sessions of theirs as are asked for. */
+    async function reader(email: string) {
+      await uow.run(admin, (ctx) =>
+        ingest(
+          ctx,
+          SupporterEvent.parse({
+            schema: 'wings.supporter-event.v1',
+            id: `seen-${email}`,
+            type: 'newsletter.subscribed',
+            email,
+            occurred_at: clock.now().toISOString(),
+            source: 'test',
+            source_site: 'urn:mycel:test',
+            source_ref: email,
+            props: { list: 'news' },
+          })
+        )
+      );
+      const { id: supporterId } = await invoker.run(useCases.getSupporter, admin, { email });
+      const session = async () => {
+        const id = uow.ids.next();
+        await uow.run(admin, (ctx) =>
+          ctx.readerSessions.insert({
+            id,
+            supporterId,
+            createdAt: clock.now(),
+            expiresAt: new Date(clock.now().getTime() + 12 * HOUR * 1000),
+            revokedAt: null,
+          })
+        );
+        return readerPrincipal(TENANT, id);
+      };
+      return { supporterId, email, session, as: await session() };
+    }
+    // Two changes in one millisecond have no order in the log.
+    const support = (supporterId: string) => {
+      clock.advance(1000);
+      return invoker.run(useCases.createAccessGrant, admin, {
+        supporterId,
+        tierId,
+        kind: 'comp',
+        reason: 'Test.',
+      });
+    };
+    const forTier = () => ({ level: 'tier', tierIds: [tierId], teaser: 'lead' });
+    const restricted = (access: object) =>
+      article({ podcast, lead: { nl: 'Voor leden.' }, access });
+    const hears = async (g: EpisodeAudioGrant, by: Principal) =>
+      !!(await play(itemId, g, {}, 'nl', by));
+
+    beforeEach(async () => {
+      ({ id: tierId } = await invoker.run(useCases.createAccessTier, admin, {
+        slug: 'steun',
+        name: { nl: 'Steun' },
+      }));
+      podcast = { kind: 'episode', podcastId, audioId: await upload() };
+      itemId = await publish(restricted(forTier()));
+      sam = await reader('sam@example.org');
+    });
+
+    it('grants a reader with access, and says so on the article to nobody else', async () => {
+      expect(await grant(itemId, 'nl', sam.as)).toBeNull();
+      expect((await read('nl', sam.as)).episodeAudio).toBeUndefined();
+      await support(sam.supporterId);
+      expect((await read('nl', sam.as)).episodeAudio).toEqual({ seconds: 3 });
+      const g = (await grant(itemId, 'nl', sam.as))!;
+      expect(await hears(g, sam.as)).toBe(true);
+
+      expect(await grant(itemId)).toBeNull();
+      expect((await read()).episodeAudio).toBeUndefined();
+      // An operator listens in the admin; on the site they are a visitor.
+      expect(await grant(itemId, 'nl', admin)).toBeNull();
+    });
+
+    it('grants any signed-in reader an episode for members', async () => {
+      await republish(itemId, restricted({ level: 'members', teaser: 'lead' }));
+      expect(await hears((await grant(itemId, 'nl', sam.as))!, sam.as)).toBe(true);
+      expect(await grant(itemId)).toBeNull();
+    });
+
+    it('plays a copied address for nobody else, not even in another session', async () => {
+      await support(sam.supporterId);
+      const g = (await grant(itemId, 'nl', sam.as))!;
+      const kim = await reader('kim@example.org');
+      await support(kim.supporterId);
+      expect(await hears(g, visitor)).toBe(false);
+      expect(await hears(g, kim.as)).toBe(false);
+      expect(await hears(g, await sam.session())).toBe(false);
+      expect(await hears(g, sam.as)).toBe(true);
+    });
+
+    it('closes when the support, the session or the person ends', async () => {
+      await support(sam.supporterId);
+      const g = (await grant(itemId, 'nl', sam.as))!;
+      clock.advance(1000);
+      await invoker.run(useCases.revokeAccessGrant, admin, {
+        supporterId: sam.supporterId,
+        tierId,
+        reason: 'Test.',
+      });
+      expect(await hears(g, sam.as)).toBe(false);
+      await support(sam.supporterId);
+      expect(await hears(g, sam.as)).toBe(true);
+
+      const other = await sam.session();
+      const kept = (await grant(itemId, 'nl', other))!;
+      await invoker.run(useCases.signoutReader, other, {});
+      expect(await hears(kept, other)).toBe(false);
+
+      await uow.run(admin, (ctx) => ctx.erasures.register(sam.supporterId, sam.email));
+      expect(await hears(g, sam.as)).toBe(false);
+      expect(await grant(itemId, 'nl', sam.as)).toBeNull();
+    });
+
+    it('opens nothing with a grant from when the episode was public', async () => {
+      await support(sam.supporterId);
+      await republish(itemId, article({ podcast }));
+      const g = (await grant(itemId))!;
+      const own = (await grant(itemId, 'nl', sam.as))!;
+      await republish(itemId, restricted(forTier()));
+      expect(await hears(g, visitor)).toBe(false);
+      expect(await hears(g, sam.as)).toBe(false);
+      expect(await hears(own, sam.as)).toBe(false);
+      // The other way round nothing has to stop: the listen goes on once everybody may hear it.
+      const exclusive = (await grant(itemId, 'nl', sam.as))!;
+      await republish(itemId, article({ podcast }));
+      expect(await hears(exclusive, sam.as)).toBe(true);
+    });
   });
 
   it('stays playable when the podcast is switched off, and unindexed', async () => {

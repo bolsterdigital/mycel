@@ -1,7 +1,8 @@
 // The play action of an episode's own MP3 and the address it grants (ADR 046 rule 7), over a
 // directory store: the grant as JSON and as a player page, the sound whole, by HEAD and by range,
 // always `private, no-store`, and the test ADR 040 asks of every grant: grant, withdraw, then a
-// HEAD and a range GET on the kept address refuse without a byte read. Who gets a grant and what
+// HEAD and a range GET on the kept address refuse without a byte read. An episode for supporters
+// (ADR 048 rule 12) plays for its reader and for nobody who copied the address. Who gets a grant and what
 // closes one is core's `play.test.ts`.
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -11,11 +12,15 @@ import { blobStoreFor, type RuntimeConfig } from '@mycel/api/compose';
 import {
   DEFAULT_ACCESS,
   Invoker,
+  SupporterEvent,
   buildRegistry,
   bytesToBase64,
+  ingest,
+  readerPrincipal,
   systemPrincipal,
   useCases,
   type BlobStore,
+  type Principal,
 } from '@mycel/core';
 import { FakeClock, MemoryUnitOfWork, silentMp3 } from '@mycel/core/testing';
 import { grantAudioPlay, serveGrantedAudio } from './play.js';
@@ -41,28 +46,36 @@ describe("the play action of an episode's own MP3", () => {
   const site = { back: (path: string) => `/site${path}`, defaultLocale: 'nl' };
   let itemId: string;
 
-  const press = (fields: Record<string, string> = {}, tenant = TENANT, id = itemId) =>
+  const press = (
+    fields: Record<string, string> = {},
+    tenant = TENANT,
+    id = itemId,
+    reader: Principal | null = null
+  ) =>
     grantAudioPlay(
       deps,
       { id: tenant, ...DEFAULT_ACCESS },
       { itemId: id, locale: 'nl' },
       new Request('https://probe.example/', { method: 'POST', body: new URLSearchParams(fields) }),
-      site
+      site,
+      reader
     );
   const listen = (
     query: string,
-    { method = 'GET', headers = {}, tenant = TENANT, locale = 'nl' } = {} as {
+    { method = 'GET', headers = {}, tenant = TENANT, locale = 'nl', reader = null } = {} as {
       method?: string;
       headers?: Record<string, string>;
       tenant?: string;
       locale?: string;
+      reader?: Principal | null;
     }
   ) =>
     serveGrantedAudio(
       deps,
       { id: tenant, ...DEFAULT_ACCESS },
       { itemId, locale },
-      new Request(`https://probe.example/play${query}`, { method, headers })
+      new Request(`https://probe.example/play${query}`, { method, headers }),
+      reader
     );
   const granted = async () => ((await (await press({ renew: '1' })).json()) as { src: string }).src;
 
@@ -191,5 +204,80 @@ describe("the play action of an episode's own MP3", () => {
     expect((await listen(src)).status).toBe(200);
     clock.advance(1000);
     expect((await listen(src)).status).toBe(404);
+  });
+
+  it('plays an episode for members in the session of its reader alone', async () => {
+    const email = 'sam@example.org';
+    await uow.run(admin, (ctx) =>
+      ingest(
+        ctx,
+        SupporterEvent.parse({
+          schema: 'wings.supporter-event.v1',
+          id: 'seen-sam',
+          type: 'newsletter.subscribed',
+          email,
+          occurred_at: clock.now().toISOString(),
+          source: 'test',
+          source_site: 'urn:mycel:test',
+          source_ref: email,
+          props: { list: 'news' },
+        })
+      )
+    );
+    const { id: supporterId } = await invoker.run(useCases.getSupporter, admin, { email });
+    const sessionId = uow.ids.next();
+    await uow.run(admin, (ctx) =>
+      ctx.readerSessions.insert({
+        id: sessionId,
+        supporterId,
+        createdAt: clock.now(),
+        expiresAt: new Date(clock.now().getTime() + 3_600_000),
+        revokedAt: null,
+      })
+    );
+    const reader = readerPrincipal(TENANT, sessionId);
+    const { item, revision } = await invoker.run(useCases.getItem, admin, { itemId });
+    const { revision: closed } = await invoker.run(useCases.updateItem, admin, {
+      itemId,
+      baseRevisionId: item.latestRevisionId,
+      document: {
+        ...revision.document,
+        lead: { nl: 'Voor leden.' },
+        access: { level: 'members', teaser: 'lead' },
+      } as never,
+    });
+    await invoker.run(useCases.publishItem, admin, {
+      itemId,
+      revisionId: closed.id,
+      locale: 'nl',
+    });
+
+    // A visitor gets no address and no title of what they may not hear.
+    const refused = await press();
+    expect(refused.status).toBe(404);
+    expect(await refused.text()).not.toContain('<audio');
+    const page = await press({}, TENANT, itemId, reader);
+    expect(page.status).toBe(200);
+    expect(await page.text()).toMatch(/<audio controls autoplay[^>]+src="\?file=/);
+    const { src } = (await (await press({ renew: '1' }, TENANT, itemId, reader)).json()) as {
+      src: string;
+    };
+    const range = { range: 'bytes=100-299' };
+    const part = await listen(src, { headers: range, reader });
+    expect([part.status, part.headers.get('cache-control')]).toEqual([206, 'private, no-store']);
+    await part.arrayBuffer();
+
+    const kept = { 'if-none-match': part.headers.get('etag')! };
+    const closedFor = async (who: Principal | null) => {
+      reads = 0;
+      for (const asked of [{}, { method: 'HEAD' }, { headers: range }, { headers: kept }]) {
+        const { status, headers } = await listen(src, { ...asked, reader: who });
+        expect([status, headers.get('cache-control')]).toEqual([404, 'private, no-store']);
+      }
+      expect(reads).toBe(0);
+    };
+    await closedFor(null);
+    await invoker.run(useCases.signoutReader, reader, {});
+    await closedFor(reader);
   });
 });
