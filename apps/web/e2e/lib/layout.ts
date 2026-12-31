@@ -241,6 +241,9 @@ export function layoutProblems(page: Page, within = 'body'): Promise<string[]> {
         const name = f.getAttribute('name') ?? f.id;
         if (r.right > width + 1 || r.left < -1) out.push(`field outside the viewport: ${name}`);
         if (r.height < 44 || r.width < 44) out.push(`field under 44px: ${name}`);
+        // Safari hyphenates a long address in a one-line field and hides the rest below it; the
+        // computed value shows the cause in every browser.
+        if (getComputedStyle(f).hyphens === 'auto') out.push(`field hyphenates: ${name}`);
       }
     // An ⓘ never hangs out of its legend: below it, its 44px box reached the first option of a
     // Choices group once the legend wrapped, which only CI's wider font showed. This
