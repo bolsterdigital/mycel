@@ -295,6 +295,7 @@ describe('form feeds', () => {
             prefix: 'test',
             capabilities: ['connections:configure', 'content:publish'],
             createdAt: clock.now(),
+            expiresAt: null,
             createdBy: admin.actor,
           })
         );

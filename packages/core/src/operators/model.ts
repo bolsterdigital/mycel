@@ -141,9 +141,20 @@ export const ApiKeySummary = z.object({
   createdBy: Actor,
   createdAt: z.string().datetime(),
   lastUsedAt: z.string().datetime().nullable(),
+  /** When it stops by itself; null for a key that works until it is revoked. */
+  expiresAt: z.string().datetime().nullable(),
   revokedAt: z.string().datetime().nullable(),
 });
 export type ApiKeySummary = z.infer<typeof ApiKeySummary>;
+
+/**
+ * Whether a key still works at `now`: the one rule for a request that comes in with it and for
+ * work that asks later whether its maker may still do this.
+ */
+export const keyWorks = (
+  key: { revokedAt: Date | string | null; expiresAt: Date | string | null },
+  now: Date
+): boolean => key.revokedAt === null && (key.expiresAt === null || new Date(key.expiresAt) > now);
 
 /**
  * What the use cases return: the stored set plus the role it amounts to (#101), so HTTP, MCP and

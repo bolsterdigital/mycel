@@ -269,6 +269,7 @@ describe('mailing.edition', () => {
               capabilities: ['mailing:send', 'content:publish'],
               createdBy: admin.actor,
               createdAt: clock.now(),
+              expiresAt: null,
             })
           );
         await invoker.run(useCases.scheduleEdition, sender, input);

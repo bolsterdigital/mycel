@@ -345,6 +345,7 @@ export const createKey = defineUseCase({
       capabilities,
       createdBy: ctx.principal.actor,
       createdAt: ctx.clock.now(),
+      expiresAt: null,
     });
     return { id, token, prefix };
   },

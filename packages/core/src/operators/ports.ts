@@ -36,6 +36,7 @@ export interface ApiKeyRecord {
   id: string;
   tenantId: string;
   capabilities: KeyCapability[];
+  expiresAt: Date | null;
   revokedAt: Date | null;
 }
 
@@ -57,7 +58,7 @@ export interface IdentityStore {
    * open invitation has no identity yet, so it is in no answer until its first login.
    */
   sitesOf(identity: OperatorIdentity): Promise<Omit<OperatorSite, 'adminUrl'>[]>;
-  /** Revoked keys are returned too, with `revokedAt` set; the caller refuses them. */
+  /** Revoked and ended keys are returned too; the caller refuses them (`keyWorks`). */
   apiKeyByHash(hash: string): Promise<ApiKeyRecord | null>;
   /**
    * The tenant's effective entitlements (the stored document merged over the defaults) and its
@@ -116,11 +117,13 @@ export interface NewApiKey {
   capabilities: KeyCapability[];
   createdBy: ApiKeySummary['createdBy'];
   createdAt: Date;
+  /** Null: it works until it is revoked. Nothing can change it afterwards. */
+  expiresAt: Date | null;
 }
 
 export interface ApiKeyRepository {
-  /** Lock the live key against revocation while a scheduled effect is committed. */
-  lockActive(id: string): Promise<Capability[] | null>;
+  /** Lock the key that works at `at` against revocation while a scheduled effect is committed. */
+  lockActive(id: string, at: Date): Promise<Capability[] | null>;
   list(): Promise<ApiKeySummary[]>;
   insert(key: NewApiKey): Promise<void>;
   /** False when there is no such key or it was already revoked. */

@@ -260,6 +260,8 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.keys.created': 'Aangemaakt',
   'admin.keys.lastUsed': 'Laatst gebruikt',
   'admin.keys.never': 'nooit',
+  'admin.keys.expires': 'Werkt tot',
+  'admin.keys.expired': 'Verlopen',
   'admin.keys.revoked': 'Ingetrokken',
   'admin.keys.revoke': 'Sleutel intrekken',
   'admin.keys.create.title': 'API-sleutel aanmaken',

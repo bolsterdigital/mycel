@@ -254,6 +254,8 @@ export const admin = {
   'admin.keys.created': 'Created',
   'admin.keys.lastUsed': 'Last used',
   'admin.keys.never': 'never',
+  'admin.keys.expires': 'Works until',
+  'admin.keys.expired': 'Expired',
   'admin.keys.revoked': 'Revoked',
   'admin.keys.revoke': 'Revoke key',
   'admin.keys.create.title': 'Create an API key',

@@ -4,7 +4,13 @@
 import type { AttentionReads } from '../../attention/ports.js';
 import type { ResultMailsRepository } from '../../results/ports.js';
 import type { TenantAccess } from '../../entitlements/model.js';
-import type { ApiKeySummary, Member, Operator, OperatorIdentity } from '../../operators/model.js';
+import {
+  keyWorks,
+  type ApiKeySummary,
+  type Member,
+  type Operator,
+  type OperatorIdentity,
+} from '../../operators/model.js';
 import {
   DEFAULT_OPERATOR_PREFERENCES,
   type OperatorPreferences,
@@ -162,14 +168,15 @@ const summary = (k: StoredApiKey) =>
     createdBy: structuredClone(k.createdBy),
     createdAt: k.createdAt.toISOString(),
     lastUsedAt: iso(k.lastUsedAt),
+    expiresAt: iso(k.expiresAt),
     revokedAt: iso(k.revokedAt),
   }) satisfies ApiKeySummary;
 
 export function memoryApiKeys(s: TenantStore): ApiKeyRepository {
   return {
-    async lockActive(id) {
+    async lockActive(id, at) {
       const key = s.apiKeys.get(id);
-      return key && !key.revokedAt ? [...key.capabilities] : null;
+      return key && keyWorks(key, at) ? [...key.capabilities] : null;
     },
     list: async () => [...s.apiKeys.values()].sort((a, b) => b.id.localeCompare(a.id)).map(summary),
     async insert(key) {
@@ -288,7 +295,13 @@ export class MemoryIdentityStore implements IdentityStore {
     for (const [tenantId, t] of this.store.tenants)
       for (const k of t.apiKeys.values())
         if (k.keyHash === hash)
-          return { id: k.id, tenantId, capabilities: [...k.capabilities], revokedAt: k.revokedAt };
+          return {
+            id: k.id,
+            tenantId,
+            capabilities: [...k.capabilities],
+            expiresAt: k.expiresAt,
+            revokedAt: k.revokedAt,
+          };
     return null;
   }
 

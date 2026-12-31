@@ -4,27 +4,29 @@
 
 import { entitled } from '../entitlements/guards.js';
 import type { Principal } from '../principal.js';
-import { hashApiKey } from './model.js';
+import { hashApiKey, keyWorks } from './model.js';
 import type { ApiKeyRecord, IdentityStore } from './ports.js';
 
 const BEARER = /^Bearer\s+(\S+)\s*$/i;
 
-/** The active key a token names, or null when it is unknown or revoked. */
+/** The key a token names, or null when it is unknown, revoked or past its end. */
 export async function activeKey(
   identity: IdentityStore,
-  token: string | undefined
+  token: string | undefined,
+  now: Date
 ): Promise<ApiKeyRecord | null> {
   if (!token) return null;
   const key = await identity.apiKeyByHash(await hashApiKey(token));
-  return key && key.revokedAt === null ? key : null;
+  return key && keyWorks(key, now) ? key : null;
 }
 
 /** HTTP: `Authorization: Bearer <token>`. The capabilities are the key's own, nothing more. */
 export async function apiKeyPrincipal(
   identity: IdentityStore,
-  authorization: string | undefined
+  authorization: string | undefined,
+  now: Date
 ): Promise<{ principal: Principal; key: ApiKeyRecord } | null> {
-  const key = await activeKey(identity, BEARER.exec(authorization ?? '')?.[1]);
+  const key = await activeKey(identity, BEARER.exec(authorization ?? '')?.[1], now);
   if (!key) return null;
   const access = await identity.tenantAccess(key.tenantId);
   return {
@@ -43,9 +45,10 @@ export async function apiKeyPrincipal(
 export async function agentPrincipalFor(
   identity: IdentityStore,
   token: string | undefined,
-  sessionId: string
+  sessionId: string,
+  now: Date
 ): Promise<{ principal: Principal; key: ApiKeyRecord } | null> {
-  const key = await activeKey(identity, token);
+  const key = await activeKey(identity, token, now);
   if (!key) return null;
   const access = await identity.tenantAccess(key.tenantId);
   return {

@@ -21,6 +21,8 @@ import {
   type Entitlements,
   EntitlementsDocument,
   type ErrorReporter,
+  HosterKeyInput,
+  type IssuedHosterKey,
   Locale,
   type Logger,
   noopLogger,
@@ -106,6 +108,13 @@ export interface PlatformStore {
    * `input` is a `StarterInput` as it came in. Null for an unknown tenant.
    */
   requestStarter(id: string, input: unknown): Promise<StarterStanding | null>;
+  /**
+   * ADR 002 rule 7: a key for this one site that ends by itself, with rights nobody chooses. The
+   * token is in this answer and in no other. Null for an unknown tenant.
+   */
+  issueKey(id: string, input: HosterKeyInput): Promise<IssuedHosterKey | null>;
+  /** End a key `issueKey` gave; one the site made itself is not found. Null for an unknown tenant. */
+  revokeKey(id: string, keyId: string): Promise<{ id: string } | null>;
   /** ADR 035 rules 1 to 3: the account, its memberships and keys on every tenant, by id. */
   eraseOperator(operatorId: string): Promise<OperatorErasureResult>;
   /** ADR 035 rule 3: `tenant:admin` for an address, only on a tenant without an admin. */
@@ -273,6 +282,22 @@ export function createPlatformApp({
     const starter = found(await store.requestStarter(id, await readJson(c.req)));
     log.info('platform: starter asked', { tenantId: id, state: starter.state });
     return c.json(starter, 202);
+  });
+
+  // ADR 002 rule 7: the hoster's own software fills a new site with a key of that site, never with
+  // the token of this API. The token is in no log line, and no cache may keep the answer.
+  app.post('/tenants/:id/keys', async (c) => {
+    const id = parse(Id, c.req.param('id'));
+    const key = found(await store.issueKey(id, parse(HosterKeyInput, await readJson(c.req))));
+    log.info('platform: key issued', { tenantId: id, keyId: key.id, expiresAt: key.expiresAt });
+    return c.json(key, 201, { 'cache-control': 'no-store' });
+  });
+
+  app.delete('/tenants/:id/keys/:keyId', async (c) => {
+    const id = parse(Id, c.req.param('id'));
+    const key = found(await store.revokeKey(id, parse(Id, c.req.param('keyId'))));
+    log.info('platform: key revoked', { tenantId: id, keyId: key.id });
+    return c.json(key);
   });
 
   app.put('/tenants/:id/entitlements', async (c) => {

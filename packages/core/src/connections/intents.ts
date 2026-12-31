@@ -6,6 +6,7 @@ import type { TransactionContext } from '../ports.js';
 import { active } from '../entitlements/guards.js';
 import { notFound, UseCaseError } from '../errors.js';
 import { defineUseCase } from '../registry.js';
+import { keyWorks } from '../operators/model.js';
 import { can, grants } from '../principal.js';
 import { isTombstone } from '../supporters/erasure.js';
 import { sha256Hex } from '../util/digest.js';
@@ -112,7 +113,7 @@ export async function connectionIntentGuard(
     if (!m || !grants(m.capabilities, 'connections:configure')) return 'authorization';
   } else if (row.actor.kind === 'api-key') {
     const k = (await ctx.apiKeys.list()).find((k) => k.id === row.actor.id);
-    if (!k || k.revokedAt || !grants(k.capabilities, 'connections:configure'))
+    if (!k || !keyWorks(k, ctx.clock.now()) || !grants(k.capabilities, 'connections:configure'))
       return 'authorization';
   }
   if (synthetic) return null;

@@ -2,6 +2,7 @@
 // current supporter consent; a preview is effect-free and cannot manufacture confirmed evidence.
 import type { TransactionContext } from '../../ports.js';
 import { active } from '../../entitlements/guards.js';
+import { keyWorks } from '../../operators/model.js';
 import { grants } from '../../principal.js';
 import type { ConnectionFailure } from '../../connections/intents.js';
 import { fieldId, predicateMatches, validPredicateReferences } from '../fields.js';
@@ -23,7 +24,8 @@ export async function feedAuthority(ctx: TransactionContext, actor: FormFeedStat
   const rights =
     actor.kind === 'operator'
       ? (await ctx.members.get(actor.id))?.capabilities
-      : (await ctx.apiKeys.list()).find((k) => k.id === actor.id && !k.revokedAt)?.capabilities;
+      : (await ctx.apiKeys.list()).find((k) => k.id === actor.id && keyWorks(k, ctx.clock.now()))
+          ?.capabilities;
   return !!rights && grants(rights, 'connections:configure') && grants(rights, 'content:publish');
 }
 export async function feedGate(

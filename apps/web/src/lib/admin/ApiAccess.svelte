@@ -37,6 +37,9 @@
 
   const t = $derived(ui(locale));
   const when = (iso: string | null) => (iso ? `${iso.slice(0, 16).replace('T', ' ')} UTC` : null);
+  /** A key the host issued stops by itself; there is nothing left to revoke then. */
+  const ended = (key: ApiKeyView) =>
+    key.expiresAt !== null && Date.parse(key.expiresAt) <= Date.now();
   const failed = $derived(form && typeof form.error === 'string' ? form : null);
   const revoked = $derived(form?.action === 'revokeKey' && 'done' in form);
   const token = $derived(
@@ -106,6 +109,10 @@
           <ul class="ui-badges">
             <li><Badge tone="error">{t('admin.keys.revoked')}</Badge></li>
           </ul>
+        {:else if ended(key)}
+          <ul class="ui-badges">
+            <li><Badge tone="neutral">{t('admin.keys.expired')}</Badge></li>
+          </ul>
         {/if}
         <div class="ui-meta-host">
           <dl class="ui-meta inline">
@@ -129,6 +136,12 @@
               <dt>{t('admin.keys.lastUsed')}</dt>
               <dd>{when(key.lastUsedAt) ?? t('admin.keys.never')}</dd>
             </div>
+            {#if key.expiresAt}
+              <div>
+                <dt>{t('admin.keys.expires')}</dt>
+                <dd>{when(key.expiresAt)}</dd>
+              </div>
+            {/if}
             {#if key.revokedAt}
               <div>
                 <dt>{t('admin.keys.revoked')}</dt>
@@ -137,7 +150,7 @@
             {/if}
           </dl>
         </div>
-        {#if !key.revokedAt}
+        {#if !key.revokedAt && !ended(key)}
           <input type="hidden" name="id" value={key.id} />
           <!-- The card title shows the name; the confirmation's accessible names repeat it, so
                each row's controls stay distinct without an unbreakable name in a visible label

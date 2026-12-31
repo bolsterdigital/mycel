@@ -115,7 +115,7 @@ async function currentGrants(
   if (actor.kind === 'operator')
     return (await ctx.members.lockCapabilities(actor.operatorId)) ?? [];
   if (actor.kind === 'api-key' || actor.kind === 'agent')
-    return (await ctx.apiKeys.lockActive(actor.keyId)) ?? [];
+    return (await ctx.apiKeys.lockActive(actor.keyId, ctx.clock.now())) ?? [];
   return [];
 }
 

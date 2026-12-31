@@ -50,6 +50,7 @@ export async function seedApiKey(
         capabilities: [...SEED_KEY_CAPABILITIES],
         createdBy: admin.actor,
         createdAt: new Date(),
+        expiresAt: null,
       });
       return true;
     })
