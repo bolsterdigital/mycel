@@ -1,11 +1,16 @@
-// The lightbox : an image that opens larger is a plain link to its
+// The lightbox: an image that opens larger is a plain link to its
 // larger file (`lib/blocks/Picture.svelte`), and that is the whole feature without this module.
 // With it, a click opens the file in a modal <dialog> over the page: fitted to the screen with
-// room around it, its caption under it, actual size on a click with dragging or scrolling to pan,
-// the arrows or a swipe through the images of one gallery. Dreamkit's PhotoSwipe behaviour, kept
-// (wings-media-blocks `lightbox-config.js`), on what the browser already does: showModal() makes
-// the page inert and dispatches cancel on Escape; the focus goes back to the link explicitly, in a
-// carousel to the link of the photo seen last.
+// room around it, its caption under it, actual size on a click with dragging or scrolling to pan.
+// Dreamkit's PhotoSwipe behaviour, kept (wings-media-blocks `lightbox-config.js`), on what the
+// browser already does: showModal() makes the page inert and dispatches cancel on Escape; the focus
+// goes back to the link explicitly, in a carousel to the link of the photo seen last.
+//
+// The images of one gallery stand beside each other in the scroller the carousel on the page also
+// is (`strip.js`), each with its own caption: an image moves with the finger and stops at the next
+// one, and the arrows end where the series does. Only the image in view is within reach of Tab and
+// a screen reader. Rejected: one image whose file changes when the finger lifts, which stands still
+// under a swipe and gives a visitor nothing to see until it is over.
 //
 // The words come from the page (`data-lightbox-*` on the figure or gallery, from the catalogs), so
 // this file knows no language. Every node is made with createElement and textContent and the
@@ -17,6 +22,8 @@
 // innerHTML under `require-trusted-types-for`, a vendored file without a bundler) and a Vite client
 // entry, which with `csr = false` needs hand-wired asset imports for one module.
 
+import { follow } from './strip.js';
+
 const SVG = 'http://www.w3.org/2000/svg';
 // Lucide (ISC): x, chevron-left, chevron-right, zoom-in.
 const ICONS = {
@@ -25,9 +32,6 @@ const ICONS = {
   next: ['m9 18 6-6-6-6'],
   zoom: ['m21 21-4.34-4.34', 'M11 8v6', 'M8 11h6'],
 };
-
-/** CSS px a finger travels sideways before it is a swipe, well past an unsteady tap. */
-const SWIPE = 40;
 
 const stylesheet = document.createElement('link');
 stylesheet.rel = 'stylesheet';
@@ -38,19 +42,24 @@ const styled = new Promise((resolve) => {
 });
 document.head.append(stylesheet);
 
+// The size of each image, for its place in the strip. The page names it, so an image has its room
+// before its larger file is there and does not jump when that comes in. In a sheet of its own,
+// because the page's CSP refuses a style attribute; a browser without one sizes by the file.
+const sizes = 'adoptedStyleSheets' in document ? new CSSStyleSheet() : null;
+if (sizes) document.adoptedStyleSheets = [...document.adoptedStyleSheets, sizes];
+
 let box = null;
 let slides = [];
 let index = 0;
 let opener = null;
 let drag = null;
-let swipe = null;
 let updating = false;
 let transition = null;
 
 // A single image has the name in each capture, even on a page with several galleries.
 // The dialog changes in the update callback, so its native focus behaviour runs in either path.
-// An image that is still loading has no size in the dialog, so animating it would shrink the
-// picture to nothing (a lazy thumbnail opened early): then the view changes at once.
+// A thumbnail that is still loading (a lazy one, opened early) has no picture to animate: then the
+// view changes at once.
 function changeView(from, to, update) {
   if (updating) return;
   if (
@@ -131,55 +140,59 @@ function button(name, label) {
 /** The dialog, made once per page with the words of the first group that opens it. */
 function build(words) {
   const dialog = node('dialog', 'lightbox', { 'aria-label': words.dialog });
-  const count = node('p', 'lightbox-count', { 'aria-live': 'polite' });
-  const close = button('close', words.close);
-  const stage = node('div', 'lightbox-stage');
-  const img = node('img', 'lightbox-image', { alt: '', decoding: 'async' });
-  stage.append(img);
-  const previous = button('previous', words.previous);
-  const next = button('next', words.next);
+  const head = node('div', 'lightbox-head');
+  const count = node('p', 'lightbox-count', { id: 'lightbox-count', 'aria-live': 'polite' });
   const zoom = button('zoom', words.zoom);
   zoom.setAttribute('aria-pressed', 'false');
-  const caption = node('div', 'lightbox-caption');
-  dialog.append(count, close, stage, previous, next, zoom, caption);
+  const close = button('close', words.close);
+  head.append(count, zoom, close);
+  // A scroller has to be within reach of a keyboard, and the count says what is in it.
+  const list = node('div', 'lightbox-strip', {
+    role: 'group',
+    'aria-labelledby': 'lightbox-count',
+  });
+  const steps = node('div', 'lightbox-steps');
+  const previous = button('previous', words.previous);
+  const next = button('next', words.next);
+  steps.append(previous, next);
+  dialog.append(head, list, steps);
   document.body.append(dialog);
+  const strip = follow(list, { previous, next, show });
 
   close.addEventListener('click', closeBox);
   dialog.addEventListener('cancel', (event) => {
     event.preventDefault();
     closeBox();
   });
-  previous.addEventListener('click', () => go(index - 1));
-  next.addEventListener('click', () => go(index + 1));
-  zoom.addEventListener('click', () => setZoom(!dialog.classList.contains('zoomed')));
+  zoom.addEventListener('click', () => setZoom(!zoomed()));
   // Fitted, a click on the image zooms and one beside it closes. At actual size the image fills
   // the stage and a drag captures the pointer there, so any click on the stage that did not end
-  // a drag goes back to fitted; only the bars around it still close.
+  // a drag goes back to fitted; only the space around it still closes. A click that just misses a
+  // button in its row, or on a caption, does nothing.
   dialog.addEventListener('click', (event) => {
-    const zoomed = dialog.classList.contains('zoomed');
+    const { stage, img } = slides[index];
     const moved = drag?.moved;
     drag = null;
     if (moved) return;
-    if (zoomed && (event.target === stage || event.target === img)) setZoom(false);
-    else if (event.target === img && !zoom.hidden) setZoom(true, event);
-    else if (event.target === dialog || event.target === stage) closeBox();
+    const photo = event.target === img;
+    if (zoomed() && (photo || event.target === stage)) setZoom(false);
+    else if (photo) zoom.hidden || setZoom(true, event);
+    else if (!event.target.closest('.lightbox-head, .lightbox-steps, .lightbox-caption'))
+      closeBox();
   });
-  dialog.addEventListener('keydown', (event) => {
-    if (slides.length < 2 || dialog.classList.contains('zoomed')) return;
-    const to = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: slides.length - 1 }[
-      event.key
-    ];
-    if (to === undefined) return;
-    event.preventDefault();
-    go(to);
+  // On the document: Safari gives a button no focus from a click, and the keys then come from there.
+  document.addEventListener('keydown', (event) => {
+    if (dialog.open && slides.length > 1 && !zoomed()) strip.key(event);
   });
   // Dragging pans an image at actual size with a mouse; a finger scrolls the stage natively.
-  stage.addEventListener('pointerdown', (event) => {
-    if (event.pointerType !== 'mouse' || !dialog.classList.contains('zoomed')) return;
+  list.addEventListener('pointerdown', (event) => {
+    const { stage } = slides[index];
+    if (event.pointerType !== 'mouse' || !zoomed() || !stage.contains(event.target)) return;
     drag = { x: event.clientX, y: event.clientY, left: stage.scrollLeft, top: stage.scrollTop };
     stage.setPointerCapture(event.pointerId);
   });
-  stage.addEventListener('pointermove', (event) => {
+  list.addEventListener('pointermove', (event) => {
+    const { stage } = slides[index];
     if (!drag || !stage.hasPointerCapture(event.pointerId)) return;
     const dx = event.clientX - drag.x;
     const dy = event.clientY - drag.y;
@@ -187,37 +200,16 @@ function build(words) {
     stage.scrollLeft = drag.left - dx;
     stage.scrollTop = drag.top - dy;
   });
-  // A swipe anywhere in the dialog, also one that starts on an arrow, turns to the next or the
-  // previous image. Read when the finger lifts, so a gesture can still be taken back; the image does
-  // not travel along. Rejected: the dialog as a scrolling strip, which would redo the zoom, the
-  // transition and the focus. The stylesheet's `touch-action` leaves the sideways gesture to this.
-  dialog.addEventListener('pointerdown', (event) => {
-    // A second finger makes it a pinch.
-    swipe =
-      event.pointerType === 'touch' && event.isPrimary && slides.length > 1 && !enlarged()
-        ? { x: event.clientX, y: event.clientY }
-        : null;
-  });
-  dialog.addEventListener('pointercancel', () => (swipe = null));
-  dialog.addEventListener('pointerup', (event) => {
-    if (!swipe) return;
-    const dx = event.clientX - swipe.x;
-    const dy = event.clientY - swipe.y;
-    swipe = null;
-    if (Math.abs(dx) >= SWIPE && Math.abs(dx) > 2 * Math.abs(dy)) go(index + (dx < 0 ? 1 : -1));
-  });
-  // Pinched larger by the browser, one finger looks around in the photo instead.
+  // Pinched larger by the browser, one finger looks around in the photo instead of turning to the
+  // next: the stylesheet stops the strip, as it does at actual size.
   const pinch = () => dialog.classList.toggle('pinched', window.visualViewport?.scale > 1.01);
   window.visualViewport?.addEventListener('resize', pinch);
   pinch();
-  window.addEventListener('resize', () => dialog.open && fitZoom());
-  return { dialog, count, close, stage, img, previous, next, zoom, caption };
+  window.addEventListener('resize', () => dialog.open && fit());
+  return { dialog, count, close, list, steps, strip, zoom };
 }
 
-/** At actual size, or pinched larger: a finger moves the photo. */
-function enlarged() {
-  return ['zoomed', 'pinched'].some((name) => box.dialog.classList.contains(name));
-}
+const zoomed = () => box.dialog.classList.contains('zoomed');
 
 /** The list of a carousel, which shows one photo at a time and so follows the dialog. */
 function carouselOf(link) {
@@ -225,43 +217,50 @@ function carouselOf(link) {
 }
 
 function closeBox() {
-  const { dialog, img } = box;
+  const { dialog, list } = box;
+  const { link, img } = slides[index];
   // A different slide or a panned image cannot match the thumbnail that regains focus.
-  const thumbnail =
-    opener === slides[index].link && !dialog.classList.contains('zoomed')
-      ? galleryThumbnail(opener)
-      : null;
+  const thumbnail = opener === link && !zoomed() ? galleryThumbnail(opener) : null;
   changeView(img, thumbnail, () => {
     dialog.close();
     setZoom(false);
-    img.removeAttribute('src');
+    list.replaceChildren();
     const back = opener;
     opener = null;
-    const list = back && carouselOf(back);
+    const carousel = back && carouselOf(back);
     // Only the list moves, not the page. Its script reads the photo in view from where it stands.
-    if (list) {
-      const left = back.closest('li').offsetLeft - list.firstElementChild.offsetLeft;
-      list.scrollTo({ left, behavior: 'instant' });
+    if (carousel) {
+      const left = back.closest('li').offsetLeft - carousel.firstElementChild.offsetLeft;
+      carousel.scrollTo({ left, behavior: 'instant' });
     }
-    back?.focus({ preventScroll: Boolean(list) });
+    back?.focus({ preventScroll: Boolean(carousel) });
   });
 }
 
-/** The zoom button only where actual size is larger than the fitted image. */
-function fitZoom() {
-  const { dialog, img, zoom } = box;
-  if (dialog.classList.contains('zoomed')) return;
-  zoom.hidden = !(img.getBoundingClientRect().width < slides[index].width - 1);
+/** What depends on the room there is: a caption that scrolls is a tab stop, and the zoom button is
+ *  there only where actual size is larger than the fitted image. */
+function fit() {
+  const { list, zoom } = box;
+  const { img, width, caption } = slides[index];
+  if (caption) caption.tabIndex = caption.scrollHeight > caption.clientHeight ? 0 : -1;
+  if (zoomed()) return;
+  const whole = img.getBoundingClientRect().width >= width - 1;
+  // A button that goes takes the focus with it, and with that the arrow keys.
+  if (whole && document.activeElement === zoom) list.focus({ preventScroll: true });
+  zoom.hidden = whole;
 }
 
 function setZoom(on, at) {
-  const { dialog, stage, img, zoom } = box;
+  const { dialog, list, zoom } = box;
+  const { stage, img } = slides[index];
   const before = img.getBoundingClientRect();
   dialog.classList.toggle('zoomed', on);
   zoom.setAttribute('aria-pressed', String(on));
+  // Whichever of the two scrolls is a tab stop.
   stage.tabIndex = on ? 0 : -1;
+  list.tabIndex = on || slides.length < 2 ? -1 : 0;
   if (!on) {
-    fitZoom();
+    fit();
     return;
   }
   // Keep the point under the pointer under it; from the button, the middle.
@@ -273,58 +272,85 @@ function setZoom(on, at) {
   stage.scrollTop = after.height * fy - (at ? at.clientY - view.top : view.height / 2);
 }
 
-function go(to) {
-  index = (to + slides.length) % slides.length;
-  const { link } = slides[index];
+/** The photo at `at` is in view, or the strip is on its way there for a button. */
+function show(at) {
+  const { list, count, steps } = box;
+  setZoom(false);
+  // A link in a caption that leaves takes the focus with it, and with that the arrow keys.
+  if (at !== index && slides[index].slide.contains(document.activeElement))
+    list.focus({ preventScroll: true });
+  index = at;
+  slides.forEach(({ slide }, i) => (slide.inert = i !== at));
+  const many = slides.length > 1;
+  steps.hidden = !many;
+  count.textContent = many
+    ? box.words.count.replace('{n}', String(at + 1)).replace('{total}', String(slides.length))
+    : '';
+  const { link } = slides[at];
   if (carouselOf(link)) {
     opener = link;
     // Out of view it is lazy still, and closing shows it.
     link.querySelector('img').loading = 'eager';
   }
-  show();
+  fit();
+  load(at);
 }
 
-function show() {
-  const { dialog, count, img, previous, next, caption } = box;
-  const slide = slides[index];
-  setZoom(false);
-  img.alt = slide.alt;
-  img.width = slide.width;
-  img.height = slide.height;
-  // The image the page already loaded holds the place until the larger file is in.
-  img.src = slide.thumb || slide.src;
-  const large = new Image();
-  large.onload = () => {
-    if (slides[index] !== slide || !dialog.open) return;
-    if (slide.thumb) img.src = slide.src;
-    fitZoom();
-    // The next one after this one, so the two do not share the network.
-    if (slides.length > 1) new Image().src = slides[(index + 1) % slides.length].src;
-  };
-  large.src = slide.src;
-  caption.replaceChildren(
-    ...(slide.caption ? [...slide.caption.childNodes].map((n) => n.cloneNode(true)) : [])
-  );
-  caption.hidden = !slide.caption;
-  const many = slides.length > 1;
-  previous.hidden = next.hidden = !many;
-  count.textContent = many
-    ? box.words.count.replace('{n}', String(index + 1)).replace('{total}', String(slides.length))
-    : '';
-  requestAnimationFrame(fitZoom);
+/** Loads the photo in view and its neighbours, so a swipe never brings in an empty place: first the
+ *  file the page has for each, then the larger ones, one after the other so they do not share the
+ *  network. The others of a long gallery wait until a visitor is near them. */
+async function load(at) {
+  const here = slides[at];
+  const near = [here, slides[at + 1], slides[at - 1]].filter(Boolean);
+  for (const { img } of near) img.loading = 'eager';
+  for (const slide of near) {
+    await enlarge(slide);
+    if (slides[index] !== here || !box.dialog.open) return;
+  }
 }
 
+/** Puts the larger file in place once it is there; until then the page's own file is. */
+function enlarge(slide) {
+  if (!slide.large) {
+    const file = new Image();
+    file.src = slide.src;
+    if (!slide.thumb) slide.img.src = slide.src;
+    // Decoded first: a file that is only loaded leaves an empty frame when it takes the place.
+    slide.large = file.decode().then(
+      () => slide.thumb && (slide.img.src = slide.src),
+      () => {}
+    );
+  }
+  return slide.large;
+}
+
+/** One photo of the strip: the stage it stands on, which pans it at actual size, and its caption. */
 function slideOf(link) {
-  const img = link.querySelector('img');
-  return {
-    link,
-    src: link.href,
-    width: Number(link.dataset.width) || img?.naturalWidth || 1,
-    height: Number(link.dataset.height) || img?.naturalHeight || 1,
-    alt: img?.alt ?? '',
-    thumb: img?.currentSrc ?? '',
-    caption: link.closest('figure')?.querySelector('figcaption') ?? null,
-  };
+  const own = link.querySelector('img');
+  const src = link.href;
+  const width = Number(link.dataset.width) || own?.naturalWidth || 1;
+  const height = Number(link.dataset.height) || own?.naturalHeight || 1;
+  const thumb = own?.currentSrc ?? '';
+  const slide = node('div', 'lightbox-slide');
+  const stage = node('div', 'lightbox-stage');
+  const img = node('img', 'lightbox-image waiting', {
+    decoding: 'async',
+    loading: 'lazy',
+    width,
+    height,
+  });
+  img.alt = own?.alt ?? '';
+  img.addEventListener('load', () => img.classList.remove('waiting'), { once: true });
+  if (thumb) img.src = thumb;
+  stage.append(img);
+  slide.append(stage);
+  const words = link.closest('figure')?.querySelector('figcaption');
+  const caption = words ? node('div', 'lightbox-caption') : null;
+  if (caption) {
+    caption.append(...[...words.childNodes].map((n) => n.cloneNode(true)));
+    slide.append(caption);
+  }
+  return { link, src, width, height, thumb, slide, stage, img, caption };
 }
 
 async function open(link) {
@@ -341,15 +367,25 @@ async function open(link) {
   await styled;
   if (updating || box?.dialog.open) return;
   if (!box) box = build(words);
-  changeView(galleryThumbnail(link), box.img, () => {
-    box.words = words;
-    const links = [...group.querySelectorAll('a.enlarge')];
-    slides = links.map(slideOf);
-    index = Math.max(0, links.indexOf(link));
+  box.words = words;
+  const links = [...group.querySelectorAll('a.enlarge')];
+  slides = links.map(slideOf);
+  index = Math.max(0, links.indexOf(link));
+  sizes?.replaceSync(
+    slides
+      .map(
+        ({ width, height }, i) =>
+          `.lightbox-slide:nth-child(${i + 1}) { --photo-width: ${width}; --photo-height: ${height} }`
+      )
+      .join('\n')
+  );
+  box.list.replaceChildren(...slides.map(({ slide }) => slide));
+  // The strip already stands at its photo when the animation looks where that is.
+  changeView(galleryThumbnail(link), slides[index].img, () => {
     opener = link;
     box.dialog.showModal();
     box.close.focus();
-    show();
+    box.strip.stand(index);
   });
 }
 

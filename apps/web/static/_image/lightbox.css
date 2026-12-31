@@ -1,9 +1,15 @@
 /* The lightbox's own stylesheet, loaded by lightbox.js and only on a page with an image that
    opens: without the script nothing here applies. Dark, whatever the site's palette, because a
    photo reads best against near black; the colours are fixed and checked here, not theme values.
-   The dialog is the whole screen in three rows: count and close, the image, its caption. The
-   arrows sit over the image's sides. Rejected: themed colours, which would put a photo on a light
-   field in a light theme and need a contrast check per theme for white controls. */
+
+   The dialog is the whole screen, and no button lies over the photo. Count, actual size and close
+   are at the top; under them the strip of photos, each with its own caption (`strip.js` walks it);
+   and the arrows stand where a photo leaves room: beside the strip on a screen wider than it is
+   high, under it on one that is higher, where they keep their place under a thumb whatever the
+   length of a caption. Rejected: themed colours, which would put a photo on a light field in a
+   light theme and need a contrast check per theme for white controls; the arrows over the photo,
+   which on a phone covered a tenth of it at either side; and the arrows beside it there as well,
+   which leaves the photo 240 of 390px. */
 
 html:has(dialog.lightbox[open]) {
   overflow: hidden;
@@ -16,6 +22,11 @@ html:has(dialog.lightbox[open]) {
 /* Keep the dialog opaque from the first frame: fading its dark field into a light page loses
    caption and control contrast, even though the final foreground/background pair passes. */
 dialog.lightbox {
+  /* From a button to the edge of the screen, and from an arrow to the photo. In px, like the most a
+     button takes: at 200% text the room goes to the photo. */
+  --lightbox-edge: clamp(16px, 1.5vw, 28px);
+  --lightbox-step: min(2.75rem, 60px);
+  /* Beside a photo without an arrow there. */
   --lightbox-gap: clamp(0.5rem, 3vw, 3.5rem);
   box-sizing: border-box;
   inset: 0;
@@ -24,65 +35,98 @@ dialog.lightbox {
   height: 100%;
   max-height: none;
   margin: 0;
-  padding: 0 var(--lightbox-gap);
+  padding: 0;
   border: 0;
   background: #0b0b0b;
   color: #fff;
   font: inherit;
+  /* A phone on its side makes text larger by itself, which takes that height from the photo. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   overflow: hidden;
 }
 dialog.lightbox[open] {
   display: grid;
-  grid-template: 'count close' auto 'stage stage' minmax(0, 1fr) 'caption caption' auto / 1fr auto;
+  grid-template: 'head' auto 'strip' minmax(0, 1fr) 'steps' auto / minmax(0, 1fr);
 }
 dialog.lightbox::backdrop {
   background: transparent;
 }
 
-/* A sideways finger is the script's, for the swipe; a pinch stays the browser's. At actual size, or
-   pinched larger, every direction moves the photo. On the children as well: a scroller among them
-   does not take the value of the dialog around it. */
-dialog.lightbox:not(.zoomed, .pinched),
-dialog.lightbox:not(.zoomed, .pinched) > * {
-  touch-action: pan-y pinch-zoom;
+.lightbox-head {
+  grid-area: head;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px var(--lightbox-edge);
 }
-
 .lightbox-count {
-  grid-area: count;
-  align-self: center;
+  flex: 1;
+  min-width: 0;
   margin: 0;
   font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
 }
 
-.lightbox-stage {
-  grid-area: stage;
+.lightbox-strip {
+  grid-area: strip;
   display: flex;
-  align-items: center;
-  justify-content: center;
   min-height: 0;
-  overflow: hidden;
-  outline-offset: -3px;
+  overflow: auto hidden;
+  overscroll-behavior: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
 }
+.lightbox-slide {
+  flex: 0 0 100%;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  box-sizing: border-box;
+  min-width: 0;
+  padding-inline: var(--lightbox-gap);
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+.lightbox-stage {
+  container-type: size;
+  display: flex;
+}
+/* The whole photo within its stage, never larger than its file: from the size the page names
+   (lightbox.js), so its box is the photo itself before that file is in. */
 .lightbox-image {
   display: block;
-  width: auto;
-  height: auto;
+  flex: none;
+  width: min(100cqw, 100cqh * var(--photo-width) / var(--photo-height), var(--photo-width) * 1px);
   max-width: 100%;
+  height: auto;
   max-height: 100%;
+  aspect-ratio: var(--photo-width) / var(--photo-height);
+  margin: auto;
   object-fit: contain;
   cursor: zoom-in;
   user-select: none;
 }
-.lightbox.zoomed .lightbox-stage {
-  display: block;
+/* A photo on its way is a plane, not a hole in the dark. */
+.lightbox-image.waiting {
+  background: #242424;
+}
+
+/* At actual size the photo moves and the strip stands still. Pinched larger by the browser too,
+   where one finger looks around: the strip then lets the browser have it. */
+.lightbox:is(.zoomed, .pinched) .lightbox-strip {
+  overflow: hidden;
+}
+.lightbox.pinched :is(.lightbox-strip, .lightbox-stage) {
+  overscroll-behavior: auto;
+}
+.lightbox.zoomed .lightbox-slide:not([inert]) .lightbox-stage {
   overflow: auto;
   overscroll-behavior: contain;
 }
-.lightbox.zoomed .lightbox-image {
+.lightbox.zoomed .lightbox-slide:not([inert]) .lightbox-image {
+  width: calc(var(--photo-width) * 1px);
   max-width: none;
   max-height: none;
-  margin: auto;
   cursor: grab;
 }
 .lightbox.zoomed .lightbox-stage:active .lightbox-image {
@@ -90,44 +134,64 @@ dialog.lightbox:not(.zoomed, .pinched) > * {
 }
 
 .lightbox-caption {
-  grid-area: caption;
   max-height: 30vh;
   overflow-y: auto;
   padding-block: 0.75rem 1rem;
   font-size: 0.8125rem;
   line-height: 1.4;
 }
-.lightbox-caption[hidden] {
-  display: none;
-}
 .lightbox-caption .credit {
   display: block;
   margin-block-start: 2px;
   color: #d4d4d4;
 }
+/* A maker or a licence can be a link, and the site's own link colour is for its own ground. */
+.lightbox-caption a {
+  color: inherit;
+}
+.lightbox-caption a:focus-visible {
+  outline-color: #fff;
+}
 
-/* 44 by 44 CSS px at least (frontend-quality), white on a dark disc so they hold over any photo. */
+/* 44 by 44 CSS px at least (frontend-quality). The border is there for forced colours, and the
+   arrows show it: a ring, as under the carousel on the page. */
 .lightbox-button {
   display: inline-grid;
   place-items: center;
-  min-width: 2.75rem;
-  min-height: 2.75rem;
+  flex: none;
+  width: var(--lightbox-step);
+  height: var(--lightbox-step);
+  min-height: 0;
   margin: 0;
   padding: 0;
-  border: 0;
+  border: 1px solid transparent;
   border-radius: 50%;
-  background: rgb(0 0 0 / 0.6);
+  background: transparent;
   color: #fff;
   cursor: pointer;
 }
-.lightbox-button:hover {
-  background: rgb(60 60 60 / 0.9);
+.lightbox-button:not([aria-disabled='true']):active {
+  background: #fff;
+  color: #0b0b0b;
 }
-.lightbox-button:focus-visible,
-.lightbox-stage:focus-visible {
+/* A finger leaves its hover behind on the button. */
+@media (hover: hover) {
+  .lightbox-button:not([aria-disabled='true'], :active):hover {
+    background: #3c3c3c;
+  }
+}
+.lightbox-button[aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: default;
+}
+.lightbox-button:focus-visible {
   outline: 3px solid #fff;
   outline-offset: 2px;
-  box-shadow: 0 0 0 5px #000;
+}
+/* Within: a scroller reaches the edge of the screen, or stops at an arrow. */
+:is(.lightbox-strip, .lightbox-stage, .lightbox-caption):focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: -3px;
 }
 .lightbox-button[hidden] {
   display: none;
@@ -140,32 +204,52 @@ dialog.lightbox:not(.zoomed, .pinched) > * {
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.lightbox-close {
-  grid-area: close;
-  margin-block: 0.5rem;
-}
-.lightbox-previous,
-.lightbox-next,
-.lightbox-zoom {
-  position: absolute;
-}
-.lightbox-previous,
-.lightbox-next {
-  top: 50%;
-  translate: 0 -50%;
-}
-.lightbox-previous {
-  left: max(0.25rem, calc(var(--lightbox-gap) / 2 - 1.375rem));
-}
-.lightbox-next {
-  right: max(0.25rem, calc(var(--lightbox-gap) / 2 - 1.375rem));
-}
 .lightbox-zoom[aria-pressed='true'] path:nth-of-type(2) {
   display: none;
 }
-.lightbox-zoom {
-  top: 0.5rem;
-  right: calc(var(--lightbox-gap) + 3.25rem);
+
+.lightbox-steps {
+  grid-area: steps;
+  display: flex;
+  justify-content: center;
+  gap: 24px;
+  padding: 8px var(--lightbox-edge) var(--lightbox-edge);
+}
+.lightbox-steps[hidden] {
+  display: none;
+}
+.lightbox-previous,
+.lightbox-next {
+  border-color: rgb(255 255 255 / 0.6);
+}
+
+@media (orientation: landscape) {
+  dialog.lightbox[open]:has(.lightbox-steps:not([hidden])) {
+    grid-template:
+      'head head head' auto 'previous strip next' minmax(0, 1fr)
+      / auto minmax(0, 1fr) auto;
+  }
+  .lightbox-steps:not([hidden]) {
+    display: contents;
+  }
+  .lightbox-previous,
+  .lightbox-next {
+    align-self: center;
+    margin-inline: var(--lightbox-edge);
+  }
+  .lightbox-previous {
+    grid-area: previous;
+  }
+  .lightbox-next {
+    grid-area: next;
+  }
+  /* The arrows are the room beside the photo; between two photos there is as much. */
+  .lightbox:has(.lightbox-steps:not([hidden])) .lightbox-slide {
+    padding-inline: 0;
+  }
+  .lightbox-strip {
+    gap: var(--lightbox-edge);
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
