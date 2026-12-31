@@ -13,13 +13,14 @@ import { assertReferences, insertDraft, ItemWithRevision } from '../service.js';
 // when a published one differs. Block ids stay, because a document refers to its own blocks
 // (machine-translation markers, a teaser) and an id only has to be unique within its document.
 // An article's corrections and e-mail delivery stay behind, except an edition's delivery
-// settings start its next draft (ADR 042 rule 3). Rejected: copying in the route with `content.item.create`, which would give the
+// settings start its next draft (ADR 042 rule 3). So does an event's registration, whose form
+// belongs to one event. Rejected: copying in the route with `content.item.create`, which would give the
 // API and MCP no duplicate and leave those two rules to each front.
 export const duplicateItem = defineUseCase({
   name: 'content.item.duplicate',
   kind: 'command',
   description:
-    "Copy an item's latest revision into a new draft with its own slug; `title` replaces the title per locale, and an article's corrections and e-mail delivery stay behind (editions keep delivery settings).",
+    "Copy an item's latest revision into a new draft with its own slug; `title` replaces the title per locale, and an article's corrections and e-mail delivery stay behind (editions keep delivery settings), as does an event's registration.",
   requires: 'content:write',
   consumes: null,
   input: z.object({
@@ -51,6 +52,9 @@ export const duplicateItem = defineUseCase({
       ...source,
       title: { ...source.title, ...title },
       ...(source.type === 'article' ? { corrections: [], delivery } : {}),
+      ...(source.type === 'page' && source.event
+        ? { event: { ...source.event, registration: undefined } }
+        : {}),
     } as ContentDocumentInput;
     // insertDraft clears the send-time resolutions while retaining the editorial selection.
     const doc = finalize(ctx, document, blocks);

@@ -77,6 +77,8 @@ export const en = {
     'Too many attempts from you in a short time. Please try again later.',
   'forms.rejected.closed': 'This site is not taking new sign-ups at the moment.',
   'forms.rejected.campaign-closed': 'This campaign is not accepting participation at the moment.',
+  'forms.rejected.registration-closed': 'Registration for this event is closed.',
+  'content.event.registration': 'Register',
   'forms.mail.template.missing': 'The selected mail template no longer exists.',
   'forms.mail.field.missing': 'The template refers to a field that no longer exists.',
   'forms.mail.copy.invalid': 'The resulting message is empty or too long.',

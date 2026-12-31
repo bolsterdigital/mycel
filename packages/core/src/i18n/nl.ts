@@ -78,6 +78,8 @@ export const nl: Partial<Messages> = {
   'forms.rejected.closed': 'Deze site neemt op dit moment geen nieuwe inschrijvingen aan.',
   'forms.rejected.campaign-closed': 'Deze campagne neemt op dit moment geen deelname aan.',
   'forms.rejected.rate-limited': 'Te veel pogingen in korte tijd. Probeer het later opnieuw.',
+  'forms.rejected.registration-closed': 'Aanmelden voor dit evenement is gesloten.',
+  'content.event.registration': 'Aanmelden',
   'forms.mail.template.missing': 'Het gekozen mailsjabloon bestaat niet meer.',
   'forms.mail.field.missing': 'Het sjabloon verwijst naar een veld dat niet meer bestaat.',
   'forms.mail.copy.invalid': 'Het uiteindelijke bericht is leeg of te lang.',

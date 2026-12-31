@@ -3,6 +3,7 @@
 // route component for two locales and two themes (a default theme with drop caps, the editorial
 // preset with them switched off), with an HTML snapshot each, reviewed like the block snapshots.
 
+import { renderEvent } from './event/render.js';
 import { describe, expect, it } from 'vitest';
 import { render } from 'svelte/server';
 import { fileURLToPath } from 'node:url';
@@ -23,7 +24,6 @@ import { renderMarkdown } from './markdown.js';
 import { placeRecording } from './recording.js';
 import {
   renderCorrections,
-  renderEvent,
   renderMeta,
   resolveDocument,
   resolveIntro,
@@ -160,6 +160,8 @@ async function page(
     front?: boolean;
     meta?: boolean;
     event?: boolean;
+    /** How to register for that event. */
+    registration?: Parameters<typeof renderEvent>[0]['registration'];
     corrections?: { date: string; text: string }[];
     /** The media profile: a recording before the body, lifted into the header. */
     recording?: boolean;
@@ -216,6 +218,7 @@ async function page(
                 location:
                   locale === 'nl' ? 'Buurthuis, Kerkstraat 1' : 'Community centre, Kerkstraat 1',
                 onlineUrl: 'https://example.org/live',
+                registration: head.registration,
               },
               locale
             ),
@@ -566,6 +569,37 @@ describe('an event page’s when and where', () => {
       expect(html).toContain(locale === 'nl' ? 'Buurthuis' : 'Community centre');
       expect(html).toContain('href="https://example.org/live"');
     });
+});
+
+describe('how to register for an event', () => {
+  const open = {
+    kind: 'form' as const,
+    closed: false,
+    closesAt: '2026-12-04T17:00',
+    url: null,
+    blockId: 'event-registration',
+  };
+  const html = (registration: NonNullable<Parameters<typeof renderEvent>[0]['registration']>) =>
+    page('nl', 'default', undefined, { event: true, registration });
+
+  it('says until when and leads to the form', async () => {
+    const shown = await html(open);
+    expect(shown).toContain('Kan tot vrijdag 4 december 2026 om 17:00');
+    expect(shown).toMatch(/href="#[\w-]*event-registration"[^>]*>Meld je aan/);
+  });
+
+  it('leads elsewhere, and names no time when it closes as the event starts', async () => {
+    const url = 'https://tickets.example.org/';
+    const shown = await html({ ...open, kind: 'link', closesAt: null, blockId: null, url });
+    expect(shown).toContain(`href="${url}"`);
+    expect(shown).not.toContain('Kan tot');
+  });
+
+  it('says it closed, without a button', async () => {
+    const shown = await html({ ...open, closed: true });
+    expect(shown).toContain('Gesloten');
+    expect(shown).not.toContain('Meld je aan');
+  });
 });
 
 describe('the hero image alt (#99)', () => {

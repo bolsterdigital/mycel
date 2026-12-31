@@ -1,5 +1,6 @@
 // Revision persistence shared by normal saves and exact-state bulk restoration. Rejected:
 // implementing undo as an old-base save, which would merge and erase the actual pre-effect state.
+import { assertOneEventPerForm } from '../registration/registration.js';
 import { UseCaseError } from '../../errors.js';
 import { assertEditionWritable } from '../../mailing/edition-guard.js';
 import type { TransactionContext } from '../../ports.js';
@@ -48,6 +49,7 @@ export async function storeRevision(
   await assertEditionWritable(ctx, item);
   doc = await withoutErasedCredits(ctx, doc);
   await assertReferences(ctx, doc);
+  await assertOneEventPerForm(ctx, doc, item.id);
   // ADR 033 rule 5: a landing page bound to a campaign stays public. Every save, restore and
   // bulk write passes here under the item lock, which campaign.create takes too.
   if (doc.access.level !== 'public' && (await ctx.campaigns.byLandingItem(item.id)))

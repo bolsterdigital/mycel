@@ -10,6 +10,7 @@ import {
   type NewsletterSubscribedProps,
   type ParticipationRequestedProps,
 } from './events.js';
+import { assertRegistrationOpen } from '../content/registration/registration.js';
 import { participationFor } from '../campaigns/service.js';
 import {
   FormDefinition,
@@ -103,7 +104,7 @@ export const submitForm = defineUseCase({
   name: 'form.submit',
   kind: 'command',
   description:
-    'Submit a form. Stores the submission and, with consent, publishes newsletter.subscribed; a form bound to a campaign also needs that campaign open (else the error campaign.closed) and mails a confirmation that makes the signature count. A donation form also needs `returnUrl` (with `{token}`), starts the payment and answers with the `checkoutUrl` where the visitor pays; when its amount field offers `intervals`, `<amount>-interval` (`once`, `month`, `year`) chooses one, and monthly or yearly starts a subscription whose first payment leaves a mandate. Returns accepted, invalid (field errors as i18n keys) or rejected (spam defence).',
+    'Submit a form. Stores the submission and, with consent, publishes newsletter.subscribed; a form bound to a campaign also needs that campaign open (else the error campaign.closed) and mails a confirmation that makes the signature count; a form an event page registers with is refused once that closes (event.registration-closed). A donation form also needs `returnUrl` (with `{token}`), starts the payment and answers with the `checkoutUrl` where the visitor pays; when its amount field offers `intervals`, `<amount>-interval` (`once`, `month`, `year`) chooses one, and monthly or yearly starts a subscription whose first payment leaves a mandate. Returns accepted, invalid (field errors as i18n keys) or rejected (spam defence).',
   requires: 'forms:write',
   consumes: 'supporters.max',
   input: SubmitInput,
@@ -127,6 +128,9 @@ export const submitForm = defineUseCase({
     // refusal's throw would otherwise roll back. Unlocked, so only an early answer: the read
     // under the share lock further down decides (ADR 033 rule 3).
     await participationFor(ctx, form, input.locale, now, { lock: false });
+    // An event decides the same way; its closing is a time in a published revision, so one read
+    // is enough.
+    await assertRegistrationOpen(ctx, form.id, input.locale);
 
     // One log line per refusal with a fixed reason, never the address, IP hash or token (house
     // rule 7: fail visibly for us, silently for the bot); tenant and request id come from the

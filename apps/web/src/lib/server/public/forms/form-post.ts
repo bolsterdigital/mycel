@@ -28,6 +28,16 @@ export function failureFor(error: unknown, locale: string, requestId: string): F
         message: translate(locale, 'forms.rejected.campaign-closed'),
         report: 'none',
       };
+    // The same for an event whose registration closed while the visitor was filling in the form.
+    if (
+      error.code === 'conflict' &&
+      error.issues.some((i) => i.message === 'event.registration-closed')
+    )
+      return {
+        status: 403,
+        message: translate(locale, 'forms.rejected.registration-closed'),
+        report: 'none',
+      };
     // Unknown or malformed formId: only a hand-crafted or stale post gets here.
     if (error.code === 'not_found' || error.code === 'invalid_input')
       return { status: 400, message: translate(locale, 'forms.error.malformed'), report: 'info' };

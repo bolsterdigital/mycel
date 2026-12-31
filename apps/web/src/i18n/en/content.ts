@@ -296,6 +296,17 @@ export const content = {
   'admin.content.event.location': 'Place',
   'admin.content.event.locationHint': 'Name and address, as visitors read them.',
   'admin.content.event.onlineUrl': 'Online address',
+  'admin.content.event.registration': 'Registration',
+  'admin.content.event.registrationHint':
+    'Visitors find it at the top of the page, and a form under the text.',
+  'admin.content.event.registrationNone': 'No registration',
+  'admin.content.event.registrationLink': 'A link elsewhere',
+  'admin.content.event.registrationForm': 'Form: {name}',
+  'admin.content.event.registrationUrl': 'Registration address',
+  'admin.content.event.registrationCloses': 'Registration closes',
+  'admin.content.event.registrationClosesHint': 'Leave empty to close when the event starts.',
+  'admin.content.event.participants': '{count} registrations',
+  'admin.content.event.participantsOne': '1 registration',
   'admin.content.event.onlineUrlHint': 'For an event that can be followed online.',
   'admin.content.slug.change': 'Change address',
   'admin.content.slug.editHint':
@@ -625,6 +636,12 @@ export const content = {
   'admin.content.error.eventEndWithoutStart': 'An event with an end time also has a start time.',
   'admin.content.error.eventEndsBeforeStart': 'The event ends before it starts.',
   'admin.content.error.eventOnlineUrl': 'The online address must start with https:// or http://.',
+  'admin.content.error.registrationUrl':
+    'The registration address must start with https:// or http://.',
+  'admin.content.error.registrationForm':
+    'Choose a form that still exists and does not sign people up to a list or take a payment.',
+  'admin.content.error.registrationTaken':
+    'The event “{title}” already uses this form. Make a form for this event, so the participants stay apart.',
   'admin.content.error.dossierUnavailable':
     'A chosen dossier is no longer available. Remove it under Dossiers.',
   'admin.content.error.dossierTooMany': 'Choose up to three dossiers.',

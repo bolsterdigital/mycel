@@ -187,6 +187,11 @@ export const OTTERDAM_ACTIVITY_FORMS: FormDef[] = [
     kind: 'signup',
     name: both('Aanmelden otterspotten', 'Sign up for otter spotting'),
   },
+  {
+    key: 'lezing',
+    kind: 'rsvp',
+    name: both('Aanmelden lezing', 'Register for the talk'),
+  },
 ];
 
 export const OTTERDAM_ACTIVITY_CAMPAIGNS: CampaignDef[] = [

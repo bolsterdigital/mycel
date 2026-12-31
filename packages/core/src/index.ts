@@ -92,6 +92,7 @@ export * from './content/published/overview.js';
 export * from './content/published/stories.js';
 export * from './content/vacancy/filters.js';
 export * from './content/published/event.js';
+export * from './content/registration/registration.js';
 export { publishedVacancy } from './content/published/vacancy.js';
 export * from './content/published/dossier.js';
 export * from './content/published/feed.js';

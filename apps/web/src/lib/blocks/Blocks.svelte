@@ -180,6 +180,8 @@
         variant={block.variant}
         width={block.width}
       />
+    {:else if block.registrationClosed}
+      <p id={anchors.get(block.id)} class="block">{model.copy.registrationOver}</p>
     {/if}
   {:else if block.type === 'campaign-card'}
     {#if campaignNotes}

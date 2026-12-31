@@ -65,6 +65,8 @@ export interface BlockCopy {
     count: string;
   };
   honeypotLabel: string;
+  /** What stands where an event's form was, once registration closed. */
+  registrationOver: string;
   summaryTitle: string;
   /** Where a membership form's tier sells nothing now (MY-254 PR 4). */
   membershipUnavailable: string;
@@ -153,6 +155,11 @@ export interface RenderEvent {
   when: { iso: string; label: string; term: string };
   where: { text: string; term: string } | null;
   online: { href: string; text: string; term: string } | null;
+  /**
+   * How to register: until when or that it closed, and the button there. `text` is null when it
+   * simply closes as the event starts; `action` is null once closed.
+   */
+  registration: { term: string; text: string | null; action: RenderAction | null } | null;
 }
 
 /** The lead and hero image between an item's title and its blocks (#86). */
@@ -481,11 +488,13 @@ export type RenderBlock = { id: string } & (
        * shows where it stands instead of its fields (ADR 033 rule 2). Null otherwise.
        */
       campaign?: RenderCampaign | null;
+      /** An event's form after registration closed: the block then says so (ADR 022 rule 3). */
+      registrationClosed?: true;
       /**
        * Why the public page shows no form here, while this model keeps it: set only for the admin
        * preview (`diagnose`), where an editor checks the form before participation opens.
        */
-      diagnosis?: CampaignCardReason | 'upcoming' | 'closed';
+      diagnosis?: CampaignCardReason | 'upcoming' | 'closed' | 'registration';
     }
   | {
       type: 'overview';

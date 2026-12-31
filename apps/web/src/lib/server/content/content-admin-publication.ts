@@ -67,6 +67,7 @@ export function fieldOf(path: string, locale: string): string | null {
   if (head === 'event' && rest[0] === 'endsAt') return 'eventEndsAt';
   if (head === 'event' && rest[0] === 'location') return `eventLocation.${rest[1] ?? locale}`;
   if (head === 'event' && rest[0] === 'onlineUrl') return 'eventOnlineUrl';
+  if (head === 'event' && rest[0] === 'registration') return 'eventRegistration';
   return null;
 }
 

@@ -41,6 +41,8 @@ import { Block, blockLocalized, projectBlock } from './blocks.js';
 import { ContentType, Slug, type ContentDocument, type PageLayout, type Section } from './model.js';
 import { PublishedVacancy, publishedVacancy } from './published/vacancy.js';
 import { PublishedEvent, projectEvent } from './published/event.js';
+import { PublishedRegistration, withRegistration } from './registration/registration.js';
+import { wallClock } from '../util/time-zone.js';
 import { PublishedDossier, dossierBoxes } from './published/dossier.js';
 import { OverviewEntry } from './published/overview.js';
 import { feedAudio } from './podcast/episodes.js';
@@ -180,7 +182,7 @@ export const PublishedItem = z.object({
    * An event page's when and where in this locale; absent on every other item. Times are
    * the wall clock of `timeZone`, the site's zone, which a representation needs for an offset.
    */
-  event: PublishedEvent.optional(),
+  event: PublishedEvent.extend({ registration: PublishedRegistration.optional() }).optional(),
   vacancy: PublishedVacancy.optional(),
   /** `false` where the item hides the site's pre-footer zone; absent shows it. */
   prefooter: z.literal(false).optional(),
@@ -373,6 +375,12 @@ export const getPublished = defineUseCase({
     if (doc.type !== 'article') {
       const { timeZone } = (await ctx.siteSettings.general()).value;
       const event = projectEvent(doc, chosen, timeZone);
+      const { blocks, registration } = withRegistration(
+        doc,
+        base.blocks,
+        chosen,
+        wallClock(ctx.clock.now(), timeZone)
+      );
       const vacancy = gate
         ? null
         : await publishedVacancy(ctx, doc, chosen, timeZone, state.firstPublishedAt!, item.id);
@@ -385,7 +393,8 @@ export const getPublished = defineUseCase({
         ...(archiveList ? { archiveList } : {}),
         ...(vacancy ? { vacancy } : {}),
         ...(presentation ? { presentation } : {}),
-        ...(event ? { event } : {}),
+        blocks,
+        ...(event ? { event: { ...event, ...(registration ? { registration } : {}) } } : {}),
       };
     }
 

@@ -231,6 +231,29 @@ export const LocalDateTime = z
   }, 'content.event.date-invalid');
 
 /**
+ * How to register for an event: a form of the site, or a link elsewhere (ADR 022 rule 3, amended
+ * 2026-12-31). Absent: there is nothing to register for. Without `closesAt` it closes as the event
+ * starts. A maximum would stand beside `closesAt`.
+ */
+export const EventRegistration = z.discriminatedUnion('kind', [
+  z
+    .object({
+      kind: z.literal('form'),
+      formId: z.string().guid('content.event.registration-form-required'),
+      closesAt: LocalDateTime.optional(),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('link'),
+      url: httpUrl('content.event.registration-url-invalid'),
+      closesAt: LocalDateTime.optional(),
+    })
+    .strict(),
+]);
+export type EventRegistration = z.infer<typeof EventRegistration>;
+
+/**
  * What makes a page an event: when, and where or online. Every field may wait in a draft;
  * publishing asks for the start (`readinessIssues`). The location is one text per locale, name
  * and address together, as on a poster.
@@ -241,6 +264,7 @@ export const EventDetails = z
     endsAt: LocalDateTime.optional(),
     location: localized(z.string().min(1).max(500)).optional(),
     onlineUrl: httpUrl('content.event.online-url-invalid').optional(),
+    registration: EventRegistration.optional(),
   })
   .strict();
 export type EventDetails = z.infer<typeof EventDetails>;
@@ -644,13 +668,15 @@ export interface DocumentReference {
 
 /**
  * Every structured reference of a stored document (ADR 020 rule 7): the blocks' forms, items and
- * media, plus an article's authors, section, podcast and episode file. The repositories derive `content_block_refs`
- * from this on every revision insert, and migration 0017's backfill is its SQL twin.
+ * media, plus an article's authors, section, podcast and episode file, and an event's form. The
+ * repositories derive `content_block_refs` from this on every revision insert, and migration 0017's backfill is its SQL twin.
  */
 export function documentReferences(doc: ContentDocument): DocumentReference[] {
   const refs: DocumentReference[] = blockReferenceRows(doc.blocks);
   for (const id of new Set(documentMedia(doc).map((m) => m.mediaId)))
     refs.push({ blockId: null, type: 'media', refId: id });
+  if (doc.type === 'page' && doc.event?.registration?.kind === 'form')
+    refs.push({ blockId: null, type: 'form', refId: doc.event.registration.formId });
   if (doc.type === 'article') {
     for (const id of doc.authorIds) refs.push({ blockId: null, type: 'author', refId: id });
     if (doc.sectionId) refs.push({ blockId: null, type: 'section', refId: doc.sectionId });

@@ -38,6 +38,7 @@ export function blockCopy(locale: string): BlockCopy {
       count: t('block.lightbox.count'),
     },
     honeypotLabel: t('form.honeypot.label'),
+    registrationOver: t('block.event.registrationOver'),
     summaryTitle: t('error.summary.title'),
     membershipUnavailable: t('forms.membership.unavailable'),
     campaign: {

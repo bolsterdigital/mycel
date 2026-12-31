@@ -31,6 +31,10 @@ export function projectEvent(
   };
 }
 
+/** One wall-clock moment, as the range below writes its start. */
+export const formatEventMoment = (at: string, locale: string): string =>
+  formatEventRange({ startsAt: at, endsAt: null }, locale);
+
 /** The site's event wall clock is already local. Format the range without shifting its dates. */
 export function formatEventRange(
   event: Pick<PublishedEvent, 'startsAt' | 'endsAt'>,

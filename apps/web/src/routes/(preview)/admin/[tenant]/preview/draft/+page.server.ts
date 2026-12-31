@@ -5,7 +5,6 @@
 import {
   ContentDocumentInput,
   can,
-  projectDocument,
   readinessIssues,
   useCases,
   type ContentDocument,
@@ -21,6 +20,7 @@ import { valuesFromForm } from '#lib/server/content/content-admin.js';
 import { formDocument } from '#lib/server/content/edit-form.js';
 import {
   campaignNotes,
+  previewDocument,
   PREVIEW_HEADERS,
   previewBase,
   previewSite,
@@ -95,7 +95,7 @@ export const actions: Actions = {
     const [resolved, [header, view], theme] = await Promise.all([
       resolveDocument(
         source,
-        { locale, ...projectDocument(doc, locale) },
+        { locale, ...(await previewDocument(principal, doc, locale)) },
         {
           base,
           fallbackLocale: tenant.defaultLocale,

@@ -287,6 +287,8 @@ export const blocks = {
     "This campaign's page is restricted; the card shows nothing.",
   'admin.block.campaign.form.upcoming':
     'Only in this preview: participation is not open yet, so the site shows "You cannot take part yet" here instead of the form.',
+  'admin.block.campaign.form.registration':
+    'The public page says here that registration is closed. The form is shown only in this preview.',
   'admin.block.campaign.form.closed':
     'Only in this preview: participation is closed, so the site shows the result here instead of the form.',
   'admin.block.campaign.form.draft':

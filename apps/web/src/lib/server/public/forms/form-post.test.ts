@@ -24,6 +24,15 @@ describe('failureFor', () => {
     });
   });
 
+  it('says registration for the event is closed, and reports nothing (ADR 022 rule 3)', () => {
+    const closed = new UseCaseError('conflict', 'closed', [
+      { path: 'formId', message: 'event.registration-closed' },
+    ]);
+    const failure = failureFor(closed, 'en', 'req-12345678');
+    expect(failure).toMatchObject({ status: 403, report: 'none' });
+    expect(failure.message).toMatch(/closed/);
+  });
+
   it('asks for a reload on a hand-crafted post, with one info line', () => {
     for (const code of ['not_found', 'invalid_input'] as const) {
       const f = failureFor(new UseCaseError(code, 'no form with id "x"'), 'en', 'req-12345678');
