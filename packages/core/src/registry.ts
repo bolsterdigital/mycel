@@ -64,6 +64,16 @@ export interface UseCase<
   consumes?: LimitName | null;
   /** An API key or agent cannot truthfully claim a human editorial decision. */
   actors?: readonly Principal['actor']['kind'][];
+  /**
+   * Only a key the hoster issued for this site may call it (`Principal.issuedByHoster`), beside
+   * the capabilities it requires. For what the platform keeps to itself although it is the site's
+   * own data (ADR 013 rule 1: a site's own font): `tenant:admin` holds every capability, so a
+   * capability cannot keep an administrator out. `authorize` checks it, so every front refuses the
+   * same principal. Rejected: a capability only such a key holds (an administrator would hold it
+   * too) and a check inside the handler (a front that lists what a principal may call would offer
+   * it to everyone).
+   */
+  hosterOnly?: true;
   input: TInput;
   output: TOutput;
   handler: (ctx: TransactionContext, input: z.infer<TInput>) => Promise<z.infer<TOutput>>;
@@ -224,6 +234,7 @@ export class UseCaseRegistry {
     )
       return false;
     if (useCase.actors && !useCase.actors.includes(principal.actor.kind)) return false;
+    if (useCase.hosterOnly && principal.issuedByHoster !== true) return false;
     return requiredCapabilities(useCase).every((c) => can(principal, c));
   }
 }

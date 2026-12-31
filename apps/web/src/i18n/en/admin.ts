@@ -566,6 +566,8 @@ export const admin = {
   'admin.audit.op.site.brand.delete': 'Logo or font removed',
   'admin.audit.op.site.brand.update': 'Logo or font changed',
   'admin.audit.op.site.chrome.update': 'Header and footer changed',
+  'admin.audit.op.site.font.delete': "Site's own font removed",
+  'admin.audit.op.site.font.upload': "Site's own font placed",
   'admin.audit.op.site.navigation.update': 'Navigation changed',
   'admin.audit.op.site.navigation.restore': 'Earlier navigation restored',
   'admin.audit.op.site.navigation.publish': 'Navigation published',

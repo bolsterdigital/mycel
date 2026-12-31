@@ -4,8 +4,16 @@
 
 import { entitled } from '../entitlements/guards.js';
 import type { Principal } from '../principal.js';
+import { issuedByHoster } from './hoster-keys.js';
 import { hashApiKey, keyWorks } from './model.js';
 import type { ApiKeyRecord, IdentityStore } from './ports.js';
+
+/**
+ * What a key adds to a principal beside its capabilities: whether the hoster issued it, from the
+ * stored row. One place, so the HTTP and the MCP front cannot differ.
+ */
+const origin = (key: ApiKeyRecord): Pick<Principal, 'issuedByHoster'> =>
+  issuedByHoster(key) ? { issuedByHoster: true } : {};
 
 const BEARER = /^Bearer\s+(\S+)\s*$/i;
 
@@ -37,6 +45,7 @@ export async function apiKeyPrincipal(
       capabilities: [...key.capabilities],
       entitlements: access.entitlements,
       tenantStatus: access.status,
+      ...origin(key),
     },
   };
 }
@@ -59,6 +68,7 @@ export async function agentPrincipalFor(
       capabilities: [...key.capabilities],
       entitlements: access.entitlements,
       tenantStatus: access.status,
+      ...origin(key),
     },
   };
 }

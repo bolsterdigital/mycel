@@ -95,8 +95,13 @@ describe.each(useCases.map((u) => [u.name, u] as const))('HTTP conformance: %s',
 
   // A use case for a visitor or a reader only (a reader's own sign-in) has no caller over HTTP:
   // a key or an operator is refused before the input is read, whatever capabilities it holds.
+  // The same holds for what only a key of the hoster may call: this key holds the capability and
+  // was made by the site.
   const closedToKeys =
-    !!useCase.actors && !useCase.actors.includes('operator') && !useCase.actors.includes('api-key');
+    !!useCase.hosterOnly ||
+    (!!useCase.actors &&
+      !useCase.actors.includes('operator') &&
+      !useCase.actors.includes('api-key'));
 
   it('400 Problem Details with issues for a schema violation and for a non-JSON body', async () => {
     if (closedToKeys) {

@@ -4,11 +4,13 @@
 // the site; the catalogue font stays the fallback where the file cannot load and the face of mail
 // and the share card, which cannot carry a licensed web font.
 //
-// Writing is a platform operation (`mycel fonts`, packages/db/src/theme/site-fonts.ts), like the
-// operator erasure of ADR 035: the owner decided that for now only the platform uploads, and a
-// capability cannot say that, because `tenant:admin` holds every capability. The rules both
-// fronts share live here; reading is the query `site.font.list`, so the admin, the renderer and an
-// agent see the same families. When clients get the upload, a use case calls these same rules.
+// Writing is the hoster's (ADR 013 rule 1, amendments of 2026-11-26 and 2026-12-31): the command
+// `mycel fonts` on the server (packages/db/src/theme/site-fonts.ts), and `site.font.upload` and
+// `site.font.delete` for a key the hoster issued for the site (`hosterOnly`). A capability cannot
+// say that, because `tenant:admin` holds every capability, so an administrator of the site and a
+// key the site made itself are refused by the registry, whatever they hold. Both writers share
+// the rules here and the one write of the port; reading is the query `site.font.list`, so the
+// admin, the renderer and an agent see the same families.
 //
 // Rejected: an external font kit (Adobe Fonts, Fonts.com) as the route (a third-party request on
 // every page, ADR 009 rule 4; an ADR 022 exception per site, not built), a font URL in the theme
@@ -17,9 +19,12 @@
 
 import { z } from 'zod';
 import { defineUseCase } from '../registry.js';
-import { UseCaseError } from '../errors.js';
+import { UseCaseError, notFound } from '../errors.js';
 import { FONT_CATEGORIES } from './fonts.js';
 import { BRAND_LIMITS } from './assets.js';
+import { base64ToBytes } from '../util/bytes.js';
+import { sha256HexOfBytes } from '../util/digest.js';
+import './ports.js';
 
 /** The audit operations of the platform's two font operations; the storage catalog names them. */
 export const SITE_FONT_UPLOAD = 'platform.site.font.upload';
@@ -161,10 +166,111 @@ export const listSiteFonts = defineUseCase({
   name: 'site.font.list',
   kind: 'query',
   description:
-    "Read this site's own uploaded heading and body fonts: family, fallback category, licence and faces. Uploading is a platform operation (`mycel fonts`).",
+    "Read this site's own uploaded heading and body fonts: family, fallback category, licence and faces. Only the hoster uploads: `site.font.upload` with a key the hoster issued, or `mycel fonts` on the server.",
   requires: 'content:read',
   input: z.object({}).strict(),
   output: z.object({ fonts: z.array(SiteFont) }),
   examples: [{ input: {} }],
   handler: async (ctx) => ({ fonts: await ctx.siteFonts.list() }),
+});
+
+/**
+ * A stand-in for the examples: the first bytes of a WOFF2 file. A real call sends a whole face,
+ * which the validator reads to the end before anything is stored.
+ */
+const EXAMPLE_WOFF2 = 'd09GMgABAAAAAAAA';
+
+export const uploadSiteFont = defineUseCase({
+  name: 'site.font.upload',
+  kind: 'command',
+  description:
+    "Add or replace one face of this site's own heading or body font, with the licence that allows self-hosting it on the site's domains. Only for a key the hoster issued for this site; an administrator and a key of the site itself are refused.",
+  requires: 'content:write',
+  hosterOnly: true,
+  // Bounded by eight faces per role, not by a limit of the plan.
+  consumes: null,
+  input: SiteFontFamilyInput.extend({
+    weight: SiteFontWeight,
+    style: SiteFontStyle.default('normal'),
+    /** The WOFF2 file, base64. */
+    bytes: z
+      .string()
+      .min(1)
+      .max(Math.ceil(SITE_FONT_FACE_MAX_BYTES / 3) * 4)
+      .regex(/^[A-Za-z0-9+/]*={0,2}$/),
+    /**
+     * The caller's statement that the licence allows self-hosting on the domains it names. Never
+     * assumed: a call without it is refused, as the command refuses without its flag.
+     */
+    selfHostingAllowed: z.literal(true),
+    /** Replace the role's family and every face it had. */
+    replaceFamily: z.boolean().default(false),
+  }).strict(),
+  output: SiteFont,
+  examples: [
+    {
+      input: {
+        role: 'heading',
+        family: 'Gottak',
+        category: 'sans',
+        licence: { holder: 'Otterdam', source: 'Foundry', domains: ['example.org'] },
+        weight: 700,
+        bytes: EXAMPLE_WOFF2,
+        selfHostingAllowed: true,
+      },
+      note: 'bytes is a whole WOFF2 file; this stand-in is refused by the validator.',
+    },
+  ],
+  handler: async (ctx, input) => {
+    const { weight, style, bytes: encoded, selfHostingAllowed: _stated, replaceFamily } = input;
+    const family = SiteFontFamilyInput.parse({
+      role: input.role,
+      family: input.family,
+      category: input.category,
+      licence: input.licence,
+    });
+    const bytes = base64ToBytes(encoded);
+    // Size first, so the validator never reads more than a face may hold.
+    if (bytes.length > SITE_FONT_FACE_MAX_BYTES)
+      throw new UseCaseError('invalid_input', 'site.font.size');
+    try {
+      await ctx.brandProcessor.font(bytes);
+    } catch (e) {
+      if (e instanceof Error && e.message.startsWith('site.brand.'))
+        throw new UseCaseError('invalid_input', e.message);
+      throw e;
+    }
+    return ctx.siteFonts.put({
+      family,
+      weight,
+      style,
+      bytes,
+      sha256: await sha256HexOfBytes(bytes),
+      replaceFamily,
+      now: ctx.clock.now(),
+    });
+  },
+});
+
+export const deleteSiteFont = defineUseCase({
+  name: 'site.font.delete',
+  kind: 'command',
+  description:
+    "Remove one face of this site's own heading or body font, or the whole family when no weight is given; the theme's catalogue font shows again. Only for a key the hoster issued for this site.",
+  requires: 'content:write',
+  hosterOnly: true,
+  input: z
+    .object({
+      role: SiteFontRole,
+      /** One face: its weight and style together. Without them the whole family goes. */
+      face: z.object({ weight: SiteFontWeight, style: SiteFontStyle }).strict().optional(),
+    })
+    .strict(),
+  output: z.object({ fonts: z.array(SiteFont) }),
+  examples: [{ input: { role: 'heading' } }],
+  handler: async (ctx, { role, face }) => {
+    if (!(await ctx.siteFonts.remove(role, face ?? null)))
+      throw notFound('font', face ? 'that role, weight and style' : 'that role');
+    return { fonts: await ctx.siteFonts.list() };
+  },
 });

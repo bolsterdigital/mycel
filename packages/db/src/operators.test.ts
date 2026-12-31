@@ -485,6 +485,7 @@ describe.skipIf(skip)('operator and key conformance', () => {
       id,
       tenantId: a,
       capabilities: ['content:read'],
+      createdBy: admin.actor,
       expiresAt: null,
       revokedAt: null,
     });

@@ -573,6 +573,8 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.audit.op.site.brand.delete': 'Logo of lettertype verwijderd',
   'admin.audit.op.site.brand.update': 'Logo of lettertype gewijzigd',
   'admin.audit.op.site.chrome.update': 'Kop en voet gewijzigd',
+  'admin.audit.op.site.font.delete': 'Eigen letter van de site verwijderd',
+  'admin.audit.op.site.font.upload': 'Eigen letter van de site geplaatst',
   'admin.audit.op.site.navigation.update': 'Navigatie gewijzigd',
   'admin.audit.op.site.navigation.restore': 'Eerdere navigatie teruggezet',
   'admin.audit.op.site.navigation.publish': 'Navigatie gepubliceerd',

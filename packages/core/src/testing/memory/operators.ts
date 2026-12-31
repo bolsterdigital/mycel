@@ -299,6 +299,7 @@ export class MemoryIdentityStore implements IdentityStore {
             id: k.id,
             tenantId,
             capabilities: [...k.capabilities],
+            createdBy: k.createdBy,
             expiresAt: k.expiresAt,
             revokedAt: k.revokedAt,
           };

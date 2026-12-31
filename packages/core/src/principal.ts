@@ -144,6 +144,13 @@ export const Principal = z.object({
    */
   entitlements: Entitlements,
   tenantStatus: TenantStatus,
+  /**
+   * True for a key the hoster issued for this site (ADR 002 rule 7), read from who made the key's
+   * row at authentication, never from a request. It is what a capability cannot say: `tenant:admin`
+   * holds every capability, and this is the one thing an administrator of the site does not have
+   * (`hosterOnly` in the registry, ADR 013 rule 1). Absent on every other principal.
+   */
+  issuedByHoster: z.literal(true).optional(),
 });
 export type Principal = z.infer<typeof Principal>;
 

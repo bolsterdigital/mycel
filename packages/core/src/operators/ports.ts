@@ -4,7 +4,7 @@
 // repositories run inside a use case's tenant transaction like any other and see one tenant only.
 
 import type { TenantAccess } from '../entitlements/model.js';
-import type { Capability } from '../principal.js';
+import type { Actor, Capability } from '../principal.js';
 import type {
   ApiKeySummary,
   KeyCapability,
@@ -36,6 +36,8 @@ export interface ApiKeyRecord {
   id: string;
   tenantId: string;
   capabilities: KeyCapability[];
+  /** Who made the key; `issuedByHoster` reads it for the principal. */
+  createdBy: Actor;
   expiresAt: Date | null;
   revokedAt: Date | null;
 }
