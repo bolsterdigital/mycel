@@ -27,6 +27,11 @@ const ReaderPodcastFeed = z.object({
   key: z.string().nullable(),
 });
 
+const OfferedPodcastFeed = ReaderPodcastFeed.extend({
+  /** Whether this locale has an exclusive episode for them; a feed can also stand without one. */
+  exclusive: z.boolean(),
+});
+
 /** The podcasts that are on, all of them: a site has a handful. */
 async function podcastsOn(ctx: TransactionContext) {
   const found = [];
@@ -48,11 +53,9 @@ async function offered(ctx: TransactionContext, supporter: SupporterProjection, 
   const found = [];
   for (const podcast of await podcastsOn(ctx)) {
     const feed = feeds.get(podcast.id) ?? null;
-    if (
-      (await hasExclusive(ctx, podcast, locale, reader)) ||
-      (feed && (await feedStands(ctx, podcast, locale, reader)))
-    )
-      found.push({ podcast, feed });
+    const exclusive = await hasExclusive(ctx, podcast, locale, reader);
+    if (exclusive || (feed && (await feedStands(ctx, podcast, locale, reader))))
+      found.push({ podcast, feed, exclusive });
   }
   return found;
 }
@@ -63,22 +66,23 @@ export const listReaderPodcastFeeds = defineUseCase({
   name: 'reader.podcast_feed.list',
   kind: 'query',
   description:
-    'List the podcasts of this site that the signed-in reader can follow in a podcast app with the episodes for supporters, each with the key of their personal feed address when they made one. Only for the reader of the session; nobody else, also not an admin, reads it.',
+    'List the podcasts of this site that the signed-in reader can follow in a podcast app with the episodes for supporters, each with the key of their personal feed address when they made one, and whether this locale has such an episode for them. Only for the reader of the session; nobody else, also not an admin, reads it.',
   requires: 'content:read',
   actors: ['reader'],
   input: z.strictObject({ locale: Locale }),
-  output: z.object({ feeds: z.array(ReaderPodcastFeed) }),
+  output: z.object({ feeds: z.array(OfferedPodcastFeed) }),
   examples: [{ input: { locale: 'en' }, ...example }],
   async handler(ctx, { locale }) {
     const session = await ownSession(ctx);
     const supporter = await ctx.supporters.getProjectionById(session.supporterId);
     if (!supporter) throw noSession();
     const feeds = [];
-    for (const { podcast, feed } of await offered(ctx, supporter, locale))
+    for (const { podcast, feed, exclusive } of await offered(ctx, supporter, locale))
       feeds.push({
         podcast: podcast.slug,
         title: pickAny(podcast.title, locale) ?? podcast.slug,
         key: feed && (await feedKey(ctx.signer, feed.id, locale)),
+        exclusive,
       });
     return { feeds };
   },

@@ -11,7 +11,10 @@
 //
 // A podcast is offered per locale (its episodes are read in one). The page's own locale goes first
 // and the site's other locales follow, so a reader whose browser asks for English still finds a
-// podcast that exists in Dutch alone.
+// podcast that exists in Dutch alone. A locale with an exclusive episode wins from one where the feed
+// merely stands: with a grant it stands in every locale (ADR 048 rule 5), so once the address exists
+// the page's own locale would otherwise replace it by that of an empty feed. Where the feed only
+// stands it is still offered, so the reader can end it.
 //
 // Rejected: the address in the page at every visit (it would sit in the browser's history view of
 // a shared computer and in every copy of the page) and a renewal that redirects to a "show" button
@@ -35,6 +38,7 @@ export interface ReaderFeed {
 
 interface Offered extends ReaderFeed {
   key: string | null;
+  exclusive: boolean;
 }
 
 const markOf = (key: string): string =>
@@ -51,9 +55,11 @@ async function offered(site: Site, reader: Principal, locale: string): Promise<O
   const found = new Map<string, Offered>();
   for (const lang of localesOf(site, locale)) {
     const { feeds } = await invoker.run(useCases.listReaderPodcastFeeds, reader, { locale: lang });
-    for (const { podcast, title, key } of feeds)
-      if (!found.has(podcast))
-        found.set(podcast, { podcast, title, locale: lang, key, mark: key && markOf(key) });
+    for (const feed of feeds) {
+      const earlier = found.get(feed.podcast);
+      if (!earlier || (feed.exclusive && !earlier.exclusive))
+        found.set(feed.podcast, { ...feed, locale: lang, mark: feed.key && markOf(feed.key) });
+    }
   }
   return [...found.values()];
 }
@@ -64,7 +70,12 @@ export async function readerFeeds(
   reader: Principal,
   locale: string
 ): Promise<ReaderFeed[]> {
-  return (await offered(site, reader, locale)).map(({ key: _key, ...feed }) => feed);
+  return (await offered(site, reader, locale)).map(({ podcast, title, locale, mark }) => ({
+    podcast,
+    title,
+    locale,
+    mark,
+  }));
 }
 
 export interface ShownFeed {
