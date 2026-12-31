@@ -306,36 +306,42 @@ export function createIdentityStore(
       const email = normalizeEmail(claims.email);
       const name = claims.name ?? null;
       return asRole(authDb, 'mycel_auth', async (trx) => {
-        const known = await trx
-          .selectFrom('operators')
-          .select(['id', 'email', 'email_verified_at'])
-          .where('issuer', '=', claims.issuer)
-          .where('subject', '=', claims.subject)
-          .forUpdate()
-          .executeTakeFirst();
-        if (known) {
-          // Verification belongs to an address: a changed or unverified address loses it.
-          const verifiedAt = !claims.emailVerified
-            ? null
-            : known.email === email && known.email_verified_at
-              ? known.email_verified_at
-              : sql<Date>`now()`;
-          const row = await trx
-            .updateTable('operators')
-            .set({
-              email,
-              name: name ?? sql<string | null>`name`,
-              email_verified_at: verifiedAt,
-              last_login_at: sql<Date>`now()`,
-            })
-            .where('id', '=', known.id)
-            .returning(returning)
-            .executeTakeFirstOrThrow();
-          return toOperator(row);
-        }
+        /** A subject that logged in before, with what the provider says about it now. */
+        const loginKnown = async () => {
+          const known = await trx
+            .selectFrom('operators')
+            .select(['id', 'email', 'email_verified_at'])
+            .where('issuer', '=', claims.issuer)
+            .where('subject', '=', claims.subject)
+            .forUpdate()
+            .executeTakeFirst();
+          if (known) {
+            // Verification belongs to an address: a changed or unverified address loses it.
+            const verifiedAt = !claims.emailVerified
+              ? null
+              : known.email === email && known.email_verified_at
+                ? known.email_verified_at
+                : sql<Date>`now()`;
+            const row = await trx
+              .updateTable('operators')
+              .set({
+                email,
+                name: name ?? sql<string | null>`name`,
+                email_verified_at: verifiedAt,
+                last_login_at: sql<Date>`now()`,
+              })
+              .where('id', '=', known.id)
+              .returning(returning)
+              .executeTakeFirstOrThrow();
+            return toOperator(row);
+          }
+          return null;
+        };
+        const operator = await loginKnown();
+        if (operator) return operator;
         if (claims.emailVerified) {
           // A verified address claims its pending invitation. FOR UPDATE: of two first logins
-          // racing for one invitation, the second finds it linked and is nobody here.
+          // racing for one invitation, the second finds it linked.
           const claimed = await trx
             .updateTable('operators')
             .set({
@@ -359,6 +365,9 @@ export function createIdentityStore(
             .returning(returning)
             .executeTakeFirst();
           if (claimed) return toOperator(claimed);
+          // Linked meanwhile, perhaps by this same subject in a second tab: then it is known now.
+          const linked = await loginKnown();
+          if (linked) return linked;
         }
         // Nobody invited this identity: no row, so no address of someone who never gets a site.
         return null;
