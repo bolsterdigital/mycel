@@ -365,18 +365,21 @@ export const submitForm = defineUseCase({
     if (campaign) submission.evaluation!.campaignId = campaign.id;
     const joins = consent && JOINING_KINDS.includes(form.kind);
 
-    // Every signup causes a confirmation mail, so every signup passes the recipient cooldown. A
-    // gift without consent mails nothing here, and someone may give twice in a day.
+    // One mail per address per form per day, whoever typed the address. A signup exists for its
+    // confirmation mail, so the cooldown refuses it whole, also without consent: an exception for
+    // that would tell the two apart. A contact message or a registration (`!JOINING_KINDS`) is
+    // worth keeping by itself and may change within the day, so there the cooldown holds back
+    // only the receipt. A gift without consent takes no cooldown: someone may give twice in a day.
     // After the tenant lock, which already serialises submissions; the adapter's own lock makes
     // the primitive safe without it. A refusal writes nothing: no submission, no event, no seat.
     // A confirmation that provably never left lifts it (`allowNewSignup`, mailing/confirmation.ts).
-    if (
-      (!gift || joins) &&
-      !(await ctx.rateLimits.cooldown(
+    const mayMailVisitor =
+      (!!gift && !joins) ||
+      (await ctx.rateLimits.cooldown(
         await confirmationCooldownKey(principal.tenantId, form.id, email),
         CONFIRMATION_COOLDOWN_SECONDS
-      ))
-    )
+      ));
+    if (!mayMailVisitor && (campaign || JOINING_KINDS.includes(form.kind)))
       return reject('recipient-limited');
 
     // A donor gives their address to give: it becomes a supporter when the payment settles.
@@ -386,7 +389,7 @@ export const submitForm = defineUseCase({
         return { status: 'rejected', reason: 'unavailable', message: 'forms.rejected.unavailable' };
       if (lifecycleId) submission.evaluation!.supporterLifecycleId = lifecycleId;
     }
-    const mailPlan = await planFormMail(ctx, submission, email);
+    const mailPlan = await planFormMail(ctx, submission, email, mayMailVisitor);
     submission.evaluation!.mailActions = mailPlan.pins;
     if (mailPlan.confirmation && mailPlan.confirmationVersion)
       submission.evaluation!.confirmationMail = {

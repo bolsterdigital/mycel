@@ -6,8 +6,9 @@
 // real message. Per recipient a silent cooldown (`CONFIRMATION_COOLDOWN_SECONDS`, house rule 1
 // of `formulieren-en-mail`): at most one confirmation mail per address per form per day, and
 // above it the same thank-you page, so neither a bot nor a third party learns that the address
-// was just used. Rejected: the earlier per-address counter of three an hour (72 mails a day,
-// and its refusal told the bot it had hit a real address).
+// was just used. A form that needs no confirmation (contact, rsvp, other) keeps the submission and
+// skips only its receipt. Rejected: the earlier per-address counter of three an hour (72 mails a
+// day, and its refusal told the bot it had hit a real address).
 
 import type { Signer } from '../ports.js';
 import { emailKey } from '../supporters/email-key.js';
@@ -24,7 +25,7 @@ export const RATE_LIMITS = {
   perIpUnproven: { max: 10, windowSeconds: 60 * 60 },
 } as const;
 
-/** One confirmation mail per address per form within this many seconds (sliding). */
+/** One confirmation mail or receipt per address per form within this many seconds (sliding). */
 export const CONFIRMATION_COOLDOWN_SECONDS = 24 * 60 * 60;
 
 /** Its key. Hashed so the table holds no address (the submission row is the only copy). */

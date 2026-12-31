@@ -155,9 +155,10 @@ export const SubmitResult = z.discriminatedUnion('status', [
   z.object({
     status: z.literal('rejected'),
     /**
-     * `recipient-limited`: this address already got a confirmation from this form in the last
-     * 24 hours. A public front shows it like `spam` (the thank-you page), so nobody learns
-     * whether an address was used; an authenticated integration sees why nothing happened.
+     * `recipient-limited`: this address already used this signup, petition or paying form in the
+     * last 24 hours. A contact, registration or other form accepts it and skips the receipt.
+     * A public front shows it like `spam` (the thank-you page), so nobody learns whether an
+     * address was used; an authenticated integration sees why nothing happened.
      */
     reason: z.enum(['spam', 'too-fast', 'rate-limited', 'recipient-limited', 'unavailable']),
     message: z.string(),

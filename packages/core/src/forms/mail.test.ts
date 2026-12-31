@@ -435,6 +435,38 @@ describe('form mail actions', () => {
     await submit('signup@example.org', { contact_only: false, consent: true });
     expect(events()).toHaveLength(1); // The mandatory opt-in message is the designated visitor response.
   });
+  // Someone registers in the morning and authorises another member in the afternoon: both count.
+  // The address was typed by a visitor, so mail to it stays at one a day.
+  it.each(['rsvp', 'contact', 'other'] as const)(
+    'keeps and reports a second submission of a %s form on one day, with one receipt',
+    async (kind) => {
+      await uow.run(admin, (ctx) => ctx.forms.insert({ ...conditionalProbeForm(FORM), kind }));
+      const settings = probeFormMail(FORM);
+      settings.forms[0]!.actions = [
+        {
+          id: 'notify',
+          kind: 'notification',
+          enabled: true,
+          recipients: ['office@example.org'],
+          template: {},
+        },
+        { id: 'receipt', kind: 'receipt', enabled: true, recipients: [], template: {} },
+      ];
+      await configure(settings);
+      const sentTo = () => events().map((e) => e.props['recipient']);
+
+      await submit('visitor@example.org', { message: 'I come online' });
+      await submit('visitor@example.org', { message: 'I authorise Bo' });
+      const kept = [...uow.store.for(TENANT).submissions.values()];
+      expect(kept.map((s) => s.values['message'])).toEqual(['I come online', 'I authorise Bo']);
+      expect(sentTo()).toEqual(['office@example.org', 'visitor@example.org', 'office@example.org']);
+
+      // A day later the address may have a receipt again.
+      clock.advance(24 * 60 * 60 * 1000 + 1000);
+      await submit();
+      expect(sentTo().slice(3)).toEqual(['office@example.org', 'visitor@example.org']);
+    }
+  );
   it('ignores inactive inherited-key predicates and gives equal action versions to different submissions', async () => {
     const form = conditionalProbeForm(FORM);
     form.fields.splice(2, 0, {
