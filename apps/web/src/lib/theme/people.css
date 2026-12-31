@@ -38,7 +38,11 @@
   container-type: inline-size;
 }
 
+/* A section's cover says where you are; its articles are what you came for. So on a laptop the title
+   and the start of the first row stand under it, on the first screen. A phone's 16:9 is lower than
+   this already. Rejected: a flatter ratio, which stays as high on a wide, low screen. */
 .section-page .page-hero img {
+  max-height: max(10rem, 28svh);
   object-fit: var(--frame-fit, cover);
 }
 /* A shared surface groups the name and details even when a profile has no photo; layout/card-grid.css
