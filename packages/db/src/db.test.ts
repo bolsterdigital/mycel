@@ -264,6 +264,7 @@ describe.skipIf(skip)('postgres adapter', () => {
       status: 'pending',
       locale: 'en',
       purpose: 'subscription',
+      list: 'newsletter',
     });
     expect(await consents()).toEqual([]);
     const click = () => invoker.run(useCases.confirmSubscription, visitor, { token });
@@ -280,6 +281,7 @@ describe.skipIf(skip)('postgres adapter', () => {
       status: 'already_confirmed',
       locale: 'en',
       purpose: 'subscription',
+      list: 'newsletter',
     });
     await drainOwn();
     const confirmed = await invoker.run(useCases.getSupporter, systemPrincipal(tenantA, 'test'), {

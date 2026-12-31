@@ -99,9 +99,7 @@ export async function exerciseFollowByMail(page: Page, project: string) {
   const link = /https?:\/\/\S+\/confirm\?token=\S+/.exec(spooled(visitor)[0]!.text)![0];
   await page.goto(link);
   await page.getByRole('button', { name: 'Bevestig mijn inschrijving' }).click();
-  await expect(
-    page.getByRole('heading', { level: 1, name: 'Inschrijving bevestigd' })
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Je bent aangemeld' })).toBeVisible();
 
   // An article first published in the section: one announcement to the visitor.
   const headline = `Nieuwe aflevering ${run}`;

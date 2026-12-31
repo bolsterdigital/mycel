@@ -203,7 +203,7 @@ test('a form post keeps its locale on the way to a no-store thank-you page', asy
   expect(thanks.status()).toBe(200);
   expect(thanks.headers()['cache-control']).toBe('no-store');
   expect(thanks.headers()['x-robots-tag']).toBe('noindex');
-  expect(await thanks.text()).toContain('Thank you for your submission');
+  expect(await thanks.text()).toContain('Check your inbox');
   expect((await request.get('/probe/en/signup/thanks')).url()).toContain(destination);
 });
 
@@ -285,10 +285,10 @@ test('signup with double opt-in: too-fast post, thank-you page, confirmation pag
   ).toBeVisible();
   await expectNoAxeViolations(page);
   await page.getByRole('button', { name: 'Bevestig mijn inschrijving' }).click();
-  await expect(page).toHaveURL(/^http:\/\/probe\.localhost:4173\/confirm\/confirmed\?locale=nl$/);
-  await expect(
-    page.getByRole('heading', { level: 1, name: 'Inschrijving bevestigd' })
-  ).toBeVisible();
+  await expect(page).toHaveURL(
+    /^http:\/\/probe\.localhost:4173\/confirm\/confirmed\?locale=nl&list=newsletter$/
+  );
+  await expect(page.getByRole('heading', { level: 1, name: 'Je bent aangemeld' })).toBeVisible();
   await expectNoAxeViolations(page);
   const outcome = await request.get(page.url());
   expect(outcome.headers()['cache-control']).toBe('no-store');
@@ -347,11 +347,9 @@ test('an English signup is confirmed in English, with every script blocked', asy
     page.getByRole('heading', { level: 1, name: 'Confirm your subscription' })
   ).toBeVisible();
   await page.getByRole('button', { name: 'Confirm my subscription' }).click();
-  await expect(page).toHaveURL(/\/confirm\/confirmed\?locale=en$/);
+  await expect(page).toHaveURL(/\/confirm\/confirmed\?locale=en&list=newsletter$/);
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-  await expect(
-    page.getByRole('heading', { level: 1, name: 'Subscription confirmed' })
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'You are subscribed' })).toBeVisible();
   await expect
     .poll(() => supporter(request, email), { timeout: 15_000 })
     .toMatchObject({ lists: ['newsletter'], pendingLists: [] });

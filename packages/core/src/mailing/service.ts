@@ -25,12 +25,19 @@ import './ports.js';
  */
 const Purpose = z.enum(['subscription', 'participation']);
 
+/**
+ * The list a subscription is for, so the answer can lead on to that newsletter. Absent when the
+ * link confirms only a signature, which joins no list, and when the token is invalid.
+ */
+const List = z.string().optional();
+
 export const ConfirmResult = z.object({
   /** `invalid` covers a forged, expired or foreign token, a list mismatch and a vanished submission. */
   status: z.enum(['confirmed', 'already_confirmed', 'invalid']),
   /** The locale of the signup, so the answer is in the language the person signed up in. */
   locale: z.string().optional(),
   purpose: Purpose.optional(),
+  list: List,
 });
 export type ConfirmResult = z.infer<typeof ConfirmResult>;
 
@@ -39,6 +46,7 @@ export const ConfirmPreview = z.object({
   /** The locale of the signup; absent when the token is invalid. */
   locale: z.string().optional(),
   purpose: Purpose.optional(),
+  list: List,
 });
 export type ConfirmPreview = z.infer<typeof ConfirmPreview>;
 
@@ -82,14 +90,20 @@ async function resolveToken(ctx: TransactionContext, token: string, now: Date) {
   await ctx.supporters.lock(email);
   if (!(await ctx.erasures.allows(email, submission.evaluation?.supporterLifecycleId))) return null;
   const purpose: z.infer<typeof Purpose> = consent ? 'subscription' : 'participation';
-  return { submission, email, consent, campaignId, kind: form?.kind, purpose };
+  // What every answer about this link says of it.
+  const about = {
+    locale: submission.locale,
+    purpose,
+    ...(consent ? { list: submission.list } : {}),
+  };
+  return { submission, email, consent, campaignId, kind: form?.kind, about };
 }
 
 export const previewConfirmation = defineUseCase({
   name: 'mailing.opt_in.get',
   kind: 'query',
   description:
-    'Read what a double opt-in link would confirm, without confirming it: pending, already confirmed or invalid, with the locale of the signup.',
+    'Read what a double opt-in link would confirm, without confirming it: pending, already confirmed or invalid, with the locale of the signup and, for a subscription, its list.',
   requires: 'forms:write',
   input: ConfirmInput,
   output: ConfirmPreview,
@@ -102,11 +116,11 @@ export const previewConfirmation = defineUseCase({
   async handler(ctx, { token }): Promise<ConfirmPreview> {
     const found = await resolveToken(ctx, token, ctx.clock.now());
     if (!found) return { status: 'invalid' };
-    const { submission, consent, campaignId, purpose } = found;
+    const { submission, consent, campaignId, about } = found;
     const done =
       (!consent || !!submission.confirmedAt) &&
       (!campaignId || !!submission.participationConfirmedAt);
-    return { status: done ? 'already_confirmed' : 'pending', locale: submission.locale, purpose };
+    return { status: done ? 'already_confirmed' : 'pending', ...about };
   },
 });
 
@@ -129,7 +143,7 @@ export const confirmSubscription = defineUseCase({
     const now = clock.now();
     const found = await resolveToken(ctx, token, now);
     if (!found) return { status: 'invalid' };
-    const { submission, email, consent, campaignId, kind, purpose } = found;
+    const { submission, email, consent, campaignId, kind, about } = found;
     const { locale } = submission;
 
     // Two facts, each with its own idempotency (ADR 033 rule 7): the signature and Mycel-owned
@@ -137,7 +151,7 @@ export const confirmSubscription = defineUseCase({
     // consent on its own clock, and neither confirmation may make the other a no-op.
     const signs = !!campaignId && (await ctx.submissions.confirmParticipation(submission.id, now));
     const consents = consent && (await ctx.submissions.confirm(submission.id, now));
-    if (!signs && !consents) return { status: 'already_confirmed', locale, purpose };
+    if (!signs && !consents) return { status: 'already_confirmed', ...about };
 
     // ADR 033 rule 7: the confirmation makes the signature count. Ingest records it once the
     // supporter id exists; a signature is never consent, which follows below only when ticked.
@@ -160,7 +174,7 @@ export const confirmSubscription = defineUseCase({
         props: { ...signed },
       });
     }
-    if (!consents) return { status: 'confirmed', locale, purpose };
+    if (!consents) return { status: 'confirmed', ...about };
 
     const props: ConsentGivenProps = {
       email,
@@ -180,6 +194,6 @@ export const confirmSubscription = defineUseCase({
       actor: principal.actor,
       props: { ...props },
     });
-    return { status: 'confirmed', locale, purpose };
+    return { status: 'confirmed', ...about };
   },
 });

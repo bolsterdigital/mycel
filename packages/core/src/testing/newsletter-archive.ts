@@ -8,8 +8,9 @@ import { ingest } from '../supporters/service.js';
 import { SupporterEvent } from '../supporters/events.js';
 import { useCases } from '../use-cases.js';
 import { chartExamples } from '../content/blocks/chart.js';
-import { contentPath } from '../content/public.js';
+import { contentPath, type PublishedItem } from '../content/public.js';
 import type { EmailDocument } from '../mailing/email.js';
+import { newsletterReading } from '../mailing/archive/reading.js';
 import { formConfirmation } from '../forms/confirmation/placement.js';
 import { EMAIL_SITE } from './email-examples.js';
 
@@ -26,6 +27,8 @@ export async function observeNewsletterArchive(
   });
   const archive = await invoker.run(useCases.getArchive, admin, { list: form.list });
   const draft = await invoker.run(useCases.getItem, admin, { itemId: archive.pageId! });
+  const reading = readingOf(uow, visitor);
+  const unread = await reading(form.list);
   const refused = async (request: Promise<unknown>) =>
     request.then(
       () => 'answered',
@@ -106,7 +109,15 @@ export async function observeNewsletterArchive(
   const listing = await invoker.run(useCases.listPublished, visitor, {});
   const wrongList = await refused(get('first', 'nl', second.addresses.nl));
   const noWeb = await refused(get('mail-only'));
+  const reads = {
+    unread,
+    published: await reading(form.list),
+    english: await reading(form.list, 'en'),
+    draftArchive: await reading(secondForm.list),
+    unknown: await reading('no-such-list'),
+  };
   await invoker.run(useCases.deleteItem, admin, { itemId: draft.item.id });
+  const withoutArchive = await reading(form.list);
   const withoutPage = await get('first');
   const confirmation = await uow.run(visitor, (ctx) =>
     formConfirmation(ctx, form.id, 'nl', { type: 'article', slug: 'first', archive: 'nieuwsbrief' })
@@ -137,9 +148,8 @@ export async function observeNewsletterArchive(
       first.edition?.previous?.slug ?? first.edition?.next?.slug,
       first.edition?.archive,
     ],
-    signup: first.blocks.some(
-      (block) => block.type === 'signup-form' && block.props.formId === form.id
-    ),
+    signup: buttonTarget(first, form.id),
+    reading: { ...reads, withoutArchive },
     listed: overview.entries.map((entry) => contentPath(entry, 'nl', 'nl')).sort(),
     feed: feed.entries.map((entry) => contentPath(entry, 'nl', 'nl')).sort(),
     feedTitle: feed.name,
@@ -154,6 +164,34 @@ export async function observeNewsletterArchive(
     confirmation: confirmation.status,
   };
 }
+
+/**
+ * What a new subscriber is led to: the newsletter's name, its archive and its newest edition; null
+ * is no link. The scenario's clock may stand still, so the overview says which edition is newest.
+ */
+const readingOf =
+  (uow: UnitOfWork, visitor: Principal) =>
+  (list: string, locale = 'nl') =>
+    uow.run(visitor, async (ctx) => {
+      const { archive, latest } = await newsletterReading(ctx, list, locale);
+      const props = { source: 'edition', listId: list };
+      const asked = useCases.getOverview.input.parse({ props, locale });
+      const { entries } = await useCases.getOverview.handler(ctx, asked);
+      return [
+        archive?.title ?? null,
+        archive && contentPath(archive, locale, 'nl'),
+        latest && contentPath(latest, locale, 'nl').replace(`/${entries[0]!.slug}`, '/(newest)'),
+      ];
+    });
+
+/** Whether the button at the top of an edition leads to its list's signup form. */
+const buttonTarget = (item: PublishedItem, formId: string) =>
+  item.blocks.some(
+    (block) =>
+      block.id === item.edition?.signup &&
+      block.type === 'signup-form' &&
+      block.props.formId === formId
+  );
 
 async function subscribeArchiveLists(uow: UnitOfWork, admin: Principal, lists: string[]) {
   for (const list of lists)
@@ -240,6 +278,14 @@ export const expectedNewsletterArchive = {
   page: '/en/newsletter',
   neighbours: ['second', 'nieuwsbrief'],
   signup: true,
+  reading: {
+    unread: [null, null, null],
+    published: ['Nieuwsbrief', '/nieuwsbrief', '/nieuwsbrief/(newest)'],
+    english: ['Newsletter', '/en/newsletter', '/en/newsletter/(newest)'],
+    draftArchive: [null, null, '/nieuwsbrief-2/(newest)'],
+    unknown: [null, null, null],
+    withoutArchive: [null, null, '/nieuwsbrief/(newest)'],
+  },
   listed: ['/nieuwsbrief/first', '/nieuwsbrief/second'],
   feed: ['/nieuwsbrief/first', '/nieuwsbrief/second'],
   feedTitle: 'Nieuwsbrief',

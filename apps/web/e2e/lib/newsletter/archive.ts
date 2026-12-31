@@ -8,6 +8,7 @@ import { layoutGate, NARROW, setTextSize } from '../layout';
 import { expectNoAxeViolations } from '../axe';
 import { ADMIN, login } from '../login';
 import { isA11y } from '../project';
+import { subscribeFromEdition } from './subscribe';
 
 export async function exerciseNewsletterArchive(page: Page) {
   const list = `archive-${randomBytes(4).toString('hex')}`;
@@ -122,5 +123,16 @@ export async function exerciseNewsletterArchive(page: Page) {
     expect(await rss.text()).toContain(`/${archive}/${list}-first`);
     const ordinary = await page.request.get(`/probe${prefix}/feed.xml`);
     expect(await ordinary.text()).not.toContain(list);
+    const locale = prefix ? 'en' : 'nl';
+    await subscribeFromEdition(page, {
+      locale,
+      list,
+      edition: `/probe${prefix}/${archive}/${list}-first`,
+      latest: {
+        title: `${prefix ? 'An edition for the whole city' : 'Een editie voor de hele stad'} ${list}-second`,
+        path: `/${archive}/${list}-second`,
+      },
+      name: list,
+    });
   }
 }

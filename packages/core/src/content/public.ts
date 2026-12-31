@@ -65,6 +65,8 @@ export const PublishedItem = z.object({
       date: z.string().datetime({ offset: true }),
       webUrl: z.string().url(),
       archive: Slug.nullable(),
+      /** The block with this list's signup form, in the text or under it; null without one. */
+      signup: z.string().nullable(),
       previous: z.object({ slug: Slug, title: z.string() }).nullable(),
       next: z.object({ slug: Slug, title: z.string() }).nullable(),
     })
@@ -398,21 +400,21 @@ export const getPublished = defineUseCase({
         : undefined;
     // The signup uses the current form for this scope, just as a reader of the archive does.
     const signup = edition && list ? await listSignupForm(ctx, list) : null;
-    if (
-      signup &&
-      !gate &&
-      !base.blocks.some(
+    if (edition && signup && !gate) {
+      const placed = base.blocks.find(
         (block) =>
           (block.type === 'form' || block.type === 'signup-form') &&
           block.props.formId === signup.id
-      )
-    )
-      base.blocks.push({
-        id: `edition-signup-${signup.id}`,
-        type: 'signup-form',
-        version: 1,
-        props: { formId: signup.id },
-      });
+      );
+      edition.signup = placed?.id ?? `edition-signup-${signup.id}`;
+      if (!placed)
+        base.blocks.push({
+          id: edition.signup,
+          type: 'signup-form',
+          version: 1,
+          props: { formId: signup.id },
+        });
+    }
     const view = articleView(doc, chosen);
     const authors = await publishedAuthors(ctx, doc.authorIds, !!view?.portraits);
     const section = await publicSection(ctx, doc, chosen, item.defaultLocale);
@@ -475,6 +477,7 @@ async function editionNavigation(
     previous,
     next,
     archive: page ? addresses[locale]! : null,
+    signup: null as string | null,
     webUrl: siteUrl(
       { slug: site.slug, primaryHostname: hostname?.hostname ?? null },
       ctx.platform,

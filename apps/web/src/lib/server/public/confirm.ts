@@ -11,9 +11,10 @@
 // public referrer policy only when the route set none, so this one wins (the e2e suite proves it).
 
 import { negotiateLocale, type ConfirmResult } from '@mycel/core';
-import type { UiKey } from '../../../i18n/index.js';
+import { fill, ui, type UiKey } from '../../../i18n/index.js';
 import { NO_STORE } from '../http/http-cache.js';
 import { sitePath, type Site } from '../site.js';
+import { newsletterLinks } from './archive/newsletter.js';
 
 export const CONFIRM_HEADERS = { 'cache-control': NO_STORE, 'referrer-policy': 'strict-origin' };
 
@@ -68,18 +69,19 @@ export const outcomeOf = (segment: string): Outcome | undefined =>
 
 /**
  * The tokenless page an outcome redirects to, carrying the signup's locale so the answer stays
- * in the language the person signed up in. Rejected: the locale as a path prefix
+ * in the language the person signed up in, and the list of a subscription, for the way on to that
+ * newsletter. Neither says who it was. Rejected: the locale as a path prefix
  * (`/en/confirm/...` would compete with the content route's grammar for one page).
  */
 export function outcomePath(
   site: Site,
   outcome: Outcome,
-  locale: string | undefined,
-  purpose?: Purpose
+  { locale, purpose, list }: Pick<ConfirmResult, 'locale' | 'purpose' | 'list'> = {}
 ): string {
   const query = new URLSearchParams();
   if (locale) query.set('locale', locale);
   if (purpose === 'participation') query.set('purpose', purpose);
+  if (list) query.set('list', list);
   const path = sitePath(site, `/confirm/${SEGMENT[outcome]}`);
   return query.size ? `${path}?${query}` : path;
 }
@@ -93,4 +95,33 @@ export function answerLocale(site: Site, request: Request, locale: string | null
     tenant.locales,
     tenant.defaultLocale
   );
+}
+
+/**
+ * What a state of the flow says, and for a confirmed subscription the way on: the newsletter's
+ * name, its newest edition and all of them, as far as those are published. `closed` is a visitor of
+ * a closed site without a pass, who reads our own words only (`closed/routes.ts`).
+ */
+export async function confirmMoment(
+  site: Site,
+  locale: string,
+  state: Outcome | 'pending',
+  { purpose, list }: { purpose?: Purpose | undefined; list?: string | undefined },
+  closed: boolean
+) {
+  const t = ui(locale);
+  const copy = confirmCopy(state, purpose);
+  const subscribed = state === 'confirmed' || state === 'already_confirmed';
+  const reading =
+    subscribed && list && purpose !== 'participation' && !closed
+      ? await newsletterLinks(site, list, locale)
+      : null;
+  return {
+    title: t(copy.title),
+    body:
+      state === 'confirmed' && reading?.name
+        ? fill(t('confirm.ok.newsletter'), { name: reading.name })
+        : t(copy.body),
+    links: [reading?.latest, reading?.all].filter((link) => !!link),
+  };
 }
