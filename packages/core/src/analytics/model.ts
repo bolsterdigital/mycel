@@ -1,10 +1,12 @@
 // The privacy boundary of optional measurement (docs/reference/analytics.md): one setting per
-// site, which says to which Plausible site its public pageviews are counted. Plausible is the only
-// provider; the setting names a Plausible site, never a URL Mycel fetches or puts in a CSP.
+// site, which says whether its public pageviews are counted. Plausible is the only provider. Under
+// which name they count is not in the setting: that is the connection the host made (`visits.ts`,
+// ADR 044 rule 9).
 // Nothing but a pageview goes there: what people do on the site is counted from Mycel's own
 // records (ADR 044 rules 1 and 3).
 // Rejected: a server event per accepted signup (built and removed again: a second, lower number
-// for a fact the database holds exactly), and a script URL or tag snippet as the setting (a tenant
+// for a fact the database holds exactly), the Plausible site typed by the site's administrator (how
+// it was: a name that did not exist in the counter lost every visit without a word), and a script URL or tag snippet as the setting (a tenant
 // would then choose what runs on the public site, which is the reviewed managed-integration route
 // of ADR 022 and 024).
 
@@ -40,19 +42,25 @@ export const PLAUSIBLE_EVENT_ENDPOINT = `${PLAUSIBLE_ORIGIN}/api/event`;
 
 /**
  * What a site decides about measurement, both off by default:
- * - `plausibleDomain`: the Plausible site its counts go to, or null for none. Null stops the
- *   pageview script of the site from the next request on; it does not erase what Plausible
- *   already holds.
+ * - `visits`: whether the pageviews of its public pages are counted. They count under the name the
+ *   host connected, so on without a connection counts nothing (`measuredSite`). Off stops the
+ *   pageview script from the next request on; it does not erase what Plausible already holds.
  * - `arrivals`: whether an act keeps how the visitor reached the page (ADR 044 rules 4 to 7,
- *   `arrival.ts`), and whether a counted pageview reports that class (rule 8). Off, nothing is derived, sent or stored from the next request on; what was
- *   stored stays and still counts.
+ *   `arrival.ts`), and whether a counted pageview reports that class (rule 8). Off, nothing is
+ *   derived, sent or stored from the next request on; what was stored stays and still counts.
  */
-export const AnalyticsSettings = z
-  .object({ plausibleDomain: PlausibleDomain.nullable(), arrivals: z.boolean() })
-  .strict();
+export const AnalyticsSettings = z.object({ visits: z.boolean(), arrivals: z.boolean() }).strict();
 export type AnalyticsSettings = z.infer<typeof AnalyticsSettings>;
-export const DEFAULT_ANALYTICS: AnalyticsSettings = { plausibleDomain: null, arrivals: false };
-/** As stored: a setting saved before `arrivals` existed keeps its Plausible site and reads as off. */
-export const StoredAnalyticsSettings = AnalyticsSettings.extend({
-  arrivals: z.boolean().default(false),
-});
+export const DEFAULT_ANALYTICS: AnalyticsSettings = { visits: false, arrivals: false };
+/**
+ * As stored, or as an older export holds it. Until 2026-12-31 the setting was the Plausible site
+ * itself, null for off: a name reads as on, and the name is not used. A value saved before
+ * `arrivals` existed reads as off for it.
+ */
+export const StoredAnalyticsSettings = z.union([
+  AnalyticsSettings,
+  z
+    .object({ plausibleDomain: PlausibleDomain.nullable(), arrivals: z.boolean().default(false) })
+    .strict()
+    .transform(({ plausibleDomain, arrivals }) => ({ visits: plausibleDomain !== null, arrivals })),
+]);

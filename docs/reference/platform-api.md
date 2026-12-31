@@ -234,13 +234,13 @@ What a removal does not reach:
 
 ## The visits of a site
 
-A site's administrator reads its visits in Mycel (`analytics.visit.get`, [analytics.md](analytics.md#reading-visits-back)) once the hoster connected the site to the counter. `PUT /platform/tenants/:id/visits` takes the name of the site in Plausible and a key that reads it. Three things are the hoster's to get right, because Mycel cannot see them:
+A site's administrator reads its visits in Mycel (`analytics.visit.get`, [analytics.md](analytics.md#reading-visits-back)) once the hoster connected the site to the counter. `PUT /platform/tenants/:id/visits` takes the name of the site in Plausible and a key that reads it. The site also counts under that name, once its administrator switched measurement on: without a connection nothing is counted. Three things are the hoster's to get right, because Mycel cannot see them:
 
 - **One Plausible team per site.** A key reads every site in its team, so a team with two sites would let one key read both.
 - **A read-only key.** Mycel holds no credential that can change anything in Plausible.
 - **The name.** It must be a hostname of the site, its platform address or a verified domain, and Mycel refuses another; it must also be spelled as Plausible has it, or every read answers "not available".
 
-The key is stored encrypted and bound to this tenant and this name, and is in no answer, audit row, log line or export. Another `PUT` replaces both, which is how a key is rotated. `DELETE` forgets them; the site in Plausible and its statistics stay until you delete them there, also after the tenant is removed.
+The key is stored encrypted and bound to this tenant and this name, and is in no answer, audit row, log line or export. Another `PUT` replaces both, which is how a key is rotated. `DELETE` forgets them and stops the counting; the site in Plausible and its statistics stay until you delete them there, also after the tenant is removed.
 
 ## Stuck work
 

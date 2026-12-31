@@ -1,14 +1,13 @@
-// Which Plausible site a tenant may count to: only one named after a hostname of its own. Every
-// site of an installation counts to the same Plausible (`PLAUSIBLE_ORIGIN`), so a freely typed name
-// would let one tenant's administrator add visits to another tenant's statistics.
-// `isOwnSite` is the only copy of the rule. `analytics.settings.update` refuses a name that fails
-// it, and `measuredSite` applies it again wherever something is about to be counted, because the
-// answer changes after the save: a domain is removed, loses its verification, or arrives
-// unverified with an import. The stored name is then left as it is and counts nothing.
-// Rejected: checking only on save (a removed domain would keep counting, also after another
-// tenant verified it), clearing the setting when a hostname goes (a DNS outage that withdraws a
-// verification would lose the setting for good), and refusing only names other tenants hold (the
-// refusal would tell an administrator which names those are).
+// Under which name a tenant may count: only that of a hostname of its own. Every site of an
+// installation counts to the same Plausible (`PLAUSIBLE_ORIGIN`), so another name would add visits
+// to another tenant's statistics.
+// `isOwnSite` is the only copy of the rule. Connecting a site refuses a name that fails it
+// (`requireOwnVisitSite`), and `measuredSite` applies it again wherever something is about to be
+// counted, because the answer changes afterwards: a domain is removed or loses its verification.
+// The connection is then left as it is and counts nothing.
+// Rejected: checking only when connecting (a removed domain would keep counting, also after another
+// tenant verified it), and removing the connection when a hostname goes (a DNS outage that
+// withdraws a verification would lose the key for good).
 
 import type { TransactionContext } from '../ports.js';
 import '../tenants/ports.js';
@@ -33,11 +32,12 @@ export function isOwnSite(
 
 /**
  * The Plausible site this tenant counts to now, or null when it counts nothing: measurement is
- * off, or the stored name is not (or no longer) its own. Everything that counts reads this, never
- * the setting itself.
+ * off, the host has not connected the site, or the connected name is no longer its own. Everything
+ * that counts reads this, never the setting or the connection itself.
  */
 export async function measuredSite(ctx: TransactionContext): Promise<string | null> {
-  const domain = (await ctx.analyticsSettings.get()).value.plausibleDomain;
-  if (domain === null) return null;
-  return isOwnSite(domain, await ctx.hostnames.list()) ? domain : null;
+  if (!(await ctx.analyticsSettings.get()).value.visits) return null;
+  const site = await ctx.visits.site();
+  if (site === null) return null;
+  return isOwnSite(site, await ctx.hostnames.list()) ? site : null;
 }

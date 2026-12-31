@@ -201,7 +201,7 @@ jobs:
       # S3-compatible storage for the BlobStore contract suite (TODO #10); RustFS because MinIO
       # no longer publishes images (compose.dev.yml says the same). The suite creates its bucket.
       s3:
-        image: rustfs/rustfs:1.0.1
+        image: rustfs/rustfs:1.0.7
         env:
           RUSTFS_ACCESS_KEY: mycel
           RUSTFS_SECRET_KEY: mycel-s3-ci

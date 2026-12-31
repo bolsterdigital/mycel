@@ -17,7 +17,7 @@ async function page(arrivals: boolean) {
   await uow.run(admin, (ctx) => ctx.forms.insert(probeForm(FORM)));
   await invoker.run(useCases.updateAnalyticsSettings, admin, {
     baseVersion: 0,
-    settings: { plausibleDomain: null, arrivals },
+    settings: { visits: false, arrivals },
   });
   const reader = anonymousPrincipal(TENANT, ['content:read', 'forms:read', 'media:read']);
   const plain = runtimeSource({ invoker, uow, reader, defaultLocale: 'nl' });

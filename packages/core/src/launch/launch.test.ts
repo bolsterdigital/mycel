@@ -18,7 +18,7 @@ const facts = (over: Partial<LaunchFacts> = {}): LaunchFacts => ({
   members: [{ role: 'admin', pending: false }],
   forms: [{ id: 'f1', label: 'Contact', notifies: true }],
   mollie: { connected: true, mode: 'live' },
-  analytics: { domain: 'example.org', counting: true, hostnameMismatch: false },
+  analytics: { on: true, site: 'example.org', counting: true },
   hostnames: [
     { hostname: 'site.mycel.test', kind: 'platform', primary: false, verified: true },
     { hostname: 'example.org', kind: 'custom', primary: true, verified: true },
@@ -82,19 +82,19 @@ describe('launch checks', () => {
     ['mollie-live', { mollie: { connected: true, mode: null } }, 'warn', 'mollie-live.unknown'],
     [
       'analytics',
-      { analytics: { domain: null, counting: false, hostnameMismatch: false } },
+      { analytics: { on: false, site: 'example.org', counting: false } },
       'warn',
       'analytics.off',
     ],
     [
       'analytics',
-      { analytics: { domain: 'old.org', counting: true, hostnameMismatch: true } },
+      { analytics: { on: true, site: null, counting: false } },
       'warn',
-      'analytics.mismatch',
+      'analytics.not-connected',
     ],
     [
       'analytics',
-      { analytics: { domain: 'lost.org', counting: false, hostnameMismatch: true } },
+      { analytics: { on: true, site: 'lost.org', counting: false } },
       'warn',
       'analytics.not-own',
     ],

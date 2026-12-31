@@ -1936,15 +1936,15 @@ test.describe('hero, CTA and form keep their rails', () => {
         });
 });
 
-// Who counts the visitors is the administrator's choice, beside the retention terms above.
-test('an administrator names the Plausible site; an editor cannot', ({ page, baseURL }) =>
+// Whether visitors are counted is the administrator's choice, beside the retention terms above.
+test('an administrator switches counting on; an editor cannot', ({ page, baseURL }) =>
   exerciseAnalyticsSettings(page, baseURL!));
 
 // What the counter saw comes back per day, page and class, or as "not available" with the reason.
 test('an administrator reads the visits; not knowing is never zero', ({ page }) =>
   exerciseVisits(page));
 
-// With a Plausible site named, a published public page reports its own path and nothing else.
+// Connected and switched on, a published public page reports its own path and nothing else.
 test('a counted page reports the decided path; nothing else gets a tag', ({ page, baseURL }) =>
   exercisePageviews(page, baseURL!));
 

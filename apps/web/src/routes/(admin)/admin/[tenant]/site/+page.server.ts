@@ -68,7 +68,6 @@ const refused = (e: unknown, action: string, values?: FormData) => {
       'theme.font.weight-unavailable': 'admin.site.font.weightUnavailable',
       'theme.chart.indistinct': 'admin.site.chart.refused',
       'theme.chart.contrast-too-low': 'admin.site.chart.refused',
-      'analytics.domain.not-own': 'admin.site.analytics.notOwn',
     },
   });
   return fail(status, { ...body, ...(values ? { values: Object.fromEntries(values) } : {}) });
@@ -330,12 +329,14 @@ export const actions: Actions = {
     const data = await request.formData();
     const { principal } = await requireTenantPrincipal(locals, url, params.tenant);
     if (!can(principal, 'tenant:admin')) refuse(403);
-    // An empty field stops the counting; core validates and normalises anything else.
-    const domain = text(data, 'plausibleDomain');
+    // Unchecked boxes are absent.
     try {
       const result = await runtime().invoker.run(useCases.updateAnalyticsSettings, principal, {
         baseVersion: baseVersion(data),
-        settings: { plausibleDomain: domain || null, arrivals: data.get('arrivals') === 'on' },
+        settings: {
+          visits: data.get('visits') === 'on',
+          arrivals: data.get('arrivals') === 'on',
+        },
       });
       return { saved: 'analytics', version: result.version };
     } catch (e) {

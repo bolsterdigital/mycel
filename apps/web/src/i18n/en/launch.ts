@@ -83,8 +83,8 @@ export const launch = {
     'It is not known whether the Mollie key is a test or a live key. Save the key again.',
   'admin.launch.check.mollie-live.ok': 'Mollie is on the live key.',
   'admin.launch.check.analytics.off': 'Statistics are off.',
-  'admin.launch.check.analytics.mismatch':
-    'Statistics count for {domain}, not for the primary address of this site.',
+  'admin.launch.check.analytics.not-connected':
+    'Statistics count nothing yet: the host has not connected this site to the visit counter.',
   'admin.launch.check.analytics.not-own':
     'Statistics count nothing: {domain} is not a verified address of this site.',
   'admin.launch.check.analytics.ok': 'Statistics are on.',

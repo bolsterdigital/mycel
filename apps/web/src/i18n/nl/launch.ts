@@ -86,8 +86,8 @@ export const launch = {
     'Het is niet bekend of de Mollie-sleutel een test- of livesleutel is. Sla de sleutel opnieuw op.',
   'admin.launch.check.mollie-live.ok': 'Mollie staat op de livesleutel.',
   'admin.launch.check.analytics.off': 'Statistiek staat uit.',
-  'admin.launch.check.analytics.mismatch':
-    'Statistiek telt voor {domain}, niet voor het hoofdadres van deze site.',
+  'admin.launch.check.analytics.not-connected':
+    'Statistiek telt nog niets: de hoster heeft deze site nog niet aan de bezoekteller gekoppeld.',
   'admin.launch.check.analytics.not-own':
     'Statistiek telt niets: {domain} is geen geverifieerd adres van deze site.',
   'admin.launch.check.analytics.ok': 'Statistiek staat aan.',

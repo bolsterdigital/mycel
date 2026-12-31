@@ -7,14 +7,13 @@
 // Core proves who may read and that a site reads only itself; this proves the screens say it.
 import { expect, test, type Page } from '@playwright/test';
 import { UseCaseError, systemPrincipal, useCases } from '@mycel/core';
-import { FakeInputHasher } from '@mycel/core/testing';
-import { connectVisits, disconnectVisits } from '@mycel/db';
 import { testTenant } from '@mycel/db/testing';
 import { expectNoAxeViolations } from '../axe';
 import { asOwner, withInvoker } from '../invoker';
 import { NARROW, TEXT_SIZES, layoutGate, setTextSize } from '../layout';
 import { login } from '../login';
 import { isA11y } from '../project';
+import { connectSite, disconnectSite } from './connection';
 
 const NOT_CONNECTED = 'de hoster heeft deze site nog niet aan de bezoekteller gekoppeld';
 const NOT_OWN = 'de bezoekteller telt onder een adres dat niet meer van deze site is';
@@ -35,18 +34,8 @@ export async function exerciseVisits(page: Page) {
     })
   );
   const system = systemPrincipal(tenant.id, 'e2e');
-  const by = { actorId: 'e2e', hasher: new FakeInputHasher(process.env['AUDIT_HASH_KEY']) };
-  const connect = (key: string) =>
-    asOwner((owner) =>
-      connectVisits(
-        owner,
-        tenant.id,
-        { site: own, key },
-        process.env['CONNECTION_CREDENTIAL_KEY'],
-        by
-      )
-    );
-  const disconnect = () => asOwner((owner) => disconnectVisits(owner, tenant.id, by));
+  const connect = (key: string) => connectSite(tenant.id, own, key);
+  const disconnect = () => disconnectSite(tenant.id);
   const verify = (at: Date | null) =>
     withInvoker((_invoker, uow) =>
       uow.run(system, async (ctx) => {
@@ -66,7 +55,7 @@ export async function exerciseVisits(page: Page) {
       const { version } = await invoker.run(useCases.getAnalyticsSettings, system, {});
       await invoker.run(useCases.updateAnalyticsSettings, system, {
         baseVersion: version,
-        settings: { plausibleDomain: null, arrivals: on },
+        settings: { visits: false, arrivals: on },
       });
     });
   await withInvoker(async (invoker) => {

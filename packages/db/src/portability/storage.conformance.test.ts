@@ -40,7 +40,7 @@ describe.skipIf(skip)('storage catalog against the schema', () => {
       ['site_settings.theme', 'validated theme values, no free text'],
       ['site_settings.images', 'media ids of the default images, no person'],
       ['site_settings.retention', 'a number of months, no person'],
-      ['site_settings.analytics', 'a validated Plausible site name, no person'],
+      ['site_settings.analytics', 'whether visits and arrivals are counted, no person'],
       [
         'site_settings.integrations',
         'switched-on catalogue entries and a tag container id, no person',
