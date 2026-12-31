@@ -25,11 +25,17 @@ import type { Actor } from '../principal.js';
 import { generateApiKey, type ApiKeySummary, type KeyCapability } from './model.js';
 import './ports.js';
 
-/** Fill a site and publish it; nobody's data, no mail, no money, no connections, no management. */
+/**
+ * Fill a site and publish it; nobody's data, no newsletter, no connections, no management.
+ * `forms:write` is here because `campaign.create` asks it to bind a form: without it a petition
+ * page can be made that nobody can sign. It also lets the key hand in a form as a visitor does,
+ * but as a trusted caller, so without the spam defence; it reads no submission back.
+ */
 export const HOSTER_KEY_CAPABILITIES: readonly KeyCapability[] = [
   'content:read',
   'content:write',
   'content:publish',
+  'forms:write',
   'media:read',
   'media:write',
 ];

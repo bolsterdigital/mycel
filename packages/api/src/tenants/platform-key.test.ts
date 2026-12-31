@@ -112,6 +112,7 @@ describe.skipIf(skip)('a key for one site, from the hoster', () => {
       'content:read',
       'content:write',
       'content:publish',
+      'forms:write',
       'media:read',
       'media:write',
     ]);
@@ -164,6 +165,39 @@ describe.skipIf(skip)('a key for one site, from the hoster', () => {
       visibility: 'closed',
       storedEntitlements: { api_keys: false },
     });
+  });
+
+  it('makes a petition people can sign: a form, its campaign, and opens it', async () => {
+    const { token } = await issue(await newSite('petitie'));
+    const call = async <T>(name: string, input: unknown) => {
+      const answer = await send(app, 'POST', `/v1/${name}`, token, input);
+      const body = await answer.json();
+      expect([name, answer.status, body]).toEqual([name, 200, expect.anything()]);
+      return body as T;
+    };
+    const form = await call<{ id: string }>('form.create', { kind: 'petition' });
+    const { item } = await call<{ item: { id: string } }>('content.item.create', {
+      slug: 'red-het-park',
+      document: {
+        type: 'page',
+        title: { nl: 'Red het park' },
+        defaultLocale: 'nl',
+        locales: ['nl'],
+        blocks: [],
+      },
+    });
+    const campaign = await call<{ id: string; updatedAt: string }>('campaign.create', {
+      kind: 'petition',
+      landingItemId: item.id,
+      formId: form.id,
+    });
+    expect(
+      await call('campaign.open', { campaignId: campaign.id, baseUpdatedAt: campaign.updatedAt })
+    ).toMatchObject({ formId: form.id, participation: { state: 'open' } });
+    // Making the petition gives no sight of who signs it.
+    expect(await status(token, 'campaign.participation.list', { campaignId: campaign.id })).toBe(
+      403
+    );
   });
 
   it('is of one site: another site has nothing of it and is not changed by it', async () => {

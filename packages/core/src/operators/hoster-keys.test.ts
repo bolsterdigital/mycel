@@ -50,12 +50,18 @@ describe('a key the hoster issues for one site', () => {
   });
 
   it('reaches nothing about supporters, submissions, mail, money, connections or the team', () => {
-    // Spelled out, so a use case that moves under one of the five rights is looked at here.
+    // Spelled out, so a use case that moves under one of the six rights is looked at here.
     const reached = buildRegistry()
       .list()
       .filter((u) => u.requires && grants(HOSTER_KEY_CAPABILITIES, u.requires))
       .map((u) => u.name);
     expect(reached).toContain('content.item.publish');
+    // All that `forms:write` opens by itself: what a visitor does too, and reading nothing back.
+    const byForms = buildRegistry()
+      .list()
+      .filter((u) => u.requires === 'forms:write')
+      .map((u) => u.name);
+    expect(byForms.sort()).toEqual(['form.submit', 'mailing.opt_in.confirm', 'mailing.opt_in.get']);
     const closed =
       /^(supporter|connection|audit|ops)\.|^form\.(submission|mail|feed|delivery)|^mailing\..*\.(send|schedule)$|^tenant\.(key|member|invitation|visibility|export|hostname)\./;
     expect(reached.filter((name) => closed.test(name))).toEqual([]);

@@ -146,12 +146,19 @@ Software of the hoster that fills or changes one site gets a key of that site, n
   "id": "0190…",
   "token": "mycel_…",
   "prefix": "mycel_AbCdEf",
-  "capabilities": ["content:read", "content:write", "content:publish", "media:read", "media:write"],
+  "capabilities": [
+    "content:read",
+    "content:write",
+    "content:publish",
+    "forms:write",
+    "media:read",
+    "media:write"
+  ],
   "expiresAt": "2027-01-05T11:12:44.000Z"
 }
 ```
 
-It is an ordinary key for the tenant API: `Authorization: Bearer <token>` on `/v1/*`. The capabilities are always these five, so it reads no supporter and no submission, sends no mail and manages nothing, and it cannot open a closed site. It stops at `expiresAt` and cannot be extended; issue another one for a longer job. It works on a closed site and on one whose `api_keys` entitlement is off.
+It is an ordinary key for the tenant API: `Authorization: Bearer <token>` on `/v1/*`. The capabilities are always these six, so it reads no supporter and no submission, sends no newsletter and manages nothing, and it cannot open a closed site. `forms:write` is there to give a petition its form (`campaign.create`). It also lets the key hand in a form, like any key with that right: without the spam defence a visitor meets, and with the confirmation mail that form sends. It stops at `expiresAt` and cannot be extended; issue another one for a longer job. It works on a closed site and on one whose `api_keys` entitlement is off.
 
 `DELETE /platform/tenants/:id/keys/:keyId` ends it sooner; do that when the job is done. It may be repeated, and it finds only keys issued here: a key an administrator made is the site's own. The site's administrator sees the key under API access and can revoke it too.
 
