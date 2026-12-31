@@ -585,6 +585,8 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.audit.op.reader.signin.complete': 'Inloglink gebruikt',
   'admin.audit.op.reader.signout': 'Lezer uitgelogd',
   'admin.audit.op.reader.subscription.withdraw': 'Lezer afgemeld voor een nieuwsbrief',
+  'admin.audit.op.reader.podcast_feed.create': 'Persoonlijk podcastadres gemaakt of vernieuwd',
+  'admin.audit.op.reader.podcast_feed.delete': 'Persoonlijk podcastadres beëindigd',
   'admin.audit.op.supporter.access_grant.create': 'Toegang aan supporter gegeven',
   'admin.audit.op.supporter.access_grant.revoke': 'Toegang van supporter ingetrokken',
   'admin.audit.op.supporter.export': 'Supporters geëxporteerd',

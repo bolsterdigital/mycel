@@ -176,6 +176,10 @@ export const READER_USE_CASES: ReadonlySet<string> = new Set([
   // Self-service (ADR 016 rule 1): the reader's own account and lists, never anyone else's.
   'reader.account.get',
   'reader.subscription.withdraw',
+  // Their own feed addresses for a podcast app (ADR 048 rule 11).
+  'reader.podcast_feed.create',
+  'reader.podcast_feed.delete',
+  'reader.podcast_feed.list',
 ]);
 
 /**

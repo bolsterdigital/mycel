@@ -41,6 +41,22 @@ export const ACCESS_STORAGE = {
       by: 'rate_limits.sweep',
     },
   },
+  // The personal podcast feed of a supporter (0127, ADR 048): who has one, never its address.
+  podcast_feeds: {
+    category: 'access',
+    owner: 'tenant',
+    copies: [
+      {
+        field: 'supporter_id',
+        subject: 'supporter',
+        route: { kind: 'apply', does: 'deletes the personal podcast feeds of an erased supporter' },
+      },
+    ],
+    retention: {
+      kind: 'kept',
+      why: 'the address in a podcast app works until the supporter renews or ends it, or the podcast goes',
+    },
+  },
   // A member's code and pass to view a closed site (0117); the foreign key to the membership
   // deletes them with it.
   site_passes: {

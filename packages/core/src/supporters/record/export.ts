@@ -192,6 +192,10 @@ function sectionsOf(
       expiresAt: iso(s.expiresAt),
       revokedAt: iso(s.revokedAt),
     })),
+    podcastFeeds: rows.podcastFeeds.map((f) => ({
+      podcastId: f.podcastId,
+      createdAt: iso(f.createdAt),
+    })),
   };
 }
 

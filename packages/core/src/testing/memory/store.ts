@@ -182,6 +182,8 @@ export interface TenantStore {
   /** `reader_signin_links` and `reader_sessions` (0069), keyed by id. */
   signinLinks: Map<string, import('../../readers/model.js').SigninLink>;
   readerSessions: Map<string, import('../../readers/model.js').ReaderSession>;
+  /** `podcast_feeds` (0127), keyed by id. */
+  personalFeeds: Map<string, import('../../content/podcast/personal.js').PersonalFeed>;
   /** Keyed by operator id. */
   members: Map<
     string,
@@ -324,6 +326,7 @@ const emptyTenant = (): TenantStore => ({
   resultMails: new Set(),
   signinLinks: new Map(),
   readerSessions: new Map(),
+  personalFeeds: new Map(),
   members: new Map(),
   apiKeys: new Map(),
   hostnames: new Map(),

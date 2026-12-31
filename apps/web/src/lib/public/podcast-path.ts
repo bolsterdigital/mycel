@@ -19,6 +19,13 @@ export const podcastFeedPath = (slug: string, locale: string, defaultLocale: str
 export const podcastFilePath = (itemId: string, locale: string, file: PodcastFileName): string =>
   `/_podcast/${itemId}/${locale}/${file}`;
 
+/**
+ * A supporter's own feed, or a file of a restricted episode in it, behind its key (ADR 048). The key
+ * is a secret: the address belongs in the supporter's app and in nothing others can read.
+ */
+export const personalPodcastPath = (key: string, file: 'feed.xml' | PodcastFileName): string =>
+  `/_podcast/personal/${key}/${file}`;
+
 /** The small player of an episode that other sites may frame. */
 export const episodeEmbedPath = (itemId: string, locale: string): string =>
   `/_podcast/${itemId}/${locale}/embed`;

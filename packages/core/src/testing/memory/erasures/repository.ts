@@ -312,6 +312,11 @@ async function applyErasures(store: MemoryStore, tenantId: string, clock: Clock)
       s.readerSessions.delete(id);
       changed++;
     }
+  for (const [id, feed] of s.personalFeeds)
+    if (ids.has(feed.supporterId)) {
+      s.personalFeeds.delete(id);
+      changed++;
+    }
   // Mail intents and their reconcile jobs hang off the outbox event that carried the address;
   // find them before the scrub below takes the address out of that event.
   const tenantOutbox = store.outbox.filter((e) => e.tenantId === tenantId);

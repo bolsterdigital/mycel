@@ -11,6 +11,9 @@
 // video off publishes no words from it either. They keep the video's time, so an uploaded file,
 // which may be cut differently, goes without (ADR 046 rule 4).
 //
+// The same checks serve the personal feed of a supporter (`personal.ts`, ADR 048): then the reader's
+// access stands where the public feed asks for a public article, and nothing else differs.
+//
 // Rejected: trusting an address because the feed once named it, and a signature in the address
 // (it expires in the subscriber's library, ADR 040).
 import { chapterList, type Chapter } from '../../media/transcript.js';
@@ -21,7 +24,8 @@ import { pickAny } from '../../i18n/locale.js';
 import type { TransactionContext } from '../../ports.js';
 import { mediaRecording } from '../header/article-profile.js';
 import { statusOf } from '../lifecycle.js';
-import type { ContentDocument } from '../model.js';
+import { hasAccess, type ReaderAccess } from '../access/model.js';
+import type { Access, ContentDocument } from '../model.js';
 import type { PublishedCardRow } from '../ports.js';
 import { projectDocument } from '../public.js';
 import { indexable } from '../published/feed.js';
@@ -47,14 +51,18 @@ interface EpisodeRecording {
   audio: EpisodeSound | null;
 }
 
-/** The recording a published document puts in a podcast, or null when it may not or has none. */
+/**
+ * The recording a published document puts in a podcast, or null when it may not or has none.
+ * Without a reader only a public article has one.
+ */
 async function podcastRecording(
   ctx: TransactionContext,
   doc: ContentDocument,
-  locale: string
+  locale: string,
+  reader: ReaderAccess | null
 ): Promise<EpisodeRecording | null> {
   if (doc.type !== 'article' || doc.podcast?.kind !== 'episode') return null;
-  if (doc.access.level !== 'public' || !indexable(doc)) return null;
+  if (!hasAccess(reader, doc, ctx.clock.now()) || !indexable(doc)) return null;
   if (doc.podcast.audioId) {
     const own = await ctx.episodeAudio.get(doc.podcast.audioId);
     if (!own || own.durationMs === null) return { video: null, audio: null };
@@ -105,6 +113,14 @@ export interface PodcastEpisode {
   chapters: boolean;
 }
 
+export interface EpisodeSelection {
+  limit?: number;
+  /** Whose access counts beside the public episodes; none for the public feed. */
+  reader?: ReaderAccess | null;
+  /** Only episodes with one of these levels of access. */
+  levels?: readonly Access['level'][];
+}
+
 /**
  * The newest episodes of a podcast in one locale, by first publication and then item id, and how
  * many recordings before the last of them still wait for their audio.
@@ -113,19 +129,25 @@ export async function podcastEpisodes(
   ctx: TransactionContext,
   podcast: Podcast,
   locale: string,
-  limit: number = PODCAST_FEED_MAX
+  { limit = PODCAST_FEED_MAX, reader = null, levels }: EpisodeSelection = {}
 ): Promise<{ episodes: PodcastEpisode[]; waiting: number }> {
   const plays = await sitePlaysVideo(ctx);
   const episodes: PodcastEpisode[] = [];
   let waiting = 0;
   for (let offset = 0; ; offset += STEP) {
     const rows = await ctx.content.publishedCards(
-      { locale, podcast: { id: podcast.id, kind: 'episode' }, order: 'newest' },
+      {
+        locale,
+        podcast: { id: podcast.id, kind: 'episode' },
+        order: 'newest',
+        restricted: !!reader,
+      },
       offset,
       STEP
     );
     for (const row of rows) {
-      const recording = await podcastRecording(ctx, row.document, locale);
+      if (levels && !levels.includes(row.document.access.level)) continue;
+      const recording = await podcastRecording(ctx, row.document, locale, reader);
       if (!recording) continue;
       const { video, audio } = recording;
       if (!audio) {
@@ -166,12 +188,23 @@ export async function publishedArticle(
   return doc?.type === 'article' ? doc : null;
 }
 
+/** Whose personal feed is asked for a file, and of which podcast (ADR 048). */
+export interface Listener {
+  reader: ReaderAccess;
+  podcastId: string;
+}
+
 /** The recording a published document has in the feed of its podcast now, or null without one. */
-async function inFeed(ctx: TransactionContext, doc: ContentDocument, locale: string) {
+async function inFeed(
+  ctx: TransactionContext,
+  doc: ContentDocument,
+  locale: string,
+  listener: Listener | null = null
+) {
   if (doc.type !== 'article' || !doc.podcast) return null;
   const podcast = await ctx.podcasts.get(doc.podcast.podcastId);
-  if (!podcast?.enabled) return null;
-  const recording = await podcastRecording(ctx, doc, locale);
+  if (!podcast?.enabled || (listener && listener.podcastId !== podcast.id)) return null;
+  const recording = await podcastRecording(ctx, doc, locale, listener?.reader ?? null);
   return recording?.audio ? { podcast, video: recording.video, audio: recording.audio } : null;
 }
 
@@ -223,14 +256,18 @@ export async function episodeEmbed(
   };
 }
 
-/** One file of an episode in a locale, or null unless the feed would name it now. */
+/**
+ * One file of an episode in a locale, or null unless the feed would name it now: the public one, or
+ * the personal one of `listener`.
+ */
 export async function podcastFile(
   ctx: TransactionContext,
-  target: { itemId: string; locale: string; file: PodcastFileName }
+  target: { itemId: string; locale: string; file: PodcastFileName },
+  listener: Listener | null = null
 ): Promise<PodcastFile | null> {
   const { itemId, locale, file } = target;
   const doc = await publishedArticle(ctx, itemId, locale);
-  const found = doc && (await inFeed(ctx, doc, locale));
+  const found = doc && (await inFeed(ctx, doc, locale, listener));
   if (!found) return null;
   const { video, audio } = found;
   if (file === 'episode.mp3') return audio.file;

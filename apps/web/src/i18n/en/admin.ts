@@ -578,6 +578,8 @@ export const admin = {
   'admin.audit.op.reader.signin.complete': 'Sign-in link used',
   'admin.audit.op.reader.signout': 'Reader signed out',
   'admin.audit.op.reader.subscription.withdraw': 'Reader unsubscribed from a newsletter',
+  'admin.audit.op.reader.podcast_feed.create': 'Personal podcast address made or renewed',
+  'admin.audit.op.reader.podcast_feed.delete': 'Personal podcast address ended',
   'admin.audit.op.supporter.access_grant.create': 'Access granted to supporter',
   'admin.audit.op.supporter.access_grant.revoke': 'Access of supporter revoked',
   'admin.audit.op.supporter.export': 'Supporters exported',

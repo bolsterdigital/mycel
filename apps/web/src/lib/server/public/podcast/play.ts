@@ -53,7 +53,7 @@ export async function serveGrantedAudio(
           grantedEpisodeAudio(ctx, { itemId, locale }, { file, exp, signature })
         )
       : null;
-  return send(deps, found, 'audio/mpeg', request, tenant.id, true, true);
+  return send(deps, found, 'audio/mpeg', request, tenant.id, true, 'granted');
 }
 
 /** What the player page needs of the site it stands on. */

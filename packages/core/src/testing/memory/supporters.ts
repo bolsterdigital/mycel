@@ -15,7 +15,11 @@ import {
   matchesSupporterFilter,
 } from '../../supporters/listing.js';
 import type { ReaderSession, SigninLink } from '../../readers/model.js';
-import type { ReaderSessionRepository, SigninLinkRepository } from '../../readers/ports.js';
+import type {
+  PersonalFeedRepository,
+  ReaderSessionRepository,
+  SigninLinkRepository,
+} from '../../readers/ports.js';
 import type { TenantStore } from './store.js';
 
 export function memorySupporters(s: TenantStore, ids: Ids): SupporterRepository {
@@ -141,5 +145,24 @@ export function memoryReaderSessions(s: TenantStore): ReaderSessionRepository {
       s.readerSessions.set(id, { ...row, revokedAt: new Date(at) });
       return true;
     },
+  };
+}
+
+export function memoryPersonalFeeds(s: TenantStore): PersonalFeedRepository {
+  const remove = (supporterId: string, podcastId: string) => {
+    for (const [id, feed] of s.personalFeeds)
+      if (feed.supporterId === supporterId && feed.podcastId === podcastId)
+        return s.personalFeeds.delete(id);
+    return false;
+  };
+  return {
+    get: async (id) => structuredClone(s.personalFeeds.get(id) ?? null),
+    ofSupporter: async (supporterId) =>
+      structuredClone([...s.personalFeeds.values()].filter((f) => f.supporterId === supporterId)),
+    async replace(feed) {
+      remove(feed.supporterId, feed.podcastId);
+      s.personalFeeds.set(feed.id, structuredClone(feed));
+    },
+    remove: async (supporterId, podcastId) => remove(supporterId, podcastId),
   };
 }

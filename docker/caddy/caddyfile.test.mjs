@@ -55,6 +55,15 @@ test('web, api and worker listen on different ports, and Caddy dials the one of 
   assert.ok(directives(production).includes(`reverse_proxy api:${port('api')}`));
 });
 
+test('the log leaves out the key in a personal podcast address, which opens the feed', () => {
+  const rule = directives(production).find((l) => l.startsWith('request>uri regexp '));
+  const [, , pattern, replacement] = rule.split(' ');
+  assert.equal(
+    '/_podcast/personal/c2VjcmV0.bWFj/feed.xml'.replace(new RegExp(pattern), replacement),
+    '/_podcast/personal/-/feed.xml'
+  );
+});
+
 test('the paths that must stay closed from outside answer 404', () => {
   const lines = directives(production);
   assert.ok(lines.includes('@internal path /internal/* /readyz /metrics'));
@@ -82,7 +91,7 @@ test('a routing change in only one file is caught', () => {
     '@internal path /readyz'
   );
   assert.deepEqual(routingDiff(production, opened), [
-    'line 19: @internal path /internal/* /readyz /metrics | @internal path /readyz',
+    'line 24: @internal path /internal/* /readyz /metrics | @internal path /readyz',
   ]);
   assert.notDeepEqual(
     routingDiff(production, ci.replace('reverse_proxy {$WEB_ADDRESS}', 'reverse_proxy api:3000')),

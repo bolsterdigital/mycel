@@ -1,7 +1,9 @@
-// Storage for reader sign-in: the pending links and the sessions of one tenant. Both run inside a
-// use case's tenant transaction like any repository. Neither is the tenant's data in the export
-// sense: a link lives fifteen minutes and a session twelve hours, on this installation.
+// Storage for reader sign-in and what a reader holds: the pending links, the sessions and the
+// personal podcast feeds of one tenant. All run inside a use case's tenant transaction like any
+// repository. None is the tenant's data in the export sense: a link lives fifteen minutes, a
+// session twelve hours, and a feed's address hangs on this installation (ADR 048).
 
+import type { PersonalFeed } from '../content/podcast/personal.js';
 import type { ReaderSession, SigninLink } from './model.js';
 
 export interface SigninLinkRepository {
@@ -23,9 +25,20 @@ export interface ReaderSessionRepository {
   revoke(id: string, at: Date): Promise<boolean>;
 }
 
+/** The podcast addresses of supporters (ADR 048): made and deleted, never changed. */
+export interface PersonalFeedRepository {
+  get(id: string): Promise<PersonalFeed | null>;
+  ofSupporter(supporterId: string): Promise<PersonalFeed[]>;
+  /** Stores the feed in place of the one its supporter has for this podcast, which ends. */
+  replace(feed: PersonalFeed): Promise<void>;
+  /** Ends the supporter's feed of a podcast; false when there is none. */
+  remove(supporterId: string, podcastId: string): Promise<boolean>;
+}
+
 declare module '../ports.js' {
   interface TransactionContext {
     signinLinks: SigninLinkRepository;
     readerSessions: ReaderSessionRepository;
+    personalFeeds: PersonalFeedRepository;
   }
 }

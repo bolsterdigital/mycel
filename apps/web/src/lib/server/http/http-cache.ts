@@ -30,6 +30,8 @@ export const PUBLIC_CACHE = 'public, max-age=60, stale-while-revalidate=600';
  * cannot be reached.
  */
 export const REVALIDATE = 'public, no-cache';
+/** The same for one person's copy: their app may keep it and asks each time, a shared cache may not. */
+export const PRIVATE_REVALIDATE = 'private, no-cache';
 export const NO_STORE = 'no-store';
 /** What only this signed-in person or signed link may see; no cache may keep it either. */
 export const PRIVATE_NO_STORE = 'private, no-store';

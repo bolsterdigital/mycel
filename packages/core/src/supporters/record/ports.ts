@@ -8,6 +8,7 @@ import type { CampaignParticipation } from '../../campaigns/model.js';
 import type { ConnectionIntent } from '../../connections/intents.js';
 import type { MailchimpReceipt } from '../../connections/mailchimp/ports.js';
 import type { ConnectionProvider } from '../../connections/ports.js';
+import type { PersonalFeed } from '../../content/podcast/personal.js';
 import type { Submission } from '../../forms/model.js';
 import type { MailAutomationRun, MailSend } from '../../mailing/ports.js';
 import type { LedgerEntry, Payment } from '../../money/model.js';
@@ -40,6 +41,7 @@ export interface RecordRows {
     receipt: MailchimpReceipt | null;
   }[];
   sessions: ReaderSession[];
+  podcastFeeds: PersonalFeed[];
 }
 
 export interface SupporterRecordReader {

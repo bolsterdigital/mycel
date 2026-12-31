@@ -86,6 +86,7 @@ import {
 import { MemoryStore, entityRepository, paged, sluggedRepository, tenantLock } from './store.js';
 import {
   memoryAdmissions,
+  memoryPersonalFeeds,
   memoryReaderSessions,
   memorySigninLinks,
   memorySupporters,
@@ -269,6 +270,7 @@ export class MemoryUnitOfWork implements UnitOfWork {
         bulkMail: this.bulkMail,
         signinLinks: memorySigninLinks(s),
         readerSessions: memoryReaderSessions(s),
+        personalFeeds: memoryPersonalFeeds(s),
         operators: memoryOperators(store.operators),
         members: memoryMembers(s, store.operators, memberLock.lock),
         attentionReads: memoryAttentionReads(s),

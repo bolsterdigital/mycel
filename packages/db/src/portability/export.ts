@@ -176,6 +176,8 @@ export const TABLES = {
   // and signing secret: an import starts without them and readers sign in again.
   reader_signin_links: 'operational',
   reader_sessions: 'operational',
+  // A personal podcast feed (0127) is an address on this hostname, signed with this secret.
+  podcast_feeds: 'operational',
   rate_limits: 'operational',
   login_attempts: 'operational',
   // Which of this installation's restic snapshots hold a registration (0021): another
