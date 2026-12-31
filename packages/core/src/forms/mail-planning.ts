@@ -24,7 +24,13 @@ export interface FormMailEventProps {
   copy: ResolvedFormMail;
 }
 
-export async function planFormMail(ctx: TransactionContext, submission: Submission, email: string) {
+/** `mayMailVisitor` is false when this form already mailed the visitor's address today. */
+export async function planFormMail(
+  ctx: TransactionContext,
+  submission: Submission,
+  email: string,
+  mayMailVisitor: boolean
+) {
   const form = submission.evaluation!.definition;
   const { value: settings } = await ctx.formMail.get();
   const config = settings.forms.find((f) => f.formId === form.id && f.enabled);
@@ -79,6 +85,10 @@ export async function planFormMail(ctx: TransactionContext, submission: Submissi
     // The confirmation itself is the visitor response for a marketing signup. Never add a
     // second visitor-address mail beside it under the same 24-hour admission.
     if (action.kind === 'receipt' && needsConfirmation) continue;
+    if (action.kind === 'receipt' && !mayMailVisitor) {
+      ctx.log.info('form.receipt.skipped', { formId: form.id, reason: 'recipient-limited' });
+      continue;
+    }
     const copy = resolveFormMail(
       settings,
       action.template,
