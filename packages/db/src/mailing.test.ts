@@ -504,10 +504,13 @@ describe.skipIf(skip)('mailing conformance', () => {
       ...deps(mailer),
       tenants: createTenantDirectory(appDb),
       from: message.from,
+      platform: { platformOrigin: 'https://admin.example.org' },
       access: async () => DEFAULT_ACCESS,
     };
     const source = formMailSource(delivery);
-    expect((await source(event))?.text).toBe('Message: Pinned message');
+    expect((await source(event))?.text).toMatch(
+      /^Message: Pinned message\n\nView the submission: /
+    );
     // Two workers race on the same durable event/version. Provider call happens once.
     await Promise.all([
       formMailSubscriber(delivery).handle(event),

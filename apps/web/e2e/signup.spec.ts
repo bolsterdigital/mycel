@@ -1564,7 +1564,10 @@ test('conditional fields validate natively and forged inactive consent creates n
   }
   await source.fill(SOURCE);
   await question.fill('Kan ik langskomen?');
-  await page.getByLabel('Interesses', { exact: true }).selectOption(['local', 'events']);
+  // Two plain clicks keep both: a `select multiple` kept only the last.
+  const interests = page.getByRole('group', { name: 'Interesses', exact: true });
+  await interests.getByLabel('Lokaal nieuws').click();
+  await interests.getByLabel('Bijeenkomsten').click();
   // A forged checkbox is present in the POST but inactive according to validated contact_only.
   if (isA11y())
     await page.locator('[name=consent]').evaluate((input: HTMLInputElement) => {
@@ -1588,6 +1591,7 @@ test('conditional fields validate natively and forged inactive consent creates n
   const csv = Buffer.concat(chunks).toString();
   expect(csv).toContain('Kan ik langskomen?');
   expect(csv).toContain(SOURCE);
+  expect(csv).toContain('Lokaal nieuws; Bijeenkomsten');
   await page.locator('#submissions tbody a').click();
   await expect(page.getByText('Kan ik langskomen?', { exact: true })).toBeVisible();
   // A visitor decided the address: the detail shows it as text, never as a link.

@@ -30,7 +30,8 @@ export function enhance(form) {
       if (wrapper) wrapper.hidden = !active;
       for (const input of controls) {
         input.disabled = !active;
-        input.required = active && required;
+        // `required` on a box asks for that box, not for one of the group: the server judges that.
+        input.required = active && required && field.type !== 'multiple-choice';
       }
       const picked = field.presets ? controls.find((input) => input.checked) : control;
       const custom = field.customAmount;
@@ -55,7 +56,7 @@ export function enhance(form) {
       let value;
       if (field.type === 'checkbox' || field.type === 'consent') value = control.checked;
       else if (field.type === 'multiple-choice')
-        value = [...control.selectedOptions].map((o) => o.value);
+        value = controls.filter((input) => input.checked).map((input) => input.value);
       else if (raw) value = field.type === 'number' || field.type === 'amount' ? Number(raw) : raw;
       if (value !== undefined)
         values[field.id] = field.type === 'email' ? String(value).toLowerCase() : value;

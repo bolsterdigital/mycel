@@ -228,6 +228,29 @@
           </div>
         {/if}
       </fieldset>
+    {:else if field.type === 'multiple-choice'}
+      {@const posted = mine?.values?.[field.name]}
+      <!-- A box per choice: a `select multiple` keeps only the last plain click. No native
+           `required`, which would ask for every box; the server asks for at least one. -->
+      <fieldset class="field choices" data-form-field aria-describedby={describedBy}>
+        <legend>{field.label}</legend>
+        {#if field.help}<p id="{id}-help">{field.help}</p>{/if}
+        {#if error}<p class="error" id="{id}-error">{error}</p>{/if}
+        {#each field.options ?? [] as option, i (option.value)}
+          <label
+            ><input
+              id={i ? `${id}-${i}` : id}
+              type="checkbox"
+              name={field.name}
+              value={option.value}
+              aria-invalid={error ? 'true' : undefined}
+              checked={Array.isArray(posted)
+                ? posted.includes(option.value)
+                : posted === option.value}
+            /><span>{option.label}</span></label
+          >
+        {/each}
+      </fieldset>
     {:else if field.type === 'consent' || field.type === 'checkbox'}
       <div class="field check" data-form-field>
         {#if error}<p class="error" id="{id}-error">{error}</p>{/if}
@@ -266,23 +289,19 @@
             aria-invalid={error ? 'true' : undefined}
             aria-describedby={describedBy}>{textValue(field.name)}</textarea
           >
-        {:else if field.type === 'choice' || field.type === 'multiple-choice'}
+        {:else if field.type === 'choice'}
           <select
             autocomplete="off"
             {id}
             name={field.name}
-            multiple={field.type === 'multiple-choice'}
             required={field.required}
             aria-invalid={error ? 'true' : undefined}
             aria-describedby={describedBy}
           >
-            {#if field.type === 'choice'}<option value=""></option>{/if}
+            <option value=""></option>
             {#each field.options ?? [] as option (option.value)}
-              <option
-                value={option.value}
-                selected={Array.isArray(mine?.values?.[field.name])
-                  ? mine?.values?.[field.name]?.includes(option.value)
-                  : textValue(field.name) === option.value}>{option.label}</option
+              <option value={option.value} selected={textValue(field.name) === option.value}
+                >{option.label}</option
               >
             {/each}
           </select>

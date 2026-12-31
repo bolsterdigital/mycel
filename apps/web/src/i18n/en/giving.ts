@@ -303,6 +303,14 @@ export const giving = {
     'Save to turn organisation notifications and receipt emails on or off. Required opt-in emails still go out.',
   'admin.forms.mailOn': 'On',
   'admin.forms.mailOff': 'Off',
+  'admin.forms.mailOffForm': 'Off, because form mail is off',
+  'admin.forms.mailLeaves': 'Form mail is on. Whatever is on below is sent.',
+  'admin.forms.mailStays': 'No mail goes out: form mail is off. Submissions are still kept.',
+  'admin.forms.mailSwitch': 'Turn form mail on or off',
+  'admin.forms.allAnswers': 'All answers',
+  'admin.forms.whenReceipt': 'When should this confirmation go out?',
+  'admin.forms.notificationHint':
+    'Leave subject and message empty for the standard mail with every answer. Every notification ends with a link to the submission.',
   'admin.forms.visitorConfirmation': 'Confirmation for the person submitting',
   'admin.forms.customConfirmation': 'Use custom opt-in copy',
   'admin.forms.customConfirmationHint': 'With this off, opt-in emails use the platform copy.',
@@ -345,8 +353,6 @@ export const giving = {
   'admin.forms.noReplay': 'No new attempt needs to be scheduled.',
   'admin.forms.exportMax':
     'The CSV contains the first {n} submissions. Narrow the date range or address search to export fewer rows.',
-  'admin.forms.yes': 'Yes',
-  'admin.forms.no': 'No',
   'admin.forms.pending': 'Pending',
   'admin.forms.sent': 'Sent',
   'admin.forms.unknown': 'Unknown: reconcile before retry',

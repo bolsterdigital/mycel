@@ -2,7 +2,7 @@
 <script lang="ts">
   import '#lib/admin/forms/navigation.css';
   import { page } from '$app/state';
-  import { formDefinitionName, pick } from '@mycel/core';
+  import { formDefinitionName, pick, pickAny } from '@mycel/core';
   import {
     Actions,
     Button,
@@ -238,28 +238,31 @@
               >{/snippet}</Field
           >
           {#each definition.fields as f}
+            {@const label = pickAny(f.label, data.locale, data.tenant.defaultLocale) ?? f.name}
             {#if ['checkbox', 'consent'].includes(f.type)}<Checkbox
                 id="sample-{f.name}"
                 name="sample.{f.name}"
-                label={f.name}
+                {label}
                 checked={sample?.values[f.name] === true}
               />
             {:else if f.type === 'choice' || f.type === 'multiple-choice'}
-              <Field id="sample-{f.name}" label={f.name} locale={data.locale}
+              <Field id="sample-{f.name}" {label} locale={data.locale}
                 >{#snippet control(a)}<select
                     {...a}
                     name="sample.{f.name}"
                     multiple={f.type === 'multiple-choice'}
                     >{#each f.options as o}<option
                         value={o.value}
-                        selected={sampleSelected(f.name, o.value)}>{o.value}</option
+                        selected={sampleSelected(f.name, o.value)}
+                        >{pickAny(o.label, data.locale, data.tenant.defaultLocale) ??
+                          o.value}</option
                       >{/each}</select
                   >{/snippet}</Field
               >
             {:else}<Field
                 id="sample-{f.name}"
                 name="sample.{f.name}"
-                label={f.name}
+                {label}
                 locale={data.locale}
                 value={sampleText(f.name) ?? (f.type === 'hidden' ? f.value : '')}
               />{/if}

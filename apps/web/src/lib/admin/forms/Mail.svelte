@@ -6,7 +6,16 @@
      button that opens it, and folds in there for its condition and its template. -->
 <script lang="ts">
   import '../navigation/menu-list.css';
-  import { Actions, Button, Checkbox, Field, Fieldset, Fold, RowAction } from '../ui/index.js';
+  import {
+    Actions,
+    Button,
+    Checkbox,
+    Field,
+    Fieldset,
+    Fold,
+    Notice,
+    RowAction,
+  } from '../ui/index.js';
   import { fill, ui } from '../../../i18n/index.js';
   import {
     JOINING_KINDS,
@@ -64,6 +73,23 @@
       code: `{{field:${field.id ?? field.name}}}`,
     }))
   );
+  const answers = $derived({ label: t('admin.forms.allAnswers'), code: '{{answers}}' });
+  /** Whether mail really leaves: an action can be on while the form's mail is off. */
+  const leaves = (action: FormMailAction) =>
+    t(
+      !action.enabled
+        ? 'admin.forms.mailOff'
+        : config?.enabled
+          ? 'admin.forms.mailOn'
+          : 'admin.forms.mailOffForm'
+    );
+  const facts = (action: FormMailAction) =>
+    [
+      leaves(action),
+      ...(action.when
+        ? [conditionText(action.when, { fields: form.fields, t, locale, fallback })]
+        : []),
+    ].join(' · ');
   const visible = (section: string) => !editable || edit === section;
   const posted = $derived(draft?.fields);
   const missingAction = $derived(
@@ -98,6 +124,11 @@
 {#if editable && tokens.length}<AdminScript src="/_admin/mail-fields.js" />{/if}
 
 <div class="ui-fields">
+  {#if config?.enabled}
+    <p>{t('admin.forms.mailLeaves')}</p>
+  {:else}
+    <Notice tone="warning" live={false}><p>{t('admin.forms.mailStays')}</p></Notice>
+  {/if}
   {#if visible('delivery')}
     <form {...editor}>
       {@render base('mailSettings')}
@@ -112,7 +143,7 @@
       <Actions><Button disabled={!editable}>{t('admin.forms.save')}</Button></Actions>
     </form>
   {:else}
-    {@render destination('edit:delivery', t('admin.forms.mailEnabled'))}
+    {@render destination('edit:delivery', t('admin.forms.mailSwitch'))}
   {/if}
 
   <h3>{t('admin.forms.visitorConfirmation')}</h3>
@@ -133,6 +164,7 @@
   {:else if !joins && visible('receipt')}
     {@render editReceipt(receipt)}
   {:else}
+    {#if !joins}<p>{receipt ? facts(receipt) : t('admin.forms.mailOff')}</p>{/if}
     {@render destination(
       joins ? 'edit:confirmation' : 'edit:receipt',
       t('admin.forms.visitorConfirmation')
@@ -150,12 +182,6 @@
       {#each notifications as action (action.id)}
         {@const section = 'action:' + action.id}
         {@const title = action.recipients.join(', ')}
-        {@const facts = [
-          t(action.enabled ? 'admin.forms.mailOn' : 'admin.forms.mailOff'),
-          ...(action.when
-            ? [conditionText(action.when, { fields: form.fields, t, locale, fallback })]
-            : []),
-        ]}
         <li id="mail-{action.id}">
           {#if visible(section)}
             <div class="ui-menu-item">
@@ -167,7 +193,7 @@
           {:else}
             <div class="ui-menu-item navigation">
               <RowAction {title} {...go('edit:' + section)}>
-                {facts.join(' · ')}
+                {facts(action)}
                 {#snippet actions()}
                   <Button
                     variant="link"
@@ -269,7 +295,12 @@
   {#if command}<input type="hidden" name="command" value={command} />{/if}
 {/snippet}
 
-{#snippet copyFields(id: string, value: FormMailAction['template']['override'], allowTokens = true)}
+{#snippet copyFields(
+  id: string,
+  value: FormMailAction['template']['override'],
+  allowTokens = true,
+  allAnswers = false
+)}
   <CopyFields
     id="{id}-subject"
     prefix="subject"
@@ -287,14 +318,14 @@
     {locale}
     {locales}
     value={copy('text', value?.text)}
-    insert={allowTokens ? tokens : []}
+    insert={allowTokens ? [...(allAnswers ? [answers] : []), ...tokens] : []}
     {editable}
     multiline
   />
 {/snippet}
 
-{#snippet reference(id: string, ref?: FormMailAction['template'])}
-  {@render copyFields(id, ref?.override)}
+{#snippet reference(id: string, ref?: FormMailAction['template'], allAnswers = false)}
+  {@render copyFields(id, ref?.override, true, allAnswers)}
   {@const chosen = posted ? posted.templateId : ref?.templateId}
   {#if state.value.templates.length || chosen}
     <Field
@@ -329,19 +360,17 @@
       disabled={!editable}
     />
     {@render reference('receipt', action?.template)}
-    {#if action?.when || posted?.['when.mode']}
-      <Condition
-        fold
-        scope="receipt"
-        prefix="when"
-        label={t('admin.forms.condition')}
-        {locale}
-        {fallback}
-        fields={form.fields}
-        value={action?.when}
-        {posted}
-      />
-    {/if}
+    <Condition
+      fold
+      scope="receipt"
+      prefix="when"
+      label={t('admin.forms.whenReceipt')}
+      {locale}
+      {fallback}
+      fields={form.fields}
+      value={action?.when}
+      {posted}
+    />
     <Actions><Button disabled={!editable}>{t('admin.forms.save')}</Button></Actions>
   </form>
 {/snippet}
@@ -386,7 +415,8 @@
       value={action?.when}
       {posted}
     />
-    {@render reference(id, action?.template)}
+    <p class="ui-hint">{t('admin.forms.notificationHint')}</p>
+    {@render reference(id, action?.template, true)}
     <Actions stack>
       <Button disabled={!editable}>{t('admin.forms.save')}</Button>
       {#if action}

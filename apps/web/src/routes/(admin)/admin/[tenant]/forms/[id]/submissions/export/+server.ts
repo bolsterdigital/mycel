@@ -13,6 +13,7 @@ export const POST: RequestHandler = async ({ locals, url, params }) => {
   const file = await loaded(
     runtime().invoker.run(useCases.exportFormSubmissions, principal, {
       formId: params.id,
+      locale: locals.lang,
       ...submissionFilters(url.searchParams, zone),
     })
   );

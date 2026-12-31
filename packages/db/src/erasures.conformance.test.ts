@@ -222,6 +222,7 @@ describe.skipIf(skip)('erasure conformance', () => {
           tenants: createTenantDirectory(appDb),
           uow: mailUow,
           from: { email: 'noreply@example.org' },
+          platform: { platformOrigin: 'https://admin.example.org' },
           access: async () => DEFAULT_ACCESS,
         }).handle(event);
       }

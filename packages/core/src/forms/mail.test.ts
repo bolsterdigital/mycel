@@ -24,6 +24,7 @@ import { confirmationMailSource } from '../mailing/confirmation.js';
 import { supporterIngestSubscriber } from '../supporters/service.js';
 import { rebuildProjection } from '../supporters/model.js';
 import { reconcileMail } from '../mailing/send-attempts.js';
+import type { FieldValue } from './fields.js';
 import type { FormMailSettings } from './mail-model.js';
 import { PARTICIPATION_REQUESTED } from './events.js';
 import { principal } from '../testing/index.js';
@@ -39,6 +40,7 @@ describe('form mail actions', () => {
     mailer,
     tenants: new MemoryTenants([probeTenant(TENANT)]),
     from: { email: 'verified@example.org', name: 'Installation' },
+    platform: { platformOrigin: 'https://admin.example.org' },
     access: async () => DEFAULT_ACCESS,
     reconcileLagMs: 0,
   });
@@ -133,7 +135,7 @@ describe('form mail actions', () => {
     expect(mailer.sent[0]).toMatchObject({
       from: { email: 'verified@example.org', name: 'Probe' },
       to: { email: 'operator@example.org' },
-      subject: '[Test] Team question',
+      subject: '[Test] Team Ask a question',
       text: 'Message: <b>Hello</b>',
       stream: 'transactional',
     });
@@ -199,7 +201,11 @@ describe('form mail actions', () => {
     settings.templates[0]!.text.en = 'Edited later';
     await configure(settings);
     const source = formMailSource(deps());
-    expect((await source(original))?.text).toBe('Message: <b>Hello</b>');
+    const link = `https://admin.example.org/admin/probe/forms/${FORM}/submissions/${id}`;
+    expect((await source(original))?.text).toBe(
+      `Message: <b>Hello</b>\n\nView the submission: ${link}`
+    );
+    expect((await source(original))?.html).toContain(`<a href="${link}">View the submission</a>`);
     expect((await source(original))?.html).toContain('&lt;b&gt;Hello&lt;/b&gt;');
     const sender = formMailSubscriber(deps());
     await sender.handle(original);
@@ -213,7 +219,7 @@ describe('form mail actions', () => {
     await submit('second@example.org', { topic: 'other', message: 'forged inactive' });
     const other = events()[1]!;
     expect((await source(other))?.to.email).toBe('other@example.org');
-    expect((await source(other))?.text).toBe('Local other message');
+    expect((await source(other))?.text).toMatch(/^Local other message\n\nView the submission: /);
     expect(events()).toHaveLength(2);
     // A copied event with a fresh id cannot create a second intent for the pinned action.
     expect(await source({ ...original, id: OTHER })).toBeNull();
@@ -226,9 +232,12 @@ describe('form mail actions', () => {
     const typed = 'https://example.org/bron?a=1&b="<x>"';
     await submit('url@example.org', { source_url: typed });
     const mail = await formMailSource(deps())(events()[0]!);
-    expect(mail?.text).toBe(`Source: ${typed}`);
+    expect(mail?.text).toMatch(/^Source: .*\n\nView the submission: /);
+    expect(mail?.text).toContain(`Source: ${typed}\n`);
     expect(mail?.html).toContain('https://example.org/bron?a=1&amp;b=&quot;&lt;x&gt;&quot;');
-    expect(mail?.html).not.toMatch(/<a\b|href=/i);
+    // The one link is ours, to the submission.
+    expect(mail?.html.match(/<a\b/gi)).toHaveLength(1);
+    expect(mail?.html).toContain('<a href="https://admin.example.org/');
   });
   it('previews the same predicates and explicitly names tenant/local/platform inheritance', async () => {
     const preview = await invoker.run(useCases.previewFormMail, admin, {
@@ -467,6 +476,77 @@ describe('form mail actions', () => {
       expect(sentTo().slice(3)).toEqual(['office@example.org', 'visitor@example.org']);
     }
   );
+  const office = (template: FormMailSettings['forms'][0]['actions'][0]['template'] = {}) => {
+    const settings = probeFormMail(FORM);
+    settings.forms[0]!.actions = [
+      {
+        id: 'notify',
+        kind: 'notification',
+        enabled: true,
+        recipients: ['office@example.org'],
+        template,
+      },
+    ];
+    return settings;
+  };
+  const answer = (values: Record<string, FieldValue>, email = 'visitor@example.org') =>
+    invoker.run(useCases.submitForm, admin, {
+      formId: FORM,
+      locale: 'nl',
+      values: { email, contact_only: true, topic: 'question', message: 'Een\ntwee', ...values },
+    });
+  const textOf = (n = 0) => (events()[n]!.props['copy'] as { text: string }).text;
+  it('tells the organisation every answer in the words the visitor saw', async () => {
+    await configure(office());
+    await answer({ interests: ['local', 'events'], count: 3 });
+    const text = textOf();
+    expect(text).toMatch(/^Er is een nieuwe formulierinzending ontvangen\.\n\n/);
+    expect(text).toContain('Interesses: Lokaal nieuws, Bijeenkomsten');
+    expect(text).toContain('Je vraag:\nEen\ntwee');
+    expect(text).toContain('Aantal personen: 3');
+    expect(text).toContain(': Ja');
+    // Never the stored key, an empty optional answer or a field the visitor did not see.
+    expect(text).not.toMatch(/local,|true|Telefoonnummer|public-corpus/);
+  });
+  it('leaves the answers out of own copy unless the editor inserts them, and never mails them to a visitor', async () => {
+    await configure(office({ override: { text: { nl: 'Nieuw: {{field:interests}}' } } }));
+    await answer({ interests: ['events'] });
+    expect(textOf()).toBe('Nieuw: Bijeenkomsten');
+    await configure(office({ override: { text: { nl: 'Zie:\n{{answers}}' } } }));
+    await answer({}, 'second@example.org');
+    expect(textOf(1)).toContain('E-mailadres: second@example.org');
+
+    const receipt = office({ override: { text: { nl: '{{answers}}' } } });
+    receipt.forms[0]!.actions[0] = {
+      ...receipt.forms[0]!.actions[0]!,
+      kind: 'receipt',
+      recipients: [],
+    };
+    const confirmation = office();
+    confirmation.forms[0]!.confirmation = { override: { text: { nl: '{{answers}}' } } };
+    for (const refused of [
+      receipt,
+      confirmation,
+      office({ override: { subject: { nl: '{{answers}}' } } }),
+    ])
+      await expect(configure(refused)).rejects.toMatchObject({ code: 'invalid_input' });
+  });
+  it('keeps a submission whose answers are longer than a mail may be', async () => {
+    await configure(office({ override: { text: { nl: '{{answers}}'.repeat(1000) } } }));
+    expect(await answer({})).toMatchObject({ status: 'accepted' });
+    expect(textOf()).toHaveLength(20000);
+  });
+  // Twenty mails an hour to one address is a limit on mail, not on registrations.
+  it('keeps the twenty-first submission of an hour and leaves out only its mail', async () => {
+    await configure(office());
+    for (let n = 0; n < 21; n++)
+      expect(await answer({}, `v${n}@example.org`)).toMatchObject({ status: 'accepted' });
+    expect(uow.store.for(TENANT).submissions.size).toBe(21);
+    expect(events()).toHaveLength(20);
+    clock.advance(3_600_000);
+    await answer({}, 'later@example.org');
+    expect(events()).toHaveLength(21);
+  });
   it('ignores inactive inherited-key predicates and gives equal action versions to different submissions', async () => {
     const form = conditionalProbeForm(FORM);
     form.fields.splice(2, 0, {

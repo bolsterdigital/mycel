@@ -308,6 +308,15 @@ export const giving: Partial<Record<UiKey, string>> = {
     'Sla op om meldingen en ontvangstbevestigingen aan of uit te zetten. Verplichte opt-inmails gaan altijd uit.',
   'admin.forms.mailOn': 'Aan',
   'admin.forms.mailOff': 'Uit',
+  'admin.forms.mailOffForm': 'Uit, want formuliermail staat uit',
+  'admin.forms.mailLeaves': 'Formuliermail staat aan. Wat hieronder aan staat, wordt verstuurd.',
+  'admin.forms.mailStays':
+    'Er gaat geen mail uit: formuliermail staat uit. Inzendingen worden wel bewaard.',
+  'admin.forms.mailSwitch': 'Formuliermail aan- of uitzetten',
+  'admin.forms.allAnswers': 'Alle antwoorden',
+  'admin.forms.whenReceipt': 'Wanneer gaat deze bevestiging uit?',
+  'admin.forms.notificationHint':
+    'Laat onderwerp en bericht leeg voor de standaardmail met alle antwoorden. Onder elke melding staat een link naar de inzending.',
   'admin.forms.visitorConfirmation': 'Bevestiging aan de invuller',
   'admin.forms.customConfirmation': 'Eigen tekst voor opt-in gebruiken',
   'admin.forms.customConfirmationHint':
@@ -352,8 +361,6 @@ export const giving: Partial<Record<UiKey, string>> = {
   'admin.forms.noReplay': 'Er hoeft geen nieuwe poging te worden ingepland.',
   'admin.forms.exportMax':
     'De CSV bevat de eerste {n} inzendingen. Verklein de periode of zoek op adres om minder rijen te exporteren.',
-  'admin.forms.yes': 'Ja',
-  'admin.forms.no': 'Nee',
   'admin.forms.pending': 'In wachtrij',
   'admin.forms.sent': 'Verzonden',
   'admin.forms.unknown': 'Onbekend: eerst reconciliëren',
