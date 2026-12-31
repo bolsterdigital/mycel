@@ -11,6 +11,7 @@
      In a campaign index (MY-292) a card says its kind and, unless open, where participation
      stands, in place of the date, and shows the public count as the campaign card does; a
      hidden counter shows nothing. The list layout names a phase other than open after the title.
+     An event keeps its moment in both: a sign-up for an evening says when the evening is.
      With an archive the block ends in plain page links (`?p=2`), no JavaScript. An empty overview
      renders nothing unless its visitor filters can still be changed. -->
 <script lang="ts">
@@ -60,6 +61,9 @@
               {#snippet metadata()}
                 {#if entry.campaign}
                   {@const c = entry.campaign}
+                  {#if entry.event}
+                    <time class="overview-date" datetime={entry.date.iso}>{entry.date.label}</time>
+                  {/if}
                   <span class="campaign-kind">
                     {campaignCopy.kind[c.kind]}{c.phase === 'open'
                       ? ''
@@ -102,6 +106,9 @@
             {:else}
               <a href={withBase(model.base, entry.href)}>{entry.title}</a>
               {#if entry.campaign}
+                {#if entry.event}
+                  <time class="overview-date" datetime={entry.date.iso}>{entry.date.label}</time>
+                {/if}
                 {#if entry.campaign.phase !== 'open'}<span class="overview-access"
                     >{campaignCopy.phase[entry.campaign.phase]}</span
                   >{/if}

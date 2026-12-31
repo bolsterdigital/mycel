@@ -204,6 +204,59 @@ describe('an agenda in the render model', () => {
   });
 });
 
+// A campaign's card names its kind where the date stands. An event is the exception: a list of
+// what is coming must say when, so the moment stays beside the kind, as cards and as a list.
+describe('an event with a campaign', () => {
+  const signup = (event: boolean, phase: 'open' | 'closed' = 'open') => ({
+    ...entry(1),
+    type: 'page' as const,
+    event: event
+      ? {
+          startsAt: '2026-12-01T20:00',
+          endsAt: null,
+          location: null,
+          onlineUrl: null,
+          timeZone: 'Europe/Amsterdam',
+        }
+      : null,
+    campaign: {
+      campaignId: '01900000-0000-7000-8000-00000000e201',
+      kind: 'signup' as const,
+      phase,
+      counter: null,
+    },
+  });
+  const html = (locale: string, layout: string, e: ReturnType<typeof signup>) =>
+    resolveDocument(
+      {
+        form: async () => null,
+        media: async () => null,
+        itemPath: async () => null,
+        overview: async () => ({ entries: [e], older: false }),
+      },
+      { locale, title: 'Agenda', blocks: [projectBlock(block('s', { layout }), locale)] },
+      { base: '', fallbackLocale: 'nl', timeZone: 'Europe/Amsterdam' }
+    ).then((model) => render(Blocks, { props: { model } }).body.replace(/<!--[^>]*-->/g, ''));
+
+  it.each([
+    ['nl', '1 december 2026'],
+    ['en', 'December 1, 2026'],
+  ])('says when it takes place beside the kind, in %s', async (locale, day) => {
+    for (const layout of ['cards', 'list']) {
+      const shown = await html(locale, layout, signup(true, 'closed'));
+      expect(shown).toContain('<time class="overview-date" datetime="2026-12-01T20:00">');
+      expect(shown).toContain(day);
+      expect(shown).toMatch(/overview-date[\s\S]*(campaign-kind|overview-access)/);
+    }
+  });
+
+  it('keeps the kind in place of the publication date for a campaign that is no event', async () => {
+    for (const layout of ['cards', 'list']) {
+      expect(await html('nl', layout, signup(false))).not.toContain('<time');
+    }
+  });
+});
+
 // MY-277: a card whose item has no image along its chain shows the site's placeholder in the
 // image area, decorative; without a site (a fixture) it has no image area, as before.
 describe('a card without an image', () => {

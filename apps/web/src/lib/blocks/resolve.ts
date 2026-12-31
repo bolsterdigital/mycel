@@ -290,7 +290,8 @@ export async function resolveIntro(
  */
 /**
  * The time an overview card shows: an event's when (as its own header writes it) and place,
- * else the first publication as a date.
+ * else the first publication as a date. `event` says which of the two it is: a card that
+ * names its campaign in place of the date still says when an event takes place.
  */
 export function overviewWhen(
   e: Pick<Overview['entries'][number], 'date' | 'event'>,
@@ -302,6 +303,7 @@ export function overviewWhen(
     return {
       date: { iso: when.iso, label: when.label },
       place: where?.text ?? online?.text ?? null,
+      event: true,
     };
   }
   const at = new Date(e.date);
@@ -311,6 +313,7 @@ export function overviewWhen(
       label: new Intl.DateTimeFormat(locale, { timeZone: tz, dateStyle: 'long' }).format(at),
     },
     place: null,
+    event: false,
   };
 }
 
