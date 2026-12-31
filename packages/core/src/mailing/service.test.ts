@@ -67,6 +67,7 @@ describe('mailing.opt_in.confirm', () => {
       status: 'confirmed',
       locale: 'nl',
       purpose: 'subscription',
+      list: 'newsletter',
     });
     expect(uow.store.outbox).toHaveLength(1);
     expect(uow.store.outbox[0]).toMatchObject({
@@ -92,6 +93,7 @@ describe('mailing.opt_in.confirm', () => {
       status: 'already_confirmed',
       locale: 'nl',
       purpose: 'subscription',
+      list: 'newsletter',
     });
     expect(uow.store.outbox).toHaveLength(1);
   });
@@ -119,8 +121,18 @@ describe('mailing.opt_in.confirm', () => {
 
   it('previews without writing: pending, then already confirmed, never an event', async () => {
     const t = await token();
-    expect(await preview(t)).toEqual({ status: 'pending', locale: 'nl', purpose: 'subscription' });
-    expect(await preview(t)).toEqual({ status: 'pending', locale: 'nl', purpose: 'subscription' });
+    expect(await preview(t)).toEqual({
+      status: 'pending',
+      locale: 'nl',
+      purpose: 'subscription',
+      list: 'newsletter',
+    });
+    expect(await preview(t)).toEqual({
+      status: 'pending',
+      locale: 'nl',
+      purpose: 'subscription',
+      list: 'newsletter',
+    });
     expect((await stored())?.confirmedAt).toBeNull();
     expect(uow.store.outbox).toHaveLength(0);
 
@@ -131,6 +143,7 @@ describe('mailing.opt_in.confirm', () => {
       status: 'already_confirmed',
       locale: 'nl',
       purpose: 'subscription',
+      list: 'newsletter',
     });
     expect(await stored()).toEqual(before);
     expect(uow.store.outbox).toHaveLength(0);
@@ -161,6 +174,7 @@ describe('mailing.opt_in.confirm', () => {
       status: 'confirmed',
       locale: 'nl',
       purpose: 'subscription',
+      list: 'newsletter',
     });
     expect(uow.store.outbox).toHaveLength(1);
     expect(uow.store.outbox[0]?.props).toMatchObject({
@@ -177,11 +191,17 @@ describe('mailing.opt_in.confirm', () => {
     });
     if (result.status !== 'accepted') throw new Error(result.status);
     const t = await token({ submissionId: result.submissionId });
-    expect(await preview(t)).toEqual({ status: 'pending', locale: 'en', purpose: 'subscription' });
+    expect(await preview(t)).toEqual({
+      status: 'pending',
+      locale: 'en',
+      purpose: 'subscription',
+      list: 'newsletter',
+    });
     expect(await confirm(t)).toEqual({
       status: 'confirmed',
       locale: 'en',
       purpose: 'subscription',
+      list: 'newsletter',
     });
   });
 

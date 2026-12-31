@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Moment from '#lib/components/public/Moment.svelte';
   import type { PageProps } from './$types';
   let { data }: PageProps = $props();
 </script>
@@ -7,14 +8,4 @@
   <title>{data.title}</title>
 </svelte:head>
 
-<main class="page">
-  <h1>{data.title}</h1>
-  {#if data.message}<p class="form-confirmation">{data.message}</p>{/if}
-  <p><a href={data.back.href}>{data.back.label}</a></p>
-</main>
-
-<style>
-  .form-confirmation {
-    white-space: pre-line;
-  }
-</style>
+<Moment title={data.title} lines={data.lines} links={data.links} />

@@ -60,6 +60,9 @@ const NAME = 'Actiecomité Stille Straat';
 const TITLE = { nl: 'Geef de straat terug', en: 'Give the street back' };
 /** A page whose address is also a route that stays open for mail. */
 const SHADOWED = 'Stille pagina';
+/** A newsletter with one edition, to which the page after a confirmation would lead. */
+const LIST = 'stille-post';
+const EDITION = 'Eerste stille editie';
 
 /** A closed site with one administrator and an open petition. */
 async function closedSite(project: string) {
@@ -107,6 +110,25 @@ async function closedSite(project: string) {
       revisionId: shadowed.revision.id,
       locale: 'nl',
     });
+    await invoker.run(useCases.createForm, system, { kind: 'signup', list: LIST });
+    const edition = await invoker.run(useCases.createItem, system, {
+      slug: 'eerste-editie',
+      document: {
+        type: 'article',
+        profile: 'edition',
+        defaultLocale: 'nl',
+        locales: ['nl', 'en'],
+        title: { nl: EDITION, en: EDITION },
+        blocks: [],
+        delivery: { email: { listId: LIST, subject: { nl: EDITION, en: EDITION } } },
+      },
+    });
+    for (const locale of ['nl', 'en'])
+      await invoker.run(useCases.publishItem, system, {
+        itemId: edition.item.id,
+        revisionId: edition.revision.id,
+        locale,
+      });
     const { updatedAt } = await invoker.run(useCases.getCampaign, system, {
       campaignId: campaign.id,
     });
@@ -231,6 +253,15 @@ export async function exerciseClosedSite(page: Page, browser: Browser, project: 
   await expectNoAxeViolations(visitor, { label: 'confirmation on a closed site' });
   await visitor.getByRole('button', { name: copy.confirmSign }).click();
   await expect(visitor.getByRole('heading', { level: 1, name: copy.confirmed })).toBeVisible();
+  // The answer to a subscription leads to the newsletter for who may see the site, and says our own
+  // words only to who may not, whatever list the address names.
+  const subscribed = `${site.origin}/confirm/confirmed?locale=${lang}&list=${LIST}`;
+  await page.goto(subscribed);
+  await expect(page.locator('main a')).toContainText(EDITION);
+  await visitor.goto(subscribed);
+  await expect(visitor.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(visitor.locator('body')).not.toContainText(EDITION);
+  await expect(visitor.locator('main a')).toHaveCount(0);
   // So does leaving: the page answers, whatever this token is worth.
   const leaving = await outside.request.get(`${site.origin}/unsubscribe?token=forged`);
   expect(leaving.status()).not.toBe(403);

@@ -1083,10 +1083,8 @@ test.describe('hostnames', () => {
     // The button posts on the hostname and the outcome stays there, without the slug or the token.
     await page.goto(link);
     await page.getByRole('button', { name: 'Bevestig mijn inschrijving' }).click();
-    await expect(page).toHaveURL(`${SITE}/confirm/confirmed?locale=nl`);
-    await expect(
-      page.getByRole('heading', { level: 1, name: 'Inschrijving bevestigd' })
-    ).toBeVisible();
+    await expect(page).toHaveURL(`${SITE}/confirm/confirmed?locale=nl&list=newsletter`);
+    await expect(page.getByRole('heading', { level: 1, name: 'Je bent aangemeld' })).toBeVisible();
   });
 
   test('unknown hosts, the admin on a tenant hostname, and the allowed question', async ({

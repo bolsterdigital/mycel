@@ -201,13 +201,18 @@ describe('vertical probe in memory', () => {
       await invoker.run(useCases.previewConfirmation, visitor('ip-2'), {
         token: url.searchParams.get('token')!,
       })
-    ).toEqual({ status: 'pending', locale: 'en', purpose: 'subscription' });
+    ).toEqual({ status: 'pending', locale: 'en', purpose: 'subscription', list: 'newsletter' });
     expect(uow.store.outbox).toEqual([]);
     const click = () =>
       invoker.run(useCases.confirmSubscription, visitor('ip-2'), {
         token: url.searchParams.get('token')!,
       });
-    expect(await click()).toEqual({ status: 'confirmed', locale: 'en', purpose: 'subscription' });
+    expect(await click()).toEqual({
+      status: 'confirmed',
+      locale: 'en',
+      purpose: 'subscription',
+      list: 'newsletter',
+    });
     expect(uow.store.outbox.map((e) => e.type)).toEqual(['consent.given']);
     await uow.drain(subscribers);
     expect(
@@ -219,6 +224,7 @@ describe('vertical probe in memory', () => {
       status: 'already_confirmed',
       locale: 'en',
       purpose: 'subscription',
+      list: 'newsletter',
     });
     expect(uow.store.outbox).toHaveLength(0);
     expect(mailer.sent).toHaveLength(1);

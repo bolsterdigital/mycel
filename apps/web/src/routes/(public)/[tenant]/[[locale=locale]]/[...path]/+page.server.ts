@@ -15,7 +15,7 @@
 // on it, and answers a request that carries one `private, no-store` (`itemCacheHeaders`).
 
 import { isHttpError, redirect } from '@sveltejs/kit';
-import { OVERVIEW_MAX_PAGE, contentPath } from '@mycel/core';
+import { OVERVIEW_MAX_PAGE, blockAnchor, contentPath } from '@mycel/core';
 import { ui } from '../../../../../i18n/index.js';
 import {
   donationPath,
@@ -213,6 +213,13 @@ export const load: PageServerLoad = async ({
       ? {
           date: view.item.edition.date,
           dateLabel: editionDate?.label ?? view.item.edition.date,
+          // The element the form renders with; a form that can no longer be used renders none.
+          signup: view.model.blocks.some(
+            (block) =>
+              block.id === view.item.edition!.signup && block.type === 'form' && !!block.form
+          )
+            ? blockAnchor(view.item.edition.signup!)
+            : null,
           archive: view.item.edition.archive
             ? sitePath(
                 site,

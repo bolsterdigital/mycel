@@ -16,7 +16,7 @@ import { ui } from '../../../../i18n/index.js';
 import {
   CONFIRM_HEADERS,
   confirmButton,
-  confirmCopy,
+  confirmMoment,
   answerLocale,
   outcomePath,
 } from '#lib/server/public/confirm.js';
@@ -40,15 +40,15 @@ export const load: PageServerLoad = async ({ url, request, locals, setHeaders })
   locals.lang = locale;
   const t = ui(locale);
   // A suspended site stays readable but changes nothing (ADR 015 rule 7): no button to press.
-  const copy =
+  const moment =
     preview.status === 'pending' && site.access.status === 'suspended'
-      ? ({ title: 'site.suspended.title', body: 'site.suspended.body' } as const)
-      : confirmCopy(preview.status, preview.purpose);
+      ? { title: t('site.suspended.title'), body: t('site.suspended.body'), links: [] }
+      : await confirmMoment(site, locale, preview.status, preview, locals.closed === 'open-route');
   const confirm =
     preview.status === 'pending' && site.access.status !== 'suspended'
       ? { action: sitePath(site, '/confirm'), token, label: t(confirmButton(preview.purpose)) }
       : null;
-  return { title: t(copy.title), body: t(copy.body), confirm };
+  return { ...moment, confirm };
 };
 
 export const actions: Actions = {
@@ -56,7 +56,7 @@ export const actions: Actions = {
     setHeaders(CONFIRM_HEADERS);
     const site = requireSite(locals);
     const token = (await request.formData()).get('token');
-    if (typeof token !== 'string' || !token) redirect(303, outcomePath(site, 'invalid', undefined));
+    if (typeof token !== 'string' || !token) redirect(303, outcomePath(site, 'invalid'));
     let result;
     try {
       result = await runtime().invoker.run(
@@ -70,6 +70,6 @@ export const actions: Actions = {
       const t = ui(answerLocale(site, request, null));
       return fail(403, { title: t('site.suspended.title'), body: t('site.suspended.body') });
     }
-    redirect(303, outcomePath(site, result.status, result.locale, result.purpose));
+    redirect(303, outcomePath(site, result.status, result));
   },
 };

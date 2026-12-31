@@ -75,7 +75,7 @@ An accepted submission stores a `submissions` row (the only copy of the address,
 - `mailing.confirmation` builds the double opt-in mail in the submission's locale with a link to `/confirm?token=...` on the tenant's primary hostname and sends it once ([mail.md](mail.md)). The token carries tenant id, submission id, list and expiry, never the address.
 - `supporters.ingest` appends the event to the supporter's log, folds the projection and releases the reserved seat in the same transaction ([supporters.md](supporters.md)).
 
-Opening the link only reads (`mailing.opt_in.get`); the button on that page posts to `mailing.opt_in.confirm`, which calls `SubmissionRepository.confirm` and, for the first confirmation only, publishes `consent.given`. A link scanner therefore confirms nothing.
+Opening the link only reads (`mailing.opt_in.get`); the button on that page posts to `mailing.opt_in.confirm`, which calls `SubmissionRepository.confirm` and, for the first confirmation only, publishes `consent.given`. A link scanner therefore confirms nothing. Both answers name the `list` of a subscription. The outcome address carries it as `?list=`, and the page then links the newsletter's newest web edition and its archive, as far as those are published (`newsletterReading`, `packages/core/src/mailing/archive/reading.ts`): the name shown is the published archive page's title, never the query. On a closed site a visitor without a pass gets the text without links. The page after a signup form (`_forms/<id>/thanks`) reads the same function and says to open the mail, with the form's own thank-you text below it unless that is still the default.
 
 ## Campaign forms
 

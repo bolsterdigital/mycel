@@ -66,9 +66,7 @@ export async function exerciseFollowPodcast(page: Page, project: string) {
   await expect.poll(() => spooled(visitor).length, { timeout: 15_000 }).toBe(1);
   await page.goto(/https?:\/\/\S+\/confirm\?token=\S+/.exec(spooled(visitor)[0]!.text)![0]);
   await page.getByRole('button', { name: 'Bevestig mijn inschrijving' }).click();
-  await expect(
-    page.getByRole('heading', { level: 1, name: 'Inschrijving bevestigd' })
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Je bent aangemeld' })).toBeVisible();
 
   const headline = `Eerste aflevering ${run}`;
   await withInvoker(async (invoker) => {

@@ -12,6 +12,7 @@
   import StructuredData from '#lib/components/public/StructuredData.svelte';
   import CampaignLayout from '#lib/blocks/CampaignLayout.svelte';
   import Intro from '#lib/blocks/Intro.svelte';
+  import Moment from '#lib/components/public/Moment.svelte';
   import Prefooter from '#lib/components/public/Prefooter.svelte';
   import DossierBox from '#lib/components/public/DossierBox.svelte';
   import ReadMore from '#lib/components/public/ReadMore.svelte';
@@ -165,11 +166,7 @@
     </CampaignLayout>
   </main>
 {:else if data.view === 'thanks'}
-  <main class="page">
-    <h1>{data.title}</h1>
-    <p>{data.message}</p>
-    <p><a href={data.back.href}>{data.back.label}</a></p>
-  </main>
+  <Moment title={data.title} lines={[data.message]} links={[data.back]} />
 {:else}
   {#if data.consent}<ConsentBanner consent={data.consent} />{/if}
   <main
@@ -205,6 +202,10 @@
           <time datetime={data.edition.date}>{data.edition.dateLabel}</time>
           {#if data.edition.archive}<a href={data.edition.archive}
               >{ui(data.locale)('public.edition.all')}</a
+            >{/if}
+          <!-- The form itself stands in or under the text; from here it is one press away. -->
+          {#if data.edition.signup}<a class="button" href="#{data.edition.signup}"
+              >{ui(data.locale)('public.edition.subscribe')}</a
             >{/if}
         </div>
       {/if}
@@ -273,11 +274,15 @@
     gap: 1rem;
     align-items: center;
   }
-  .edition-date a {
+  .edition-date a:not(.button) {
     text-decoration: underline;
     display: inline-flex;
     align-items: center;
     min-block-size: 44px;
+  }
+  /* At 320 px and 200% text the label takes two lines, each of whole words. */
+  .edition-date .button {
+    hyphens: none;
   }
   .edition-neighbours a {
     flex: 1 1 14rem;
