@@ -10,6 +10,7 @@ import {
 } from './lib/campaigns/action-colours';
 import { exerciseOverview } from './lib/blocks/overview';
 import { exerciseEventPage } from './lib/events/event-page';
+import { exerciseEventRegistration } from './lib/events/registration';
 import { exerciseAgenda } from './lib/events/agenda';
 import { exercisePrefooter } from './lib/prefooter/zone';
 import { exerciseAnnouncementBar } from './lib/announcement/bar';
@@ -2087,8 +2088,11 @@ test.describe('site-settings', () => {
 
 test('one image has independent crops in three uses', ({ page }) => exerciseImagePlacement(page));
 
-test('an event page shows when and where, in its header and its data', async ({ page }) => {
+test('an event page shows when and where, and takes registrations until they close', async ({
+  page,
+}) => {
   await exerciseEventPage(page);
+  await exerciseEventRegistration(page);
 });
 
 test('an agenda lists upcoming and past events', async ({ page }) => exerciseAgenda(page));

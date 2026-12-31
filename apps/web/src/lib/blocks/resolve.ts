@@ -31,7 +31,6 @@ import type { ImagePlacement } from '@mycel/core';
 import { personPath } from '../public/person-path.js';
 import {
   wallClock,
-  formatEventRange,
   type FormDefinition,
   type PublicPersonCard,
   resolvePeopleGrid,
@@ -50,6 +49,7 @@ import {
   storiesOf,
   type VacancyFilterSelection,
   formCampaignCard,
+  formRegistration,
   type ProofChallenge,
   type Invoker,
   type MediaView,
@@ -88,6 +88,7 @@ import type {
   RenderModel,
   CardPlaceholder,
 } from './model.js';
+import { renderEvent } from './event/render.js';
 import { videoPlayerUrl, videoUrl, type RenderEvent, type RenderMeta } from './model.js';
 import { vacancyCardText } from '../public/vacancy.js';
 import { cardRecording } from './recording.js';
@@ -113,6 +114,8 @@ export interface ResolveSource {
   campaignCard?(campaignId: string, locale: string): Promise<CampaignCard>;
   /** The card of the campaign a form is bound to, or null when it is bound to none. */
   formCampaign?(formId: string, locale: string): Promise<CampaignCard | null>;
+  /** Whether an event's registration through this form is closed; null for any other form. */
+  formRegistration?(formId: string, locale: string): Promise<{ closed: boolean } | null>;
   /** The campaign a page is the landing page of, or null (ADR 038 rule 2). */
   landingCampaign?(itemId: string): Promise<LandingCampaign | null>;
   /** A `stories` block's cards in this locale (ADR 042); absent in fixtures without one. */
@@ -176,6 +179,8 @@ export function runtimeSource(deps: {
       invoker.run(useCases.getCampaignCard, reader, { campaignId, locale }),
     formCampaign: (formId, locale) =>
       readIn(uow, reader, (ctx) => formCampaignCard(ctx, formId, locale)),
+    formRegistration: (formId, locale) =>
+      readIn(uow, reader, (ctx) => formRegistration(ctx, formId, locale)),
     landingCampaign: (itemId) => readIn(uow, reader, (ctx) => landingCampaignOf(ctx, itemId)),
     stories: (props, locale) =>
       readIn(uow, reader, (ctx) => storiesOf(ctx, props, locale, defaultLocale)),
@@ -306,30 +311,6 @@ export function overviewWhen(
       label: new Intl.DateTimeFormat(locale, { timeZone: tz, dateStyle: 'long' }).format(at),
     },
     place: null,
-  };
-}
-
-export function renderEvent(
-  event: {
-    startsAt: string;
-    endsAt: string | null;
-    location: string | null;
-    onlineUrl: string | null;
-  },
-  locale: string
-): RenderEvent {
-  const t = ui(locale);
-  const label = formatEventRange(event, locale);
-  return {
-    when: { iso: event.startsAt, label, term: t('block.event.when') },
-    where: event.location ? { text: event.location, term: t('block.event.where') } : null,
-    online: event.onlineUrl
-      ? {
-          href: event.onlineUrl,
-          text: new URL(event.onlineUrl).host,
-          term: t('block.event.online'),
-        }
-      : null,
   };
 }
 
@@ -470,10 +451,14 @@ export async function resolveDocument(
     for (const ref of referencesOf(b).filter((ref) => ref.type === 'media' || ref.type === 'item'))
       (ref.type === 'media' ? mediaIds : itemIds).add(ref.refId);
   const gates = new Map<string, CampaignCard | null>();
+  /** Forms of an event that no longer takes registrations. */
+  const over = new Set<string>();
   for (const b of blocks)
     if ((b.type === 'form' || b.type === 'signup-form') && !gates.has(b.props.formId)) {
       const gate = (await source.formCampaign?.(b.props.formId, locale)) ?? null;
       gates.set(b.props.formId, gate);
+      if (!gate && (await source.formRegistration?.(b.props.formId, locale))?.closed)
+        over.add(b.props.formId);
       if (gate?.available && gate.phase !== 'open' && gate.landing.imageId)
         mediaIds.add(gate.landing.imageId);
     }
@@ -603,6 +588,10 @@ export async function resolveDocument(
     if (formId === landing?.formId) return { id, type: 'form', variant, width, form: null };
     const gate = gates.get(formId) ?? null;
     const form = forms.get(formId) ?? null;
+    if (over.has(formId))
+      return options.diagnose
+        ? { id, type: 'form', variant, width, form, diagnosis: 'registration' }
+        : { id, type: 'form', variant, width, form: null, registrationClosed: true };
     if (!gate || (gate.available && gate.phase === 'open'))
       return { id, type: 'form', variant, width, form };
     // The admin preview keeps the form, which does not post there, and says what the public page

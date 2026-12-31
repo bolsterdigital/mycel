@@ -293,6 +293,8 @@ export const blocks: Partial<Record<UiKey, string>> = {
     'De pagina van deze campagne is afgeschermd; de kaart toont niets.',
   'admin.block.campaign.form.upcoming':
     'Alleen in dit voorbeeld: de deelname is nog niet geopend, dus de site toont hier "Meedoen kan nog niet" in plaats van het formulier.',
+  'admin.block.campaign.form.registration':
+    'De openbare pagina zegt hier dat aanmelden gesloten is. Het formulier staat alleen in dit voorbeeld.',
   'admin.block.campaign.form.closed':
     'Alleen in dit voorbeeld: de deelname is gesloten, dus de site toont hier de stand in plaats van het formulier.',
   'admin.block.campaign.form.draft':

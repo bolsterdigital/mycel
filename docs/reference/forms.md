@@ -52,6 +52,10 @@ The rate limiter runs in the use case's transaction, so a refusal must commit: `
 
 `form.list` requires `content:write`. Each list entry includes `updatedAt`, the timestamp of creation or the last change to the definition. Older rows without edit history return `null` until the first change. Saving an unchanged definition preserves this timestamp. It is separate from the definition fingerprint. `form.create` and `form.update` require both `content:write` and `content:publish`, because these definitions are live. Updating requires the fingerprint returned by `form.get`; a stale definition is a conflict. The update rejects broken references in configured mail actions and feeds. Stored submission snapshots remain unchanged. Submission reads and downloads follow the submission rules above. Mail authoring, sending and connection configuration retain the separate capabilities described below.
 
+## An event's form
+
+An event page can name a form to register with ([content-model.md](content-model.md)). `form.submit` then reads that event's published revision, in the locale of the submission or else the default one, and refuses with a `conflict` whose issue is `event.registration-closed` once registration is over. Trusted callers are refused as well. The check runs before the spam counters, beside that of a closed campaign, and writes nothing. The public page answers `403` with a sentence of its own. The participants are the form's submissions, with the same filters and export.
+
 ## The order of checks in `form.submit`
 
 For an anonymous principal (the public site) only, in this order: the honeypot must be present and empty (`honeypot`), the timing token must be valid and signed for this form (`token-invalid`) and old enough (`too-fast`), and a posted proof must verify (`proof-invalid`). A verified proof is used once: a `cooldown` on `forms.proof:<challenge>` for 24 hours refuses a second post of the same solution. An absent proof (no JavaScript) is not refused (ADR 009); the post is marked unproven.

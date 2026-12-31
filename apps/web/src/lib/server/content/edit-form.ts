@@ -44,6 +44,7 @@ import { fromArticleEditor } from '#lib/editor/article-document.js';
 import { documentFrom, type FormValues } from './content-admin.js';
 import { operationIssues, type FieldIssue } from './content-blocks.js';
 import { ISSUES } from './edit-copy.js';
+import type { UiKey } from '../../../i18n/index.js';
 
 /** The name prefix of a stored block's fields. */
 export const blockPrefix = (id: string): string => `b.${id}.`;
@@ -420,6 +421,9 @@ const DOCUMENT_FIELDS: [RegExp, string][] = [
   [/^document\.series(\.[\w-]+)?$/, 'series'],
   [/^document\.podcast(\.\w+)?$/, 'podcastId'],
   [/^document\.heroAlt(\.[\w-]+)?$/, 'heroAlt'],
+  [/^document\.event\.registration\.url$/, 'eventRegistrationUrl'],
+  [/^document\.event\.registration\.closesAt$/, 'eventRegistrationClosesAt'],
+  [/^document\.event\.registration(\.\w+)?$/, 'eventRegistration'],
   [/^document\.dossiers(\.\d+(\.itemId)?)?$/, 'dossiers'],
   // Only the newest correction comes from the form; the stored ones are read-only.
   [/^document\.corrections\.\d+\.date$/, 'correctionDate'],
@@ -436,19 +440,35 @@ const DOCUMENT_FIELDS: [RegExp, string][] = [
 const PAYWALL_WITHOUT_MARKER = 'content.access.paywall-without-marker';
 
 /**
- * The issues of a refused save that name a document field, as `{ name, message }`. A save's input
+ * The issues of a refused save that name a document field, as `{ name, message, params }`. A save's input
  * nests the document (`document.access.teaser`); a block action validates the stored document,
  * whose paths start at its root (`access.teaser`).
  */
-export function documentFieldIssues(e: UseCaseError): { name: string; message: string }[] {
+export function documentFieldIssues(
+  e: UseCaseError
+): { name: string; message: string; params?: Record<string, string> }[] {
   return e.issues
     .map((i) => {
       if (i.path === 'document.blocks' && i.message === PAYWALL_WITHOUT_MARKER)
         return { name: 'teaser', message: i.message };
       const path = i.path.startsWith('document.') ? i.path : `document.${i.path}`;
-      return { name: DOCUMENT_FIELDS.find(([re]) => re.test(path))?.[1] ?? '', message: i.message };
+      return {
+        name: DOCUMENT_FIELDS.find(([re]) => re.test(path))?.[1] ?? '',
+        message: i.message,
+        ...(i.params ? { params: i.params } : {}),
+      };
     })
     .filter((i) => i.name);
+}
+
+/** Those issues with their admin copy, none for another refusal; `otherwise` where one has none. */
+export function documentFieldCopy(e: UseCaseError, otherwise: UiKey): FieldIssue[] {
+  if (e.code !== 'invalid_input') return [];
+  return documentFieldIssues(e).map(({ name, message, params }) => ({
+    name,
+    copy: ISSUES[message] ?? otherwise,
+    ...(params ? { values: params } : {}),
+  }));
 }
 
 /**
@@ -459,10 +479,7 @@ export function documentFieldIssues(e: UseCaseError): { name: string; message: s
  */
 export function blockRefusalIssues(e: UseCaseError): FieldIssue[] {
   if (e.code !== 'invalid_input') return [];
-  const onFields = documentFieldIssues(e).map((i) => ({
-    name: i.name,
-    copy: ISSUES[i.message] ?? 'admin.block.error.invalid',
-  }));
+  const onFields = documentFieldCopy(e, 'admin.block.error.invalid');
   return onFields.length ? onFields : operationIssues(e);
 }
 

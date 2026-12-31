@@ -41,6 +41,9 @@ export const DOC_FIELDS: Record<string, UiKey> = {
   series: 'admin.content.field.series',
   dossiers: 'admin.content.dossier.title',
   podcastId: 'admin.podcast.article',
+  eventRegistration: 'admin.content.event.registration',
+  eventRegistrationUrl: 'admin.content.event.registrationUrl',
+  eventRegistrationClosesAt: 'admin.content.event.registrationCloses',
 };
 
 const isPlace = (part: string | undefined) => /^\d+$/.test(part ?? '');

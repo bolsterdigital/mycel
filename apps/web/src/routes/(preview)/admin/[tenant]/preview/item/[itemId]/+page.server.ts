@@ -1,13 +1,14 @@
 // One revision of an item in one locale, as the site will show it (lib/server/content/preview.ts). The
 // operator needs `content:read` on this site; an unknown item, revision or locale is a 404. The
 // locale's readiness issues (ADR 018 rule 9) are listed above the page, and a block that has no
-// value in this locale yet is left out of it (`projectDocument`).
-import { isUuid, projectDocument, readinessIssues, useCases } from '@mycel/core';
+// value in this locale yet is left out of it (`previewDocument`).
+import { isUuid, readinessIssues, useCases } from '@mycel/core';
 import { loaded } from '#lib/server/admin/admin-actions.js';
 import { actorNames, adminTimeZone, requireTenantPrincipal } from '#lib/server/admin/admin.js';
 import { actorLabel, when } from '#lib/server/content/content-admin.js';
 import {
   campaignNotes,
+  previewDocument,
   PREVIEW_HEADERS,
   previewBase,
   previewSite,
@@ -53,7 +54,7 @@ export const load: PageServerLoad = async ({ locals, url, params, setHeaders }) 
   });
   const resolved = await resolveDocument(
     source,
-    { locale, ...projectDocument(doc, locale) },
+    { locale, ...(await previewDocument(principal, doc, locale)) },
     {
       base,
       fallbackLocale: tenant.defaultLocale,

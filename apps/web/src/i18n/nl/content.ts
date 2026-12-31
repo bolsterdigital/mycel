@@ -300,6 +300,17 @@ export const content: Partial<Record<UiKey, string>> = {
   'admin.content.event.location': 'Plaats',
   'admin.content.event.locationHint': 'Naam en adres, zoals bezoekers ze lezen.',
   'admin.content.event.onlineUrl': 'Online adres',
+  'admin.content.event.registration': 'Aanmelden',
+  'admin.content.event.registrationHint':
+    'Bezoekers zien het bovenaan de pagina, en een formulier onder de tekst.',
+  'admin.content.event.registrationNone': 'Geen aanmelding',
+  'admin.content.event.registrationLink': 'Een link naar elders',
+  'admin.content.event.registrationForm': 'Formulier: {name}',
+  'admin.content.event.registrationUrl': 'Adres om aan te melden',
+  'admin.content.event.registrationCloses': 'Aanmelden sluit',
+  'admin.content.event.registrationClosesHint': 'Laat leeg om te sluiten als het evenement begint.',
+  'admin.content.event.participants': '{count} aanmeldingen',
+  'admin.content.event.participantsOne': '1 aanmelding',
   'admin.content.event.onlineUrlHint': 'Voor een evenement dat online te volgen is.',
   'admin.content.slug.change': 'Adres wijzigen',
   'admin.content.slug.editHint':
@@ -633,6 +644,12 @@ export const content: Partial<Record<UiKey, string>> = {
     'Een evenement met een eindtijd heeft ook een begintijd.',
   'admin.content.error.eventEndsBeforeStart': 'Het evenement eindigt vóór het begint.',
   'admin.content.error.eventOnlineUrl': 'Het online adres moet beginnen met https:// of http://.',
+  'admin.content.error.registrationUrl':
+    'Het adres om aan te melden moet beginnen met https:// of http://.',
+  'admin.content.error.registrationForm':
+    'Kies een formulier dat nog bestaat en dat niemand op een lijst zet of geld vraagt.',
+  'admin.content.error.registrationTaken':
+    'Het evenement ‘{title}’ gebruikt dit formulier al. Maak een eigen formulier, zodat de deelnemers uit elkaar blijven.',
   'admin.content.error.dossierUnavailable':
     'Een gekozen dossier is niet meer beschikbaar. Haal het weg onder Dossiers.',
   'admin.content.error.dossierTooMany': 'Kies hooguit drie dossiers.',

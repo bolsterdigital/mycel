@@ -8,6 +8,7 @@
 // editorial: off the anonymous allowlist, so anonymous principals stay out whatever they carry,
 // because drafts must never reach a public visitor (the public projection is `public.ts`).
 
+import { assertOneEventPerForm, registrationFormIssues } from './registration/registration.js';
 import { podcastLinkIssues } from './podcast/link-issues.js';
 import { z } from 'zod';
 import { assertEditionWritable } from '../mailing/edition-guard.js';
@@ -313,6 +314,7 @@ export async function referenceIssues(
     const issue = await imageIssue(ctx, mediaId, path);
     if (issue) issues.push(issue);
   }
+  issues.push(...(await registrationFormIssues(ctx, doc)));
   if (doc.type === 'page' && (doc.vacancy?.sectors?.length || doc.vacancy?.region)) {
     const { vacancyFacets } = (await ctx.siteSettings.general()).value;
     if (doc.vacancy.sectors?.some((key) => !vacancyFacets?.sectors.some((row) => row.key === key)))
@@ -479,6 +481,7 @@ export const createItem = defineUseCase({
         : document;
     const doc = finalize(ctx, first, blocks);
     await assertReferences(ctx, doc);
+    await assertOneEventPerForm(ctx, doc, null);
     return insertDraft(ctx, slug, doc, taken);
   },
 });
@@ -787,6 +790,7 @@ async function publishableRevision(
       { path: 'revisionId', message: 'campaign.landing.restricted' },
     ]);
   await assertPublishable(ctx, revision.document, locale);
+  await assertOneEventPerForm(ctx, revision.document, itemId);
   return revision;
 }
 

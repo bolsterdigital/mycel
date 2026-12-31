@@ -53,7 +53,7 @@
         </div>{/each}
     </dl>
     {#if intro.vacancy.action}
-      <div class="vacancy-apply align-center">
+      <div class="intro-action align-center">
         <Actions actions={[intro.vacancy.action]} base={model.base} />
       </div>
     {/if}
@@ -76,7 +76,18 @@
           <dd><a href={intro.event.online.href}>{intro.event.online.text}</a></dd>
         </div>
       {/if}
+      {#if intro.event.registration?.text}
+        <div>
+          <dt>{intro.event.registration.term}</dt>
+          <dd>{intro.event.registration.text}</dd>
+        </div>
+      {/if}
     </dl>
+    {#if intro.event.registration?.action}
+      <div class="intro-action align-center">
+        <Actions actions={[intro.event.registration.action]} base={model.base} />
+      </div>
+    {/if}
   {/if}
 {/snippet}
 
@@ -266,7 +277,7 @@
 {/if}
 
 <style>
-  .vacancy-apply {
+  .intro-action {
     margin-block-end: var(--space-3);
   }
 </style>

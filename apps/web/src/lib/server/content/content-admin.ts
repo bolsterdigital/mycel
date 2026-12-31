@@ -32,6 +32,7 @@ import {
   type Actor,
   type ContentDocument,
   type EventDetails,
+  type EventRegistration,
   type ContentDocumentInput,
 } from '@mycel/core';
 import { ui } from '../../../i18n/index.js';
@@ -100,6 +101,24 @@ const image = (v: FormValues, key: string, kept: string | undefined): string | u
   key in v ? one(v, key) || undefined : kept;
 
 /**
+ * How to register, from one choice: nothing, a form by its id, or a link. The address is read
+ * only beside the link it belongs to; the closing time beside either.
+ */
+function registrationFrom(
+  v: FormValues,
+  kept: EventRegistration | undefined
+): EventRegistration | undefined {
+  if (!('eventRegistration' in v)) return kept;
+  const choice = one(v, 'eventRegistration');
+  if (!choice) return undefined;
+  const closesAt = one(v, 'eventRegistrationClosesAt').trim();
+  const closes = closesAt ? { closesAt } : {};
+  return choice === 'link'
+    ? { kind: 'link', url: one(v, 'eventRegistrationUrl').trim(), ...closes }
+    : { kind: 'form', formId: choice, ...closes };
+}
+
+/**
  * An event page's when and where from the form: read where the form showed the fields
  * (`eventStartsAt` posted), kept otherwise; empty fields are absent, and nothing at all is no
  * `event`. The times are the `datetime-local` values as typed: the site's wall clock.
@@ -118,11 +137,13 @@ function eventFrom(
   const endsAt = one(v, 'eventEndsAt').trim();
   const location = optional(pick('eventLocation', doc.event?.location));
   const onlineUrl = one(v, 'eventOnlineUrl').trim();
+  const registration = registrationFrom(v, doc.event?.registration);
   const event: EventDetails = {
     ...(startsAt ? { startsAt } : {}),
     ...(endsAt ? { endsAt } : {}),
     ...(location ? { location } : {}),
     ...(onlineUrl ? { onlineUrl } : {}),
+    ...(registration ? { registration } : {}),
   };
   return Object.keys(event).length ? event : undefined;
 }
@@ -251,6 +272,11 @@ export function valuesOf(doc: ContentDocument): FormValues {
     v.eventEndsAt = doc.event?.endsAt ?? '';
     put('eventLocation', doc.event?.location);
     v.eventOnlineUrl = doc.event?.onlineUrl ?? '';
+    const registration = doc.event?.registration;
+    v.eventRegistration =
+      registration?.kind === 'form' ? registration.formId : (registration?.kind ?? '');
+    v.eventRegistrationUrl = registration?.kind === 'link' ? registration.url : '';
+    v.eventRegistrationClosesAt = registration?.closesAt ?? '';
   }
   if (doc.type === 'article') {
     put('series', doc.series);

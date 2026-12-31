@@ -18,7 +18,10 @@ import {
   CampaignCardReason,
   anonymousPrincipal,
   effectiveImages,
+  projectDocument,
   projectEvent,
+  wallClock,
+  withRegistration,
   publishedVacancy,
   type ContentDocument,
   type TenantInfo,
@@ -29,7 +32,8 @@ import {
 import { sectionPath } from '../../public/section-path.js';
 import { siteFontHref } from '../../theme/tokens.js';
 import { vacancyFacts } from '../../public/vacancy.js';
-import { renderEvent, renderMeta } from '../../blocks/resolve.js';
+import { renderEvent } from '../../blocks/event/render.js';
+import { renderMeta } from '../../blocks/resolve.js';
 import { PRIVATE_NO_STORE } from '../http/http-cache.js';
 import type { SiteTheme } from '../public/theme.js';
 import { runtime } from '../runtime.js';
@@ -60,6 +64,18 @@ export const siteReader = (site: Site) =>
   anonymousPrincipal(siteTenant(site), ['content:read', 'forms:read', 'media:read']);
 
 /**
+ * The blocks of a revision in one locale, with an event's form under them as the public page
+ * places it (`withRegistration`).
+ */
+export async function previewDocument(reader: Principal, doc: ContentDocument, locale: string) {
+  const { title, blocks } = projectDocument(doc, locale);
+  if (doc.type !== 'page' || !doc.event?.registration) return { title, blocks, registration: null };
+  const { invoker } = runtime();
+  const { timeZone } = (await invoker.run(useCases.getSiteGeneral, reader, {})).value;
+  return { title, ...withRegistration(doc, blocks, locale, wallClock(new Date(), timeZone)) };
+}
+
+/**
  * The document header of a revision in one locale, as the public page gets it (#86, #105): lead,
  * hero, an article's header choice and meta line. Authors and section are read as the editor
  * looking at the preview, since those use cases are not open to the anonymous site reader; only
@@ -83,6 +99,7 @@ export async function introOf(
   if (doc.type !== 'article') {
     // The site's zone only names the offset in structured data; the header shows the wall clock.
     const event = projectEvent(doc, locale, 'UTC');
+    const { registration } = await previewDocument(reader, doc, locale);
     const vacancy =
       doc.profile === 'vacancy'
         ? await runtime().uow.run(reader, async (ctx) =>
@@ -103,7 +120,11 @@ export async function introOf(
       action: action && label ? { label, target: action.target } : null,
       hideTitle: hidesTitle(doc.presentation?.layout, slug),
       ...(vacancy ? { vacancy: vacancyFacts(vacancy, site.tenant.name, locale) } : {}),
-      ...(event ? { event: renderEvent(event, locale) } : {}),
+      ...(event
+        ? {
+            event: renderEvent({ ...event, registration: registration ?? undefined }, locale),
+          }
+        : {}),
     };
   }
   const { invoker } = runtime();
@@ -152,7 +173,7 @@ export function campaignNotes(admin: string): {
       CampaignCardReason.options.map((r) => [r, t(`admin.block.campaign.reason.${r}`)])
     ),
     form: Object.fromEntries(
-      ([...CampaignCardReason.options, 'upcoming', 'closed'] as const).map((r) => [
+      ([...CampaignCardReason.options, 'upcoming', 'closed', 'registration'] as const).map((r) => [
         r,
         t(`admin.block.campaign.form.${r}`),
       ])

@@ -80,7 +80,7 @@ import {
   NEW_BLOCK,
   blockFormValues,
   blockIssues,
-  documentFieldIssues,
+  documentFieldCopy,
   blockIssueField,
   blockPrefix,
   formDocument,
@@ -528,7 +528,7 @@ async function commit(
     const onBlocks = e.code === 'invalid_input' ? blockIssues(e, blocks) : [];
     // A document field (canonical, tags, access, locales) is named too: it may sit on a tab
     // that is not shown, and the summary's link is the way to it.
-    const onFields = e.code === 'invalid_input' ? documentFieldIssues(e) : [];
+    const onFields = documentFieldCopy(e, body.error);
     // A refused insert comes after a save that stood: the form now edits that revision. A moved
     // address stood too (its own transaction), so the form is based on it, as `conflictValues`
     // does; on the old one, moving the address back would read as untouched (#208 review, F2).
@@ -552,7 +552,7 @@ async function commit(
               ? { error: 'admin.block.error.invalid' as const }
               : {}),
           fieldIssues: [
-            ...onFields.map((i) => ({ name: i.name, copy: ISSUES[i.message] ?? body.error })),
+            ...onFields,
             ...onBlocks.map((i) => ({
               ...blockIssueField(i.name, values, blocks, pending),
               ...blockIssueOf(i.message, i.params),

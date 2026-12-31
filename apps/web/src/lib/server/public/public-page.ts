@@ -72,8 +72,8 @@ import type { RenderCorrections, RenderIntro, RenderModel } from '../../blocks/m
 import type { AnnouncementBar } from '../../public/announcement.js';
 import { hasForm } from './has-form.js';
 import { placeRecording } from '../../blocks/recording.js';
+import { renderEvent } from '../../blocks/event/render.js';
 import {
-  renderEvent,
   renderMeta,
   resolveDocument,
   renderCorrections,

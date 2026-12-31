@@ -4,6 +4,7 @@
   import VacancyFields from './VacancyFields.svelte';
   import type { ContentProfile } from '@mycel/core';
   import type { SiteGeneral } from '@mycel/core';
+  import type { RegistrationChoices } from '#lib/server/events/registration.js';
   let {
     data,
     work,
@@ -15,6 +16,7 @@
       contentProfile: ContentProfile | null;
       vacancyFacets: SiteGeneral['vacancyFacets'];
       organisations: { id: string; name: string }[];
+      registration: RegistrationChoices | null;
     };
     work: string;
     v: (key: string) => string;
@@ -25,6 +27,7 @@
     locale={data.locale}
     {work}
     zone={data.siteTimeZone}
+    registration={data.registration}
     {v}
   />
 {:else if data.contentProfile === 'vacancy'}<VacancyFields

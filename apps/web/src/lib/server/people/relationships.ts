@@ -1,4 +1,5 @@
 // Picker choices retain assigned records outside the first page; rejected: dropping unseen authors on save.
+import { registrationChoices } from '../events/registration.js';
 import {
   useCases,
   MAX_PAGE_SIZE,
@@ -143,5 +144,6 @@ export async function editorRelationships(
     choices: await podcastChoices(principal, locale, doc),
     audio: await episodeAudioOf(runtime().invoker, principal, doc),
   };
-  return { ...relations, organisations, vacancyFacets, podcasts };
+  const registration = await registrationChoices(principal, locale, doc);
+  return { ...relations, organisations, vacancyFacets, podcasts, registration };
 }

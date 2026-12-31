@@ -519,7 +519,8 @@ export const OTTERDAM_PAGES: ItemDef[] = [
   {
     key: 'lezing',
     slug: 'lezing-otters-in-de-stad',
-    document: () => ({
+    // The form stands under the text by itself: the event names it.
+    document: (r) => ({
       ...page({ nl: 'Lezing: otters in de stad' }),
       profile: 'event' as const,
       event: {
@@ -527,6 +528,11 @@ export const OTTERDAM_PAGES: ItemDef[] = [
         endsAt: '2027-01-22T21:00',
         location: { nl: 'Wijkcentrum De Kreek (fictief), Otterdam' },
         onlineUrl: 'https://otterdam.example/live',
+        registration: {
+          kind: 'form' as const,
+          formId: r.form('lezing'),
+          closesAt: '2027-01-21T17:00',
+        },
       },
       lead: {
         nl: 'Anouk vertelt hoe de otter de stad in kwam, en wat de stad kan doen om hem te houden.',
