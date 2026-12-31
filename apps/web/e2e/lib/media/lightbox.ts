@@ -28,7 +28,13 @@ export const expectInView = (list: Locator, place: number): Promise<void> =>
  * One finger over the enlarged photo, across `part` of the strip's width: to the left below zero.
  * Touch input as the browser gets it from a screen, so the browser decides here too what the
  * gesture does. Gives how far the photo has gone along before the finger lifts. Past half the width
- * the strip goes on to the next photo, however slow the finger was.
+ * the strip goes on to the next photo, however slow the finger was. Ask for well past it: on a busy
+ * machine the photo stays up to a tenth of the width behind the finger.
+ *
+ * The finger comes to rest before it lifts. Lifted while it moves, it throws the strip as fast as
+ * the events were sent, which without time between them no finger can: Chromium's first frame then
+ * lands beyond the next photo, and the strip stops at the one after. At either end the throw stays
+ * alive unseen, and carries on after a key has the strip stand elsewhere.
  */
 export async function swipe(page: Page, part: number): Promise<number> {
   // While the photo grows from the page the browser's snapshot lies over the dialog, and gets the
@@ -48,9 +54,10 @@ export async function swipe(page: Page, part: number): Promise<number> {
     });
   await send('touchStart');
   for (const done of [0.25, 0.5, 0.75, 1]) await send('touchMove', done);
-  await page.evaluate(
-    () => new Promise((shown) => requestAnimationFrame(() => requestAnimationFrame(shown)))
-  );
+  // Chromium sees that a finger stopped by a move that comes more than 40 ms after the one before,
+  // so a pause alone still throws.
+  await page.waitForTimeout(100);
+  await send('touchMove', 0.99);
   const moved = (await photo.boundingBox())!.x - from;
   await send('touchEnd');
   await cdp.detach();
@@ -113,14 +120,14 @@ export async function exerciseGalleryWalk(page: Page, path: string): Promise<voi
 
   // The photo goes along with the finger, and the next one stops in its place.
   const width = (await strip.boundingBox())!.width;
-  expect(await swipe(page, -0.6)).toBeLessThan(-width / 2);
+  expect(await swipe(page, -0.8)).toBeLessThan(-width / 2);
   await at(3);
-  expect(await swipe(page, 0.6)).toBeGreaterThan(width / 2);
+  expect(await swipe(page, 0.8)).toBeGreaterThan(width / 2);
   await at(2);
   // At actual size the finger moves the photo within its place, and the strip stands still.
   const zoom = dialog.getByRole('button', { name: 'Ware grootte' });
   await zoom.click();
-  expect(await swipe(page, -0.6)).toBeLessThan(0);
+  expect(await swipe(page, -0.8)).toBeLessThan(0);
   await at(2);
   await zoom.click();
   // A screen that turns keeps the photo.
@@ -134,8 +141,8 @@ export async function exerciseGalleryWalk(page: Page, path: string): Promise<voi
   // the slide, which takes a second and a half past twenty photos.
   await page.emulateMedia({ reducedMotion: 'reduce' });
   for (const [n, button, back, key, part] of [
-    [GALLERY_ROWS, next, previous, 'End', -0.6],
-    [1, previous, next, 'Home', 0.6],
+    [GALLERY_ROWS, next, previous, 'End', -0.8],
+    [1, previous, next, 'Home', 0.8],
   ] as const) {
     await page.keyboard.press(key);
     await at(n);

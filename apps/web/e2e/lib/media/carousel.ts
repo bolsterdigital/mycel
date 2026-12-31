@@ -134,7 +134,7 @@ export async function exerciseCarousel(page: Page): Promise<void> {
   await expect
     .poll(() => page.evaluate((url) => performance.getEntriesByName(url).length, larger))
     .toBeGreaterThan(0);
-  await swipe(page, -0.6);
+  await swipe(page, -0.8);
   await expect(enlarged).toHaveText('Afbeelding 2 van 2');
   await dialog.getByRole('button', { name: 'Sluiten' }).click();
   await expect(dialog).toBeHidden();
