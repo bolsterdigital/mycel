@@ -6,6 +6,7 @@
 
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page } from '@playwright/test';
+import { editorReady } from './editor';
 import { isA11y } from './project';
 
 export const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
@@ -27,11 +28,19 @@ export async function expectNoAxeViolations(
   page: Page,
   { label, dark = false }: { label?: string; dark?: boolean } = {}
 ) {
+  // An address changes before its page is in: measured then, a page has no title yet.
+  await page.waitForLoadState();
   expect(await nativeSemanticsProblems(page), label).toEqual({
     redundantRoles: [],
     nonnativeControls: [],
   });
   if (!isA11y()) return;
+  // An edit screen still moves then. After a save it lands at the block, and its script puts it back
+  // on the line someone was writing on (save-place.js). Axe reads positions for half a second, so it
+  // reported a link that was half under the bar in between. The save state says who may write: only
+  // then does the script run.
+  if (await page.locator('body:has([data-save-state]) form#item-edit').count())
+    await editorReady(page);
   for (const colorScheme of dark ? (['light', 'dark'] as const) : [null]) {
     if (colorScheme) await page.emulateMedia({ colorScheme });
     const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
