@@ -2304,14 +2304,14 @@
      stays at the bottom instead (#160). A wide window may be shorter than a narrow one: with the
      sidebar beside it the bar is one line, which costs no more than the dock would.
      `--item-bar-block-size` is the one measure of what the bar covers while it stays: a fragment
-     lands below it and the open preview starts below it. Here it is the bar on one line (a tap
-     target plus its padding and border); the screen's script (edit-screen.js) sets the measured
-     height when a long title wraps it. Rejected: a fixed offset per use, which drifted (the
-     preview went 73px under the bar in the #208 review). */
+     and the open preview start below it. Here it is one line; edit-screen.js measures it, and the
+     article writer's formatting bar. Rejected: a fixed offset per use, which drifted (#208). */
   @media (min-width: 48rem) and (min-height: 36rem), (min-width: 60rem) and (min-height: 24rem) {
     :root:has(.ui-item-bar) {
       --item-bar-block-size: calc(var(--tap) + 2 * var(--space-1) + var(--border-width));
-      scroll-padding-block-start: calc(var(--item-bar-block-size) + var(--space-2));
+      scroll-padding-block-start: calc(
+        var(--item-bar-block-size) + var(--writing-bar-block-size, 0px) + var(--space-2)
+      );
     }
     .ui-item-bar {
       position: sticky;

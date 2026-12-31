@@ -9,6 +9,7 @@ import { callApi, pictureAtBothEnds, requireApi } from '../api';
 import { card, focusInSight, reloadsEditor } from '../editor';
 import { expectPixels } from '../images';
 import { onlyA11y } from '../project';
+import { exerciseSameLine } from './same-line';
 
 export async function exerciseLongPage(page: Page, request: APIRequestContext): Promise<void> {
   onlyA11y();
@@ -109,4 +110,6 @@ export async function exerciseLongPage(page: Page, request: APIRequestContext): 
   expect(saved[6]?.props.text?.nl).toBe('Gewijzigd halverwege');
   expect(saved[13]?.props.caption?.nl).toBe('Onderaan gewijzigd');
   expect(saved[0]?.props.caption?.nl).toBe('Bovenaan');
+
+  await exerciseSameLine(page, request);
 }
