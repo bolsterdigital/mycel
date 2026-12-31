@@ -2,6 +2,7 @@
 // marks and nodes are disabled; the few Mycel nodes carry block identity, not a second storage
 // schema. Rejected: StarterKit defaults, which would silently admit blockquotes and code blocks.
 import { Extension, Mark, Node } from '@tiptap/core';
+import type { Attrs, Node as DocumentNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import StarterKit from '@tiptap/starter-kit';
@@ -17,9 +18,11 @@ const ArticleDocument = Node.create({
   content: '(mycelProse | mycelCard)*',
 });
 
+// A text block and a card stand in the document only, so neither is a `block` of the schema: in
+// that group they fitted inside another text or a list item, and copied paragraphs landed there
+// as a text block in a text block, which the save refuses.
 const Prose = Node.create({
   name: 'mycelProse',
-  group: 'block',
   content: 'block+',
   defining: true,
   addAttributes() {
@@ -73,7 +76,6 @@ const Prose = Node.create({
 
 const Card = Node.create({
   name: 'mycelCard',
-  group: 'block',
   atom: true,
   selectable: true,
   addAttributes() {
@@ -188,25 +190,64 @@ const ExplicitListStart = Extension.create({
   },
 });
 
-// Typing into an empty document creates prose through the schema, bypassing the paste path.
-// Assign identity in the transaction before onUpdate can serialize it; existing ids stay intact.
+const isProse = (node: DocumentNode) => node.type.name === 'mycelProse';
+
+/** The attributes of each text block, in order: its id, and its data while it was never saved. */
+const identities = (doc: DocumentNode): Attrs[] =>
+  doc.children.filter(isProse).map((node) => node.attrs);
+
+const newIdentity = (attrs: Attrs): Attrs => {
+  const id = crypto.randomUUID();
+  const newBlock = { id, type: 'rich-text', version: 1, props: { content: {} } };
+  return { ...attrs, blockId: id, newBlock };
+};
+
+const identityKey = new PluginKey<Attrs[]>('mycelBlockIdentity');
+
+// Every text block has an id of its own (ADR 020 rule 1), given in the transaction itself, before
+// onUpdate can serialize the document. ProseMirror makes, splits and copies these nodes as the
+// schema allows and knows no ids. So a text without one, or with one that already stands, is:
+// - part of the text beside it, as two texts side by side are one (rule 4): Enter on an empty line
+//   splits a block in two, and so does what is pasted in the middle of one;
+// - else the block it replaced: typed or pasted over everything, or written after a cut;
+// - else a new block, such as the first text of an article or what stood behind a placed card.
+// Rejected: a new block for every one of them, which reads as one text removed and another added
+// when the save is compared or merged with a colleague's.
 const BlockIdentity = Extension.create({
   name: 'mycelBlockIdentity',
   addProseMirrorPlugins() {
     return [
-      new Plugin({
-        appendTransaction(_transactions, _oldState, state) {
-          const transaction = state.tr;
-          state.doc.forEach((node, position) => {
-            if (node.type.name !== 'mycelProse' || node.attrs.blockId) return;
-            const id = crypto.randomUUID();
-            transaction.setNodeMarkup(position, undefined, {
-              ...node.attrs,
-              blockId: id,
-              newBlock: { id, type: 'rich-text', version: 1, props: { content: {} } },
-            });
+      new Plugin<Attrs[]>({
+        key: identityKey,
+        // The blocks that stand, or that stood last when an edit left nothing at all.
+        state: {
+          init: (_config, { doc }) => identities(doc),
+          apply: (_transaction, stood, _before, { doc }) =>
+            doc.childCount ? identities(doc) : stood,
+        },
+        appendTransaction(_transactions, before, { doc, tr }) {
+          const standing = new Set(identities(doc).map(({ blockId }) => blockId));
+          const replaced = identityKey
+            .getState(before)!
+            .filter(({ blockId }) => !standing.has(blockId));
+          const given = new Set<unknown>();
+          const hasOwnId = (node: DocumentNode) =>
+            isProse(node) && !!node.attrs.blockId && !given.has(node.attrs.blockId);
+          let beside = false;
+          doc.forEach((node, position, index) => {
+            const at = tr.mapping.map(position);
+            if (hasOwnId(node)) given.add(node.attrs.blockId);
+            else if (isProse(node) && beside) tr.join(at);
+            else if (isProse(node)) {
+              const next = doc.maybeChild(index + 1);
+              const attrs =
+                next && hasOwnId(next) ? next.attrs : (replaced.shift() ?? newIdentity(node.attrs));
+              given.add(attrs.blockId);
+              tr.setNodeMarkup(at, undefined, attrs);
+            }
+            beside = isProse(node);
           });
-          return transaction.docChanged ? transaction : null;
+          return tr.docChanged ? tr : null;
         },
       }),
     ];

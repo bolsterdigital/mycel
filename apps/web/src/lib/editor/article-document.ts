@@ -205,7 +205,52 @@ function written(
   return [{ ...block, props: { ...block.props, content: others } }];
 }
 
-/** Parse an untrusted editor payload against the base revision and core's complete document schema. */
+/** What stands in a block without words. */
+const BLANK: RichTextDoc = { type: 'doc', content: [{ type: 'paragraph' }] };
+
+/**
+ * Joins what an emptied block still says in other languages to the text beside it, when the card
+ * between them went too: two text blocks never stand side by side (ADR 020 rule 4). The first id
+ * stays, and every language keeps all its words in order. Core refuses to join blocks that differ
+ * in languages, so that text without a translation never passes for translated. Here one of the
+ * two has no text left in this language, by the writer's own hand, so there is nothing to
+ * translate. Rejected: that refusal here as well, which kept someone who replaced a whole article
+ * from saving it.
+ */
+function joinEmptied(
+  blocks: readonly Block[],
+  emptied: ReadonlySet<string>,
+  locale: string
+): Block[] {
+  const joined: Block[] = [];
+  for (const block of blocks) {
+    const previous = joined.at(-1);
+    if (
+      block.type !== 'rich-text' ||
+      previous?.type !== 'rich-text' ||
+      ![previous, block].some((b) => emptied.has(b.id) && !b.props.content[locale])
+    ) {
+      joined.push(block);
+      continue;
+    }
+    const content: Record<string, RichTextDoc> = { ...previous.props.content };
+    for (const [l, doc] of Object.entries(block.props.content))
+      content[l] = { type: 'doc', content: [...(content[l]?.content ?? []), ...doc.content] };
+    joined[joined.length - 1] = {
+      ...previous,
+      name: { ...block.name, ...previous.name },
+      props: { content },
+    };
+  }
+  return joined;
+}
+
+/**
+ * Parse an untrusted editor payload against the base revision and core's complete document schema.
+ * A text block that is not in it was emptied: typing over everything, cutting and selecting across
+ * a card take the block out of the writer along with its words. A card that is not in it needs the
+ * writer's word (`removedCardIds`), so a card the editor lost by itself is never lost in silence.
+ */
 export function fromArticleEditor(
   base: ContentDocument,
   locale: string,
@@ -226,6 +271,7 @@ export function fromArticleEditor(
   )
     throw new EditorInputError('Invalid card removal');
   const seen = new Set<string>();
+  const emptied = new Set<string>();
   const blocks: Block[] = root.content.flatMap((node) => {
     const id = node?.attrs?.blockId;
     if (typeof id !== 'string' || seen.has(id))
@@ -253,13 +299,22 @@ export function fromArticleEditor(
       throw new EditorInputError('Unknown or changed block');
     if (block.type !== 'rich-text') return [block];
     const content = RichTextDoc.parse({ type: 'doc', content: fromTiptap(node.content) });
+    const had = block.props.content[locale];
+    if (had && !isBlankDoc(had) && isBlankDoc(content)) emptied.add(id);
     return written(block, locale, content);
   });
-  if ([...byId.keys()].some((id) => !seen.has(id) && !removed.includes(id)))
-    throw new EditorInputError('A block is missing');
+  for (const [at, block] of base.blocks.entries()) {
+    if (seen.has(block.id) || removed.includes(block.id)) continue;
+    if (block.type !== 'rich-text') throw new EditorInputError('A card is missing');
+    emptied.add(block.id);
+    // Behind what it stood behind.
+    const before = new Set(base.blocks.slice(0, at).map((b) => b.id));
+    const place = blocks.findLastIndex((b) => before.has(b.id)) + 1;
+    blocks.splice(place, 0, ...written(block, locale, BLANK));
+  }
   // Taking away or placing the only paywall moves the teaser with it, as the screen's own block
   // action does; the form may still state another teaser over this one.
-  const kept = normalizeBlocks(blocks).blocks;
+  const kept = normalizeBlocks(joinEmptied(blocks, emptied, locale)).blocks;
   return ContentDocument.parse({ ...base, access: teaserFollowing(base, kept), blocks: kept });
 }
 

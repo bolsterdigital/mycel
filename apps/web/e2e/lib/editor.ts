@@ -295,7 +295,8 @@ export const openWriter = async (
   locales = ['nl']
 ): Promise<string> => {
   const { item } = await callApi<{ item: { id: string } }>(request, 'content.item.create', {
-    slug: `writer-gone-${test.info().project.name}-${test.info().title.length}-${Date.now()}`,
+    // Random: with the time in it, two repeats of one test that start together take the same.
+    slug: `writer-gone-${randomUUID()}`,
     document: {
       type: 'article',
       defaultLocale: 'nl',
