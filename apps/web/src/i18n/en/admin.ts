@@ -17,6 +17,7 @@ export const admin = {
   'admin.shell.account': 'Your account',
   'admin.shell.menu': 'Menu',
   'admin.shell.collapse': 'Collapse menu',
+  'admin.shell.collapse.short': 'Collapse',
   'admin.shell.expand': 'Expand menu',
   'admin.shell.viewSite': 'View the site',
   'admin.nav.dashboard': 'Dashboard',

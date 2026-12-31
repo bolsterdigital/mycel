@@ -1918,7 +1918,8 @@ test.describe('content-list-rows', () => {
       [takeover + 1, false],
     ] as const) {
       await region.evaluate(
-        (e, px) => (e.style.width = `${px + e.getBoundingClientRect().width - e.clientWidth}px`),
+        // Whole borders: the sidebar beside it may end on a fraction of a pixel.
+        (e: HTMLElement, px) => (e.style.width = `${px + e.offsetWidth - e.clientWidth}px`),
         width
       );
       expect(await region.evaluate((e) => e.clientWidth)).toBe(width);

@@ -239,7 +239,9 @@
         <a class="admin-brand" href="/admin?all">{t('admin.shell.brand')}</a>
         <button type="button" class="admin-collapse" data-nav-toggle
           ><span class="admin-collapse-close"
-            ><Icon name="panel-left-close" /><span>{t('admin.shell.collapse')}</span></span
+            ><Icon name="panel-left-close" /><span class="ui-visually-hidden"
+              >{t('admin.shell.collapse')}</span
+            ><span aria-hidden="true">{t('admin.shell.collapse.short')}</span></span
           ><span class="admin-collapse-open"
             ><Icon name="panel-left-open" /><span>{t('admin.shell.expand')}</span></span
           ></button
