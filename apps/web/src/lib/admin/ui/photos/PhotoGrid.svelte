@@ -4,8 +4,10 @@
      library for the whole gallery (PhotoPicker), are described one after the other in a dialog
      (PhotoDialog), and move or go through the menu every arranged list has (ArrangeMenu): submits
      to `arrange`, which shows the form again with nothing saved, so all of it works without
-     JavaScript. The form comes back with the focus where the work goes on (`landingOf`), by the
-     `autofocus` of HTML and not by a script.
+     JavaScript. With it a photo can be dragged to its place too (drag.ts), and files dropped on
+     the grid are added to it, or one on a tile takes that photo's place (block-drop.js). The form
+     comes back with the focus where the work goes on (`landingOf`), by the `autofocus` of HTML, and
+     with the grid where it was in the window (photo-place.js).
      What is typed in a dialog shows on its tile at once: the fields stay the source, and `typed`
      only follows them. Rejected: the layout of the carousel here too (an editor needs the whole
      series in view to order it), a photo without a description that holds up a save (ADR 020 rule
@@ -16,9 +18,11 @@
   import type { Arranged } from '#lib/editor/block-form.js';
   import { fill, plural, ui } from '../../../../i18n/index.js';
   import type { MediaChoice } from '../../media-choice.js';
+  import AdminScript from '../../trusted/AdminScript.svelte';
   import ArrangeMenu from '../display/ArrangeMenu.svelte';
   import Icon from '../Icon.svelte';
   import { THUMB } from '../thumb.js';
+  import { dragPhotos } from './drag.js';
   import PhotoDialog from './PhotoDialog.svelte';
   import PhotoPicker from './PhotoPicker.svelte';
   import { focalClass, landingOf, photosOf, thumbOf, undescribed, type Photo } from './photos.js';
@@ -63,7 +67,7 @@
   } = $props();
 
   const t = $derived(ui(locale));
-  const p = (key: 'edit' | 'more' | 'earlier' | 'later' | 'remove') =>
+  const p = (key: 'edit' | 'more' | 'earlier' | 'later' | 'remove' | 'drag') =>
     t(`admin.block.photos.${key}`);
   /** What changed in the dialogs since the page came, by the photo's place. */
   let typed = $state<Record<number, Partial<Photo>>>({});
@@ -74,6 +78,8 @@
   const held = $derived(photos.map((photo) => photo.id));
   const missing = $derived(photos.filter(undescribed));
   const landing = $derived(landingOf(arranged, list, stored));
+  /** Back from a step of this grid: its first picture stands where it did, with the photos in it. */
+  const back = $derived(!!landing);
   const left = $derived(arranged?.list === list ? arranged.left : []);
   const full = $derived(photos.length >= max);
   const choiceOf = (mediaId: string) => media.find((m) => m.id === mediaId) ?? fetched[mediaId];
@@ -135,9 +141,15 @@
       else dialog?.close();
     };
     root.addEventListener('keydown', enter);
-    return () => root.removeEventListener('keydown', enter);
+    const undo = [
+      dragPhotos(root, (from, to) => ({ action, value: `${list}|to|${from}|${to}` })),
+      () => root.removeEventListener('keydown', enter),
+    ];
+    return () => undo.forEach((step) => step());
   });
 </script>
+
+<svelte:head><AdminScript src="/_admin/photo-place.js" blocking={back} /></svelte:head>
 
 {#snippet add(first: boolean)}
   <!-- svelte-ignore a11y_autofocus (the page came back from this grid's own button) -->
@@ -163,12 +175,13 @@
   oninput={(event) => follow(event.target)}
   onchange={(event) => follow(event.target)}
   data-photo-grid
+  data-photo-drop={upload ? (full ? '' : `${id}-library`) : undefined}
   data-held={held.join(' ')}
   data-refused={refused.some((r) => r.name === list) ? '' : undefined}
 >
   <input type="hidden" name="{list}.rows" value={stored.length} />
   {#if photos.length === 0}
-    <div class="ui-photos-empty" data-photo-drop={upload ? `${id}-library` : undefined}>
+    <div class="ui-photos-empty">
       {@render add(true)}
       {#if upload}<p class="ui-photos-drop">{t('admin.block.photos.drop')}</p>{/if}
       <p class="ui-hint">{fill(t('admin.block.photos.max'), { max })}</p>
@@ -217,8 +230,8 @@
               alt=""
               width={THUMB.choice.width}
               height={THUMB.choice.height}
-              loading="lazy"
-              decoding="async"
+              loading={back ? 'eager' : 'lazy'}
+              decoding={back ? 'sync' : 'async'}
             />
           {:else}
             <p class="ui-photo-gone">
@@ -261,6 +274,13 @@
               focus={landing?.on === 'menu' && landing.index === i ? landing.step : undefined}
             />
           </div>
+          {#if photos.length > 1}
+            <!-- After the button, whose photo it lies on. Not for a screen reader or the keyboard,
+                 which have the menu. -->
+            <span class="ui-photo-grip" title={p('drag')} aria-hidden="true" data-photo-grip
+              ><Icon name="grip-vertical" /></span
+            >
+          {/if}
           <input type="hidden" name="{list}.{i}.from" value={values[`${list}.${i}.from`] ?? ''} />
           <PhotoDialog
             id={dialogId(i)}

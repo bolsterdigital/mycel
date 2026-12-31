@@ -403,6 +403,7 @@ export const blocks = {
   'admin.block.photos.earlier': 'Move forward',
   'admin.block.photos.later': 'Move back',
   'admin.block.photos.remove': 'Remove',
+  'admin.block.photos.drag': 'Drag to move',
   'admin.block.photos.photo': 'Photo {n}',
   'admin.block.photos.place': '{n} of {count}',
   'admin.block.photos.previous': 'Previous',

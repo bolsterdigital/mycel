@@ -1,9 +1,10 @@
 // The `arrange` action of the edit screen: one entry of a list the editor arranges with buttons
 // (a row of cards, a gallery's photos; `BLOCK_PRESENTATION[type]`) added, removed or moved in what
-// the form posted, or photos ticked in the library added to it. The form is shown again with
-// nothing saved, as after a restored session (the same notice, with "Discard"). The new order and
-// an empty new card are the writer's until Save, and without JavaScript this is how such a list
-// changes at all. The form says where it was left (`arranged`), so the screen can land there.
+// the form posted, or photos ticked in the library added to it. A dragged photo comes here too,
+// with the place it was dropped at. The form is shown again with nothing saved, as after a
+// restored session (the same notice, with "Discard"). The new order and an empty new card are the
+// writer's until Save, and without JavaScript this is how such a list changes at all. The form
+// says where it was left (`arranged`), so the screen can land there.
 // Rejected: a save per step, which stores half-typed cards and refuses one whose title is not
 // typed yet; and an action in the route module, which is at its size ceiling.
 
@@ -70,9 +71,9 @@ export async function arrange<R>(event: RequestEvent, deps: ArrangeDeps<R>): Pro
   const { document } = (await deps.latest(principal, itemId)).revision;
   const data = await event.request.formData();
   let values = valuesFromForm(data);
-  const [name = '', step = '', at = ''] = text(data, 'arrange').split('|');
+  const [name = '', step = '', ...places] = text(data, 'arrange').split('|');
   const list = arrangedList(name, document.blocks, text(data, `${NEW_BLOCK}type`));
-  const index = /^\d+$/.test(at) ? Number(at) : -1;
+  const [index = -1, to = -1] = places.map((at) => (/^\d+$/.test(at) ? Number(at) : -1));
   let left: string[] = [];
   // Anything else names no list or no step, and the form comes back as it was posted.
   if (list?.chosen && step === 'pick') {
@@ -82,13 +83,13 @@ export async function arrange<R>(event: RequestEvent, deps: ArrangeDeps<R>): Pro
   } else if (list && index >= 0 && (LIST_MOVES as readonly string[]).includes(step))
     // A photo is added from the library: an empty row would be a photo without a photo.
     if (!list.chosen || step !== 'add')
-      values = arrangeRows(values, name, step as ListMove, index, list);
+      values = arrangeRows(values, name, step as ListMove, index, list, to);
   const outcome = {
     error: list?.chosen
       ? ('admin.content.arranged.photos' as const)
       : ('admin.content.arranged' as const),
     recovered: true as const,
-    arranged: { list: name, step, at: index, left },
+    arranged: { list: name, step, at: index, ...(step === 'to' && { to }), left },
   };
   return (await deps.show(tenant, principal, itemId, values, outcome)).data;
 }

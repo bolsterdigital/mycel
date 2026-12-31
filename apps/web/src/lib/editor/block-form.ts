@@ -605,18 +605,20 @@ export function typedOver(
 
 // --- rearranging a list in the form -------------------------------------------------------------
 
-export const LIST_MOVES = ['add', 'remove', 'earlier', 'later'] as const;
+export const LIST_MOVES = ['add', 'remove', 'earlier', 'later', 'to'] as const;
 export type ListMove = (typeof LIST_MOVES)[number];
 
 /**
  * What a button of a list just did in the form (`lib/server/content/arrange.ts`): the list, the
- * step and the entry it was pressed on, so the screen comes back where the work was. `left` are
- * the photos that were ticked and did not fit, by file name.
+ * step and the entry it was pressed on, so the screen comes back where the work was. `to` is the
+ * place a dragged entry was dropped at. `left` are the photos that were ticked and did not fit, by
+ * file name.
  */
 export interface Arranged {
   list: string;
   step: string;
   at: number;
+  to?: number;
   left: readonly string[];
 }
 
@@ -625,11 +627,19 @@ export const arrangedOf = (form: unknown): Arranged | undefined =>
   (form as { arranged?: Arranged } | null)?.arranged;
 
 /**
+ * Where the entry at `at` stands once the one at `from` was put at `to`: those it passed close the
+ * gap by one place. One place on or back is the swap of two neighbours, so a dragged entry and one
+ * moved with the buttons end in the same order; the screen shows the drag with the same rule.
+ */
+export const placeAfter = (at: number, from: number, to: number): number =>
+  at === from ? to : at > from && at <= to ? at - 1 : at < from && at >= to ? at + 1 : at;
+
+/**
  * A list's rows rearranged in the posted values, before anything is saved: a row added at
- * the end, one removed, or one swapped with its neighbour, within the list's own bounds. Every
- * name under a row moves with it, its `from` too, so the save reads each row onto the stored row
- * it came from. Names of other fields stay as they are. Rejected: a save per step, which stores
- * half-typed rows and refuses a row whose title is not typed yet.
+ * the end, one removed, one swapped with its neighbour, or one put at the place `to`, within the
+ * list's own bounds. Every name under a row moves with it, its `from` too, so the save reads each
+ * row onto the stored row it came from. Names of other fields stay as they are. Rejected: a save
+ * per step, which stores half-typed rows and refuses a row whose title is not typed yet.
  */
 type Values = Record<string, string | string[]>;
 
@@ -638,25 +648,24 @@ export function arrangeRows(
   name: string,
   move: ListMove,
   index: number,
-  bounds: { min: number; max: number }
+  bounds: { min: number; max: number },
+  to: number = index
 ): Values {
   const rowsKey = join(name, 'rows');
   const rows = Number(values[rowsKey]);
   if (!Number.isInteger(rows) || rows < 0) return { ...values };
   const out: Values = {};
+  const place = move === 'earlier' ? index - 1 : move === 'later' ? index + 1 : to;
   const target = (i: number): number | null => {
+    if (move === 'add') return i;
     if (move === 'remove') return i === index ? null : i > index ? i - 1 : i;
-    if (move === 'earlier' && index > 0)
-      return i === index ? index - 1 : i === index - 1 ? index : i;
-    if (move === 'later' && index < rows - 1)
-      return i === index ? index + 1 : i === index + 1 ? index : i;
-    return i;
+    return placeAfter(i, index, place);
   };
+  const has = (i: number) => i >= 0 && i < rows;
   const allowed =
-    (move === 'add' && rows < bounds.max) ||
-    (move === 'remove' && rows > bounds.min && index >= 0 && index < rows) ||
-    move === 'earlier' ||
-    move === 'later';
+    move === 'add'
+      ? rows < bounds.max
+      : has(index) && (move === 'remove' ? rows > bounds.min : has(place));
   if (!allowed) return { ...values };
   for (const [key, value] of Object.entries(values)) {
     if (!key.startsWith(`${name}.`) || key === rowsKey) {

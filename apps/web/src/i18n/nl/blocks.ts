@@ -409,6 +409,7 @@ export const blocks: Partial<Record<UiKey, string>> = {
   'admin.block.photos.earlier': 'Naar voren',
   'admin.block.photos.later': 'Naar achteren',
   'admin.block.photos.remove': 'Verwijderen',
+  'admin.block.photos.drag': 'Sleep om te verplaatsen',
   'admin.block.photos.photo': 'Foto {n}',
   'admin.block.photos.place': '{n} van {count}',
   'admin.block.photos.previous': 'Vorige',

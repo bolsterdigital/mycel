@@ -627,7 +627,7 @@ if (form instanceof HTMLFormElement) {
       const first = () =>
         [
           ...target.querySelectorAll(
-            '[data-photo-grid] button, input:not([type="hidden"]), select, textarea'
+            ':is([data-photo-grid], [data-media-picker]) button, input:not([type="hidden"]), select, textarea'
           ),
         ].find(shown);
       (alt || first())?.focus();
@@ -648,6 +648,16 @@ if (form instanceof HTMLFormElement) {
     control?.focus({ preventScroll: true });
   };
   land();
+  // Chromium and Safari go to the fragment once the last script of the page has run, which can be
+  // after this one, and take the focus away there. What has it by then gets it back.
+  if (location.hash)
+    document.addEventListener('DOMContentLoaded', () => {
+      const had = document.activeElement;
+      const giveBack = () => {
+        if (document.activeElement === document.body) had?.focus({ preventScroll: true });
+      };
+      requestAnimationFrame(() => requestAnimationFrame(giveBack));
+    });
 
   // A refused save comes back without a hash: the words are in the summary and at the field, and
   // the block they concern is open (#159). The first refused field that can take focus gets it; a

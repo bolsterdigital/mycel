@@ -421,6 +421,34 @@ describe('block forms', () => {
       expect(titles(props)).toEqual([before[1], before[0], before[2], before[3]]);
     });
 
+    it('puts an entry at any place, in the order its buttons give one step at a time', () => {
+      const before = titles(cards.props);
+      type Row = Record<string, string | string[]>;
+      const step = (values: Row, from: number, to: number): Row =>
+        from === to
+          ? values
+          : step(
+              arrangeRows(values, 'p.cards', to < from ? 'earlier' : 'later', from, bounds),
+              from + (to < from ? -1 : 1),
+              to
+            );
+      for (const from of before.keys())
+        for (const to of before.keys()) {
+          const dragged = arrangeRows(nlOnly(), 'p.cards', 'to', from, bounds, to);
+          expect(dragged, `${from} to ${to}`).toEqual(step(nlOnly(), from, to));
+          expect(titles(read(dragged).props)[to]).toEqual(before[from]);
+        }
+      // Nothing moves from or to a place the list does not have, or without one.
+      for (const [from, to] of [
+        [4, 0],
+        [0, 4],
+        [0, -1],
+        [-1, 0],
+        [1, undefined],
+      ] as const)
+        expect(arrangeRows(nlOnly(), 'p.cards', 'to', from, bounds, to)).toEqual(nlOnly());
+    });
+
     it('drops a removed card in every locale, and refuses to go below the minimum', () => {
       const before = titles(cards.props);
       const removed = arrangeRows(nlOnly(), 'p.cards', 'remove', 1, bounds);
@@ -507,6 +535,11 @@ describe('block forms', () => {
       const moved = arrangeRows(open(stored), 'p.images', 'earlier', 3, bounds);
       expect(read(moved)).toEqual({
         props: { ...stored, images: [first, second, fourth, third] },
+        errors: [],
+      });
+      const dragged = arrangeRows(open(stored), 'p.images', 'to', 0, bounds, 3);
+      expect(read(dragged)).toEqual({
+        props: { ...stored, images: [second, third, fourth, first] },
         errors: [],
       });
       const removed = arrangeRows(moved, 'p.images', 'remove', 0, bounds);

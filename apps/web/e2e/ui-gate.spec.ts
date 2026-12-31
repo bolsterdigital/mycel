@@ -306,10 +306,11 @@ test.describe('admin-ui', () => {
     ).toEqual([]);
     if (!isA11y()) {
       // The catalogue holds what screens will hold: no script but KeyReveal's copy enhancement, the
-      // navigation's, a long Choices list's search, a photo field's scaling and the media library's.
+      // navigation's, a long Choices list's search, a photo field's scaling, the media library's and
+      // the one that keeps a gallery's photos in their place.
       await expect(
         page.locator(
-          'script:not([src="/_admin/copy.js"], [src="/_admin/nav.js"], [src="/_admin/choices.js"], [src="/_admin/drop-upload.js"], [src="/_admin/shrink-input.js"], [src="/_admin/media-picker.js"])'
+          'script:not([src="/_admin/copy.js"], [src="/_admin/nav.js"], [src="/_admin/choices.js"], [src="/_admin/drop-upload.js"], [src="/_admin/shrink-input.js"], [src="/_admin/media-picker.js"], [src="/_admin/photo-place.js"])'
         )
       ).toHaveCount(0);
       return;
