@@ -52,12 +52,14 @@ One row per site, `site_starter` (migration 0119), read with `ctx.starter.get()`
 
 | State    | Means                              | Asking again                                                         |
 | -------- | ---------------------------------- | -------------------------------------------------------------------- |
-| no row   | never asked                        | puts it in the queue                                                 |
+| no row   | never asked                        | puts it in the queue, on an empty site                               |
 | `queued` | the worker has it, or will         | changes nothing                                                      |
 | `placed` | everything is there                | changes nothing, whatever the site did with it since                 |
 | `failed` | three runs in a row did not finish | puts it back in the queue; what is there stays and the rest is added |
 
 The row says which pack, language and topic, when it was asked and settled, and when each of the [first steps](#first-steps) was first found done. It holds no answers and nobody's name. Whoever asked, a request that puts the site in the queue leaves one row in the site's audit log, `platform.starter.request`; a request that changes nothing, or is refused, leaves none. What was asked travels in the payload of the job, which is deleted with it: thirty days after it finished (`JOBS_RETENTION_DAYS`). The row goes along in an export and with the removal of a site.
+
+A site that [a hoster's own software filled](#a-site-a-hosters-software-filled) reads as `placed` with the pack `hoster`, and asking is refused (`conflict`).
 
 ## How it is placed
 
@@ -67,17 +69,32 @@ Every command is its own transaction. A run that breaks off leaves what it made,
 
 ## Label and clearing
 
-A page or article stays an example while the starter sent every revision of it. Nothing marks it: one save by a person, an API key or an agent, and it is the site's own. In the lists of the admin an example carries the label "Example", the home page too. The page with the archive of the newsletter has none, because it came with the signup form and belongs to that. The launch checklist warns while there is an example left; it does no more than that ([ADR 037](../adr/037-launch-checklist.md)).
+A page or article stays an example while the starter, or a key of the hoster, sent every revision of it. Nothing marks it: one save by a person, by a key the site made or by an agent with one, and it is the site's own. In the lists of the admin an example carries the label "Example", the home page too. The page with the archive of the newsletter has none, because it came with the signup form and belongs to that. The launch checklist warns while there is an example left; it does no more than that ([ADR 037](../adr/037-launch-checklist.md)).
 
 `content.example.list` names the examples, each with what clearing does to it. `content.example.delete` does exactly that, in one transaction, to the ones the caller names. When something changed in between it answers `conflict` (`content.example.changed`) and nothing has happened. The screen "Clear the examples" shows the first and posts the second. The Domains screen asks about the examples before a closed site goes public and leaves the answer to the administrator.
 
-| What                                        | What clearing does                                                                                                                                                                                                                |
-| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| An example that nothing else needs          | Goes to the trash ([ADR 030](../adr/030-content-deletion-is-a-trash.md)), from where it can come back                                                                                                                             |
-| Lines in a menu that lead there             | Go too, in the menu that is live and in the draft                                                                                                                                                                                 |
-| The home page                               | Always stays. While it is an example itself, the button in its header, the card of the petition and the news go when they have nothing left to lead to. The starter sends that revision, so the home page still is an example     |
-| The petition                                | Closes and is archived, which cannot be undone. Its form stays, since no use case deletes a form, and so does everyone who signed                                                                                                 |
-| An example that something of the site needs | Stays, with the reason: `linked` (a page or article of their own leads to it, named in `by`), `campaign` (someone changed the petition itself), `menu` (other lines hang under it), `announcement` (a bar that is on leads to it) |
+| What                                        | What clearing does                                                                                                                                                                                                                                                                      |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| An example that nothing else needs          | Goes to the trash ([ADR 030](../adr/030-content-deletion-is-a-trash.md)), from where it can come back                                                                                                                                                                                   |
+| Lines in a menu that lead there             | Go too, in the menu that is live and in the draft                                                                                                                                                                                                                                       |
+| The home page                               | Always stays. While it is an example itself, whatever would lead nowhere goes: the button in its header, the card of the petition, the news, and in any other block the button or the link, while its words stay. The starter sends that revision, so the home page still is an example |
+| The zone above the footer                   | Goes like any other example, and is no longer placed                                                                                                                                                                                                                                    |
+| The petition                                | Closes and is archived, which cannot be undone. Its form stays, since no use case deletes a form, and so does everyone who signed                                                                                                                                                       |
+| An example that something of the site needs | Stays, with the reason: `linked` (a page or article of their own, or an example that stays, leads to it, named in `by`), `campaign` (someone changed the petition itself), `menu` (other lines hang under it), `announcement` (a bar that is on leads to it)                            |
+
+## A site a hoster's software filled
+
+A hoster can fill a site with software of its own instead of asking for these examples, with [a key for that one site](platform-api.md#a-key-for-one-site). Until somebody saves it, what such a key placed is an example like ours: the same label, the same clearing, the same warning in the launch checklist. That goes for every key the hoster issued, also after it ended, over the API and as an agent.
+
+When the first page of the site came from such a key, the site came filled, and has [first steps](#first-steps) too. Nobody has to say that the software is done. The row in `site_starter` (pack `hoster`, no topic, migration 0129) is made when the first step gets its moment; until then the same answer follows from the content. A key that places a page on a site with work of its own makes that page an example and gives the site no steps.
+
+| Different from our examples | How                                                                                                                                                        |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `branding`                  | Done as soon as there is a logo. The software chose the colours for this organisation, so there is no colour of ours to replace                            |
+| `petition` and `signature`  | About the first petition from before the last key ended                                                                                                    |
+| A petition somebody set     | A campaign does not say who changed it, so the audit log does. Does that no longer reach back far enough (`AUDIT_RETENTION_DAYS`), then the petition stays |
+
+Keys do not go along in an export. On the installation that imports the site, what the software placed and nobody saved is the site's own; the moments of the first steps do go along.
 
 ## First steps
 

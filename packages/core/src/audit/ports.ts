@@ -29,11 +29,15 @@ export interface AuditLog {
   list(query: AuditListQuery): Promise<AuditEntry[]>;
   /**
    * When one of `operations` first succeeded for an actor of `actorKinds`, as far back as the log
-   * goes (`audit.retention`); null when none did.
+   * goes (`audit.retention`); null when none did. `by` and `notBy` are actor ids: only these, or
+   * everybody else. `subjectId` keeps to the commands about one object.
    */
   firstSuccess(query: {
     actorKinds: readonly AuditActorKind[];
     operations: readonly string[];
+    by?: readonly string[] | undefined;
+    notBy?: readonly string[] | undefined;
+    subjectId?: string | undefined;
   }): Promise<Date | null>;
 }
 

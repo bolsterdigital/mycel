@@ -66,7 +66,8 @@ export function auditRepository(trx: Kysely<Database>, tenantId: string): AuditL
       }));
     },
     // Walks the tenant's index from its oldest row and stops at the first match.
-    async firstSuccess({ actorKinds, operations }) {
+    async firstSuccess({ actorKinds, operations, by, notBy, subjectId }) {
+      if (by?.length === 0) return null;
       const first = await trx
         .selectFrom('audit_log')
         .select('occurred_at')
@@ -74,6 +75,12 @@ export function auditRepository(trx: Kysely<Database>, tenantId: string): AuditL
         .where('result', '=', 'ok')
         .where('actor_kind', 'in', actorKinds)
         .where('operation', 'in', operations)
+        .$if(by !== undefined, (q) => q.where('actor_id', 'in', by!))
+        // A row without an actor id is by none of them, and `not in` alone would drop it.
+        .$if(!!notBy?.length, (q) =>
+          q.where((eb) => eb.or([eb('actor_id', 'is', null), eb('actor_id', 'not in', notBy!)]))
+        )
+        .$if(subjectId !== undefined, (q) => q.where('subject_id', '=', subjectId!))
         .orderBy('occurred_at')
         .orderBy('id')
         .limit(1)

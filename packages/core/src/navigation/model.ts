@@ -156,7 +156,8 @@ export function navigationReferences(doc: NavigationDocument): NavigationReferen
 /**
  * The document without the lines that lead to one of `gone`, or the document itself when none
  * does. A group that has nothing left goes too, for it only led there; the lines under a removed
- * link go with it, so a caller that wants to keep those asks `hangsUnder` first.
+ * link go with it, so a caller that wants to keep those asks `hangsUnder` first. A zone that goes
+ * is no longer placed.
  */
 export function withoutTargets(
   doc: NavigationDocument,
@@ -164,7 +165,9 @@ export function withoutTargets(
 ): NavigationDocument {
   const stays = (node: NavigationNode | NavigationChild) =>
     node.kind !== 'link' || node.target.kind !== 'content' || !gone.has(node.target.itemId);
-  if (doc.menus.every((menu) => menuNodes(menu).every(stays))) return doc;
+  const zone = doc.placements.prefooter;
+  const zoneGoes = !!zone && gone.has(zone.itemId);
+  if (!zoneGoes && doc.menus.every((menu) => menuNodes(menu).every(stays))) return doc;
   const menus = doc.menus.map((menu) => ({
     ...menu,
     nodes: menu.nodes.filter(stays).flatMap((node): NavigationNode[] => {
@@ -180,19 +183,24 @@ export function withoutTargets(
     placements: {
       ...doc.placements,
       main: main && { ...main, bar: main.bar.filter((id) => top.has(id)) },
+      ...(zoneGoes && { prefooter: null }),
     },
   };
 }
 
-/** Whether a line that leads to this item has lines of its own under it. */
-export const hangsUnder = (doc: NavigationDocument, itemId: string): boolean =>
+/** Whether a line that leads to this item has lines under it that do not lead to one of `gone`. */
+export const hangsUnder = (
+  doc: NavigationDocument,
+  itemId: string,
+  gone: ReadonlySet<string>
+): boolean =>
   doc.menus.some((menu) =>
     menu.nodes.some(
       (node) =>
         node.kind === 'link' &&
         node.target.kind === 'content' &&
         node.target.itemId === itemId &&
-        !!node.children?.length
+        !!node.children?.some(({ target }) => target.kind !== 'content' || !gone.has(target.itemId))
     )
   );
 

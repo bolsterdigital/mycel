@@ -47,6 +47,86 @@ export async function referrers(
 
 const titleOf = (item: ItemRecord) => item.title[item.defaultLocale] ?? item.slug;
 
+/**
+ * Move one item to the trash, with every check of `content.item.delete`. `leaving` are the items that
+ * go in the same transaction: a link from one of those holds nothing back, or pages that link to
+ * each other could never go together.
+ */
+export async function trashItem(
+  ctx: TransactionContext,
+  itemId: string,
+  leaving: ReadonlySet<string> = new Set()
+): Promise<{ id: string; deletedAt: string }> {
+  // ADR 036 rule 9: navigation before content, shared so deletes do not wait for each other;
+  // a navigation save waits, so it cannot add a reference this check has not seen.
+  await ctx.navigation.lock('shared');
+  const item = await lockItem(ctx, itemId);
+  await assertEditionWritable(ctx, item);
+  // ADR 033 rule 9: a landing page leaves only after its campaign is archived, so a campaign
+  // never points at a page in the trash while it can still take part or show a card.
+  const campaign = await ctx.campaigns.byLandingItem(itemId);
+  if (campaign && !campaign.archivedAt)
+    throw new UseCaseError('conflict', 'this item is the landing page of a campaign', [
+      {
+        path: 'itemId',
+        message: 'content.delete.campaign-landing',
+        params: { campaignId: campaign.id },
+      },
+    ]);
+  // The zone the navigation places as pre-footer stays until another one is placed.
+  if (item.profile === 'zone' && (await placingNavigation(ctx, itemId)))
+    throw new UseCaseError('conflict', 'the navigation places this zone as pre-footer', [
+      { path: 'itemId', message: 'content.delete.prefooter' },
+    ]);
+  const menus = await ctx.navigation.referencingMenus(itemId);
+  if (menus.length)
+    throw new UseCaseError('conflict', 'a menu links to this item', [
+      {
+        path: 'itemId',
+        message: 'content.delete.in-navigation',
+        params: { count: String(menus.length), menus: menus.map((m) => m.name).join(', ') },
+      },
+    ]);
+  // ADR 045 rule 9: a bar that is on and not over leads here; it needs its page until then.
+  const bars = await holdingAnnouncements(ctx, item);
+  if (bars.length)
+    throw new UseCaseError('conflict', 'an announcement bar leads to this item', [
+      {
+        path: 'itemId',
+        message: 'content.delete.announcement',
+        params: {
+          count: String(bars.length),
+          announcements: bars
+            .map((bar) => pickAny(bar.text, item.defaultLocale) ?? titleOf(item))
+            .join(', '),
+        },
+      },
+    ]);
+  const linking = (await referrers(ctx, { type: 'item', id: itemId })).filter(
+    (other) => other.id !== itemId && !leaving.has(other.id)
+  );
+  if (linking.length)
+    throw new UseCaseError('conflict', 'other items link to this item', [
+      {
+        path: 'itemId',
+        message: 'content.delete.referenced',
+        params: {
+          count: String(linking.length),
+          titles: linking.slice(0, REFERRERS_NAMED).map(titleOf).join(', '),
+        },
+      },
+    ]);
+  const now = ctx.clock.now();
+  await ctx.content.save({
+    ...item,
+    updatedAt: now,
+    publication: item.publication.map((s) => withdrawReview(unpublish(s))),
+  });
+  if (item.profile === 'edition') await ctx.mailEditions.clearSchedule(itemId);
+  await ctx.content.trash(itemId, now);
+  return { id: itemId, deletedAt: now.toISOString() };
+}
+
 export const deleteItem = defineUseCase({
   name: 'content.item.delete',
   kind: 'command',
@@ -56,76 +136,7 @@ export const deleteItem = defineUseCase({
   input: z.object({ itemId: ItemId }).strict(),
   output: z.object({ id: ItemId, deletedAt: IsoDate }),
   examples: [{ input: { itemId: exampleId(0x1) } }],
-  async handler(ctx, { itemId }) {
-    // ADR 036 rule 9: navigation before content, shared so deletes do not wait for each other;
-    // a navigation save waits, so it cannot add a reference this check has not seen.
-    await ctx.navigation.lock('shared');
-    const item = await lockItem(ctx, itemId);
-    await assertEditionWritable(ctx, item);
-    // ADR 033 rule 9: a landing page leaves only after its campaign is archived, so a campaign
-    // never points at a page in the trash while it can still take part or show a card.
-    const campaign = await ctx.campaigns.byLandingItem(itemId);
-    if (campaign && !campaign.archivedAt)
-      throw new UseCaseError('conflict', 'this item is the landing page of a campaign', [
-        {
-          path: 'itemId',
-          message: 'content.delete.campaign-landing',
-          params: { campaignId: campaign.id },
-        },
-      ]);
-    // The zone the navigation places as pre-footer stays until another one is placed.
-    if (item.profile === 'zone' && (await placingNavigation(ctx, itemId)))
-      throw new UseCaseError('conflict', 'the navigation places this zone as pre-footer', [
-        { path: 'itemId', message: 'content.delete.prefooter' },
-      ]);
-    const menus = await ctx.navigation.referencingMenus(itemId);
-    if (menus.length)
-      throw new UseCaseError('conflict', 'a menu links to this item', [
-        {
-          path: 'itemId',
-          message: 'content.delete.in-navigation',
-          params: { count: String(menus.length), menus: menus.map((m) => m.name).join(', ') },
-        },
-      ]);
-    // ADR 045 rule 9: a bar that is on and not over leads here; it needs its page until then.
-    const bars = await holdingAnnouncements(ctx, item);
-    if (bars.length)
-      throw new UseCaseError('conflict', 'an announcement bar leads to this item', [
-        {
-          path: 'itemId',
-          message: 'content.delete.announcement',
-          params: {
-            count: String(bars.length),
-            announcements: bars
-              .map((bar) => pickAny(bar.text, item.defaultLocale) ?? titleOf(item))
-              .join(', '),
-          },
-        },
-      ]);
-    const linking = (await referrers(ctx, { type: 'item', id: itemId })).filter(
-      (other) => other.id !== itemId
-    );
-    if (linking.length)
-      throw new UseCaseError('conflict', 'other items link to this item', [
-        {
-          path: 'itemId',
-          message: 'content.delete.referenced',
-          params: {
-            count: String(linking.length),
-            titles: linking.slice(0, REFERRERS_NAMED).map(titleOf).join(', '),
-          },
-        },
-      ]);
-    const now = ctx.clock.now();
-    await ctx.content.save({
-      ...item,
-      updatedAt: now,
-      publication: item.publication.map((s) => withdrawReview(unpublish(s))),
-    });
-    if (item.profile === 'edition') await ctx.mailEditions.clearSchedule(itemId);
-    await ctx.content.trash(itemId, now);
-    return { id: itemId, deletedAt: now.toISOString() };
-  },
+  handler: (ctx, { itemId }) => trashItem(ctx, itemId),
 });
 
 export const restoreItem = defineUseCase({

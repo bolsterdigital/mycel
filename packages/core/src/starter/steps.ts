@@ -18,6 +18,7 @@ import type { Campaign } from '../campaigns/model.js';
 import '../campaigns/ports.js';
 import type { ItemRecord } from '../content/ports.js';
 import { notFound } from '../errors.js';
+import { hosterKeys } from '../operators/hoster-keys.js';
 import '../operators/ports.js';
 import type { TransactionContext } from '../ports.js';
 import { can, type Capability } from '../principal.js';
@@ -28,7 +29,7 @@ import { Uuid } from '../util/ids.js';
 import { siteIsOpen } from '../visibility/model.js';
 import '../visibility/ports.js';
 import { goingExamples, plannedClearing } from './examples.js';
-import { FirstStep, type StarterRecord } from './model.js';
+import { FirstStep, type SitePack, type StarterRecord } from './model.js';
 import './ports.js';
 import { TOPIC_LOOKS } from './topics/index.js';
 
@@ -50,15 +51,23 @@ const PETITIONS = 100;
 
 /**
  * The petition the site came with, whatever its address is by now. The examples only go into an
- * empty site and a campaign is never deleted, so it is the one from before the site was settled.
+ * empty site and a campaign is never deleted, so it is the one from before the site was settled. A
+ * hoster's software may take several keys to fill a site, so there it is the first one from
+ * before the last of those ended.
  */
 async function packPetition(
   ctx: TransactionContext,
-  settledAt: Date
+  { pack, settledAt }: { pack: SitePack; settledAt: Date }
 ): Promise<{ campaign: Campaign; page: ItemRecord | null } | null> {
+  const ends =
+    pack === 'hoster'
+      ? (await hosterKeys(ctx)).map((key) => +new Date(key.revokedAt ?? key.expiresAt!))
+      : [];
+  const until = Math.max(+settledAt, ...ends);
   for (const archived of [false, true]) {
-    const petitions = await ctx.campaigns.list({ kind: 'petition', archived }, 0, PETITIONS);
-    const campaign = petitions.find((petition) => new Date(petition.createdAt) <= settledAt);
+    const campaign = (await ctx.campaigns.list({ kind: 'petition', archived }, 0, PETITIONS))
+      .filter((petition) => +new Date(petition.createdAt) <= until)
+      .at(-1);
     if (campaign) return { campaign, page: await ctx.content.get(campaign.landingItemId) };
   }
   return null;
@@ -73,7 +82,7 @@ export async function firstSteps(
   row: StarterRecord | null
 ): Promise<Standing> {
   if (row?.state !== 'placed' || !row.settledAt) return { steps: [], petition: null };
-  const petition = await packPetition(ctx, row.settledAt);
+  const petition = await packPetition(ctx, { pack: row.pack, settledAt: row.settledAt });
   const page = petition?.page ?? null;
   const running = page !== null && !petition?.campaign.archivedAt;
   let clearing: ReturnType<typeof plannedClearing> | undefined;
@@ -87,8 +96,11 @@ export async function firstSteps(
       return siteIsOpen({ entitlements: ctx.principal.entitlements, visibility }) ? null : false;
     },
     branding: async () => {
-      const { value } = await ctx.siteSettings.theme();
-      if (mainColour(value) === mainColour(TOPIC_LOOKS[row.topic].theme)) return false;
+      // Colours the hoster's software chose were chosen for this organisation; ours are a topic's.
+      if (row.topic) {
+        const { value } = await ctx.siteSettings.theme();
+        if (mainColour(value) === mainColour(TOPIC_LOOKS[row.topic].theme)) return false;
+      }
       return (await ctx.brandAssets.describe('logo')).asset !== null;
     },
     petition: async () => {
@@ -119,12 +131,13 @@ export async function firstSteps(
 export async function keepFirstSteps(
   ctx: TransactionContext,
   row: StarterRecord | null
-): Promise<{ steps: StepStanding[]; found: FirstStep[] }> {
-  const { steps } = await firstSteps(ctx, row);
+): Promise<Standing & { found: FirstStep[] }> {
+  const { steps, petition } = await firstSteps(ctx, row);
   const found = steps.filter(({ done, keptAt }) => done && !keptAt).map(({ step }) => step);
-  if (!found.length) return { steps, found };
+  if (!found.length) return { steps, petition, found };
   const moments = await ctx.starter.keepSteps(found, ctx.clock.now());
-  return { steps: steps.map((s) => ({ ...s, keptAt: moments[s.step] ?? null })), found };
+  const kept = steps.map((s) => ({ ...s, keptAt: moments[s.step] ?? null }));
+  return { steps: kept, petition, found };
 }
 
 /** What a member needs for a step: nobody is sent to a screen that turns them away. */

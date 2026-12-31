@@ -15,8 +15,10 @@ import type { AuditActorKind } from '../audit/model.js';
 import '../audit/ports.js';
 import { resumeBulk, withdrawBulk } from '../content/bulk/execution.js';
 import type { ContentType } from '../content/model.js';
+import type { ItemRecord } from '../content/ports.js';
 import '../content/ports.js';
 import type { TransactionContext } from '../ports.js';
+import { hosterKeys } from '../operators/hoster-keys.js';
 import type { Capability } from '../principal.js';
 import type { UseCaseRegistry } from '../registry.js';
 import type { TenantInfo } from '../tenants/ports.js';
@@ -24,7 +26,7 @@ import { siteAdminUrl, siteUrl } from '../tenants/url.js';
 import { iso } from '../util/date.js';
 import { SITE_PASS_PATH } from '../visibility/pass.js';
 import { starterCopy } from './copy.js';
-import type { FirstStep, StarterPack, StarterState } from './model.js';
+import type { FirstStep, SitePack, StarterRecord, StarterState } from './model.js';
 import './ports.js';
 import { keepFirstSteps } from './steps.js';
 
@@ -40,7 +42,7 @@ export interface StarterLinks {
 }
 
 export interface StarterStanding {
-  pack: StarterPack;
+  pack: SitePack;
   state: StarterState;
   /** From the moment the examples are there. */
   links?: StarterLinks;
@@ -49,11 +51,14 @@ export interface StarterStanding {
    * Reading keeps the moments, so what was done stays done here too.
    */
   steps?: Partial<Record<FirstStep, string | null>>;
-  /** When somebody first changed the site, by hand or with a key; null while nobody did. */
+  /**
+   * When somebody first changed the site, by hand or with a key of their own; null while nobody
+   * did. What a key of the hoster does is not somebody.
+   */
   touched_at: string | null;
 }
 
-/** People, and what they gave a key to. The starter is `system`, a signature `anonymous`. */
+/** People, and what they gave a key to; the hoster's keys are left out by id. The starter is `system`, a signature `anonymous`. */
 const SOMEBODY: readonly AuditActorKind[] = ['operator', 'api-key', 'agent'];
 
 /** The rights to change the site itself, as against who works on it or what it is joined to. */
@@ -76,7 +81,8 @@ export const siteChanges = (registry: UseCaseRegistry): string[] =>
 async function linksOf(
   ctx: TransactionContext,
   slug: string,
-  locale: string
+  { pack, locale }: StarterRecord,
+  itsPetition: ItemRecord | null
 ): Promise<StarterLinks> {
   const admin = (path: string) => `${siteAdminUrl(ctx.platform, slug)}${path}`;
   /** The edit screen of the first of these addresses that still has its page. */
@@ -87,9 +93,21 @@ async function linksOf(
     }
     return null;
   };
+  /** A hoster's software chooses its own addresses, so there what the pages are has to say it. */
+  const built = async () => ({
+    petition: itsPetition && admin(`/content/${itsPetition.id}`),
+    news: (await ctx.starter.examples())
+      .filter(({ type }) => type === 'article')
+      .map(({ id }) => admin(`/content/${id}`))[0],
+  });
   const slugs = starterCopy(locale)?.slugs;
-  const petition = await editing('page', [slugs?.petition]);
-  const news = await editing('article', [slugs?.firstArticle, slugs?.secondArticle]);
+  const { petition, news } =
+    pack === 'hoster'
+      ? await built()
+      : {
+          petition: await editing('page', [slugs?.petition]),
+          news: await editing('article', [slugs?.firstArticle, slugs?.secondArticle]),
+        };
   const primaryHostname = (await ctx.hostnames.primary())?.hostname ?? null;
   return {
     site: siteUrl({ slug, primaryHostname }, ctx.platform, SITE_PASS_PATH),
@@ -100,7 +118,7 @@ async function linksOf(
   };
 }
 
-/** Null for a site that never asked for examples. `changes` is `siteChanges` of the registry. */
+/** Null for a site that did not come filled. `changes` is `siteChanges` of the registry. */
 export async function starterStanding(
   ctx: TransactionContext,
   { slug }: Pick<TenantInfo, 'slug'>,
@@ -108,12 +126,18 @@ export async function starterStanding(
 ): Promise<StarterStanding | null> {
   const row = await ctx.starter.get();
   if (!row) return null;
-  const touched = await ctx.audit.firstSuccess({ actorKinds: SOMEBODY, operations: changes });
-  const placed = row.state === 'placed' && {
-    links: await linksOf(ctx, slug, row.locale),
-    steps: Object.fromEntries(
-      (await keepFirstSteps(ctx, row)).steps.map(({ step, keptAt }) => [step, iso(keptAt)])
-    ),
+  const touched = await ctx.audit.firstSuccess({
+    actorKinds: SOMEBODY,
+    operations: changes,
+    notBy: (await hosterKeys(ctx)).map(({ id }) => id),
+  });
+  const answer = { pack: row.pack, state: row.state };
+  if (row.state !== 'placed') return { ...answer, touched_at: iso(touched) };
+  const { steps, petition } = await keepFirstSteps(ctx, row);
+  return {
+    ...answer,
+    links: await linksOf(ctx, slug, row, petition),
+    steps: Object.fromEntries(steps.map(({ step, keptAt }) => [step, iso(keptAt)])),
+    touched_at: iso(touched),
   };
-  return { pack: row.pack, state: row.state, ...placed, touched_at: iso(touched) };
 }
