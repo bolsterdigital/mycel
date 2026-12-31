@@ -64,7 +64,9 @@ import {
   siteUrl,
   systemPrincipal,
   readUsage,
+  issueHosterKey,
   releaseInvitation,
+  revokeHosterKey,
   requestStarter,
   siteChanges,
   starterStanding,
@@ -559,6 +561,22 @@ export function createRuntime(
             return uow.run(
               systemPrincipal(id, 'platform', await identity.tenantAccess(id)),
               (ctx) => releaseInvitation(ctx, operatorId, { actorId, requestId: requestId ?? null })
+            );
+          },
+          issueKey: async (id, input) => {
+            if (!(await getTenant(authDb, id))) return null;
+            const { actorId, requestId } = by();
+            return uow.run(
+              systemPrincipal(id, 'platform', await identity.tenantAccess(id)),
+              (ctx) => issueHosterKey(ctx, input, { actorId, requestId: requestId ?? null })
+            );
+          },
+          revokeKey: async (id, keyId) => {
+            if (!(await getTenant(authDb, id))) return null;
+            const { actorId, requestId } = by();
+            return uow.run(
+              systemPrincipal(id, 'platform', await identity.tenantAccess(id)),
+              (ctx) => revokeHosterKey(ctx, keyId, { actorId, requestId: requestId ?? null })
             );
           },
           get: async (id) => {

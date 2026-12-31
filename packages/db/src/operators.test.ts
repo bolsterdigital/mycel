@@ -485,6 +485,7 @@ describe.skipIf(skip)('operator and key conformance', () => {
       id,
       tenantId: a,
       capabilities: ['content:read'],
+      expiresAt: null,
       revokedAt: null,
     });
 
@@ -642,7 +643,9 @@ describe.skipIf(skip)('operator and key conformance', () => {
         const [created, changed] = await Promise.all([creating, changing, released]);
         expect(created.ok).toBe(true);
         expect(changed.revokedKeys).toBe(1);
-        expect(await activeKey(identity, created.ok ? created.key.token : '')).toBeNull();
+        expect(
+          await activeKey(identity, created.ok ? created.key.token : '', new Date())
+        ).toBeNull();
       }, 15_000);
 
       it(`(c) refuses a key that waited for a ${name}`, async () => {

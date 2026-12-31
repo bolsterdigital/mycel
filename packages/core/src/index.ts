@@ -233,6 +233,7 @@ export * from './operators/ports.js';
 export * from './operators/service.js';
 export * from './operators/mail.js';
 export * from './operators/open-invitations.js';
+export * from './operators/hoster-keys.js';
 export * from './operators/erasure.js';
 export * from './operators/session.js';
 export * from './operators/authenticate.js';

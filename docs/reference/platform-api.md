@@ -29,6 +29,8 @@ Every request carries `Authorization: Bearer <PLATFORM_API_TOKEN>`; without it, 
 | `GET /platform/tenants/:id/members`                       |                                                                       | `{ members: [{ operatorId, email, invitationOpen }] }`, or `404`                               |
 | `POST /platform/tenants/:id/invitations/:operatorId/send` |                                                                       | the invitation; `409` when it was used or a mail went today, `403` for a suspended site, `404` |
 | `POST /platform/tenants/:id/starter`                      | the organisation's answers ([below](#filling-a-new-site))             | `202` starter; `409` for a site with content of its own, `403` for a suspended site, `404`     |
+| `POST /platform/tenants/:id/keys`                         | `{ name, expiresInMinutes? }`                                         | `201` the key with its token; `403` for a suspended site, `404`                                |
+| `DELETE /platform/tenants/:id/keys/:keyId`                |                                                                       | `{ id }`; `404` for a key the hoster did not issue                                             |
 | `PUT /platform/tenants/:id/entitlements`                  | the full document (any subset of the keys below)                      | tenant, `400` on an unknown key                                                                |
 | `PUT /platform/tenants/:id/status`                        | `{ status: "active" \| "suspended" }`                                 | tenant                                                                                         |
 | `GET /platform/operators/sites?issuer=…&subject=…`        |                                                                       | `{ sites: [{ tenantId, slug, name, status, adminUrl }] }`; `400` without either parameter      |
@@ -84,7 +86,7 @@ A **tenant** in an answer:
 
 `POST /platform/tenants` refuses an existing slug, a slug whose platform hostname (`<slug>.<PLATFORM_DOMAIN>`) is the host of `PUBLIC_BASE_URL` or a development host, and a slug whose platform hostname some tenant already holds. It creates the platform hostname, verified and primary, in the same transaction.
 
-Every mutation writes one row to the tenant's audit log in the same transaction (`docs/reference/audit.md`): actor kind `platform`, actor id the first eight hex characters of the SHA-256 of the token (the `mycel` CLI writes `cli`), operation `platform.tenant.create`, `platform.set_entitlements`, `platform.set_status`, `platform.starter.request`, `platform.operator.erase` (one row per affected site), `platform.visits.connect`, `platform.visits.disconnect` or `platform.tenant.admin_restore`. A refused mutation writes nothing. The server log keeps one operational line per mutation as well.
+Every mutation writes one row to the tenant's audit log in the same transaction (`docs/reference/audit.md`): actor kind `platform`, actor id the first eight hex characters of the SHA-256 of the token (the `mycel` CLI writes `cli`), operation `platform.tenant.create`, `platform.set_entitlements`, `platform.set_status`, `platform.starter.request`, `platform.operator.erase` (one row per affected site), `platform.visits.connect`, `platform.visits.disconnect`, `platform.key.issue`, `platform.key.revoke` or `platform.tenant.admin_restore`. A refused mutation writes nothing. The server log keeps one operational line per mutation as well.
 
 ## Filling a new site
 
@@ -128,6 +130,37 @@ It answers `202` at once with the site's **starter**; the worker makes the examp
 **Whether somebody began.** `touched_at` is when a person, or a key somebody made, first changed the site: its pages, menu, look, forms, campaigns or files. A login, an invitation, a signature and the examples themselves do not count. It is a time and nothing else, never who or what. It comes from the site's audit log and reaches back as far as that is kept (`AUDIT_RETENTION_DAYS`), so keep the first answer that is not null.
 
 Refused with `409` for a site that has a page, an article or a form of its own, with `403` for a suspended site and with `400`, naming the field, for an answer that does not fit. A closed site is filled and stays closed. Both routes work in the site's own transaction, like the usage: the platform role has no right on the starter or on anything a site holds (ADR 011). The request that puts a site in the queue is audited in the site's log; what the organisation answered is in no audit row and no log line.
+
+## A key for one site
+
+Software of the hoster that fills or changes one site gets a key of that site, never the platform token ([ADR 002](../adr/002-single-postgres-rls-tenancy.md) rule 7). `POST /platform/tenants/:id/keys` issues one:
+
+```json
+{ "name": "Site builder", "expiresInMinutes": 120 }
+```
+
+`name` is what the site's administrator reads in the list of keys. `expiresInMinutes` is between 5 and 1440 and 60 when left out. The answer is the only one that holds the token:
+
+```json
+{
+  "id": "0190…",
+  "token": "mycel_…",
+  "prefix": "mycel_AbCdEf",
+  "capabilities": [
+    "content:read",
+    "content:write",
+    "content:publish",
+    "forms:write",
+    "media:read",
+    "media:write"
+  ],
+  "expiresAt": "2027-01-05T11:12:44.000Z"
+}
+```
+
+It is an ordinary key for the tenant API: `Authorization: Bearer <token>` on `/v1/*`. The capabilities are always these six, so it reads no supporter and no submission, sends no newsletter and manages nothing, and it cannot open a closed site. `forms:write` is there to give a petition its form (`campaign.create`). It also lets the key hand in a form, like any key with that right: without the spam defence a visitor meets, and with the confirmation mail that form sends. It stops at `expiresAt` and cannot be extended; issue another one for a longer job. It works on a closed site and on one whose `api_keys` entitlement is off.
+
+`DELETE /platform/tenants/:id/keys/:keyId` ends it sooner; do that when the job is done. It may be repeated, and it finds only keys issued here: a key an administrator made is the site's own. The site's administrator sees the key under API access and can revoke it too.
 
 ## Erasing an operator and restoring an admin
 

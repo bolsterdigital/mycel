@@ -489,6 +489,7 @@ describe('durable connection effects', () => {
         capabilities: ['connections:configure'],
         createdBy: e.principal.actor,
         createdAt: e.clock.now(),
+        expiresAt: null,
       })
     );
     const keyPrincipal = {
@@ -541,6 +542,7 @@ describe('durable connection effects', () => {
         capabilities: [...capabilities],
         createdBy: e.principal.actor,
         createdAt: e.clock.now(),
+        expiresAt: null,
       })
     );
     const outcome = (actor: (typeof row)['actor']) =>

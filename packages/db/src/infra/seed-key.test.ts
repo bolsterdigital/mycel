@@ -67,6 +67,7 @@ describe.skipIf(skip)('seed key', () => {
         capabilities,
         createdBy: admin.actor,
         createdAt: new Date(),
+        expiresAt: null,
       })
     );
     return token;

@@ -167,6 +167,7 @@ export function apiKeyRepository(trx: Trx, tenantId: string): ApiKeyRepository {
     'created_by',
     'created_at',
     'last_used_at',
+    'expires_at',
     'revoked_at',
   ] as const;
   const toSummary = (r: {
@@ -177,6 +178,7 @@ export function apiKeyRepository(trx: Trx, tenantId: string): ApiKeyRepository {
     created_by: unknown;
     created_at: Date | string;
     last_used_at: Date | string | null;
+    expires_at: Date | string | null;
     revoked_at: Date | string | null;
   }): ApiKeySummary => ({
     id: r.id,
@@ -186,15 +188,17 @@ export function apiKeyRepository(trx: Trx, tenantId: string): ApiKeyRepository {
     createdBy: Actor.parse(r.created_by),
     createdAt: new Date(r.created_at).toISOString(),
     lastUsedAt: toIso(r.last_used_at),
+    expiresAt: toIso(r.expires_at),
     revokedAt: toIso(r.revoked_at),
   });
   return {
-    async lockActive(id) {
+    async lockActive(id, at) {
       const row = await trx
         .selectFrom('api_keys')
         .select('capabilities')
         .where('id', '=', id)
         .where('revoked_at', 'is', null)
+        .where((eb) => eb.or([eb('expires_at', 'is', null), eb('expires_at', '>', at)]))
         .forUpdate()
         .executeTakeFirst();
       return (row?.capabilities as Capability[] | undefined) ?? null;
@@ -216,6 +220,7 @@ export function apiKeyRepository(trx: Trx, tenantId: string): ApiKeyRepository {
           capabilities: key.capabilities,
           created_by: JSON.stringify(storedActor(key.createdBy)),
           created_at: key.createdAt,
+          expires_at: key.expiresAt,
         })
         .execute();
     },
@@ -419,7 +424,7 @@ export function createIdentityStore(
       return asRole(authDb, 'mycel_auth', async (trx) => {
         const r = await trx
           .selectFrom('api_keys')
-          .select(['id', 'tenant_id', 'capabilities', 'revoked_at'])
+          .select(['id', 'tenant_id', 'capabilities', 'expires_at', 'revoked_at'])
           .where('key_hash', '=', hash)
           .executeTakeFirst();
         return r
@@ -427,6 +432,7 @@ export function createIdentityStore(
               id: r.id,
               tenantId: r.tenant_id,
               capabilities: r.capabilities as KeyCapability[],
+              expiresAt: r.expires_at === null ? null : new Date(r.expires_at),
               revokedAt: r.revoked_at === null ? null : new Date(r.revoked_at),
             }
           : null;

@@ -828,6 +828,8 @@ export interface Database extends AssistTables {
     created_by: Json<unknown>;
     created_at: Timestamp;
     last_used_at: Timestamp | null;
+    /** Null: until it is revoked. Never for a key the hoster issued (0128). */
+    expires_at: Timestamp | null;
     revoked_at: Timestamp | null;
   };
   /** The media register (0012); the bytes are in the BlobStore. */

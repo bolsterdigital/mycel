@@ -356,23 +356,23 @@ describe('members and keys', () => {
         name: 'Sync',
         capabilities: ['content:read', 'forms:read'],
       });
-      const auth = await apiKeyPrincipal(identity, `Bearer ${token}`);
+      const auth = await apiKeyPrincipal(identity, `Bearer ${token}`, clock.now());
       expect(auth?.principal).toEqual(
         principal({
           actor: { kind: 'api-key', keyId: id },
           capabilities: ['content:read', 'forms:read'],
         })
       );
-      const agent = await agentPrincipalFor(identity, token, 'session-1');
+      const agent = await agentPrincipalFor(identity, token, 'session-1', clock.now());
       expect(agent?.principal.actor).toEqual({ kind: 'agent', sessionId: 'session-1', keyId: id });
 
-      expect(await apiKeyPrincipal(identity, 'Bearer mycel_unknown')).toBeNull();
-      expect(await apiKeyPrincipal(identity, token)).toBeNull();
-      expect(await apiKeyPrincipal(identity, undefined)).toBeNull();
+      expect(await apiKeyPrincipal(identity, 'Bearer mycel_unknown', clock.now())).toBeNull();
+      expect(await apiKeyPrincipal(identity, token, clock.now())).toBeNull();
+      expect(await apiKeyPrincipal(identity, undefined, clock.now())).toBeNull();
 
       await invoker.run(useCases.revokeKey, system, { id });
-      expect(await apiKeyPrincipal(identity, `Bearer ${token}`)).toBeNull();
-      expect(await agentPrincipalFor(identity, token, 'session-1')).toBeNull();
+      expect(await apiKeyPrincipal(identity, `Bearer ${token}`, clock.now())).toBeNull();
+      expect(await agentPrincipalFor(identity, token, 'session-1', clock.now())).toBeNull();
       await expectCode(invoker.run(useCases.revokeKey, system, { id }), 'not_found');
     });
 
@@ -393,15 +393,17 @@ describe('members and keys', () => {
         capabilities: ['content:read'],
       });
       expect(demoted.revokedKeys).toBe(1);
-      expect(await apiKeyPrincipal(identity, `Bearer ${wide.token}`)).toBeNull();
-      expect(await apiKeyPrincipal(identity, `Bearer ${narrow.token}`)).not.toBeNull();
+      expect(await apiKeyPrincipal(identity, `Bearer ${wide.token}`, clock.now())).toBeNull();
+      expect(await apiKeyPrincipal(identity, `Bearer ${narrow.token}`, clock.now())).not.toBeNull();
 
       const removed = await invoker.run(useCases.removeMember, a.principal, {
         operatorId: b.op.id,
       });
       expect(removed.revokedKeys).toBe(1);
-      expect(await apiKeyPrincipal(identity, `Bearer ${narrow.token}`)).toBeNull();
-      expect(await apiKeyPrincipal(identity, `Bearer ${bySystem.token}`)).not.toBeNull();
+      expect(await apiKeyPrincipal(identity, `Bearer ${narrow.token}`, clock.now())).toBeNull();
+      expect(
+        await apiKeyPrincipal(identity, `Bearer ${bySystem.token}`, clock.now())
+      ).not.toBeNull();
     });
   });
 
@@ -514,7 +516,7 @@ describe('members and keys', () => {
       release();
       const [key, removed] = await Promise.all([creating, removing]);
       expect(removed.revokedKeys).toBe(1);
-      expect(await apiKeyPrincipal(identity, `Bearer ${key.token}`)).toBeNull();
+      expect(await apiKeyPrincipal(identity, `Bearer ${key.token}`, clock.now())).toBeNull();
     });
   });
 

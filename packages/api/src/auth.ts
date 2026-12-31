@@ -32,9 +32,9 @@ export interface AuthenticatorDeps {
 }
 
 export interface Authenticator {
-  /** Principal for `Authorization: Bearer <token>`, or null when unknown or revoked. */
+  /** Principal for `Authorization: Bearer <token>`, or null when unknown, revoked or ended. */
   authenticateApiKey(authorization: string | undefined): Promise<Principal | null>;
-  /** Principal for an MCP session; a UseCaseError when the key is missing, unknown or revoked. */
+  /** Principal for an MCP session; a UseCaseError when the key is missing or does not work. */
   agentPrincipal(): Promise<Principal>;
 }
 
@@ -55,7 +55,7 @@ export function createAuthenticator({
   };
   return {
     async authenticateApiKey(authorization) {
-      const found = await apiKeyPrincipal(identity, authorization);
+      const found = await apiKeyPrincipal(identity, authorization, clock.now());
       if (!found) return null;
       touch(found.principal, found.key);
       return found.principal;
@@ -63,8 +63,9 @@ export function createAuthenticator({
     async agentPrincipal() {
       if (!agentToken)
         throw new UseCaseError('forbidden', 'MYCEL_API_KEY is not set for this MCP server');
-      const found = await agentPrincipalFor(identity, agentToken, sessionId);
-      if (!found) throw new UseCaseError('forbidden', 'MYCEL_API_KEY is unknown or revoked');
+      const found = await agentPrincipalFor(identity, agentToken, sessionId, clock.now());
+      if (!found)
+        throw new UseCaseError('forbidden', 'MYCEL_API_KEY is unknown, revoked or expired');
       touch(found.principal, found.key);
       return found.principal;
     },
