@@ -8,13 +8,14 @@ import { Locale, pickAny } from '../../i18n/locale.js';
 import { notFound } from '../../errors.js';
 import type { TransactionContext } from '../../ports.js';
 import { defineUseCase } from '../../registry.js';
+import type { ReaderAccess } from '../access/model.js';
 import { effectiveOf } from '../header/effective.js';
 import { Slug } from '../model.js';
 import { publishedAuthors } from '../public.js';
 import { podcastCover } from './cover.js';
 import { podcastEpisodes } from './episodes.js';
 import { episodePosition } from './link.js';
-import { PodcastCategory, PodcastFormat } from './model.js';
+import { PodcastCategory, PodcastFormat, type Podcast } from './model.js';
 import '../ports.js';
 
 const PodcastFeed = z.object({
@@ -79,6 +80,58 @@ function authorsOnce(ctx: TransactionContext) {
   };
 }
 
+/**
+ * The feed of a podcast in one locale, for everybody or with what `reader` may hear, and the
+ * articles in it that are not public. Null while the podcast is off.
+ */
+export async function readFeed(
+  ctx: TransactionContext,
+  podcast: Podcast | null,
+  locale: string,
+  reader: ReaderAccess | null = null
+): Promise<{ feed: PodcastFeed; restricted: string[] } | null> {
+  if (!podcast?.enabled || !podcast.category) return null;
+  const images = (await ctx.siteSettings.images()).value;
+  const { episodes } = await podcastEpisodes(ctx, podcast, locale, { reader });
+  const authorsOf = authorsOnce(ctx);
+  const title = pickAny(podcast.title, locale) ?? podcast.slug;
+  const listed = [];
+  const restricted: string[] = [];
+  for (const { row, video, audio, transcript, chapters } of episodes) {
+    const doc = row.document;
+    if (doc.access.level !== 'public') restricted.push(row.itemId);
+    const { title: shown, summary } = effectiveOf(doc, locale, images);
+    listed.push({
+      itemId: row.itemId,
+      slug: row.slug,
+      guid: `mycel:${row.itemId}:${locale}`,
+      title: shown.text,
+      summary: summary.text,
+      date: row.firstPublishedAt.toISOString(),
+      bytes: audio.bytes,
+      seconds: Math.round(audio.durationMs / 1000),
+      authors: await authorsOf(doc.type === 'article' ? doc.authorIds : []),
+      maker: video?.metadata.maker ?? null,
+      ...episodePosition(doc),
+      transcript,
+      chapters,
+    });
+  }
+  const { support } = podcast;
+  const feed = {
+    title,
+    description: podcast.description?.[locale] ?? title,
+    maker: podcast.maker,
+    cover: (await podcastCover(ctx, podcast)).file?.fingerprint ?? null,
+    category: podcast.category,
+    explicit: podcast.explicit,
+    format: podcast.format,
+    support: support && { url: support.url, label: pickAny(support.label, locale) ?? title },
+    episodes: listed,
+  };
+  return { feed, restricted };
+}
+
 export const getPodcastFeed = defineUseCase({
   name: 'content.podcast_feed.get',
   kind: 'query',
@@ -89,43 +142,8 @@ export const getPodcastFeed = defineUseCase({
   output: PodcastFeed,
   examples: [{ input: { podcast: 'under-water', locale: 'en' } }],
   async handler(ctx, { podcast: slug, locale }) {
-    const podcast = await ctx.podcasts.findBySlug(slug);
-    if (!podcast?.enabled || !podcast.category) throw notFound('podcast');
-    const images = (await ctx.siteSettings.images()).value;
-    const { episodes } = await podcastEpisodes(ctx, podcast, locale);
-    const authorsOf = authorsOnce(ctx);
-    const title = pickAny(podcast.title, locale) ?? slug;
-    const listed = [];
-    for (const { row, video, audio, transcript, chapters } of episodes) {
-      const doc = row.document;
-      const { title: shown, summary } = effectiveOf(doc, locale, images);
-      listed.push({
-        itemId: row.itemId,
-        slug: row.slug,
-        guid: `mycel:${row.itemId}:${locale}`,
-        title: shown.text,
-        summary: summary.text,
-        date: row.firstPublishedAt.toISOString(),
-        bytes: audio.bytes,
-        seconds: Math.round(audio.durationMs / 1000),
-        authors: await authorsOf(doc.type === 'article' ? doc.authorIds : []),
-        maker: video?.metadata.maker ?? null,
-        ...episodePosition(doc),
-        transcript,
-        chapters,
-      });
-    }
-    const { support } = podcast;
-    return {
-      title,
-      description: podcast.description?.[locale] ?? title,
-      maker: podcast.maker,
-      cover: (await podcastCover(ctx, podcast)).file?.fingerprint ?? null,
-      category: podcast.category,
-      explicit: podcast.explicit,
-      format: podcast.format,
-      support: support && { url: support.url, label: pickAny(support.label, locale) ?? title },
-      episodes: listed,
-    };
+    const read = await readFeed(ctx, await ctx.podcasts.findBySlug(slug), locale);
+    if (!read) throw notFound('podcast');
+    return read.feed;
   },
 });

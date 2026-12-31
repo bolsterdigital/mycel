@@ -566,6 +566,12 @@ async function eraseRows(
       trx
     )
   );
+  // And their personal podcast feeds (ADR 048): the addresses in their apps stop with the rows.
+  count(
+    await sql`delete from podcast_feeds where supporter_id = any(${supporterIds}::uuid[])`.execute(
+      trx
+    )
+  );
   // An edition's intent hangs off the edition's event, which carries no address, so the event
   // route below never finds it: it names its recipient by supporter id in the key and holds a
   // hash of the address (`correlation`). It goes by that id.

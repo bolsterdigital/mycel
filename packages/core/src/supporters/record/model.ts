@@ -208,6 +208,8 @@ export const SupporterRecord = z.object({
     })
   ),
   signins: z.array(z.object({ createdAt: At, expiresAt: At, revokedAt: At.nullable() })),
+  /** The podcasts they have a personal feed of (ADR 048); the address itself is not in the file. */
+  podcastFeeds: z.array(z.object({ podcastId: Id, createdAt: At })),
   leftOut: z.array(RecordLeftOut),
 });
 export type SupporterRecord = z.infer<typeof SupporterRecord>;

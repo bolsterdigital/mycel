@@ -60,10 +60,10 @@ export type ReaderAccount = z.infer<typeof ReaderAccount>;
  * supporter erased) is `not_found`, not `forbidden`: the reader holds the right, the thing it
  * reads is gone, and the front answers with the sign-in form.
  */
-const noSession = (): UseCaseError =>
+export const noSession = (): UseCaseError =>
   notFound('standing reader session', 'this cookie on this site');
 
-async function ownSession(ctx: TransactionContext): Promise<ReaderSession> {
+export async function ownSession(ctx: TransactionContext): Promise<ReaderSession> {
   const { actor } = ctx.principal;
   const session =
     actor.kind === 'reader' ? await liveSession(ctx, actor.sessionId, ctx.clock.now()) : null;

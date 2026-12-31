@@ -69,6 +69,15 @@ export async function seedSupporter(
       expiresAt,
       revokedAt: null,
     });
+    // Their personal feed of a podcast (0127); the site has one from the fixture's places.
+    const [podcast] = (await ctx.podcasts.list(null, 1)).rows;
+    if (!podcast) throw new Error('fixture podcast is missing');
+    await ctx.personalFeeds.replace({
+      id: uuidv7(),
+      supporterId: reader.id,
+      podcastId: podcast.id,
+      createdAt,
+    });
   });
   return { email, event };
 }

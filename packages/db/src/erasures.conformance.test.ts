@@ -855,6 +855,7 @@ describe.skipIf(skip)('erasure conformance', () => {
       'people.erasure_apply',
       'person_erasures.erasure_apply',
       'person_group_members.erasure_apply',
+      'podcast_feeds.erasure_apply',
       'reader_sessions.erasure_apply',
       'reader_signin_links.erasure_apply',
       'subscriptions.erasure_apply',

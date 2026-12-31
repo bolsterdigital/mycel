@@ -4,6 +4,7 @@
 - **Date**: 2026-12-28
 - **Builds on**: [ADR 012](012-content-types-and-publishing.md) (articles, the revision), [ADR 016](016-readers-access-and-paywall.md) (access per item), [ADR 018](018-precise-editorial-operations.md) rule 5 (writing and publishing are separate), [ADR 025](025-one-document-header.md) (article profiles), [ADR 027](027-block-operations-rebase-and-entity-base.md) rule 5 (the base of an entity update), [ADR 039](039-managed-video.md) (video placement and playback)
 - **Amended**: 2026-12-30, the metadata of a public episode names the feed's address of its audio, see [Amendment](#amendment-2026-12-30-the-metadata-names-the-feeds-file); and a small player of a public episode may be framed by any site, see [Second amendment](#second-amendment-2026-12-30-an-episode-plays-on-other-sites).
+- **Extended**: 2026-12-31 by [ADR 048](048-a-podcast-feed-for-supporters.md), the feed for supporters that rule 9 announces. Its rule 12 lets a reader with access play a restricted episode on the site, where rule 7 gives no grant.
 - **Supersedes in part**: [ADR 040](040-podcast-audio-and-feeds.md) rule 1 (the section owns the podcast) and, in its rule 3 and its amendment of 2026-12-09, every check on a section, the rule that a video's rendition is the only audio beside it, and the scope of the play grant where an episode has a file of its own (rule 7). Its other rules stand. Also the sentence in ADR 012's amendment of 2026-12-08 that lets a programme use a section.
 
 ## Context

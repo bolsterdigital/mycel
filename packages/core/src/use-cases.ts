@@ -232,6 +232,11 @@ import { getSupporterActivity } from './supporters/activity.js';
 import { createAccessGrant, revokeAccessGrant } from './supporters/access.js';
 import { getReaderAccount, withdrawReaderSubscription } from './readers/account.js';
 import {
+  createReaderPodcastFeed,
+  deleteReaderPodcastFeed,
+  listReaderPodcastFeeds,
+} from './readers/podcast-feeds.js';
+import {
   completeSignin,
   getReaderSession,
   requestSignin,
@@ -508,6 +513,9 @@ export const useCases = {
   signoutReader,
   getReaderAccount,
   withdrawReaderSubscription,
+  listReaderPodcastFeeds,
+  createReaderPodcastFeed,
+  deleteReaderPodcastFeed,
   erasePeople,
   listMembers,
   listMemberNames,

@@ -18,6 +18,14 @@
 		# certificate requests: only names the application knows get one.
 		ask http://{$WEB_ADDRESS}/internal/hostnames/allowed
 	}
+
+	# There is no access log. The error log has the address of a request that failed, and in a
+	# supporter's own podcast feed that address is a credential (ADR 048 rule 9): it stays out.
+	log default {
+		format filter {
+			request>uri regexp /_podcast/personal/[^/?]+ /_podcast/personal/-
+		}
+	}
 }
 
 # Every hostname except the API's: tenant sites on their platform or custom hostnames, and the

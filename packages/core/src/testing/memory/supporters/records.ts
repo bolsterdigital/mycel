@@ -74,6 +74,7 @@ export function memorySupporterRecords(s: TenantStore): SupporterRecordReader {
             receipt: s.mailchimpReceipts.get(intent.id) ?? null,
           })),
         sessions: oldest(s.readerSessions.values(), 'createdAt', 'id').filter(mine),
+        podcastFeeds: oldest(s.personalFeeds.values(), 'createdAt', 'id').filter(mine),
       });
     },
   };

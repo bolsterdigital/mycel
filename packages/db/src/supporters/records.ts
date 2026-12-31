@@ -12,6 +12,7 @@ import { sql, type Kysely, type RawBuilder } from 'kysely';
 import { EDITION_SUBSCRIBER, erasedAddressMatcher, type SupporterRecordReader } from '@mycel/core';
 import { connectionIntentsRepository } from '../connections/connection-intents.js';
 import { mailchimpReceipts } from '../connections/mailchimp-receipts.js';
+import { personalFeedRepository } from '../content/personal-feeds.js';
 import { UPPER } from '../erasures.js';
 import { submissionRepository } from '../forms.js';
 import type { Database } from '../infra/schema.js';
@@ -189,6 +190,7 @@ export function supporterRecordReader(trx: Trx, tenantId: string): SupporterReco
           expiresAt: new Date(s.expires_at),
           revokedAt: s.revoked_at ? new Date(s.revoked_at) : null,
         })),
+        podcastFeeds: await personalFeedRepository(trx, tenantId).ofSupporter(supporterId),
       };
     },
   };

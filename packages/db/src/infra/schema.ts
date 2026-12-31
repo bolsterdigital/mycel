@@ -18,6 +18,7 @@ import type { SiteStarterTable } from '../starter/table.js';
 import type { TenantRemovalTable } from '../operations/removal.js';
 import type { TrafficTable } from '../operations/traffic.js';
 import type { EpisodeAudioTable } from '../content/episode-audio.js';
+import type { PodcastFeedTable } from '../content/personal-feeds.js';
 import type { PodcastTable } from '../content/podcasts.js';
 import type { SectionTable } from '../content/section-table.js';
 
@@ -527,6 +528,7 @@ export interface Database extends AssistTables {
   sections: SectionTable;
   podcasts: PodcastTable;
   episode_audio: EpisodeAudioTable;
+  podcast_feeds: PodcastFeedTable;
   access_tiers: {
     id: string;
     tenant_id: string;

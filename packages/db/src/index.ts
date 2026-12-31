@@ -66,6 +66,7 @@ import {
 } from './content.js';
 import { episodeAudioRepository } from './content/episode-audio.js';
 import { podcastRepository } from './content/podcasts.js';
+import { personalFeedRepository } from './content/personal-feeds.js';
 import { erasureRepository } from './erasures.js';
 import { readerSessionRepository, signinLinkRepository } from './supporters/readers.js';
 import { personErasureRepository } from './people/erasures.js';
@@ -379,6 +380,7 @@ export function createUnitOfWork(db: Kysely<Database>, deps: UnitOfWorkDeps): Sh
       accessTiers: accessTierRepository(trx, tenantId),
       signinLinks: signinLinkRepository(trx, tenantId),
       readerSessions: readerSessionRepository(trx, tenantId),
+      personalFeeds: personalFeedRepository(trx, tenantId),
       patterns: patternRepository(trx, tenantId),
       formMail: formMailRepository(trx, tenantId),
       formFeeds: formFeedRepository(trx, tenantId),

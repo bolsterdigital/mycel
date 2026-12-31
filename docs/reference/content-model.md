@@ -128,7 +128,7 @@ The description chain (`effective`) runs over the teaser document, so a derived 
 - **llms.txt** (`/llms.txt`, `apps/web/src/lib/server/public/text/llms.ts`): the site's name, then per locale its pages and articles from `content.feed.get` (at most 100 of each) as links to their `?format=md` with the summary.
 - **Discovery**: every content page (page, article, profile, search) links the site's RSS and Atom feed of its own locale with `<link rel="alternate" type="application/rss+xml|atom+xml">`; a person's public page adds that person's pair. Sections have no page of their own, so their feeds are not linked from one.
 
-A restricted item is in the feed as its teaser and links to its address, where a visitor meets the sign-in prompt; `llms.txt` leaves it out. A full-text feed for a paying reader is a per-reader signed feed (ADR 016 rule 5, later).
+A restricted item is in the feed as its teaser and links to its address, where a visitor meets the sign-in prompt; `llms.txt` leaves it out. A full-text feed for a paying reader is a per-reader signed feed (ADR 016 rule 5, later); a podcast has one ([readers.md](readers.md#personal-podcast-feeds)).
 
 ## Podcasts
 
@@ -143,6 +143,7 @@ A podcast is an entity of the site ([ADR 046](../adr/046-podcasts-are-their-own-
 - **Addresses**, each with the locale's prefix: `/podcasts` (a 404 while none is on), `/podcasts/<slug>` and `/podcasts/<slug>/feed.xml`. The files are `/_podcast/<item>/<locale>/episode.mp3`, `transcript.vtt` and `chapters.json`, and `/_podcast/cover/<podcast>/<fingerprint>.jpg`; `/_podcast/<item>/<locale>/play` is the play action of an episode's own MP3.
 - **One check.** `podcastFile` decides on every request, also a HEAD, a range and a conditional one, by the rules that make the feed. The route compares an ETag only after that, so a kept address is a 404 with `no-store` after a withdrawal or after switching the podcast off, while the article stays online and playable. Everything answers `public, no-cache`. The transcript and the chapters also follow the site's playback switch; the audio does not.
 - **The cover** is the podcast's image cut square around its focal point, 1400 to 3000 pixels, as a JPEG. The job `content.podcast-cover` draws it after a change to the podcast, and an hourly round finds what it missed; until then the feed has no cover. Raise the version in `cover.ts` when the drawing changes.
+- **For supporters**: a restricted episode is heard through a personal feed ([ADR 048](../adr/048-a-podcast-feed-for-supporters.md), [readers.md](readers.md#personal-podcast-feeds)), by the same checks with the reader's access in place of "public".
 - **What it cannot do**: take back audio an app has already downloaded. The admin says so beside the button.
 
 ## Share images

@@ -33,18 +33,19 @@ Two tables change on the way:
 
 ## What does not travel
 
-| Not exported                                                    | Why                                                                                                                                          |
-| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `outbox`, `jobs`, `mail_sends`, `rate_limits`, `login_attempts` | Work in progress and counters of this installation, not the site's data; the new one starts its own.                                         |
-| `reader_signin_links`, `reader_sessions`                        | Pending sign-in links and reader sessions ([readers.md](readers.md)) hang on this installation's hostname and secret; readers sign in again. |
-| `erasure_backups`                                               | Which of this installation's snapshots hold a registration; an import starts unsecured.                                                      |
-| `tenant_exports`                                                | Earlier archives of this site (below); an archive in an archive would grow with every export.                                                |
-| `site_passes`                                                   | Codes and passes to view a closed site ([hostnames.md](hostnames.md#a-closed-site)), for this installation's admin and address.              |
-| `operators`, `operator_erasures`                                | Accounts of people who log in here and this installation's register of erased ones; a membership carries the address and source id instead.  |
-| `tenant_removals`                                               | This installation's register of removed sites; an archive with the id of a removed site is refused here.                                     |
-| The `tenants` row                                               | It is in the manifest; import creates the tenant through the platform path, with its audit row.                                              |
-| `api_keys`                                                      | Credentials of this installation. A hash that travels works here; create new keys after an import.                                           |
-| `sending_domains`                                               | A registration at this installation's mail provider ([mail.md](mail.md#sending-domain)); set the domain up again after an import.            |
+| Not exported                                                    | Why                                                                                                                                                       |
+| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `outbox`, `jobs`, `mail_sends`, `rate_limits`, `login_attempts` | Work in progress and counters of this installation, not the site's data; the new one starts its own.                                                      |
+| `reader_signin_links`, `reader_sessions`                        | Pending sign-in links and reader sessions ([readers.md](readers.md)) hang on this installation's hostname and secret; readers sign in again.              |
+| `podcast_feeds`                                                 | A personal podcast address ([readers.md](readers.md#personal-podcast-feeds)) hangs on this installation's hostname and secret; supporters make a new one. |
+| `erasure_backups`                                               | Which of this installation's snapshots hold a registration; an import starts unsecured.                                                                   |
+| `tenant_exports`                                                | Earlier archives of this site (below); an archive in an archive would grow with every export.                                                             |
+| `site_passes`                                                   | Codes and passes to view a closed site ([hostnames.md](hostnames.md#a-closed-site)), for this installation's admin and address.                           |
+| `operators`, `operator_erasures`                                | Accounts of people who log in here and this installation's register of erased ones; a membership carries the address and source id instead.               |
+| `tenant_removals`                                               | This installation's register of removed sites; an archive with the id of a removed site is refused here.                                                  |
+| The `tenants` row                                               | It is in the manifest; import creates the tenant through the platform path, with its audit row.                                                           |
+| `api_keys`                                                      | Credentials of this installation. A hash that travels works here; create new keys after an import.                                                        |
+| `sending_domains`                                               | A registration at this installation's mail provider ([mail.md](mail.md#sending-domain)); set the domain up again after an import.                         |
 
 ## Import
 

@@ -38,12 +38,19 @@ import { siteTenant, siteUrls, type Site } from '../../site.js';
 import { localeOf } from '../content-route.js';
 import { xml } from '../text/feed.js';
 
+/** What a supporter's own feed does differently (`personal.ts`, ADR 048). */
+export interface Personal {
+  /** The path of a file of an episode only this supporter's address opens, or null for a public one. */
+  file: (itemId: string, name: PodcastFileName) => string | null;
+}
+
 interface Show {
   slug: string;
   locale: string;
   defaultLocale: string;
   siteName: string;
   absolute: (path: string) => string;
+  personal?: Personal;
 }
 
 const tag = (name: string, text: string | number) => `<${name}>${xml(String(text))}</${name}>`;
@@ -53,11 +60,12 @@ const empty = (name: string, attributes: Record<string, string | number>) =>
     .join('')}/>`;
 
 function episodeXml(episode: PodcastFeed['episodes'][number], show: Show): string {
-  const { locale, defaultLocale, absolute } = show;
+  const { locale, defaultLocale, absolute, personal } = show;
   const page = absolute(
     contentPath({ type: 'article', slug: episode.slug }, locale, defaultLocale)
   );
-  const file = (name: PodcastFileName) => absolute(podcastFilePath(episode.itemId, locale, name));
+  const file = (name: PodcastFileName) =>
+    absolute(personal?.file(episode.itemId, name) ?? podcastFilePath(episode.itemId, locale, name));
   const names = episode.authors.map((author) => author.name).join(', ');
   const people = episode.authors.map((author) => {
     const person = author.slug && `${localePrefix(locale, defaultLocale)}/people/${author.slug}`;
@@ -106,11 +114,14 @@ export function podcastXml(feed: PodcastFeed, show: Show): string {
     tag('link', home),
     tag('description', feed.description),
     tag('language', locale),
-    empty('atom:link', {
-      href: absolute(podcastFeedPath(slug, locale, defaultLocale)),
-      rel: 'self',
-      type: 'application/rss+xml',
-    }),
+    // A personal feed does not spell out its own address, and asks directories to leave it out.
+    show.personal
+      ? tag('itunes:block', 'Yes')
+      : empty('atom:link', {
+          href: absolute(podcastFeedPath(slug, locale, defaultLocale)),
+          rel: 'self',
+          type: 'application/rss+xml',
+        }),
     tag('itunes:author', feed.maker ?? show.siteName),
     tag('itunes:type', feed.format),
     empty('itunes:category', { text: feed.category }),

@@ -32,7 +32,12 @@ import {
 import { ifNoneMatch } from '@mycel/api/conditional';
 import type { TrafficCounter } from '@mycel/api/compose';
 import { blobResponse } from '../../http/blob-response.js';
-import { NO_STORE, PRIVATE_NO_STORE, REVALIDATE } from '../../http/http-cache.js';
+import {
+  NO_STORE,
+  PRIVATE_NO_STORE,
+  PRIVATE_REVALIDATE,
+  REVALIDATE,
+} from '../../http/http-cache.js';
 
 export interface PodcastFileDeps {
   uow: UnitOfWork;
@@ -42,25 +47,34 @@ export interface PodcastFileDeps {
   traffic?: TrafficCounter;
 }
 
-const TYPES = {
+export const TYPES = {
   'episode.mp3': 'audio/mpeg',
   'transcript.vtt': 'text/vtt; charset=utf-8',
   'chapters.json': 'application/json+chapters; charset=utf-8',
 } as const;
 
-const missing = (granted = false) =>
+/**
+ * Whose answer it is. `granted` is that to a play grant (`play.ts`): the same bytes, for one visitor
+ * and kept by nobody. `personal` is that to a supporter's own address (`personal.ts`): their app may
+ * keep it and asks each time. Neither says where its reader came from.
+ */
+type Audience = 'public' | 'granted' | 'personal';
+
+const CACHE = {
+  public: { found: REVALIDATE, missing: NO_STORE },
+  granted: { found: PRIVATE_NO_STORE, missing: PRIVATE_NO_STORE },
+  personal: { found: PRIVATE_REVALIDATE, missing: PRIVATE_NO_STORE },
+} as const;
+
+export const missing = (audience: Audience = 'public') =>
   new Response(null, {
     status: 404,
     headers: {
-      'cache-control': granted ? PRIVATE_NO_STORE : NO_STORE,
+      'cache-control': CACHE[audience].missing,
       'x-content-type-options': 'nosniff',
     },
   });
 
-/**
- * `granted` is the answer to a play grant (`play.ts`): the same bytes, for one visitor, kept by
- * nobody, and with no word about where the visitor came from.
- */
 export async function send(
   deps: PodcastFileDeps,
   file: PodcastFile | null,
@@ -69,9 +83,9 @@ export async function send(
   tenantId: string,
   /** The bytes of an episode's sound count in the month of its site. */
   counted = false,
-  granted = false
+  audience: Audience = 'public'
 ): Promise<Response> {
-  if (!file) return missing(granted);
+  if (!file) return missing(audience);
   const version =
     file.kind === 'text'
       ? createHash('sha256').update(file.body).digest('base64url')
@@ -79,8 +93,8 @@ export async function send(
   const headers = {
     'content-type': type,
     etag: `"${version}"`,
-    'cache-control': granted ? PRIVATE_NO_STORE : REVALIDATE,
-    ...(granted ? { 'referrer-policy': 'no-referrer' } : {}),
+    'cache-control': CACHE[audience].found,
+    ...(audience === 'public' ? {} : { 'referrer-policy': 'no-referrer' }),
     'x-content-type-options': 'nosniff',
     'x-robots-tag': 'noindex',
     ...(file.kind === 'text' ? { 'access-control-allow-origin': '*' } : {}),
@@ -110,7 +124,7 @@ export async function send(
   );
   if (response) return response;
   deps.log?.error('podcast: a file the feed names is not in the store', { key });
-  return missing(granted);
+  return missing(audience);
 }
 
 export const visitor = (tenant: Exclude<TenantRef, string>) =>

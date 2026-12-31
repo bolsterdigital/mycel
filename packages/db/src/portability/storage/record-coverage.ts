@@ -41,6 +41,7 @@ export const RECORD_COVERAGE: Readonly<Record<string, RecordAnswer>> = {
   'mail_sends.subscriber': { out: 'service_mail' },
   'mail_automation_runs.supporter_id': { in: 'mail.series.automationId' },
   'reader_sessions.supporter_id': { in: 'signins.createdAt' },
+  'podcast_feeds.supporter_id': { in: 'podcastFeeds.podcastId' },
   'reader_signin_links.email': { out: 'short_lived_checks' },
   'rate_limits.key': { out: 'short_lived_checks' },
   'login_attempts.key': { out: 'short_lived_checks' },

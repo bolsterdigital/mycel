@@ -89,6 +89,7 @@ async function plant(
     tierId: string;
     automationId: string;
     connectionId: string;
+    podcastId: string;
   },
   mark: string
 ) {
@@ -312,6 +313,12 @@ async function plant(
       expiresAt: new Date('2100-01-01T00:00:00.000Z'),
       revokedAt: null,
     });
+    await ctx.personalFeeds.replace({
+      id: uuidv7(),
+      supporterId: id,
+      podcastId: shared.podcastId,
+      createdAt: now,
+    });
   });
   return { id, email, signed, gift, unconfirmed, submission, editionId, ...ids };
 }
@@ -454,6 +461,10 @@ async function scenario(setup: Setup) {
     slug: 'vrienden',
     name: { nl: 'Vrienden' },
   });
+  const podcast = await invoker.run(useCases.createPodcast, admin, {
+    slug: 'show',
+    title: { nl: 'Show' },
+  });
   const connection = await invoker.run(useCases.createConnection, admin, {
     provider: 'webhook',
     accountRef: null,
@@ -486,6 +497,7 @@ async function scenario(setup: Setup) {
     campaignId: campaign.id,
     tierId: tier.id,
     connectionId: connection.id,
+    podcastId: podcast.id,
   };
   const noor = await plant(setup, invoker, admin, shared, 'noor');
   clock.advance(60_000);
