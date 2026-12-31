@@ -159,6 +159,11 @@
         support={intro.episode.support}
         locale={model.locale}
       />
+      {#if intro.episode.personal}
+        <p>
+          <a href={intro.episode.personal.href} rel="nofollow">{intro.episode.personal.label}</a>
+        </p>
+      {/if}
     </div>
   {/if}
   {@render meta()}

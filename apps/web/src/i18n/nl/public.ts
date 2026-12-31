@@ -21,6 +21,8 @@ export const publicSite: Partial<Record<UiKey, string>> = {
   'public.podcasts.episodes': 'Afleveringen',
   'public.podcasts.news': 'Nieuws over deze podcast',
   'public.podcasts.empty': 'Nog geen afleveringen.',
+  'public.podcasts.personal': 'Lid? Volg ook de afleveringen voor leden in je podcastapp',
+  'public.podcasts.personal.listen': 'Luister naar deze aflevering in je podcastapp',
   'public.podcasts.season': 'Seizoen {season}',
   'public.podcasts.episode': 'Aflevering {number}',
   'public.podcasts.seasonEpisode': 'Seizoen {season}, aflevering {number}',
@@ -400,6 +402,41 @@ export const publicSite: Partial<Record<UiKey, string>> = {
     'We bewaren alleen wanneer je voor het laatst inlogde. Wat je leest houden we niet bij.',
   'reader.account.session': 'Je bent op dit apparaat ingelogd tot {date}.',
   'reader.signout.submit': 'Uitloggen',
+  'reader.feeds.title': 'Podcasts in je eigen app',
+  'reader.feeds.intro':
+    'Sommige afleveringen zijn er alleen voor leden. Met een eigen adres volg je een podcast in je podcastapp en hoor je daar alles: de openbare afleveringen en die voor leden.',
+  'reader.feeds.make': 'Maak mijn adres',
+  'reader.feeds.show': 'Toon mijn adres',
+  'reader.feeds.renew': 'Vernieuw adres',
+  'reader.feeds.end': 'Beëindig adres',
+  'reader.feeds.address': 'Jouw adres voor deze podcast',
+  'reader.feeds.copy': 'Kopieer adres',
+  'reader.feeds.copied': 'Gekopieerd.',
+  'reader.feeds.made': 'Je adres is gemaakt. Zet het in je podcastapp.',
+  'reader.feeds.renewed':
+    'Dit is je nieuwe adres. Het oude werkt niet meer: zet dit adres in je podcastapp.',
+  'reader.feeds.ended':
+    'Je adres is beëindigd. Apps die het gebruikten, krijgen geen afleveringen meer.',
+  'reader.feeds.how.title': 'Zo werkt het',
+  'reader.feeds.how.apps':
+    'Kopieer je adres en voeg het toe in een podcastapp waarin je zelf een adres kunt invullen, zoals Apple Podcasts, Pocket Casts, Overcast of AntennaPod. In Apple Podcasts ga je naar Bibliotheek, tik je op de drie puntjes en kies je ‘Volg een programma via URL’. In de meeste andere apps plak je het adres in het zoekveld of bij ‘Voeg toe via URL’.',
+  'reader.feeds.how.spotify':
+    'Spotify neemt geen eigen adressen aan. Gebruik je Spotify, dan heb je voor de afleveringen voor leden een van de andere apps nodig.',
+  'reader.feeds.how.personal':
+    'Het adres is van jou alleen. Wie het heeft, hoort wat jij mag horen; deel het dus niet. Staat het toch ergens waar het niet hoort, vernieuw het dan. Het oude adres stopt meteen.',
+  'reader.feeds.how.server':
+    'Je app bewaart het adres en haalt er de afleveringen mee op, vaak via de server van de maker van de app. Die ziet dan het adres en het geluid. Wij houden niet bij waar, wanneer of hoe vaak je luistert.',
+  'reader.feeds.how.term':
+    'Het adres werkt zolang je toegang hebt. Stopt je toegang, dan stopt het adres; komt ze terug, dan werkt hetzelfde adres weer.',
+  'reader.feeds.ask.renew.title': 'Adres voor {podcast} vernieuwen?',
+  'reader.feeds.ask.renew.body':
+    'Je krijgt een nieuw adres. Het oude stopt meteen: apps die het nog gebruiken, krijgen geen afleveringen meer tot je er het nieuwe adres in zet.',
+  'reader.feeds.ask.renew.yes': 'Ja, vernieuw mijn adres',
+  'reader.feeds.ask.end.title': 'Adres voor {podcast} beëindigen?',
+  'reader.feeds.ask.end.body':
+    'Het adres stopt meteen: apps die het gebruiken, krijgen geen afleveringen meer en spelen de afleveringen voor leden niet meer af. Wat een app al heeft gedownload, blijft op dat apparaat staan. Je kunt later een nieuw adres maken.',
+  'reader.feeds.ask.end.yes': 'Ja, beëindig mijn adres',
+  'reader.feeds.ask.no': 'Nee, terug naar mijn account',
   'unsubscribe.pending.title': 'Afmelden voor de nieuwsbrief',
   'unsubscribe.pending.body':
     'Wil je deze nieuwsbrief niet meer ontvangen? Bevestig met de knop hieronder. Je kunt je altijd opnieuw aanmelden.',

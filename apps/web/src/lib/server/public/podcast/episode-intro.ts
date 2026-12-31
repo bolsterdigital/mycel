@@ -19,13 +19,15 @@ export interface EpisodeIntroDeps {
   defaultLocale: string;
   /** A path under the site, with its base: for a link the renderer does not base itself. */
   sitePath: (path: string) => string;
+  /** Where a reader makes a podcast address of their own (ADR 048), from the site's root. */
+  personalPath: string;
   /** The podcast's cover as a picture, or null without one. */
   cover: (podcast: Episode) => Promise<RenderImage | null>;
 }
 
 export async function withEpisode(
   intro: RenderIntro,
-  item: Pick<PublishedItem, 'id' | 'title' | 'podcast' | 'episodeAudio' | 'gate'>,
+  item: Pick<PublishedItem, 'id' | 'title' | 'podcast' | 'episodeAudio' | 'gate' | 'access'>,
   deps: EpisodeIntroDeps
 ): Promise<RenderIntro> {
   const { locale, defaultLocale, sitePath } = deps;
@@ -53,6 +55,14 @@ export async function withEpisode(
             links: show.links,
             feed: sitePath(podcastFeedPath(show.slug, locale, defaultLocale)),
             support: show.support,
+            // A reader with access to an episode that is not public hears it in their app.
+            personal:
+              item.access !== 'public' && !item.gate
+                ? {
+                    href: sitePath(deps.personalPath),
+                    label: t('public.podcasts.personal.listen'),
+                  }
+                : null,
           },
         }
       : {}),

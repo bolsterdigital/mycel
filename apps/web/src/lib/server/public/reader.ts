@@ -89,5 +89,8 @@ export const signinOutcomeOf = (segment: string): SigninOutcome | undefined =>
 export const signinOutcomeCopy = (outcome: SigninOutcome) => OUTCOME_COPY[outcome];
 
 export const READER_PATH = '/reader';
+
+/** The reader's own podcast addresses on that page (podcast/reader-feeds.ts). */
+export const READER_FEEDS_PATH = `${READER_PATH}#podcast-feeds`;
 export const signinOutcomePath = (site: Site, outcome: SigninOutcome): string =>
   sitePath(site, `${READER_PATH}/signin/${outcome}`);

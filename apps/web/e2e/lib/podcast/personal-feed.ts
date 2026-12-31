@@ -1,112 +1,155 @@
-// A supporter's own feed (ADR 048) through the running server, as a podcast app asks for it: no
-// cookie, only the address. The feed names an episode for members that the public feed leaves out,
-// its file answers by range, and after the reader ends the address the feed, a HEAD and a range on
-// the kept addresses are 404s nobody stores. The address is made with the use case, because the
-// reader's page has no screen for it yet. Who may hear what is core's `podcast/personal.test.ts`.
-import { randomUUID } from 'node:crypto';
-import { expect, type APIRequestContext } from '@playwright/test';
-import { HmacSigner } from '@mycel/api';
+// A supporter's own feed (ADR 048) from signing in to ending it, in both projects. A visitor is
+// pointed to it from the podcast's page and from the gate of an episode for members, and finds no
+// file there. The reader signs in, makes an address on their own page, and a podcast app asks for
+// it through the running server: no cookie, only the address. The feed names the episode that the
+// public feed leaves out and its file answers by range. Renewing asks first and closes the old
+// address; a second post of the same question renews nothing. Ending asks first, and then the feed,
+// a HEAD and a range on the kept addresses are 404s nobody stores. The address stands in the answer
+// to the reader's form and in no page they open with a GET. Who may hear what is core's
+// `podcast/personal.test.ts`.
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { blobStoreFor, loadConfig } from '@mycel/api/compose';
-import {
-  SupporterEvent,
-  bytesToBase64,
-  ingest,
-  readerPrincipal,
-  systemPrincipal,
-  useCases,
-} from '@mycel/core';
+import { bytesToBase64, systemPrincipal, useCases } from '@mycel/core';
 import { silentMp3 } from '@mycel/core/testing';
+import { expectNoAxeViolations } from '../axe';
 import { tenantId, withInvoker } from '../invoker';
+import { isA11y } from '../project';
+import { signInReader } from '../access/reader-signin';
 
-/** `slug` is a podcast that is on. */
-export async function exercisePersonalFeed(request: APIRequestContext, slug: string) {
-  const tenant = await tenantId();
-  const system = systemPrincipal(tenant, 'e2e');
+const ADDRESS = 'Jouw adres voor deze podcast';
+
+/** An episode for members of the podcast `slug`, with a file of its own; its article's slug. */
+async function seedMembersEpisode(slug: string, sound: Uint8Array): Promise<string> {
+  const system = systemPrincipal(await tenantId(), 'e2e');
+  const media = { blobs: blobStoreFor(loadConfig()), images: undefined as never };
+  return withInvoker(
+    async (invoker, uow) => {
+      const podcastId = (await uow.run(system, (ctx) => ctx.podcasts.findBySlug(slug)))!.id;
+      const { id: audioId } = await invoker.run(useCases.createEpisodeAudio, system, {
+        filename: 'leden.mp3',
+        bytes: sound.length,
+      });
+      await invoker.run(useCases.uploadEpisodeAudio, system, {
+        id: audioId,
+        index: 0,
+        bytes: bytesToBase64(sound),
+      });
+      const { item, revision } = await invoker.run(useCases.createItem, system, {
+        slug: `${slug}-leden`,
+        document: {
+          type: 'article',
+          defaultLocale: 'nl',
+          locales: ['nl'],
+          title: { nl: 'Alleen voor leden' },
+          lead: { nl: 'Een aflevering voor steuners.' },
+          access: { level: 'members', teaser: 'lead' },
+          podcast: { kind: 'episode', podcastId, audioId },
+          blocks: [],
+        } as never,
+      });
+      await invoker.run(useCases.publishItem, system, {
+        itemId: item.id,
+        revisionId: revision.id,
+        locale: 'nl',
+      });
+      return item.slug;
+    },
+    { media }
+  );
+}
+
+/** The suite reaches the site's own addresses under /probe, without the reader's cookie. */
+const asApp = (address: string) =>
+  `/probe${new URL(address).pathname.replace(/^\/probe(?=\/)/, '')}`;
+
+export async function exercisePersonalFeed(
+  page: Page,
+  {
+    slug,
+    title,
+    narrowGate,
+  }: {
+    /** A podcast that is on, and its title. */
+    slug: string;
+    title: string;
+    narrowGate: (page: Page, label: string, part?: Locator) => Promise<void>;
+  }
+) {
   const sound = silentMp3(900);
-  const sessionId = randomUUID();
-  const reader = readerPrincipal(tenant, sessionId);
-  const extra = {
-    // The server's own signer: the key in the address has to be one it accepts.
-    signer: new HmacSigner(process.env['SIGNING_SECRET']!),
-    media: { blobs: blobStoreFor(loadConfig()), images: undefined as never },
-  };
-  const key = await withInvoker(async (invoker, uow) => {
-    const podcastId = (await uow.run(system, (ctx) => ctx.podcasts.findBySlug(slug)))!.id;
-    const { id: audioId } = await invoker.run(useCases.createEpisodeAudio, system, {
-      filename: 'leden.mp3',
-      bytes: sound.length,
-    });
-    await invoker.run(useCases.uploadEpisodeAudio, system, {
-      id: audioId,
-      index: 0,
-      bytes: bytesToBase64(sound),
-    });
-    const { item, revision } = await invoker.run(useCases.createItem, system, {
-      slug: `${slug}-leden`,
-      document: {
-        type: 'article',
-        defaultLocale: 'nl',
-        locales: ['nl'],
-        title: { nl: 'Alleen voor leden' },
-        lead: { nl: 'Een aflevering voor steuners.' },
-        access: { level: 'members', teaser: 'lead' },
-        podcast: { kind: 'episode', podcastId, audioId },
-        blocks: [],
-      } as never,
-    });
-    await invoker.run(useCases.publishItem, system, {
-      itemId: item.id,
-      revisionId: revision.id,
-      locale: 'nl',
-    });
-    const email = `${slug}@example.org`;
-    const now = new Date();
-    await uow.run(system, async (ctx) => {
-      await ingest(
-        ctx,
-        SupporterEvent.parse({
-          schema: 'wings.supporter-event.v1',
-          id: `seen-${slug}`,
-          type: 'newsletter.subscribed',
-          email,
-          occurred_at: now.toISOString(),
-          source: 'e2e',
-          source_site: 'urn:mycel:e2e',
-          source_ref: email,
-          props: { list: 'podcast' },
-        })
-      );
-    });
-    const supporter = await invoker.run(useCases.getSupporter, system, { email });
-    await uow.run(system, (ctx) =>
-      ctx.readerSessions.insert({
-        id: sessionId,
-        supporterId: supporter.id,
-        createdAt: now,
-        expiresAt: new Date(now.getTime() + 3_600_000),
-        revokedAt: null,
-      })
-    );
-    const made = await invoker.run(useCases.createReaderPodcastFeed, reader, {
-      podcast: slug,
-      locale: 'nl',
-    });
-    return made.key!;
-  }, extra);
+  const episode = await seedMembersEpisode(slug, sound);
+  const request = page.request;
+  const pointer = 'Lid? Volg ook de afleveringen voor leden in je podcastapp';
 
+  // A visitor: no file and no address anywhere, only the way to the reader page.
   const publicFeed = await (await request.get(`/probe/podcasts/${slug}/feed.xml`)).text();
   expect(publicFeed).not.toContain('Alleen voor leden');
   expect(publicFeed).not.toContain('/_podcast/personal/');
+  for (const path of [`/probe/podcasts/${slug}`, `/probe/articles/${episode}`]) {
+    // The browser kept the podcast's page from a minute ago; the query makes it ask again.
+    await page.goto(`${path}?members`);
+    await expect(page.getByRole('link', { name: pointer })).toHaveAttribute(
+      'href',
+      '/probe/reader#podcast-feeds'
+    );
+    expect(await page.content()).not.toContain('/_podcast/personal/');
+  }
 
-  const feed = `/probe/_podcast/personal/${key}/feed.xml`;
+  // The project in the address: both may start in the same millisecond.
+  const site = await signInReader(page, `${slug}-${isA11y() ? 'a11y' : 'nojs'}@example.org`);
+  const feeds = page.locator('#podcast-feeds');
+  const group = feeds.locator('.reader-feed', {
+    has: page.getByRole('heading', { level: 3, name: title }),
+  });
+  const field = group.getByLabel(ADDRESS);
+  await expect(feeds.getByRole('heading', { level: 2 })).toHaveText('Podcasts in je eigen app');
+  await expect(feeds).toContainText('Spotify neemt geen eigen adressen aan.');
+  await expect(group.getByRole('button')).toHaveText(['Maak mijn adres']);
+  await expectNoAxeViolations(page, { label: 'reader-feeds-none' });
+
+  /** Press a button whose answer is a page, and give that answer. */
+  const press = async (button: Locator) => {
+    const [answer] = await Promise.all([
+      page.waitForResponse((r) => r.request().isNavigationRequest() && r.status() === 200),
+      button.click(),
+    ]);
+    return answer;
+  };
+  const made = await press(group.getByRole('button', { name: 'Maak mijn adres' }));
+  expect(made.headers()['cache-control']).toBe('no-store');
+  expect(made.headers()['referrer-policy']).toBe('strict-origin');
+  await expect(group.getByRole('status').first()).toHaveText(
+    'Je adres is gemaakt. Zet het in je podcastapp.'
+  );
+  const first = await field.inputValue();
+  expect(first).toMatch(new RegExp(`^${site}/_podcast/personal/[^/]+/feed\\.xml$`));
+  const key = first.split('/').at(-2)!;
+  expect(page.url()).not.toContain(key);
+  await expect(field).toHaveAttribute('readonly', '');
+  await expect(group.getByRole('button')).toHaveText(
+    isA11y()
+      ? ['Kopieer adres', 'Vernieuw adres', 'Beëindig adres']
+      : ['Vernieuw adres', 'Beëindig adres']
+  );
+  if (isA11y()) {
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await group.getByRole('button', { name: 'Kopieer adres' }).click();
+    await expect(group.getByText('Gekopieerd.')).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(first);
+  }
+  // Tall, so the site's header does not stand over a part of the picture for the PR.
+  await page.setViewportSize({ width: 1280, height: 2400 });
+  await feeds.screenshot({ path: test.info().outputPath('reader-feed-wide.png') });
+  await narrowGate(page, 'reader-feed-made', feeds);
+
+  // The app: the feed with the episode for members, and its file by range.
+  const feed = asApp(first);
   const answer = await request.get(feed);
   expect([answer.status(), answer.headers()['cache-control']]).toEqual([200, 'private, no-cache']);
   const xml = await answer.text();
   expect(xml).toContain('Alleen voor leden');
   expect(xml).toContain('Vis &amp; otter');
   expect(xml).not.toContain(key);
-  const named = /<enclosure url="([^"]*\/_podcast\/personal\/[^"]+)"/.exec(xml)![1]!;
-  const file = `/probe${new URL(named).pathname.replace(/^\/probe(?=\/)/, '')}`;
+  const file = asApp(/<enclosure url="([^"]*\/_podcast\/personal\/[^"]+)"/.exec(xml)![1]!);
   const range = { headers: { range: 'bytes=10-19' } };
   const part = await request.get(file, range);
   expect([part.status(), part.headers()['content-range']]).toEqual([
@@ -114,11 +157,76 @@ export async function exercisePersonalFeed(request: APIRequestContext, slug: str
     `bytes 10-19/${sound.length}`,
   ]);
 
-  await withInvoker(
-    (invoker) => invoker.run(useCases.deleteReaderPodcastFeed, reader, { podcast: slug }),
-    extra
+  // Opened again, the page has no address; the reader asks for the same one.
+  await page.goto(`${site}/reader`);
+  expect(await page.content()).not.toContain('/_podcast/personal/');
+  await expect(group.getByRole('button')).toHaveText([
+    'Toon mijn adres',
+    'Vernieuw adres',
+    'Beëindig adres',
+  ]);
+  await narrowGate(page, 'reader-feed-actions', group);
+  await press(group.getByRole('button', { name: 'Toon mijn adres' }));
+  expect(await field.inputValue()).toBe(first);
+  // And the episode's own page leads a reader who may hear it to the same place.
+  await page.goto(`${site}/articles/${episode}`);
+  await expect(
+    page.getByRole('link', { name: 'Luister naar deze aflevering in je podcastapp' })
+  ).toHaveAttribute('href', '/reader#podcast-feeds');
+
+  // Renewing asks first, and says what stops.
+  await page.goto(`${site}/reader`);
+  await group.getByRole('button', { name: 'Vernieuw adres' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    `Adres voor ${title} vernieuwen?`
   );
-  for (const url of [feed, file])
+  await expect(page.locator('main')).toContainText('Het oude stopt meteen');
+  expect(await page.content()).not.toContain('/_podcast/personal/');
+  await expectNoAxeViolations(page, { label: 'reader-feed-renew' });
+  await page.getByRole('link', { name: 'Nee, terug naar mijn account' }).click();
+  expect((await request.get(feed)).status()).toBe(200);
+  await group.getByRole('button', { name: 'Vernieuw adres' }).click();
+  const question = {
+    podcast: slug,
+    locale: 'nl',
+    mark: await page.locator('input[name="mark"]').inputValue(),
+  };
+  await press(page.getByRole('button', { name: 'Ja, vernieuw mijn adres' }));
+  await expect(group.getByRole('status').first()).toContainText('Dit is je nieuwe adres.');
+  const second = await field.inputValue();
+  expect(second).not.toBe(first);
+  expect((await request.get(feed)).status()).toBe(404);
+  expect((await request.get(file, range)).status()).toBe(404);
+  expect((await request.get(asApp(second))).status()).toBe(200);
+  // The same question posted again (a refresh, a tab left open) shows the address that stands.
+  const again = await request.post(`${site}/reader?/feedRenew`, {
+    form: question,
+    headers: { origin: site, accept: 'text/html' },
+  });
+  expect(await again.text()).toContain(second.split('/').at(-2)!);
+  expect((await request.get(asApp(second))).status()).toBe(200);
+
+  // Ending asks first too; after it nothing answers at either address.
+  const newFile = asApp(
+    /<enclosure url="([^"]*\/_podcast\/personal\/[^"]+)"/.exec(
+      await (await request.get(asApp(second))).text()
+    )![1]!
+  );
+  await page.goto(`${site}/reader`);
+  await group.getByRole('button', { name: 'Beëindig adres' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    `Adres voor ${title} beëindigen?`
+  );
+  await expect(page.locator('main')).toContainText('Het adres stopt meteen');
+  await expectNoAxeViolations(page, { label: 'reader-feed-end' });
+  await page.getByRole('button', { name: 'Ja, beëindig mijn adres' }).click();
+  await expect(page).toHaveURL(`${site}/reader?feed=ended#podcast-feeds`);
+  await expect(feeds.getByRole('status')).toHaveText(
+    'Je adres is beëindigd. Apps die het gebruikten, krijgen geen afleveringen meer.'
+  );
+  await expect(group.getByRole('button')).toHaveText(['Maak mijn adres']);
+  await expectNoAxeViolations(page, { label: 'reader-feeds-ended' });
+  for (const url of [asApp(second), newFile])
     for (const method of ['GET', 'HEAD']) {
       const refused = await request.fetch(url, { method, ...range });
       expect([refused.status(), refused.headers()['cache-control']], url).toEqual([
@@ -126,4 +234,5 @@ export async function exercisePersonalFeed(request: APIRequestContext, slug: str
         'private, no-store',
       ]);
     }
+  await page.context().clearCookies({ name: 'mycel_reader' });
 }

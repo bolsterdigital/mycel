@@ -19,6 +19,7 @@ import { archiveCards, archiveImage } from '../archive/archive-cards.js';
 import { cardPlaceholder } from '../chrome.js';
 import { withArrival } from '../forms/arrival.js';
 import { followForm } from '../forms/follow-form.js';
+import { READER_FEEDS_PATH } from '../reader.js';
 import { ogLocales } from '../share-locale.js';
 import { siteBrand, siteChrome, siteNavigation, siteTheme } from '../theme.js';
 
@@ -126,6 +127,9 @@ export async function loadPodcastPage(
       ? null
       : podcastData(podcast, site.tenant.name, shareImage, { locale, defaultLocale, absolute }),
     feed: sitePath(site, podcastFeedPath(slug, locale, defaultLocale)),
+    // Where a member makes an address of their own (ADR 048), named while this page lists an
+    // episode for members. It says where to go, never whether anybody has one (rule 8).
+    personal: shown.some((card) => card.restricted) ? sitePath(site, READER_FEEDS_PATH) : null,
     previous: offset ? href(offset - PODCAST_PAGE_SIZE) : null,
     next: nextOffset === null ? null : href(nextOffset),
   });

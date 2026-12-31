@@ -324,7 +324,7 @@ export async function exercisePodcast(page: Page) {
   await exerciseOwnFile(page, { itemId, feedPath });
   const episode = await exerciseEpisodePage(page, { slug, title, ...(await seedOwnEpisode(slug)) });
   await episode.withdrawn();
-  await exercisePersonalFeed(page.request, slug);
+  await exercisePersonalFeed(page, { slug, title, narrowGate });
 
   // The feed names the site's own hostname; the suite reaches the same route under /probe.
   const kept: { url: string; etag: string }[] = [

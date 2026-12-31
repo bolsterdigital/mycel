@@ -175,9 +175,16 @@ describe('the personal feed of a supporter', () => {
     const sam = await reader('sam@example.org');
     await grant(sam.supporterId, gold);
 
-    expect(await list(sam.as)).toEqual([{ podcast: 'show', title: 'Show show', key: null }]);
+    expect(await list(sam.as)).toEqual([
+      { podcast: 'show', title: 'Show show', key: null, exclusive: true },
+    ]);
     const key = await make(sam.as);
-    expect(await list(sam.as)).toEqual([{ podcast: 'show', title: 'Show show', key }]);
+    expect(await list(sam.as)).toEqual([
+      { podcast: 'show', title: 'Show show', key, exclusive: true },
+    ]);
+    // With a grant the feed also stands in a locale without one, and says so.
+    const inEnglish = await invoker.run(useCases.listReaderPodcastFeeds, sam.as, { locale: 'en' });
+    expect(inEnglish.feeds).toMatchObject([{ podcast: 'show', exclusive: false }]);
     const found = (await open(key))!;
     expect(found).toMatchObject({ slug: 'show', locale: 'nl' });
     expect(found.feed.episodes.map((e) => e.slug)).toEqual(['leden', 'goud', 'open']);
