@@ -1,7 +1,6 @@
 // Block conformance of the renderer (docs/architecture/testing.md, brief #8c § 5), driven by the
-// registry: every example of every type in `BLOCK_DEFINITIONS` is projected to each locale,
-// resolved against fixtures for `EXAMPLE_IDS`, and rendered to HTML (`svelte/server`) and
-// Markdown. A new type or example is covered by adding it to the registry.
+// registry: every example of every type in `BLOCK_DEFINITIONS`, new ones included, is projected to
+// each locale, resolved against `EXAMPLE_IDS` and rendered to HTML (`svelte/server`) and Markdown.
 //
 // Per example: an HTML snapshot per locale (reviewed, not regenerated: a changed snapshot is
 // named in the PR with its reason), heading levels from context, no other locale's text in any
@@ -117,6 +116,7 @@ const fixtures: ResolveSource = {
           origin: null,
           transcript: [],
           transcriptText: [],
+          listen: false,
           chapters: [],
         }
       : null;

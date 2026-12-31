@@ -362,6 +362,7 @@ export {
   TrackKind,
   videoPresentation,
   grantVideo,
+  readVideoAudio,
   readVideoTrack,
 } from './media/video-playback.js';
 export { LICENCE_CODES } from './media/model.js';

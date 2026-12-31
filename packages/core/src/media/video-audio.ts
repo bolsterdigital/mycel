@@ -63,6 +63,10 @@ export async function readyAudio(
   return ready.find((audio) => audio.profile === AUDIO_PROFILE.id) ?? ready[0] ?? null;
 }
 
+/** How long a grant to listen lasts: twice the sound, an hour at least and a day at most (ADR 040). */
+export const grantSeconds = (durationMs: number) =>
+  Math.min(Math.max(Math.ceil((2 * durationMs) / 1000), 3600), 24 * 3600);
+
 const enqueue = (ctx: TransactionContext, videoId: string, sourceVersion: number) =>
   ctx.jobs.enqueue({
     type: 'video.audio',

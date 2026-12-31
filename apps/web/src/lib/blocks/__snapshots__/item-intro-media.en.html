@@ -33,6 +33,7 @@
             <form
               method="POST"
               action="/_video/en/article/drie-jaar/film"
+              id="play-film"
               data-managed-video=""
               data-title="The conversation"
               data-lang="en"
@@ -60,6 +61,13 @@
         </div>
       </div>
       <button type="button" class="media-undock" data-undock="" hidden="">Close player</button>
+      <div class="media-modes" role="group" aria-label="Watch or listen">
+        <button type="submit" class="media-mode" form="play-film" name="mode" value="watch">
+          Watch</button
+        ><button type="submit" class="media-mode" form="play-film" name="mode" value="listen">
+          Listen
+        </button>
+      </div>
       <div class="media-controls" data-media-controls="" hidden="">
         <fieldset class="caption-modes">
           <legend>Captions</legend>

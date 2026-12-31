@@ -244,7 +244,8 @@ export async function loadPublicItem(
     ...(vacancyFilters ? { vacancyFilters } : {}),
     path: contentPath(item, locale, tenant.defaultLocale),
     timeZone,
-    ...(item.access === 'public' &&
+    // A reader who gets a restricted item whole plays its recording too (ADR 039, amendment).
+    ...(!item.gate &&
     site.access.entitlements.blocks.video !== false &&
     (await sitePlacement(site)).embeds.includes('bunny-stream')
       ? { videoRoute: `/_video/${locale}/${item.type}/${item.slug}` }

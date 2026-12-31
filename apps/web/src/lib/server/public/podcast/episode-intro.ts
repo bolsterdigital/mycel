@@ -43,6 +43,11 @@ export async function withEpisode(
   return {
     ...intro,
     ...article,
+    // An MP3 of its own is the listening version, with its own position (ADR 046 rule 4), so the
+    // player does not offer the sound of the video beside it.
+    ...(intro.recording && seconds !== undefined
+      ? { recording: { ...intro.recording, listen: false } }
+      : {}),
     hero: null,
     header: 'standard',
     ...(show

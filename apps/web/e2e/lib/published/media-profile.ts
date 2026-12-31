@@ -14,7 +14,9 @@ import { routeFixtureCdn } from '../integrations/managed-video';
 import { tenantId, withInvoker } from '../invoker';
 import { layoutGate, NARROW, setTextSize } from '../layout';
 import { forwarded } from '../login';
+import { seedRecordingSound } from '../podcast/recording-sound';
 import { isA11y } from '../project';
+import { exerciseWatchOrListen, membersRecording } from '../podcast/watch-or-listen';
 
 const paragraph = (text: string) => ({
   type: 'doc' as const,
@@ -84,7 +86,8 @@ export async function exerciseMediaProfile(page: Page) {
   test.setTimeout(120_000);
   // The play form posts behind the proxy's protocol header, as the server's origin check expects.
   await page.context().setExtraHTTPHeaders(forwarded());
-  await routeFixtureCdn(page);
+  const asked = await routeFixtureCdn(page);
+  const size = await seedRecordingSound();
   const slug = await publishMediaArticle();
   const path = (locale: 'nl' | 'en') => `/probe/${locale === 'en' ? 'en/' : ''}articles/${slug}`;
   const stage = page.locator('.media-stage');
@@ -193,6 +196,9 @@ export async function exerciseMediaProfile(page: Page) {
       path: test.info().outputPath('media-header-320-200-no-js-nl.png'),
       fullPage: true,
     });
+    await setTextSize(page, '');
+    await exerciseWatchOrListen(page, { path: path('nl'), asked, size });
+    await membersRecording(page, slug);
     return;
   }
 
@@ -323,4 +329,6 @@ export async function exerciseMediaProfile(page: Page) {
 
   await page.reload();
   await expect(stage.getByRole('radio', { name: 'Below' })).toBeChecked();
+  await exerciseWatchOrListen(page, { path: path('nl'), asked, size });
+  await membersRecording(page, slug);
 }

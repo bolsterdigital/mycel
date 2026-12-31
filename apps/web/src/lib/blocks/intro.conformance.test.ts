@@ -99,6 +99,7 @@ const source: ResolveSource = {
             },
           ],
           transcriptText: [],
+          listen: true,
           chapters: [
             { start: 0, end: 190, title: locale === 'en' ? 'Opening' : 'Opening' },
             {
@@ -476,6 +477,13 @@ describe('the media header (ADR 025, amended 2026-11-27)', () => {
       expect(html).toContain('<span class="read-along-speaker">Sam de Vries</span>');
       expect(html).not.toContain('<details');
       expect(html).toContain(locale === 'nl' ? '>Lees mee</h2>' : '>Read along</h2>');
+      // Watch or listen, right under the player: two submit buttons of its form, so both also work
+      // without the script, which adds the pressed state.
+      expect(html.match(/type="submit"\s+class="media-mode"\s+form="play-film"/g)).toHaveLength(2);
+      expect(html).toContain('id="play-film"');
+      expect(at(html, 'data-managed-video')).toBeLessThan(at(html, 'media-modes'));
+      expect(at(html, 'media-modes')).toBeLessThan(at(html, 'data-media-controls'));
+      expect(html).not.toContain('aria-pressed');
       // What only works with the script is hidden until it runs; nothing styled inline.
       expect(html).toMatch(/class="media-controls" data-media-controls="" hidden/);
       expect(html).toMatch(/class="read-along-search" data-read-along-search="" hidden/);

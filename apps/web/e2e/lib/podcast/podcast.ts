@@ -3,14 +3,12 @@
 // still missing, joins an article to it and reads that an episode needs a recording, and gives it an MP3 of its own; a visitor finds
 // the list, the podcast's page and the feed; the browser's own XML parser reads it; the files it
 // names answer whole, by range and as 304, and after switching off the same addresses with the same
-// validators are 404s while the article stays. The recording is the shared fixture with an audio row
-// and a file written here as the worker writes them, because this suite runs no codec. Its own
+// validators are 404s while the article stays. The recording is the shared fixture with its sound
+// (recording-sound.ts). Its own
 // podcast per run. Which articles are episodes is core's `podcast.test.ts`.
-import { createHash, randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { blobStoreFor, loadConfig } from '@mycel/api/compose';
-import { AUDIO_PROFILE, EXAMPLE_IDS, systemPrincipal, useCases, videoAudioKey } from '@mycel/core';
+import { EXAMPLE_IDS, systemPrincipal, useCases } from '@mycel/core';
 import { silentMp3 } from '@mycel/core/testing';
 import { expectNoAxeViolations } from '../axe';
 import { tenantId, withInvoker } from '../invoker';
@@ -19,37 +17,13 @@ import { login } from '../login';
 import { isA11y } from '../project';
 import { exerciseEpisodePage, schema, seedOwnEpisode } from './episode-page';
 import { exercisePersonalFeed } from './personal-feed';
-
-const MP3 = new URL(
-  '../../../../../packages/import-wordpress/fixtures/uploads/2025/03/gesprek.mp3',
-  import.meta.url
-);
+import { seedRecordingSound } from './recording-sound';
 
 async function seed(slug: string) {
-  const tenant = await tenantId();
-  const system = systemPrincipal(tenant, 'e2e');
+  const system = systemPrincipal(await tenantId(), 'e2e');
   const videoId = EXAMPLE_IDS.video;
-  const bytes = new Uint8Array(await readFile(MP3));
-  const blobs = blobStoreFor(loadConfig());
-  return withInvoker(async (invoker, uow) => {
-    await uow.run(system, async (ctx) => {
-      const video = (await ctx.videos.get(videoId))!;
-      const fileId = randomUUID();
-      await blobs.put(videoAudioKey(tenant, videoId, fileId), bytes, {
-        contentType: 'audio/mpeg',
-      });
-      await ctx.videoAudio.save({
-        videoId,
-        sourceVersion: video.sourceVersion,
-        profile: AUDIO_PROFILE.id,
-        state: 'ready',
-        fileId,
-        bytes: bytes.length,
-        sha256: createHash('sha256').update(bytes).digest('hex'),
-        durationMs: 5_000,
-        updatedAt: new Date(),
-      });
-    });
+  const size = await seedRecordingSound();
+  return withInvoker(async (invoker) => {
     const { item } = await invoker.run(useCases.createItem, system, {
       slug: `${slug}-een`,
       document: {
@@ -61,7 +35,7 @@ async function seed(slug: string) {
         blocks: [{ id: 'film', type: 'video', version: 1, props: { videoId } }],
       } as never,
     });
-    return { itemId: item.id, size: bytes.length };
+    return { itemId: item.id, size };
   });
 }
 

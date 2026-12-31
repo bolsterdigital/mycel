@@ -10,7 +10,8 @@
 /**
  * Plays `grant` on `video` from `start` seconds. `endpoint` is the placement POST (tracks resolve
  * against it), `Hls` the HLS client where the browser has no native HLS, `unavailable` what to do
- * once the placement no longer grants.
+ * once the placement no longer grants. Returns how to put the sources away while the recording is
+ * listened to, so no segment is asked for meanwhile, and how to go on from another moment.
  */
 export function play(video, { endpoint, grant, Hls = null, start = 0, resume, unavailable }) {
   let { hls, mp4 } = grant;
@@ -19,6 +20,7 @@ export function play(video, { endpoint, grant, Hls = null, start = 0, resume, un
   let requestedPlayback = resume;
   let renewing = false;
   let stopped = false;
+  let away = false;
   let client;
   const at = (src) => new URL(src, new URL(endpoint, location.href)).href;
 
@@ -67,7 +69,7 @@ export function play(video, { endpoint, grant, Hls = null, start = 0, resume, un
     }
   }
 
-  async function renew() {
+  async function renew(position = null) {
     if (renewing || stopped) return;
     renewing = true;
     try {
@@ -81,9 +83,9 @@ export function play(video, { endpoint, grant, Hls = null, start = 0, resume, un
       mp4 = next.mp4;
       deadline = Date.now() + next.lifetime * 1000;
       setTracks(next);
-      setSource(video.currentTime, requestedPlayback);
+      if (!away) setSource(position ?? video.currentTime, requestedPlayback);
     } catch {
-      unavailableVideo();
+      if (!away) unavailableVideo();
     } finally {
       renewing = false;
     }
@@ -92,7 +94,7 @@ export function play(video, { endpoint, grant, Hls = null, start = 0, resume, un
   // Measure the lease against elapsed time, so a viewer's wall clock can differ from the server.
   const expired = () => Date.now() >= deadline;
   function failed() {
-    if (stopped || renewing) return;
+    if (stopped || renewing || away) return;
     if (expired()) void renew();
     else if (useHls) {
       useHls = false;
@@ -102,6 +104,7 @@ export function play(video, { endpoint, grant, Hls = null, start = 0, resume, un
   video.addEventListener('error', failed);
   video.addEventListener('play', () => {
     requestedPlayback = true;
+    if (away) return;
     if (expired()) void renew();
   });
   video.addEventListener('pause', () => {
@@ -110,9 +113,28 @@ export function play(video, { endpoint, grant, Hls = null, start = 0, resume, un
   });
   for (const event of ['timeupdate', 'seeking'])
     video.addEventListener(event, () => {
-      if (expired() && (requestedPlayback || event === 'seeking')) void renew();
+      if (!away && expired() && (requestedPlayback || event === 'seeking')) void renew();
     });
   setSource(start, resume);
+
+  return {
+    release() {
+      away = true;
+      client?.destroy();
+      client = undefined;
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+    },
+    resume(position) {
+      away = false;
+      requestedPlayback = true;
+      // During the press, before anything is awaited: Safari refuses a later `play()`.
+      void video.play()?.catch(() => {});
+      if (expired()) void renew(position);
+      else setSource(position, true);
+    },
+  };
 }
 
 // The player page: its one video, with the grant in its attributes and the tracks already set.

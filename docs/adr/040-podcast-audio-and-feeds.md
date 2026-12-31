@@ -4,6 +4,7 @@
 - **Date**: 2026-12-08
 - **Builds on**: [ADR 012](012-content-types-and-publishing.md), [ADR 018](018-precise-editorial-operations.md), [ADR 039](039-managed-video.md)
 - **Amended**: 2026-12-09, the rendition is also the listening mode of the article's player and the audio version the app plays (MY-310), see [Amendment](#amendment-2026-12-09-watch-or-listen-in-one-player).
+- **Amended**: 2026-12-31 by [ADR 039](039-managed-video.md#amendment-2026-12-31-a-recording-for-readers-with-access): in point 2 of that amendment, a restricted placement grants both modes to a signed-in reader with access, in their session alone.
 - **Superseded in part**: 2026-12-28 by [ADR 046](046-podcasts-are-their-own-entity.md). A podcast is its own entity instead of a switch on a section, and an episode may have uploaded audio of its own. Rule 1, the checks on a section in rule 3 and points 1 and 2 of the amendment (for an episode with a file of its own) read as ADR 046 rules 1, 3, 4 and 7 say; the original wording is retained below.
 
 ## Context
