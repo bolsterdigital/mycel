@@ -17,6 +17,7 @@ import { isA11y } from '../project';
 /** One row, its border included; an edit screen has at most two, with one border. */
 const ROW = 56;
 const NAME = 'Vereniging van bewoners Wilgenpark en de Nieuwe Haven';
+const LONG_WORD = 'Natuurbeschermingsorganisatie';
 const PHONE = { width: 390, height: 844 };
 
 /** A site with a long name, two languages and a page that is live in the first. */
@@ -99,18 +100,25 @@ async function oneRow(page: Page, { list, edit }: { list: string; edit: string }
     await page.setViewportSize({ width: 1280, height: 720 });
     const bar = page.locator('.admin-bar');
     const name = bar.locator('.admin-site-name > span');
-    await name.evaluate((word) => (word.textContent = 'Bewonersverenigingsbestuurders'));
+    await name.evaluate((text, word) => (text.textContent = word), LONG_WORD);
     expect(await height(bar), 'more than one line').toBeGreaterThan(ROW);
     expect(await room(bar), 'room between those lines').toBeGreaterThanOrEqual(4);
     await layoutGate(page, 'an edit screen with a long word', '.admin-bar');
   }
-  for (const width of [390, 320]) {
-    await page.setViewportSize({ width, height: 844 });
-    const row = page.locator('.admin-sidebar');
-    expect(await height(row), `the row on a phone at ${width}`).toBeLessThanOrEqual(ROW + 1);
-    expect((await nameIn(row)).lines, `the name at ${width}`).toBeLessThanOrEqual(2);
-    await layoutGate(page, `the row on a phone at ${width}`, '.admin-sidebar');
-  }
+  // A word breaks with a hyphen where the site's language allows it, whatever the admin speaks.
+  const row = page.locator('.admin-sidebar');
+  await expect(row.locator('> .admin-site-name')).toHaveAttribute('lang', 'nl');
+  for (const width of [390, 320])
+    for (const name of [NAME, LONG_WORD]) {
+      const at = `the row on a phone at ${width}, ${name}`;
+      await page.setViewportSize({ width, height: 844 });
+      await row
+        .locator('> .admin-site-name > span')
+        .evaluate((text, word) => (text.textContent = word), name);
+      expect(await height(row), at).toBeLessThanOrEqual(ROW + 1);
+      expect((await nameIn(row)).lines, at).toBeLessThanOrEqual(2);
+      await layoutGate(page, at, '.admin-sidebar');
+    }
 }
 
 /** Where the controls stand that every screen shares. */
@@ -219,6 +227,9 @@ async function largeText(page: Page, edit: string) {
         await layoutGate(large, at, bar);
         expect(await room(large.locator(bar)), `room in ${bar}, ${at}`).toBeGreaterThanOrEqual(4);
       }
+      // Twice as large and still beside each other; only on 320 px may Menu go under the name.
+      if (size.width > 320)
+        expect(await height(large.locator('.admin-sidebar')), at).toBeLessThanOrEqual(2 * ROW + 1);
       for (const where of [0, 2000, 9999]) {
         await large.evaluate((top) => window.scrollTo(0, top), where);
         for (const action of await large.locator('.ui-item-bar-dock :is(a, button)').all())

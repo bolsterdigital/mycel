@@ -18,6 +18,7 @@ const shell: Shell = {
   base,
   path: `${base}/media`,
   siteName: 'Otterdam',
+  siteLocale: 'nl',
   closed: false,
   view: { href: 'https://otterdam.example/', item: false },
   content: { current: 'nl', locales: ['nl', 'en'], back: `${base}/media` },
@@ -61,9 +62,14 @@ describe('the bar over an ordinary screen', () => {
       'Terug naar je sites',
       'Uitloggen',
     ]);
-    expect(out).toContain(`<a class="admin-site-name" href="${base}">`);
+    expect(out).toContain(`<a class="admin-site-name" href="${base}" lang="nl">`);
     expect(out).toContain(`action="${base}/content-locale"`);
     expect(out).toMatch(/<details class="admin-account"[^>]* data-over-page="">/);
+  });
+  it('gives the name of the site its own language in an admin that speaks another', () => {
+    const out = html(TopBar, {}, { locale: 'en' });
+    expect(out).toContain('View the site');
+    expect(out).toContain(`<a class="admin-site-name" href="${base}" lang="nl">`);
   });
   it('leaves out what this site or this member does not have', () => {
     const out = html(TopBar, {}, { view: null, content: null, unread: null });

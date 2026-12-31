@@ -60,7 +60,7 @@ One row over every screen, beside the menu: at its start which site this is, the
 - **It stays in view** while the screen scrolls, from 60rem wide and 24rem high. `--bar-covers` says how much of the screen it covers, and whatever lands under it or stays in view with it starts there: a fragment, the focus, the formatting bar of a text.
 - **It is always one row.** When it gets full the name of the site gives way, over at most two lines, then the words of the link to the site, over two as well, and on an edit screen those of the publication button. Nothing else shrinks and no word breaks.
 - **The menu lies over the bar**, so the word beside an icon of the collapsed menu can be read. The panel of the account lies over the page; Escape closes it and gives the focus back, and so does going on beside it.
-- **Below 60rem** the row is the name of the site and Menu. What else is in the bar are the first rows of that menu, each with its word, and the menu lies over the page. A dot on Menu says that something in there is new.
+- **Below 60rem** the row is the name of the site and Menu, beside each other whatever the name is: a word with no room breaks, with a hyphen and by the rules of the site's own language. Only at 200% text on 320 px may Menu take a row of its own. What else is in the bar are the first rows of that menu, each with its word, and the menu lies over the page. A dot on Menu says that something in there is new.
 - On a site that is not public yet one line under the bar says so on every screen. The way in is the link to the site in the bar.
 - **Do** leave the bar to the shell. **Don't** add a destination to it, or repeat what it says: the name of the site in a path, a link to the front page on a screen.
 - **Catalogue**: over `_ui` itself.

@@ -176,9 +176,9 @@
   .admin-shell {
     min-width: 0;
   }
-  /* On a phone one row over the page: the site's name and Menu. The name gives way over two lines;
-     Menu goes to a row of its own only where the longest word of the name leaves it no room, at 200%
-     text on a narrow screen. */
+  /* On a phone one row over the page: the site's name and Menu. The name gives way, over two lines,
+     and does not move Menu: a word with no room breaks, with a hyphen. Only at 200% text on 320 px
+     is there less than a short word needs beside Menu, which then takes a row of its own. */
   .admin-sidebar {
     position: relative;
     z-index: 6;
@@ -198,8 +198,19 @@
     height: 1.125em;
   }
   .admin-sidebar > .admin-site-name {
-    flex: 1 1 4rem;
+    flex: 1 1 5rem;
+    min-width: 0;
     max-width: 100%;
+    hyphens: auto;
+  }
+  /* At normal text a phone has room for nineteen letters, so a shorter word stays whole. Safari does
+     not know that limit, only how many letters stand before and after the hyphen. */
+  @media (width >= 20rem) {
+    .admin-sidebar > .admin-site-name {
+      hyphenate-limit-chars: 20 10 6;
+      -webkit-hyphenate-limit-before: 10;
+      -webkit-hyphenate-limit-after: 6;
+    }
   }
   .admin-brand {
     display: none;

@@ -19,6 +19,8 @@ export interface Shell {
   /** The address of this screen, for the link that leads to it. */
   path: string;
   siteName: string;
+  /** The first language of the site, and so of its name: where a long word in it may break. */
+  siteLocale: string;
   /** The site is not public yet, which every screen says. */
   closed: boolean;
   /** The site, or on an edit screen the item itself where it is live. Null: nothing to open. */

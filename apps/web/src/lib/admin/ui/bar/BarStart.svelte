@@ -31,7 +31,9 @@
       ></span
     ></button
   >
-  <a class="admin-site-name" href={shell.base}><span>{shell.siteName}</span></a>
+  <a class="admin-site-name" href={shell.base} lang={shell.siteLocale}
+    ><span>{shell.siteName}</span></a
+  >
   {#if locales}<div class="admin-bar-locale">{@render locales()}</div>{:else}<ContentLocale />{/if}
   <SiteLink href={shell.view?.href} locale={shell.locale} front={!shell.view?.item} />
 </div>

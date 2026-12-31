@@ -182,9 +182,10 @@ export function layoutProblems(page: Page, within = 'body'): Promise<string[]> {
         // word is what lies between spaces and hyphens: a line may end after a hyphen
         // ("Site-|instellingen"), never inside a word. Empty boxes at a line end do not count.
         // A button on a site that hyphenates (`hyphens: auto`, base.css) breaks a word with a
-        // visible hyphen on purpose. A main navigation label is a word or two and keeps them whole
-        // without that exemption: it inherited `hyphens: auto`, so the rule never fired and
-        // "Dashboar|d" at 320 CSS px and 200% text passed (#66 PR 2).
+        // visible hyphen on purpose, and so does the name of the site on a phone. A main navigation
+        // label is a word or two and keeps them whole without that exemption: it inherited
+        // `hyphens: auto`, so the rule never fired and "Dashboar|d" at 320 CSS px and 200% text
+        // passed (#66 PR 2).
         if (
           !b.matches(
             'button, .ui-button, .ui-picker-option, .ui-block-card-action, .ui-navgroup a, .ui-navgroup summary, .admin-site-name, .ui-item-bar-back, .admin-bell, .admin-account > summary, .admin-menu > summary, .site-menu-toggle, .site-dialog-close, .site-bar a'
@@ -193,7 +194,7 @@ export function layoutProblems(page: Page, within = 'body'): Promise<string[]> {
           continue;
         if (
           !b.matches(
-            '.ui-navgroup a, .ui-navgroup summary, .admin-site-name, .ui-item-bar-back, .admin-bell, .admin-account > summary, .admin-menu > summary, .site-menu-toggle, .site-dialog-close, .site-bar a'
+            '.ui-navgroup a, .ui-navgroup summary, .ui-item-bar-back, .admin-bell, .admin-account > summary, .admin-menu > summary, .site-menu-toggle, .site-dialog-close, .site-bar a'
           ) &&
           getComputedStyle(b).hyphens === 'auto'
         )

@@ -86,6 +86,7 @@
     base,
     path,
     siteName: data.tenant.name,
+    siteLocale: data.tenant.defaultLocale,
     closed: !!data.viewClosedSite,
     view: itemView
       ? { href: itemView, item: true }
@@ -266,7 +267,9 @@
     <a class="admin-brand" href="/admin?all"
       ><img src={brand} alt="" width="24" height="24" /><span>{t('admin.shell.brand')}</span></a
     >
-    <a class="admin-site-name" href={base}><span>{data.tenant.name}</span></a>
+    <a class="admin-site-name" href={base} lang={data.tenant.defaultLocale}
+      ><span>{data.tenant.name}</span></a
+    >
     <ScreenMenu
       label={t('admin.shell.menu')}
       navigation={t('admin.shell.navigation')}
