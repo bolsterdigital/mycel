@@ -135,6 +135,13 @@
     /* A hyphen in a linked URL reads as another address; a `.button` label keeps hyphens. */
     hyphens: manual;
   }
+  /* What someone types is theirs: Safari hyphenated a long e-mail address in a one-line field and
+     hid the rest on a second line. A field scrolls instead. */
+  input,
+  textarea,
+  select {
+    hyphens: manual;
+  }
   img {
     max-width: 100%;
     height: auto;
