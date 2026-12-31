@@ -9,6 +9,7 @@ export * from './demo-content.js';
 export * from './navigation-fixtures.js';
 export * from './email-examples.js';
 export * from './placed-site.js';
+export * from './built-site.js';
 export * from '../starter/runner.js';
 /** Under the name a definition kept outside this repository knows; it covers the runner's own. */
 export { seedSite, type DemoDefinition as SiteDefinition, type SeedOptions } from './sites/demo.js';

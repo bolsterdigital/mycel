@@ -96,7 +96,7 @@ A new site can start with examples: a small, finished campaign about the organis
 { "topic": "nature_climate", "organisation": "residents", "goals": ["petition", "news"] }
 ```
 
-It answers `202` at once with the site's **starter**; the worker makes the examples. `GET /platform/tenants/:id` gives the same object as `starter`, null for a site that never asked. The list of tenants and the answer to a change leave it out.
+It answers `202` at once with the site's **starter**; the worker makes the examples. `GET /platform/tenants/:id` gives the same object as `starter`, null for a site that did not come filled. The list of tenants and the answer to a change leave it out.
 
 ```json
 {
@@ -121,13 +121,15 @@ It answers `202` at once with the site's **starter**; the worker makes the examp
 }
 ```
 
+**Filled by your own software.** A site whose first page was placed with [a key you issued](#a-key-for-one-site) gives this object too, without having asked: `pack` is `hoster` and `state` is `placed` from that first page on, so whether your software is done is for your software to say. `petition` in `links` is then the first petition and `news` the oldest article nobody saved yet. Asking for the examples on such a site is refused with `409` ([starter.md](starter.md#a-site-a-hosters-software-filled)).
+
 **How far.** `state` is `queued` until the worker is done, then `placed`, or `failed` after three runs that did not finish. Read it every few seconds; how long it takes is in [starter.md](starter.md#how-it-is-placed). Asking again changes nothing while the site waits or once it is filled, and tries again after `failed`.
 
 **Where to.** `links` are there from `placed` on, whole addresses for the mail that welcomes somebody; use them as they come. `site` is the site itself, and lets a member of the team in while it is closed, after the login. `petition` and `news` open the example petition and an example article in the editor; each is found by its address, so it is left out when it was never asked for, was removed or moved to another address. `branding` is where the logo goes in; the colours are the entry above it in the same menu. `team` is the team screen.
 
 **Which first steps.** `steps` is there from `placed` on too: each of the [first steps](starter.md#first-steps) this site has, with when it was first found done, or null. A step the site does not have is left out, such as `petition` on a site without one. Reading the answer finds a step done just as the dashboard does, so what you read once a day is right to the day, and what was done stays done. It says when, never who.
 
-**Whether somebody began.** `touched_at` is when a person, or a key somebody made, first changed the site: its pages, menu, look, forms, campaigns or files. A login, an invitation, a signature and the examples themselves do not count. It is a time and nothing else, never who or what. It comes from the site's audit log and reaches back as far as that is kept (`AUDIT_RETENTION_DAYS`), so keep the first answer that is not null.
+**Whether somebody began.** `touched_at` is when a person, or a key somebody made, first changed the site: its pages, menu, look, forms, campaigns or files. A login, an invitation, a signature, the examples themselves and whatever a key you issued does do not count. It is a time and nothing else, never who or what. It comes from the site's audit log and reaches back as far as that is kept (`AUDIT_RETENTION_DAYS`), so keep the first answer that is not null.
 
 Refused with `409` for a site that has a page, an article or a form of its own, with `403` for a suspended site and with `400`, naming the field, for an answer that does not fit. A closed site is filled and stays closed. Both routes work in the site's own transaction, like the usage: the platform role has no right on the starter or on anything a site holds (ADR 011). The request that puts a site in the queue is audited in the site's log; what the organisation answered is in no audit row and no log line.
 

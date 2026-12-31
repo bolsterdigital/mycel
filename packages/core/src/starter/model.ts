@@ -18,6 +18,13 @@ export const STARTER_SENDER = 'starter';
 export const StarterPack = z.enum(['campaign']);
 export type StarterPack = z.infer<typeof StarterPack>;
 
+/**
+ * What a site came filled with: one of our packs, or `hoster`, when its first page was placed with a
+ * key of the hoster (operators/hoster-keys.ts). Nobody asks for that one; it follows from the site.
+ */
+export const SitePack = z.enum([...StarterPack.options, 'hoster']);
+export type SitePack = z.infer<typeof SitePack>;
+
 /** What the site is about: picks the words, the photos and the colours. */
 export const StarterTopic = z.enum([
   'nature_climate',
@@ -92,17 +99,18 @@ export type FirstStepMoments = Partial<Record<FirstStep, Date>>;
 
 /** The site's one row. */
 export interface StarterRecord {
-  pack: StarterPack;
+  pack: SitePack;
   locale: string;
-  topic: StarterTopic;
+  /** Null for `hoster`, whose words and colours are not ours to know. */
+  topic: StarterTopic | null;
   state: StarterState;
   requestedAt: Date;
-  /** When it was placed or failed; null while it waits. */
+  /** When it was placed or failed; null while it waits. For `hoster` when its first page came. */
   settledAt: Date | null;
   steps: FirstStepMoments;
 }
 
-/** A page or article that is still as the starter left it. */
+/** A page or article that is still as the starter, or a key of the hoster, left it. */
 export const StarterExample = z.object({
   id: Uuid,
   type: ContentType,

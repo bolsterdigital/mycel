@@ -177,7 +177,7 @@ export const content: Partial<Record<UiKey, string>> = {
   'admin.content.examples.stays.intro': 'Net als alles wat je zelf hebt gemaakt of aangepast.',
   'admin.content.examples.stays.home':
     'Een site heeft altijd een homepage. Pas je hem aan, dan is hij geen voorbeeld meer.',
-  'admin.content.examples.stays.linked': 'Iets wat je zelf hebt aangepast leidt erheen: {pages}.',
+  'admin.content.examples.stays.linked': 'Iets wat blijft staan leidt erheen: {pages}.',
   'admin.content.examples.stays.campaign': 'De petitie op deze pagina heb je zelf aangepast.',
   'admin.content.examples.stays.menu': 'In het menu hangen er andere regels onder.',
   'admin.content.examples.stays.announcement':

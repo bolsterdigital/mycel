@@ -43,10 +43,14 @@ export const HOSTER_KEY_CAPABILITIES: readonly KeyCapability[] = [
 ];
 
 /** Who a hoster's key is made by; migration 0128 refuses such a key without an end. */
-const HOSTER: Actor = { kind: 'system', job: 'platform' };
+export const HOSTER = { kind: 'system', job: 'platform' } as const satisfies Actor;
 
 export const issuedByHoster = (key: Pick<ApiKeySummary, 'createdBy'>): boolean =>
   key.createdBy.kind === 'system' && key.createdBy.job === HOSTER.job;
+
+/** Every key the hoster issued for this site, ended ones too: what they made is still theirs. */
+export const hosterKeys = async (ctx: TransactionContext): Promise<ApiKeySummary[]> =>
+  (await ctx.apiKeys.list()).filter(issuedByHoster);
 
 export const HosterKeyInput = z
   .object({

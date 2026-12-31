@@ -174,7 +174,7 @@ export const content = {
   'admin.content.examples.stays.intro': 'Like everything you made or changed yourself.',
   'admin.content.examples.stays.home':
     'A site always has a home page. Once you change it, it is no longer an example.',
-  'admin.content.examples.stays.linked': 'Something you changed yourself leads to it: {pages}.',
+  'admin.content.examples.stays.linked': 'Something that stays leads to it: {pages}.',
   'admin.content.examples.stays.campaign': 'You changed the petition on this page yourself.',
   'admin.content.examples.stays.menu': 'Other lines in the menu hang under it.',
   'admin.content.examples.stays.announcement':

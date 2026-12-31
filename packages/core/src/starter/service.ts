@@ -82,8 +82,9 @@ export async function requestStarter(
   campaignPack(input, now);
 
   const current = await ctx.starter.get();
-  if (current?.state === 'placed') return current;
-  if (!current && (await hasContent(ctx)))
+  const built = current?.pack === 'hoster';
+  if (current?.state === 'placed' && !built) return current;
+  if (built || (!current && (await hasContent(ctx))))
     throw new UseCaseError(
       'conflict',
       'this site already has pages, articles or forms; the examples only go into an empty site'

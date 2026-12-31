@@ -1,17 +1,17 @@
 // The examples a site still has, and putting them away in one go (docs/reference/starter.md).
 //
 // Nothing marks an example. Who sent a revision is kept with it, so an example is an item of which
-// the starter sent every revision; one save by a person, a key or an agent and it is the site's
-// own. `content.example.list` says which there are and what deleting them does to each, so a
+// the starter, or a key of the hoster (operators/hoster-keys.ts), sent every revision; one save by
+// a person, a key they made or an agent and it is the site's own. `content.example.list` says which there are and what deleting them does to each, so a
 // screen shows first; `content.example.delete` does exactly that to the ones the caller saw.
 //
 // They go as one set, because `content.item.delete` refuses what a menu, another item or a running
-// campaign leads to, and the examples lead to each other. So first the menu lines go that lead
-// there, then the part of the home page that does, then the petition closes; after that each item
-// goes to the trash through that same use case, with everything it checks. Nothing of the
+// campaign leads to, and the examples lead to each other. What one leads to that stays, stays
+// with it. So first the menu lines go that lead
+// there, then what does on the home page (`home.ts`), then the petition closes; after that each
+// item goes to the trash with everything that use case checks. Nothing of the
 // organisation's own is changed for it: an example that their page, menu or announcement still
-// needs stays, and says why. The home page always stays. It loses only what would lead nowhere,
-// in a revision the starter sends, because what is left of it are still not their words.
+// needs stays, and says why. The home page always stays.
 //
 // Rejected: a mark on the item (a second truth beside who wrote it, which every front that saves
 // would have to take off), a home page without anything (a site that opens on nothing), and
@@ -19,27 +19,33 @@
 
 import { z } from 'zod';
 import '../announcements/ports.js';
-import { archiveCampaign } from '../campaigns/service.js';
+import {
+  archiveCampaign,
+  closeCampaign,
+  createCampaign,
+  openCampaign,
+  updateCampaign,
+} from '../campaigns/service.js';
 import type { Campaign } from '../campaigns/model.js';
 import '../campaigns/ports.js';
-import type { Block } from '../content/blocks.js';
-import type { ContentDocument } from '../content/model.js';
 import type { ItemRecord } from '../content/ports.js';
-import { storeRevision } from '../content/revisions/write.js';
-import { publishItem } from '../content/service.js';
-import { deleteItem, referrers } from '../content/trash/service.js';
+import { referrers, trashItem } from '../content/trash/service.js';
 import { UseCaseError } from '../errors.js';
 import '../forms/ports.js';
 import { localized } from '../i18n/locale.js';
 import { hangsUnder, withoutTargets, type NavigationDocument } from '../navigation/model.js';
 import '../navigation/ports.js';
+import { hosterKeys } from '../operators/hoster-keys.js';
+import type { AuditActorKind } from '../audit/model.js';
+import '../audit/ports.js';
 import type { TransactionContext } from '../ports.js';
 import { defineUseCase } from '../registry.js';
 import { Uuid, exampleId } from '../util/ids.js';
-import { STARTER_SENDER, StarterExample } from './model.js';
+import { clearHome } from './home.js';
+import { StarterExample } from './model.js';
 import './ports.js';
 
-/** Far more than a pack has. */
+/** Far more than a new site has. */
 const MAX_EXAMPLES = 100;
 /** How many pages a reason names. */
 const NAMED = 3;
@@ -49,8 +55,8 @@ const HOME = { type: 'page', slug: 'index' } as const;
 
 const Stays = z.object({
   /**
-   * `home`: a site keeps its home page. `linked`: a page or article of the site's own leads to it
-   * or shows its petition. `campaign`: someone changed the petition itself, such as its goal.
+   * `home`: a site keeps its home page. `linked`: a page or article of the site's own, or an
+   * example that stays, leads to it or shows its petition. `campaign`: someone changed the petition itself, such as its goal.
    * `menu`: other lines hang under it in a menu. `announcement`: a bar that is on leads to it.
    */
   reason: z.enum(['home', 'linked', 'campaign', 'menu', 'announcement']),
@@ -111,12 +117,44 @@ async function headerTargets(ctx: TransactionContext, page: ItemRecord): Promise
   return targets;
 }
 
+/** People, and what they gave a key to. */
+const SOMEBODY: readonly AuditActorKind[] = ['operator', 'api-key', 'agent'];
+const CAMPAIGN_CHANGES = [
+  createCampaign,
+  updateCampaign,
+  openCampaign,
+  closeCampaign,
+  archiveCampaign,
+].map((command) => command.name);
+
+/**
+ * Whether somebody set the campaign itself after the starter was done. A campaign does not say who
+ * changed it, and a hoster's key may have, so then the audit log does. Closing is for good: when
+ * the log no longer reaches that far back, the campaign counts as somebody's.
+ */
+async function setBySomebody(
+  ctx: TransactionContext,
+  { id, updatedAt }: Campaign,
+  settledAt: Date | null,
+  keys: readonly string[]
+): Promise<boolean> {
+  if (settledAt && new Date(updatedAt) <= settledAt) return false;
+  const first = (who: { by: readonly string[] } | { notBy: readonly string[] }) =>
+    ctx.audit.firstSuccess({
+      ...{ actorKinds: SOMEBODY, operations: CAMPAIGN_CHANGES, subjectId: id },
+      ...who,
+    });
+  return !(await first({ by: keys })) || (await first({ notBy: keys })) !== null;
+}
+
 /** What deleting the examples does, as the site stands now. */
 export async function plannedClearing(ctx: TransactionContext): Promise<Clearing> {
-  const settledAt = (await ctx.starter.get())?.settledAt;
-  const examples = settledAt ? await ctx.starter.examples() : [];
-  if (!settledAt || !examples.length) return { examples: [], campaigns: [], home: null };
+  const examples = await ctx.starter.examples();
+  if (!examples.length) return { examples: [], campaigns: [], home: null };
 
+  const row = await ctx.starter.get();
+  const settledAt = row?.pack === 'hoster' ? null : (row?.settledAt ?? null);
+  const keys = (await hosterKeys(ctx)).map(({ id }) => id);
   const home = await ctx.content.findBySlug(HOME.type, HOME.slug);
   const ownHome = home && !examples.some((e) => e.id === home.id) ? home : null;
   const buttons = ownHome ? await headerTargets(ctx, ownHome) : new Set<string>();
@@ -125,9 +163,9 @@ export async function plannedClearing(ctx: TransactionContext): Promise<Clearing
   const bars = (await ctx.announcements.running(ctx.clock.now())).flatMap((bar) =>
     bar.target.kind === 'content' ? [bar.target.itemId] : []
   );
-
-  const staysFor = async ({ id }: StarterExample): Promise<Stays | null> => {
-    if (id === home?.id) return { reason: 'home', by: [] };
+  const isExample = new Set(examples.map((e) => e.id));
+  const held = new Map<string, { linking: ItemRecord[]; set: boolean }>();
+  for (const { id } of examples) {
     const campaign = campaigns.get(id);
     const linking = [
       ...(ownHome && buttons.has(id) ? [ownHome] : []),
@@ -135,16 +173,33 @@ export async function plannedClearing(ctx: TransactionContext): Promise<Clearing
       ...(campaign ? await referrers(ctx, { type: 'campaign', id: campaign.id }) : []),
       // The home page that is still an example gives way instead.
     ].filter((item) => item.id !== id && (item.id !== home?.id || ownHome));
-    const by = [...new Map(linking.map((item) => [item.id, asExample(item)])).values()];
-    if (by.length) return { reason: 'linked', by: by.slice(0, NAMED) };
-    if (campaign && !campaign.archivedAt && new Date(campaign.updatedAt) > settledAt)
-      return { reason: 'campaign', by: [] };
-    if (menus.some((menu) => hangsUnder(menu, id))) return { reason: 'menu', by: [] };
-    return bars.includes(id) ? { reason: 'announcement', by: [] } : null;
-  };
+    const set =
+      !!campaign && !campaign.archivedAt && (await setBySomebody(ctx, campaign, settledAt, keys));
+    held.set(id, { linking: [...new Map(linking.map((i) => [i.id, i])).values()], set });
+  }
 
-  const proposed: Clearing['examples'] = [];
-  for (const example of examples) proposed.push({ ...example, stays: await staysFor(example) });
+  /** Why this one stays when those in `leaving` go. */
+  const staysFor = (id: string, leaving: ReadonlySet<string>): Stays | null => {
+    if (id === home?.id) return { reason: 'home', by: [] };
+    const { linking, set } = held.get(id)!;
+    const linked = (items: ItemRecord[]): Stays | null =>
+      items.length ? { reason: 'linked', by: items.slice(0, NAMED).map(asExample) } : null;
+    const own = linked(linking.filter((item) => !isExample.has(item.id)));
+    if (own) return own;
+    if (set) return { reason: 'campaign', by: [] };
+    if (menus.some((menu) => hangsUnder(menu, id, leaving))) return { reason: 'menu', by: [] };
+    if (bars.includes(id)) return { reason: 'announcement', by: [] };
+    // Last, because two that lead to each other would only name each other.
+    return linked(linking.filter((item) => !leaving.has(item.id)));
+  };
+  // One that stays keeps what it leads to, and that again, until nothing more has to stay.
+  let leaving: ReadonlySet<string> = isExample;
+  for (let before = Infinity; leaving.size < before;) {
+    before = leaving.size;
+    leaving = new Set([...leaving].filter((id) => !staysFor(id, leaving)));
+  }
+
+  const proposed = examples.map((e) => ({ ...e, stays: staysFor(e.id, leaving) }));
   return {
     examples: proposed,
     campaigns: proposed.flatMap(({ id, stays }) => {
@@ -189,69 +244,11 @@ async function clearMenus(ctx: TransactionContext, gone: ReadonlySet<string>): P
   }
 }
 
-/** Whether a block of the home page has nothing left to show. */
-const showsNothing =
-  (gone: ReadonlySet<string>, archived: ReadonlySet<string>, articlesLeft: boolean) =>
-  (block: Block): boolean => {
-    if (block.type === 'campaign-card') return archived.has(block.props.campaignId);
-    if (block.type !== 'overview') return false;
-    return block.props.source === 'selection'
-      ? block.props.pinned.every((pin) => gone.has(pin.itemId))
-      : block.props.source === 'article' && !articlesLeft;
-  };
-
-/** What stands above such a block to introduce it, and speaks of nothing without it. */
-const INTRODUCED_BY: Partial<Record<Block['type'], Block['type']>> = {
-  'campaign-card': 'rich-text',
-  overview: 'heading',
-};
-
-/** Take what leads to `gone` off the home page the starter made, live and in the draft. */
-async function clearHome(
-  ctx: TransactionContext,
-  home: ItemRecord,
-  gone: ReadonlySet<string>,
-  archived: ReadonlySet<string>
-): Promise<void> {
-  const latest = await ctx.content.revision(home.id, home.latestRevisionId);
-  if (latest?.document.type !== 'page') return;
-  const { document } = latest;
-  const articles = await ctx.content.publishedCards(
-    { locale: document.defaultLocale, type: 'article', exclude: [...gone], order: 'newest' },
-    0,
-    1
-  );
-  const empty = showsNothing(gone, archived, articles.length > 0);
-  const blocks = document.blocks.filter((block, i) => {
-    const next = document.blocks[i + 1];
-    return !empty(block) && !(next && empty(next) && INTRODUCED_BY[next.type] === block.type);
-  });
-  const target = document.presentation?.action?.target;
-  const button = target?.kind === 'item' && gone.has(target.itemId);
-  if (!button && blocks.length === document.blocks.length) return;
-  const { action, ...presentation } = document.presentation ?? {};
-  const next: ContentDocument = {
-    ...document,
-    blocks,
-    ...(document.presentation && {
-      presentation: { ...presentation, ...(action && !button && { action }) },
-    }),
-  };
-  const starter: TransactionContext = {
-    ...ctx,
-    principal: { ...ctx.principal, actor: { kind: 'system', job: STARTER_SENDER } },
-  };
-  const { revision } = await storeRevision(starter, home, next);
-  for (const { locale, publishedRevisionId } of home.publication)
-    if (publishedRevisionId)
-      await publishItem.handler(starter, { itemId: home.id, revisionId: revision.id, locale });
-}
-
 export const listExamples = defineUseCase({
   name: 'content.example.list',
   kind: 'query',
   description:
-    'List the pages and articles that are still examples: the ones this site started with and nobody has changed since; saving one makes it the site’s own. Each says what content.example.delete would do to it now: trash it, or leave it and why.',
+    'List the pages and articles that are still examples: the ones this site started with, or that came from a key of the hoster, and nobody has changed since; saving one makes it the site’s own. Each says what content.example.delete would do to it now: trash it, or leave it and why.',
   requires: 'content:read',
   input: z.object({}).strict(),
   output: z.object({ examples: z.array(Example) }),
@@ -299,7 +296,7 @@ export const deleteExamples = defineUseCase({
     if (plan.home) await clearHome(ctx, plan.home, gone, new Set(plan.campaigns.map((c) => c.id)));
     for (const { id, updatedAt } of plan.campaigns)
       await archiveCampaign.handler(ctx, { campaignId: id, baseUpdatedAt: updatedAt });
-    for (const itemId of gone) await deleteItem.handler(ctx, { itemId });
+    for (const itemId of gone) await trashItem(ctx, itemId, gone);
     return { itemIds: [...gone] };
   },
 });
