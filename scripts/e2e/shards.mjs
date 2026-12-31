@@ -52,8 +52,10 @@ export const SHARDS = [
  * the site and off again, on a site of its own.
  * From 827 to 828 for following a podcast by mail: one consent flow on a page that had none, from
  * switching it on through the double opt-in to one mail for an episode that two lists hear of.
+ * From 828 to 829 for an article whose text is replaced: one flow over typing, pasting, copying
+ * and cutting, each saved, with the other language untouched.
  */
-export const MAX_RUNS = 828;
+export const MAX_RUNS = 829;
 
 /** The Playwright arguments for shard `plan`, counted from one; null when there is no such shard. */
 export const specsOf = (plan) =>

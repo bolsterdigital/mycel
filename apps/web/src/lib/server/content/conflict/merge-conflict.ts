@@ -170,8 +170,8 @@ function fieldValues(doc: ContentDocumentInput, editing: string | null | undefin
 /**
  * The writer's document of the proposal against the newest revision: a block the newest lacks
  * travels with its own data (`newBlock`), and a block the proposal removed while the newest
- * changed it stays in, because the writer cannot leave out a block its base has; "keep mine"
- * takes it out on save.
+ * changed it stays in, because a card its base has cannot be left out and a text left out reads as
+ * emptied; "keep mine" takes it out on save.
  */
 function writerOf(proposal: ContentDocumentInput, newest: ContentDocument, editing: string) {
   const known = new Map(newest.blocks.map((b) => [b.id, b]));
@@ -197,11 +197,10 @@ function writerOf(proposal: ContentDocumentInput, newest: ContentDocument, editi
 /**
  * A new text block next to a text block the newest revision has, folded into that one in reading
  * order. Both sides adding text after the same card gives two text blocks side by side,
- * which no document may hold (ADR 020 rule 4), and the writer cannot leave out the newest's one:
- * so the writer shows both texts as one block, keeping the newest's id, and the next save is
- * valid with either choice. "Keep mine" keeps what the writer shows (both texts), "use theirs"
- * takes the newest block list. Rejected: the proposal's list alone, which the writer refuses
- * because a block of its base is missing.
+ * which no document may hold (ADR 020 rule 4), and leaving out the newest's one empties it: so the
+ * writer shows both texts as one block, keeping the newest's id, and the next save is valid with
+ * either choice. "Keep mine" keeps what the writer shows (both texts), "use theirs" takes the
+ * newest block list. Rejected: the proposal's list alone, which drops the newest's text unseen.
  */
 function foldNewText(blocks: readonly Block[], known: ReadonlyMap<string, Block>): Block[] {
   const out: Block[] = [];

@@ -216,7 +216,6 @@ describe('article editor document', () => {
     expect(() =>
       fromArticleEditor(base(prose), 'nl', { ...after, removedCardIds: [prose.id] })
     ).toThrow('Invalid card removal');
-    expect(() => fromArticleEditor(base(prose), 'nl', after)).toThrow('missing');
   });
 
   it('takes the teaser along when the only paywall is removed', () => {
@@ -373,6 +372,131 @@ describe('article editor document', () => {
       editor.content[0]!.content = content.content as never;
       const saved = fromArticleEditor(document, 'nl', editor);
       expect((saved.blocks[0]!.props as { content: unknown }).content).toEqual({ nl: content });
+    });
+
+    // Typing or pasting over everything, cutting, and selecting across a card take the block itself
+    // out of the writer. Only a card needs the writer's word for that (`removedCardIds`).
+    describe('that left the writer', () => {
+      const text = (id: string, content: Record<string, string>) =>
+        Block.parse({
+          id,
+          type: 'rich-text',
+          version: 1,
+          props: {
+            content: Object.fromEntries(Object.entries(content).map(([l, t]) => [l, words(t)])),
+          },
+        });
+      const node = (id: string, said: string, more = {}) => ({
+        type: 'mycelProse',
+        attrs: { blockId: id, ...more },
+        content: words(said).content,
+      });
+      const fresh = (id: string, said: string) =>
+        node(id, said, { newBlock: { id, type: 'rich-text', version: 1, props: { content: {} } } });
+      const save = (
+        document: ContentDocument,
+        locale: string,
+        content: unknown[],
+        removedCardIds: string[] = []
+      ) =>
+        fromArticleEditor(document, locale, { type: 'doc', content, removedCardIds }).blocks.map(
+          (block) =>
+            block.type === 'rich-text'
+              ? [
+                  block.id,
+                  Object.fromEntries(
+                    Object.entries(block.props.content).map(([l, doc]) => [
+                      l,
+                      doc.content.map(
+                        (p) => (p as { content: { text: string }[] }).content[0]!.text
+                      ),
+                    ])
+                  ),
+                ]
+              : block.id
+        );
+      const both = article([
+        text('a', { nl: 'Een', en: 'One' }),
+        quote('q'),
+        text('b', { nl: 'Twee', en: 'Two' }),
+      ]);
+      const all = { en: ['One', 'Two'] };
+
+      it('leaves its other language with the text that took its place', () => {
+        expect(save(both, 'nl', [node('a', 'Nieuw')], ['q'])).toEqual([
+          ['a', { nl: ['Nieuw'], ...all }],
+        ]);
+        // Also when the new text came as a block of its own: the first id stays (ADR 020 rule 4).
+        expect(save(both, 'nl', [fresh('new', 'Nieuw')], ['q'])).toEqual([
+          ['a', { nl: ['Nieuw'], ...all }],
+        ]);
+        expect(save(both, 'nl', [node('b', 'Nieuw')], ['q'])).toEqual([
+          ['a', { nl: ['Nieuw'], ...all }],
+        ]);
+      });
+
+      it('leaves its other language when nothing took its place', () => {
+        expect(save(both, 'nl', [], ['q'])).toEqual([['a', all]]);
+      });
+
+      it('stays where it stood while the cards around it stay', () => {
+        const document = article([quote('p'), text('a', { nl: 'Een', en: 'One' }), quote('q')]);
+        const cards = toArticleEditor(document, 'nl').content.filter((n) => n.type === 'mycelCard');
+        expect(save(document, 'nl', cards)).toEqual(['p', ['a', { en: ['One'] }], 'q']);
+      });
+
+      it('goes for good in the only language it has', () => {
+        const document = article([text('a', { nl: 'Een' }), quote('q'), text('b', { nl: 'Twee' })]);
+        expect(save(document, 'nl', [fresh('new', 'Nieuw')], ['q'])).toEqual([
+          ['new', { nl: ['Nieuw'] }],
+        ]);
+        expect(save(document, 'nl', [], ['q'])).toEqual([]);
+      });
+
+      it('keeps every word of a translation that was not finished', () => {
+        const last = article([
+          text('a', { nl: 'Een' }),
+          quote('q'),
+          text('b', { nl: 'Twee', en: 'Two' }),
+        ]);
+        expect(save(last, 'nl', [node('a', 'Nieuw')], ['q'])).toEqual([
+          ['a', { nl: ['Nieuw'], en: ['Two'] }],
+        ]);
+        const first = article([
+          text('a', { nl: 'Een', en: 'One' }),
+          quote('q'),
+          text('b', { nl: 'Twee' }),
+        ]);
+        expect(save(first, 'en', [node('a', 'New')], ['q'])).toEqual([
+          ['a', { nl: ['Een', 'Twee'], en: ['New'] }],
+        ]);
+      });
+
+      it('is the same as emptied while its line still stands there', () => {
+        const blank = { ...node('a', ''), content: blankNode };
+        expect(save(both, 'nl', [blank, node('b', 'Twee')], ['q'])).toEqual([
+          ['a', { nl: ['Twee'], ...all }],
+        ]);
+        expect(
+          save(both, 'nl', [node('a', 'Een'), { ...blank, attrs: { blockId: 'b' } }], ['q'])
+        ).toEqual([['a', { nl: ['Een'], ...all }]]);
+      });
+
+      it('takes no card along, and joins no text whose translation is missing', () => {
+        expect(() => save(both, 'nl', [node('a', 'Nieuw')])).toThrow('missing');
+        // Nobody emptied the English of `b`: joined, the gap would pass for a finished translation.
+        const gap = article([
+          text('a', { nl: 'Een', en: 'One' }),
+          quote('q'),
+          text('b', { nl: 'Twee' }),
+        ]);
+        const english = toArticleEditor(gap, 'en').content.filter((n) => n.type === 'mycelProse');
+        expect(() => save(gap, 'en', english, ['q'])).toThrow('merge-ambiguous');
+        // Nor when an emptied text joined the first of the two.
+        const three = article([text('z', { nl: 'Nul', en: 'Zero' }), quote('p'), ...gap.blocks]);
+        const without = [node('a', 'Een'), node('b', 'Twee')];
+        expect(() => save(three, 'nl', without, ['p', 'q'])).toThrow('merge-ambiguous');
+      });
     });
 
     it('shows the default locale first, and shortens what it shows', () => {

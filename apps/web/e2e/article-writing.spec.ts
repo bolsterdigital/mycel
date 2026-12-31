@@ -16,6 +16,7 @@ import { closePublication, openPublication } from './lib/publication';
 import { isA11y, onlyA11y } from './lib/project';
 import { writingChanges } from './lib/writing/changes';
 import { writingPaste } from './lib/writing/paste';
+import { writingReplaced } from './lib/writing/replaced';
 import {
   article,
   articleWithAmbiguousJoin,
@@ -938,6 +939,7 @@ test.describe('article-writing', () => {
 
   writingPaste();
   writingChanges();
+  writingReplaced();
 
   // The axe floor is WCAG only and heading-order is a best practice, so Lighthouse alone saw this
   // (#162): the h2s of the prose come between the cards, and a card's title follows them.

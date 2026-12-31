@@ -126,6 +126,12 @@
     parsed.querySelectorAll('a[href]').forEach((node) => {
       if (!isSafeHref(node.getAttribute('href') ?? '')) node.removeAttribute('href');
     });
+    // Paragraphs copied in an article come in the block they stood in. That block still stands
+    // there, or belongs to another article: only the paragraphs are pasted. Around a card the
+    // blocks stay, so an article that was cut as a whole comes back as it was.
+    if (!parsed.querySelector('[data-mycel-card]'))
+      for (const copied of parsed.querySelectorAll('[data-mycel-prose]'))
+        copied.replaceWith(...copied.childNodes);
     if (!article && parsed.querySelector('blockquote, img')) return false;
     if (parsed.querySelector('blockquote, img')) {
       const additions: JSONContent[] = [];
@@ -157,40 +163,22 @@
           return;
         }
         if (!child.textContent?.trim()) return;
-        const id = crypto.randomUUID();
         const wrapper = parsed.createElement('div');
         const section = wrapper.appendChild(parsed.createElement('section'));
         section.setAttribute('data-mycel-prose', '');
-        section.setAttribute('data-block-id', id);
         section.append(child.cloneNode(true));
         const prose = PMDOMParser.fromSchema(activeEditor.schema).parse(wrapper).toJSON()
           .content?.[0];
-        if (prose?.type === 'mycelProse')
-          additions.push({
-            ...prose,
-            attrs: {
-              blockId: id,
-              blockType: 'rich-text',
-              newBlock: { id, type: 'rich-text', version: 1, props: { content: {} } },
-            },
-          });
+        // Without an id: the writer's identity plugin knows which block this text belongs to.
+        if (prose?.type === 'mycelProse') additions.push(prose);
       };
       for (const child of Array.from(parsed.body.children)) append(child);
+      // Selected words make place for what is pasted; a selected card stays, and it comes after it.
+      if (!(editor.state.selection instanceof NodeSelection)) editor.commands.deleteSelection();
       const current = editor.getJSON();
       const index = editor.state.doc.resolve(editor.state.selection.from).index(0);
       const content: JSONContent[] = [...(current.content ?? [])] as JSONContent[];
       content.splice(index + 1, 0, ...additions);
-      // Adjacent prose is one stored block; keep the first id and every paragraph in order.
-      for (let i = 1; i < content.length; i++) {
-        if (content[i - 1]?.type === 'mycelProse' && content[i]?.type === 'mycelProse') {
-          content[i - 1] = {
-            ...content[i - 1],
-            content: [...(content[i - 1]?.content ?? []), ...(content[i]?.content ?? [])],
-          };
-          content.splice(i, 1);
-          i -= 1;
-        }
-      }
       pending = [...pending, ...waiting];
       editor.commands.setContent({ type: 'doc', content });
       reason = t('admin.editor.completeCards');
@@ -421,7 +409,7 @@
         // The shortcut the screen's help names for a link; the other marks have TipTap's own.
         handleKeyDown: (view, event) => {
           // Keep emptied prose identities so other locales survive selecting and deleting all.
-          // Cards disappear visibly; a missing prose id must still be refused by the server.
+          // Cards disappear visibly.
           if (
             article &&
             view.state.selection instanceof AllSelection &&
