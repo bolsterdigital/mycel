@@ -16,6 +16,8 @@ export function mailFixture(slug: string) {
     unmatched: `question-${slug}@probe.test`,
     notification: 'Waarneming',
     receipt: 'Bedankt voor je bericht',
+    /** What the visitor ticks, and how the mail, the list and the file say it. */
+    places: ['In de stad', 'Langs de rivier'],
   };
 }
 
@@ -26,6 +28,8 @@ export async function authorMail(
   operatorEmail: string
 ) {
   const panel = page.locator('#form-notifications');
+  const off = panel.getByText(locale === 'nl' ? 'Er gaat geen mail uit' : 'No mail goes out');
+  await expect(off).toBeVisible();
   await panel.locator('a[href*="editMail=receipt"]').click();
   const receipt = panel.locator('form:has(#mail-receipt-enabled)');
   await receipt.locator('[name="enabled"]').check();
@@ -63,16 +67,22 @@ export async function authorMail(
   });
   await draft.locator('[name="subject.nl"]').fill(fixture.notification);
   await draft.locator('[name="subject.en"]').fill('Sighting');
-  await draft.locator('[name="text.nl"]').fill('Van {{field:naam}}');
+  await draft.locator('[name="text.nl"]').fill('Van {{field:naam}}\n{{answers}}');
   await draft.locator('button[type="submit"]').click();
   await expect(page.locator('[role="alert"]')).toHaveCount(0);
 
+  await panel.screenshot({ path: test.info().outputPath(`form-mail-off-${locale}.png`) });
+  // The notification is switched on, and the row still says that nothing leaves.
+  await expect(panel.locator('li[id^="mail-notification-"]')).toContainText(
+    locale === 'nl' ? 'Uit, want formuliermail staat uit' : 'Off, because form mail is off'
+  );
   await panel.locator('a[href*="editMail=delivery"]').click();
   const enabled = panel.locator('#mail-enabled');
   await expect(enabled).not.toBeChecked();
   await enabled.check();
   await panel.locator('form:has(#mail-enabled) button').click();
   await expect(enabled).toHaveCount(0);
+  await expect(off).toHaveCount(0);
   await panel.locator('a[href*="editMail=delivery"]').click();
   await expect(enabled).toBeChecked();
   await panel.locator('form:has(#mail-enabled) button').click();
@@ -83,6 +93,7 @@ export async function authorMail(
     locale === 'nl' ? 'Aan · Onderwerp gelijk aan Waarneming' : 'On · Subject equals Sighting'
   );
   await page.setViewportSize(NARROW);
+  await panel.screenshot({ path: test.info().outputPath(`form-mail-rest-${locale}-320.png`) });
   await setTextSize(page, '200%');
   await layoutGate(page, 'form mail at rest at 320px / 200%', '#form-notifications');
   await setTextSize(page, '100%');
@@ -145,7 +156,9 @@ export async function authorMail(
   await expect(sample).toContainText(
     locale === 'nl' ? 'Testmail staat in de wachtrij.' : 'Test mail queued.'
   );
-  expect(await mailTo(operatorEmail, /^\[Test\] Waarneming$/)).toMatchObject({ text: 'Van Ada' });
+  expect(await mailTo(operatorEmail, /^\[Test\] Waarneming$/)).toMatchObject({
+    text: expect.stringMatching(/^Van Ada\s+Naam: Ada\s[^]*Een otter in de stad/),
+  });
 }
 
 export async function expectMailDelivery(
@@ -195,6 +208,9 @@ export async function expectMailDelivery(
     })
     .filter((message) => expected.has(message.to.email));
   expect(messages).toHaveLength(4);
+  const toTeam = messages.find((message) => message.to.email === fixture.team[0])!;
+  expect(toTeam.text).toContain(`Waar was het? ${fixture.places.join(', ')}`);
+  expect(toTeam.text).toMatch(new RegExp(`/forms/${formId}/submissions/${matched!.id}$`));
   for (const [to, copy] of expected) {
     const delivered = messages.filter((message) => message.to.email === to);
     expect(delivered).toHaveLength(1);

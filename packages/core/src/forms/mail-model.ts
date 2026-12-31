@@ -13,7 +13,8 @@ const Subject = z
   .min(1)
   .max(200)
   .refine((s) => !/[\r\n]/.test(s));
-const Text = z.string().trim().min(1).max(20000);
+export const MAX_MAIL_TEXT = 20000;
+const Text = z.string().trim().min(1).max(MAX_MAIL_TEXT);
 const Copy = z.object({ subject: localized(Subject), text: localized(Text) }).strict();
 export const FormMailTemplate = Copy.extend({ id: Id }).strict();
 export type FormMailTemplate = z.infer<typeof FormMailTemplate>;

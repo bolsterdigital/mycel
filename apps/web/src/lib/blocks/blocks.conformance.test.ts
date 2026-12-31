@@ -979,7 +979,7 @@ describe('ordinary form field corpus', () => {
       expect(html).toContain('name="_formVersion" value="fixed-version"');
       expect(html).toMatch(/<textarea[^>]*name="message"/);
       expect(html.match(/<textarea[^>]+>/)?.[0]).not.toContain('required');
-      expect(html).toMatch(/<select[^>]*name="interests"[^>]*multiple/);
+      expect(html.match(/<input[^>]*type="checkbox" name="interests"/g)).toHaveLength(2);
       expect(html).toMatch(/name="source_url" type="url" inputmode="url" autocomplete="url"/);
       expect(html).toContain('value="public-corpus"');
       expect(html).toContain(locale === 'nl' ? 'Sommige velden hangen' : 'Some fields depend');

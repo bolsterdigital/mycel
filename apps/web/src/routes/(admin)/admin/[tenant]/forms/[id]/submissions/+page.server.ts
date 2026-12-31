@@ -14,6 +14,7 @@ export const load: PageServerLoad = async ({ locals, params, url, parent }) => {
   const page = await loaded(
     run.run(useCases.listFormSubmissions, p, {
       formId: params.id,
+      locale: locals.lang,
       ...submissionFilters(search, timeZone),
       after: at || id ? { createdAt: at ?? '', id: id ?? '' } : undefined,
     })

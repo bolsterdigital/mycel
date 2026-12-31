@@ -158,16 +158,31 @@
   }
 }
 /* A gift's presets: a row of large tap targets that wraps on a narrow screen. */
-fieldset.amount {
+fieldset:is(.amount, .choices) {
   margin: 0;
   padding: 0;
   border: 0;
   min-width: 0;
 }
-fieldset.amount legend {
+fieldset:is(.amount, .choices) legend {
   padding: 0;
   margin-block-end: var(--space-1);
   font-weight: 600;
+}
+/* Each choice is a row of its own, so a long label wraps beside its box. */
+.choices label {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-1);
+  align-items: center;
+  min-height: var(--tap);
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.choices input {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
 }
 .presets {
   display: flex;

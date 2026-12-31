@@ -1,5 +1,6 @@
 // An operator builds, places and publishes a form through native posts, then finds a visitor's
 // real submission through the administration UI.
+import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { closeTenantWork, testTenant } from '@mycel/db/testing';
 import { systemPrincipal, useCases, type FormDefinition, type Principal } from '@mycel/core';
@@ -387,6 +388,26 @@ export async function buildAndSubmit(page: Page, locale: string) {
   await save();
 
   const fixture = mailFixture(slug);
+  await withInvoker(async (invoker) => {
+    const { form, version } = await invoker.run(useCases.getFormForAuthoring, principal, {
+      id: formId,
+    });
+    const places: FormDefinition['fields'][number] = {
+      id: 'waar',
+      name: 'waar',
+      type: 'multiple-choice',
+      required: false,
+      label: { nl: 'Waar was het?', en: 'Where was it?' },
+      options: fixture.places.map((nl, i) => ({
+        value: `plek-${i}`,
+        label: { nl, en: ['In town', 'By the river'][i]! },
+      })),
+    };
+    await invoker.run(useCases.updateForm, principal, {
+      baseVersion: version,
+      value: { ...form, fields: [...form.fields, places] },
+    });
+  });
   await page.goto(adminPath);
   await page.goto(adminPath + '/settings/notifications');
   await authorMail(page, locale, fixture, email);
@@ -401,6 +422,17 @@ export async function buildAndSubmit(page: Page, locale: string) {
   await publicForm.getByLabel('Onderwerp').selectOption({ label: 'Waarneming' });
   await publicForm.getByLabel('Wat zag je?').fill('Een otter in de stad');
   await publicForm.getByLabel('Houd me op de hoogte').check();
+  const places = publicForm.getByRole('group', { name: 'Waar was het?' });
+  for (const place of fixture.places) await places.getByLabel(place).click();
+  await visitor.setViewportSize(NARROW);
+  await setTextSize(visitor, '200%');
+  await layoutGate(visitor, 'choices as boxes at 320px / 200%', 'main .signup');
+  await expectNoAxeViolations(visitor);
+  for (const row of await places.locator('label').all())
+    expect((await row.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await places.screenshot({ path: test.info().outputPath(`form-boxes-${locale}-320-200.png`) });
+  await setTextSize(visitor, '100%');
+  await visitor.setViewportSize({ width: 1280, height: 900 });
   await pastMinimumFillTime(visitor);
   await publicForm.locator('button[type="submit"]').click();
   await expect(visitor).toHaveURL(/\/thanks(?:\?|$)/);
@@ -415,12 +447,16 @@ export async function buildAndSubmit(page: Page, locale: string) {
   await expectMailDelivery(principal, formId, fixture);
 
   await page.goto(`${adminPath}/submissions`);
-  await page
-    .locator('#submissions tbody tr')
-    .filter({ hasText: fixture.matched })
-    .locator('a')
-    .click();
+  const said = locale === 'nl' ? fixture.places.join('; ') : 'In town; By the river';
+  const download = page.waitForEvent('download');
+  await page.locator('button[form="submission-export"]').click();
+  expect(readFileSync((await (await download).path())!, 'utf8')).toContain(said);
+  const row = page.locator('#submissions tbody tr').filter({ hasText: fixture.matched });
+  await expect(row).toContainText(locale === 'nl' ? 'Onderwerp: Waarneming' : 'Subject: Sighting');
+  await row.locator('a').click();
   await expect(page.locator('main')).toContainText('Een otter in de stad');
+  // One submission reads in the visitor's words, as its labels do.
+  await expect(page.locator('main')).toContainText(fixture.places.join('; '));
   await page.goto(`/admin/${slug}/forms`);
   await expect(page.locator(`#form-${formId}`)).toContainText(
     locale === 'nl' ? 'Ander formulier' : 'Other form'

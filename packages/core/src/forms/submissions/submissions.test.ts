@@ -1,11 +1,11 @@
 // Historic labels, purpose-specific permissions and erasure must hold at the registry boundary.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { Invoker } from '../invoke.js';
-import { exampleId } from '../util/ids.js';
-import { systemPrincipal, type Principal } from '../principal.js';
-import { buildRegistry, useCases } from '../use-cases.js';
-import { conditionalProbeForm, MemoryUnitOfWork, TENANT } from '../testing/index.js';
-import type { Submission } from './model.js';
+import { Invoker } from '../../invoke.js';
+import { exampleId } from '../../util/ids.js';
+import { systemPrincipal, type Principal } from '../../principal.js';
+import { buildRegistry, useCases } from '../../use-cases.js';
+import { conditionalProbeForm, MemoryUnitOfWork, TENANT } from '../../testing/index.js';
+import type { Submission } from '../model.js';
 const admin = systemPrincipal(TENANT, 'submissions-test'),
   formId = exampleId(1),
   submissionId = exampleId(2);
@@ -71,7 +71,18 @@ describe('submission reads and exports', () => {
       ].join(',')
     );
     expect(file.csv).toContain(",'=100+1\r\n");
-    expect(file.csv).toContain('local; events');
+    expect(file.csv).toContain('Local news; Events');
+    expect(detail.fields).toContainEqual(
+      expect.objectContaining({ value: ['local', 'events'], text: 'Local news; Events' })
+    );
+    // A list or file reads in one language, whatever each visitor used.
+    const dutch = { formId, locale: 'nl' };
+    expect((await run.run(useCases.exportFormSubmissions, admin, dutch)).csv).toContain(
+      'Lokaal nieuws; Bijeenkomsten'
+    );
+    expect(
+      (await run.run(useCases.listFormSubmissions, admin, dutch)).submissions[0]?.summary
+    ).toContainEqual(expect.objectContaining({ value: 'Lokaal nieuws; Bijeenkomsten' }));
     expect(JSON.stringify({ detail, list, file })).not.toMatch(/ipHash|private-test-hash/);
     const audit = await run.run(useCases.listAudit, admin, { operation: 'form.submission.export' });
     expect(audit.items[0]).toMatchObject({ result: 'ok', exportedRows: 1 });

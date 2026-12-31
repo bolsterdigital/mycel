@@ -1,15 +1,17 @@
 // Project the pinned submission, since today's form may have renamed or removed fields.
 // Only explicit visitor-facing values cross the registry boundary, never the mail pins or IP hash.
 import { z } from 'zod';
-import { defineUseCase } from '../registry.js';
-import { notFound } from '../errors.js';
-import { exampleId, Uuid } from '../util/ids.js';
-import { MAX_PAGE_SIZE } from '../util/page-size.js';
-import { iso } from '../util/date.js';
-import { csvFile } from '../util/csv.js';
-import { FieldValue, fieldId as stableFieldId } from './fields.js';
-import type { Submission } from './model.js';
-import type { TransactionContext } from '../ports.js';
+import { defineUseCase } from '../../registry.js';
+import { notFound } from '../../errors.js';
+import { exampleId, Uuid } from '../../util/ids.js';
+import { MAX_PAGE_SIZE } from '../../util/page-size.js';
+import { iso } from '../../util/date.js';
+import { csvFile } from '../../util/csv.js';
+import { Locale } from '../../i18n/locale.js';
+import { answerText } from './answers.js';
+import { FieldValue, fieldId as stableFieldId } from '../fields.js';
+import type { Submission } from '../model.js';
+import type { TransactionContext } from '../../ports.js';
 
 const filter = {
   formId: Uuid,
@@ -24,10 +26,15 @@ const field = z.object({
   label: z.record(z.string(), z.string()),
   type: z.string(),
   value: FieldValue.nullable(),
+  /** The value as a person reads it: the label of a choice, yes or no for a tick. */
+  text: z.string(),
   state: z.enum(['active', 'discarded']),
 });
 
-function fieldsOf(s: Submission): z.infer<typeof field>[] {
+/** One language for the answers of a whole list or file; without it each keeps its own. */
+const answersIn = Locale.optional();
+
+function fieldsOf(s: Submission, locale = s.locale): z.infer<typeof field>[] {
   const pin = s.evaluation;
   if (!pin)
     return Object.entries(s.values).map(([fieldId, value]) => ({
@@ -35,6 +42,7 @@ function fieldsOf(s: Submission): z.infer<typeof field>[] {
       label: {},
       type: fieldId === 'email' ? 'email' : 'unknown',
       value,
+      text: answerText(undefined, value, locale, '; '),
       state: 'active',
     }));
   return pin.definition.fields.flatMap((f) => {
@@ -47,13 +55,12 @@ function fieldsOf(s: Submission): z.infer<typeof field>[] {
         label: f.label,
         type: f.type,
         value: discarded ? null : (s.values[f.name] ?? null),
+        text: discarded ? '' : answerText(f, s.values[f.name], locale, '; '),
         state: discarded ? 'discarded' : 'active',
       },
     ];
   });
 }
-const cell = (v: z.infer<typeof FieldValue> | null) =>
-  Array.isArray(v) ? v.join('; ') : v === null ? '' : String(v);
 const pos = (s: Submission) => ({ createdAt: iso(s.createdAt), id: s.id });
 async function formFor(ctx: TransactionContext, id: string) {
   const form = await ctx.forms.findById(id);
@@ -65,10 +72,11 @@ export const listFormSubmissions = defineUseCase({
   kind: 'query',
   requires: 'supporters:read',
   description:
-    'Read one page of form submissions, newest first. Filter by literal address prefix, confirmation and an inclusive start or exclusive end. Pass next as after.',
+    'Read one page of form submissions, newest first. Filter by literal address prefix, confirmation and an inclusive start or exclusive end. Pass next as after. Answers read as the visitor saw them, in locale when given.',
   input: z
     .object({
       ...filter,
+      locale: answersIn,
       after: position.optional(),
       limit: z.number().int().min(1).max(MAX_PAGE_SIZE).optional(),
     })
@@ -91,7 +99,7 @@ export const listFormSubmissions = defineUseCase({
     ),
   }),
   examples: [{ input: { formId: exampleId(0xf000) } }],
-  async handler(ctx, { limit = 50, after, ...filter }) {
+  async handler(ctx, { limit = 50, after, locale, ...filter }) {
     await formFor(ctx, filter.formId);
     const { rows, total } = await ctx.submissions.page(filter, { after, limit: limit + 1 });
     const page = rows.slice(0, limit);
@@ -100,21 +108,19 @@ export const listFormSubmissions = defineUseCase({
       total,
       next: rows.length > limit ? pos(page.at(-1)!) : null,
       submissions: page.map((s) => {
-        const fields = fieldsOf(s);
+        const fields = fieldsOf(s, locale);
         return {
           ...pos(s),
           confirmed: !!(s.confirmedAt || s.participationConfirmedAt),
           version: s.evaluation?.version ?? null,
-          email: cell(
-            fields.find((f) => f.type === 'email' && f.state === 'active')?.value ?? null
-          ),
+          email: fields.find((f) => f.type === 'email' && f.state === 'active')?.text ?? '',
           summary: fields
-            .filter((f) => f.type !== 'email' && f.type !== 'hidden' && cell(f.value) !== '')
+            .filter((f) => f.type !== 'email' && f.type !== 'hidden' && f.text !== '')
             .slice(0, 2)
             .map((f) => ({
               fieldId: f.fieldId,
               label: f.label,
-              value: Array.from(cell(f.value)).slice(0, 80).join(''),
+              value: Array.from(f.text).slice(0, 80).join(''),
             })),
         };
       }),
@@ -163,8 +169,8 @@ export const exportFormSubmissions = defineUseCase({
   effect: 'export',
   requires: 'supporters:export',
   description:
-    'Export up to 50,000 matching submissions as CSV, with current and historical field IDs.',
-  input: z.object(filter).strict(),
+    'Export up to 50,000 matching submissions as CSV, with current and historical field IDs. Choices read as their labels, in locale when given.',
+  input: z.object({ ...filter, locale: answersIn }).strict(),
   output: z.object({
     csv: z.string(),
     rows: z.number(),
@@ -172,7 +178,7 @@ export const exportFormSubmissions = defineUseCase({
     truncated: z.boolean(),
   }),
   examples: [{ input: { formId: exampleId(0xf000) } }],
-  async handler(ctx, filter) {
+  async handler(ctx, { locale, ...filter }) {
     const form = await formFor(ctx, filter.formId);
     const columns = new Set(form.fields.map(stableFieldId));
     const records: { metadata: string[]; values: Map<string, string> }[] = [];
@@ -185,9 +191,9 @@ export const exportFormSubmissions = defineUseCase({
       for (const s of page.rows) {
         const values = new Map<string, string>();
         for (const f of s.evaluation?.definition.fields ?? []) columns.add(stableFieldId(f));
-        for (const f of fieldsOf(s)) {
+        for (const f of fieldsOf(s, locale)) {
           columns.add(f.fieldId);
-          values.set(f.fieldId, cell(f.value));
+          values.set(f.fieldId, f.text);
         }
         records.push({
           metadata: [iso(s.createdAt), iso(s.confirmedAt) ?? '', s.locale, s.pageUrl ?? '', s.id],

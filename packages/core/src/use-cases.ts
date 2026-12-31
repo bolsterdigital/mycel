@@ -6,7 +6,7 @@ import {
   listFormSubmissions,
   getFormSubmission,
   exportFormSubmissions,
-} from './forms/submissions.js';
+} from './forms/submissions/submissions.js';
 // Every use case in the system, in one list (ADR 009). Fronts call `buildRegistry()`; nothing
 // registers itself as an import side effect, so what is exposed is exactly what is listed here.
 

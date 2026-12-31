@@ -24,6 +24,8 @@ export interface FormMailEventProps {
   copy: ResolvedFormMail;
 }
 
+const HOURLY_PER_RECIPIENT = { max: 20, windowSeconds: 3600 };
+
 /** `mayMailVisitor` is false when this form already mailed the visitor's address today. */
 export async function planFormMail(
   ctx: TransactionContext,
@@ -115,6 +117,13 @@ export async function planFormMail(
     });
     const recipients = action.kind === 'receipt' ? [email] : action.recipients;
     for (const recipient of recipients) {
+      // The submission is worth more than its mail: above the hourly cap it is kept and only this
+      // message is left out, so a busy hour never closes the form to the next visitor.
+      const key = await emailKey(ctx.principal.tenantId, recipient, 'rate-limit');
+      if (!(await ctx.rateLimits.hit(`forms.mail:recipient:${key}`, HOURLY_PER_RECIPIENT))) {
+        ctx.log.info('form.mail.skipped', { formId: form.id, reason: 'recipient-hourly-limit' });
+        continue;
+      }
       const props: FormMailEventProps = {
         submissionId: submission.id,
         email,
@@ -142,17 +151,6 @@ export async function planFormMail(
   // persists across restarts. Reconciliation of these events does not consume a second quota.
   if (events.length && !entitled(ctx.principal, 'mailing.enabled'))
     throw new UseCaseError('limit_exceeded', 'entitlements.feature-off');
-  for (const event of events) {
-    const p = event.props as unknown as FormMailEventProps;
-    const recipient = await emailKey(ctx.principal.tenantId, p.recipient, 'rate-limit');
-    if (
-      !(await ctx.rateLimits.hit(`forms.mail:recipient:${recipient}`, {
-        max: 20,
-        windowSeconds: 3600,
-      }))
-    )
-      throw new UseCaseError('limit_exceeded', 'forms.mail.recipient-limited');
-  }
   if (events.length)
     await reserveFormMailBudget(ctx, submission.createdAt.toISOString().slice(0, 7), events.length);
   return { pins, events, confirmation, confirmationVersion };

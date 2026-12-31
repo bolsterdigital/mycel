@@ -12,14 +12,7 @@
   const values = $derived(
     s.fields.map((f) => ({
       term: pickAny(f.label, s.locale, data.locale) ?? f.fieldId,
-      value:
-        f.state === 'discarded'
-          ? t('admin.forms.discarded')
-          : Array.isArray(f.value)
-            ? f.value.join('; ')
-            : typeof f.value === 'boolean'
-              ? t(f.value ? 'admin.forms.yes' : 'admin.forms.no')
-              : String(f.value ?? ''),
+      value: f.state === 'discarded' ? t('admin.forms.discarded') : f.text,
     }))
   );
   const confirmation = $derived([
