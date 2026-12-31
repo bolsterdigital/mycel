@@ -176,8 +176,8 @@ const Config = z
      * (docs/reference/platform-api.md § Invitations). `0`: the mail goes at once.
      */
     INVITATIONS_AWAIT_HOSTER: z.enum(['0', '1']).default('0'),
-    /** Where the "Runs on Mycel" footer credit links (ADR 015 rule 5). */
-    PLATFORM_CREDIT_URL: z.string().url().default('https://mycel.dev'),
+    /** Where the "Runs on Dreamkit CMS" footer credit links (ADR 015 rule 5). */
+    PLATFORM_CREDIT_URL: z.string().url().default('https://dreamkit.eu'),
     /**
      * The hoster's manual for people who work in the admin, as one address with `{topic}` where the
      * subject goes and, for a manual in more than one language, `{locale}`. Unset: no screen links

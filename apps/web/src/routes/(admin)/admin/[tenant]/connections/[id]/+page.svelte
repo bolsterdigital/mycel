@@ -253,7 +253,9 @@
                 locale={data.locale}
               >
                 {#snippet control(a)}<select {...a} name="confirmationOwner">
-                    <option value="mycel" selected={c.consentAuthority === 'mycel'}>Mycel</option>
+                    <option value="mycel" selected={c.consentAuthority === 'mycel'}
+                      >{t('admin.shell.brand')}</option
+                    >
                     <option value="external" selected={c.consentAuthority === 'external'}
                       >Mailchimp</option
                     >

@@ -3,6 +3,8 @@
 - **Status**: accepted
 - **Date**: 2026-10-21
 - **Extension scope**: 2026-10-24 [ADR 022](022-managed-extensions-and-site-integrations.md) permits selective trusted packages without promising proprietary in-process modules; existing AGPL and external API boundaries remain in force.
+- **Rule 5 refined**: 2026-12-31. The product is called Dreamkit CMS and rule 5 holds for the names Dreamkit and Dreamkit CMS. Mycel stays the codename in this repository: its packages, commands, roles and records keep it. The original wording is retained below.
+- **Course**: 2026-12-31. The code stays public under the AGPL, without work to draw outsiders to it: no public roadmap, no importers made to bring in strangers and no public demo of the software, until clients of our own run on it.
 
 ## Context
 

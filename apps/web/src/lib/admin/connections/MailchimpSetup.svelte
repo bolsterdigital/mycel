@@ -70,7 +70,9 @@
       />
       <Field id="mailchimp-confirmation" label={t('admin.mailchimp.confirmationOwner')} {locale}>
         {#snippet control(a)}<select {...a} name="confirmationOwner"
-            ><option value="mycel">Mycel</option><option value="external">Mailchimp</option></select
+            ><option value="mycel">{t('admin.shell.brand')}</option><option value="external"
+              >Mailchimp</option
+            ></select
           >{/snippet}
       </Field>
       <Actions><Button>{t('admin.mailchimp.save')}</Button></Actions>

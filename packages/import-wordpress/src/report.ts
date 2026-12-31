@@ -8,7 +8,7 @@ import type { ImportPlan, ReportCode, ReportLine } from './plan.js';
 
 const HEADINGS: Record<ReportCode, string> = {
   'item.posts-page': 'WordPress posts pages imported as paginated article overviews',
-  'block.skipped': 'Blocks left out (no Mycel equivalent)',
+  'block.skipped': 'Blocks left out (no equivalent in Dreamkit CMS)',
   'block.shortcode': 'Shortcodes left out',
   'block.unwrapped': 'Groups and columns unwrapped (their look is not kept)',
   'item.wide': 'Pages made wide, because text stood beside an image or a title',
@@ -19,7 +19,7 @@ const HEADINGS: Record<ReportCode, string> = {
   'people.missing': 'People in a grid that are not in the export',
   'block.items-missing': 'Grids and single items whose posts are not in the export (left out)',
   'items.missing': 'Posts in a grid or category that are not in the export',
-  'overview.more-dropped': 'Overviews whose "all posts" or "all events" link has no Mycel page yet',
+  'overview.more-dropped': 'Overviews whose "all posts" or "all events" link has no page yet',
   'overview.dossier-split': 'Dossier grids of articles and pages split into two overviews',
   'person.link-invalid': 'Social links of people that are not a valid address (left out)',
   'person.bio-too-long': 'Descriptions of people over 5000 characters (not used)',

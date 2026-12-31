@@ -86,7 +86,7 @@ export const giving = {
   'admin.giving.link': 'Send the giver the My giving link',
   'admin.giving.link.title': 'Send the My giving link?',
   'admin.giving.link.body':
-    'The giver will receive an email with their private link. Mycel sends at most one requested link per address per day.',
+    'The giver will receive an email with their private link. At most one requested link goes out per address per day.',
   'admin.giving.link.done': 'The link email has been queued.',
   'admin.giving.link.skipped':
     'No link email was queued. The giver may already have requested one today.',
@@ -103,7 +103,7 @@ export const giving = {
   'admin.giving.attention.total.one': '{n} recurring gift or membership needs attention',
   'admin.giving.attention.total.other': '{n} recurring gifts and memberships need attention',
   'admin.giving.dunning':
-    'Mycel retries {days} days after the original charge date. If all attempts fail, the recurring gift or membership stops.',
+    'New attempts follow {days} days after the original charge date. If all attempts fail, the recurring gift or membership stops.',
   'admin.giving.step.retry-scheduled': 'Charge retry brought forward',
   'admin.giving.stop': 'Stop',
   'admin.giving.stop.title': 'Stop this gift?',
@@ -392,7 +392,7 @@ export const giving = {
   'admin.donations.refund.title': 'Refund this gift?',
   'admin.donations.refund.action': 'Refund',
   'admin.donations.refund.submit': 'Confirm refund',
-  'admin.donations.refund.confirm': 'Refund {amount} to {giver}. You cannot undo this in Mycel.',
+  'admin.donations.refund.confirm': 'Refund {amount} to {giver}. You cannot undo this here.',
   'admin.donations.refund.requested': 'Refund requested',
   'admin.donations.refund.waiting':
     'The payment stays Paid until the payment provider confirms the refund.',
@@ -463,7 +463,7 @@ export const giving = {
   'admin.campaign.page.draft': 'Not published',
   'admin.campaign.count.ofTarget': '{count} of {target}',
   'admin.campaign.new.intro':
-    'Mycel makes a draft page with the form on it. Nothing is published or opened yet.',
+    'You get a draft page with the form on it. Nothing is published or opened yet.',
   'admin.campaign.new.submit': 'Start campaign',
   'admin.campaign.field.target': 'Goal',
   'admin.campaign.field.target.hint':

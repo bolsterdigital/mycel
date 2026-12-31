@@ -1,4 +1,6 @@
-# Self-hosting Mycel
+# Self-hosting Dreamkit CMS
+
+Dreamkit CMS goes by its codename, `mycel`, in every command, image, role and file name below.
 
 From an empty server to the first login with [`compose.yml`](../compose.yml): one box, Docker Compose, Postgres on the box and Caddy in front with automatic certificates. Nothing here needs anything outside this repository. CI runs this same stack on an empty runner on every pull request (`scripts/compose-proof.sh`, job `compose`), so what this page describes is tested, apart from the real DNS and the real certificates.
 
@@ -48,7 +50,7 @@ Caddy gets a certificate the first time a name is requested, after asking `web` 
 
 Set `SECURITY_CONTACT` in `.env` to a `mailto:`, `https:` or `tel:` address you read: it becomes `/.well-known/security.txt` on every host, and without it that address is a 404. `docs/reference/hostnames.md` has the table per host.
 
-The Caddyfile here keeps no access log. If you add one, or put another proxy or load balancer in front, leave the query string and the `Referer` header out of it: a query can hold a token, and Mycel promises visitors that where they came from is not kept ([`docs/reference/analytics.md`](reference/analytics.md#arrivals)).
+The Caddyfile here keeps no access log. If you add one, or put another proxy or load balancer in front, leave the query string and the `Referer` header out of it: a query can hold a token, and Dreamkit CMS promises visitors that where they came from is not kept ([`docs/reference/analytics.md`](reference/analytics.md#arrivals)).
 
 ## A CDN or another proxy in front
 
@@ -73,9 +75,9 @@ and in the `https://` block, in place of `reverse_proxy {$WEB_ADDRESS}`:
 
 Then `docker compose up -d --force-recreate caddy`.
 
-- **List only the ranges your provider publishes for its proxies**, and keep them up to date. Whoever connects from a listed address decides which visitor address, hostname and scheme Mycel sees; never list a range visitors can come from.
+- **List only the ranges your provider publishes for its proxies**, and keep them up to date. Whoever connects from a listed address decides which visitor address, hostname and scheme Dreamkit CMS sees; never list a range visitors can come from.
 - **Keep `trusted_proxies_strict`.** A CDN usually appends the address it saw to what the visitor sent. Strict reads that list from the right; without it a visitor can invent an address per post and escape the limit.
-- **Keep the `header_up` line.** With trusted proxies alone, Caddy passes on the whole list with the proxy last, and Mycel reads the last address: again everybody shares one.
+- **Keep the `header_up` line.** With trusted proxies alone, Caddy passes on the whole list with the proxy last, and Dreamkit CMS reads the last address: again everybody shares one.
 - **The proxy in front must pass on the visitor's hostname**, in `Host` and in `X-Forwarded-Host` if it sends that: the hostname decides which site is served.
 - **Check it** from two networks, a phone off Wi-Fi for one: exceed the hourly limit without JavaScript on the first, and the second can still post.
 
@@ -100,7 +102,7 @@ The bucket then lives on the same disk as the database: a lost disk loses both, 
 
 If WordPress uses a static page as its posts page, pass `--posts-page <wp-id> --posts-per-page <count>` to both plan and import. Get the page ID from the Reading setting (`wp option get page_for_posts`) and the effective page size from the posts page on the source site. Themes can override the Reading setting for page size. WXR omits these settings. The designated page and its exported translations get a paginated overview of published articles, newest first, in place of the stored page body that WordPress ignored. The supported page sizes are 1 to 24.
 
-For Dreamkit campaign colours, pass `--brand-tokens <wings-tokens.json>` to either command. Use the site's deployed token export or generate it from its brand file with Dreamkit's token builder. The import uses the resolved `css_vars` for the form surface and text, progress surface and text, and progress fill. These values apply to the light palette. The dark palette and the rest of the destination theme retain their existing settings. Missing, unresolved or low-contrast roles are reported and keep the destination colours, including Mycel's defaults when no role is configured. A plan reports source candidates. Contrast against the destination theme is checked during import.
+For Dreamkit campaign colours, pass `--brand-tokens <wings-tokens.json>` to either command. Use the site's deployed token export or generate it from its brand file with Dreamkit's token builder. The import uses the resolved `css_vars` for the form surface and text, progress surface and text, and progress fill. These values apply to the light palette. The dark palette and the rest of the destination theme retain their existing settings. Missing, unresolved or low-contrast roles are reported and keep the destination colours, including the defaults of Dreamkit CMS when no role is configured. A plan reports source candidates. Contrast against the destination theme is checked during import.
 
 ## MCP
 
@@ -150,7 +152,7 @@ Or with a systemd timer, which also records failures in the journal (`systemctl 
 ```ini
 # /etc/systemd/system/mycel-backup.service
 [Unit]
-Description=Mycel backup
+Description=Dreamkit CMS backup
 Requires=docker.service
 After=docker.service
 
@@ -161,7 +163,7 @@ ExecStart=/usr/bin/docker compose --profile backup run --rm -T backup
 
 # /etc/systemd/system/mycel-backup.timer
 [Unit]
-Description=Daily Mycel backup
+Description=Daily Dreamkit CMS backup
 
 [Timer]
 OnCalendar=*-*-* 03:15:00
@@ -185,7 +187,7 @@ Or with systemd, next to the daily pair:
 ```ini
 # /etc/systemd/system/mycel-backup-erasures.service
 [Unit]
-Description=Mycel backup of the erasure register
+Description=Dreamkit CMS backup of the erasure register
 Requires=docker.service
 After=docker.service
 
@@ -196,7 +198,7 @@ ExecStart=/usr/bin/docker compose --profile backup run --rm -T backup erasures
 
 # /etc/systemd/system/mycel-backup-erasures.timer
 [Unit]
-Description=Mycel backup of the erasure register, every 15 minutes
+Description=Dreamkit CMS backup of the erasure register, every 15 minutes
 
 [Timer]
 OnCalendar=*:0/15
@@ -220,7 +222,7 @@ Then `systemctl enable --now mycel-backup-erasures.timer`. The two runs may over
 | Time limit (`BACKUP_MAX_SECONDS`)                      | 12 hours; a longer run fails without writing a snapshot                                                            |
 | RTO                                                    | what the restore drill measures (§ Restore); minutes for a small installation, growing with the dump and the media |
 
-The expiry window matters for erasure (ADR 019 rule 8): a supporter erased today is still in the snapshots of the last six months, and a restore from one of them brings the data back. Mycel keeps a register of erasures (who, when, a hash of the address, never the address) so that a restore applies them again: step 4 of [Restore](#restore) below. The register's own snapshots make that hold for erasures since the last full snapshot too, as long as the 15-minute run works; an erasure counts as completed only once a backup holds it.
+The expiry window matters for erasure (ADR 019 rule 8): a supporter erased today is still in the snapshots of the last six months, and a restore from one of them brings the data back. Dreamkit CMS keeps a register of erasures (who, when, a hash of the address, never the address) so that a restore applies them again: step 4 of [Restore](#restore) below. The register's own snapshots make that hold for erasures since the last full snapshot too, as long as the 15-minute run works; an erasure counts as completed only once a backup holds it.
 
 **A snapshot is complete or not written.** The dump is taken first and the media files are copied after it, so a file deleted in between could be missing. Two things prevent that. A deleted media file stays in storage for 24 hours before it is removed (not served, not counted against the storage limit), so a backup that started before the delete still finds it. And before writing the snapshot the run checks that every media item that was live at its start has all its files, each by its name (an unrelated file in the same folder does not stand in for a missing one), and that it finished within `BACKUP_MAX_SECONDS`; if not, it fails with the ids and missing file names of the incomplete items and writes nothing. The previous snapshot stays the newest, and the next run starts over. Uploads during a run are harmless: their files come along without a row, and the orphan sweep removes them a day after a restore.
 

@@ -527,7 +527,7 @@ export const site = {
   'admin.site.ai.title': 'Use by AI',
   'admin.site.ai.label': 'What may AI services do with the published content?',
   'admin.site.ai.hint':
-    'Search engines always keep finding the site. The choice is in robots.txt and in every page; Mycel cannot stop a service that ignores it.',
+    'Search engines always keep finding the site. The choice is in robots.txt and in every page; it does not stop a service that ignores it.',
   'admin.site.ai.open': 'Everything: read, answer and train',
   'admin.site.ai.no-training': 'Read and answer, no training',
   'admin.site.ai.search-only': 'Search engines only',
@@ -560,7 +560,7 @@ export const site = {
     'Nothing is counted: {domain} is no longer a verified address of this site. Verify the domain again, or ask your host to connect the site under another address.',
   'admin.site.analytics.arrivals': 'Record how someone reached the page',
   'admin.site.analytics.arrivals.hint':
-    'Mycel then keeps only a kind with a submission, signature or gift: search engine, social network, other website, campaign link, own newsletter or direct. Never the address or the search term. You see numbers only, with the result of a campaign. If the site also measures visits, that kind goes to the visit counter with every visit. Whether your site needs consent for this is for you to assess. Switching it off stops recording; what is there still counts.',
+    'With a submission, signature or gift, only a kind is then kept: search engine, social network, other website, campaign link, own newsletter or direct. Never the address or the search term. You see numbers only, with the result of a campaign. If the site also measures visits, that kind goes to the visit counter with every visit. Whether your site needs consent for this is for you to assess. Switching it off stops recording; what is there still counts.',
   'admin.site.analytics.save': 'Save statistics',
   'admin.site.integrations.title': 'Integrations',
   'admin.site.integrations.off':

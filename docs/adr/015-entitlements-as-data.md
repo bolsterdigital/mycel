@@ -8,6 +8,8 @@
 - **Amended**: 2026-10-21 by ADR 017 (`sites.max` removed) and rule 7 below (over-limit, suspension and leaving); 2026-10-22 by PR #12 (`custom_domains.max` added to rule 2); 2026-10-22 by PR #12 (rule 4: the platform role); 2026-12-28 by [ADR 047](047-closed-site.md) (`public_site` added to rule 2, and rule 7 has one exception: switching that right off closes an open site to visitors)
 - **Rule 9 added**: 2026-12-28. A limit can be soft for one tenant, as data in the document; rules 3 and 7 keep their wording and hold for a hard limit.
 - **Rule 10 added**: 2026-12-29. A tenant can ask its operators for a second login step (`single_step_login`, added to the switches of rule 2).
+- **Rule 5 refined**: 2026-12-31. The credit reads "Runs on Dreamkit CMS", the name of the product (ADR 006), and links to dreamkit.eu unless the hoster sets another address. The original wording is retained below.
+- **Scope**: 2026-12-31. Dreamkit CMS is the engine under what Dreamkit offers: a new feature enters when a client there needs it. A general CMS in which a site composes its own kinds of data and their fields is not part of it.
 
 ## Context
 

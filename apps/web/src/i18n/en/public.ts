@@ -240,7 +240,7 @@ export const publicSite = {
   'consent.category.nothing': 'This site loads nothing in this category.',
   'public.navigation.home': 'Home',
   'public.navigation.search': 'Search',
-  'credit.runsOnMycel': 'Runs on Mycel',
+  'credit.runsOnMycel': 'Runs on Dreamkit CMS',
   'site.closed.title': 'This site is not public',
   'site.closed.body': 'Are you on the team? Log in to view the site.',
   'site.closed.retry': 'Logging in to view the site did not work. Try again in this browser.',

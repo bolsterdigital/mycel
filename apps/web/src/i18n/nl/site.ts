@@ -540,7 +540,7 @@ export const site: Partial<Record<UiKey, string>> = {
   'admin.site.ai.title': 'Gebruik door AI',
   'admin.site.ai.label': 'Wat mogen AI-diensten met de gepubliceerde inhoud?',
   'admin.site.ai.hint':
-    'Zoekmachines blijven de site altijd vinden. De keuze staat in robots.txt en in elke pagina; een dienst die zich er niet aan houdt, houdt Mycel niet tegen.',
+    'Zoekmachines blijven de site altijd vinden. De keuze staat in robots.txt en in elke pagina; een dienst die zich er niet aan houdt, houd je er niet mee tegen.',
   'admin.site.ai.open': 'Alles: lezen, antwoorden en trainen',
   'admin.site.ai.no-training': 'Lezen en antwoorden, niet trainen',
   'admin.site.ai.search-only': 'Alleen zoekmachines',
@@ -573,7 +573,7 @@ export const site: Partial<Record<UiKey, string>> = {
     'Er wordt niets geteld: {domain} is geen geverifieerd adres meer van deze site. Verifieer het domein opnieuw, of vraag je hoster de site onder een ander adres te koppelen.',
   'admin.site.analytics.arrivals': 'Bijhouden hoe iemand op de pagina kwam',
   'admin.site.analytics.arrivals.hint':
-    'Mycel bewaart dan bij een inzending, handtekening of gift alleen een soort: zoekmachine, sociaal netwerk, andere website, campagnelink, eigen nieuwsbrief of direct. Nooit het adres of de zoekterm. Je ziet alleen aantallen, bij het resultaat van een campagne. Meet de site ook bezoek, dan gaat die soort met elk bezoek mee naar de bezoekteller. Of je site hiervoor toestemming moet vragen, beoordeel je zelf. Uitzetten stopt het bewaren; wat er al is blijft meetellen.',
+    'Bij een inzending, handtekening of gift wordt dan alleen een soort bewaard: zoekmachine, sociaal netwerk, andere website, campagnelink, eigen nieuwsbrief of direct. Nooit het adres of de zoekterm. Je ziet alleen aantallen, bij het resultaat van een campagne. Meet de site ook bezoek, dan gaat die soort met elk bezoek mee naar de bezoekteller. Of je site hiervoor toestemming moet vragen, beoordeel je zelf. Uitzetten stopt het bewaren; wat er al is blijft meetellen.',
   'admin.site.analytics.save': 'Statistiek opslaan',
   'admin.site.integrations.title': 'Integraties',
   'admin.site.integrations.off':

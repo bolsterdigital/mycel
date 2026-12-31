@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for looking. This project is early; the most useful contributions right now are review of the [decisions](docs/adr/) and bug reports against them.
+Thanks for looking. This project is early; the most useful contributions right now are review of the [decisions](docs/adr/) and bug reports against them. Dreamkit CMS (codename Mycel) is built for the clients of [Dreamkit](https://dreamkit.eu): a feature is added when one of them needs it and there is no public roadmap, so open an issue before you build one.
 
 ## Before you write code
 
@@ -62,7 +62,7 @@ Each process answers `GET /healthz` on `$PORT` (3000 in the image), which the im
 
 ## Pull requests
 
-The title of a pull request is a [conventional commit](https://www.conventionalcommits.org/): `type(scope): subject`, with `type` one of `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `chore` or `ci`, for example `feat(content): article teaser per locale`. Pull requests are squash-merged and the squash title becomes the line in [`CHANGELOG.md`](CHANGELOG.md), so write it for someone who runs Mycel. A change that breaks something for them puts `!` after the type (`feat(api)!: …`) and explains in the description what to do; a migration that drops or renames a column says which release stopped writing it ([`docs/upgrading.md`](docs/upgrading.md), promise 3). Never edit a migration that is on `main`: CI refuses it, add a new one. The template asks for the evidence the review reads first ([`docs/architecture/review.md`](docs/architecture/review.md)); fill it in rather than deleting it.
+The title of a pull request is a [conventional commit](https://www.conventionalcommits.org/): `type(scope): subject`, with `type` one of `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `chore` or `ci`, for example `feat(content): article teaser per locale`. Pull requests are squash-merged and the squash title becomes the line in [`CHANGELOG.md`](CHANGELOG.md), so write it for someone who runs Dreamkit CMS. A change that breaks something for them puts `!` after the type (`feat(api)!: …`) and explains in the description what to do; a migration that drops or renames a column says which release stopped writing it ([`docs/upgrading.md`](docs/upgrading.md), promise 3). Never edit a migration that is on `main`: CI refuses it, add a new one. The template asks for the evidence the review reads first ([`docs/architecture/review.md`](docs/architecture/review.md)); fill it in rather than deleting it.
 
 ## Developer Certificate of Origin
 

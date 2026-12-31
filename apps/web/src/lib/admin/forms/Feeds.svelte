@@ -85,7 +85,9 @@
         />
         <Field id="{id}-owner" label={t('admin.mailchimp.confirmationOwner')} {locale}>
           {#snippet control(a)}<select {...a} name="confirmationOwner">
-              <option value="mycel" selected={feed?.confirmationOwner !== 'external'}>Mycel</option>
+              <option value="mycel" selected={feed?.confirmationOwner !== 'external'}
+                >{t('admin.shell.brand')}</option
+              >
               <option value="external" selected={feed?.confirmationOwner === 'external'}
                 >Mailchimp</option
               >

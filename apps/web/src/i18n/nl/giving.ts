@@ -88,7 +88,7 @@ export const giving: Partial<Record<UiKey, string>> = {
   'admin.giving.link': 'Stuur de gever de link naar Mijn giften',
   'admin.giving.link.title': 'De link naar Mijn giften sturen?',
   'admin.giving.link.body':
-    'De gever krijgt een mail met de persoonlijke link. Mycel stuurt per adres hoogstens één aangevraagde link per dag.',
+    'De gever krijgt een mail met de persoonlijke link. Per adres gaat er hoogstens één aangevraagde link per dag uit.',
   'admin.giving.link.done': 'De mail met de link staat klaar voor verzending.',
   'admin.giving.link.skipped':
     'Er staat geen linkmail klaar. Mogelijk heeft de gever vandaag al een link aangevraagd.',
@@ -105,7 +105,7 @@ export const giving: Partial<Record<UiKey, string>> = {
   'admin.giving.attention.total.one': '{n} lopende gift of lidmaatschap vraagt aandacht',
   'admin.giving.attention.total.other': '{n} lopende giften en lidmaatschappen vragen aandacht',
   'admin.giving.dunning':
-    'Mycel probeert het {days} dagen na de oorspronkelijke incassodatum opnieuw. Als alle pogingen mislukken, stopt de gift of het lidmaatschap.',
+    'Nieuwe pogingen volgen {days} dagen na de oorspronkelijke incassodatum. Als alle pogingen mislukken, stopt de gift of het lidmaatschap.',
   'admin.giving.step.retry-scheduled': 'Nieuwe incassopoging vervroegd',
   'admin.giving.stop': 'Stoppen',
   'admin.giving.stop.title': 'Deze gift stoppen?',
@@ -400,7 +400,7 @@ export const giving: Partial<Record<UiKey, string>> = {
   'admin.donations.refund.action': 'Betaal terug',
   'admin.donations.refund.submit': 'Betaal terug',
   'admin.donations.refund.confirm':
-    'Betaal {amount} terug aan {giver}. Dit kun je in Mycel niet ongedaan maken.',
+    'Betaal {amount} terug aan {giver}. Dit kun je hier niet ongedaan maken.',
   'admin.donations.refund.requested': 'Terugbetaling aangevraagd',
   'admin.donations.refund.waiting':
     'De betaling blijft op Betaald staan totdat de betaaldienst de terugbetaling bevestigt.',
@@ -473,7 +473,7 @@ export const giving: Partial<Record<UiKey, string>> = {
   'admin.campaign.page.draft': 'Niet gepubliceerd',
   'admin.campaign.count.ofTarget': '{count} van {target}',
   'admin.campaign.new.intro':
-    'Mycel maakt een conceptpagina met het formulier erop. Er wordt nog niets gepubliceerd of geopend.',
+    'Je krijgt een conceptpagina met het formulier erop. Er wordt nog niets gepubliceerd of geopend.',
   'admin.campaign.new.submit': 'Campagne starten',
   'admin.campaign.field.target': 'Doel',
   'admin.campaign.field.target.hint':

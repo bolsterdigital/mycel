@@ -3,6 +3,7 @@
 // as a full record, which turns a missing translation into a compile error far from its cause
 // in every consumer instead of one named failure here.
 
+import { en as domainEn, nl as domainNl } from '@mycel/core';
 import { describe, expect, it } from 'vitest';
 import { en, enAreas } from './en.js';
 import { plural, refusalCopy, ui } from './index.js';
@@ -31,6 +32,16 @@ describe('web UI catalogs', () => {
         JSON.stringify(placeholders(en[key as keyof typeof en]))
     );
     expect(differ.map(([key]) => key)).toEqual([]);
+  });
+
+  // What a person reads says Dreamkit CMS; Mycel is the codename that code and commands keep
+  // (ADR 006 rule 5). The domain catalogs count too: they reach people in mail and refusals.
+  it.each([
+    ['en', [en, domainEn]],
+    ['nl', [nl, domainNl]],
+  ] as const)('call the product by its name, not its codename, in %s', (_, catalogs) => {
+    const texts = catalogs.flatMap((catalog) => Object.entries<string>(catalog));
+    expect(texts.filter(([, text]) => /\bMycel\b/.test(text)).map(([key]) => key)).toEqual([]);
   });
 });
 

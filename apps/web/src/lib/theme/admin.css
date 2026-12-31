@@ -322,9 +322,13 @@
   .admin-account-actions .admin-logout:hover {
     text-decoration: underline;
   }
-  /* Hidden without the enhancement; every navigation and account destination stays native. */
+  /* Hidden without the enhancement; every navigation and account destination stays native.
+     The label in view is short and its padding runs into the sidebar's, because it shares a line
+     with the product name: wider than the floor of --nav-width, that line takes its room from every
+     table. The hidden name stays whole: each block card of an edit screen has a "Collapse" too. */
   .admin-collapse {
     display: none;
+    margin-inline-end: -0.5rem;
     color: var(--color-muted-fg);
     font-size: var(--step--1);
   }

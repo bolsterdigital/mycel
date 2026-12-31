@@ -3,7 +3,7 @@
 export const launch = {
   'admin.launch.title': 'Livegang',
   'admin.launch.intro':
-    'Alles wat er vóór, op en na de dag dat deze site live gaat moet gebeuren, wie het doet en wat Mycel zelf heeft gecontroleerd. De lijst adviseert; hij houdt nooit iets tegen.',
+    'Alles wat er vóór, op en na de dag dat deze site live gaat moet gebeuren, wie het doet en wat er automatisch is gecontroleerd. De lijst adviseert; hij houdt nooit iets tegen.',
   'admin.launch.verdict.ready': 'Klaar om live te gaan',
   'admin.launch.verdict.one': 'Nog {n} stap vóór de livegang open',
   'admin.launch.verdict.other': 'Nog {n} stappen vóór de livegang open',
@@ -83,7 +83,7 @@ export const launch = {
   'admin.launch.check.mollie-live.test':
     'Mollie staat op een testsleutel: er komt geen echt geld binnen.',
   'admin.launch.check.mollie-live.unknown':
-    'Mycel weet niet of de Mollie-sleutel een test- of livesleutel is. Sla de sleutel opnieuw op.',
+    'Het is niet bekend of de Mollie-sleutel een test- of livesleutel is. Sla de sleutel opnieuw op.',
   'admin.launch.check.mollie-live.ok': 'Mollie staat op de livesleutel.',
   'admin.launch.check.analytics.off': 'Statistiek staat uit.',
   'admin.launch.check.analytics.not-connected':

@@ -1,6 +1,6 @@
-# Upgrading Mycel
+# Upgrading Dreamkit CMS
 
-What a self-hoster can rely on when moving from one release to the next, and how this repository keeps that true. Installation itself: [self-hosting.md](self-hosting.md). What changed in each release: [CHANGELOG.md](../CHANGELOG.md).
+What a self-hoster of Dreamkit CMS (`mycel` in images and commands) can rely on when moving from one release to the next, and how this repository keeps that true. Installation itself: [self-hosting.md](self-hosting.md). What changed in each release: [CHANGELOG.md](../CHANGELOG.md).
 
 ## Releases
 
