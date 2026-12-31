@@ -21,7 +21,6 @@
 
   let { data }: PageProps = $props();
   const t = $derived(ui(data.locale));
-  const base = $derived(`/admin/${data.tenant.slug}`);
   const visits = $derived(data.visits);
 
   const number = $derived(new Intl.NumberFormat(data.locale));
@@ -67,7 +66,6 @@
   <PageHeader
     title={t('admin.dashboard.visits')}
     locale={data.locale}
-    breadcrumb={[{ label: data.tenant.name, href: base }, { label: t('admin.dashboard.visits') }]}
     description={t('admin.visits.estimate')}
   />
 

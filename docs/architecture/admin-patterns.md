@@ -31,7 +31,7 @@ A worksheet, not a reading medium. A calm warm-grey ground, white fields with a 
 
 **Words.** Every label comes from the i18n catalogues in every admin locale. Verbs for what the system does, status in words, relative dates with the full date as `title`. Never a revision id, a UTC time or a raw operation name. Help that is noise after one reading waits behind an ⓘ.
 
-**Icons** come from [`icons.ts`](../../apps/web/src/lib/admin/ui/icons.ts) and support a label; they do not replace it.
+**Icons** come from [`icons.ts`](../../apps/web/src/lib/admin/ui/icons.ts) and support a label; they do not replace it. Two places have icons without a word beside them, because they are the same on every screen: the collapsed menu, and in the [bar](#bar) the bell, the account and the button that collapses the menu. There the word is the accessible name and stands beside or under the icon while the pointer or the focus is on it; Escape takes it away. On a phone they have their words.
 
 ## Page order
 
@@ -51,7 +51,20 @@ A list screen starts with its work. From top to bottom: one line with the title 
 
 Menus, sections, groups, campaigns, access and the trash are within the budget.
 
-A fixed bar across the top of every screen is not designed. This page takes no position on it.
+## Bar
+
+One row over every screen, beside the menu: at its start which site this is, the language of its content and the way to the site itself, at its end the notifications and the account. An edit screen has its own part between the two ([edit bar](#edit-bar)), so nothing moves from one screen to the next.
+
+- **Component**: [`TopBar`](../../apps/web/src/lib/admin/ui/bar/TopBar.svelte), drawn by the shell. What it shows comes from one context, [`shell.ts`](../../apps/web/src/lib/admin/ui/bar/shell.ts), because an edit screen has to draw the same two ends itself: the shell is rendered before the screen in it, so without JavaScript nothing of the screen could still reach a bar the shell drew.
+- **Tokens**: `--bar-height` for the bar and for the head of the menu beside it, on `--color-surface-bg` with one hairline under both; the name of the site at `--step-1`; the chosen language as the current row of the menu, `--color-selected-fg` on `--color-selected-bg`, so the filled green stays with the main action.
+- **It stays in view** while the screen scrolls, from 60rem wide and 24rem high. `--bar-covers` says how much of the screen it covers, and whatever lands under it or stays in view with it starts there: a fragment, the focus, the formatting bar of a text.
+- **It is always one row.** When it gets full the name of the site gives way, over at most two lines, then the words of the link to the site, over two as well, and on an edit screen those of the publication button. Nothing else shrinks and no word breaks.
+- **The menu lies over the bar**, so the word beside an icon of the collapsed menu can be read. The panel of the account lies over the page; Escape closes it and gives the focus back, and so does going on beside it.
+- **Below 60rem** the row is the name of the site and Menu. What else is in the bar are the first rows of that menu, each with its word, and the menu lies over the page. A dot on Menu says that something in there is new.
+- On a site that is not public yet one line under the bar says so on every screen. The way in is the link to the site in the bar.
+- **Do** leave the bar to the shell. **Don't** add a destination to it, or repeat what it says: the name of the site in a path, a link to the front page on a screen.
+- **Catalogue**: over `_ui` itself.
+- **In the code: yes**, in both environments, the site and its newsletter. [`top-bar.ts`](../../apps/web/e2e/lib/navigation/top-bar.ts) measures that it is one row with a long name, that it stands in the same place on every kind of screen, and that the menu fits 1280 × 720 without scrolling. There is room for no row more: a new main entry takes the place of another.
 
 ## Page header
 
@@ -59,24 +72,27 @@ Where you are, the one `h1` and the primary action, in the same place on every s
 
 - **Component**: [`PageHeader`](../../apps/web/src/lib/admin/ui/page/PageHeader.svelte), which holds `Breadcrumb`. A page pattern renders it; only a screen without a pattern calls it.
 - **Tokens**: `h1` at `--step-2`; breadcrumb at `--step--1`; the line of the title `--tap` high; an optional line under the title in `--color-muted-fg`, at most `--measure` wide; 0.75rem to what follows on a list, `--space-3` elsewhere.
-- The breadcrumb stands on every screen except the dashboard, on the line of the title and before it: the path ends at the `h1`, and its last item is not drawn a second time. The title stands at the same height with and without a path, in the middle of its line.
-- The primary action stands at the end of the title's line, also when a line of explanation follows. Other links beside it are `secondary` or `link`. The dashboard has no action, so its link to the site stands there.
+- The breadcrumb stands on the line of the title and before it: the path ends at the `h1`, and its last item is not drawn a second time. It starts one step under the site, which the [bar](#bar) names already, so a screen that the menu leads to has none. The title stands at the same height with and without a path, in the middle of its line.
+- The primary action stands at the end of the title's line, also when a line of explanation follows. Other links beside it are `secondary` or `link`.
 - **Do** give a screen one filled button. **Don't** place the primary action under the explanation or repeat the title as a section heading.
 - **Catalogue**: the top of `_ui`, and every page of `_ui/<pattern>`.
-- **In the code: partly.** The place of title and action is right wherever `actions` is used. The breadcrumb is missing on sections, forms, access, domains, and the editions and lists of the newsletter. Domains puts its action under the text.
+- **In the code: partly.** The place of title and action is right wherever `actions` is used. The breadcrumb is missing on a person and a group of people, on one level of access, one welcome mail, the submissions and mails of a form, the trash and the result of an action on several items. Domains puts its action under the text.
 
 ## Edit bar
 
-The top of an item's edit screen: where you are, how the item stands and what can be done with it.
+An item's own part of the [bar](#bar) on its edit screen: back to where it stands, and what can be done with it.
 
-- **Component**: [`ItemBar`](../../apps/web/src/lib/admin/ui/page/ItemBar.svelte) with `compact` and `dock`, holding a [`SiteLink`](../../apps/web/src/lib/admin/ui/nav/SiteLink.svelte) and a [`PublicationButton`](../../apps/web/src/lib/admin/ui/feedback/PublicationButton.svelte).
-- **Tokens**: one line of `--tap` high while everything fits, then the actions on a line of their own; the save state at `--step--1` in `--color-muted-fg`, on two lines at most in the bar.
-- The order is preview, view on the site, save, publish. Where the bar scrolls away, save, publish and the save state are one line at the bottom of the window. On a phone the words of the publication button take a second line inside the button before the dock does.
+- **Component**: [`ItemBar`](../../apps/web/src/lib/admin/ui/bar/ItemBar.svelte) in the `bar` of `EditPage`, with a [`PublicationButton`](../../apps/web/src/lib/admin/ui/feedback/PublicationButton.svelte) in its `dock`. It draws the two ends of the bar itself.
+- **Tokens**: one row with the ends while there is room for it, which is 87em of workspace; the save state at `--step--1` in `--color-muted-fg`, on two lines at most.
+- The order is back, preview, save, publish. The link to the site leads to the item itself, where it is live, in the language being edited, in a new tab. The languages are the item's own, with a sign at one that is missing, and changing language saves first.
+- **Without that room** the item's part is a second row, and that row is the one that stays in view: save and publish stay in reach and only one row covers the text.
+- **Below 60rem** the second row holds back, the languages and the preview, and stays as long as it is one row. Save, publish and the save state are one line at the bottom of the window, also at 200% text; in a window lower than 22rem they scroll along. The words of the publication button take a second line inside the button before that line does.
 - The publication button opens the publication panel in every state and says what is left to do there: "Publish…" for a draft, "Publish changes…" for changes, saved or just typed, and otherwise a quiet "Published" or "Scheduled". The server knows every state but the typed one, which the script adds. The two sets of words share one place, so nothing moves while someone types. Save is always available: a change the script misses must not cost work.
 - What the button names, the panel can do ([`PublicationActions`](../../apps/web/src/lib/admin/ui/feedback/PublicationActions.svelte)). Publishing, planning and offering save the form first, so with something typed, or after a refused save, the panel has the actions it would have after a save: nobody has to save before publishing.
-- The site link opens what is live, in the language being edited, in a new tab. Where nothing is live there is no link. On a closed site it leads through the view pass.
-- **Do** make the button filled only while something is left to publish. **Don't** repeat the link to the site on the dashboard of a closed site, where the line above every screen has it.
-- **Catalogue**: `_ui#ui-item-bar`.
+- After a plain save the save state says so and there is no notice. Publishing, planning and anything that went wrong do have one.
+- The title is a field of the screen, so the `h1`, which says what is edited, is out of sight at the start of `<main>`.
+- **Do** make the button filled only while something is left to publish. **Don't** say in a badge what the publication button says already.
+- **Catalogue**: `_ui#ui-item-bar`, without the two ends.
 - **In the code: yes.** An edition of the newsletter has a row of its own.
 
 ## Section

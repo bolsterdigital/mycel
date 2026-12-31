@@ -49,7 +49,6 @@
 <OverviewPage
   title={t('admin.campaign.title')}
   locale={data.locale}
-  breadcrumb={[{ label: data.tenant.name, href: home }, { label: t('admin.campaign.title') }]}
   listTitle={title}
   hideListTitle
   listInfo={t('admin.announcement.info')}

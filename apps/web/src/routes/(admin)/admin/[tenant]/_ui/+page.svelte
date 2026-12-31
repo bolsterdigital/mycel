@@ -49,7 +49,6 @@
     RowActions,
     RowSelect,
     Select,
-    SiteLink,
     SubNav,
     Table,
     Tabs,
@@ -137,7 +136,6 @@
     locale={data.locale}
     breadcrumb={[
       { label: t('admin.back'), href: '/admin' },
-      { label: data.tenant.name, href: base },
       { label: t('admin.ui.catalogue.title') },
     ]}
     description={t('admin.ui.catalogue.intro')}
@@ -812,14 +810,11 @@
     <h2 id="ui-item-bar">{t('admin.ui.catalogue.itemBar')}</h2>
     <p>{t('admin.ui.catalogue.itemBar.intro')}</p>
     <ItemBar
-      compact
+      sample
       breadcrumbLabel={t('admin.ui.catalogue.itemBar')}
       locale={data.locale}
       back={{ href: '#ui-item-bar', label: t('admin.content.filter.page') }}
-      title={fill(t('admin.content.edit.title'), { type: t('admin.content.type.page') })}
-      state={t('admin.content.state.changed')}
-      tone="warning"
-      level={3}
+      state={t('admin.content.state.draft')}
     >
       {#snippet locales()}
         <LocaleSwitch
@@ -834,16 +829,14 @@
       {/snippet}
       {#snippet actions()}
         <Button variant="secondary" type="button">{t('admin.content.edit.previewShort')}</Button>
-        <SiteLink href="/{data.tenant.slug}" locale={data.locale} />
         <Button variant="secondary" type="button">{t('admin.content.edit.save')}</Button>
         <PublicationButton
           panel="catalogue-publication"
           locale={data.locale}
-          state={{ live: true, changes: true, pin: null }}
+          state={{ live: false, changes: false, pin: null }}
         />
       {/snippet}
     </ItemBar>
-    <p id="new-tab" class="ui-visually-hidden">{t('admin.content.edit.newTab')}</p>
     <Actions>
       {#each publicationStates as state, i (i)}
         <PublicationButton panel="catalogue-publication" locale={data.locale} {state} />

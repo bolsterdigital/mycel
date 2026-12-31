@@ -40,7 +40,7 @@ import { type APIRequestContext, type Page, expect, test } from '@playwright/tes
 import sharp from 'sharp';
 import { sampleHover } from './lib/blocks/action-samples';
 import { expectNoAxeViolations } from './lib/axe';
-import { editorReady, postDraftPreview } from './lib/editor';
+import { editorReady, expectSaved, postDraftPreview } from './lib/editor';
 import { tenantId, withInvoker } from './lib/invoker';
 import {
   NARROW,
@@ -733,7 +733,7 @@ test.describe('content-routes', () => {
     };
     const save = async () => {
       await page.getByRole('button', { name: 'Opslaan' }).first().click();
-      await expect(page.getByRole('status').first()).toContainText('Opgeslagen');
+      await expectSaved(page);
       await ready();
     };
     return { mediaId, edit, line, summary, field, stored, ready, visit, save };
@@ -1065,7 +1065,7 @@ test.describe('content-routes', () => {
     await expect(page.locator('#headerLayout')).toHaveValue('cover');
     await page.locator('#headerLayout').selectOption('standard');
     await page.getByRole('button', { name: 'Opslaan' }).first().click();
-    await expect(page.getByRole('status').first()).toContainText('Opgeslagen');
+    await expectSaved(page);
     await expect(page.locator('#headerLayout')).toHaveValue('standard');
     const saved = await callApi(request, 'content.item.get', { itemId: target.item.id });
     expect(saved.revision.document).not.toHaveProperty('presentation');

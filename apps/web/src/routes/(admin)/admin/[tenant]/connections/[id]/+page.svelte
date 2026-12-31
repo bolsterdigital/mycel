@@ -69,7 +69,6 @@
     title={c.purpose}
     locale={data.locale}
     breadcrumb={[
-      { label: data.tenant.name, href: base },
       { label: t('admin.connections.title'), href: `${base}/connections` },
       { label: c.purpose },
     ]}

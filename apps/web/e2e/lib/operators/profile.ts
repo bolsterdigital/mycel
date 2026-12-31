@@ -45,7 +45,7 @@ export async function operatorProfile(page: Page, info: TestInfo) {
   const photoPath = '/admin/voorkeuren/picture';
   expect((await page.request.get(photoPath)).status()).toBe(404);
 
-  const account = page.locator('.admin-account');
+  const account = page.locator('.admin-account:visible');
   const summary = account.locator('summary');
   const avatar = summary.locator('.operator-avatar');
   const initialText = avatar.locator('bdi');
@@ -77,7 +77,11 @@ export async function operatorProfile(page: Page, info: TestInfo) {
   await page.reload();
   await showPicture(original);
 
+  // On a phone it is a row of the menu, which starts closed on every page.
+  const wide = page.viewportSize()!;
+  const openMenu = () => page.locator('.admin-menu > summary').click();
   await page.setViewportSize(NARROW);
+  await openMenu();
   await summary.focus();
   await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Tab');
@@ -88,7 +92,7 @@ export async function operatorProfile(page: Page, info: TestInfo) {
   await expect(account.getByText('Alex Baker')).toBeVisible();
   for (const size of TEXT_SIZES) {
     await setTextSize(page, size);
-    await layoutGate(page, `account at 320 px and ${size} text`, '.admin-account');
+    await layoutGate(page, `account at 320 px and ${size} text`, '.admin-sidebar .admin-account');
     const path = info.outputPath(`operator-account-320-${size.slice(0, -1)}.png`);
     await account.screenshot({ path });
     await info.attach(`operator-account-320-${size.slice(0, -1)}`, {
@@ -97,7 +101,7 @@ export async function operatorProfile(page: Page, info: TestInfo) {
     });
   }
   await page.keyboard.press('Shift+Tab');
-  const stops = await tabStops(page, '.admin-account');
+  const stops = await tabStops(page, '.admin-sidebar .admin-account');
   expect(stops[0]?.name).toMatch(/Your account$/);
   expect(stops.slice(1)).toEqual(
     ['Profile', 'Back to your sites', 'Log out'].map((name) => ({
@@ -111,11 +115,13 @@ export async function operatorProfile(page: Page, info: TestInfo) {
   await expectNoAxeViolations(page);
   await localeA('nl');
   await page.reload();
+  await openMenu();
   await summary.click();
   await setTextSize(page, '200%');
   await expect(account.getByRole('link', { name: 'Terug naar je sites' })).toBeVisible();
-  await layoutGate(page, 'Dutch account at 320 px and 200% text', '.admin-account');
+  await layoutGate(page, 'Dutch account at 320 px and 200% text', '.admin-sidebar .admin-account');
   await localeA('en');
+  await page.setViewportSize(wide);
   await page.reload();
 
   await signOut();

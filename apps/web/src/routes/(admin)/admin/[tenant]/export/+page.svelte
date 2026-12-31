@@ -92,11 +92,7 @@
 </svelte:head>
 
 <main class="page admin">
-  <PageHeader
-    title={t('admin.export.title')}
-    locale={data.locale}
-    breadcrumb={[{ label: data.tenant.name, href: base }, { label: t('admin.export.title') }]}
-  />
+  <PageHeader title={t('admin.export.title')} locale={data.locale} />
 
   {#if failed}
     <Notice tone="error" title={t('error.summary.title')}><p>{refusalCopy(t, failed)}</p></Notice>

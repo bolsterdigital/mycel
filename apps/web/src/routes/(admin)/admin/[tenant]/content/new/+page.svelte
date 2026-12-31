@@ -46,11 +46,7 @@
 <FormPage
   title={heading}
   locale={data.locale}
-  breadcrumb={[
-    { label: data.tenant.name, href: base },
-    { label: kind, href: `${base}/content?type=${type}` },
-    { label: heading },
-  ]}
+  breadcrumb={[{ label: kind, href: `${base}/content?type=${type}` }, { label: heading }]}
   submit={t('admin.content.new.submit')}
   cancel={{ href: `${base}/content?type=${type}`, label: t('admin.ui.cancel') }}
 >

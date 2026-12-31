@@ -10,7 +10,7 @@
 // repository as a block tree's save will, as mycel_app under the tenant's RLS.
 
 import { ui } from '../src/i18n/index.js';
-import { showEditorTab } from './lib/editor';
+import { showEditorTab, expectSaved } from './lib/editor';
 import { expect, test, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { request as httpRequest } from 'node:http';
@@ -858,7 +858,7 @@ test('an image block chooses its image from a grid of thumbnails, without a scri
   await block.locator('summary', { hasText: 'Weergave' }).click();
   await block.getByLabel('Plaatsing').selectOption({ label: 'Naast de tekst, rechts' });
   await page.getByRole('button', { name: 'Opslaan', exact: true }).click();
-  await expect(page.getByRole('status')).toContainText('Opgeslagen als nieuwe revisie');
+  await expectSaved(page);
   await page.goto(`/admin/probe/content/${itemId}`);
   const saved = page.locator('details.block').first();
   await saved.locator(':scope > summary').click();
@@ -1038,7 +1038,7 @@ test('the picker searches, and uploads dropped files with progress', async ({ pa
   await expect(picker.locator('[data-picker-img]')).toBeVisible();
 
   await page.getByRole('button', { name: 'Opslaan', exact: true }).click();
-  await expect(page.getByRole('status')).toContainText('Opgeslagen als nieuwe revisie');
+  await expectSaved(page);
   await expect(
     page.locator('details.block').first().getByRole('group', { name: 'Afbeelding' })
   ).toContainText(added);
@@ -1235,7 +1235,7 @@ test('an image dropped between two blocks of a page becomes an image block there
   await reloadsEditor(page, () =>
     fresh.getByRole('button', { name: 'Toevoegen en opslaan' }).click()
   );
-  await expect(page.getByRole('status')).toContainText('Opgeslagen als nieuwe revisie');
+  await expectSaved(page);
   const stored = await storedBlocks(id);
   expect(stored.map((b) => b.type)).toEqual(['quote', 'image', 'quote']);
 

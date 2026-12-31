@@ -30,10 +30,6 @@
 <OverviewPage
   title={t('admin.newsletter.nav.subscribers')}
   locale={data.locale}
-  breadcrumb={[
-    { label: data.tenant.name, href: `/admin/${data.tenant.slug}` },
-    { label: t('admin.newsletter.nav.subscribers') },
-  ]}
   listTitle={t('admin.newsletter.nav.subscribers')}
   listInfo={t('admin.newsletter.subscribers.intro')}
   empty={data.subscribers.length

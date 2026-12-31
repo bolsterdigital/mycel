@@ -1,0 +1,323 @@
+/* The bar over every admin screen and what stands in it (admin-patterns.md, Bar). One row, as high as
+   the head of the menu beside it, and in view while the screen scrolls. Below 60rem the row with the
+   site's name and Menu takes its place (admin.css) and its parts are the first rows of that menu
+   (`.admin-menu-top`). What an edit screen adds to it stands in item-bar.css.
+   Rejected: a bar whose groups wrap when it gets full. A second line comes and goes with the length
+   of a site's name and moves every screen under it; the name gives way instead, over two lines. */
+@layer tokens, base, components;
+
+@layer tokens {
+  :root {
+    /* The bar and the head of the menu, their border included. */
+    --bar-height: 3.5rem;
+  }
+}
+
+@layer components {
+  .admin-bar {
+    display: flex;
+    align-items: center;
+    gap: 0 var(--space-2);
+    padding-inline: var(--space-3) var(--space-2);
+    background: var(--color-surface-bg);
+    border-block-end: var(--border-width) solid var(--color-border);
+  }
+  .admin-bar > * {
+    display: flex;
+    align-items: center;
+    min-block-size: calc(var(--bar-height) - var(--border-width));
+  }
+  .admin-bar-start {
+    flex: 1;
+    gap: 0 var(--space-2);
+  }
+  .admin-bar-end {
+    flex: none;
+    gap: 0 var(--space-0);
+  }
+  :is(.admin-bar, .admin-menu-top) .ui-icon {
+    flex: none;
+    inline-size: 1.125em;
+    block-size: 1.125em;
+  }
+
+  /* The first to give way when the bar gets full, down to its longest word, and then the words of the
+     link to the site. */
+  .admin-site-name {
+    flex: 0 100 auto;
+    max-inline-size: 20em;
+    overflow-wrap: break-word;
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--tap);
+    font-size: var(--step-1);
+    font-weight: 700;
+    line-height: 1.15;
+    color: var(--color-body-fg);
+    text-decoration: none;
+    hyphens: manual;
+  }
+  .admin-site-name:hover {
+    text-decoration: underline;
+  }
+  /* Room for its icon and half of its words: two lines, since a third would make the bar higher. */
+  .admin-bar-start > .ui-button {
+    min-inline-size: calc(8ch + 1.125em + 2 * var(--space-1));
+    text-wrap: balance;
+  }
+  .admin-site-name > span {
+    display: -webkit-box;
+    min-inline-size: var(--tap);
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+
+  /* The language of the content is a state of the screen and not its main action, so the chosen one
+     is marked as the current row of the menu is: the filled green stays with the main action.
+     Forced colours take that fill away and draw the line of each, so there only the chosen one keeps
+     its line. Rejected: their highlight as its fill, under which Chromium hides the letters. */
+  .admin-bar-locale {
+    flex: none;
+    margin: 0;
+  }
+  .admin-bar-locale .ui-locale-switch {
+    flex-wrap: nowrap;
+    gap: 0;
+  }
+  .admin-bar-locale .ui-locale-switch > .ui-icon {
+    margin-inline-end: var(--space-0);
+  }
+  .admin-bar-locale .ui-locale-switch-option {
+    color: var(--color-body-fg);
+    background: none;
+    border-color: transparent;
+  }
+  .admin-bar-locale .ui-locale-switch-option:hover {
+    background: var(--color-muted-bg);
+  }
+  .admin-bar-locale .ui-locale-switch-option[aria-pressed='true'] {
+    font-weight: 700;
+    color: var(--color-selected-fg);
+    background: var(--color-selected-bg);
+  }
+  @media (forced-colors: active) {
+    .admin-bar-locale .ui-locale-switch-option[aria-pressed='false'] {
+      border-color: Canvas;
+    }
+  }
+
+  /* An icon of the bar: a whole target with its word under it while the pointer or the focus is on
+     it, as in the collapsed menu. There is no gap between the two, so the pointer reaches the word
+     (WCAG 1.4.13), and Escape takes it away (nav.js). */
+  .admin-bar-icon {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: var(--tap);
+    min-block-size: var(--tap);
+    padding: 0;
+    color: var(--color-muted-fg);
+    background: none;
+    border: 0;
+    border-radius: var(--radius);
+    cursor: pointer;
+  }
+  .admin-bar-icon:hover {
+    background: var(--color-muted-bg);
+  }
+  .admin-bar-icon[aria-current='page'] {
+    color: var(--color-selected-fg);
+    background: var(--color-selected-bg);
+  }
+  .admin-bar-word {
+    position: absolute;
+    inset-block-start: 100%;
+    inset-inline-end: 0;
+    z-index: 1;
+    padding: var(--space-0) var(--space-1);
+    font-size: var(--step-0);
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--color-surface-fg);
+    background: var(--color-surface-bg);
+    border: var(--border-width) solid var(--color-border-strong);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-1);
+  }
+  .admin-collapse .admin-bar-word {
+    inset-inline: 0 auto;
+  }
+  :is(
+      .admin-bar-icon:not(:hover, :focus-visible),
+      .admin-bar-icon[data-label-off],
+      .admin-account[open]
+    )
+    .admin-bar-word {
+    inline-size: 1px;
+    block-size: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    border: 0;
+  }
+  /* Its icon stands on the line of the screen's content, not the target around it. */
+  .admin-collapse {
+    margin-inline-start: calc((1.125em - var(--tap)) / 2);
+  }
+  /* Only with its script, and only where there is a menu to collapse. */
+  .admin-collapse,
+  .admin-collapse > .admin-collapse-open,
+  :root[data-admin-nav='rail'] .admin-collapse > .admin-collapse-close {
+    display: none;
+  }
+  .admin-collapse > span,
+  :root[data-admin-nav='rail'] .admin-collapse > .admin-collapse-open {
+    display: flex;
+  }
+
+  /* The account: a panel under the avatar, or a row of the menu on a phone that opens in place. */
+  .admin-account {
+    position: relative;
+  }
+  .admin-account > summary {
+    list-style: none;
+  }
+  .admin-account > summary::-webkit-details-marker {
+    display: none;
+  }
+  .admin-bar-icon > .operator-avatar {
+    border: var(--border-width) solid var(--color-control-border);
+  }
+  .admin-account-actions {
+    display: grid;
+    gap: 0.125rem;
+  }
+  .admin-bar .admin-account-actions {
+    position: absolute;
+    inset-block-start: 100%;
+    inset-inline-end: 0;
+    z-index: 1;
+    inline-size: max-content;
+    min-inline-size: 15rem;
+    max-inline-size: 22rem;
+    padding: var(--space-1);
+    background: var(--color-surface-bg);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-2);
+  }
+  .admin-account-actions > p {
+    margin: 0;
+    padding-inline: min(0.5rem, 2vw);
+    overflow-wrap: anywhere;
+    font-size: var(--step--1);
+    color: var(--color-muted-fg);
+  }
+  .admin-account-actions > p:last-of-type {
+    padding-block-end: var(--space-0);
+  }
+  .admin-account-actions :is(a, button),
+  .admin-menu-top :is(.admin-bell, .admin-account > summary) {
+    display: flex;
+    align-items: center;
+    gap: min(0.5rem, 2vw);
+    inline-size: 100%;
+    min-block-size: var(--tap);
+    padding: 0.5rem min(0.5rem, 2vw);
+    font: inherit;
+    text-align: start;
+    text-decoration: none;
+    color: var(--color-body-fg);
+    background: none;
+    border: 0;
+    border-radius: var(--radius);
+    cursor: pointer;
+  }
+  .admin-account-actions :is(a, button):hover,
+  .admin-menu-top :is(.admin-bell, .admin-account > summary):hover {
+    background: var(--color-muted-bg);
+  }
+  .admin-account-actions a[aria-current='page'],
+  .admin-menu-top .admin-bell[aria-current='page'] {
+    font-weight: 700;
+    color: var(--color-selected-fg);
+    background: var(--color-selected-bg);
+  }
+
+  /* The rows on a phone, each with its word, on the line of the menu's own rows under them. */
+  .admin-menu-top {
+    display: grid;
+    gap: var(--space-0);
+    margin-block-end: var(--space-1);
+    padding-block-end: var(--space-1);
+    border-block-end: var(--border-width) solid var(--color-border);
+  }
+  .admin-menu-top .admin-bar-end {
+    display: grid;
+    gap: var(--space-0);
+  }
+  .admin-menu-top .admin-account > summary > .ui-icon {
+    margin-inline-start: auto;
+  }
+  .admin-menu-top .admin-account[open] > summary > .ui-icon {
+    transform: rotate(180deg);
+  }
+  .admin-menu-top .admin-account-actions {
+    padding-inline-start: 0.5rem;
+  }
+  .admin-menu-top .ui-button.link {
+    justify-content: flex-start;
+    gap: min(0.5rem, 2vw);
+    padding-inline: min(0.5rem, 2vw);
+  }
+  .admin-menu-top .admin-bar-locale {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 var(--space-1);
+    padding-inline: min(0.5rem, 2vw);
+  }
+
+  @media (width < 60rem) {
+    .admin-bar {
+      display: none;
+    }
+  }
+  @media (min-width: 60rem) {
+    .admin-menu-top {
+      display: none;
+    }
+    :root[data-admin-nav] .admin-collapse {
+      display: inline-flex;
+    }
+    /* What the bar measures itself against. From here only: a browser that still pins fixed boxes
+       to a container would take the line of actions an edit screen has on a phone off the window. */
+    .admin-workspace {
+      container-type: inline-size;
+    }
+  }
+  /* `--bar-covers` is the one measure of what the bar covers while the screen scrolls under it: a
+     fragment, the focus and whatever else stays in view start below it. It is one row, also where an
+     edit screen has two; edit-screen.js measures it there, since large text makes a row higher, and
+     the article writer's formatting bar with it. Rejected: an offset per use, which drifted.
+     A low window has no room for a bar that stays. */
+  :root:has(.admin-bar) {
+    scroll-padding-block-start: calc(
+      var(--bar-covers, 0px) + var(--writing-bar-block-size, 0px) + var(--space-2)
+    );
+  }
+  @media (min-width: 60rem) and (min-height: 24rem) {
+    :root:has(.admin-bar) {
+      --bar-covers: var(--bar-height);
+    }
+    .admin-bar {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 4;
+    }
+  }
+}

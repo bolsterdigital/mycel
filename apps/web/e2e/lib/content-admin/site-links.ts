@@ -1,7 +1,6 @@
-// From the admin to the site in one click: the dashboard to the front page, and an edit screen to
-// what it edits, in the language being edited. Where nothing is live there is no link. On a closed
-// site the same link goes through the view pass, and the line above every screen has the only link
-// to the site itself. A site of its own per project, since it closes.
+// From the admin to the site in one click, from the bar: every screen to the front page, and an edit
+// screen to what it edits, in the language being edited, where that is live. On a closed site the
+// same link goes through the view pass. A site of its own per project, since it closes.
 // Which address belongs to which item, language and kind of site is proven over the memory adapter
 // (`lib/server/content/address/view-links.test.ts`); here the links are followed.
 import { expect, test, type Locator, type Page } from '@playwright/test';
@@ -113,7 +112,9 @@ export async function exerciseSiteLinks(page: Page) {
     const wide = page.viewportSize()!;
     await page.setViewportSize(NARROW);
     await setTextSize(page, '200%');
-    await layoutGate(page, 'dashboard at 320px / 200%', '.ui-page-header');
+    await page.locator('.admin-menu > summary').click();
+    await expect(toSite).toBeInViewport({ ratio: 1 });
+    await layoutGate(page, 'dashboard at 320px / 200%', '.admin-shell');
     await page.screenshot({ path: test.info().outputPath('dashboard-320-200.png') });
     await setTextSize(page, '16px');
     await page.setViewportSize(wide);
@@ -124,11 +125,12 @@ export async function exerciseSiteLinks(page: Page) {
     await opens(page, toItem, `${site.origin}/${path}`, title);
   }
 
-  // Nothing to open: a language that is not online, and a draft.
+  // Nothing of its own to open, so the way to the site: a language that is not online, and a draft.
   const about = site.live[1]!;
   await page.goto(`${admin}/content/${about.id}?locale=en`);
   await expect(page.locator('#title\\.en')).toHaveValue('Over ons (en)');
   await expect(toItem).toHaveCount(0);
+  await expect(toSite).toHaveAttribute('href', `${site.origin}/`);
   const { id: itemId, latestRevisionId: revisionId } = site.draft;
   await page.goto(`${admin}/content/${itemId}`);
   await expect(page.locator('#title\\.nl')).toHaveValue('Komt later');
@@ -140,8 +142,7 @@ export async function exerciseSiteLinks(page: Page) {
   await page.getByRole('button', { name: copy.confirm }).click();
   await expect(page.getByRole('status')).toContainText(copy.isClosed);
   await page.goto(admin);
-  await expect(toSite).toHaveCount(1);
-  await expect(page.locator('.admin-closed-site').getByRole('link')).toHaveText(copy.look);
+  await expect(toSite).toHaveAttribute('href', `${site.origin}/_pass`);
   await page.goto(`${admin}/content?type=page&q=over`);
   // In the row's menu at this width, which is closed: found by its name, not by its role.
   await expect(page.locator(`a[aria-label="${item.row}"]`).first()).toHaveAttribute(

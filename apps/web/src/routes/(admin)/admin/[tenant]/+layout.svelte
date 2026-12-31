@@ -1,28 +1,22 @@
 <!-- One tenant shell keeps site context and navigation across server-rendered admin routes.
      Native links and details keep the entire route map available without JavaScript.
+     The bar over every screen (lib/admin/ui/bar, admin-patterns.md § Bar) holds what is the same
+     everywhere: the site, the language of its content, the way to the site, the notifications and
+     the account. The shell says what it shows and draws it, except on an edit screen: that says so
+     with `itemView` in its page data and draws the bar itself, around its own actions.
      The navigation (#66 PR 1, brief edit-screen § 4): the dashboard first, then three groups with
      short labels and Lucide icons, Content, Library and Manage; a member sees only the items their
-     capabilities open. On a phone it folds into one ☰ bar, closed by default; from 60rem admin.css
-     shows the list whatever `open` says. Rejected: a heading "Menu" over the list, and a
-     JavaScript drawer (the details element already opens, closes and is announced).
-     From 60rem a button collapses the list to a rail of icons (#87); static/_admin/nav.js shows
-     it and remembers the choice per browser, so without JavaScript there is no button and the
-     list stays whole. Manage and Settings, and the screens under them, come from one data file
-     (src/lib/admin/nav.ts, #114): the shell shows a screen's place before it is opened, and a
-     screen knows nothing of the shell. Rejected: a rail that switches on by itself on edit
-     screens (it surprises, and the script path would differ per screen; Jaap 2026-10-30).
-     The top holds product/collapse, site and one native account group. Account actions stay
-     together above the navigation, also on phones.
-     The bell sits before the account: a plain link to the notifications page with the
-     number of new ones in a red dot and in its accessible name ("Notifications 3 new": the visible
-     label and number first, in that order, WCAG 2.5.3); Manage gets a dot while something
-     only an administrator can solve asks for attention. Both come from the one `attention.list`
-     of the layout load; there is no live update, the next page shows the next count (brief § 5).
-     Rejected: a live badge (polling or a stream for a handful of changes a day) and the count in
-     the menu bar on a phone only (the bell is the same link at every width).
-     Under the site's name, a site with more than one locale has the content locale switch (#66
-     PR 4): a form that stores the choice and comes back here. An edit screen says `itemLocale`
-     in its page data and switches in its own bar instead, where it saves what was typed first.
+     capabilities open. On a phone it folds into one row with the site's name and ☰ Menu, closed by
+     default; from 60rem admin.css shows the list whatever `open` says. Rejected: a heading "Menu"
+     over the list, and a JavaScript drawer (the details element already opens, closes and is
+     announced).
+     From 60rem a button in the bar collapses the list to a rail of icons (#87);
+     static/_admin/nav.js shows it and remembers the choice per browser, so without JavaScript there
+     is no button and the list stays whole. Manage and Settings, and the screens under them, come
+     from one data file (src/lib/admin/nav.ts, #114): the shell shows a screen's place before it is
+     opened, and a screen knows nothing of the shell.
+     Manage gets a dot while something only an administrator can solve asks for attention. It and the
+     bell's count come from the one `attention.list` of the layout load (brief § 5).
      `data-sveltekit-reload`: every link in the shell is a real navigation, also on the two hydrated
      screens. The admin's scripts run once per document and the leave warning is `beforeunload`, so
      a router carrying a click off the editor left a screen that no longer noticed changes (#145).
@@ -30,9 +24,11 @@
      document listeners, for a transition this admin does not want.
      Under `nieuwsbrief/` the same shell shows the newsletter's own menu instead of the site's
      (ADR 042 rule 4): Editions, Lists, Subscribers and, last, a way back to the site
-     admin; the site's menu has a Newsletter entry beside the dashboard. One shell keeps session,
-     account, bell and locale switch the same in both. Rejected: a second layout for the
-     newsletter (two copies of the sidebar top that would drift apart).
+     admin; the site's menu has a Newsletter entry beside the dashboard. One shell keeps the session
+     and the bar the same in both. Rejected: a second layout for the newsletter, whose bar would
+     drift apart from this one.
+     `#new-tab` is what a link that opens one says to a screen reader; hidden, because only those
+     links should say it.
      `data-image-limit` and `data-image-refusal` hold the photo limit for every upload script
      (static/_admin/shrink-image.js): one place for the number and the words, whichever
      screen uploads. -->
@@ -40,18 +36,20 @@
   import AdminScript from '#lib/admin/trusted/AdminScript.svelte';
   import { page } from '$app/state';
   import {
-    Icon,
+    ClosedSite,
     IconSprite,
-    LocaleSwitch,
+    MenuTop,
     NavGroup,
-    AccountMenu,
     ScreenMenu,
+    TopBar,
+    setShell,
     type IconName,
   } from '#lib/admin/ui/index.js';
-  import { Button, Notice } from '#lib/admin/ui/index.js';
   import { inNewsletter, navEntries, newsletterEntries } from '#lib/admin/nav.js';
   import { MANAGE_SOURCES } from '#lib/admin/attention/words.js';
   import '#lib/admin/attention/attention.css';
+  import '#lib/admin/ui/bar/bar.css';
+  import brand from '#lib/assets/dreamkit-icon.svg';
   import { MAX_STORED_EDGE } from '@mycel/core';
   import { fill, plural, ui } from '../../../../i18n/index.js';
   import type { LayoutProps } from './$types';
@@ -71,19 +69,40 @@
   );
   /** An event is a page under Events, a zone one under Zones: `contentProfile` in the page data. */
   const profile = $derived((page.data as { contentProfile?: unknown }).contentProfile ?? null);
-  /** The shell's locale switch: a site with several locales, off on an edit screen. */
-  const localeSwitch = $derived(
-    data.tenant.locales.length > 1 && !(page.data as { itemLocale?: boolean }).itemLocale
-  );
+  /** Set by an edit screen: where its item opens on the site, null while it is not live. */
+  const itemView = $derived((page.data as { itemView?: string | null }).itemView);
+  const editing = $derived(itemView !== undefined);
   const has = (capability: (typeof data.capabilities)[number]) =>
     data.capabilities.includes(capability) || data.capabilities.includes('tenant:admin');
 
   const attention = $derived(typeof data.attention === 'object' ? data.attention : null);
   const unread = $derived(attention?.summary.unread ?? 0);
-  const bellLabel = $derived(unread ? plural(t, 'admin.attention.bell', unread) : undefined);
   const manageAsks = $derived(
     attention?.items.some((i) => MANAGE_SOURCES.includes(i.source)) ?? false
   );
+
+  setShell(() => ({
+    locale: data.locale,
+    base,
+    path,
+    siteName: data.tenant.name,
+    closed: !!data.viewClosedSite,
+    view: itemView
+      ? { href: itemView, item: true }
+      : data.viewSite
+        ? { href: data.viewSite, item: false }
+        : null,
+    content:
+      data.tenant.locales.length > 1 && !editing
+        ? {
+            current: data.contentLocale,
+            locales: data.tenant.locales,
+            back: path + page.url.search,
+          }
+        : null,
+    account: data.account,
+    unread: data.attention === null ? null : unread,
+  }));
 
   type Item = {
     href: string;
@@ -219,6 +238,12 @@
       { id: 'nav-site', label: undefined, items: site },
     ];
   });
+  /** The longest label of the site's menu: under the newsletter's own the column keeps its width. */
+  const longest = $derived(
+    [...home, ...groups.flatMap(({ items }) => items)]
+      .map(({ label }) => label)
+      .reduce((a, b) => (b.length > a.length ? b : a))
+  );
 </script>
 
 <svelte:head>
@@ -233,63 +258,21 @@
   data-image-limit={MAX_STORED_EDGE}
   data-image-refusal={fill(t('admin.media.error.browserScale'), { max: MAX_STORED_EDGE })}
 >
-  <aside class="admin-sidebar" aria-label={t('admin.shell.navigation')}>
-    <div class="admin-sidebar-top">
-      <div class="admin-product-row">
-        <a class="admin-brand" href="/admin?all">{t('admin.shell.brand')}</a>
-        <button type="button" class="admin-collapse" data-nav-toggle
-          ><span class="admin-collapse-close"
-            ><Icon name="panel-left-close" /><span class="ui-visually-hidden"
-              >{t('admin.shell.collapse')}</span
-            ><span aria-hidden="true">{t('admin.shell.collapse.short')}</span></span
-          ><span class="admin-collapse-open"
-            ><Icon name="panel-left-open" /><span>{t('admin.shell.expand')}</span></span
-          ></button
-        >
-      </div>
-      <a class="admin-site-name" href={base}>{data.tenant.name}</a>
-      {#if data.attention !== null}
-        <a
-          class="admin-bell"
-          href="{base}/meldingen"
-          aria-current={within('meldingen') ? 'page' : undefined}
-          aria-label={bellLabel}
-          data-attention-bell
-          ><Icon name="bell" /><span>{t('admin.attention.title')}</span>{#if unread}{' '}<small
-              class="ui-attention-count">{unread}</small
-            >{/if}</a
-        >
-      {/if}
-      <AccountMenu account={data.account} label={t('admin.shell.account')} open={within('profiel')}>
-        {#if data.account.name}<p><bdi>{data.account.name}</bdi></p>{/if}
-        <p>{data.account.email}</p>
-        <a href="{base}/profiel" aria-current={within('profiel') ? 'page' : undefined}
-          ><Icon name="circle-user" /><span>{t('admin.nav.profile')}</span></a
-        >
-        <a href="/admin?all"><Icon name="arrow-left-right" /><span>{t('admin.back')}</span></a>
-        <form method="post" action="/admin/logout">
-          <button type="submit" class="admin-logout"
-            ><Icon name="log-out" /><span>{t('admin.logout')}</span></button
-          >
-        </form>
-      </AccountMenu>
-      {#if localeSwitch}
-        <form class="admin-content-locale" method="post" action="{base}/content-locale">
-          <input type="hidden" name="return" value={page.url.pathname + page.url.search} />
-          <p class="admin-content-locale-label">{t('admin.locale.switch')}</p>
-          <LocaleSwitch
-            label={t('admin.locale.switch')}
-            locale={data.locale}
-            locales={data.tenant.locales.map((l) => ({
-              locale: l,
-              state: 'ok' as const,
-              current: l === data.contentLocale,
-            }))}
-          />
-        </form>
-      {/if}
-    </div>
-    <ScreenMenu label={t('admin.shell.menu')} navigation={t('admin.shell.navigation')}>
+  <aside
+    class="admin-sidebar"
+    aria-label={t('admin.shell.navigation')}
+    data-longest={newsletter ? longest : undefined}
+  >
+    <a class="admin-brand" href="/admin?all"
+      ><img src={brand} alt="" width="24" height="24" /><span>{t('admin.shell.brand')}</span></a
+    >
+    <a class="admin-site-name" href={base}><span>{data.tenant.name}</span></a>
+    <ScreenMenu
+      label={t('admin.shell.menu')}
+      navigation={t('admin.shell.navigation')}
+      attention={unread ? plural(t, 'admin.attention.bell', unread) : undefined}
+    >
+      {#snippet top()}<MenuTop />{/snippet}
       {#if newsletter}
         {#each newsletterGroups as group (group.id)}
           <NavGroup id={group.id} label={group.label} items={group.items} />
@@ -302,19 +285,16 @@
       {/if}
     </ScreenMenu>
   </aside>
-  <div class="admin-workspace" id="admin-main" tabindex="-1">
-    {#if data.viewClosedSite}
-      <section class="admin-closed-site" aria-label={t('admin.closed.label')}>
-        <Notice live={false}>
-          <p>{t('admin.closed.line')}</p>
-          <p>
-            <Button variant="secondary" href={data.viewClosedSite}
-              >{t('admin.shell.viewSite')}</Button
-            >
-          </p>
-        </Notice>
-      </section>
+  <div class="admin-workspace">
+    {#if editing}
+      {@render children()}
+    {:else}
+      <TopBar />
+      <div id="admin-main" tabindex="-1">
+        <ClosedSite />
+        {@render children()}
+      </div>
     {/if}
-    {@render children()}
   </div>
 </div>
+<p id="new-tab" hidden>{t('admin.content.edit.newTab')}</p>

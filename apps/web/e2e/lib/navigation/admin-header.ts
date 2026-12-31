@@ -1,8 +1,10 @@
-// The shared header must leave room for the first form on a short laptop screen. The same
-// fixture tests the sidebar boundary and large-text fallback with the regular layout checks.
-// Rejected: counting header rows, which would penalise legitimate wrapping in a longer locale.
+// On a phone the admin's header is one row, the site's name and Menu, so the first form shows on a
+// short laptop screen too. What the bar holds from 60rem stands in that menu, before its links.
+// The same fixture tests the width where the two trade places and the fallback at large text, with
+// the regular layout checks. The bar itself: top-bar.ts.
+// Rejected: counting rows at 200% text on 320 px, where Menu may take a line of its own.
 
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { layoutGate, setTextSize } from '../layout';
 import { login } from '../login';
 
@@ -19,10 +21,10 @@ export async function exerciseAdminHeader(page: Page, language: string, email: s
 
   await page.setViewportSize({ width: 880, height: 600 });
   await expect(menu).toBeVisible();
-  const brand = sidebar.getByRole('link', { name: 'Dreamkit CMS' });
   const site = sidebar.locator('.admin-site-name');
-  const [brandBox, siteBox] = await Promise.all([brand.boundingBox(), site.boundingBox()]);
-  expect(siteBox!.x).toBeGreaterThanOrEqual(brandBox!.x + brandBox!.width);
+  const [siteBox, menuBox] = await Promise.all([site.boundingBox(), menu.boundingBox()]);
+  expect(menuBox!.x).toBeGreaterThanOrEqual(siteBox!.x + siteBox!.width);
+  expect((await sidebar.boundingBox())!.height, 'one row').toBeLessThanOrEqual(57);
   for (const target of [
     main.getByRole('heading', { name: title, exact: true }),
     main.getByRole('link', { name: create, exact: true }),
@@ -32,37 +34,39 @@ export async function exerciseAdminHeader(page: Page, language: string, email: s
   await layoutGate(page, 'admin header at 880 × 600', '.admin-sidebar');
   await page.screenshot({ path: test.info().outputPath(`admin-header-${language}-880.png`) });
 
+  // The bar and that row trade places, and never stand there both.
   for (const width of [959, 961]) {
     await page.setViewportSize({ width, height: 600 });
     await expect(menu).toBeVisible({ visible: width < 960 });
+    await expect(page.locator('.admin-bar')).toBeVisible({ visible: width >= 960 });
     await expect(sidebar.locator('nav')).toBeVisible({ visible: width >= 960 });
-    await layoutGate(page, `admin header at ${width}px`, '.admin-sidebar');
+    await layoutGate(page, `admin header at ${width}px`, '.admin-shell');
   }
 
   await page.setViewportSize({ width: 320, height: 900 });
   await setTextSize(page, '200%');
-  await expect(
-    sidebar
-      .getByRole('group', {
-        name: language === 'nl' ? 'Taal van de inhoud' : 'Content language',
-      })
-      .getByRole('button')
-  ).toHaveCount(2);
   await layoutGate(page, 'admin header at 320px and 200% text', '.admin-sidebar');
   await page.screenshot({ path: test.info().outputPath(`admin-header-${language}-320-200.png`) });
 
-  await brand.focus();
-  for (const target of await sidebar
-    .locator(
-      '.admin-site-name, .admin-bell, .admin-account > summary, .ui-locale-switch button, .admin-menu > summary'
-    )
-    .all()) {
+  // From the keyboard: the name, Menu, and in it the bar's own controls before the first link.
+  await site.focus();
+  const tab = async (target: Locator) => {
     await page.keyboard.press('Tab');
     await expect(target).toBeFocused();
     await expect(target).toBeInViewport({ ratio: 1 });
     await expect(target).toHaveCSS('outline-style', 'solid');
-  }
+  };
+  await tab(menu);
   await page.keyboard.press('Enter');
   await expect(sidebar.locator('nav')).toBeVisible();
+  await expect(sidebar.locator('.ui-locale-switch button')).toHaveCount(2);
   await layoutGate(page, 'expanded admin menu at 320px and 200% text', '.admin-sidebar');
+  await page.screenshot({
+    path: test.info().outputPath(`admin-header-${language}-320-200-open.png`),
+  });
+  const inside = sidebar.locator(
+    '.admin-bell, .admin-account > summary, .admin-menu-top > a, .ui-locale-switch button, nav a'
+  );
+  // The bell, the account, the way to the site, two languages and the first link.
+  for (let i = 0; i < 6; i++) await tab(inside.nth(i));
 }

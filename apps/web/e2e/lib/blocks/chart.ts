@@ -21,7 +21,7 @@ import {
 } from '@mycel/core';
 import { testTenant } from '@mycel/db/testing';
 import { expectNoAxeViolations } from '../axe';
-import { blockPage, block, reloadsEditor, save } from '../editor';
+import { blockPage, block, reloadsEditor, save, expectSaved } from '../editor';
 import { asOwner, withInvoker } from '../invoker';
 import { NARROW, TEXT_SIZES, layoutGate, setTextSize } from '../layout';
 import { login } from '../login';
@@ -79,7 +79,7 @@ export async function exerciseChartEditor(page: Page) {
     .getByLabel('Tabel', { exact: true })
     .fill('Kant\tUren\nLinks\t12,5\nRechts\t14');
   await reloadsEditor(page, add);
-  await expect(page.getByRole('status')).toContainText('Opgeslagen als nieuwe revisie');
+  await expectSaved(page);
   await expect((await block(page, 1)).getByLabel('Tabel', { exact: true })).toHaveValue(
     'Kant\tUren\nLinks\t12,5\nRechts\t14'
   );

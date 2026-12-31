@@ -59,13 +59,14 @@ import {
   exerciseFloatingPairs,
 } from './lib/navigation/pairs';
 import { ADMIN_LOCALES, ADMIN_ROUTES, type GateRoute, PUBLIC_ROUTES } from './routes';
-import { OTHER_SCRIPTS, isA11y, onlyA11y } from './lib/project';
+import { OTHER_SCRIPTS, flowLanguage, flowLocale, isA11y, onlyA11y } from './lib/project';
 import { testTenant } from '@mycel/db/testing';
 import { WIDE_REM, railPx } from '../src/lib/theme/layout/rails';
 import { callApi, longArticle, requireApi } from './lib/api';
 import { ask, armRenderer, rendererStack } from './lib/evidence/renderer';
 import { block, editorReady, openUnscripted, reloadsEditor } from './lib/editor';
 import { exerciseAdminHeader } from './lib/navigation/admin-header';
+import { exerciseTopBar } from './lib/navigation/top-bar';
 
 // The generic gate over routes.ts: every route at 320 CSS px in default and 200% text passes
 // lib/layout.ts, and axe in the a11y project. One login per locale and text size walks every
@@ -76,7 +77,9 @@ test.describe('ui-gate', () => {
   const measure = async (page: Page, route: GateRoute, text: string) => {
     if (route.menu) {
       await page.locator('.admin-menu > summary').click();
-      for (const summary of await page.locator('.admin-account:not([open]) > summary').all())
+      for (const summary of await page
+        .locator('.admin-account:not([open]) > summary:visible')
+        .all())
         await summary.click();
       const closedGroups = page.locator('.ui-navgroup-disclosure:not([open]) > summary');
       while (await closedGroups.count()) await closedGroups.first().click();
@@ -200,10 +203,10 @@ test.describe('ui-gate', () => {
     onlyA11y('measures the layout with a script');
     await page.setViewportSize({ width: 1280, height: 900 });
     await login(page, ADMIN_ROUTES[0]!.path);
-    for (const summary of await page.locator('.admin-account:not([open]) > summary').all())
+    for (const summary of await page.locator('.admin-account:not([open]) > summary:visible').all())
       await summary.click();
     const [logout, link] = await page.evaluate(() =>
-      ['.admin-account-actions .admin-logout', '.admin-account-actions > a'].map((selector) => {
+      ['.admin-bar .admin-logout', '.admin-bar .admin-account-actions > a'].map((selector) => {
         const range = document.createRange();
         range.selectNodeContents(document.querySelector(selector)!);
         return range.getBoundingClientRect().left;
@@ -381,7 +384,7 @@ test.describe('admin-ui', () => {
       const box = side.getBoundingClientRect();
       return [
         ...side.querySelectorAll(
-          '.ui-navgroup > ul > li > a > svg, .ui-navgroup summary > svg:first-child, .admin-account > summary > svg:first-child, .admin-collapse svg'
+          '.admin-brand > img, .ui-navgroup > ul > li > a > svg, .ui-navgroup summary > svg:first-child'
         ),
       ]
         .map((icon) => icon.getBoundingClientRect())
@@ -392,8 +395,14 @@ test.describe('admin-ui', () => {
     expect(Math.max(...iconOffsets)).toBeLessThanOrEqual(1);
     for (const children of await sidebar.locator('.ui-navgroup-sub').all())
       await expect(children).toBeHidden();
-    await media.hover();
-    expect((await media.locator('span').boundingBox())!.width).toBeGreaterThan(20);
+    // The label of an icon stands beside it, over the page: that of the logo as well as a row's.
+    for (const icon of [sidebar.locator('.admin-brand'), media]) {
+      await icon.hover();
+      const label = (await icon.locator('span').boundingBox())!;
+      expect(label.width).toBeGreaterThan(20);
+      const { x, width } = (await icon.locator('img, svg').boundingBox())!;
+      expect(label.x).toBeGreaterThan(x + width);
+    }
     await page.locator('main .ui-navgroup-disclosure:not([open]) > summary').first().click();
     await expect(page.locator('html')).toHaveAttribute('data-admin-nav', 'rail');
     await page.reload();
@@ -621,9 +630,10 @@ test.describe('admin-ui', () => {
     }
   });
 
-  // The edit screen's actions in every window (#160): the bar stays where it is one or two lines,
-  // the dock takes Save and the main action where it scrolls away, and neither is kept where it
-  // would cost too much of the window.
+  // The edit screen's actions in every window (#160): from 60rem in the bar, of which one row stays
+  // in view; below that the dock takes Save and the main action, and the item's own row stays as
+  // long as it is one row. Neither is kept where it would cost too much of the window. At 200% text
+  // in the browser itself: navigation/top-bar.ts.
   test('the editor keeps its actions in reach without covering the document', async ({ page }) => {
     await login(page, '/admin/probe/content/new?type=article');
     await page
@@ -652,15 +662,18 @@ test.describe('admin-ui', () => {
       expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(1000);
     };
 
+    // One row or more depends on the words, so only the script keeps the item's row in view.
+    const kept = isA11y() ? 'sticky' : 'static';
     for (const size of [
       { width: 320, height: 568 },
       { width: 390, height: 844 },
       { width: 720, height: 450 },
       { width: 800, height: 500 },
+      { width: 768, height: 1024 },
     ]) {
       await page.setViewportSize(size);
       await page.evaluate(() => window.scrollTo(0, 0));
-      await expect(bar).toHaveCSS('position', 'static');
+      await expect(bar).toHaveCSS('position', kept);
       await expect(dock).toHaveCSS('position', 'fixed');
       await scrollDown();
       const box = await measure();
@@ -674,34 +687,30 @@ test.describe('admin-ui', () => {
       await expectNoAxeViolations(page);
     }
 
-    // No tab stop disappears behind the dock.
+    // No tab stop disappears behind the item's row or the dock.
     await page.setViewportSize({ width: 320, height: 568 });
     await page.evaluate(() => window.scrollTo(0, 0));
-    expect(await focusObscuredProblems(page, '.ui-edit-page')).toEqual([]);
+    expect(await focusObscuredProblems(page, '.admin-workspace')).toEqual([]);
 
     for (const size of [
       { width: 1280, height: 720 },
       { width: 1280, height: 500 },
-      { width: 768, height: 1024 },
+      { width: 1024, height: 768 },
     ]) {
       await page.setViewportSize(size);
       await expect(dock).toHaveCSS('display', 'contents');
       await expect(bar).toHaveCSS('position', 'sticky');
-      // One line where it stays in view: a tap target, its padding and the border.
-      if (size.width === 1280) expect((await bar.boundingBox())!.height).toBeLessThan(64);
       await scrollDown();
-      await expect(save).toBeInViewport();
+      await expect(save).toBeInViewport({ ratio: 1 });
+      // One row stays, also where the bar is two: beside the whole menu it has no room for one.
+      const covers = await bar.evaluate((e) => e.getBoundingClientRect().bottom);
+      expect(covers, `what the bar covers at ${size.width}`).toBeLessThanOrEqual(56);
     }
 
-    // Where one line no longer fits or costs too much, both scroll with the page.
-    for (const size of [
-      { width: 320, height: 256 },
-      { width: 300, height: 568 },
-    ]) {
-      await page.setViewportSize(size);
-      await expect(dock).toHaveCSS('display', 'contents');
-      await expect(bar).toHaveCSS('position', 'static');
-    }
+    // Where a line that stays costs too much, both scroll with the page.
+    await page.setViewportSize({ width: 320, height: 256 });
+    await expect(dock).toHaveCSS('display', 'contents');
+    await expect(bar).toHaveCSS('position', 'static');
 
     // Labels whole at 320 CSS px and 200% text, where the line may wrap but stays in one piece.
     await page.setViewportSize(NARROW);
@@ -1214,8 +1223,7 @@ test.describe('admin-shell', () => {
     page,
   }) => {
     await login(page, '/admin/probe/content?type=page', email);
-    await expect(page.locator('.admin-sidebar-top [data-nav-toggle]')).toHaveCount(1);
-    await expect(page.locator('.admin-sidebar-bottom')).toHaveCount(0);
+    await expect(page.locator('.admin-bar [data-nav-toggle]')).toHaveCount(1);
     const nav = page.getByRole('navigation', { name: 'Site navigation' });
     const manage = nav
       .locator('details')
@@ -1243,11 +1251,15 @@ test.describe('admin-shell', () => {
       await expect(page.locator('html')).toHaveAttribute('data-admin-nav', 'full');
       await expect(manage).toHaveAttribute('open');
       await page.locator('[data-nav-toggle]').click();
-      await page.locator('.admin-account > summary').click();
-      await expect(page.locator('html')).toHaveAttribute('data-admin-nav', 'full');
-      await expect(page.locator('.admin-account')).toHaveAttribute('open');
+      // The account is in the bar, so opening it leaves the menu collapsed.
+      const account = page.locator('.admin-bar .admin-account');
+      await account.locator('summary').click();
+      await expect(account).toHaveAttribute('open');
+      await expect(page.locator('html')).toHaveAttribute('data-admin-nav', 'rail');
       await expect(page.getByRole('link', { name: 'Profile', exact: true })).toBeVisible();
       await expectNoAxeViolations(page);
+      await page.locator('[data-nav-toggle]').click();
+      await expect(page.locator('html')).toHaveAttribute('data-admin-nav', 'full');
     }
     await nav.getByRole('link', { name: 'Team', exact: true }).click();
     await expect(page).toHaveURL(/\/leden$/);
@@ -1269,7 +1281,7 @@ test.describe('admin-shell', () => {
 
   async function checkShell(page: Page, name: string, current: string) {
     await openMenu(page);
-    await expect(page.locator('.admin-site-name')).toHaveText(name);
+    await expect(page.locator('.admin-site-name:visible')).toHaveText(name);
     await expect(
       page
         .getByRole('navigation', { name: /sitenavigatie|site navigation/i })
@@ -1403,7 +1415,7 @@ test.describe('admin-shell', () => {
       'aria-current',
       'page'
     );
-    await page.locator('.admin-account > summary').click();
+    await page.locator('.admin-bar .admin-account > summary').click();
     await page.getByRole('link', { name: 'Back to your sites' }).click();
     await page.getByRole('main').getByRole('link', { name: 'Second editorial site' }).click();
     await checkShell(page, 'Second editorial site', 'Dashboard');
@@ -1496,7 +1508,6 @@ test.describe('admin-shell', () => {
     await expect(nav.getByRole('link', { name: 'Team', exact: true })).toBeVisible();
     await expect(nav.locator('summary').filter({ hasText: /^Settings$/ })).toBeVisible();
     await expect(page.getByRole('main').getByRole('link')).toHaveText([
-      'Probe',
       'Team',
       'Domains',
       'Forms',
@@ -1522,7 +1533,7 @@ test.describe('admin-shell', () => {
     if (isA11y()) await expectNoAxeViolations(page, { dark: true });
     await page.goto('/admin/probe');
     await expect(nav.getByRole('link', { name: 'Overview' })).toHaveCount(0);
-    await expect(page.locator('.admin-site-name')).toHaveAttribute('href', '/admin/probe');
+    await expect(page.locator('.admin-site-name:visible')).toHaveAttribute('href', '/admin/probe');
     if (isA11y()) await expectNoAxeViolations(page, { dark: true });
 
     await nav.getByRole('link', { name: 'Sections', exact: true }).click();
@@ -1571,7 +1582,7 @@ test.describe('admin-shell', () => {
     ).toBe(0);
     const overview = await page.goto('/admin/probe/beheer');
     expect(overview?.status()).toBe(200);
-    await expect(page.getByRole('main').getByRole('link')).toHaveText(['Probe', 'Forms']);
+    await expect(page.getByRole('main').getByRole('link')).toHaveText(['Forms']);
     await page.getByRole('main').getByRole('link', { name: 'Forms', exact: true }).click();
     const formLink = page.locator('#form-inventory tbody a').first();
     const formName = (await formLink.innerText()).trim();
@@ -1701,31 +1712,39 @@ test.describe('admin-shell', () => {
     await expect(heading.getByRole('radio', { name: 'Vesper Libre' })).toBeChecked();
   });
 
+  /** An administrator of tenant probe who reads the admin in `locale`. */
+  async function operatorIn(locale: string, email: string) {
+    await onProbe(async (invoker, tenant) => {
+      try {
+        await invoker.run(useCases.inviteMember, systemPrincipal(tenant, 'e2e'), {
+          email,
+          capabilities: ['tenant:admin'],
+        });
+      } catch (e) {
+        if (!(e instanceof UseCaseError && e.code === 'conflict')) throw e;
+      }
+    });
+    await asOwner((owner) =>
+      owner.updateTable('operators').set({ ui_locale: locale }).where('email', '=', email).execute()
+    );
+    return email;
+  }
+
+  test.describe('the top of every screen', () => {
+    test.use({ locale: flowLocale });
+    const operator = (name: string) =>
+      operatorIn(flowLanguage(), `${name}-${flowLanguage()}@probe.test`);
+    test('compact admin header', async ({ page }) =>
+      exerciseAdminHeader(page, flowLanguage(), await operator('shell-header')));
+    test('the bar over every screen', async ({ page }) =>
+      exerciseTopBar(page, flowLanguage(), await operator('shell-bar')));
+  });
+
   for (const locale of ['nl', 'en']) {
     test.describe(`sidebar language ${locale}`, () => {
       test.use({ locale });
       const layoutEmail = `shell-layout-${locale}@probe.test`;
-      test.beforeAll(async () => {
-        await withInvoker(async (invoker) => {
-          try {
-            await invoker.run(useCases.inviteMember, systemPrincipal(await tenantId(), 'e2e'), {
-              email: layoutEmail,
-              capabilities: ['tenant:admin'],
-            });
-          } catch (e) {
-            if (!(e instanceof UseCaseError && e.code === 'conflict')) throw e;
-          }
-        });
-        await asOwner((owner) =>
-          owner
-            .updateTable('operators')
-            .set({ ui_locale: locale })
-            .where('email', '=', layoutEmail)
-            .execute()
-        );
-      });
-      test(`compact admin header (${locale})`, ({ page }) =>
-        exerciseAdminHeader(page, locale, layoutEmail));
+      test.beforeAll(() => operatorIn(locale, layoutEmail));
       test(`distinct admin navigation icons (${locale})`, ({ page }) =>
         exerciseAdminIcons(page, locale, layoutEmail));
       test(`sidebar follows its longest label and reflows in ${locale}`, async ({ page }) => {
@@ -1735,15 +1754,11 @@ test.describe('admin-shell', () => {
         await expect(page.locator('html')).toHaveAttribute('lang', locale);
         if (isA11y()) await exerciseMenuRows(page, locale);
         await page.setViewportSize({ width: 1280, height: 900 });
-        await page.locator('.admin-account > summary').click();
-        // The menu's lines and the account lines above it set the column (#114: "Back to your
-        // sites" on one line), and every line is one line of text.
+        // The menu's lines set the column, and every line is one line of text.
         const measure = () =>
           page.locator('.admin-sidebar').evaluate((sidebar) => {
             const links = [
-              ...sidebar.querySelectorAll(
-                '.ui-navgroup a, .ui-navgroup summary, .admin-account > summary, .admin-account-actions > a, .admin-account-actions button, .admin-collapse'
-              ),
+              ...sidebar.querySelectorAll('.admin-brand, .ui-navgroup a, .ui-navgroup summary'),
             ].filter((link) => link.getClientRects().length);
             // Lines of text per link: the distinct tops of its label text (icons and initials left out).
             const lines = links.map((link) => {
@@ -1779,18 +1794,12 @@ test.describe('admin-shell', () => {
               longest,
               edge: sidebar.getBoundingClientRect().right - active.right,
               wrapped: lines.filter((n) => n > 1).length,
-              switchRows: new Set(
-                [...sidebar.querySelectorAll('.admin-content-locale button')].map((b) =>
-                  Math.round(b.getBoundingClientRect().top)
-                )
-              ).size,
             };
           });
         const metrics = await measure();
         expect(metrics.width - metrics.longest).toBeLessThan(100);
         expect(metrics.edge).toBeLessThan(2);
         expect(metrics.wrapped).toBe(0);
-        expect(metrics.switchRows).toBe(1);
         // Closed children still reserve their intrinsic width: opening either group must not
         // move the workspace. Closing it again keeps the same width and hides its destinations.
         for (const label of locale === 'nl' ? ['Beheer', 'Instellingen'] : ['Manage', 'Settings']) {
@@ -1814,7 +1823,7 @@ test.describe('admin-shell', () => {
         await page.setViewportSize(NARROW);
         await setTextSize(page, '200%');
         await page.locator('.admin-menu > summary').click();
-        await page.locator('.admin-account > summary').click();
+        await page.locator('.admin-sidebar .admin-account > summary').click();
         for (const summary of await page.locator('.ui-navgroup-disclosure > summary').all())
           await summary.click();
         await layoutGate(page, `sidebar ${locale}`, '.admin-sidebar');

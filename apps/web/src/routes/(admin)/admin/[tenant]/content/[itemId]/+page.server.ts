@@ -245,7 +245,7 @@ export const load: PageServerLoad = async ({ parent, locals, params, url, cookie
       locale: l,
       state: translationState(doc, l),
     })),
-    itemLocale: true,
+    itemView: viewLink(work),
     ...options,
     item: {
       id: item.id,

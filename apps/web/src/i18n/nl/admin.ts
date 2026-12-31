@@ -21,7 +21,6 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.shell.account': 'Je account',
   'admin.shell.menu': 'Menu',
   'admin.shell.collapse': 'Menu inklappen',
-  'admin.shell.collapse.short': 'Inklappen',
   'admin.shell.expand': 'Menu uitklappen',
   'admin.shell.viewSite': 'Bekijk de site',
   'admin.nav.dashboard': 'Dashboard',

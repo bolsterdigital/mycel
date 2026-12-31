@@ -36,7 +36,6 @@ import {
   ICONS,
   Icon,
   IconSprite,
-  ItemBar,
   PublicationDrawer,
   WritingSheet,
   KeyReveal,
@@ -842,7 +841,7 @@ describe('page patterns', () => {
       aside: text('PUBLISH'),
       notices: text('SAVED'),
     });
-    expect(out).toMatch(/^<main class="page admin ui-edit-page">/);
+    expect(out).toMatch(/^\s*<main class="page admin ui-edit-page">/);
     expect(out.match(/<h1/g)).toHaveLength(1);
     expect(out).toContain('<aside class="ui-edit-side" aria-label="Status and publication">');
     const order = ['SAVED', 'FIELDS', 'PUBLISH'].map((s) => out.indexOf(s));
@@ -1254,69 +1253,6 @@ describe('DashboardWidget', () => {
     expect(out).toContain('class="ui-widget empty');
     expect(out).toMatch(/<h3 class="ui-widget-title[^"]*" id="w">Bezoek<\/h3>/);
     expect(out).toContain('<p class="ui-widget-later">Komt later.</p>');
-  });
-});
-
-describe('ItemBar', () => {
-  it('has the back link, the one <h1>, the state linked to its card, and the actions', () => {
-    const out = html(ItemBar, {
-      locale: 'en',
-      back: { href: '/admin/probe/content?type=page', label: 'Pages' },
-      title: 'Edit page',
-      state: 'Draft',
-      stateHref: '#publication-nl',
-      actions: text('<button>Save</button>'),
-    });
-    expect(out).toMatch(/^<header class="ui-item-bar">/);
-    expect(out).toContain('<a class="ui-item-bar-back" href="/admin/probe/content?type=page">');
-    expect(out).toContain('</svg>Pages</a>');
-    expect(out).toContain('<h1 class="ui-item-bar-title">Edit page</h1>');
-    expect(out).toContain(
-      '<a class="ui-item-bar-state" href="#publication-nl"><span class="ui-badge neutral">Draft</span></a>'
-    );
-    expect(out).toContain('<div class="ui-actions end"><span><button>Save</button></span></div>');
-  });
-  it('keeps a semantic title and one compact context line without a status action', () => {
-    const out = html(ItemBar, {
-      locale: 'en',
-      compact: true,
-      back: { href: '/content', label: 'Articles' },
-      title: 'Edit article',
-      state: 'Published · draft changes',
-      save: { text: 'Saved', unsaved: 'Unsaved changes', saving: 'Saving…' },
-    });
-    expect(out).toContain('<h1 class="ui-visually-hidden">Edit article</h1>');
-    expect(out).not.toContain('ui-item-bar-state');
-    const context = out.slice(out.indexOf('ui-item-bar-context'), out.indexOf('ui-item-bar-tools'));
-    expect(context).toContain('Published · draft changes');
-    expect(context).toContain('data-save-state');
-  });
-  it('moves the save state to the dock when the bar has one', () => {
-    const out = html(ItemBar, {
-      locale: 'en',
-      compact: true,
-      back: { href: '/content', label: 'Articles' },
-      title: 'Edit article',
-      save: { text: 'Saved', unsaved: 'Unsaved changes', saving: 'Saving…' },
-      dock: createRawSnippet(() => ({ render: () => '<button>Save</button>' })),
-    });
-    const dock = out.slice(out.indexOf('ui-item-bar-dock'));
-    expect(out.match(/data-save-state/g)).toHaveLength(1);
-    expect(dock).toContain('data-save-state');
-    expect(dock).toContain('<button>Save</button>');
-    expect(out).not.toContain('ui-actions-host');
-  });
-  it('shows the state without a link, and no action group without actions', () => {
-    const out = html(ItemBar, {
-      locale: 'en',
-      back: { href: '/x', label: 'Articles' },
-      title: 'Edit article',
-      state: 'Published, changed since',
-      tone: 'warning',
-    });
-    expect(out).toContain('<span class="ui-badge warning">Published, changed since</span>');
-    expect(out).not.toContain('ui-item-bar-state');
-    expect(out).not.toContain('ui-actions');
   });
 });
 

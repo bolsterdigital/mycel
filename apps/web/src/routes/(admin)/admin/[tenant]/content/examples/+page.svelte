@@ -44,7 +44,6 @@
     {title}
     locale={data.locale}
     breadcrumb={[
-      { label: data.tenant.name, href: base },
       { label: t('admin.content.filter.page'), href: `${base}/content?type=page` },
       { label: title },
     ]}

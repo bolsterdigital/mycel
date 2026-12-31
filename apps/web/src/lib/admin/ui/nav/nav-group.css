@@ -31,15 +31,15 @@
     list-style: none;
   }
   /* Labels are short words that stay whole: at 320 CSS px and 200% text the icon, gap and padding
-     leave room for "Connections", never "Connectio|ns". */
+     leave room for "Connections", never "Connectio|ns", and for the chevron on the same line. */
   .ui-navgroup a,
   .ui-navgroup summary {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: min(0.5rem, 2vw);
     min-height: var(--tap);
     min-width: 0;
-    padding: 0.5rem;
+    padding: 0.5rem min(0.5rem, 2vw);
     color: var(--color-body-fg);
     text-decoration: none;
     overflow-wrap: break-word;
@@ -78,7 +78,6 @@
     font-weight: 700;
   }
   .ui-navgroup summary {
-    flex-wrap: wrap;
     cursor: pointer;
     list-style: none;
   }

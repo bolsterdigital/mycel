@@ -148,7 +148,6 @@
 <OverviewPage
   title={t('admin.media.title')}
   locale={data.locale}
-  breadcrumb={[{ label: data.tenant.name, href: base }, { label: t('admin.media.title') }]}
   listTitle={t('admin.media.title')}
   empty={data.items.length === 0
     ? data.filtered

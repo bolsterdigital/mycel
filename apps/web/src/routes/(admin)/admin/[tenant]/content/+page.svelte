@@ -256,7 +256,6 @@
 <OverviewPage
   title={kind}
   locale={data.locale}
-  breadcrumb={[{ label: data.tenant.name, href: `/admin/${data.tenant.slug}` }, { label: kind }]}
   listTitle={kind}
   empty={data.items.length > 0
     ? undefined
@@ -372,7 +371,6 @@
     {/if}
   {/snippet}
 
-  <p id="new-tab" class="ui-visually-hidden">{t('admin.content.edit.newTab')}</p>
   <form id="content-row-actions" method="POST">
     <input type="hidden" name="locale" value={data.workLocale} />
   </form>

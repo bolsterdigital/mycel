@@ -1,0 +1,143 @@
+/* An item's part of the bar (ItemBar.svelte): the way back at its start, its actions at its end. The
+   bar itself is bar.css, the line of actions on a phone item-dock.css. */
+@layer tokens, base, components;
+@layer components {
+  .ui-item-bar-middle {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--space-2);
+  }
+  .ui-item-bar-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0 var(--space-1);
+    margin-inline-start: auto;
+  }
+  .ui-item-bar .ui-actions {
+    gap: 0 var(--space-1);
+  }
+  .ui-item-bar-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-height: var(--tap);
+    color: var(--color-link);
+  }
+  .ui-item-bar-save {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap);
+    color: var(--color-muted-fg);
+  }
+  .ui-item-bar-save-words {
+    display: inline-grid;
+  }
+  .ui-item-bar-save-words > * {
+    grid-area: 1 / 1;
+    visibility: hidden;
+  }
+  .ui-item-bar-save[data-current='unsaved'] [data-state='unsaved'],
+  .ui-item-bar-save[data-current='saving'] [data-state='saving'],
+  .ui-item-bar-save[data-current='done'] [data-state='done'] {
+    visibility: visible;
+  }
+
+  @media (min-width: 60rem) {
+    /* One row, and what is too much comes off the site first, then off the publication button: its
+       words take a second line inside it, as they do on a phone. Only after that, in a font wider
+       than ours, do whole buttons go to a line of their own: nothing leaves the window and no word
+       breaks. The factor is that large because a share of a tenth of a pixel is enough to break the
+       words of that button. */
+    .ui-item-bar > .admin-bar-start {
+      flex: 0 1000000 auto;
+    }
+    .admin-bar > .ui-item-bar-middle {
+      flex: 1 1 auto;
+      flex-wrap: nowrap;
+      min-block-size: 0;
+      padding-inline-start: var(--space-2);
+      border-inline-start: var(--border-width) solid var(--color-border);
+    }
+    .ui-item-bar-middle :is(.ui-button, .ui-item-bar-back) {
+      white-space: nowrap;
+    }
+    .admin-bar .ui-item-bar-dock > .ui-actions {
+      display: contents;
+    }
+    .admin-bar .ui-item-bar-tools .ui-publication-button {
+      flex: 1 0 min-content;
+      max-inline-size: max-content;
+      padding-block: 0;
+      line-height: 1.25;
+      white-space: normal;
+    }
+    /* No room for one: the item's part is a row of its own, and it is that row that stays. */
+    @container (width < 87em) {
+      .ui-item-bar.admin-bar {
+        flex-wrap: wrap;
+        inset-block-start: calc(var(--border-width) - var(--bar-height));
+      }
+      .ui-item-bar > .admin-bar-start {
+        flex: 1;
+      }
+      .admin-bar > .ui-item-bar-middle {
+        order: 1;
+        flex-basis: 100%;
+        min-block-size: calc(var(--bar-height) - var(--border-width));
+        padding-inline-start: 0;
+        border: 0;
+      }
+    }
+  }
+  /* On a phone the first row is the site's name and Menu, and this is the second: back, the language
+     and the preview, with the actions that save at the bottom of the window. It stays in view as long
+     as it is one row, which depends on the words and the number of languages, so edit-screen.js says
+     so. The language comes before the way back in the order of the page, as it does in the wide bar;
+     the two are independent of each other.
+     Rejected: a row that always stays. With four languages or large text it is two or three rows, and
+     covers the text it stands over. */
+  @media (width < 60rem) {
+    .ui-item-bar.admin-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 var(--space-1);
+      padding: var(--space-0) var(--inset);
+      background: var(--color-body-bg);
+    }
+    .ui-item-bar > :is(.admin-bar-start, .ui-item-bar-middle) {
+      display: contents;
+    }
+    .ui-item-bar > .admin-bar-end,
+    .ui-item-bar > .admin-bar-start > :not(.admin-bar-locale),
+    .ui-item-bar .ui-locale-switch > .ui-icon,
+    .ui-item-bar.admin-bar:has(.ui-publication-button) .ui-badge {
+      display: none;
+    }
+    .admin-bar .ui-item-bar-breadcrumb {
+      margin-inline-end: auto;
+    }
+    .ui-item-bar > .admin-bar-start > .admin-bar-locale {
+      order: 1;
+    }
+    .admin-bar .ui-item-bar-tools {
+      order: 2;
+      margin: 0;
+    }
+  }
+  /* A small phone keeps that one row by the words alone. */
+  @media (width < 23rem) {
+    .admin-bar .ui-item-bar-tools .ui-button > .ui-icon {
+      display: none;
+    }
+  }
+  @media (width < 60rem) and (min-height: 24rem) {
+    .ui-item-bar.admin-bar[data-one-row] {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 4;
+    }
+  }
+}

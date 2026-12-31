@@ -16,10 +16,6 @@
 <OverviewPage
   title={t('admin.people.title')}
   locale={data.locale}
-  breadcrumb={[
-    { label: data.tenant.name, href: `/admin/${data.tenant.slug}` },
-    { label: t('admin.people.title') },
-  ]}
   listTitle={t('admin.people.title')}
   empty={data.people.length ? undefined : { title: t('admin.people.empty') }}
   paging={{

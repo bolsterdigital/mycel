@@ -22,7 +22,6 @@
 <OverviewPage
   {title}
   locale={data.locale}
-  breadcrumb={[{ label: data.tenant.name, href: site }, { label: title }]}
   listTitle={title}
   empty={data.podcasts.length
     ? undefined

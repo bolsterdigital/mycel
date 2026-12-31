@@ -81,7 +81,6 @@
   {title}
   locale={data.locale}
   breadcrumb={[
-    { label: data.tenant.name, href: tenant },
     { label: t('admin.navigation.title'), href: `${tenant}/navigation` },
     { label: data.menu.name, href: back },
     { label: title },

@@ -719,15 +719,14 @@
     display: block;
     inline-size: 100%;
   }
-  /* While the document bar stays in view, so does the formatting bar of the text being read: in
-     a long text the bar above it was a scroll away. It stops with its own sheet. Under the same
-     condition as the document bar (`.ui-item-bar` in ui.css), so the two never cover a narrow
-     or short screen, or a screen at 200% text, together. Rejected: always sticky, which took a
-     third of a 320 px screen once the bar wrapped. */
+  /* While the bar over the screen stays in view, so does the formatting bar of the text being read:
+     in a long text the bar above it was a scroll away. It stops with its own sheet. Not on a narrow
+     or short screen, or a screen at 200% text, where the two would cover it together. Rejected:
+     always sticky, which took a third of a 320 px screen once the bar wrapped. */
   @media (min-width: 48rem) and (min-height: 36rem), (min-width: 60rem) and (min-height: 24rem) {
     .writing :global(.ui-writing-sheet-toolbar) {
       position: sticky;
-      inset-block-start: var(--item-bar-block-size, 0px);
+      inset-block-start: var(--bar-covers, 0px);
       z-index: 3;
       background: var(--color-surface-bg);
       border-radius: var(--radius) var(--radius) 0 0;

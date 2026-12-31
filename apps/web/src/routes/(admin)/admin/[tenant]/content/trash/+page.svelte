@@ -8,7 +8,6 @@
 
   let { data, form }: PageProps = $props();
   const t = $derived(ui(data.locale));
-  const base = $derived(`/admin/${data.tenant.slug}`);
   const failed = $derived(form && 'error' in form ? form : null);
   const restored = $derived(form && 'restored' in form ? form.restored : null);
   const number = (n: number) => new Intl.NumberFormat(data.locale).format(n);
@@ -40,7 +39,6 @@
 <OverviewPage
   title={t('admin.content.trash.title')}
   locale={data.locale}
-  breadcrumb={[{ label: data.tenant.name, href: base }, { label: t('admin.content.trash.title') }]}
   description={t('admin.content.trash.intro')}
   listTitle={t('admin.content.trash.title')}
   empty={data.items.length === 0

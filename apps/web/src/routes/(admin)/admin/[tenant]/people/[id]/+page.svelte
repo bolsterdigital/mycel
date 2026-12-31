@@ -94,7 +94,6 @@
 >
   {#snippet actions()}
     <SiteLink href={data.siteHref} locale={data.locale} />
-    <p id="new-tab" class="ui-visually-hidden">{t('admin.content.edit.newTab')}</p>
   {/snippet}
   {#snippet notices()}
     {#if form?.error}<Notice tone="error">{t(form.error)}</Notice

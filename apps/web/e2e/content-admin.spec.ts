@@ -9,7 +9,7 @@ import {
   exerciseNewsletterWithoutSupporters,
 } from './lib/newsletter/shell';
 import { exerciseVacancy } from './lib/events/vacancy-page';
-import { nativeTabNavigation, showEditorTab } from './lib/editor';
+import { nativeTabNavigation, showEditorTab, expectSaved } from './lib/editor';
 import { createApp } from '@mycel/api';
 import { randomUUID } from 'node:crypto';
 import { systemPrincipal, useCases } from '@mycel/core';
@@ -184,7 +184,7 @@ test.describe('content-admin', () => {
     await page.getByLabel('Titel in zoekresultaten').fill('De buurt');
     await save(page);
     await expect(page).toHaveURL(`${edit}?saved`);
-    await expect(page.getByRole('status')).toContainText('Opgeslagen als nieuwe revisie');
+    await expectSaved(page);
     await expect(page.locator('#title\\.nl')).toHaveValue('Over onze buurt');
 
     await page.getByRole('link', { name: 'Revisies', exact: true }).click();
@@ -292,7 +292,7 @@ test.describe('content-admin', () => {
     await expect(page.getByRole('tabpanel', { name: 'Zoeken en delen' })).toBeVisible();
     await list.getByRole('tab', { name: 'Inhoud' }).click();
     await save(page);
-    await expect(page.getByRole('status')).toContainText('Opgeslagen als nieuwe revisie');
+    await expectSaved(page);
     await expectNoAxeViolations(page);
 
     // B: a required field on a hidden tab. The browser refuses the submit and focuses the field,
@@ -1579,7 +1579,7 @@ test.describe('content-admin', () => {
       await expect(title(page)).toHaveValue('Teruggezet en bewaard');
       await expect(newText(page)).toHaveValue('Teruggezet en bewaard');
       await saveBar(page);
-      await expect(page.getByRole('status').filter({ hasText: 'Opgeslagen' })).toBeVisible();
+      await expectSaved(page);
       await page.goto(made.edit);
       await expect(title(page)).toHaveValue('Teruggezet en bewaard');
       expect(await made.stored()).toEqual(['rich-text: Teruggezet en bewaard', 'heading: Kop']);
@@ -1836,7 +1836,7 @@ test.describe('block card details', () => {
     await dialog.getByRole('radio', { name: 'jaarverslag.pdf' }).first().check();
     await dialog.getByRole('button', { name: 'Klaar' }).click();
     await saving(page).click();
-    await expect(page.getByRole('status')).toContainText('Opgeslagen als nieuwe revisie');
+    await expectSaved(page);
 
     await page.goto('/probe/blok-file-download-one');
     const link = page.getByRole('link', { name: 'Jaarverslag 2025' });
@@ -1860,7 +1860,7 @@ test.describe('block card details', () => {
     await dialog.getByRole('radio', { name: 'gesprek.mp3' }).first().check();
     await dialog.getByRole('button', { name: 'Klaar' }).click();
     await saving(page).click();
-    await expect(page.getByRole('status')).toContainText('Opgeslagen als nieuwe revisie');
+    await expectSaved(page);
   });
 
   test.describe('gallery', () => {
@@ -1893,7 +1893,7 @@ test.describe('block card details', () => {
     await expect(page.getByRole('listitem').filter({ hasText: 'kies een datum' })).toBeVisible();
     await fill(1, '2026-05-19', 'Later');
     await saving(page).click();
-    await expect(page.getByRole('status')).toContainText('Opgeslagen als nieuwe revisie');
+    await expectSaved(page);
   });
 
   test('a card without a title keeps the name of its first question after an edit', async ({

@@ -5,7 +5,7 @@
 // Rejected: a copy per spec (ten of them), which let the tag list drift between files.
 
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { isA11y } from './project';
 
 export const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
@@ -57,11 +57,30 @@ export async function expectNoAxeViolations(
   if (dark) await page.emulateMedia({ colorScheme: 'light' });
 }
 
+/** Whether a pointer reaches the control where it stands: inside the window, with nothing over it. */
+const inReach = (control: Locator) =>
+  control.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    return (
+      box.top >= 0 &&
+      box.left >= 0 &&
+      box.bottom <= innerHeight &&
+      box.right <= innerWidth &&
+      [
+        [box.left + box.width / 4, box.top + box.height / 4],
+        [box.right - box.width / 4, box.bottom - box.height / 4],
+        [box.left + box.width / 2, box.top + box.height / 2],
+      ].every(([x, y]) => element.contains(document.elementFromPoint(x!, y!)))
+    );
+  });
+
 /**
- * A sticky bar can leave only a slice of a full-sized target visible. Never infer an axe
- * exemption from overlapping rectangles: fixed backgrounds overlap controls too. Instead,
- * scroll each reported target into view and run the same rule again. Only a target axe now
- * accepts can be cleared. Keep all other original violations and restore every scroll container.
+ * A sticky bar can leave only a slice of a target visible, and its own buttons stand close to a
+ * link that is under it. Never infer an axe exemption from overlapping rectangles: fixed
+ * backgrounds overlap controls too. Instead, scroll each reported target into view and run the same
+ * rule again. Only a target axe now accepts can be cleared. Keep all other original violations and
+ * restore every scroll container. Behind an open modal dialog the page is inert: nothing there is a
+ * target until the dialog closes.
  * Rejected: disabling target-size, or accepting geometry without a second axe measurement.
  */
 async function remeasureTargets(page: Page, targets: string[]): Promise<string[]> {
@@ -77,27 +96,23 @@ async function remeasureTargets(page: Page, targets: string[]): Promise<string[]
   try {
     for (const target of targets) {
       const control = page.locator(target);
-      // A small control must still fail even if scrolling changes its neighbours' visibility.
+      const inert = await control.evaluate((element) => {
+        const modal = document.querySelector('dialog:modal');
+        return !!modal && !modal.contains(element);
+      });
+      if (inert) {
+        accepted.push(target);
+        continue;
+      }
+      // A small control in reach where axe measured it keeps that verdict: scrolling only changes
+      // which of its neighbours shows.
       const box = await control.boundingBox();
-      if (!box || box.width < 24 || box.height < 24) continue;
+      if (!box) continue;
+      if ((box.width < 24 || box.height < 24) && (await inReach(control))) continue;
       await control.evaluate((element) =>
         element.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })
       );
-      const exposed = await control.evaluate((element) => {
-        const box = element.getBoundingClientRect();
-        return (
-          box.top >= 0 &&
-          box.left >= 0 &&
-          box.bottom <= innerHeight &&
-          box.right <= innerWidth &&
-          [
-            [box.left + box.width / 4, box.top + box.height / 4],
-            [box.right - box.width / 4, box.bottom - box.height / 4],
-            [box.left + box.width / 2, box.top + box.height / 2],
-          ].every(([x, y]) => element.contains(document.elementFromPoint(x!, y!)))
-        );
-      });
-      if (!exposed) continue;
+      if (!(await inReach(control))) continue;
       const { passes } = await new AxeBuilder({ page }).withRules(['target-size']).analyze();
       if (passes.some((v) => v.nodes.some((node) => node.target.join(' ') === target)))
         accepted.push(target);

@@ -663,14 +663,18 @@ if (form instanceof HTMLFormElement) {
     return stand;
   };
 
-  // What the bars at the top cover, before anything lands below them: the item bar, whose title may
-  // wrap (ui.css `--item-bar-block-size`), and the formatting bar under it while one text is the
-  // whole screen. A bar that scrolls along covers nothing, so the stylesheet's own value holds.
+  // What the bars at the top cover, before anything lands below them: the row of the bar that stays
+  // (bar.css, `--bar-covers`), and the formatting bar under it while one text is the whole screen. A
+  // bar that scrolls along covers nothing, so the stylesheet's own value holds. Of a bar in two rows
+  // the first scrolls away: it sticks that much above the window, and only the rest counts.
+  // On a phone the bar stays only as one row (item-bar.css), and whether it is one depends on the
+  // words and the number of languages, so it is said here.
   // Rejected: the formatting bars of blocks too. Each stops with its own text, so a landing at a
   // block is never under one.
   const root = document.documentElement;
+  const itemBar = document.querySelector('.ui-item-bar');
   const bars = [
-    ['--item-bar-block-size', document.querySelector('.ui-item-bar')],
+    ['--bar-covers', itemBar],
     [
       '--writing-bar-block-size',
       form
@@ -680,10 +684,17 @@ if (form instanceof HTMLFormElement) {
     ],
   ].filter(([, bar]) => bar);
   const measure = () => {
-    for (const [size, bar] of bars)
-      if (getComputedStyle(bar).position === 'sticky')
-        root.style.setProperty(size, `${bar.getBoundingClientRect().height}px`);
-      else root.style.removeProperty(size);
+    const back = itemBar?.querySelector('.ui-item-bar-back');
+    itemBar?.toggleAttribute('data-one-row', itemBar.offsetHeight < 2 * back.offsetHeight);
+    for (const [size, bar] of bars) {
+      const { position, top } = getComputedStyle(bar);
+      if (position !== 'sticky') root.style.removeProperty(size);
+      else
+        root.style.setProperty(
+          size,
+          `${bar.getBoundingClientRect().height + Math.min(0, parseFloat(top))}px`
+        );
+    }
   };
   measure();
   if ('ResizeObserver' in window) {

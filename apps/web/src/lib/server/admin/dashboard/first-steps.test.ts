@@ -37,7 +37,7 @@ async function site() {
     dashboardSteps(
       who,
       { slug: 'wilg', defaultLocale: 'nl' },
-      { locale: 'nl', work: 'nl', pass: PASS, front: null, ...from }
+      { locale: 'nl', work: 'nl', site: PASS, pass: PASS, ...from }
     );
   const links = async (who?: Principal, from = {}) =>
     Object.fromEntries((await dashboard(who, from))!.map(({ step, href }) => [step, href]));
@@ -71,7 +71,7 @@ describe('the first steps on the dashboard', () => {
     const { links, run, admin, uow, me } = await site();
     await uow.run(admin, (ctx) => ctx.starter.keepSteps(['view'], new Date()));
     await run(useCases.updateSiteVisibility, admin, { visibility: 'public' });
-    const { view, signature } = await links(me, { pass: null, front: `${ORIGIN}/` });
+    const { view, signature } = await links(me, { site: `${ORIGIN}/`, pass: null });
     expect(view).toBe(`${ORIGIN}/`);
     expect(signature).toBe(`${ORIGIN}/petitie`);
   });

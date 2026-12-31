@@ -90,11 +90,7 @@
 <DetailPage
   title={m.filename}
   locale={data.locale}
-  breadcrumb={[
-    { label: data.tenant.name, href: base },
-    { label: t('admin.media.title'), href: data.backToList },
-    { label: m.filename },
-  ]}
+  breadcrumb={[{ label: t('admin.media.title'), href: data.backToList }, { label: m.filename }]}
   previewLabel={t('admin.media.preview')}
 >
   {#snippet notices()}

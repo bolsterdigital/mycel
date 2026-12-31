@@ -577,7 +577,6 @@
   .edition-panels section {
     border-block-end: var(--border-width) solid var(--color-border);
     padding-block: 1rem;
-    scroll-margin-block-start: 4rem;
   }
   .edition-panels form {
     display: grid;
@@ -600,7 +599,7 @@
   }
   .edition-preview {
     position: sticky;
-    inset-block-start: 1rem;
+    inset-block-start: calc(var(--bar-covers, 0px) + 1rem);
     min-inline-size: 0;
   }
   iframe {

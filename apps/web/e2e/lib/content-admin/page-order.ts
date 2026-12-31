@@ -68,7 +68,7 @@ export async function checkPageOrder(page: Page, word: string) {
     await expect(bulk).toBeHidden();
   } else await expect(bulk).toBeVisible();
 
-  // The title, a sort heading and a crumb: links by their place, with no line under them.
+  // The title, a sort heading and the bar's own: links by their place, with no line under them.
   const title = rows.first().locator('th > a');
   const look = (link: typeof title) =>
     link.evaluate((a) => {
@@ -87,7 +87,7 @@ export async function checkPageOrder(page: Page, word: string) {
   expect(rest.width, 'the title link fills its cell').toBeGreaterThanOrEqual(rest.cell - 34);
   for (const link of [
     page.locator('#content-table thead th a').first(),
-    page.locator('.ui-breadcrumb a').first(),
+    page.locator('.admin-bar .admin-site-name'),
   ])
     expect((await look(link)).line, 'navigation at rest').toBe('none');
   await title.hover();
