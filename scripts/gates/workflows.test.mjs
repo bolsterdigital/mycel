@@ -287,7 +287,7 @@ test('in verify.yml every layer runs unless reuse answered true, and only reuse 
 
 test('layer jobs own services and reserve time for unconditional, distinct retained evidence', () => {
   const jobs = jobsOf(verifyWorkflow());
-  assert.match(jobs.unit, /image: rustfs\/rustfs:1\.0\.1/);
+  assert.match(jobs.unit, /image: rustfs\/rustfs:1\.0\.7/);
   assert.doesNotMatch(jobs.browsers, /rustfs|BLOB_S3/);
   // No test runs in `checks`, so a database there could only hide one that does.
   assert.doesNotMatch(jobs.checks, /services:|rustfs|BLOB_S3|DATABASE_URL|^    env:/m);

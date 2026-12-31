@@ -33,7 +33,7 @@ services:
   # from environment variables alone, which a GitHub Actions service container needs.
   s3:
     profiles: ['blob']
-    image: rustfs/rustfs:1.0.1
+    image: rustfs/rustfs:1.0.7
     environment:
       RUSTFS_ACCESS_KEY: mycel
       RUSTFS_SECRET_KEY: mycel-s3-dev
