@@ -207,6 +207,19 @@ export function paymentRepository(trx: Kysely<Database>, tenantId: string): Paym
           sums.set(row.campaign_id, { amount: Number(row.amount), gifts: Number(row.gifts) });
       return sums;
     },
+    async recentlyRaised(campaignId, currency, from, limit) {
+      const found = await trx
+        .selectFrom('payments')
+        .select(['paid_at', 'amount'])
+        .where('campaign_id', '=', campaignId)
+        .where('status', '=', 'paid')
+        .where('currency', '=', currency)
+        .where('paid_at', '>=', from)
+        .orderBy('paid_at', 'desc')
+        .limit(limit)
+        .execute();
+      return found.map((row) => ({ at: new Date(row.paid_at!), amount: row.amount }));
+    },
     async due(before, limit) {
       const found = await rows()
         .where('status', 'in', ['created', 'open'])

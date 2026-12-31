@@ -39,6 +39,7 @@
 @import './blocks/chart.css' layer(components);
 @import './site-chrome.css' layer(components);
 @import './chrome/announcement.css' layer(components);
+@import './chrome/live-tally.css' layer(components);
 @import './controls/button.css' layer(components);
 
 /* A content column measured in the page's own `ch`, inherited as a length, so a heading with a

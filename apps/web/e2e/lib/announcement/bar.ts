@@ -24,6 +24,7 @@ import { tabStops } from '../focus/tab-stops';
 import { NARROW, forcedColorsProblems, layoutGate, setTextSize } from '../layout';
 import { isA11y } from '../project';
 import { shareCardOf } from '../published/share-cards';
+import { exerciseLiveTally } from './live';
 
 const LOCALES = ['nl', 'en'] as const;
 type Locale = (typeof LOCALES)[number];
@@ -39,6 +40,8 @@ const WORDS = {
   action: { nl: 'Zet ook je handtekening!', en: 'Please add your name now' },
 };
 const COUNT = { nl: 'ruim 1.200.000 handtekeningen', en: 'more than 1,200,000 signatures' };
+/** The same count once the script asked for it. */
+const EXACT = { nl: '1.299.999 handtekeningen', en: '1,299,999 signatures' };
 const EVENT = {
   startsAt: '2099-03-14T19:30',
   title: { nl: 'Bewonersavond', en: 'Neighbours evening' },
@@ -158,12 +161,12 @@ const barLink = (visitor: Page, locale: Locale, name: string | RegExp) =>
     .getByRole('complementary', { name: LANDMARK[locale], exact: true })
     .getByRole('link', { name, exact: true });
 
-/** One stop, whose ring stands inside the bar and around its words. */
+/** The link, and the button that pauses a live count: rings that stand inside the bar. */
 async function focusRing(visitor: Page, label: string) {
   const stops = await tabStops(visitor, '.site-announcement');
-  expect(stops, `the focus ring of ${label}`).toMatchObject([
-    { ring: true, hidden: false, struck: false },
-  ]);
+  const ring = { ring: true, hidden: false, struck: false };
+  const live = await visitor.locator('.sa-pause').count();
+  expect(stops, `the focus ring of ${label}`).toMatchObject(live ? [ring, ring] : [ring]);
 }
 
 /** Contrast in both schemes, focus, forced colours, and the narrow gate with enlarged text. */
@@ -243,7 +246,8 @@ export async function exerciseAnnouncementBar(visitor: Page) {
     expect((await status(locale, answer.etag)).status).toBe(304);
     await visitor.goto(at('over', locale));
     const { label, text, action } = WORDS;
-    const name = `${label[locale]} ${text[locale]} ${action[locale]} ${COUNT[locale]}`;
+    const count = (isA11y() ? EXACT : COUNT)[locale];
+    const name = `${label[locale]} ${text[locale]} ${action[locale]} ${count}`;
     await expect(barLink(visitor, locale, name)).toBeVisible();
     // Above the header and under the skip link, which stays the first stop on the page.
     await expect(visitor.locator('.public-skip + .site-announcement + .site-header')).toHaveCount(
@@ -251,6 +255,8 @@ export async function exerciseAnnouncementBar(visitor: Page) {
     );
     await measure(visitor, `announcement petition ${locale}`);
   }
+
+  await exerciseLiveTally(visitor, at('over'));
 
   const bar = visitor.locator('.site-announcement');
   await visitor.goto(at('search'));

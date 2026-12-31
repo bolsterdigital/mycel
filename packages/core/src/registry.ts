@@ -117,6 +117,9 @@ export const ANONYMOUS_USE_CASES: ReadonlySet<string> = new Set([
   'content.redirect.resolve',
   // An overview block: published, public revisions in one locale only, as cards.
   'content.overview.get',
+  // The count a visitor sees on the campaign's own page, and how long ago the latest acts in it
+  // were: nobody's name and no id (ADR 045 rule 13).
+  'campaign.live.get',
   // A feed and llms.txt: the same public cards, without noindex or canonical-elsewhere items.
   'content.feed.get',
   // The feed of a podcast that is on: public, indexable episodes only, without

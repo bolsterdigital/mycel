@@ -102,6 +102,15 @@ export function memoryPayments(
       }
       return sums;
     },
+    recentlyRaised: async (campaignId, currency, from, limit) =>
+      [...rows.values()]
+        .filter(
+          (p) => p.status === 'paid' && p.currency === currency && p.campaignId === campaignId
+        )
+        .flatMap((p) => (p.paidAt ? { at: new Date(p.paidAt), amount: p.amount } : []))
+        .filter(({ at }) => at >= from)
+        .sort((a, b) => b.at.getTime() - a.at.getTime())
+        .slice(0, limit),
     due: async (before, limit) =>
       structuredClone(
         [...rows.values()]

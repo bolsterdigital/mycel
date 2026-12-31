@@ -5,12 +5,13 @@
 
 import { describe, expect, it } from 'vitest';
 import { Invoker } from '../invoke.js';
-import { systemPrincipal } from '../principal.js';
+import { anonymousPrincipal, systemPrincipal } from '../principal.js';
 import { FakeClock, MemoryUnitOfWork, TENANT, expectCode, principal } from '../testing/index.js';
 import { buildRegistry, useCases } from '../use-cases.js';
 import { signConfirmToken } from '../mailing/confirmation.js';
 import { supporterIngestSubscriber } from '../supporters/service.js';
 import { PARTICIPATION_REQUESTED } from '../forms/events.js';
+import { exampleId } from '../util/ids.js';
 
 const HOUR = 3600_000;
 
@@ -325,5 +326,91 @@ describe('campaign participation (ADR 033)', () => {
     });
     expect(plain.status).toBe('accepted');
     expect(t.uow.store.outbox).toEqual([]);
+  });
+});
+
+describe('the live count (ADR 045 rule 13)', () => {
+  async function live() {
+    const t = await setup();
+    await t.publish();
+    await t.open();
+    const read = async () =>
+      (
+        await t.invoker.run(
+          useCases.getLiveCampaign,
+          anonymousPrincipal(TENANT, ['content:read']),
+          {
+            campaignId: t.campaign().id,
+          }
+        )
+      ).live;
+    const ages = async () => (await read())?.recent.map((act) => act.age);
+    return { ...t, read, ages };
+  }
+
+  it('gives a visitor the count and how long ago the latest signatures were, never whose', async () => {
+    const t = await live();
+    expect(await t.read()).toEqual({ participants: 0, raised: null, target: null, recent: [] });
+    await t.signAndConfirm('ans@example.org');
+    t.clock.advance(600_000);
+    await t.signAndConfirm('bob@example.org');
+    t.clock.advance(20_500);
+    const found = await t.read();
+    expect(found).toEqual({
+      participants: 2,
+      raised: null,
+      target: null,
+      recent: [
+        { age: 20, amount: null },
+        { age: 620, amount: null },
+      ],
+    });
+    // Past fifteen minutes a signature is in the count only.
+    t.clock.advance(300_000);
+    expect(await t.ages()).toEqual([320]);
+    t.clock.advance(HOUR);
+    expect(await t.read()).toMatchObject({ participants: 2, recent: [] });
+  });
+
+  it('forgets a signature that is withdrawn, and one whose supporter is erased', async () => {
+    const t = await live();
+    await t.signAndConfirm('ans@example.org');
+    await t.signAndConfirm('bob@example.org');
+    const [ans, bob] = [
+      (await t.supporterOf('ans@example.org'))!.id,
+      (await t.supporterOf('bob@example.org'))!.id,
+    ];
+    await t.invoker.run(useCases.withdrawParticipation, t.admin, {
+      campaignId: t.campaign().id,
+      supporterId: ans,
+    });
+    expect(await t.read()).toMatchObject({ participants: 1, recent: [{ age: 0 }] });
+    await t.invoker.run(useCases.eraseSupporter, t.admin, { supporterId: bob });
+    await t.uow.run(systemPrincipal(TENANT, 'test'), (ctx) => ctx.erasures.apply());
+    expect(await t.read()).toMatchObject({ participants: 1, recent: [] });
+  });
+
+  it('answers nothing for a hidden count, a closed campaign, a page nobody can open or no campaign', async () => {
+    const t = await live();
+    const of = async () => {
+      const { id, updatedAt } = await t.invoker.run(useCases.getCampaign, t.admin, {
+        campaignId: t.campaign().id,
+      });
+      return { campaignId: id, baseUpdatedAt: updatedAt };
+    };
+    const visible = async (counterVisible: boolean) =>
+      t.invoker.run(useCases.updateCampaign, t.admin, { ...(await of()), counterVisible });
+    await visible(false);
+    expect(await t.read()).toBeNull();
+    await visible(true);
+    expect(await t.read()).not.toBeNull();
+    await t.invoker.run(useCases.closeCampaign, t.admin, await of());
+    expect(await t.read()).toBeNull();
+    await t.invoker.run(useCases.openCampaign, t.admin, await of());
+    expect(await t.read()).not.toBeNull();
+    await t.invoker.run(useCases.unpublishItem, t.admin, { itemId: t.item.id, locale: 'nl' });
+    expect(await t.read()).toBeNull();
+    const unknown = { campaignId: exampleId(0xdead) };
+    expect(await t.invoker.run(useCases.getLiveCampaign, t.admin, unknown)).toEqual({ live: null });
   });
 });

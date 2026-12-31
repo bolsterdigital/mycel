@@ -26,6 +26,8 @@ export interface AnnouncementTally {
   /** The real number is higher than the one shown. */
   more: boolean;
   caption: string;
+  /** The sentences of the live tally, with `{n}` and `{amount}` for the script to fill. */
+  live: { spoken: string; single: string; several: string };
 }
 
 /** The start of an event as the blocks of a desk calendar. */
@@ -46,6 +48,8 @@ export interface AnnouncementBar {
   text: string;
   action: string;
   device: AnnouncementTally | AnnouncementDate | null;
+  /** Where the live tally of this bar asks for its count, on a page of the site; else absent. */
+  live?: string;
 }
 
 /** The words of a bar without its own: a campaign is called what its card calls it. */
@@ -71,7 +75,11 @@ export function roundedDown(n: number): number {
   return Math.floor(n / step) * step;
 }
 
-function countOf(people: PluralKey, tally: CampaignTally, t: Ui): AnnouncementTally | null {
+function countOf(
+  people: 'signup' | 'petition',
+  tally: CampaignTally,
+  t: Ui
+): AnnouncementTally | null {
   const { raised } = tally;
   // In whole units of the currency; the cents only make the real sum higher than the one shown.
   const exact = raised ? raised.amount / 100 : tally.participants;
@@ -81,10 +89,9 @@ function countOf(people: PluralKey, tally: CampaignTally, t: Ui): AnnouncementTa
     t.lang,
     raised ? { style: 'currency', currency: raised.currency, maximumFractionDigits: 0 } : {}
   ).formatToParts(shown);
-  const phrase = (n: string) =>
-    raised
-      ? fill(t('public.announcement.count.fundraiser'), { n })
-      : plural(t, people, shown, { n });
+  const counted: PluralKey = `public.announcement.count.${people}`;
+  const phrase = (n: string, of = shown) =>
+    raised ? fill(t('public.announcement.count.fundraiser'), { n }) : plural(t, counted, of, { n });
   const count = phrase(parts.map((p) => p.value).join(''));
   const more = exact > shown;
   return {
@@ -97,6 +104,12 @@ function countOf(people: PluralKey, tally: CampaignTally, t: Ui): AnnouncementTa
     more,
     // The same phrase without its number, which the tiles show.
     caption: phrase('').trim(),
+    live: {
+      // A count only grows while someone looks, so what the script says is never the singular.
+      spoken: phrase('{n}', 1_000),
+      single: t(`public.announcement.news.${raised ? 'fundraiser' : people}.single`),
+      several: t(`public.announcement.news.${raised ? 'fundraiser' : people}.several`),
+    },
   };
 }
 
@@ -131,7 +144,7 @@ export function announcementBar(
 ): AnnouncementBar {
   const t = ui(locale);
   const { kind, eventStartsAt } = announcement;
-  const people = `public.announcement.count.${kind === 'signup' ? 'signup' : 'petition'}` as const;
+  const people = kind === 'signup' ? 'signup' : 'petition';
   const standard = standardWords(kind, locale);
   return {
     href,

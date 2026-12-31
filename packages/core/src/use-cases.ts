@@ -54,6 +54,7 @@ import { getCampaignArrivals } from './campaigns/arrivals.js';
 import { getCampaignResult } from './campaigns/result.js';
 import { composeCampaign } from './campaigns/compose.js';
 import { getCampaignCard } from './campaigns/card.js';
+import { getLiveCampaign } from './campaigns/live.js';
 import {
   checkDonation,
   checkDonationReturn,
@@ -426,6 +427,7 @@ export const useCases = {
   getCampaign,
   getLandingCampaign,
   getCampaignCard,
+  getLiveCampaign,
   createDonation,
   checkDonation,
   checkDonationReturn,

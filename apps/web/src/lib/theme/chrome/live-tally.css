@@ -1,0 +1,271 @@
+/* What the announcement bar has more while its count moves (ADR 045 rule 13): wheels that roll, a
+   line that is typed beside them, and the button that pauses both. `static/_site/live-tally.js`
+   writes the attributes; without it the bar is the one of announcement.css, with the button's
+   place kept free. A wheel's position is an attribute and not a style, which the CSP refuses.
+   Rejected: a registered custom property per wheel (a style attribute again), and keeping the
+   place only once the script runs, which would move the words of every bar after it loads. */
+
+/* The strip in a wheel: nought to nine twice, so it always rolls forward and is put back unseen.
+   It overshoots a hair and settles, the click of a tally counter. */
+.sa-strip {
+  display: block;
+  white-space: pre;
+  transition: translate 900ms linear(0, 0.36 22%, 0.78 46%, 1.04 68%, 0.99 84%, 1);
+}
+.sa-wheel[data-snap] > .sa-strip {
+  transition: none;
+}
+/* The units first; every next wheel a little after its neighbour. */
+.sa-wheel[data-p='1'] > .sa-strip {
+  transition-delay: 60ms;
+}
+.sa-wheel[data-p='2'] > .sa-strip {
+  transition-delay: 120ms;
+}
+.sa-wheel[data-p='3'] > .sa-strip {
+  transition-delay: 180ms;
+}
+.sa-wheel[data-p='4'] > .sa-strip {
+  transition-delay: 240ms;
+}
+.sa-wheel[data-p='5'] > .sa-strip {
+  transition-delay: 300ms;
+}
+.sa-wheel[data-p='6'] > .sa-strip {
+  transition-delay: 360ms;
+}
+.sa-wheel[data-d='1'] > .sa-strip {
+  translate: 0 -5%;
+}
+.sa-wheel[data-d='2'] > .sa-strip {
+  translate: 0 -10%;
+}
+.sa-wheel[data-d='3'] > .sa-strip {
+  translate: 0 -15%;
+}
+.sa-wheel[data-d='4'] > .sa-strip {
+  translate: 0 -20%;
+}
+.sa-wheel[data-d='5'] > .sa-strip {
+  translate: 0 -25%;
+}
+.sa-wheel[data-d='6'] > .sa-strip {
+  translate: 0 -30%;
+}
+.sa-wheel[data-d='7'] > .sa-strip {
+  translate: 0 -35%;
+}
+.sa-wheel[data-d='8'] > .sa-strip {
+  translate: 0 -40%;
+}
+.sa-wheel[data-d='9'] > .sa-strip {
+  translate: 0 -45%;
+}
+.sa-wheel[data-d='10'] > .sa-strip {
+  translate: 0 -50%;
+}
+.sa-wheel[data-d='11'] > .sa-strip {
+  translate: 0 -55%;
+}
+.sa-wheel[data-d='12'] > .sa-strip {
+  translate: 0 -60%;
+}
+.sa-wheel[data-d='13'] > .sa-strip {
+  translate: 0 -65%;
+}
+.sa-wheel[data-d='14'] > .sa-strip {
+  translate: 0 -70%;
+}
+.sa-wheel[data-d='15'] > .sa-strip {
+  translate: 0 -75%;
+}
+.sa-wheel[data-d='16'] > .sa-strip {
+  translate: 0 -80%;
+}
+.sa-wheel[data-d='17'] > .sa-strip {
+  translate: 0 -85%;
+}
+.sa-wheel[data-d='18'] > .sa-strip {
+  translate: 0 -90%;
+}
+.sa-wheel[data-d='19'] > .sa-strip {
+  translate: 0 -95%;
+}
+
+/* The plus says the count is rounded down, so it leaves when the real one is there. */
+.sa-more {
+  transition: opacity 300ms ease-out;
+}
+.sa-wheels[data-exact] > .sa-more {
+  opacity: 0;
+}
+
+/* The caption and the line share one place. */
+.site-announcement[data-live] .sa-caption {
+  display: grid;
+}
+.sa-rest,
+.sa-news {
+  grid-area: 1 / 1;
+  min-inline-size: 0;
+}
+.sa-news,
+.sa-news-todo,
+.sa-device[data-news] .sa-rest {
+  visibility: hidden;
+}
+.sa-device[data-news] .sa-news {
+  visibility: visible;
+  font-weight: 600;
+}
+.sa-device[data-news] .sa-news-todo {
+  visibility: hidden;
+}
+.sa-device[data-news='leaving'] .sa-news {
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+}
+/* The caret after the last letter: three blinks when the line is there, then gone. */
+.sa-news-done {
+  position: relative;
+}
+.sa-device:is([data-news='typing'], [data-news='typed']) .sa-news-done::after {
+  content: '';
+  position: absolute;
+  inset-block: 0.1em;
+  inset-inline-start: calc(100% + 0.125rem);
+  inline-size: 0.125rem;
+  background: currentColor;
+}
+.sa-device[data-news='typed'] .sa-news-done::after {
+  animation: sa-caret 420ms steps(1) 3 forwards;
+}
+@keyframes sa-caret {
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* The button: a sign and a word, a full target, in the corner beside the words. */
+.sa-pause {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-block-size: var(--tap);
+  /* The general button is at most its track wide, which the margin below makes too narrow. */
+  max-inline-size: none;
+  min-inline-size: var(--tap);
+  /* Room for the ring around the words, taken from the gutter: they end where the header does. */
+  --sa-ring-room: min(0.625rem, var(--gutter));
+  padding: 0 var(--sa-ring-room);
+  margin-inline-end: calc(-1 * var(--sa-ring-room));
+  /* Seen only in forced colours, where nothing else says it is a button. */
+  border: 1px solid transparent;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+/* Its place is kept from the first paint, so nothing moves when the script shows it. */
+.sa-pause[hidden] {
+  display: inline-flex;
+  visibility: hidden;
+}
+/* Two bars, never squeezed: when they touch they read as a block. */
+.sa-pause::before {
+  content: '';
+  flex: none;
+  box-sizing: border-box;
+  inline-size: 0.5625rem;
+  block-size: 0.6875rem;
+  border-inline: 0.1875rem solid currentColor;
+}
+.sa-pause[data-paused]::before {
+  inline-size: 0;
+  border-block: 0.34375rem solid transparent;
+  border-inline-start: 0.5625rem solid currentColor;
+  border-inline-end: 0;
+}
+.sa-pause-words {
+  display: grid;
+  text-align: start;
+  white-space: nowrap;
+}
+.sa-pause-words > span {
+  grid-area: 1 / 1;
+}
+.sa-pause:not([data-paused]) .sa-pause-off,
+.sa-pause[data-paused] .sa-pause-on {
+  visibility: hidden;
+}
+.sa-pause:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.sa-pause:focus-visible {
+  outline: 0.125rem solid currentColor;
+  outline-offset: -0.25rem;
+  border-radius: 0.125rem;
+  box-shadow: none;
+}
+
+/* Narrow: the link has the whole bar and the button lies in its corner, beside the first row. */
+.site-announcement[data-live] .sa-inner {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.site-announcement[data-live] .sa-link {
+  grid-area: 1 / 1 / 2 / -1;
+  grid-template-columns: subgrid;
+}
+.site-announcement[data-live] .sa-message {
+  grid-column: 1;
+  padding-inline-end: 0.5rem;
+}
+.site-announcement[data-live] .sa-device {
+  grid-column: 1 / -1;
+}
+.sa-pause {
+  grid-area: 1 / 2;
+  align-self: start;
+  z-index: 1;
+}
+/* Wide: one row, the button at its end. */
+@container site-announcement (inline-size >= 48rem) {
+  .site-announcement[data-live] .sa-inner {
+    column-gap: 1.25rem;
+  }
+  .site-announcement[data-live] .sa-link {
+    grid-area: 1 / 1;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+  .site-announcement[data-live] .sa-device {
+    grid-column: 2;
+  }
+  .sa-pause {
+    align-self: center;
+  }
+}
+/* Very narrow, or enlarged text on a phone: the button has a row of its own. */
+@container site-announcement (inline-size < 20rem) {
+  .site-announcement[data-live] .sa-inner,
+  .site-announcement[data-live] .sa-link {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .site-announcement[data-live] .sa-message {
+    padding-inline-end: 0;
+  }
+  .sa-pause {
+    grid-area: 2 / 1;
+    justify-self: start;
+    margin-inline-start: calc(-1 * var(--sa-ring-room));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sa-strip,
+  .sa-more {
+    transition: none;
+  }
+}

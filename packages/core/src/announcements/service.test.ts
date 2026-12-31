@@ -387,6 +387,22 @@ describe('checking a bar before it is saved', () => {
   });
 });
 
+describe('checking a change of where the bar that shows leads', () => {
+  it('names no other bar: visitors see this one until the change is saved', async () => {
+    for (const first of ['item', 'address']) {
+      const t = setup();
+      await t.bar(await t.item('over-ons'), { text: { nl: 'Wacht erachter' } });
+      t.clock.advance(1000);
+      const from = first === 'item' ? await t.item('eerst') : '/steun';
+      const live = await t.bar(from, { text: { nl: 'Nu te zien' } });
+      for (const next of [from, await t.item('ander'), '/elders']) {
+        const change = { announcementId: live.id, target: to(next), text: live.text };
+        expect((await t.check(change)).showing, `${first} to ${next}`).toBeNull();
+      }
+    }
+  });
+});
+
 describe('when a bar ends (rule 4)', () => {
   it('ends a petition bar when someone closes the campaign before its closing date', async () => {
     const t = setup();

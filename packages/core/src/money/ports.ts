@@ -192,6 +192,13 @@ export interface PaymentRepository {
     campaignIds: readonly string[],
     currency: string
   ): Promise<Map<string, { amount: number; gifts: number }>>;
+  /** The latest of those payments that were paid from `from` on, newest first. */
+  recentlyRaised(
+    campaignId: string,
+    currency: string,
+    from: Date,
+    limit: number
+  ): Promise<{ at: Date; amount: number }[]>;
   /** Payments not yet settled (`created`, `open`) and unchanged since `before`, oldest first. */
   due(before: string, limit: number): Promise<Payment[]>;
   /** Append-only: an entry is never changed or removed. */

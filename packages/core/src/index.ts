@@ -13,6 +13,7 @@ export * from './campaigns/result.js';
 export * from './campaigns/arrivals.js';
 export * from './campaigns/compose.js';
 export * from './campaigns/card.js';
+export * from './campaigns/live.js';
 export * from './money/model.js';
 export * from './money/ports.js';
 export { dispatchRefund } from './money/refunds.js';

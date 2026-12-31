@@ -48,6 +48,20 @@ export async function tallies(
 export const tallyOf = async (ctx: TransactionContext, campaign: Campaign): Promise<Tally> =>
   (await tallies(ctx, [campaign])).get(campaign.id)!;
 
+/** The latest acts in the count since `from`, newest first: when, and for a fundraiser how much. */
+export const recentActs = async (
+  ctx: TransactionContext,
+  campaign: Campaign,
+  from: Date,
+  limit: number
+): Promise<{ at: Date; amount: number | null }[]> =>
+  campaign.kind === 'fundraiser'
+    ? ctx.payments.recentlyRaised(campaign.id, CURRENCY, from, limit)
+    : (await ctx.campaigns.recentParticipations(campaign.id, from, limit)).map((at) => ({
+        at,
+        amount: null,
+      }));
+
 /** How many of the acts in the count have each class of arrival, in the unit of the kind. */
 export const arrivalCountsOf = (ctx: TransactionContext, campaign: Campaign) =>
   campaign.kind === 'fundraiser'

@@ -314,7 +314,8 @@ export const checkAnnouncement = defineUseCase({
 
     const running = await ctx.announcements.running(now);
     const bars = together(running, [bar]);
-    const facts = await factsOf(ctx, bars, locale, now);
+    // The stored target of the bar as well as the one it would get: `today` needs the first.
+    const facts = await factsOf(ctx, [...running, bar], locale, now);
     const then = placeAnnouncements(bars, facts);
     const today = placeAnnouncements(running, facts);
     const plain = placeAnnouncements([{ ...bar, end: byItself }], facts).get(bar.id)!;
