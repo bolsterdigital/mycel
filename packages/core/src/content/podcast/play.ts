@@ -23,18 +23,13 @@
 // would stop the listen). For a restricted episode also a grant that carries the access itself, as
 // a signed media path does: it would play on after the support ended.
 import type { TransactionContext } from '../../ports.js';
+import { grantSeconds } from '../../media/video-audio.js';
 import { hasAccess } from '../access/model.js';
 import { readerAccess } from '../access/projection.js';
 import type { PublishedItem } from '../public.js';
 import type { ContentDocument } from '../model.js';
 import { episodeAudioVersion, type EpisodeAudio } from './episode-audio.js';
 import { publishedArticle, type PodcastFile } from './episodes.js';
-
-const HOUR = 3600;
-
-/** A grant lasts twice the length of the file, an hour at least and a day at most. */
-const lifetime = (durationMs: number) =>
-  Math.min(Math.max(Math.ceil((2 * durationMs) / 1000), HOUR), 24 * HOUR);
 
 export interface EpisodePlacement {
   itemId: string;
@@ -98,7 +93,7 @@ export async function grantEpisodeAudio(
   const file = doc && (await ownAudio(ctx, doc));
   if (!doc || !file) return null;
   const issued = Math.floor(ctx.clock.now().getTime() / 1000);
-  const expires = issued + lifetime(file.durationMs!);
+  const expires = issued + grantSeconds(file.durationMs!);
   const signed =
     doc.access.level === 'public'
       ? token(ctx.principal.tenantId, target, file.id, expires)

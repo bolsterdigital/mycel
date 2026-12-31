@@ -127,6 +127,10 @@
         type="module"
         src="/_site/read-along.js"
       ></script>{/if}
+    {#if data.view === 'item' && data.intro.recording?.play && data.intro.recording.listen}<script
+        type="module"
+        src="/_site/watch-or-listen.js"
+      ></script>{/if}
     {#if data.consent}
       <link rel="stylesheet" href="/_site/consent.css" />
       <script

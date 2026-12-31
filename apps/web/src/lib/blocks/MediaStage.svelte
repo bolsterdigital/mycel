@@ -11,7 +11,11 @@
      search share a row, and its find buttons and "back to now" only appear when they can act.
      While it plays and the reader scrolls past it, the script docks the player in a corner with a
      close button (`is-docked` on the stage; the player is never moved, which would restart it).
-     Rejected: a live region for the running text (a screen reader would talk over the recording),
+     A recording with ready sound of its own offers a choice of two under the picture, watch or
+     listen (ADR 040, amendment). Both are submit buttons of the play form, so without JavaScript
+     each opens its player page; with it `/_site/watch-or-listen.js` switches in this place, at the
+     same second, and marks the one that plays.
+     Rejected: radio buttons for that choice (a change of value would start sound), a live region for the running text (a screen reader would talk over the recording),
      links per line (`?t=` starts at a moment only with the script; without it is a reload) and a
      chapters tab beside the read-along (the same list twice, one of them hidden). -->
 <script lang="ts">
@@ -45,6 +49,19 @@
     </ManagedVideo>
     {#if recording.play}
       <button type="button" class="media-undock" data-undock hidden>{t('video.dock.close')}</button>
+      {#if recording.listen}
+        <div class="media-modes" role="group" aria-label={t('video.mode')}>
+          {#each ['watch', 'listen'] as const as mode (mode)}
+            <button
+              type="submit"
+              class="media-mode"
+              form="play-{recording.id}"
+              name="mode"
+              value={mode}>{t(`video.mode.${mode}`)}</button
+            >
+          {/each}
+        </div>
+      {/if}
       <div class="media-controls" data-media-controls hidden>
         {#if recording.transcript.length}
           <fieldset class="caption-modes">

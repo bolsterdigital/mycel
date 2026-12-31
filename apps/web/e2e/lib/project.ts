@@ -35,7 +35,7 @@ export const flowLocale = ({}: object, use: (locale: string) => Promise<void>) =
 // campaign's form (MY-341), the lightbox of an image that opens
 // larger, the site navigation's enhancement (ADR 036 rule 12), the "read more" of a full
 // campaign card's long text (ADR 038 amendment), the floating pairs between pages (MY-269), a
-// managed video playing in the page after its press, a media article's read-along (MY-305) and
+// managed video playing in the page after its press, a media article's read-along (MY-305) and its choice to watch or listen, and
 // the button that copies a reader's own podcast address (ADR 048), all plain modules from the site's own origin. One list, so a spec that counts the other scripts
 // on a page does not spell it again.
 // Rejected: each spec naming the files it expects, which drifted into four copies of one selector.
@@ -57,6 +57,7 @@ export const PUBLIC_SCRIPTS = [
   '/_site/embed.js',
   '/_site/managed-video.js',
   '/_site/read-along.js',
+  '/_site/watch-or-listen.js',
   '/_site/episode-audio.js',
   '/_site/copy-address.js',
   TRANSITIONS_SCRIPT,

@@ -170,6 +170,18 @@
   min-width: 0;
   background: black;
 }
+/* While the reader listens (watch-or-listen.js) the picture is away and the poster shows, with the
+   browser's own audio player along its foot. */
+.video-player .managed-video[hidden] {
+  display: none;
+}
+.video-player .managed-audio {
+  z-index: 1;
+  align-self: end;
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
 .managed-video-unavailable {
   margin-block: 0.5em 0;
 }

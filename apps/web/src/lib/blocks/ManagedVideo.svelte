@@ -59,6 +59,7 @@
           <form
             method="POST"
             action={withBase(model.base, block.play)}
+            id={header && block.listen ? `play-${block.id}` : undefined}
             data-managed-video
             data-title={block.title}
             data-lang={model.locale}

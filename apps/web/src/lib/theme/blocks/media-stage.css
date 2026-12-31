@@ -47,11 +47,52 @@
 }
 .media-caption-line[hidden],
 .media-controls[hidden],
+.caption-modes[hidden],
 .media-undock[hidden],
 .read-along-search[hidden],
 .read-along-find[hidden],
 .read-along-now[hidden] {
   display: none;
+}
+
+/* Watch or listen: two halves of one choice right under the picture. The one that plays is filled
+   with the primary pair and has a heavy line under its word, so it does not rest on colour alone. Not the
+   shared `.button`: that inverts on focus, which would make a press look undone. */
+.media-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.media-mode {
+  flex: 0 1 auto;
+  min-inline-size: 7rem;
+  min-block-size: var(--tap);
+  padding: 0.375rem 1rem;
+  border: 2px solid var(--color-body-fg);
+  border-radius: var(--button-radius, var(--radius-control, var(--radius)));
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--color-body-fg);
+  background: var(--color-body-bg);
+  cursor: pointer;
+}
+.media-mode[aria-pressed='true'] {
+  color: var(--color-primary-fg);
+  background: var(--color-primary-bg);
+  text-decoration: underline;
+  text-decoration-thickness: 0.15em;
+  text-underline-offset: 0.3em;
+}
+.media-mode:not([aria-pressed='true']):hover {
+  text-decoration: underline;
+}
+.media-mode:active {
+  translate: 0 1px;
+}
+.media-mode:focus-visible {
+  outline: 2px solid var(--color-body-fg);
+  outline-offset: 2px;
 }
 
 /* Captions and sharing on one row: the legend is a flex item beside its choices (floated, so the
@@ -409,6 +450,9 @@
 }
 
 @media (forced-colors: active) {
+  .media-mode[aria-pressed='true'] {
+    outline: 2px solid Highlight;
+  }
   .media-chapter[aria-current='true'] {
     border-color: Highlight;
     outline: 2px solid Highlight;

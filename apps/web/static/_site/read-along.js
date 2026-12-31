@@ -23,8 +23,10 @@
 // managed-video.js in the document. It sets no HTML and no style attribute (Trusted Types and the CSP
 // stay as they are): text through `textContent`, state through attributes the stylesheet reads.
 // The player is the page's own `<video>` (managed-video.js), handed over in a `managed-video`
-// event on its form once its sources are set; the placement and the grant stay the server's. Rejected: a player of our own around the native one
-// (the native controls stay) and the provider's player API (a third-party script in the page).
+// event on its form once its sources are set, or the `<audio>` in its place while the reader
+// listens (watch-or-listen.js); the placement and the grant stay the server's. Rejected: a player
+// of our own around the native one (the native controls stay) and the provider's player API (a
+// third-party script in the page).
 
 export const CAPTION_MODES = ['showing', 'hidden', 'disabled'];
 const isCaptions = (track) => track.kind === 'captions' || track.kind === 'subtitles';
@@ -118,6 +120,7 @@ function enhance(stage) {
   const now = panel?.querySelector('[data-read-along-now]') ?? null;
   const controls = stage.querySelector('[data-media-controls]');
   const captionLine = stage.querySelector('[data-caption-line]');
+  const captionModes = stage.querySelector('.caption-modes');
   const radios = [...stage.querySelectorAll('.caption-modes input[type="radio"]')];
   const share = stage.querySelector('[data-share]');
   const shareStatus = stage.querySelector('[data-share-status]');
@@ -191,6 +194,7 @@ function enhance(stage) {
       .join('\n');
   }
   const bound = new WeakSet();
+  const known = new WeakSet();
   function watchTracks(element) {
     const tracks = element.textTracks;
     const bind = (track) => {
@@ -206,7 +210,7 @@ function enhance(stage) {
     // The player's own menu can switch the captions too; follow it and remember that choice.
     tracks.addEventListener('change', () => {
       const chosen = captionTrack(element)?.mode;
-      if (!chosen || chosen === mode) return;
+      if (element !== video || !chosen || chosen === mode) return;
       mode = chosen;
       try {
         localStorage.setItem(STORE, mode);
@@ -256,14 +260,27 @@ function enhance(stage) {
   function attach(element) {
     if (video === element) return;
     video = element;
-    element.addEventListener('play', () => {
-      dismissed = false;
-      updateDock();
-    });
-    element.addEventListener('pause', updateDock);
-    element.addEventListener('timeupdate', () => follow(element.currentTime));
-    element.addEventListener('seeked', () => follow(element.currentTime));
-    watchTracks(element);
+    // Listening has no picture to put a caption in or under; the transcript stands beside it.
+    if (captionModes) captionModes.hidden = element.localName === 'audio';
+    if (!known.has(element)) {
+      known.add(element);
+      // An element the reader left for the other one says nothing more about the moment.
+      const current = (run) => () => {
+        if (element === video) run();
+      };
+      const here = current(() => follow(element.currentTime));
+      element.addEventListener(
+        'play',
+        current(() => {
+          dismissed = false;
+          updateDock();
+        })
+      );
+      element.addEventListener('pause', current(updateDock));
+      element.addEventListener('timeupdate', here);
+      element.addEventListener('seeked', here);
+      watchTracks(element);
+    }
     applyCaptions();
     if (startAt !== null) {
       seek(element, startAt, false);

@@ -33,6 +33,7 @@
             <form
               method="POST"
               action="/_video/nl/article/drie-jaar/film"
+              id="play-film"
               data-managed-video=""
               data-title="Het gesprek"
               data-lang="nl"
@@ -60,6 +61,13 @@
         </div>
       </div>
       <button type="button" class="media-undock" data-undock="" hidden="">Sluit speler</button>
+      <div class="media-modes" role="group" aria-label="Kijken of luisteren">
+        <button type="submit" class="media-mode" form="play-film" name="mode" value="watch">
+          Kijken</button
+        ><button type="submit" class="media-mode" form="play-film" name="mode" value="listen">
+          Luisteren
+        </button>
+      </div>
       <div class="media-controls" data-media-controls="" hidden="">
         <fieldset class="caption-modes">
           <legend>Ondertitels</legend>

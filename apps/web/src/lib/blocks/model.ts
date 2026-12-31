@@ -447,6 +447,11 @@ export type RenderBlock = { id: string } & (
       play: string | null;
       /** The CDN origin playback reaches, for the page's CSP; null when there is no `play`. */
       origin: string | null;
+      /**
+       * The recording can also be listened to, in step with its picture (ADR 040, amendment): the
+       * same play action grants its sound. Only the recording on top offers the choice.
+       */
+      listen?: boolean;
       /** The page's `?t=` moment in whole seconds, on the recording on top only (MY-305). */
       start?: number;
     }

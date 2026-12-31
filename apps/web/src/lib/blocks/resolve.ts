@@ -875,6 +875,7 @@ export async function resolveDocument(
           chapters: options.videoRoute && video?.playable ? video.chapters : [],
           play: video?.playable && options.videoRoute ? `${options.videoRoute}/${id}` : null,
           origin: (options.videoRoute && video?.origin) || null,
+          ...(options.videoRoute && video?.listen ? { listen: true } : {}),
         };
       }
       case 'chart': {

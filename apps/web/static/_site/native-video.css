@@ -15,6 +15,10 @@ video {
   aspect-ratio: 16 / 9;
   background: black;
 }
+audio {
+  display: block;
+  inline-size: 100%;
+}
 a {
   display: inline-flex;
   align-items: center;
