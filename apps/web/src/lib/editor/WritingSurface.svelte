@@ -375,6 +375,8 @@
     }
     // The SSR preview has already laid out these words and cards. Preserve card references above,
     // then let TipTap own the same host instead of appending a second copy of the document.
+    // Without them the page is shorter for a moment, and Safari scrolls up to what is left.
+    const stood = scrollY;
     if (preview) host.replaceChildren();
     const baseCardIds = new Set([
       ...removedCardIds,
@@ -543,6 +545,7 @@
     });
     editor = instance;
     const unfollow = formatting.attach(instance);
+    if (scrollY !== stood) scrollTo({ top: stood, behavior: 'instant' });
     if (article) {
       host
         .closest('form')

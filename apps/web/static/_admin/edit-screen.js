@@ -12,7 +12,8 @@
 //   block at rest that opens it, with a text block's words brought up to date when it closes
 //   and a click on them landing in the field they came from;
 // - focus after a round trip lands where the action was: the moved block's "More actions", the
-//   copy's or neighbour's "Edit", the first field of a new block;
+//   copy's or neighbour's "Edit", the first field of a new block, and after a save the line someone
+//   was writing on (save-place.js);
 // - a link or a refused control inside a closed fold opens that fold first (the tabs script
 //   shows a hidden tab the same way), so the browser can scroll to it and focus it; one of a
 //   gallery's photos opens the dialog of that photo;
@@ -31,12 +32,14 @@
 // typed and typed back still counts as a change, which errs on the side of asking).
 import { selectBlockName } from './block-name.js';
 import { updateLength } from './row-length.js';
+import { forget, giveBack, isField, keep } from './save-place.js';
 
 const form = document.getElementById('item-edit');
 
 if (form instanceof HTMLFormElement) {
   const state = document.querySelector('[data-save-state]');
-  const saveButton = document.querySelector('button[form="item-edit"][formaction^="?/save&"]');
+  const SAVE = 'button[form="item-edit"][formaction^="?/save&"]';
+  const saveButton = document.querySelector(SAVE);
   /** Controls that choose an action rather than change the document. */
   const IGNORED = /^(insertType\.|at\.|pick\.|patternId$)/;
   // A refused save comes back with what was typed, still unsaved: leaving asks from the start.
@@ -86,9 +89,16 @@ if (form instanceof HTMLFormElement) {
     }
     return near;
   };
+  /** The field someone was in, also once a click on a Save button took the focus from it. */
+  let writing = null;
+  form.addEventListener('focusin', ({ target }) => {
+    if (!target.matches(SAVE)) writing = isField(target) ? target : null;
+  });
   form.addEventListener('submit', (event) => {
     submitting = true;
     say('saving');
+    if (event.submitter?.matches(SAVE)) keep(form, writing);
+    else forget();
     const near = form.elements.namedItem('nearBlock');
     if (near instanceof HTMLInputElement) near.value = nearestPlace();
     // Another listener (the article writer with an unfinished card) may still stop the submit;
@@ -608,7 +618,10 @@ if (form instanceof HTMLFormElement) {
     control?.focus({ preventScroll: true });
   });
 
-  /** After a round trip: focus the control the action belongs to (brief § A6). */
+  /**
+   * After a round trip: focus the control the action belongs to (brief § A6). Returns what puts the
+   * page at that block.
+   */
   const land = () => {
     const id = decodeURIComponent(location.hash.slice(1));
     const target = id && document.getElementById(id);
@@ -639,25 +652,68 @@ if (form instanceof HTMLFormElement) {
       return;
     }
     if (!head && !target.matches('.ui-block-card-fold, [data-block-card]')) return;
-    // Blocks above it may have collapsed again since the browser scrolled here.
-    if (head) target.scrollIntoView({ block: 'start' });
+    // Blocks above it may have collapsed again since the browser scrolled here, and the writer had
+    // no text for a moment while it started.
+    const stand = () => target.scrollIntoView({ block: 'start', behavior: 'instant' });
     // A fold has its "Edit"; a head, or a block without fields, has only its actions to land on.
     const control =
       target.querySelector(':scope > summary') ??
       target.closest('[data-block-card]')?.querySelector('details.ui-block-card-more > summary');
     control?.focus({ preventScroll: true });
+    return stand;
   };
-  land();
+
+  // What the bars at the top cover, before anything lands below them: the item bar, whose title may
+  // wrap (ui.css `--item-bar-block-size`), and the formatting bar under it while one text is the
+  // whole screen. A bar that scrolls along covers nothing, so the stylesheet's own value holds.
+  // Rejected: the formatting bars of blocks too. Each stops with its own text, so a landing at a
+  // block is never under one.
+  const root = document.documentElement;
+  const bars = [
+    ['--item-bar-block-size', document.querySelector('.ui-item-bar')],
+    [
+      '--writing-bar-block-size',
+      form
+        .querySelector('[data-article-writer]')
+        ?.closest('.ui-writing-sheet')
+        ?.querySelector('.ui-writing-sheet-toolbar'),
+    ],
+  ].filter(([, bar]) => bar);
+  const measure = () => {
+    for (const [size, bar] of bars)
+      if (getComputedStyle(bar).position === 'sticky')
+        root.style.setProperty(size, `${bar.getBoundingClientRect().height}px`);
+      else root.style.removeProperty(size);
+  };
+  measure();
+  if ('ResizeObserver' in window) {
+    const observer = new ResizeObserver(measure);
+    for (const [, bar] of bars) observer.observe(bar);
+    window.addEventListener('resize', measure);
+  }
+
+  const refused = !!state?.hasAttribute('data-refused') || !!dropped;
+  if (refused) forget();
+  const stand = giveBack(form, reveal) ?? land();
+  stand?.();
   // Chromium and Safari go to the fragment once the last script of the page has run, which can be
-  // after this one, and take the focus away there. What has it by then gets it back.
-  if (location.hash)
-    document.addEventListener('DOMContentLoaded', () => {
+  // after this one, and take the focus away there. What has it by then gets it back, and the page
+  // stands where it stood, unless someone moved it meanwhile.
+  if (location.hash && document.readyState !== 'complete') {
+    let moved = false;
+    for (const act of ['wheel', 'touchstart', 'pointerdown', 'keydown'])
+      window.addEventListener(act, () => (moved = true), { once: true, passive: true });
+    const settle = () => {
       const had = document.activeElement;
-      const giveBack = () => {
+      const again = () => {
         if (document.activeElement === document.body) had?.focus({ preventScroll: true });
+        if (!moved) stand?.();
       };
-      requestAnimationFrame(() => requestAnimationFrame(giveBack));
-    });
+      requestAnimationFrame(() => requestAnimationFrame(again));
+    };
+    document.addEventListener('DOMContentLoaded', settle);
+    window.addEventListener('load', settle);
+  }
 
   // A refused save comes back without a hash: the words are in the summary and at the field, and
   // the block they concern is open (#159). The first refused field that can take focus gets it; a
@@ -812,21 +868,6 @@ if (form instanceof HTMLFormElement) {
       summary?.focus({ preventScroll: true });
       summary?.scrollIntoView({ block: 'nearest' });
     });
-  }
-
-  // The bar's real height while it stays in view (ui.css `--item-bar-block-size`): a long title
-  // wraps it to two lines, and the open preview and a fragment then start below that, not under
-  // it. Where the bar scrolls along, the stylesheet's own value (none) holds.
-  const bar = document.querySelector('.ui-item-bar');
-  if (bar instanceof HTMLElement && 'ResizeObserver' in window) {
-    const root = document.documentElement;
-    const measure = () => {
-      if (getComputedStyle(bar).position === 'sticky')
-        root.style.setProperty('--item-bar-block-size', `${bar.getBoundingClientRect().height}px`);
-      else root.style.removeProperty('--item-bar-block-size');
-    };
-    new ResizeObserver(measure).observe(bar);
-    window.addEventListener('resize', measure);
   }
 
   // Ready: tests wait for this instead of a timeout.
