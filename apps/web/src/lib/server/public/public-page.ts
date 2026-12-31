@@ -89,7 +89,7 @@ import { sectionPath } from '../../public/section-path.js';
 import { personPath } from '../../public/person-path.js';
 import { ui } from '../../../i18n/index.js';
 import { withArrival } from './forms/arrival.js';
-import { READER_COOKIE, READER_PATH, readerOfRequest } from './reader.js';
+import { READER_COOKIE, READER_FEEDS_PATH, READER_PATH, readerOfRequest } from './reader.js';
 import { ogLocales } from './share-locale.js';
 import { sitePath, siteTenant, siteUrls, type Site } from '../site.js';
 import { brandPath, siteBrand, siteChrome, siteNavigation, siteTheme } from './theme.js';
@@ -142,6 +142,8 @@ export interface PublicGate {
   action: { href: string; path: string; label: string } | null;
   /** Become a member: the tier's signup page. */
   join: { href: string; path: string; label: string; other: string } | null;
+  /** On an episode: where a member makes a podcast address of their own (ADR 048). */
+  app: { href: string; label: string } | null;
 }
 
 export interface PublicItem {
@@ -317,6 +319,7 @@ export async function loadPublicItem(
     locale,
     defaultLocale: tenant.defaultLocale,
     sitePath: (path) => sitePath(site, path),
+    personalPath: READER_FEEDS_PATH,
     cover: (show) => archiveImage(source, locale)(show.imageId, show.imagePlacement),
   });
   if (intro.meta && item.section)
@@ -524,9 +527,16 @@ function gateOf(site: Site, item: PublishedItem, locale: string): PublicGate {
         other: t(prompt === 'tier' ? 'reader.gate.join.account' : 'reader.gate.join.signin'),
       }
     : null;
+  // An episode is also heard in a podcast app, at the member's own address. Not for a reader
+  // whose access does not reach this episode: their address would leave it out as well.
+  const app =
+    item.podcast?.kind === 'episode' && prompt !== 'tier'
+      ? { href: sitePath(site, READER_FEEDS_PATH), label: t('public.podcasts.personal') }
+      : null;
   if (prompt === 'tier')
     return {
       prompt,
+      app,
       title: t('reader.gate.tier.title'),
       body: t(join ? 'reader.gate.join.body' : 'reader.gate.tier.body'),
       action: {
@@ -540,6 +550,7 @@ function gateOf(site: Site, item: PublishedItem, locale: string): PublicGate {
   const path = `${READER_PATH}?return=${encodeURIComponent(back)}`;
   return {
     prompt,
+    app,
     title: t(join ? 'reader.gate.join.title' : 'reader.gate.signin.title'),
     body: t(
       join

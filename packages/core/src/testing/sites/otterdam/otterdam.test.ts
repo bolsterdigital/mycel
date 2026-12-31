@@ -102,7 +102,7 @@ describe('Otterdam is complete', () => {
       (i) => i.publishedAt && !i.key.startsWith('test-') && !OTTERDAM.editions?.includes(i.key)
     );
     const dates = published.map((i) => i.publishedAt!).sort();
-    expect(published.length).toBe(22);
+    expect(published.length).toBe(23);
     expect(Date.parse(dates.at(-1)!) - Date.parse(dates[0]!)).toBeGreaterThan(400 * 86_400_000);
   });
 });
@@ -262,6 +262,8 @@ describe('seedSite with Otterdam', () => {
       };
       expect(await heard()).toContain('De zoutmeter piept');
       expect(await heard()).not.toContain('Nieuw: de podcast');
+      // And the episode for members is in no public feed (ADR 048 rule 6).
+      expect(await heard()).not.toContain('Een nacht op de oever');
 
       // Once the video is there, a run adds its episode and nothing else.
       const store = uow.store.for(TENANT);

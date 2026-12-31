@@ -28,4 +28,7 @@
       <a class="button" href={gate.action.href} rel="nofollow">{gate.action.label}</a>
     </div>
   {/if}
+  {#if gate.app}
+    <p><a href={gate.app.href} rel="nofollow">{gate.app.label}</a></p>
+  {/if}
 </section>

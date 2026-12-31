@@ -19,6 +19,8 @@ export const publicSite = {
   'public.podcasts.episodes': 'Episodes',
   'public.podcasts.news': 'News about this podcast',
   'public.podcasts.empty': 'No episodes yet.',
+  'public.podcasts.personal': 'Member? Follow the episodes for members in your podcast app too',
+  'public.podcasts.personal.listen': 'Listen to this episode in your podcast app',
   'public.podcasts.season': 'Season {season}',
   'public.podcasts.episode': 'Episode {number}',
   'public.podcasts.seasonEpisode': 'Season {season}, episode {number}',
@@ -389,6 +391,40 @@ export const publicSite = {
     'We keep only when you last signed in. We do not keep track of what you read.',
   'reader.account.session': 'You are signed in on this device until {date}.',
   'reader.signout.submit': 'Sign out',
+  'reader.feeds.title': 'Podcasts in your own app',
+  'reader.feeds.intro':
+    'Some episodes are for members only. With an address of your own you follow a podcast in your podcast app and hear everything there: the public episodes and those for members.',
+  'reader.feeds.make': 'Make my address',
+  'reader.feeds.show': 'Show my address',
+  'reader.feeds.renew': 'Renew address',
+  'reader.feeds.end': 'End address',
+  'reader.feeds.address': 'Your address for this podcast',
+  'reader.feeds.copy': 'Copy address',
+  'reader.feeds.copied': 'Copied.',
+  'reader.feeds.made': 'Your address is made. Put it in your podcast app.',
+  'reader.feeds.renewed':
+    'This is your new address. The old one no longer works: put this address in your podcast app.',
+  'reader.feeds.ended': 'Your address has ended. Apps that used it get no more episodes.',
+  'reader.feeds.how.title': 'How it works',
+  'reader.feeds.how.apps':
+    'Copy your address and add it in a podcast app that lets you enter an address yourself, such as Apple Podcasts, Pocket Casts, Overcast or AntennaPod. In Apple Podcasts, go to Library, tap the three dots and choose ‘Follow a Show by URL’. In most other apps you paste the address in the search field or under ‘Add by URL’.',
+  'reader.feeds.how.spotify':
+    'Spotify does not take addresses of your own. If you use Spotify, you need one of the other apps for the episodes for members.',
+  'reader.feeds.how.personal':
+    'The address is yours alone. Whoever has it hears what you may hear, so do not share it. If it ends up somewhere it should not be, renew it. The old address stops at once.',
+  'reader.feeds.how.server':
+    'Your app keeps the address and uses it to fetch the episodes, often through the server of the app’s maker. That server then sees the address and the sound. We do not record where, when or how often you listen.',
+  'reader.feeds.how.term':
+    'The address works as long as you have access. When your access ends, so does the address; when it returns, the same address works again.',
+  'reader.feeds.ask.renew.title': 'Renew the address for {podcast}?',
+  'reader.feeds.ask.renew.body':
+    'You get a new address. The old one stops at once: apps that still use it get no more episodes until you put the new address in them.',
+  'reader.feeds.ask.renew.yes': 'Yes, renew my address',
+  'reader.feeds.ask.end.title': 'End the address for {podcast}?',
+  'reader.feeds.ask.end.body':
+    'The address stops at once: apps that use it get no more episodes and no longer play the episodes for members. What an app has already downloaded stays on that device. You can make a new address later.',
+  'reader.feeds.ask.end.yes': 'Yes, end my address',
+  'reader.feeds.ask.no': 'No, back to my account',
   'unsubscribe.pending.title': 'Unsubscribe from the newsletter',
   'unsubscribe.pending.body':
     'Do you no longer want to receive this newsletter? Confirm with the button below. You can sign up again at any time.',

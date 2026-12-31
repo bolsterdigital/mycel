@@ -212,6 +212,11 @@ export interface RenderEpisodeShow {
   /** The podcast's feed, a path under the site. */
   feed: string;
   support: { url: string; label: string | null } | null;
+  /**
+   * Where this reader makes a podcast address of their own (ADR 048), `href` a path under the
+   * site: on an episode that is not public, for a reader who may hear it. Null for everybody else.
+   */
+  personal: { href: string; label: string } | null;
 }
 
 export interface RenderEpisodeAudio {

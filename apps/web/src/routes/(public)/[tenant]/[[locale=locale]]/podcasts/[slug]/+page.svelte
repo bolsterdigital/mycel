@@ -66,6 +66,9 @@
         support={podcast.support}
         locale={data.locale}
       />
+      {#if data.personal}
+        <p><a href={data.personal} rel="nofollow">{t('public.podcasts.personal')}</a></p>
+      {/if}
     </div>
   </header>
   {#if data.follow}

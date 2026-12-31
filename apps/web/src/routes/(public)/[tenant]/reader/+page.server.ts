@@ -14,6 +14,11 @@
 // connection; nothing in the posted body can choose either (ADR 002 rule 3).
 // Rejected: an inline message on the same page for "sent" or "withdrawn" (a refresh would post
 // again; both redirect).
+//
+// A reader's own podcast addresses (ADR 048, podcast/reader-feeds.ts) are the one answer that is not a
+// redirect: the address is a secret that belongs in no URL, so it stands only in the answer to the
+// form that asked for it, which is `no-store` like the rest. Renewing and ending first ask, on a
+// page of their own that a plain GET form opens (`?ask=`), because both silence an app.
 
 import { fail, redirect } from '@sveltejs/kit';
 import {
@@ -37,13 +42,21 @@ import {
 } from '#lib/server/public/reader.js';
 import { runtime } from '#lib/server/runtime.js';
 import { readerAccountView } from '#lib/server/public/reader-account.js';
+import {
+  endReaderFeed,
+  readerFeeds,
+  showReaderFeed,
+} from '#lib/server/public/podcast/reader-feeds.js';
 import { requireSite, sitePath, type Site } from '#lib/server/site.js';
-import type { Actions, PageServerLoad } from './$types';
+import type { Actions, PageServerLoad, RequestEvent } from './$types';
 
 const text = (data: FormData, name: string): string => {
   const v = data.get(name);
   return typeof v === 'string' ? v : '';
 };
+
+/** Where the page keeps the podcast addresses; an answer about one opens there. */
+const FEEDS_ID = 'podcast-feeds';
 
 /** The sign-in form's hidden fields: a fresh timing token and challenge with every render. */
 async function formModel(site: Site, returnPath: string | null) {
@@ -81,6 +94,41 @@ function copy(site: Site, request: Request, locals: App.Locals) {
       honeypot: t('form.honeypot.label'),
       signout: t('reader.signout.submit'),
       giving: t('reader.account.giving'),
+      feeds: {
+        title: t('reader.feeds.title'),
+        intro: t('reader.feeds.intro'),
+        make: t('reader.feeds.make'),
+        show: t('reader.feeds.show'),
+        renew: t('reader.feeds.renew'),
+        end: t('reader.feeds.end'),
+        address: t('reader.feeds.address'),
+        copy: t('reader.feeds.copy'),
+        copied: t('reader.feeds.copied'),
+        made: t('reader.feeds.made'),
+        renewed: t('reader.feeds.renewed'),
+        ended: t('reader.feeds.ended'),
+        howTitle: t('reader.feeds.how.title'),
+        how: [
+          t('reader.feeds.how.apps'),
+          t('reader.feeds.how.spotify'),
+          t('reader.feeds.how.personal'),
+          t('reader.feeds.how.server'),
+          t('reader.feeds.how.term'),
+        ],
+        ask: {
+          renew: {
+            title: t('reader.feeds.ask.renew.title'),
+            body: t('reader.feeds.ask.renew.body'),
+            yes: t('reader.feeds.ask.renew.yes'),
+          },
+          end: {
+            title: t('reader.feeds.ask.end.title'),
+            body: t('reader.feeds.ask.end.body'),
+            yes: t('reader.feeds.ask.end.yes'),
+          },
+          no: t('reader.feeds.ask.no'),
+        },
+      },
       suspended: t('site.suspended.body'),
     },
   };
@@ -107,9 +155,32 @@ export const load: PageServerLoad = async ({ url, request, locals, cookies, setH
     reader = null;
   }
   const suspended = site.access.status === 'suspended';
+  const path = sitePath(site, READER_PATH);
+  // A suspended site changes nothing (ADR 015 rule 7), so it offers no address to make or end.
+  const feeds = reader && account && !suspended ? await readerFeeds(site, reader, locale) : [];
+  const asked = url.searchParams.get('ask');
+  const about =
+    asked === 'renew' || asked === 'end'
+      ? feeds.find((feed) => feed.mark && feed.podcast === url.searchParams.get('podcast'))
+      : undefined;
   return {
     labels,
     account,
+    feeds: {
+      list: feeds,
+      path,
+      showAction: `${path}?/feedShow#${FEEDS_ID}`,
+      ended: url.searchParams.get('feed') === 'ended',
+      // The question before an address is renewed or ended: the page shows this and nothing else.
+      ask: about
+        ? {
+            kind: asked as 'renew' | 'end',
+            feed: about,
+            action: `${path}?/${asked === 'renew' ? `feedRenew#${FEEDS_ID}` : 'feedEnd'}`,
+            back: `${path}#${FEEDS_ID}`,
+          }
+        : null,
+    },
     signoutAction: `${sitePath(site, READER_PATH)}?/signout`,
     givingHref: sitePath(site, '/my-giving'),
     // A suspended site stays readable but changes nothing (ADR 015 rule 7): no form to post.
@@ -121,7 +192,46 @@ export const load: PageServerLoad = async ({ url, request, locals, cookies, setH
   };
 };
 
+/** Show, make or renew the address of the posted podcast, as the answer to this form alone. */
+async function answerFeed(
+  { request, locals, cookies, setHeaders }: RequestEvent,
+  renewing: boolean
+) {
+  const site = requireSite(locals);
+  const reader = await readerOfRequest(cookies, site);
+  const data = await request.formData();
+  const podcast = text(data, 'podcast');
+  const shown =
+    reader && podcast && podcast.length <= 200
+      ? await showReaderFeed(site, reader, {
+          podcast,
+          locale: answerLocale(site, request, text(data, 'locale')),
+          ...(renewing ? { renew: text(data, 'mark') } : {}),
+        })
+      : null;
+  // No session, or nothing for this reader any more: the page as it stands says which.
+  if (!shown) {
+    setHeaders(READER_HEADERS);
+    redirect(303, sitePath(site, READER_PATH));
+  }
+  return { feed: shown };
+}
+
 export const actions: Actions = {
+  feedShow: (event) => answerFeed(event, false),
+
+  feedRenew: (event) => answerFeed(event, true),
+
+  feedEnd: async ({ request, locals, cookies, setHeaders }) => {
+    const site = requireSite(locals);
+    const reader = await readerOfRequest(cookies, site);
+    const podcast = text(await request.formData(), 'podcast');
+    const ending = reader && podcast && podcast.length <= 200;
+    if (ending) await endReaderFeed(reader, podcast);
+    setHeaders(READER_HEADERS);
+    redirect(303, `${sitePath(site, READER_PATH)}${ending ? '?feed=ended' : ''}#${FEEDS_ID}`);
+  },
+
   request: async ({ request, locals, setHeaders, getClientAddress }) => {
     // The headers go on the redirect only: after a `fail` the page loads again and sets them
     // itself, and a header set twice in one request is an error.

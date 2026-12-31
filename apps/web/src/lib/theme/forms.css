@@ -348,6 +348,31 @@ button {
 .own-gift dd {
   margin: 0;
 }
+/* The reader's own podcast addresses (/reader, ADR 048): one group per podcast. The address
+   stands in a read-only field as wide as the column, so a long one scrolls inside it instead of
+   widening the page; the actions are whole buttons that wrap (skill ui-action-layout). */
+.reader-feed {
+  display: grid;
+  gap: var(--space-2);
+  margin-block: var(--space-4);
+}
+.reader-feed > * {
+  min-inline-size: 0;
+  margin-block: 0;
+}
+/* The field has the look of a form's (`.signup .field`), without its limit on the width. */
+.reader-feed .signup .field input[readonly] {
+  max-inline-size: none;
+}
+.reader-feed-copy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+.reader-feed-copy[hidden] {
+  display: none;
+}
 .own-gift-form {
   display: grid;
   gap: var(--space-2);

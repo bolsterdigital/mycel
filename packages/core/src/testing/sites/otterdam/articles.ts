@@ -1,9 +1,10 @@
-// Otterdam's articles: twenty-two, published between May 2025 and November 2026 (`publishedAt` is
+// Otterdam's articles: twenty-three, published between May 2025 and November 2026 (`publishedAt` is
 // their first publication, ADR 012 rule 4), plus one draft and one scheduled. Between them they
 // carry every article state a tester should see: the cover and the standard header, no image,
 // a lead, footnotes, links to other items, two authors, tags, dossiers, members only with a
 // paywall, an earlier revision, and an English translation that lags behind the Dutch. The podcast
-// has all it can have: news about it, an episode with only sound and one with a video.
+// has all it can have: news about it, an episode with only sound, one with a video and one for
+// members only.
 
 import type { z } from 'zod';
 import type { useCases } from '../../../use-cases.js';
@@ -566,6 +567,38 @@ export const OTTERDAM_ARTICLES: ItemDef[] = [
       ],
     },
     { video: 'rivierotter' }
+  ),
+  // For members only (ADR 048): the public feed leaves it out, a signed-in reader hears it in a
+  // podcast app at an address of their own.
+  article(
+    {
+      key: 'aflevering-3',
+      slug: 'onder-water-nacht-op-de-oever',
+      title: { nl: 'Een nacht op de oever' },
+      date: '2026-05-12',
+      section: 'achtergrond',
+      authors: ['lotte'],
+      tags: ['podcast', 'leden'],
+      extra: (r) => ({
+        podcast: { kind: 'episode', podcastId: r.podcast('onder-water'), season: 1, number: 3 },
+        access: { level: 'members', teaser: 'lead' },
+      }),
+      photo: 'zandbank',
+      lead: {
+        nl: 'Joris bleef een nacht bij de camera zitten. Een aflevering voor onze leden.',
+      },
+      blocks: () => [
+        text({
+          nl: [
+            p(
+              'Om kwart over drie kwam het moederdier voorbij, met twee jongen achter zich aan. Joris vertelt wat hij hoorde voordat hij iets zag.'
+            ),
+            p('Deze aflevering hoor je als lid in je eigen podcastapp.'),
+          ],
+        }),
+      ],
+    },
+    { recording: { filename: PODCAST_FILENAME, contentType: 'audio/mpeg' } }
   ),
   article({
     key: 'petitie-gestart',
