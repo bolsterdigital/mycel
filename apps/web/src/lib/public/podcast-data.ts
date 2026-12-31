@@ -9,7 +9,7 @@
 // a type for the maker, which is a line of text: it stands as `creditText`.
 import type { PublishedItem } from '@mycel/core';
 import { isoDuration } from '../blocks/recording.js';
-import { podcastFeedPath, podcastFilePath, podcastPath } from './podcast-path.js';
+import { episodeEmbedPath, podcastFeedPath, podcastFilePath, podcastPath } from './podcast-path.js';
 
 interface Place {
   locale: string;
@@ -37,6 +37,17 @@ export function sharedAudio(
 ): { src: string; type: string } | null {
   if (!item.feedAudio) return null;
   return { src: absolute(podcastFilePath(item.id, locale, 'episode.mp3')), type: FEED_AUDIO_TYPE };
+}
+
+/** The size a platform gives the player in its share preview; the player fits any width. */
+const EMBED = { type: 'text/html', width: 640, height: 360 };
+
+/** The player other sites may frame, for `og:video` and X; null when the feed names no audio. */
+export function sharedPlayer(
+  item: Pick<PublishedItem, 'id' | 'feedAudio'>,
+  { locale, absolute }: Pick<Place, 'locale' | 'absolute'>
+): { src: string; type: string; width: number; height: number } | null {
+  return item.feedAudio ? { src: absolute(episodeEmbedPath(item.id, locale)), ...EMBED } : null;
 }
 
 /** An episode of a podcast that is on, as `PodcastEpisode`; null for every other item. */

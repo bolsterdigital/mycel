@@ -1,0 +1,83 @@
+/* The small player of a podcast episode on another site (ADR 046, second amendment): cover, show and
+   title on one row, the browser's own player under it. It follows the visitor's light or dark
+   setting with system colours, because the page around it is not ours. */
+:root {
+  color-scheme: light dark;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  display: grid;
+  align-content: safe center;
+  min-block-size: 100dvh;
+  margin: 0;
+  padding: 1rem;
+  font:
+    1rem/1.4 system-ui,
+    sans-serif;
+  color: CanvasText;
+  background: Canvas;
+}
+main {
+  display: grid;
+  gap: 1rem;
+  inline-size: 100%;
+  max-inline-size: 40rem;
+  margin-inline: auto;
+}
+header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: center;
+}
+header > div {
+  flex: 1 1 10rem;
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+}
+img {
+  display: block;
+  inline-size: 6rem;
+  block-size: 6rem;
+  object-fit: cover;
+}
+p,
+h1 {
+  margin: 0;
+}
+h1 {
+  font-size: 1.25rem;
+  line-height: 1.2;
+}
+a {
+  display: inline-block;
+  padding-block: 0.625rem;
+  color: inherit;
+  text-underline-offset: 0.15em;
+}
+a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+audio {
+  display: block;
+  inline-size: 100%;
+}
+/* The smallest frame a platform gives (350 by 196): the player stays in it, under a long title too. */
+@media (max-height: 15rem) {
+  body {
+    padding: 0.5rem;
+  }
+  main {
+    gap: 0.25rem;
+  }
+  img {
+    inline-size: 4rem;
+    block-size: 4rem;
+  }
+  h1 {
+    font-size: 1rem;
+  }
+}

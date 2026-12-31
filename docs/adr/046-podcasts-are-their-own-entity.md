@@ -3,7 +3,7 @@
 - **Status**: accepted
 - **Date**: 2026-12-28
 - **Builds on**: [ADR 012](012-content-types-and-publishing.md) (articles, the revision), [ADR 016](016-readers-access-and-paywall.md) (access per item), [ADR 018](018-precise-editorial-operations.md) rule 5 (writing and publishing are separate), [ADR 025](025-one-document-header.md) (article profiles), [ADR 027](027-block-operations-rebase-and-entity-base.md) rule 5 (the base of an entity update), [ADR 039](039-managed-video.md) (video placement and playback)
-- **Amended**: 2026-12-30, the metadata of a public episode names the feed's address of its audio, see [Amendment](#amendment-2026-12-30-the-metadata-names-the-feeds-file).
+- **Amended**: 2026-12-30, the metadata of a public episode names the feed's address of its audio, see [Amendment](#amendment-2026-12-30-the-metadata-names-the-feeds-file); and a small player of a public episode may be framed by any site, see [Second amendment](#second-amendment-2026-12-30-an-episode-plays-on-other-sites).
 - **Supersedes in part**: [ADR 040](040-podcast-audio-and-feeds.md) rule 1 (the section owns the podcast) and, in its rule 3 and its amendment of 2026-12-09, every check on a section, the rule that a video's rendition is the only audio beside it, and the scope of the play grant where an episode has a file of its own (rule 7). Its other rules stand. Also the sentence in ADR 012's amendment of 2026-12-08 that lets a programme use a section.
 
 ## Context
@@ -71,3 +71,15 @@ Rule 9 keeps a file out of the metadata of a restricted episode and leaves open 
 3. **A video is not touched.** Its `VideoObject` follows ADR 039, whose amendment decides when it names a file.
 
 Rejected: an `AudioObject` without an address (it says there is audio and not where, although the feed does), and an address of its own for metadata (a second way to the same file, with a second moment at which it closes).
+
+## Second amendment 2026-12-30: an episode plays on other sites
+
+A share preview can hold a player, and somebody who writes about an episode wants to place it. Both need a page of ours in a frame of theirs, and until now every page refused that.
+
+1. **One address may be framed by any site: `/_podcast/<article>/<locale>/embed`.** It is a page of its own with the podcast's name and cover, the title as a link to the article, and the browser's audio player. It answers `frame-ancestors *`. Every other page of a site keeps `'self'`, the player pages of a play action keep `'none'`, and the admin does not change.
+2. **It has nothing a page around it could abuse.** No script, no form, no cookie read, and nothing that differs per visitor. A visitor who is tricked into a press starts a sound or opens the article.
+3. **It plays the feed's file and gets no grant.** The check of rule 7 decides whether there is a player, and again for every request of the sound. The play grant stays with the article. An episode with a video plays its audio here: ADR 039 keeps the video on the site's own page, and its delivery policy is not asked.
+4. **An episode the feed does not name has no player.** Withdrawn, restricted, unindexed, turned into news, or of a podcast that is off: the address answers 404 with one sentence, without the title or a reason, and the same sentence for an episode that never was. That answer may be framed too, because the frame is already on somebody's page.
+5. **`og:video` and X's player card name this address on the same condition**, so a page names it only while it plays.
+
+Rejected: a list of platforms that may frame it (it is never complete, and the file is already public to all of them), a play grant in the frame (it would let an episode outside the feed play elsewhere), the article itself in a frame (it has forms and a reader's session), and the video in the frame (the site's playback policy and the provider's grant are for its own pages).

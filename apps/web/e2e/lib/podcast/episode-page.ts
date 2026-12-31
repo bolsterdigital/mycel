@@ -12,6 +12,7 @@ import { expectNoAxeViolations } from '../axe';
 import { tenantId, withInvoker } from '../invoker';
 import { NARROW, layoutGate, setTextSize } from '../layout';
 import { isA11y } from '../project';
+import { exerciseEmbed } from './embed';
 
 /** The first screens the player has to stand on: a small laptop and a phone. */
 const SCREENS = [
@@ -87,12 +88,12 @@ export async function exerciseEpisodePage(
 ) {
   const own = `/probe/articles/${slug}-twee`;
   await page.goto(own);
-  const show = page.locator('.episode-show');
-  await expect(show.getByRole('link', { name: title })).toHaveAttribute(
+  const shown = page.locator('.episode-show');
+  await expect(shown.getByRole('link', { name: title })).toHaveAttribute(
     'href',
     `/probe/podcasts/${slug}`
   );
-  await expect(show).toContainText('Seizoen 2, aflevering 4');
+  await expect(shown).toContainText('Seizoen 2, aflevering 4');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Alleen geluid');
   await expect(
     page.getByRole('navigation', { name: 'Abonneren' }).getByRole('link', { name: 'Podcastfeed' })
@@ -174,6 +175,8 @@ export async function exerciseEpisodePage(
       .getByRole('link', { name: 'Alleen geluid' })
   ).toBeVisible();
   await onFirstScreen(page, '.managed-video-play', 'episode-video');
+  const show = `/probe/podcasts/${slug}`;
+  const embedWithdrawn = await exerciseEmbed(page, { article: own, show, title, itemId });
 
   return {
     /** The granted address closes with the article; the article of the other episode stays. */
@@ -189,6 +192,7 @@ export async function exerciseEpisodePage(
           'private, no-store',
         ]);
       }
+      await embedWithdrawn();
     },
   };
 }

@@ -17,6 +17,7 @@ import { chapterList, type Chapter } from '../../media/transcript.js';
 import { playableUpload, sitePlaysVideo } from '../../media/video-playback.js';
 import { readyAudio, videoAudioKey } from '../../media/video-audio.js';
 import type { VideoRecord } from '../../media/video-model.js';
+import { pickAny } from '../../i18n/locale.js';
 import type { TransactionContext } from '../../ports.js';
 import { mediaRecording } from '../header/article-profile.js';
 import { statusOf } from '../lifecycle.js';
@@ -168,9 +169,10 @@ export async function publishedArticle(
 /** The recording a published document has in the feed of its podcast now, or null without one. */
 async function inFeed(ctx: TransactionContext, doc: ContentDocument, locale: string) {
   if (doc.type !== 'article' || !doc.podcast) return null;
-  if (!(await ctx.podcasts.get(doc.podcast.podcastId))?.enabled) return null;
+  const podcast = await ctx.podcasts.get(doc.podcast.podcastId);
+  if (!podcast?.enabled) return null;
   const recording = await podcastRecording(ctx, doc, locale);
-  return recording?.audio ? { video: recording.video, audio: recording.audio } : null;
+  return recording?.audio ? { podcast, video: recording.video, audio: recording.audio } : null;
 }
 
 /**
@@ -184,6 +186,41 @@ export async function feedAudio(
 ): Promise<{ bytes: number; seconds: number } | null> {
   const found = await inFeed(ctx, doc, locale);
   return found && { bytes: found.audio.bytes, seconds: Math.round(found.audio.durationMs / 1000) };
+}
+
+/** What the small player on another site shows around the feed's audio of an episode. */
+interface EpisodeEmbed {
+  slug: string;
+  title: string;
+  seconds: number;
+  /** The podcast, with the fingerprint of its square cover once that is drawn. */
+  show: { slug: string; title: string; cover: string | null };
+}
+
+/**
+ * The player of an episode for other sites, or null unless the feed names its audio now (ADR 046,
+ * second amendment). It plays the feed's own file, so there is no grant here that could outlive a
+ * withdrawal, and nothing about an episode that others may not have.
+ */
+export async function episodeEmbed(
+  ctx: TransactionContext,
+  { itemId, locale }: { itemId: string; locale: string }
+): Promise<EpisodeEmbed | null> {
+  const doc = await publishedArticle(ctx, itemId, locale);
+  const found = doc && (await inFeed(ctx, doc, locale));
+  const slug = found && (await ctx.content.get(itemId))?.slug;
+  if (!found || !slug) return null;
+  const { podcast, audio } = found;
+  return {
+    slug,
+    title: doc.title[locale] ?? '',
+    seconds: Math.round(audio.durationMs / 1000),
+    show: {
+      slug: podcast.slug,
+      title: pickAny(podcast.title, locale) ?? podcast.slug,
+      cover: (await podcastCover(ctx, podcast)).file?.fingerprint ?? null,
+    },
+  };
 }
 
 /** One file of an episode in a locale, or null unless the feed would name it now. */

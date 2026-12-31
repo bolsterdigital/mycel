@@ -2,7 +2,7 @@
 // its article, and the feed's file only where core says the feed names it.
 import { describe, expect, it } from 'vitest';
 import type { PublishedItem } from '@mycel/core';
-import { episodeData, podcastData, sharedAudio } from './podcast-data.js';
+import { episodeData, podcastData, sharedAudio, sharedPlayer } from './podcast-data.js';
 import { articleData, jsonLd } from './structured-data.js';
 
 const place = {
@@ -57,12 +57,19 @@ describe('an episode', () => {
     expect(article).toMatchObject({ '@type': 'NewsArticle', mainEntity: episode });
     expect(jsonLd(article)).not.toContain('<');
     expect(sharedAudio(item, place)).toEqual({ src: file, type: 'audio/mpeg' });
+    expect(sharedPlayer(item, place)).toEqual({
+      src: `https://example.org/_podcast/${id}/en/embed`,
+      type: 'text/html',
+      width: 640,
+      height: 360,
+    });
   });
 
   it('names no file when the feed names none, also while the article itself plays', () => {
     const { feedAudio: _, ...rest } = item;
     const silent = rest as PublishedItem;
     expect(sharedAudio(silent, place)).toBeNull();
+    expect(sharedPlayer(silent, place)).toBeNull();
     expect(JSON.stringify(episodeData(silent, canonical, place))).not.toContain('_podcast');
     expect(episodeData({ ...silent, access: 'members' }, canonical, place)).toMatchObject({
       isAccessibleForFree: false,
