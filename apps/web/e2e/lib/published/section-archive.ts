@@ -5,10 +5,26 @@ import { expectNoAxeViolations } from '../axe';
 import { NARROW, layoutGate, setTextSize } from '../layout';
 import { isA11y } from '../project';
 
+/** Under the cover stand the whole title and the start of the first article, without scrolling. */
+async function articlesOnFirstScreen(page: Page) {
+  const before = page.viewportSize()!;
+  for (const size of [
+    { width: 1280, height: 720 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(size);
+    const name = `${size.width} x ${size.height}`;
+    await expect(page.getByRole('heading', { level: 1 }), name).toBeInViewport({ ratio: 1 });
+    const card = await page.locator('.archive-articles .overview-card').first().boundingBox();
+    expect(card!.y, `${name}, the first article`).toBeLessThanOrEqual(size.height - 32);
+  }
+  await page.setViewportSize(before);
+}
+
 export async function exerciseSectionArchive(page: Page) {
-  for (const [locale, title, subscribe] of [
-    ['nl', 'Stad', 'Abonneren'],
-    ['en', 'City', 'Subscribe'],
+  for (const [locale, title, subscribe, latest] of [
+    ['nl', 'Stad', 'Abonneren', 'Laatste artikelen'],
+    ['en', 'City', 'Subscribe', 'Latest articles'],
   ] as const) {
     const base = `/probe${locale === 'en' ? '/en' : ''}`;
     const archive = `${base}/sections/e2e-stad`;
@@ -21,6 +37,8 @@ export async function exerciseSectionArchive(page: Page) {
       page.locator('link[type="application/rss+xml"][href$="/sections/e2e-stad/feed.xml"]')
     ).toHaveAttribute('href', new RegExp(`/sections/e2e-stad/feed.xml$`));
     await expect(page.locator('.archive-articles .overview-card').first()).toBeVisible();
+    await expect(page.locator('.section-page > section > h2')).toHaveText(latest);
+    await articlesOnFirstScreen(page);
 
     const links = page.getByRole('navigation', { name: subscribe }).getByRole('link');
     await expect(links).toHaveText([

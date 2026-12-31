@@ -6,7 +6,7 @@ export const publicSite = {
   'public.donation.recurring.year': 'From now on you give {amount} a year.',
   'public.people.articles': 'Articles',
   'public.people.previous': 'Previous articles',
-  'public.sections.latest': 'Latest episodes',
+  'public.sections.latest': 'Latest articles',
   'public.sections.empty': 'No articles yet.',
   'public.sections.subscribe': 'Subscribe',
   'public.sections.follow': 'Follow by email',
