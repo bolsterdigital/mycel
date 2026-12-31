@@ -538,6 +538,8 @@ export const content = {
   'admin.editor.pasteCard':
     'A pasted quote or image needs structured card fields. Use Insert a card, then add its attribution or media and alternative text.',
   'admin.editor.completeCards': 'Complete the pasted card fields before saving.',
+  'admin.editor.cardLeftOut': 'A card in the pasted text did not come along. Add it here again.',
+  'admin.editor.copiedCard': '{type}, copy. You can edit it after saving.',
   'admin.editor.quoteStep': 'Pasted quote',
   'admin.editor.imageStep': 'Pasted image',
   'admin.editor.quoteText': 'Quote text',

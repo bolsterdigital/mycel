@@ -19,6 +19,9 @@ export type EditorNode = {
     blockId: string;
     blockType?: string;
     newBlock?: unknown;
+    /** A card pasted again: the saved card whose block it copies, and what that card's form said. */
+    copyOf?: string | null;
+    fields?: Record<string, string> | null;
     /** What another locale says, shown beside an empty block and never posted back as its value. */
     showThrough?: ShowThrough | null;
   };
@@ -282,8 +285,11 @@ export function fromArticleEditor(
     const prose = newProse
       ? RichTextDoc.parse({ type: 'doc', content: fromTiptap(node.content) })
       : null;
+    // Only the id of what it copies is the browser's; its words in every language are the base's.
+    const copied = node.attrs.copyOf ? byId.get(node.attrs.copyOf) : undefined;
     const block =
       initial ??
+      (copied && { ...copied, id }) ??
       (node.attrs.newBlock
         ? Block.parse(
             newProse

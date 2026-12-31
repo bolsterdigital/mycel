@@ -83,6 +83,8 @@ const Card = Node.create({
       blockId: { default: null, parseHTML: (element) => element.getAttribute('data-block-id') },
       blockType: { default: null, parseHTML: (element) => element.getAttribute('data-block-type') },
       newBlock: { default: null, rendered: false },
+      copyOf: { default: null, rendered: false },
+      fields: { default: null, rendered: false },
     };
   },
   parseHTML() {

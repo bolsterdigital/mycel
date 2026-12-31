@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { chosen, editorReady, openWriter, pasteText, reloadsEditor, storedBlocks } from '../editor';
 import { test } from '../evidence/page';
 import { onlyA11y } from '../project';
+import { cardsCopied } from './copied';
 
 const doc = (...lines: string[]) => ({
   type: 'doc',
@@ -130,5 +131,7 @@ export function writingReplaced() {
       await page.getByRole('button', { name: 'Kaart toevoegen' }).click();
       await save({ nl: doc('Vooraf'), en: ENGLISH }, 'quote');
     });
+
+    await cardsCopied(page, request);
   });
 }
