@@ -94,7 +94,7 @@ const recall = () => {
 
 /**
  * After a save: puts the caret back and returns what moves its line to where it stood, or null when
- * there is nothing to return to. `reveal` opens the folds around the field.
+ * there is nothing to return to. `reveal` opens a block.
  */
 export function giveBack(form, reveal) {
   const place = recall();
@@ -108,7 +108,10 @@ export function giveBack(form, reveal) {
   const lines = editor && linesOf(editor.state.doc);
   // Someone else's change was merged in: the count no longer says which line it was.
   if (lines && lines.length !== place.of) return null;
-  reveal(field);
+  // The block it is in was open, so it opens again. Any other fold says its state while it is closed
+  // (the description of an image), and comes back as the server drew it.
+  const closed = field.closest('details:not([open])');
+  if (closed?.matches('.ui-block-card-fold')) reveal(closed);
   if (!shown(field)) return null;
   if (editor) {
     const { from, size } = lines[place.line];

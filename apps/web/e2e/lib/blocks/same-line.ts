@@ -70,9 +70,34 @@ async function typesOn(page: Page, request: APIRequestContext): Promise<void> {
   await open(page, `/admin/probe/content/${id}`);
   const line = page.locator('.ProseMirror p', { hasText: /^24\. / });
   const top = () => line.evaluate((element) => element.getBoundingClientRect().top);
-  await line.click();
-  // The place to go on: the end of the words, whatever key does that on this system.
-  await line.evaluate((element) => getSelection()!.collapse(element, element.childNodes.length));
+  // One click behind the last word, as someone who goes on there. Rejected: a click and then a caret
+  // set by script, as the editor may read the click last.
+  await line.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  const [x, y] = await line.evaluate((element) => {
+    const words = document.createRange();
+    words.selectNodeContents(element);
+    const last = [...words.getClientRects()].at(-1)!;
+    return [last.right + 3, last.top + last.height / 2] as const;
+  });
+  await page.mouse.click(x, y);
+  // Not a key before the editor has read that: it would land where the caret was before.
+  await expect
+    .poll(() =>
+      line.evaluate((element) => {
+        const { editor } = element.closest('.ProseMirror') as HTMLElement & {
+          editor: {
+            state: {
+              selection: { $head: { parentOffset: number; parent: { textContent: string } } };
+            };
+          };
+        };
+        const { parent, parentOffset } = editor.state.selection.$head;
+        return (
+          parent.textContent === element.textContent && parentOffset === parent.textContent.length
+        );
+      })
+    )
+    .toBe(true);
   await page.keyboard.type(' Getypt');
   await expect(line).toContainText('verdeeld. Getypt');
   const was = await top();
