@@ -24,6 +24,18 @@
 		ask http://{$WEB_ADDRESS}/internal/hostnames/allowed
 	}
 
+	# A browser keeps its connection open after the page has loaded, and Caddy holds memory for
+	# every open one, busy or not: about 50 kB. How many are open is arrivals per second times this
+	# wait: with Caddy's own five minutes 13 visitors a second make 4,000 of them, some 200 MB,
+	# and with one minute it takes 65 a second. A quiet connection is closed with a notice and the
+	# browser opens a new one on the next click; a download or an upload is never quiet.
+	# Rejected: more memory for the proxy alone, which only moves the number.
+	servers {
+		timeouts {
+			idle 1m
+		}
+	}
+
 	# There is no access log. The error log has the address of a request that failed, and in a
 	# supporter's own podcast feed that address is a credential (ADR 048 rule 9): it stays out.
 	log default {

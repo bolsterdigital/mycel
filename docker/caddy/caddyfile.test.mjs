@@ -43,6 +43,13 @@ test('production issues on demand after asking the application; CI only adds its
   assert.match(ci, /^\s*on_demand$/m);
 });
 
+test('a quiet connection is closed after a minute, so open ones do not pile up', () => {
+  const lines = directives(production);
+  const at = lines.indexOf('timeouts {');
+  assert.equal(lines[at - 1], 'servers {');
+  assert.equal(lines[at + 1], 'idle 1m');
+});
+
 test('web, api and worker listen on different ports, and Caddy dials the one of web', () => {
   const compose = read('../../compose.yml');
   const service = (name) => compose.match(new RegExp(`^  ${name}:\\n(?:(?:    .*)?\\n)+`, 'm'))[0];
@@ -91,7 +98,7 @@ test('a routing change in only one file is caught', () => {
     '@internal path /readyz'
   );
   assert.deepEqual(routingDiff(production, opened), [
-    'line 24: @internal path /internal/* /readyz /metrics | @internal path /readyz',
+    'line 29: @internal path /internal/* /readyz /metrics | @internal path /readyz',
   ]);
   assert.notDeepEqual(
     routingDiff(production, ci.replace('reverse_proxy {$WEB_ADDRESS}', 'reverse_proxy api:3000')),
