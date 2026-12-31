@@ -115,6 +115,22 @@ describe('the count (rule 11)', () => {
     expect(plain(count(euros(5_000), 'en', 'fundraiser').spoken)).toBe('€50 raised');
   });
 
+  it('has the sentences of its live tally, per kind and language', () => {
+    expect(count(people(1)).live).toEqual({
+      spoken: '{n} handtekeningen',
+      single: 'Iemand tekende net',
+      several: '{n} mensen tekenden net',
+    });
+    expect(count(people(61), 'en', 'signup').live).toMatchObject({
+      single: 'Someone just signed up',
+    });
+    expect(count(euros(5_000), 'nl', 'fundraiser').live).toEqual({
+      spoken: '{n} opgehaald',
+      single: 'Iemand gaf net {amount}',
+      several: '{n} mensen gaven net {amount}',
+    });
+  });
+
   it('shows nothing at zero, and nothing without a public count', () => {
     for (const tally of [people(0), euros(0), euros(99), null])
       expect(count(tally), JSON.stringify(tally)).toBeNull();

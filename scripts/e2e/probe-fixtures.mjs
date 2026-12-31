@@ -198,13 +198,21 @@ export async function openLanding(invoker, admin, useCases, itemId) {
 }
 
 /**
- * A bar above the header for the page `slug`, on every other page of the site (ADR 045). Reused
- * when the database has one, like every fixture here.
+ * A bar above the header for the petition at `slug`, on every other page of the site (ADR 045).
+ * With signatures from before, so it carries the live tally, its script and its button (rule 13).
+ * Reused when the database has one, like every fixture here.
  */
 export async function announce(invoker, admin, useCases, slug) {
   const { announcements } = await invoker.run(useCases.listAnnouncements, admin, { locale: 'nl' });
   if (announcements.length) return;
   const { items } = await invoker.run(useCases.listItems, admin, { type: 'page', slug });
+  const { campaigns } = await invoker.run(useCases.listCampaigns, admin, { limit: 100 });
+  const petition = campaigns.find((c) => c.landingItemId === items[0].id);
+  await invoker.run(useCases.updateCampaign, admin, {
+    campaignId: petition.id,
+    baseUpdatedAt: petition.updatedAt,
+    startingCount: 1284,
+  });
   const bar = await invoker.run(useCases.createAnnouncement, admin, {
     target: { kind: 'content', itemId: items[0].id },
   });

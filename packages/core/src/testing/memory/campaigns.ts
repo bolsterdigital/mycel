@@ -103,6 +103,12 @@ export function memoryCampaigns(s: TenantStore): CampaignRepository {
       }
       return steps;
     },
+    recentParticipations: async (campaignId, from, limit) =>
+      active(campaignId)
+        .map((p) => new Date(p.confirmedAt))
+        .filter((at) => at >= from)
+        .sort((a, b) => b.getTime() - a.getTime())
+        .slice(0, limit),
     async participants(campaignId, { after, limit }) {
       const emails = new Map([...s.projections.values()].map((p) => [p.id, p.email]));
       const all = [...parts.values()]

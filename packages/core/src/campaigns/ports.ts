@@ -71,6 +71,8 @@ export interface CampaignRepository {
    * in a time zone is decided in core and not a second time by the database.
    */
   participationSteps(campaignId: string, bounds: readonly Date[]): Promise<number[]>;
+  /** When the latest active participations from `from` on were confirmed, newest first. */
+  recentParticipations(campaignId: string, from: Date, limit: number): Promise<Date[]>;
   /**
    * The participations of one campaign with each supporter's address, withdrawn ones included,
    * newest confirmation first and the higher supporter id first within one moment

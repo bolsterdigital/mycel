@@ -2,13 +2,18 @@
 // many reads run at once, and what a failing read does to the pages that wait for it.
 
 import { describe, expect, it, vi } from 'vitest';
-import type { CampaignTally } from '../../../campaign-count.js';
+import type { LiveCampaign } from '@mycel/core';
 import type { Site } from '../../site.js';
 import { tallyMemory } from './tally-memory.js';
 
 const site = (id: string) => ({ tenant: { id } }) as Site;
 const A = site('a');
-const people = (participants: number): CampaignTally => ({ participants, raised: null });
+const people = (participants: number): LiveCampaign => ({
+  participants,
+  raised: null,
+  target: null,
+  recent: [],
+});
 
 /** A memory on a clock of its own, whose reads answer when the test says so. */
 function setup() {
@@ -27,7 +32,13 @@ function setup() {
     failed,
     now: () => time,
   });
-  return { count, waiting, failed, at: (ms: number) => void (time = ms) };
+  return {
+    count: async (of: Site, campaignId: string) => (await count(of, campaignId)).live,
+    kept: count,
+    waiting,
+    failed,
+    at: (ms: number) => void (time = ms),
+  };
 }
 
 describe('the count kept for fifteen seconds', () => {
@@ -44,6 +55,20 @@ describe('the count kept for fifteen seconds', () => {
     expect(waiting).toHaveLength(2);
     waiting[1]!.answer(3300);
     expect(await next).toEqual(people(3300));
+  });
+
+  it('counts once for a hundred live tallies that ask within fifteen seconds', async () => {
+    const { kept, waiting, at } = setup();
+    const asked = Array.from({ length: 100 }, (_, i) => {
+      at(i * 149);
+      const answer = kept(A, 'park');
+      if (i === 40) waiting[0]!.answer(3200);
+      return answer;
+    });
+    // Each knows when it was read, so the ages in it can be made to count from now.
+    for (const answer of await Promise.all(asked))
+      expect(answer).toEqual({ live: people(3200), readAt: 0 });
+    expect(waiting).toHaveLength(1);
   });
 
   it('never starts a second read beside a slow one, and keeps a slow answer no longer', async () => {

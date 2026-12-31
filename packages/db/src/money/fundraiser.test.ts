@@ -92,10 +92,22 @@ async function observe(
   const erased = await give('weg@example.org', '10');
   await give('open@example.org', '25');
   const outside = await give('elders@example.org', '50', loose.id);
-  for (const p of [kept, refunded, erased, outside]) await settle(p, 'paid');
+  for (const p of [kept, refunded, erased]) {
+    await settle(p, 'paid');
+    clock.advance(1000);
+  }
+  await settle(outside, 'paid');
   const paid = await counter();
+  // What the live tally says beside that count (0130): amounts and ages, and nothing once refunded.
+  const recent = async () => {
+    const input = { campaignId: campaign.id };
+    return (await invoker.run(useCases.getLiveCampaign, admin, input)).live!.recent;
+  };
+  clock.advance(60_000);
+  const latest = await recent();
   clock.advance(86_400_000);
   await settle(refunded, 'refunded');
+  const nextDay = await recent();
   const afterRefund = await counter();
 
   const leaving = await invoker.run(useCases.getSupporter, admin, { email: 'weg@example.org' });
@@ -106,6 +118,8 @@ async function observe(
   return {
     named: [kept, refunded, erased, outside].map((p) => p.campaignId === campaign.id),
     paid,
+    latest,
+    nextDay,
     afterRefund,
     erasedPayment: {
       supporterId: gone.donation.supporterId,
@@ -119,6 +133,12 @@ async function observe(
 const expected = {
   named: [true, true, true, false],
   paid: { participants: 3, raised: { amount: 8500, currency: 'EUR' } },
+  latest: [
+    { age: 61, amount: 1000 },
+    { age: 62, amount: 2500 },
+    { age: 63, amount: 5000 },
+  ],
+  nextDay: [],
   afterRefund: { participants: 2, raised: { amount: 6000, currency: 'EUR' } },
   erasedPayment: { supporterId: null, named: true },
   afterErasure: { participants: 2, raised: { amount: 6000, currency: 'EUR' } },

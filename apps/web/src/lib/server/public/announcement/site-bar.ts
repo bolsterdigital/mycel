@@ -5,7 +5,7 @@
 // thank-you view) is the loader's to say; that a bar never leads to the page it stands on is
 // decided here, for every kind of page alike.
 
-import { anonymousPrincipal, publicTally, type ResolvedAnnouncement } from '@mycel/core';
+import { anonymousPrincipal, liveCampaign, type ResolvedAnnouncement } from '@mycel/core';
 import { withBase } from '../../../blocks/rich-text.js';
 import { announcementBar, opensPage, type AnnouncementBar } from '../../../public/announcement.js';
 import { navigationHref } from '../../../public/navigation-href.js';
@@ -14,10 +14,11 @@ import { sitePath, siteTenant, siteUrls, type Site } from '../../site.js';
 import { siteAnnouncement } from '../theme.js';
 import { tallyMemory } from './tally-memory.js';
 
-const publicCount = tallyMemory({
+/** What a campaign counts now, for the bar in the page and for its live tally. */
+export const publicCount = tallyMemory({
   load: (site, campaignId) =>
     runtime().uow.run(anonymousPrincipal(siteTenant(site), ['content:read']), (ctx) =>
-      publicTally(ctx, campaignId)
+      liveCampaign(ctx, campaignId)
     ),
   failed: (error) =>
     runtime().errors.capture(error, { tags: { operation: 'site.announcement.count' } }),
@@ -34,7 +35,7 @@ export async function renderedBar(
     announcement,
     withBase(sitePath(site, ''), navigationHref(target, locale, site.tenant.defaultLocale)),
     // An event shows its date, also while people can sign up for it, so it needs no count.
-    campaignId && !eventStartsAt ? await publicCount(site, campaignId) : null,
+    campaignId && !eventStartsAt ? (await publicCount(site, campaignId)).live : null,
     locale
   );
 }
@@ -53,5 +54,9 @@ export async function siteBar(
   // Compared as public addresses: an editor may paste the full address of a page of this site.
   const absolute = await siteUrls(site);
   if (opensPage(href.startsWith('/') ? absolute(href) : href, absolute(page.path))) return null;
-  return renderedBar(site, announcement, locale);
+  const bar = await renderedBar(site, announcement, locale);
+  // Only a page of the site has a live tally: the admin's preview shows the bar as it arrives.
+  return bar.device?.kind === 'tally'
+    ? { ...bar, live: sitePath(site, `/_announcement/${announcement.campaignId}`) }
+    : bar;
 }

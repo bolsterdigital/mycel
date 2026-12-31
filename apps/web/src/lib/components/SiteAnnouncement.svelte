@@ -5,7 +5,9 @@
 
      The page's loader decides what it says and whether it is there (`siteBar`), so this only renders
      `bar`. The tiles and the blocks are a picture of one phrase, which a screen reader gets instead.
-     No script and no form: a form here would make every page of the site `no-store`. The `{' '}` are
+     No form: it would make every page of the site `no-store`. With `bar.live` a script keeps the
+     count up to date (`static/_site/live-tally.js`) and shows the button that pauses it, which
+     stands beside the link and keeps its place from the start, so nothing moves. The `{' '}` are
      the spaces between the words; without them the last word of one part and the first of the next
      are one word, and break in the middle.
      Rejected: a close button (it needs a choice kept in the visitor's browser, and the bar scrolls
@@ -17,12 +19,21 @@
   let { bar, locale }: { bar: AnnouncementBar; locale: string } = $props();
   const t = $derived(ui(locale));
   const device = $derived(bar.device);
+  const live = $derived(device?.kind === 'tally' && bar.live ? device.live : null);
 </script>
+
+<svelte:head>
+  {#if live}<script type="module" src="/_site/live-tally.js"></script>{/if}
+</svelte:head>
 
 <aside
   class="site-announcement"
   aria-label={t('public.announcement.landmark')}
   data-device={device?.kind}
+  data-live={live ? bar.live : undefined}
+  data-spoken={live?.spoken}
+  data-single={live?.single}
+  data-several={live?.several}
 >
   <div class="sa-inner">
     <a class="sa-link" href={bar.href}>
@@ -47,7 +58,11 @@
                 data-group={group ? '' : undefined}>{digit}</span
               >{/each}{#if device.more}<span class="sa-more">+</span>{/if}</span
           >
-          <span class="sa-caption" aria-hidden="true">{device.caption}</span>
+          <span class="sa-caption" aria-hidden="true"
+            ><span class="sa-rest">{device.caption}</span>{#if live}<span class="sa-news"
+                ><span class="sa-news-done"></span><span class="sa-news-todo"></span></span
+              >{/if}</span
+          >
         </span>
       {:else if device?.kind === 'date'}
         <span class="sa-device" data-device="date">
@@ -61,5 +76,15 @@
         </span>
       {/if}
     </a>
+    <!-- Both words share one place, so pressing it never moves the bar; the hidden one has no name. -->
+    {#if live}
+      <button type="button" class="sa-pause" hidden
+        ><span class="sa-pause-words"
+          ><span class="sa-pause-on">{t('public.announcement.pause')}</span><span
+            class="sa-pause-off">{t('public.announcement.resume')}</span
+          ></span
+        ></button
+      >
+    {/if}
   </div>
 </aside>

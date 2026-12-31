@@ -163,6 +163,8 @@
   margin-inline-start: 0.2em;
 }
 
+/* A count that moves has its own sheet: live-tally.css. */
+
 /* The date: weekday, day and month, the day heaviest. */
 .sa-date {
   display: inline-flex;
