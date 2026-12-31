@@ -281,6 +281,29 @@ describe('article editor document', () => {
     expect(saved.blocks[2]?.type).toBe('rich-text');
   });
 
+  it('copies a saved card in every language, and takes no words for it from the browser', () => {
+    const quote = Block.parse({
+      id: 'q',
+      type: 'quote',
+      version: 1,
+      props: { text: { nl: 'Citaat', en: 'Quote' }, attribution: { name: 'Bron' } },
+    });
+    const document = base(quote);
+    const editor = toArticleEditor(document, 'nl');
+    const copy = (copyOf: string, more = {}) => ({
+      ...editor,
+      content: [
+        ...editor.content,
+        { type: 'mycelCard' as const, attrs: { blockId: 'copy', copyOf, ...more } },
+      ],
+    });
+    const twice = [quote, { ...quote, id: 'copy' }];
+    expect(fromArticleEditor(document, 'nl', copy('q')).blocks).toEqual(twice);
+    const forged = { newBlock: { ...quote, id: 'copy', props: { text: { nl: 'Anders' } } } };
+    expect(fromArticleEditor(document, 'nl', copy('q', forged)).blocks).toEqual(twice);
+    expect(() => fromArticleEditor(document, 'nl', copy('elsewhere'))).toThrow('Unknown');
+  });
+
   // #142: an emptied block. Readiness is the third regression: the two cases that used to end in a
   // blank document or a refused publish.
   describe('an emptied prose block', () => {

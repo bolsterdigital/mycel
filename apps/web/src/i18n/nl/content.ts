@@ -543,6 +543,9 @@ export const content: Partial<Record<UiKey, string>> = {
   'admin.editor.pasteCard':
     'Een geplakt citaat of afbeelding vraagt gestructureerde kaartvelden. Kies Kaart invoegen en vul daarna bron of bestand en alternatieve tekst in.',
   'admin.editor.completeCards': 'Vul de velden van de geplakte kaarten in voordat je opslaat.',
+  'admin.editor.cardLeftOut':
+    'Een kaart uit de geplakte tekst kwam niet mee. Voeg die hier opnieuw toe.',
+  'admin.editor.copiedCard': '{type}, kopie. Bewerken kan na het opslaan.',
   'admin.editor.quoteStep': 'Geplakt citaat',
   'admin.editor.imageStep': 'Geplakte afbeelding',
   'admin.editor.quoteText': 'Citaattekst',

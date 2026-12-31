@@ -10,7 +10,11 @@
   // A named import lets the browser build shed the unused core exports. The first paste
   // and link command need this check as soon as the writer is available.
   import { isSafeHref } from '@mycel/core';
-  import { DOMParser as PMDOMParser } from '@tiptap/pm/model';
+  import {
+    DOMParser as PMDOMParser,
+    type Attrs,
+    type Node as DocumentNode,
+  } from '@tiptap/pm/model';
   import { parseInert, withoutLineBreakNodes } from './inert-html.js';
   import NativeFields from '#lib/admin/ui/edit/NativeFields.svelte';
   import HeroAltRow from '#lib/admin/ui/edit/HeroAltRow.svelte';
@@ -18,6 +22,8 @@
   import { Actions, Button, MediaPicker, WritingSheet } from '#lib/admin/ui/index.js';
   import type { MediaChoice } from '#lib/admin/media-choice.js';
   import { dropIndex, type DropIndex } from './drop-index.js';
+  import { blocksFor, placeBlocks, remember } from './paste/blocks.js';
+  import { cardFields, copiedCard } from './paste/copied-card.js';
   import FormatBar from './FormatBar.svelte';
   import SelectionTools from './SelectionTools.svelte';
   import { Formatting } from './formatting.svelte.js';
@@ -109,6 +115,9 @@
     () => t('admin.editor.unsafeLink')
   );
 
+  /** Every block this article has or had since the screen opened: what a pasted id stands for. */
+  const known = new Map<string, Attrs>();
+
   function paste(event: ClipboardEvent): boolean {
     const files = [...(event.clipboardData?.files ?? [])];
     if (article && upload && editor && files.length) {
@@ -119,7 +128,6 @@
     const html = event.clipboardData?.getData('text/html') ?? '';
     const plain = event.clipboardData?.getData('text/plain') ?? '';
     if (!editor || (!html && !plain)) return false;
-    const activeEditor = editor;
     const source = html || markdown.render(plain);
     const parsed = parseInert(source);
     parsed.querySelectorAll('script,style,iframe,object').forEach((node) => node.remove());
@@ -128,13 +136,19 @@
     });
     // Paragraphs copied in an article come in the block they stood in. That block still stands
     // there, or belongs to another article: only the paragraphs are pasted. Around a card the
-    // blocks stay, so an article that was cut as a whole comes back as it was.
-    if (!parsed.querySelector('[data-mycel-card]'))
+    // blocks stay, so an article that was cut as a whole comes back as it was. A field of a page
+    // takes no cards.
+    const cards = parsed.querySelectorAll('[data-mycel-card]');
+    if (!article) cards.forEach((card) => card.remove());
+    if (!article || !cards.length)
       for (const copied of parsed.querySelectorAll('[data-mycel-prose]'))
         copied.replaceWith(...copied.childNodes);
+    const cardLeftOut = () => (reason = t('admin.editor.cardLeftOut'));
+    if (!article && cards.length) cardLeftOut();
     if (!article && parsed.querySelector('blockquote, img')) return false;
     if (parsed.querySelector('blockquote, img')) {
-      const additions: JSONContent[] = [];
+      const { schema } = editor;
+      const additions: DocumentNode[] = [];
       const waiting: Pending[] = [];
       const append = (child: Element) => {
         if (child.matches('blockquote, img')) {
@@ -149,7 +163,7 @@
             mediaId: '',
             alt: child.getAttribute('alt') ?? '',
           });
-          additions.push({ type: 'mycelCard', attrs: { blockId: id, blockType: type } });
+          additions.push(schema.nodes.mycelCard!.create({ blockId: id, blockType: type }));
           return;
         }
         if (child.querySelector('blockquote, img')) {
@@ -167,21 +181,33 @@
         const section = wrapper.appendChild(parsed.createElement('section'));
         section.setAttribute('data-mycel-prose', '');
         section.append(child.cloneNode(true));
-        const prose = PMDOMParser.fromSchema(activeEditor.schema).parse(wrapper).toJSON()
-          .content?.[0];
+        const prose = PMDOMParser.fromSchema(schema).parse(wrapper).firstChild;
         // Without an id: the writer's identity plugin knows which block this text belongs to.
-        if (prose?.type === 'mycelProse') additions.push(prose);
+        if (prose?.type.name === 'mycelProse') additions.push(prose);
       };
       for (const child of Array.from(parsed.body.children)) append(child);
-      // Selected words make place for what is pasted; a selected card stays, and it comes after it.
-      if (!(editor.state.selection instanceof NodeSelection)) editor.commands.deleteSelection();
-      const current = editor.getJSON();
-      const index = editor.state.doc.resolve(editor.state.selection.from).index(0);
-      const content: JSONContent[] = [...(current.content ?? [])] as JSONContent[];
-      content.splice(index + 1, 0, ...additions);
       pending = [...pending, ...waiting];
-      editor.commands.setContent({ type: 'doc', content });
+      editor.view.dispatch(placeBlocks(editor.state, () => additions));
       reason = t('admin.editor.completeCards');
+      return true;
+    }
+    if (article && cards.length) {
+      const slice = PMDOMParser.fromSchema(editor.schema).parseSlice(
+        withoutLineBreakNodes(parsed.body),
+        { preserveWhitespace: 'full' }
+      );
+      let leftOut = false;
+      const transaction = placeBlocks(editor.state, (doc) => {
+        const made = blocksFor(slice.content, doc, {
+          known,
+          waiting: new Set(pending.map(({ id }) => id)),
+          fieldsOf: (id) => cardFields(host.closest('form'), id),
+        });
+        ({ leftOut } = made);
+        return made.blocks;
+      });
+      editor.view.dispatch(transaction);
+      if (leftOut) cardLeftOut();
       return true;
     }
     // TipTap parses only our configured schema; unsupported formatting has no storage route.
@@ -484,6 +510,7 @@
       },
       onTransaction: ({ editor: current, transaction }) => {
         if (!article || !transaction.docChanged) return;
+        remember(known, transaction.doc);
         removedCardIds = removedArticleCards(
           transaction.before.toJSON() as ArticleEditorDocument,
           current.getJSON() as unknown as ArticleEditorDocument,
@@ -525,12 +552,19 @@
                 dom.append(whole);
               } else if (node.attrs.newBlock?.type === 'image')
                 dom.append(placed(node.attrs.newBlock));
+              else if (node.attrs.copyOf)
+                dom.append(
+                  copiedCard(node.attrs, cards.get(node.attrs.copyOf), (type) =>
+                    fill(t('admin.editor.copiedCard'), { type })
+                  )
+                );
               else dom.textContent = node.attrs.blockType ?? '';
               return { dom, stopEvent: () => true, ignoreMutation: () => true };
             },
           }
         : {},
     });
+    if (article) remember(known, instance.state.doc);
     editor = instance;
     const unfollow = formatting.attach(instance);
     if (scrollY !== stood) scrollTo({ top: stood, behavior: 'instant' });
@@ -780,6 +814,16 @@
   .writing-surface :global(.editor-card) {
     white-space: normal;
     margin-block: 1rem;
+  }
+  /* A frame, as the card it copies has: its words would read as the article's own. */
+  .writing-surface :global(.editor-copied) {
+    padding: var(--space-2);
+    border: var(--border-width) solid var(--color-muted);
+    border-radius: var(--radius);
+  }
+  .writing-surface :global(.editor-copied > p) {
+    margin: 0;
+    color: var(--color-muted);
   }
   .writing-surface :global(.editor-placed) {
     display: flex;
