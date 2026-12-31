@@ -47,7 +47,7 @@ A list screen starts with its work. From top to bottom: one line with the title 
 - Lists that share a subject, such as payments and gifts that recur, are tabs on a line of their own between the title and the filters. Such a screen has that one line more: its first row starts within about 250 px.
 - **Do** put a longer explanation of the list behind the ⓘ of `listInfo`. **Don't** put an introduction, an upload form or a second heading between the title and the list.
 - **Catalogue**: `_ui/overview`.
-- **In the code: on every list.** Pages and articles start at 198 px, with rows of 49 px. Donations, gifts that recur, campaigns, announcement bars, supporters, subscribers, people, connections, team and the log start within their budget, measured by [`list-order.ts`](../../apps/web/e2e/lib/lists/list-order.ts). Media as a list starts at 199 px with rows of 49 px, measured by [`media/list-order.ts`](../../apps/web/e2e/lib/media/list-order.ts); its thumbnail stands inside the title's link and is as high as a target. Media as a grid keeps its count on a line above the cards.
+- **In the code: on every list.** Pages and articles start at 192 px, with rows of 49 px. Donations, gifts that recur, campaigns, announcement bars, supporters, subscribers, people, connections, team and the log start within their budget, measured by [`list-order.ts`](../../apps/web/e2e/lib/lists/list-order.ts). Media as a list starts at 191 px with rows of 49 px, measured by [`media/list-order.ts`](../../apps/web/e2e/lib/media/list-order.ts); its thumbnail stands inside the title's link and is as high as a target. Media as a grid keeps its count on a line above the cards.
 
 Menus, sections, groups, campaigns, access and the trash are within the budget.
 
