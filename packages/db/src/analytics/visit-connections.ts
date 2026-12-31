@@ -138,7 +138,7 @@ export const getVisitConnection = (
   inSite(db, tenantId, async (trx) => ({ connection: await connectionOf(trx, tenantId) }));
 
 /**
- * Forget the name and the key. The site in the counter and what it holds stay: the hoster removes
+ * Forget the name and the key; the tenant counts nothing from then on. The site in the counter and what it holds stay: the hoster removes
  * those there. Doing it twice changes nothing. Null for an unknown tenant.
  */
 export const disconnectVisits = (

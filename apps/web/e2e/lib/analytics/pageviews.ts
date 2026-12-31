@@ -18,6 +18,7 @@ import {
 } from '@mycel/core';
 import { testTenant } from '@mycel/db/testing';
 import { asOwner, withInvoker } from '../invoker';
+import { connectSite, disconnectSite } from './connection';
 
 const TAG = /<script[^>]*src="\/_site\/pageview\.js"[^>]*>/g;
 
@@ -63,18 +64,20 @@ async function seed(slug: string) {
     await item('lid-12345678', 'page');
     await item('besloten', 'article', { level: 'members', teaser: 'lead' });
   });
-  const set = async (plausibleDomain: string | null, arrivals = false) => {
+  /** Switch measurement on under this name, as the host connects it, or off with null. */
+  const set = async (site: string | null, arrivals = false) => {
+    if (site !== null) await connectSite(tenant.id, site);
     const { version } = await withInvoker((invoker) =>
       invoker.run(useCases.getAnalyticsSettings, system, {})
     );
     await withInvoker((invoker) =>
       invoker.run(useCases.updateAnalyticsSettings, system, {
         baseVersion: version,
-        settings: { plausibleDomain, arrivals },
+        settings: { visits: site !== null, arrivals },
       })
     );
   };
-  return { system, set };
+  return { id: tenant.id, system, set };
 }
 
 /** The pageview the browser posts on `path`, read from the network; Plausible is not contacted. */
@@ -95,7 +98,7 @@ export async function exercisePageviews(page: Page, baseURL: string) {
   const js = test.info().project.use.javaScriptEnabled !== false;
   const slug = `site-pageviews-${test.info().project.name}`;
   const { set } = await seed(slug);
-  // The site counts under its own address, the only kind of name it may use.
+  // The site counts under its own address, the only kind of name it may be connected under.
   const platform = `${slug}.${process.env['PLATFORM_DOMAIN']!}`;
   const primary = `http://${platform}:${new URL(baseURL).port}`;
   const html = async (path: string) => {
@@ -205,15 +208,16 @@ export async function exercisePageviews(page: Page, baseURL: string) {
 }
 
 /**
- * One site never counts into another's statistics. Another tenant's verified domain is refused;
- * stored all the same, as a release before this rule could have, it puts no script on the page.
- * The site's own domain counts, until its verification is withdrawn.
+ * One site never counts into another's statistics. Connecting it under another tenant's verified
+ * domain is refused. A name left in the setting by a release that kept it there is not used, and
+ * without a connection a site that measures has no script on its page. The site's own domain
+ * counts, until its verification is withdrawn.
  */
 export async function exerciseForeignSite(page: Page) {
   const project = test.info().project.name;
   const stamp = Date.now().toString(36);
   const slug = `site-foreign-${project}`;
-  const { system, set } = await seed(slug);
+  const { id, system, set } = await seed(slug);
   const victim = await seed(`site-victim-${project}`);
   const theirs = `victim-${project}-${stamp}.example`;
   const ours = `own-${project}-${stamp}.example`;
@@ -238,9 +242,13 @@ export async function exerciseForeignSite(page: Page) {
       code: 'invalid_input',
       issues: [{ message: 'analytics.domain.not-own' }],
     });
+    await disconnectSite(id);
     await asSite(system, async (ctx) => {
       const { version } = await ctx.analyticsSettings.get();
-      await ctx.analyticsSettings.update(version, { plausibleDomain: theirs, arrivals: false });
+      await ctx.analyticsSettings.update(version, {
+        plausibleDomain: theirs,
+        arrivals: false,
+      } as never);
     });
     expect(await tag()).toBeUndefined();
     await set(ours);
@@ -249,6 +257,7 @@ export async function exerciseForeignSite(page: Page) {
     expect(await tag()).toBeUndefined();
   } finally {
     await set(null);
+    await disconnectSite(id);
     await asSite(system, (ctx) => ctx.hostnames.remove(ours));
     await asSite(victim.system, (ctx) => ctx.hostnames.remove(theirs));
   }

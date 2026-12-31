@@ -548,19 +548,16 @@ export const site = {
   'admin.site.retention.day.other': '{n} days',
   'admin.site.retention.save': 'Save terms',
   'admin.site.analytics.title': 'Statistics',
-  'admin.site.analytics.off':
-    'This site counts nothing. Enter a Plausible site to count pageviews of published public pages.',
+  'admin.site.analytics.off': 'This site counts no visits.',
   'admin.site.analytics.on':
-    'This site counts pageviews of published public pages in the Plausible site {domain}.',
-  'admin.site.analytics.domain': 'Plausible site',
-  'admin.site.analytics.hint':
-    'The address of this site or a verified domain of its own, with or without www., as the site is named in Plausible. Leave empty to stop counting; what Plausible already holds stays there until you delete it in Plausible.',
-  'admin.site.analytics.mismatch':
-    'The Plausible site {domain} is not this site’s primary address, {hostname}. Mycel does not change it: correct it here if the address changed.',
+    'This site counts visits to published public pages, under the address {domain}.',
+  'admin.site.analytics.visits': 'Count visits',
+  'admin.site.analytics.visits.hint':
+    'Counts how many people visit the published public pages, without cookies. You see the numbers under Visits on the dashboard. Switching it off stops the counting; what was counted is kept.',
+  'admin.site.analytics.waiting':
+    'Counting is on, but your host has not connected this site to the visit counter yet. Until then nothing is counted.',
   'admin.site.analytics.stopped':
-    'The Plausible site {domain} is not a verified address of this site, so Mycel counts nothing. Verify the domain again or enter another address of this site.',
-  'admin.site.analytics.notOwn':
-    'This Plausible site does not belong to this site. Enter the address of this site, or a domain of its own that is verified.',
+    'Nothing is counted: {domain} is no longer a verified address of this site. Verify the domain again, or ask your host to connect the site under another address.',
   'admin.site.analytics.arrivals': 'Record how someone reached the page',
   'admin.site.analytics.arrivals.hint':
     'Mycel then keeps only a kind with a submission, signature or gift: search engine, social network, other website, campaign link, own newsletter or direct. Never the address or the search term. You see numbers only, with the result of a campaign. If the site also measures visits, that kind goes to the visit counter with every visit. Whether your site needs consent for this is for you to assess. Switching it off stops recording; what is there still counts.',

@@ -1,12 +1,12 @@
-<!-- Settings, General, Statistics (docs/reference/analytics.md): which Plausible site counts the
-     pageviews, and whether an act keeps how the visitor arrived (ADR 044 rule 7). Only for
-     `tenant:admin`, like the retention terms. An empty name is off; a name that is no longer this
-     site's counts nothing, and like one that is not the primary hostname it is shown, never
-     rewritten. The two are apart: either works without the other. One form and one save, so no
+<!-- Settings, General, Statistics (docs/reference/analytics.md): whether the site
+     counts pageviews, and whether an act keeps how the visitor arrived (ADR 044 rule 7). Only for
+     `tenant:admin`, like the retention terms. The name it counts under is the host's (rule 9) and
+     is shown, never asked: without one, or with one that is no longer this site's, the section says
+     that nothing is counted and who can change it. The two are apart: either works without the other. One form and one save, so no
      action group. -->
 <script lang="ts">
   import type { AnalyticsSettings } from '@mycel/core';
-  import { Checkbox, Field, Notice, SettingsSection } from '../ui/index.js';
+  import { Checkbox, Notice, SettingsSection } from '../ui/index.js';
   import { fill, ui } from '../../../i18n/index.js';
 
   let {
@@ -19,9 +19,8 @@
     state: {
       version: number;
       value: AnalyticsSettings;
+      site: string | null;
       counting: boolean;
-      primaryHostname: string | null;
-      hostnameMismatch: boolean;
     };
     locale: string;
     action: string;
@@ -31,27 +30,25 @@
   } = $props();
 
   const t = $derived(ui(locale));
-  const domain = $derived(state.value.plausibleDomain);
 </script>
 
 <SettingsSection
   id="site-analytics"
   title={t('admin.site.analytics.title')}
-  description={state.counting && domain
-    ? fill(t('admin.site.analytics.on'), { domain })
+  description={state.counting && state.site
+    ? fill(t('admin.site.analytics.on'), { domain: state.site })
     : t('admin.site.analytics.off')}
   {action}
   submit={t('admin.site.analytics.save')}
   {saved}
   unsaved={t('admin.site.unsaved')}
 >
-  {#if domain && (!state.counting || state.hostnameMismatch)}
+  {#if state.value.visits && !state.counting}
     <Notice tone="warning">
       <p>
-        {fill(t(`admin.site.analytics.${state.counting ? 'mismatch' : 'stopped'}`), {
-          domain,
-          hostname: state.primaryHostname ?? '',
-        })}
+        {state.site === null
+          ? t('admin.site.analytics.waiting')
+          : fill(t('admin.site.analytics.stopped'), { domain: state.site })}
       </p>
     </Notice>
   {/if}
@@ -60,17 +57,12 @@
     name="baseVersion"
     value={String(values?.['baseVersion'] ?? state.version)}
   />
-  <Field
-    id="site-analytics-domain"
-    name="plausibleDomain"
-    label={t('admin.site.analytics.domain')}
-    {locale}
-    hint={t('admin.site.analytics.hint')}
-    value={String(values?.['plausibleDomain'] ?? domain ?? '')}
-    maxlength={253}
-    autocomplete="off"
-    spellcheck="false"
-    inputmode="url"
+  <Checkbox
+    id="site-analytics-visits"
+    name="visits"
+    label={t('admin.site.analytics.visits')}
+    hint={t('admin.site.analytics.visits.hint')}
+    checked={values ? values['visits'] === 'on' : state.value.visits}
   />
   <Checkbox
     id="site-analytics-arrivals"

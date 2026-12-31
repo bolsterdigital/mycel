@@ -1,7 +1,7 @@
 // Measurement: the tenant opt-in, the pageview decision and what is never sent. The setting is an
-// administrator's, per tenant and versioned; the public read returns the identifier alone; the
-// pageview decision refuses everything the privacy contract names; an accepted signup on a
-// measuring site leaves nothing for the counter (ADR 044 rule 3).
+// administrator's, per tenant and versioned, and the name is the host's; the public read returns the
+// identifier alone; the pageview decision refuses everything the privacy contract names; an
+// accepted signup on a measuring site leaves nothing for the counter (ADR 044 rule 3).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Invoker } from '../invoke.js';
 import { anonymousPrincipal, systemPrincipal } from '../principal.js';
@@ -18,7 +18,7 @@ import {
 import { buildRegistry, useCases } from '../use-cases.js';
 import { issueProofChallenge } from '../forms/proof.js';
 import { signConfirmToken } from '../mailing/confirmation.js';
-import { PlausibleDomain } from './model.js';
+import { PlausibleDomain, StoredAnalyticsSettings } from './model.js';
 import { isSafeSlug, pageviewDecision, type PageviewRequest } from './eligibility.js';
 
 const OTHER = '01900000-0000-7000-8000-00000000bb12';
@@ -47,55 +47,55 @@ async function ownDomain(
   );
 }
 
+/** What the host does with `mycel visits connect`: the name this tenant counts under. */
+const connect = (uow: MemoryUnitOfWork, tenantId: string, site: string | null) => {
+  uow.store.for(tenantId).visitConnection = site === null ? null : { site, key: 'a-read-key' };
+};
+
+const OFF = { visits: false, arrivals: false };
+const ON = { visits: true, arrivals: false };
+
 describe('analytics settings', () => {
-  it('is off by default, set and cleared by an administrator, and versioned', async () => {
-    const { invoker } = setup();
+  it('is off by default, switched by an administrator, and versioned', async () => {
+    const { uow, invoker } = setup();
+    connect(uow, TENANT, 'probe.mycel.site');
     const admin = principal();
+    const visitor = anonymousPrincipal(TENANT, ['content:read']);
     expect(await invoker.run(useCases.getAnalyticsSettings, admin, {})).toEqual({
       version: 0,
-      value: { plausibleDomain: null, arrivals: false },
+      value: OFF,
+      site: 'probe.mycel.site',
       counting: false,
-      primaryHostname: 'probe.mycel.site',
-      hostnameMismatch: false,
+    });
+    // Connected and not switched on is off: the host connects, the site decides.
+    expect(await invoker.run(useCases.getAnalyticsTracker, visitor, {})).toEqual({
+      plausibleDomain: null,
+      arrivals: false,
     });
     expect(
-      await invoker.run(useCases.updateAnalyticsSettings, admin, {
-        baseVersion: 0,
-        settings: { plausibleDomain: ' Probe.Mycel.Site ', arrivals: false },
-      })
-    ).toEqual({ version: 1, value: { plausibleDomain: 'probe.mycel.site', arrivals: false } });
+      await invoker.run(useCases.updateAnalyticsSettings, admin, { baseVersion: 0, settings: ON })
+    ).toEqual({ version: 1, value: ON });
     await expect(
-      invoker.run(useCases.updateAnalyticsSettings, admin, {
-        baseVersion: 0,
-        settings: { plausibleDomain: 'www.probe.mycel.site', arrivals: false },
-      })
+      invoker.run(useCases.updateAnalyticsSettings, admin, { baseVersion: 0, settings: OFF })
     ).rejects.toMatchObject({ code: 'conflict' });
-    expect(
-      await invoker.run(
-        useCases.getAnalyticsTracker,
-        anonymousPrincipal(TENANT, ['content:read']),
-        {}
-      )
-    ).toEqual({ plausibleDomain: 'probe.mycel.site', arrivals: false });
-    await invoker.run(useCases.updateAnalyticsSettings, admin, {
-      baseVersion: 1,
-      settings: { plausibleDomain: null, arrivals: false },
+    expect(await invoker.run(useCases.getAnalyticsTracker, visitor, {})).toEqual({
+      plausibleDomain: 'probe.mycel.site',
+      arrivals: false,
     });
-    expect(
-      await invoker.run(
-        useCases.getAnalyticsTracker,
-        anonymousPrincipal(TENANT, ['content:read']),
-        {}
-      )
-    ).toEqual({ plausibleDomain: null, arrivals: false });
+    await invoker.run(useCases.updateAnalyticsSettings, admin, { baseVersion: 1, settings: OFF });
+    expect(await invoker.run(useCases.getAnalyticsTracker, visitor, {})).toEqual({
+      plausibleDomain: null,
+      arrivals: false,
+    });
   });
 
   it('tells the public site to report arrivals only while it counts', async () => {
-    const { invoker } = setup();
-    const tracker = async (baseVersion: number, plausibleDomain: string | null) => {
+    const { uow, invoker } = setup();
+    connect(uow, TENANT, 'probe.mycel.site');
+    const tracker = async (baseVersion: number, visits: boolean) => {
       await invoker.run(useCases.updateAnalyticsSettings, principal(), {
         baseVersion,
-        settings: { plausibleDomain, arrivals: true },
+        settings: { visits, arrivals: true },
       });
       return invoker.run(
         useCases.getAnalyticsTracker,
@@ -103,42 +103,44 @@ describe('analytics settings', () => {
         {}
       );
     };
-    const domain = 'probe.mycel.site';
-    expect(await tracker(0, domain)).toEqual({ plausibleDomain: domain, arrivals: true });
-    expect(await tracker(1, null)).toEqual({ plausibleDomain: null, arrivals: false });
+    expect(await tracker(0, true)).toEqual({
+      plausibleDomain: 'probe.mycel.site',
+      arrivals: true,
+    });
+    expect(await tracker(1, false)).toEqual({ plausibleDomain: null, arrivals: false });
   });
 
-  it('counts under an own domain that is not the primary one, and shows the mismatch', async () => {
+  it('counts under the connected name, and under nothing until there is one', async () => {
     const { uow, invoker } = setup();
     const admin = principal();
-    await ownDomain(uow, TENANT, 'old-campaign.example');
-    await invoker.run(useCases.updateAnalyticsSettings, admin, {
-      baseVersion: 0,
-      settings: { plausibleDomain: 'old-campaign.example', arrivals: false },
+    const visitor = anonymousPrincipal(TENANT, ['content:read']);
+    const state = async () => ({
+      counted: (await invoker.run(useCases.getAnalyticsTracker, visitor, {})).plausibleDomain,
+      ...(await invoker.run(useCases.getAnalyticsSettings, admin, {})),
     });
-    expect(await invoker.run(useCases.getAnalyticsSettings, admin, {})).toMatchObject({
-      value: { plausibleDomain: 'old-campaign.example' },
-      counting: true,
-      primaryHostname: 'probe.mycel.site',
-      hostnameMismatch: true,
-    });
-    await invoker.run(useCases.updateAnalyticsSettings, admin, {
-      baseVersion: 1,
-      settings: { plausibleDomain: 'www.probe.mycel.site', arrivals: false },
-    });
-    expect(await invoker.run(useCases.getAnalyticsSettings, admin, {})).toMatchObject({
-      counting: true,
-      hostnameMismatch: false,
-    });
+    await invoker.run(useCases.updateAnalyticsSettings, admin, { baseVersion: 0, settings: ON });
+    expect(await state()).toMatchObject({ counted: null, site: null, counting: false });
+    // Another tenant's connection is not this one's.
+    connect(uow, OTHER, 'other.mycel.site');
+    expect(await state()).toMatchObject({ counted: null, site: null, counting: false });
+    // An own domain that is not the primary one counts, spelled as the host connected it.
+    await ownDomain(uow, TENANT, 'campaign.example');
+    for (const site of ['campaign.example', 'www.campaign.example', 'probe.mycel.site']) {
+      connect(uow, TENANT, site);
+      expect(await state()).toMatchObject({ counted: site, site, counting: true });
+    }
   });
 
-  it('refuses a name that is not a verified hostname of this site, and names no owner', async () => {
+  it('counts nothing under a name that is not a verified hostname of this site', async () => {
     const { uow, invoker } = setup();
     uow.store.addPlatformHostname({ ...probeTenant(OTHER), slug: 'other' }, hostedPlatform.domain);
     await ownDomain(uow, OTHER, 'victim.example');
     await ownDomain(uow, TENANT, 'pending.example', null);
-    const refusals = [];
-    for (const plausibleDomain of [
+    await invoker.run(useCases.updateAnalyticsSettings, principal(), {
+      baseVersion: 0,
+      settings: ON,
+    });
+    for (const site of [
       'victim.example', // Another tenant's verified domain.
       'www.victim.example',
       'other.mycel.site', // Another tenant's platform hostname.
@@ -147,24 +149,20 @@ describe('analytics settings', () => {
       'pending.example', // This tenant's own, not verified yet.
       'nobody.example', // A name no site holds.
     ]) {
-      const refusal = await invoker
-        .run(useCases.updateAnalyticsSettings, principal(), {
-          baseVersion: 0,
-          settings: { plausibleDomain, arrivals: false },
-        })
-        .catch((e: unknown) => e);
-      expect(refusal, plausibleDomain).toMatchObject({
-        code: 'invalid_input',
-        issues: [{ path: 'settings.plausibleDomain', message: 'analytics.domain.not-own' }],
+      connect(uow, TENANT, site);
+      expect(
+        await invoker.run(
+          useCases.getAnalyticsTracker,
+          anonymousPrincipal(TENANT, ['content:read']),
+          {}
+        ),
+        site
+      ).toEqual({ plausibleDomain: null, arrivals: false });
+      expect(await invoker.run(useCases.getAnalyticsSettings, principal(), {})).toMatchObject({
+        site,
+        counting: false,
       });
-      refusals.push(String(refusal));
     }
-    // One answer for a taken and a free name: the refusal is no directory of other sites.
-    expect(new Set(refusals).size).toBe(1);
-    expect(await invoker.run(useCases.getAnalyticsSettings, principal(), {})).toMatchObject({
-      version: 0,
-      value: { plausibleDomain: null, arrivals: false },
-    });
   });
 
   it('stops counting when the domain is removed or loses its verification, and keeps the setting', async () => {
@@ -176,40 +174,44 @@ describe('analytics settings', () => {
       setting: await invoker.run(useCases.getAnalyticsSettings, admin, {}),
     });
     await ownDomain(uow, TENANT, 'campaign.example');
-    await invoker.run(useCases.updateAnalyticsSettings, admin, {
-      baseVersion: 0,
-      settings: { plausibleDomain: 'www.campaign.example', arrivals: false },
-    });
+    connect(uow, TENANT, 'www.campaign.example');
+    await invoker.run(useCases.updateAnalyticsSettings, admin, { baseVersion: 0, settings: ON });
     expect(await state()).toMatchObject({
       counted: 'www.campaign.example',
       setting: { counting: true },
     });
     const stopped = {
       counted: null,
-      setting: {
-        version: 1,
-        value: { plausibleDomain: 'www.campaign.example' },
-        counting: false,
-        hostnameMismatch: true,
-      },
+      setting: { version: 1, value: ON, site: 'www.campaign.example', counting: false },
     };
     const system = systemPrincipal(TENANT, 'test');
     await uow.run(system, (ctx) => ctx.hostnames.setVerified('campaign.example', null));
-    expect(await state()).toMatchObject(stopped);
+    expect(await state()).toEqual(stopped);
     await uow.run(system, (ctx) => ctx.hostnames.setVerified('campaign.example', new Date()));
     expect(await state()).toMatchObject({ counted: 'www.campaign.example' });
     await invoker.run(useCases.removeHostname, admin, { hostname: 'campaign.example' });
     // Also when another tenant holds the domain from here on.
     await ownDomain(uow, OTHER, 'campaign.example');
-    expect(await state()).toMatchObject(stopped);
-    await invoker.run(useCases.updateAnalyticsSettings, admin, {
-      baseVersion: 1,
-      settings: { plausibleDomain: null, arrivals: false },
-    });
-    expect((await state()).setting).toMatchObject({ counting: false, hostnameMismatch: false });
+    expect(await state()).toEqual(stopped);
   });
 
-  it('refuses identifiers that could be read as a place to fetch from', async () => {
+  it('reads a setting from before the host connected sites: a name is on, and is not used', () => {
+    const read = (value: unknown) => StoredAnalyticsSettings.safeParse(value).data;
+    expect(read({ plausibleDomain: 'example.org' })).toEqual(ON);
+    expect(read({ plausibleDomain: 'example.org', arrivals: true })).toEqual({
+      visits: true,
+      arrivals: true,
+    });
+    expect(read({ plausibleDomain: null, arrivals: true })).toEqual({
+      visits: false,
+      arrivals: true,
+    });
+    expect(read({ visits: true, arrivals: false })).toEqual(ON);
+    for (const broken of [{ plausibleDomain: 'https://evil.example/x.js' }, { visits: 'yes' }, {}])
+      expect(read(broken)).toBeUndefined();
+  });
+
+  it('refuses identifiers that could be read as a place to fetch from, and any name from a site', async () => {
     const { invoker } = setup();
     for (const plausibleDomain of [
       'https://example.org',
@@ -228,24 +230,18 @@ describe('analytics settings', () => {
       `${'a.'.repeat(127)}org`,
     ]) {
       expect(PlausibleDomain.safeParse(plausibleDomain).success, plausibleDomain).toBe(false);
+    }
+    // A site names nothing at all: not a counter's site, not a script.
+    for (const extra of [
+      { plausibleDomain: 'probe.mycel.site' },
+      { script: 'https://evil.example/x.js' },
+    ])
       await expect(
         invoker.run(useCases.updateAnalyticsSettings, principal(), {
           baseVersion: 0,
-          settings: { plausibleDomain, arrivals: false },
-        }),
-        plausibleDomain
+          settings: { ...ON, ...extra } as never,
+        })
       ).rejects.toMatchObject({ code: 'invalid_input' });
-    }
-    await expect(
-      invoker.run(useCases.updateAnalyticsSettings, principal(), {
-        baseVersion: 0,
-        settings: {
-          plausibleDomain: 'example.org',
-          script: 'https://evil.example/x.js',
-          arrivals: false,
-        } as never,
-      })
-    ).rejects.toMatchObject({ code: 'invalid_input' });
   });
 
   it('is an administrator decision: editors and keys without tenant:admin are refused', async () => {
@@ -261,7 +257,7 @@ describe('analytics settings', () => {
       await expect(
         invoker.run(useCases.updateAnalyticsSettings, p, {
           baseVersion: 0,
-          settings: { plausibleDomain: 'example.org', arrivals: false },
+          settings: ON,
         })
       ).rejects.toMatchObject({ code: 'forbidden' });
     }
@@ -272,16 +268,17 @@ describe('analytics settings', () => {
     await expect(
       invoker.run(useCases.updateAnalyticsSettings, key, {
         baseVersion: 0,
-        settings: { plausibleDomain: 'probe.mycel.site', arrivals: false },
+        settings: ON,
       })
     ).resolves.toMatchObject({ version: 1 });
   });
 
   it('keeps tenants apart and records who changed the setting', async () => {
     const { uow, invoker } = setup();
+    connect(uow, TENANT, 'probe.mycel.site');
     await invoker.run(useCases.updateAnalyticsSettings, principal(), {
       baseVersion: 0,
-      settings: { plausibleDomain: 'probe.mycel.site', arrivals: false },
+      settings: ON,
     });
     expect(
       await invoker.run(
@@ -292,7 +289,7 @@ describe('analytics settings', () => {
     ).toEqual({ plausibleDomain: null, arrivals: false });
     expect(
       await invoker.run(useCases.getAnalyticsSettings, principal({ tenantId: OTHER }), {})
-    ).toMatchObject({ version: 0, value: { plausibleDomain: null } });
+    ).toMatchObject({ version: 0, value: OFF, site: null });
     const rows = uow.store
       .for(TENANT)
       .audit.filter((r) => r.operation === 'analytics.settings.update');
@@ -305,17 +302,17 @@ describe('analytics settings', () => {
     const { invoker } = setup();
     await invoker.run(useCases.updateAnalyticsSettings, principal(), {
       baseVersion: 0,
-      settings: { plausibleDomain: 'probe.mycel.site', arrivals: false },
+      settings: ON,
     });
     const suspended = principal({ tenantStatus: 'suspended' });
     await expect(
       invoker.run(useCases.updateAnalyticsSettings, suspended, {
         baseVersion: 1,
-        settings: { plausibleDomain: null, arrivals: false },
+        settings: OFF,
       })
     ).rejects.toMatchObject({ code: 'suspended' });
     expect(await invoker.run(useCases.getAnalyticsSettings, suspended, {})).toMatchObject({
-      value: { plausibleDomain: 'probe.mycel.site' },
+      value: ON,
     });
   });
 });
@@ -332,12 +329,13 @@ describe('a signup on a site that measures', () => {
     const clock = new FakeClock();
     const uow = new MemoryUnitOfWork({ clock, platform: hostedPlatform });
     uow.store.addPlatformHostname(probeTenant(TENANT), hostedPlatform.domain);
+    connect(uow, TENANT, 'probe.mycel.site');
     const invoker = new Invoker(buildRegistry(), uow);
     const system = systemPrincipal(TENANT, 'test');
     await uow.run(system, (ctx) => ctx.forms.insert(probeForm(FORM)));
     await invoker.run(useCases.updateAnalyticsSettings, principal(), {
       baseVersion: 0,
-      settings: { plausibleDomain: 'probe.mycel.site', arrivals: false },
+      settings: ON,
     });
     const reader = anonymousPrincipal(TENANT, ['content:read', 'forms:read']);
     const visitor = anonymousPrincipal(TENANT, ['forms:write'], 'ip-1');

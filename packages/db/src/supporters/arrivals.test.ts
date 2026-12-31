@@ -68,7 +68,7 @@ async function scenario({ uow, clock, signer, provider, tenants, events, erase, 
     const { version } = await invoker.run(useCases.getAnalyticsSettings, system, {});
     await invoker.run(useCases.updateAnalyticsSettings, system, {
       baseVersion: version,
-      settings: { plausibleDomain: null, arrivals },
+      settings: { visits: false, arrivals },
     });
   };
   const editionOf = async (owner: Principal) => {

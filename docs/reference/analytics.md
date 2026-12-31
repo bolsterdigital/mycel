@@ -1,6 +1,6 @@
 # Measurement data contract
 
-Measurement is optional and off for every site until an administrator names a Plausible site. Mycel then counts pageviews of published public pages in that Plausible site, and nothing else. Apart from that a site can keep, with an act a visitor completes, how they reached the page ([Arrivals](#arrivals)); that is off too until an administrator switches it on. There is no Mycel cookie, no visitor id and no event history of its own. The contract below is fixed in core (`packages/core/src/analytics/`).
+Measurement is optional and off for every site until an administrator switches it on. Mycel then counts pageviews of published public pages under the name [the host connected](#under-which-name-a-site-counts), and nothing else. Apart from that a site can keep, with an act a visitor completes, how they reached the page ([Arrivals](#arrivals)); that is off too until an administrator switches it on. There is no Mycel cookie, no visitor id and no event history of its own. The contract below is fixed in core (`packages/core/src/analytics/`).
 
 **What people do is not measured here.** A signature, a signup, a gift or an accepted form is counted from Mycel's own records and is sent to no outside counter ([ADR 044](../adr/044-results-from-own-data-and-arrival.md) rules 1 and 3). Mycel sends Plausible nothing: a visit is counted by the pageview the visitor's browser posts. The one request Mycel makes itself reads the counts of a connected site back ([Reading visits back](#reading-visits-back)).
 
@@ -8,27 +8,31 @@ Measurement is optional and off for every site until an administrator names a Pl
 
 | Use case                    | Capability     | Returns                                                                                                                           |
 | --------------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `analytics.settings.get`    | `tenant:admin` | The setting with its version, whether anything is counted, the site's primary hostname and whether the configured site matches it |
-| `analytics.settings.update` | `tenant:admin` | Sets `plausibleDomain` to a hostname of this site, or clears it, and `arrivals`, at a known version; audited like every command   |
+| `analytics.settings.get`    | `tenant:admin` | The setting with its version, the name the host connected (`site`, null without one) and whether anything is counted (`counting`) |
+| `analytics.settings.update` | `tenant:admin` | Switches `visits` and `arrivals` on or off, at a known version; audited like every command                                        |
 | `analytics.tracker.get`     | `content:read` | `{ plausibleDomain, arrivals }` only, null and false when nothing is counted, for the public site; readable by anonymous visitors |
 | `analytics.visit.get`       | `tenant:admin` | Visitors per day, page and class over the last `days` days, or why they are not available                                         |
 
-`plausibleDomain` is a Plausible **site identifier** such as `example.org`: lower-case DNS labels joined by dots, at least two labels, at most 253 characters. A scheme, port, path, query, fragment, user info or whitespace inside is refused; surrounding whitespace and upper case are normalised. It is never a URL Mycel fetches, never a script and never a CSP source. `null` is off, the default for every site. Editors cannot change it: which third party counts the site's visitors is the administrator's decision, like retention.
+`visits` says whether the site's pageviews are counted. Editors cannot change it: whether a third party counts the site's visitors is the administrator's decision, like retention. The setting holds no name and takes none.
 
 The value lives in `site_settings.analytics` (migration 0080), on the tenant's own row under forced RLS, with its own version so a save never overwrites another setting. It is exported and imported with the site and deleted with the tenant. A stored value that no longer parses reads as off. A suspended site keeps its setting and its counting, but cannot change it.
 
-### Only a site of its own
+Until 2026-12-31 the setting was the name itself, `plausibleDomain`, typed by the administrator. A stored value or an export of that form is still read: a name is on, null is off, and the name itself is not used. The next save writes the new form.
 
-All sites count to one Plausible installation, so the name decides whose statistics a count lands in. A site may therefore only name a hostname of its own: its platform hostname or a **verified** custom domain, primary or not. `www.` on either side counts as the same site. The rule is one function, `isOwnSite` (`analytics/own-site.ts`), applied at two moments:
+### Under which name a site counts
 
-- **On save.** `analytics.settings.update` refuses any other name with `invalid_input` and the issue `analytics.domain.not-own`. The refusal does not say whether another site holds the name. `null` is always accepted.
-- **On every count.** `measuredSite` reads the setting and the hostnames together; `analytics.tracker.get` uses it, never the setting itself. A domain that is removed, loses its verification or arrives unverified with an import stops counting from the next request on.
+All sites count to one Plausible installation, so the name decides whose statistics a count lands in. The host sets it, with the [connection](#reading-visits-back) that also reads the counts back ([ADR 044](../adr/044-results-from-own-data-and-arrival.md) rule 9), so a site counts where its visits are read. It is a Plausible **site identifier** such as `example.org`: lower-case DNS labels joined by dots, at least two labels, at most 253 characters. A scheme, port, path, query, fragment, user info or whitespace inside is refused; surrounding whitespace and upper case are normalised. It is never a URL Mycel fetches, never a script and never a CSP source.
 
-Mycel never rewrites the setting. A name that is no longer the site's own stays stored with `counting: false`, which the admin, the dashboard and the launch checklist show; it counts again once the domain is verified again. An own hostname that is not the primary one does count, and the admin shows it as a mismatch the administrator can correct.
+The name must be a hostname of the site: its platform hostname or a **verified** custom domain, primary or not. `www.` on either side counts as the same site. The rule is one function, `isOwnSite` (`analytics/own-site.ts`), applied at two moments:
+
+- **On connecting.** Another name is refused with `invalid_input` and the issue `analytics.domain.not-own`.
+- **On every count.** `measuredSite` reads the setting, the connection and the hostnames together; `analytics.tracker.get` uses it, never the setting itself. A domain that is removed or loses its verification stops counting from the next request on.
+
+So a site with `visits` on counts nothing without a connection, or while the connected name is not its own. `counting` is then false, and the settings, the dashboard and the launch checklist say which of the two it is. Mycel changes neither the setting nor the connection: counting starts again once the domain is verified again or the host connects another name. An imported site arrives without a connection.
 
 This closes the route through Mycel only. Plausible's collection endpoint takes no key, so anyone can post a count for a site name to it directly.
 
-Clearing the setting stops counting from the next request on. It does not erase what Plausible already holds: delete the site or its data in Plausible ([site deletion](https://plausible.io/docs/delete-site-data)). Plausible owns the retention of its statistics.
+Switching `visits` off stops counting from the next request on. It does not erase what Plausible already holds: delete the site or its data in Plausible ([site deletion](https://plausible.io/docs/delete-site-data)). Plausible owns the retention of its statistics.
 
 `arrivals` in the same value switches [arrivals](#arrivals) on. The two do not depend on each other, and a value stored before `arrivals` existed reads as off.
 
