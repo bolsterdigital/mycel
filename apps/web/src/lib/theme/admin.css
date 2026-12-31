@@ -186,10 +186,10 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0 min(var(--space-2), 3vw);
+    gap: var(--space-0) min(var(--space-2), 3vw);
     min-width: 0;
     min-height: var(--bar-height);
-    padding-inline: var(--inset);
+    padding: var(--bar-room) var(--inset);
     background: var(--color-surface);
     border-block-end: var(--border-width) solid var(--color-border);
   }

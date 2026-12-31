@@ -6,18 +6,18 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0 var(--space-2);
+    gap: var(--space-0) var(--space-2);
   }
   .ui-item-bar-tools {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;
-    gap: 0 var(--space-1);
+    gap: var(--space-0) var(--space-1);
     margin-inline-start: auto;
   }
   .ui-item-bar .ui-actions {
-    gap: 0 var(--space-1);
+    gap: var(--space-0) var(--space-1);
   }
   .ui-item-bar-back {
     display: inline-flex;
@@ -57,7 +57,10 @@
     .admin-bar > .ui-item-bar-middle {
       flex: 1 1 auto;
       flex-wrap: nowrap;
-      min-block-size: 0;
+      padding-block: var(--bar-room);
+    }
+    .admin-bar .ui-item-bar-breadcrumb {
+      display: flex;
       padding-inline-start: var(--space-2);
       border-inline-start: var(--border-width) solid var(--color-border);
     }
@@ -86,7 +89,8 @@
       .admin-bar > .ui-item-bar-middle {
         order: 1;
         flex-basis: 100%;
-        min-block-size: calc(var(--bar-height) - var(--border-width));
+      }
+      .admin-bar .ui-item-bar-breadcrumb {
         padding-inline-start: 0;
         border: 0;
       }
@@ -103,7 +107,7 @@
     .ui-item-bar.admin-bar {
       display: flex;
       flex-wrap: wrap;
-      gap: 0 var(--space-1);
+      gap: var(--space-0) var(--space-1);
       padding: var(--space-0) var(--inset);
       background: var(--color-body-bg);
     }

@@ -50,6 +50,27 @@ async function longName(email: string) {
 
 const height = (part: Locator) => part.evaluate((e) => e.getBoundingClientRect().height);
 
+/** The least room above and under a control of this bar: to its edge, or to the control over it. */
+const room = (bar: Locator) =>
+  bar.evaluate((host) => {
+    const edge = host.getBoundingClientRect();
+    const boxes = [...host.querySelectorAll('a, button, summary')]
+      .filter((control) => {
+        const dock = control.closest('.ui-item-bar-dock');
+        return control.checkVisibility() && !(dock && getComputedStyle(dock).position === 'fixed');
+      })
+      .map((control) => control.getBoundingClientRect());
+    const under = (box: DOMRect) =>
+      boxes.filter((b) => b.top > box.top + 1 && b.left < box.right && box.left < b.right);
+    return Math.min(
+      ...boxes.flatMap((box) => [
+        box.top - edge.top,
+        edge.bottom - box.bottom,
+        ...under(box).map((next) => next.top - box.bottom),
+      ])
+    );
+  });
+
 /** Lines of the name in sight, and whether all of it is there. */
 const nameIn = (row: Locator) =>
   row.locator('.admin-site-name > span').evaluate((name) => ({
@@ -73,6 +94,16 @@ async function oneRow(page: Page, { list, edit }: { list: string; edit: string }
       if (path === list) expect(whole, `the name on ${at}`).toBe(true);
       await layoutGate(page, at, '.admin-bar');
     }
+  // The last resort, for a font or a word wider than ours: whole buttons take a line of their own.
+  if (isA11y()) {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const bar = page.locator('.admin-bar');
+    const name = bar.locator('.admin-site-name > span');
+    await name.evaluate((word) => (word.textContent = 'Bewonersverenigingsbestuurders'));
+    expect(await height(bar), 'more than one line').toBeGreaterThan(ROW);
+    expect(await room(bar), 'room between those lines').toBeGreaterThanOrEqual(4);
+    await layoutGate(page, 'an edit screen with a long word', '.admin-bar');
+  }
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 });
     const row = page.locator('.admin-sidebar');
@@ -184,8 +215,10 @@ async function largeText(page: Page, edit: string) {
     for (const size of [PHONE, { width: 320, height: 844 }, { width: 1280, height: 720 }]) {
       const at = `200% text at ${size.width} × ${size.height}`;
       await large.setViewportSize(size);
-      await layoutGate(large, at, '.admin-shell .ui-item-bar');
-      await layoutGate(large, at, '.admin-sidebar');
+      for (const bar of ['.admin-shell .ui-item-bar', '.admin-sidebar']) {
+        await layoutGate(large, at, bar);
+        expect(await room(large.locator(bar)), `room in ${bar}, ${at}`).toBeGreaterThanOrEqual(4);
+      }
       for (const where of [0, 2000, 9999]) {
         await large.evaluate((top) => window.scrollTo(0, top), where);
         for (const action of await large.locator('.ui-item-bar-dock :is(a, button)').all())

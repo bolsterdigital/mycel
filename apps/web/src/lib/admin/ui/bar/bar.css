@@ -10,6 +10,8 @@
   :root {
     /* The bar and the head of the menu, their border included. */
     --bar-height: 3.5rem;
+    /* What that leaves above and under a control; a bar that takes another line keeps it. */
+    --bar-room: calc((var(--bar-height) - var(--tap) - var(--border-width)) / 2);
   }
 }
 
