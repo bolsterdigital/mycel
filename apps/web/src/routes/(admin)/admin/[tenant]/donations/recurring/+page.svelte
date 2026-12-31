@@ -47,10 +47,6 @@
 <OverviewPage
   title={t('admin.donations.title')}
   locale={data.locale}
-  breadcrumb={[
-    { label: data.tenant.name, href: `/admin/${data.tenant.slug}` },
-    { label: t('admin.donations.title') },
-  ]}
   listTitle={t('admin.donations.tab.recurring')}
   hideListTitle
   listInfo={t('admin.giving.intro')}

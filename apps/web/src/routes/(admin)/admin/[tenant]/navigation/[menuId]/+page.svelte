@@ -29,11 +29,7 @@
   const t = $derived(ui(data.locale));
   const base = $derived(`/admin/${data.tenant.slug}/navigation`);
   const title = $derived(data.menu?.name ?? t('admin.navigation.newMenu'));
-  const crumbs = $derived([
-    { label: data.tenant.name, href: `/admin/${data.tenant.slug}` },
-    { label: t('admin.navigation.title'), href: base },
-    { label: title },
-  ]);
+  const crumbs = $derived([{ label: t('admin.navigation.title'), href: base }, { label: title }]);
   const shown = (row: MenuRow) =>
     row.label ??
     (row.target?.kind === 'home' || row.target?.kind === 'search'

@@ -9,7 +9,6 @@
 
   let { data, form }: PageProps = $props();
   const t = $derived(ui(data.locale));
-  const base = $derived(`/admin/${data.tenant.slug}`);
   const failed = $derived(form && 'error' in form ? form : null);
   const done = $derived(form?.results ? { action: form.action, results: form.results } : null);
   const deleted = $derived(done?.results.filter((r) => r.status === 'deleted') ?? []);
@@ -25,7 +24,6 @@
   title={t('admin.media.bulk.title')}
   locale={data.locale}
   breadcrumb={[
-    { label: data.tenant.name, href: base },
     { label: t('admin.media.title'), href: data.back },
     { label: t('admin.media.bulk.title') },
   ]}

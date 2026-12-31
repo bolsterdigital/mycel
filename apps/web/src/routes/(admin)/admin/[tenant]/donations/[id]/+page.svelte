@@ -49,7 +49,6 @@
     title={amount}
     locale={data.locale}
     breadcrumb={[
-      { label: data.tenant.name, href: base },
       { label: t('admin.donations.title'), href: `${base}/donations` },
       { label: amount },
     ]}

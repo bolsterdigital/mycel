@@ -12,15 +12,12 @@
 // the operator may read them; it has no contour, since without either there is nothing to show.
 // "Visits" reads `analytics.settings.get`, a site administrator's read, so the widget is filled
 // for them and stays a contour for everyone else.
-// "View the site" beside the site's name opens the front page; a closed site has that link in the
-// line above every screen already (`+layout.svelte`), so it is not repeated here.
 // "First steps" stands above them on a site that came filled with examples; a member puts
 // it away for themselves, and the answer to that offers to bring it back.
 // Rejected: a dashboard use case now (nothing to aggregate that the list cannot answer).
 import { can, entitled, pickAny, useCases, type ContentItem } from '@mycel/core';
 import { act, type ActionEvent } from '#lib/server/admin/admin-actions.js';
 import { dashboardSteps } from '#lib/server/admin/dashboard/first-steps.js';
-import { frontPageLink } from '#lib/server/content/address/view-links.js';
 import { runtime } from '#lib/server/runtime.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -30,6 +27,7 @@ export const load: PageServerLoad = async ({ parent, locals }) => {
     capabilities,
     contentLocale: work,
     timeZone,
+    viewSite,
     viewClosedSite,
     locale,
   } = await parent();
@@ -72,14 +70,13 @@ export const load: PageServerLoad = async ({ parent, locals }) => {
   const visits = capabilities.includes('tenant:admin')
     ? await invoker.run(useCases.getAnalyticsSettings, principal, {})
     : null;
-  const siteHref = viewClosedSite ? null : await frontPageLink(principal, tenant, work);
   const firstSteps = await dashboardSteps(principal, tenant, {
     locale,
     work,
+    site: viewSite,
     pass: viewClosedSite,
-    front: siteHref,
   });
-  return { siteHref, usage, content, activity, gifts, visits, firstSteps };
+  return { usage, content, activity, gifts, visits, firstSteps };
 };
 
 const putAway = (hidden: boolean) => (event: ActionEvent) =>

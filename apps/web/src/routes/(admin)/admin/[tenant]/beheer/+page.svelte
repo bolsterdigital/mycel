@@ -30,7 +30,6 @@
   <PageHeader
     title={t('admin.manage.title')}
     locale={data.locale}
-    breadcrumb={[{ label: data.tenant.name, href: base }, { label: t('admin.manage.title') }]}
     description={t('admin.manage.lead')}
   />
   <CardGrid items={screens} key={(s) => s.href}>

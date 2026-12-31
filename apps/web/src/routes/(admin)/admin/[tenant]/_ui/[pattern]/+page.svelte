@@ -40,7 +40,6 @@
   const sample = '/_admin/ui-sample.svg';
   const title = $derived(t(`admin.ui.pattern.${data.pattern}`));
   const breadcrumb = $derived([
-    { label: data.tenant.name, href: base },
     { label: t('admin.ui.catalogue.title'), href: catalogue },
     { label: title },
   ]);

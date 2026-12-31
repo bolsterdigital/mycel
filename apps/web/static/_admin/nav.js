@@ -1,11 +1,13 @@
-// The admin menu's collapse button (#87): from 60rem the sidebar can shrink to a rail of icons,
-// and the browser remembers it. A classic script in <head>, so the stored choice is on <html>
-// before the first paint and the menu never jumps from full to rail. admin.css shows the button
-// only once `data-admin-nav` is there, so without this script there is no dead control and the
-// menu stays as it is; the button's two labels are both in the markup and CSS shows the one that
+// The admin's menu and the bar over it. The collapse button (#87): from 60rem the sidebar can shrink
+// to a rail of icons, and the browser remembers it. A classic script in <head>, so the stored choice
+// is on <html> before the first paint and the menu never jumps from full to rail. bar.css shows the
+// button only once `data-admin-nav` is there, so without this script there is no dead control and
+// the menu stays as it is; the button's two labels are both in the markup and CSS shows the one that
 // fits, so nothing here writes copy. Rejected: a cookie read by the server (a request header and a
 // server branch for a per-browser view preference), and a rail that switches on by itself per
 // screen. Editors start with the rail to leave room for writing; an explicit choice wins.
+// After that the words of the icons, and closing what lies open over the page. All of it adds to
+// native links, buttons and disclosures that work without it.
 (() => {
   const KEY = 'mycel.admin.nav';
   const root = document.documentElement;
@@ -34,26 +36,43 @@
   // a place of its own WebKit and Firefox add what the page has scrolled. The height is on the row,
   // not on the sidebar, because the pointer and the focus can each show a label. Rejected: anchor
   // positioning in CSS alone, which leaves a browser without it with the label of another icon.
-  // The sidebar first: an edit screen has tens of thousands of elements, and this runs as it scrolls.
-  const sidebarRows = () =>
-    document.querySelector('.admin-sidebar')?.querySelectorAll('a, summary, button') ?? [];
+  // From the sidebar and the bar, each near the top of the page: an edit screen has tens of thousands
+  // of elements, and this runs as it scrolls.
+  const within = (host, controls) => document.querySelector(host)?.querySelectorAll(controls) ?? [];
+  const sidebarRows = () => within('.admin-sidebar', 'a, summary, button');
+  const icons = () => [...sidebarRows(), ...within('.admin-bar', '.admin-bar-icon')];
   const labelled = (row) => row.matches(':is(:hover, :focus-visible)');
   const placeLabels = () => {
-    for (const row of sidebarRows()) {
-      // Left by the pointer and the focus, a row that Escape silenced speaks again.
-      if (!labelled(row)) delete row.dataset.labelOff;
-      else {
+    for (const row of sidebarRows())
+      if (labelled(row)) {
         const { top, height } = row.getBoundingClientRect();
         row.style.setProperty('--rail-label-at', `${top + height / 2}px`);
       }
-    }
+    // Left by the pointer and the focus, an icon that Escape silenced speaks again.
+    for (const icon of icons()) if (!labelled(icon)) delete icon.dataset.labelOff;
   };
   for (const type of ['mouseover', 'focusin', 'scroll'])
     document.addEventListener(type, placeLabels, { capture: true, passive: true });
+
+  // What opens over the page: the account in the bar, the menu on a phone. Escape closes it and
+  // gives the focus back to its button, and so does going on beside it, without that. On a wide
+  // screen the menu's button is not there, and neither is anything to close.
+  const over = () =>
+    [...document.querySelectorAll('details[data-over-page][open]')].filter(
+      (panel) => panel.querySelector('summary').getClientRects().length
+    );
   document.addEventListener('keydown', ({ key }) => {
     if (key !== 'Escape') return;
-    for (const row of sidebarRows()) if (labelled(row)) row.dataset.labelOff = '';
+    for (const icon of icons()) if (labelled(icon)) icon.dataset.labelOff = '';
+    for (const panel of over()) {
+      panel.open = false;
+      panel.querySelector('summary').focus();
+    }
   });
+  for (const type of ['click', 'focusin'])
+    document.addEventListener(type, ({ target }) => {
+      for (const panel of over()) if (!panel.contains(target)) panel.open = false;
+    });
   document.addEventListener('click', (event) => {
     if (!(event.target instanceof Element)) return;
     if (event.target.closest('[data-nav-toggle]')) {

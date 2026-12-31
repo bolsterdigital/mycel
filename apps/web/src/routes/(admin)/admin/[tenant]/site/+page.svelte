@@ -154,12 +154,7 @@
   >
 </svelte:head>
 
-<SettingsPage
-  title={t('admin.site.title')}
-  locale={data.locale}
-  breadcrumb={[{ label: data.tenant.name, href: base }, { label: t('admin.site.title') }]}
-  description={t('admin.site.lead')}
->
+<SettingsPage title={t('admin.site.title')} locale={data.locale} description={t('admin.site.lead')}>
   {#snippet notices()}
     {#if form?.problem}
       <Notice tone="error" title={t('error.summary.title')}>

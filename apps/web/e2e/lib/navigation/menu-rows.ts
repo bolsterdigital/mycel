@@ -1,5 +1,5 @@
 // How high a row of the admin's menu is depends on the pointer: 36 px under a mouse, so the whole
-// menu is little more than a laptop screen, and 44 px for a finger. The layout gate accepts the
+// menu fits a small laptop without a scrollbar, and 44 px for a finger. The layout gate accepts the
 // lower row only where the page reports a mouse. The touch screen here proves the other side: the
 // rows are 44 px, and the gate refuses them as soon as they are made as low as under a mouse.
 // Rejected: reading the media query from the stylesheet, which a later rule can undo unnoticed.
@@ -11,8 +11,8 @@ import { forwarded } from '../login';
 /** The height of a menu row in CSS px, by the pointer the page reports. */
 export const MENU_ROW = { mouse: 36, finger: 44 } as const;
 
-/** The most the sidebar may hold at 1440 × 900 with its groups closed. */
-const MENU_BUDGET = 960;
+/** What an administrator has in the menu with its groups closed: a row more needs a place first. */
+const MENU_ROWS = 16;
 
 /** Every height among the rows, those inside a closed group included: they keep their box. */
 const rowHeights = (page: Page) =>
@@ -21,13 +21,19 @@ const rowHeights = (page: Page) =>
     .locator('.ui-navgroup a, .ui-navgroup summary')
     .evaluateAll((rows) => [...new Set(rows.map((r) => r.getBoundingClientRect().height))]);
 
-/** On a signed-in admin page with the sidebar in full; leaves `page` at 1440 × 900. */
+/** On a signed-in admin page with the sidebar in full; leaves `page` at 1280 × 720. */
 export async function exerciseMenuRows(page: Page, locale: string) {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize({ width: 1280, height: 720 });
   expect(await rowHeights(page), 'rows under a mouse').toEqual([MENU_ROW.mouse]);
+  await expect(
+    page.locator('.admin-menu').locator(':is(.ui-navgroup a, .ui-navgroup summary):visible')
+  ).toHaveCount(MENU_ROWS);
   expect(
-    await page.locator('.admin-sidebar').evaluate((sidebar) => sidebar.scrollHeight)
-  ).toBeLessThanOrEqual(MENU_BUDGET);
+    await page
+      .locator('.admin-sidebar')
+      .evaluate((sidebar) => sidebar.scrollHeight - sidebar.clientHeight),
+    'px the menu is too high for the window'
+  ).toBe(0);
   await layoutGate(page, `menu under a mouse (${locale})`, '.admin-sidebar');
 
   const touch = await page

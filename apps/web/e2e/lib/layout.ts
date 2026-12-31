@@ -68,7 +68,8 @@ export function layoutProblems(page: Page, within = 'body'): Promise<string[]> {
     const out: string[] = [];
     // A scope that matches nothing would measure no action at all, and pass.
     if (!document.querySelector(scope)) out.push(`nothing to measure: ${scope}`);
-    /** The words of `el` that stand on more than one line; an empty box at a line end is no line. */
+    /** The words of `el` that stand on more than one line; an empty box at a line end is no line, and
+     *  neither is the second box of a word in the last line of a clamped text. */
     const brokenWords = (el: Element) => {
       const broken: string[] = [];
       const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
@@ -77,8 +78,8 @@ export function layoutProblems(page: Page, within = 'body'): Promise<string[]> {
           const range = document.createRange();
           range.setStart(node, match.index);
           range.setEnd(node, match.index + match[0].length);
-          if ([...range.getClientRects()].filter((box) => box.width > 0).length > 1)
-            broken.push(match[0]);
+          const boxes = [...range.getClientRects()].filter((box) => box.width > 0);
+          if (new Set(boxes.map((box) => Math.round(box.top))).size > 1) broken.push(match[0]);
         }
       return broken;
     };
@@ -141,6 +142,8 @@ export function layoutProblems(page: Page, within = 'body'): Promise<string[]> {
       '.ui-picker-option',
       '.admin-sidebar a',
       '.admin-sidebar summary',
+      '.admin-bar a',
+      '.admin-bar summary',
       // The site chrome (ADR 036 rule 12, 44 px targets): the announcement bar, Menu, the menu's
       // links and groups.
       '.sa-link',
@@ -179,18 +182,19 @@ export function layoutProblems(page: Page, within = 'body'): Promise<string[]> {
         // word is what lies between spaces and hyphens: a line may end after a hyphen
         // ("Site-|instellingen"), never inside a word. Empty boxes at a line end do not count.
         // A button on a site that hyphenates (`hyphens: auto`, base.css) breaks a word with a
-        // visible hyphen on purpose. A main navigation label is a word or two and keeps them whole
-        // without that exemption: it inherited `hyphens: auto`, so the rule never fired and
-        // "Dashboar|d" at 320 CSS px and 200% text passed (#66 PR 2).
+        // visible hyphen on purpose, and so does the name of the site on a phone. A main navigation
+        // label is a word or two and keeps them whole without that exemption: it inherited
+        // `hyphens: auto`, so the rule never fired and "Dashboar|d" at 320 CSS px and 200% text
+        // passed (#66 PR 2).
         if (
           !b.matches(
-            'button, .ui-button, .ui-picker-option, .ui-block-card-action, .ui-navgroup a, .ui-navgroup summary, .admin-bell, .admin-account > summary, .admin-menu > summary, .site-menu-toggle, .site-dialog-close, .site-bar a'
+            'button, .ui-button, .ui-picker-option, .ui-block-card-action, .ui-navgroup a, .ui-navgroup summary, .admin-site-name, .ui-item-bar-back, .admin-bell, .admin-account > summary, .admin-menu > summary, .site-menu-toggle, .site-dialog-close, .site-bar a'
           )
         )
           continue;
         if (
           !b.matches(
-            '.ui-navgroup a, .ui-navgroup summary, .admin-bell, .admin-account > summary, .admin-menu > summary, .site-menu-toggle, .site-dialog-close, .site-bar a'
+            '.ui-navgroup a, .ui-navgroup summary, .ui-item-bar-back, .admin-bell, .admin-account > summary, .admin-menu > summary, .site-menu-toggle, .site-dialog-close, .site-bar a'
           ) &&
           getComputedStyle(b).hyphens === 'auto'
         )

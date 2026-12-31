@@ -34,7 +34,6 @@
 <OverviewPage
   {title}
   locale={data.locale}
-  breadcrumb={[{ label: data.tenant.name, href: base }, { label: title }]}
   description={t('admin.navigation.intro')}
   listTitle={t('admin.navigation.menus')}
   empty={data.menus.length

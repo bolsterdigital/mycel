@@ -604,14 +604,14 @@ test('admin corpus uses the populated shell, native editor and enhanced writer',
   const id = items[0]!.id;
   await login(page, '/admin/probe/content', qualityAdmin);
   await expect(page.locator('#content-table tbody tr')).not.toHaveCount(0);
-  await expect(page.locator('.admin-site-name')).toHaveText('Probe');
+  await expect(page.locator('.admin-bar .admin-site-name')).toHaveText('Probe');
   expect(await nativeSemanticsProblems(page)).toEqual({
     redundantRoles: [],
     nonnativeControls: [],
   });
   await page.goto(`/admin/probe/content/${id}`);
   await expect(page.locator('#title\\.nl')).toHaveValue('De straat die ruimte maakt');
-  await expect(page.locator('.admin-site-name')).toHaveText('Probe');
+  await expect(page.locator('.admin-bar .admin-site-name')).toHaveText('Probe');
   expect(await nativeSemanticsProblems(page)).toEqual({
     redundantRoles: [],
     nonnativeControls: [],
@@ -629,7 +629,7 @@ test('admin corpus uses the populated shell, native editor and enhanced writer',
     });
   });
   await page.goto(`/admin/probe/content/${id}/write`);
-  await expect(page.locator('.admin-site-name')).toHaveText('Probe');
+  await expect(page.locator('.admin-bar .admin-site-name')).toHaveText('Probe');
   expect(await nativeSemanticsProblems(page)).toEqual({
     redundantRoles: [],
     nonnativeControls: [],
@@ -749,6 +749,36 @@ test('axe remeasures a scroll-obscured target without exempting undersized contr
   );
   await expectNoAxeViolations(page);
   expect(await page.evaluate(() => ({ x: scrollX, y: scrollY }))).toEqual(before);
+  // A line of text high, and close to a button of the bar only because it is under it.
+  await page.locator('#target').evaluate((element) => (element.style.height = '20px'));
+  await page.evaluate((top) => scrollTo(0, top - 58), y);
+  expect((await raw()).violations.flatMap((v) => v.nodes.map((n) => n.target.join(' ')))).toContain(
+    '#target'
+  );
+  await expectNoAxeViolations(page);
+  // With a neighbour of its own as close, it fails there as well as in view; behind an open modal
+  // dialog neither can be pressed.
+  await page.locator('#target').evaluate((element) => {
+    const second = element.cloneNode(true) as HTMLElement;
+    second.id = 'second';
+    second.style.margin = '0';
+    element.after(second);
+    for (const button of [element as HTMLElement, second]) button.style.width = '20px';
+  });
+  await expect(expectNoAxeViolations(page)).rejects.toThrow('target-size');
+  await page.locator('#target').evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  await expect(expectNoAxeViolations(page)).rejects.toThrow('target-size');
+  await page.evaluate(() => {
+    const dialog = document.body.appendChild(document.createElement('dialog'));
+    dialog.setAttribute('aria-label', 'Open');
+    dialog.append('Words');
+    dialog.showModal();
+  });
+  await expectNoAxeViolations(page);
+  await page.locator('dialog').evaluate((dialog) => dialog.remove());
+  await page.locator('#second').evaluate((second) => second.remove());
+  await page.locator('#target').evaluate((element) => element.removeAttribute('style'));
+  await page.evaluate(({ x, y }) => scrollTo(x, y), before);
   // Other rules retain the original verdict even when target-size can be remeasured.
   await page.locator('#target').evaluate((element) => element.removeAttribute('id'));
   await page.locator('main button').evaluate((element) => (element.textContent = ''));

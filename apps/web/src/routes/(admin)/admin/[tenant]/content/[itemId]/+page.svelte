@@ -63,7 +63,6 @@
     PublicationButton,
     PublicationDrawer,
     Select,
-    SiteLink,
     StatusCard,
     Tabs,
     offerOf,
@@ -934,7 +933,7 @@
 {/snippet}
 
 <EditPage
-  {title}
+  title={workspace ? title : fill(t('admin.content.edit.title'), { type: typeName })}
   locale={data.locale}
   asideLabel={t('admin.content.edit.side')}
   form={{
@@ -947,7 +946,7 @@
   }}
 >
   {#snippet bar()}
-    {@const state = mainPublication ? stateOf(mainPublication) : null}
+    {@const tone = mainPublication ? stateOf(mainPublication).tone : 'neutral'}
     <!-- Enter submits this first button rather than the bar's locale switch. -->
     <button
       form="item-edit"
@@ -956,29 +955,30 @@
       tabindex="-1"
       aria-hidden="true">{t('admin.content.edit.save')}</button
     >
-    {#snippet editorDock()}
-      <Button variant="secondary" form="item-edit" formaction={action('save')}
-        >{t('admin.content.edit.save')}</Button
-      >
-      {#if mainPublication || others.length}
-        <PublicationButton panel="publication-panel" locale={data.locale} state={mainPublication} />
-      {/if}
+    {#snippet locales()}
+      <LocaleSwitch
+        label={t('admin.locale.switch')}
+        locale={data.locale}
+        form="item-edit"
+        formaction={action('switchLocale')}
+        locales={data.translations.map((x) => ({ ...x, current: x.locale === work }))}
+      />
     {/snippet}
+    <!-- The button for publishing says every state but "Draft"; an edition has no such button. -->
     <ItemBar
-      dock={workspace ? undefined : editorDock}
-      compact={!workspace}
       locale={data.locale}
       back={{ href: workspace ? overviewHref : data.listPath, label: backLabel }}
-      title={workspace ? title : fill(t('admin.content.edit.title'), { type: typeName })}
       state={workspace?.sent
         ? t('admin.newsletter.editions.view.sent')
         : mainPublication
-          ? compactStateOf(mainPublication)
+          ? workspace || tone === 'neutral'
+            ? compactStateOf(mainPublication)
+            : undefined
           : data.translating
             ? fill(t('admin.locale.translate.title'), { locale: work })
             : undefined}
-      stateDetail={workspace?.sent ? undefined : state?.text}
-      tone={workspace?.sent ? 'success' : state?.tone}
+      tone={workspace?.sent ? 'success' : tone}
+      locales={multi ? locales : undefined}
       save={data.canWrite
         ? {
             text: recovered
@@ -994,32 +994,11 @@
           }
         : undefined}
     >
-      {#snippet locales()}
-        {#if multi}
-          <LocaleSwitch
-            label={t('admin.locale.switch')}
-            locale={data.locale}
-            form="item-edit"
-            formaction={action('switchLocale')}
-            locales={data.translations.map((x) => ({ ...x, current: x.locale === work }))}
-          />
-        {/if}
-      {/snippet}
       {#snippet actions()}
         {#if workspace}
           <Button href="#edition-mail" variant="secondary"
             >{t('admin.newsletter.workspace.preview')}</Button
           >
-          {#if data.canWrite}<Button
-              variant="secondary"
-              form="item-edit"
-              formaction={action('save')}>{t('admin.content.edit.save')}</Button
-            >{/if}
-          {#if data.canWrite}
-            <Button form="item-edit" formaction={action('save')} name="finishEdition" value="yes"
-              >{t('admin.newsletter.workspace.finish')}</Button
-            >
-          {:else}<Button href={overviewHref}>{t('admin.newsletter.workspace.finish')}</Button>{/if}
         {:else if livePreview}
           <button
             type="button"
@@ -1042,7 +1021,26 @@
             data-preview-link={work}
             ><Icon name="external-link" />{t('admin.content.edit.previewShort')}</Button
           >
-          <SiteLink href={mainPublication?.href} locale={data.locale} />
+        {/if}
+      {/snippet}
+      {#snippet dock()}
+        {#if data.canWrite || !workspace}
+          <Button variant="secondary" form="item-edit" formaction={action('save')}
+            >{t('admin.content.edit.save')}</Button
+          >
+        {/if}
+        {#if workspace && data.canWrite}
+          <Button form="item-edit" formaction={action('save')} name="finishEdition" value="yes"
+            >{t('admin.newsletter.workspace.finish')}</Button
+          >
+        {:else if workspace}
+          <Button href={overviewHref}>{t('admin.newsletter.workspace.finish')}</Button>
+        {:else if mainPublication || others.length}
+          <PublicationButton
+            panel="publication-panel"
+            locale={data.locale}
+            state={mainPublication}
+          />
         {/if}
       {/snippet}
     </ItemBar>
@@ -1084,14 +1082,9 @@
       </Notice>
     {:else if data.done}
       <Notice tone="success"><p>{fill(t(data.done), { locale: data.doneLocale })}</p></Notice>
-    {:else if data.saved && !form && !data.merged}
-      <Notice tone="success"><p>{t('admin.content.done.saved')}</p></Notice>
     {/if}
   {/snippet}
 
-  {#if !workspace}<p id="new-tab" class="ui-visually-hidden">
-      {t('admin.content.edit.newTab')}
-    </p>{/if}
   {#if workspace}{@render contentTab()}{:else}
     <Tabs
       id="item-tabs"
@@ -1249,12 +1242,6 @@
 </EditPage>
 
 <style>
-  :global(.ui-edit-page:has(#edition-mail) .ui-item-bar-back) {
-    text-decoration: none;
-  }
-  :global(.ui-edit-page:has(#edition-mail) .ui-item-bar-title) {
-    line-height: 1.16;
-  }
   .native-block {
     border: 0;
     padding: 0;

@@ -8,7 +8,8 @@
 // use case would refuse) and sees no count. A failing read leaves the admin usable: the bell
 // shows no count, the notifications page says the list could not be read, and the error is
 // captured as any other.
-// Whether the site is open is read here too, for the line that says on every screen that it is not.
+// Whether the site is open is read here too, for the line that says on every screen that it is not,
+// and where "View the site" in the bar leads.
 // Rejected: `attention.summary.get` here plus `attention.list` on the two pages that list (two
 // reads of the same sources on those pages, for a list of at most a few hundred short rows).
 import {
@@ -20,6 +21,7 @@ import {
   useCases,
 } from '@mycel/core';
 import { adminTimeZone, requireTenantPrincipal } from '#lib/server/admin/admin.js';
+import { frontPageLink } from '#lib/server/content/address/view-links.js';
 import { contentLocale } from '#lib/server/content/content-locale.js';
 import { runtime } from '#lib/server/runtime.js';
 import { adminSiteUrls } from '#lib/server/site.js';
@@ -36,9 +38,15 @@ export const load: LayoutServerLoad = async ({ locals, url, params, cookies }) =
         })
     : null;
   const open = siteIsOpen(await runtime().identity.tenantAccess(tenant.id));
+  const work = contentLocale(cookies, tenant);
+  const viewClosedSite = open
+    ? null
+    : (await adminSiteUrls(principal, tenant.slug))(SITE_PASS_PATH);
   return {
     /** On a closed site, the address that arranges the view pass (ADR 047 rule 5). */
-    viewClosedSite: open ? null : (await adminSiteUrls(principal, tenant.slug))(SITE_PASS_PATH),
+    viewClosedSite,
+    /** "View the site" in the bar; null while there is nothing on it to see. */
+    viewSite: viewClosedSite ?? (await frontPageLink(principal, tenant, work)),
     tenant: {
       slug: tenant.slug,
       name: tenant.name,
@@ -53,7 +61,7 @@ export const load: LayoutServerLoad = async ({ locals, url, params, cookies }) =
     },
     timeZone: (await adminTimeZone(locals)).zone,
     dateFormat: (locals.preferences ?? DEFAULT_OPERATOR_PREFERENCES).dateFormat,
-    contentLocale: contentLocale(cookies, tenant),
+    contentLocale: work,
     attention,
   };
 };

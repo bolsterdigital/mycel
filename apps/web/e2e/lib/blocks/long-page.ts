@@ -89,14 +89,18 @@ export async function exerciseLongPage(page: Page, request: APIRequestContext): 
   expect(await focusInSight(page), 'the focus is in sight').toBe(true);
 
   // A save with nothing left to land at returns to the nearest place, and the next one stays.
+  // Measured at the block and not at the page, which loses the room of the notice about the move.
   // By keyboard: Playwright scrolls the page before it clicks a button in the sticky bar.
-  const at = await page.evaluate(() => scrollY);
+  const top = () =>
+    card(page, 7)
+      .locator('.ui-block-card-head')
+      .evaluate((head) => head.getBoundingClientRect().top);
+  const at = await top();
   await page.evaluate(() => scrollBy(0, 60));
   for (const nth of ['first', 'second']) {
     await reloadsEditor(page, () => page.keyboard.press('Control+s'));
     await expect(page).toHaveURL(/\?saved#block-/);
-    const now = await page.evaluate(() => scrollY);
-    expect(Math.abs(now - at), `the ${nth} save moved the page`).toBeLessThan(2);
+    expect(Math.abs((await top()) - at), `the ${nth} save moved the page`).toBeLessThan(2);
   }
   await inView(card(page, 7));
   await expect(page.locator('details.block[open]')).toHaveCount(0);

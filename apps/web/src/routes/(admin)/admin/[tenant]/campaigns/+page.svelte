@@ -29,7 +29,6 @@
 <OverviewPage
   {title}
   locale={data.locale}
-  breadcrumb={[{ label: data.tenant.name, href: base }, { label: title }]}
   listTitle={data.archived ? t('admin.campaign.archivedList') : title}
   listInfo={t('admin.campaign.intro')}
   empty={data.campaigns.length

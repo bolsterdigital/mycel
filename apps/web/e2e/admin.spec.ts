@@ -89,13 +89,10 @@ test.describe('admin', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Team' })).toBeVisible();
     // One icon, the Dreamkit mark: the framework default is gone, and a tenant logo is the site's.
     await expect(page.locator('link[rel~=icon]')).toHaveAttribute('href', /dreamkit/i);
-    await page.locator('.admin-account > summary').click();
-    await expect(
-      page.locator('.admin-account-actions').getByText('e2e-admin@probe.test')
-    ).toBeVisible();
-    await expect(
-      page.locator('.admin-account-actions').getByRole('button', { name: 'Uitloggen' })
-    ).toBeVisible();
+    const account = page.locator('.admin-bar .admin-account');
+    await account.locator('summary').click();
+    await expect(account.getByText('e2e-admin@probe.test')).toBeVisible();
+    await expect(account.getByRole('button', { name: 'Uitloggen' })).toBeVisible();
     // The shell's one script is the menu's collapse button (#87); the screen itself has none.
     expect(await page.locator('script:not([src="/_admin/nav.js"])').count()).toBe(0);
     await expectNoAxeViolations(page);
@@ -146,7 +143,7 @@ test.describe('admin', () => {
 
     // Logging out ends the session: the admin sends you to the login page, which says why and
     // returns you to the page you asked for.
-    await page.locator('.admin-account > summary').click();
+    await account.locator('summary').click();
     await page.getByRole('button', { name: 'Uitloggen' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Je bent uitgelogd' })).toBeVisible();
     await expectNoAxeViolations(page);
@@ -755,7 +752,7 @@ test.describe('preferences', () => {
     const nav = (name: string) => page.getByRole('navigation', { name });
     await expect(nav('Site navigation').getByRole('link', { name: 'Pages' })).toBeAttached();
 
-    await page.locator('.admin-account > summary').click();
+    await page.locator('.admin-bar .admin-account > summary').click();
     await page.getByRole('link', { name: 'Profile', exact: true }).click();
     await expect(
       page.getByRole('heading', { level: 1, name: 'Profile and preferences' })

@@ -41,11 +41,7 @@
   <PageHeader
     {title}
     locale={data.locale}
-    breadcrumb={[
-      { label: data.tenant.name, href: `/admin/${data.tenant.slug}` },
-      { label: t('admin.navigation.title'), href: base },
-      { label: title },
-    ]}
+    breadcrumb={[{ label: t('admin.navigation.title'), href: base }, { label: title }]}
     description={fill(t('admin.navigation.preview.intro'), { locale })}
   />
   {#if form?.error}<Notice tone="error">{t(form.error)}</Notice

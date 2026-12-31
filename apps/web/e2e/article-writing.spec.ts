@@ -38,6 +38,7 @@ import {
   setFoldedField as setField,
   storedBlocks as stored,
   wipeFirstCard,
+  expectSaved,
 } from './lib/editor';
 
 // The enhanced article view and native block forms save the same core document. The browser
@@ -1391,7 +1392,7 @@ test.describe('article-writing', () => {
     await titles().nth(2).fill('Derde kaart');
     await row.getByRole('radio', { name: 'Balk' }).check();
     await page.getByRole('button', { name: 'Opslaan', exact: true }).click();
-    await expect(page.getByRole('status')).toContainText('Opgeslagen als nieuwe revisie');
+    await expectSaved(page);
 
     // Stored: no spare row, the count, and the fourth card is the last one the row takes.
     row = await block(page, 1);
@@ -1424,7 +1425,7 @@ test.describe('article-writing', () => {
     await expect((await menu(1)).getByRole('button', { name: 'Verwijderen' })).toHaveCount(0);
     await expect(row.getByText('Een rij heeft minstens 2 kaarten.').first()).toBeVisible();
     await page.getByRole('button', { name: 'Opslaan', exact: true }).click();
-    await expect(page.getByRole('status')).toContainText('Opgeslagen als nieuwe revisie');
+    await expectSaved(page);
     row = await block(page, 1);
     await typed().toEqual(['Tweede kaart', 'Eerste kaart']);
 
@@ -1506,7 +1507,7 @@ test.describe('article-writing', () => {
       await row.getByLabel('Adres (URL)', { exact: true }).nth(1).fill(address);
     }
     await page.getByRole('button', { name: 'Opslaan', exact: true }).click();
-    await expect(page.getByRole('status')).toContainText('Opgeslagen als nieuwe revisie');
+    await expectSaved(page);
     const itemId = edit.split('/').at(-1)!;
     const { revision } = await withInvoker((invoker) =>
       invoker.run(useCases.getItem, systemPrincipal(probe, 'e2e'), { itemId })
@@ -1765,7 +1766,7 @@ test.describe('article-writing', () => {
     const cursor = (await writing.locator('p').last().boundingBox())!;
     expect(cursor.y).toBeGreaterThan((await top()) + (await bar.boundingBox())!.height);
     await page.screenshot({ path: test.info().outputPath('formatting-sticky-1280.png') });
-    // Narrow, both bars scroll along: together they would cover the text.
+    // Narrow, it scrolls along: with the item's own row in view the two would cover the text.
     await page.setViewportSize(NARROW);
     await writing.locator('p').last().scrollIntoViewIfNeeded();
     expect(await top()).toBeLessThan(0);
@@ -1814,8 +1815,9 @@ test.describe('attention', () => {
       await expect(card.getByRole('link', { name: /^Alle meldingen \(\d+\)$/ })).toBeVisible();
       await expectNoAxeViolations(page);
       if (isA11y()) {
-        // In the rail the label hides; the count stays on the bell's corner, Manage's dot too.
+        // In the rail Manage's label hides and its dot stays, as the count stays on the bell.
         await page.locator('[data-nav-toggle]').click();
+        await expect(page.locator('.admin-menu .ui-navgroup .ui-attention-dot')).toBeVisible();
         await expect(bell.locator('.ui-attention-count')).toBeVisible();
         await page.screenshot({ path: test.info().outputPath('attention-rail.png') });
         await page.locator('[data-nav-toggle]').click();
@@ -1824,7 +1826,7 @@ test.describe('attention', () => {
       await bell.click();
       await expect(page).toHaveURL(/\/admin\/probe\/meldingen$/);
       await expect(page.getByRole('heading', { level: 1, name: 'Meldingen' })).toBeVisible();
-      await expect(page.locator('a[aria-current="page"].admin-bell')).toHaveCount(1);
+      await expect(page.locator('.admin-bar .admin-bell')).toHaveAttribute('aria-current', 'page');
       await expect(job).toContainText('Andere taak mislukte bij elke poging');
       await expect(job).toContainText('Nieuw');
       await expect(job.getByRole('link')).toHaveAttribute('href', '/admin/probe/status#jobs');

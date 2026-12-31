@@ -36,10 +36,10 @@ export async function dashboardSteps(
     locale: string;
     /** The content locale lists and editors follow. */
     work: string;
+    /** Where "View the site" leads (the layout's `viewSite`). */
+    site: string | null;
     /** On a closed site the address that lets a member in (`viewClosedSite`). */
     pass: string | null;
-    /** On an open one its front page. */
-    front: string | null;
   }
 ): Promise<DashboardStep[] | null> {
   // On a suspended site nobody can take a step, and keeping one is refused.
@@ -60,7 +60,7 @@ export async function dashboardSteps(
   const petition = steps.find(({ itemId }) => itemId)?.itemId ?? null;
   const editor = petition ? `${base}/content/${petition}` : `${base}/content`;
   const screen: Record<FirstStep, () => string | Promise<string>> = {
-    view: () => from.pass ?? from.front ?? `${base}/content`,
+    view: () => from.site ?? `${base}/content`,
     branding: () => `${base}/site?section=brand`,
     petition: () => editor,
     signature: async () => (petition && (await onSite(petition))) || editor,

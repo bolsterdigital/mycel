@@ -1,6 +1,6 @@
 <!-- From the admin to the site itself: one look and one behaviour wherever a screen offers it. It
      opens beside the admin, so unsaved work stays where it is, and says so to a screen reader
-     through the screen's own `#new-tab` line. Without an address there is no link: a page that is
+     through the shell's `#new-tab` line. Without an address there is no link: a page that is
      not live has nothing to show. -->
 <script lang="ts">
   import Button from '../display/Button.svelte';

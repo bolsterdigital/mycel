@@ -31,6 +31,7 @@ import {
   more,
   reloadsEditor,
   save,
+  expectSaved,
 } from './lib/editor';
 import { exerciseChartEditor } from './lib/blocks/chart';
 import { exerciseLongPage } from './lib/blocks/long-page';
@@ -294,7 +295,7 @@ test.describe('content-blocks', () => {
     await fresh.getByLabel('Tekst', { exact: true }).fill('Eerste kop');
     await add(page);
     await expect(page).toHaveURL(/\?saved&block=/);
-    await expect(page.getByRole('status')).toContainText('Opgeslagen als nieuwe revisie');
+    await expectSaved(page);
 
     fresh = await insert(page, 'Tekst', 'before', 1);
     await fresh.getByLabel('Tekst', { exact: true }).fill('Een [open link](https://example.org');
@@ -306,7 +307,7 @@ test.describe('content-blocks', () => {
     );
     await fresh.getByLabel('Tekst', { exact: true }).fill('Een _schuine_ inleiding.');
     await add(page);
-    await expect(page.getByRole('status')).toContainText('Opgeslagen als nieuwe revisie');
+    await expectSaved(page);
     const summaries = page.locator('.ui-block-card-title');
     await expect(summaries).toHaveText(['Blok 01 Tekst', 'Blok 02 Kop']);
     // At rest each card shows what it says, beside a named Edit (MY-110 A).
@@ -460,7 +461,7 @@ test.describe('content-blocks', () => {
     await fresh.getByLabel('Vraag').first().fill('Waarom is dit belangrijk?');
     await fresh.getByLabel('Antwoord').first().fill('Omdat iedereen kan meedoen.');
     await add(page);
-    await expect(page.getByRole('status')).toContainText('Opgeslagen als nieuwe revisie');
+    await expectSaved(page);
     const id = await page.locator('details.block').nth(1).getAttribute('id');
     await (await more(page, 2)).getByRole('button', { name: 'Omhoog' }).click();
     await expect(page.locator('details.block').first()).toHaveAttribute('id', id!);
@@ -815,7 +816,7 @@ test.describe('content-blocks', () => {
 
     // All of it survives the save, marks and link included.
     await page.getByRole('button', { name: 'Opslaan' }).first().click();
-    await expect(page.getByRole('status').first()).toContainText('Opgeslagen');
+    await expectSaved(page);
     await expect(rests.nth(0).locator('.ui-block-text-heading')).toHaveText('Wie wij nu zijn');
     await expect(rests.nth(1).locator('[data-link]')).toHaveText('een link');
     await expect(rests.nth(2).locator('footer')).toHaveText('Sam de Vries, Voorzitter');
@@ -910,7 +911,7 @@ test.describe('content-blocks', () => {
 
     // All of it survives the save.
     await page.getByRole('button', { name: 'Opslaan' }).first().click();
-    await expect(page.getByRole('status').first()).toContainText('Opgeslagen');
+    await expectSaved(page);
     await expect(box.locator('.ui-block-text-kind')).toHaveText('Waarschuwing');
     await expect(box.locator('strong')).toHaveText('vette');
     await expect(rests.nth(1).locator('details > summary').first()).toHaveText('Waarom nu?');

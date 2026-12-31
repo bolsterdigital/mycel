@@ -42,7 +42,6 @@
   <PageHeader
     title={t('admin.attention.title')}
     locale={data.locale}
-    breadcrumb={[{ label: data.tenant.name, href: base }, { label: t('admin.attention.title') }]}
     description={t('admin.attention.lead')}
   />
 

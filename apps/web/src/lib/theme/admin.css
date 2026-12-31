@@ -176,12 +176,20 @@
   .admin-shell {
     min-width: 0;
   }
+  /* On a phone one row over the page: the site's name and Menu. The name gives way, over two lines,
+     and does not move Menu: a word with no room breaks, with a hyphen. Only at 200% text on 320 px
+     is there less than a short word needs beside Menu, which then takes a row of its own. */
   .admin-sidebar {
+    position: relative;
+    z-index: 6;
     display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-0) min(var(--space-2), 3vw);
     min-width: 0;
-    padding: var(--space-2);
+    min-height: var(--bar-height);
+    padding: var(--bar-room) var(--inset);
     background: var(--color-surface);
     border-block-end: var(--border-width) solid var(--color-border);
   }
@@ -189,96 +197,36 @@
     width: 1.125em;
     height: 1.125em;
   }
-  .admin-sidebar-top {
-    display: grid;
-    gap: var(--space-0);
+  .admin-sidebar > .admin-site-name {
+    flex: 1 1 5rem;
+    min-width: 0;
+    max-width: 100%;
+    hyphens: auto;
   }
-  .admin-sidebar-top p {
-    margin: 0;
-  }
-  .admin-product-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-0) var(--space-1);
+  /* At normal text a phone has room for nineteen letters, so a shorter word stays whole. Safari does
+     not know that limit, only how many letters stand before and after the hyphen. */
+  @media (width >= 20rem) {
+    .admin-sidebar > .admin-site-name {
+      hyphenate-limit-chars: 20 10 6;
+      -webkit-hyphenate-limit-before: 10;
+      -webkit-hyphenate-limit-after: 6;
+    }
   }
   .admin-brand {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    min-width: 44px;
-    font-size: var(--step--1);
-    font-weight: 600;
-    color: var(--color-muted-fg);
-  }
-  .admin-site-name {
-    display: flex;
-    align-items: center;
-    min-height: 44px;
-    font-size: var(--step-1);
-    font-weight: 700;
-    color: var(--color-body-fg);
-    text-decoration: none;
-    overflow-wrap: anywhere;
-  }
-  .admin-site-name:hover {
-    text-decoration: underline;
-  }
-  .admin-account > summary {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    min-height: 44px;
-    padding: 0.5rem;
-    color: var(--color-muted-fg);
-    cursor: pointer;
-    list-style: none;
-    border-radius: var(--radius);
-  }
-  .admin-account > summary::-webkit-details-marker {
     display: none;
   }
-  .admin-account > summary > .ui-icon:last-child {
-    margin-inline-start: auto;
-  }
-  .admin-account[open] > summary > .ui-icon:last-child {
-    transform: rotate(180deg);
-  }
-  .admin-account > summary:hover {
-    background: var(--color-muted-bg);
-  }
-  .admin-account-actions {
-    display: grid;
-    gap: 0.125rem;
-    padding-block: var(--space-0);
-    border-block-end: var(--border-width) solid var(--color-border);
-  }
-  .admin-account-actions > p {
-    padding-inline: 0.5rem;
-    overflow-wrap: anywhere;
-    font-size: var(--step--1);
-    color: var(--color-muted-fg);
-  }
-  .admin-content-locale {
-    display: grid;
-    gap: var(--space-0);
-    padding-block: var(--space-1);
-  }
-  .admin-content-locale-label {
-    font-size: var(--step--1);
-    color: var(--color-muted-fg);
-  }
-  /* On a phone the navigation is one bar with ☰ (#66 PR 1), closed until opened. From 60rem the
-     list is always shown whatever `open` says and the bar is gone: ::details-content is the slot
-     a closed <details> hides. No script either way. */
+  /* The navigation is behind Menu there (#66 PR 1), closed until opened, and lies over the page. From
+     60rem the list is always shown whatever `open` says and the button is gone: ::details-content is
+     the slot a closed <details> hides. No script either way. */
   .admin-menu > summary {
     display: flex;
     align-items: center;
-    gap: 0.625rem;
-    min-height: 44px;
-    padding-inline: 0.75rem;
+    gap: min(0.625rem, 2vw);
+    min-height: var(--tap);
+    padding-inline: min(0.75rem, 3vw);
     cursor: pointer;
     font-weight: 700;
+    white-space: nowrap;
     list-style: none;
     border: var(--border-width) solid var(--color-border);
     border-radius: var(--radius);
@@ -286,63 +234,26 @@
   .admin-menu > summary::-webkit-details-marker {
     display: none;
   }
-  .admin-menu[open] > summary {
-    margin-block-end: var(--space-1);
+  .admin-menu > summary > .ui-attention-dot {
+    margin: 0;
   }
   .admin-menu nav {
     display: grid;
     gap: var(--space-1);
   }
-  .admin-account-actions > p:last-of-type {
-    padding-block-end: var(--space-0);
-  }
-  .admin-account-actions > a,
-  .admin-account-actions button,
-  .admin-collapse {
-    display: flex;
-    align-items: center;
-    gap: 0.625rem;
-    min-height: 44px;
-    min-width: 44px;
-    padding: 0.5rem;
-    border-radius: var(--radius);
-    text-align: start;
-    font: inherit;
-  }
-  .admin-account-actions button {
-    width: 100%;
-  }
-  .admin-account-actions .admin-logout,
-  .admin-collapse {
-    color: inherit;
-    background: none;
-    border: 0;
-    cursor: pointer;
-  }
-  .admin-account-actions .admin-logout:hover {
-    text-decoration: underline;
-  }
-  /* Hidden without the enhancement; every navigation and account destination stays native.
-     The label in view is short and its padding runs into the sidebar's, because it shares a line
-     with the product name: wider than the floor of --nav-width, that line takes its room from every
-     table. The hidden name stays whole: each block card of an edit screen has a "Collapse" too. */
-  .admin-collapse {
-    display: none;
-    margin-inline-end: -0.5rem;
-    color: var(--color-muted-fg);
-    font-size: var(--step--1);
-  }
-  .admin-collapse > span {
-    display: flex;
-    align-items: center;
-    gap: 0.625rem;
-  }
-  .admin-collapse > .admin-collapse-open,
-  :root[data-admin-nav='rail'] .admin-collapse > .admin-collapse-close {
-    display: none;
-  }
-  :root[data-admin-nav='rail'] .admin-collapse > .admin-collapse-open {
-    display: flex;
+  @media (width < 60rem) {
+    .admin-menu-panel {
+      position: absolute;
+      inset-block-start: calc(100% + var(--border-width));
+      inset-inline: 0;
+      max-height: calc(100dvh - var(--bar-height));
+      padding: var(--space-1) var(--inset) var(--space-3);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      background: var(--color-surface);
+      border-block-end: var(--border-width) solid var(--color-border);
+      box-shadow: var(--shadow-2);
+    }
   }
   .admin-workspace {
     min-width: 0;
@@ -366,35 +277,6 @@
   .admin-workspace .page.admin > h1 {
     max-width: 48rem;
   }
-  /* When the sidebar sits above the page, pack controls at their natural widths in DOM
-     order. Open disclosures take an entire row so their contents cannot squeeze adjacent
-     controls. A second breakpoint would guess which labels fit in a particular language. */
-  @media (width < 60rem) {
-    .admin-sidebar {
-      flex-direction: row;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--space-1);
-    }
-    .admin-sidebar-top {
-      display: contents;
-    }
-    .admin-sidebar > *,
-    .admin-sidebar-top > * {
-      max-inline-size: 100%;
-    }
-    .admin-account[open],
-    .admin-menu[open] {
-      flex-basis: 100%;
-    }
-    .admin-content-locale {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--space-0) var(--space-1);
-      padding-block: 0;
-    }
-  }
   @media (min-width: 60rem) {
     .admin-shell {
       display: grid;
@@ -404,27 +286,50 @@
     .admin-workspace .page.admin {
       padding: var(--space-3);
     }
-    .admin-closed-site {
-      padding: var(--space-3) var(--space-3) 0;
+    /* The bar is right above it, so a list or a dashboard starts closer to it than its own rhythm. */
+    .admin-workspace .page.admin:not(.ui-edit-page) {
+      padding-block-start: var(--space-2);
     }
-    :root[data-admin-nav] .admin-collapse {
+    .admin-closed-site {
+      padding: var(--space-2) var(--space-3) 0;
+    }
+    /* The head of the menu is as high as the bar beside it, so one line runs under both, and stays
+       while the menu under it scrolls. */
+    .admin-brand {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 1;
+      flex: none;
       display: flex;
+      align-items: center;
+      height: var(--bar-height);
+      padding-inline: var(--space-2);
+      font-weight: 600;
+      color: var(--color-muted-fg);
+      text-decoration: none;
+      white-space: nowrap;
+      background: var(--color-surface);
+      border-block-end: var(--border-width) solid var(--color-border);
+    }
+    .admin-brand:hover {
+      text-decoration: underline;
+    }
+    /* In the middle by its padding, as the icons under it are: its label starts where they stand. */
+    :root[data-admin-nav='rail'] .admin-brand {
+      padding-inline: calc((var(--rail-width) - 24px) / 2) 0;
+    }
+    :root:not([data-admin-nav='rail']) .admin-brand > img,
+    .admin-sidebar > .admin-site-name {
+      display: none;
     }
     /* The rail keeps named native links and disclosures. Opening a disclosure expands the
        sidebar first (nav.js), so its children never become a clipped floating panel. */
     :root[data-admin-nav='rail'] .admin-shell {
       grid-template-columns: var(--rail-width) minmax(0, 1fr);
     }
-    /* The sidebar is sticky, so it stacks as one layer: only raised as a whole does the label of an
-       icon stand over the page, its boxes and links, and the bar of an edit screen (4). */
-    :root[data-admin-nav='rail'] .admin-sidebar {
-      z-index: 5;
+    :root[data-admin-nav='rail'] .admin-menu {
       padding-inline: var(--space-0);
     }
-    :root[data-admin-nav='rail']
-      .admin-sidebar
-      :is(.admin-brand, .admin-site-name, .admin-content-locale),
-    :root[data-admin-nav='rail'] .admin-sidebar .admin-account-actions,
     :root[data-admin-nav='rail'] .admin-sidebar .ui-navgroup-sub,
     :root[data-admin-nav='rail'] .admin-sidebar summary > .ui-icon:last-child {
       display: none;
@@ -443,32 +348,16 @@
     }
     :root[data-admin-nav='rail']
       .admin-sidebar
-      :is(
-        .ui-navgroup > ul > li > a,
-        .ui-navgroup summary,
-        .admin-account > summary,
-        .admin-bell,
-        .admin-collapse
-      ) {
+      :is(.ui-navgroup > ul > li > a, .ui-navgroup summary) {
       justify-content: flex-start;
       margin-inline: 0;
       border-radius: var(--radius);
       padding-inline: calc((var(--rail-width) - 2 * var(--space-0) - 1.125em) / 2);
     }
-    :root[data-admin-nav='rail'] .admin-sidebar .admin-account > summary {
-      justify-content: center;
-      padding-inline: 0;
-    }
     :root[data-admin-nav='rail']
       .admin-sidebar
-      :is(
-        .ui-navgroup > ul > li > a,
-        .ui-navgroup summary,
-        .admin-account > summary,
-        .admin-bell,
-        .admin-collapse
-      )
-      span:not(:has(svg), .operator-avatar) {
+      :is(.ui-navgroup > ul > li > a, .ui-navgroup summary, .admin-brand)
+      > span {
       position: fixed;
       width: 1px;
       height: 1px;
@@ -478,14 +367,11 @@
     }
     :root[data-admin-nav='rail']
       .admin-sidebar
-      :is(
-        .ui-navgroup > ul > li > a,
-        .ui-navgroup summary,
-        .admin-account > summary,
-        .admin-bell,
-        .admin-collapse
-      ):is(:hover, :focus-visible):not([data-label-off])
-      span:not(:has(svg), .operator-avatar) {
+      :is(.ui-navgroup > ul > li > a, .ui-navgroup summary, .admin-brand):is(
+        :hover,
+        :focus-visible
+      ):not([data-label-off])
+      > span {
       /* The middle of the row, in px of the window: nav.js sets it. */
       inset-block-start: var(--rail-label-at);
       translate: 0 -50%;
@@ -502,18 +388,8 @@
       border-radius: var(--radius-sm);
       box-shadow: var(--shadow-1);
     }
-    /* Account addresses and site names do not set the column width. All action labels do. */
-    .admin-site-name,
-    .admin-account-actions > p {
-      contain: inline-size;
-    }
-    .admin-menu :is(.ui-navgroup a, .ui-navgroup summary),
-    .admin-account-actions > a,
-    .admin-account-actions button {
+    .admin-menu :is(.ui-navgroup a, .ui-navgroup summary) {
       white-space: nowrap;
-    }
-    .admin-content-locale .ui-locale-switch {
-      flex-wrap: nowrap;
     }
     .admin-menu .ui-navgroup > ul > li > a,
     .admin-menu .ui-navgroup > ul > li > details > summary {
@@ -521,14 +397,38 @@
       padding-inline: var(--space-2);
       border-radius: 0;
     }
+    /* One layer that stands over the bar (4): only so does the label of a collapsed menu's icon show
+       over the page, its boxes and links. It scrolls with its head in it, not the list alone: to axe
+       everything in a closed <details> is hidden, so a list that scrolls there has no focus stop. */
     .admin-sidebar {
       position: sticky;
       inset-block-start: 0;
+      z-index: 5;
+      flex-flow: column nowrap;
+      align-items: stretch;
+      justify-content: flex-start;
       height: 100dvh;
-      /* Four groups at 200% text are taller than a laptop screen. */
+      padding: 0;
       overflow-y: auto;
+      scroll-padding-block-start: var(--bar-height);
       border-inline-end: var(--border-width) solid var(--color-border);
       border-block-end: 0;
+    }
+    .admin-menu {
+      flex: none;
+      padding: var(--space-1) var(--space-2);
+    }
+    /* The newsletter's menu has shorter words than the site's. The longest label of that one, as a
+       row that is not shown, keeps the column as wide, so the bar beside it does not move between
+       the two. Rejected: a wider floor for the column, which takes that room on every screen and is
+       wrong again in the next font or language. */
+    :root:not([data-admin-nav='rail']) .admin-sidebar[data-longest]::after {
+      content: attr(data-longest);
+      block-size: 0;
+      padding-inline: calc(var(--space-2) + 1.125em + 0.5rem) var(--space-2);
+      overflow: clip;
+      white-space: nowrap;
+      visibility: hidden;
     }
     .admin-menu > summary {
       display: none;
@@ -542,6 +442,10 @@
   .page.admin > * {
     width: auto;
     margin-inline: 0;
+  }
+  /* A hidden heading keeps the one pixel it has: as wide as its words it would widen the page. */
+  .page.admin > .ui-visually-hidden {
+    width: 1px;
   }
   /* Paddings in rem grow with the text; nested ones stay small so 200% text on 320 CSS px
      still leaves room for the content (WCAG 1.4.4 and 1.4.10). */

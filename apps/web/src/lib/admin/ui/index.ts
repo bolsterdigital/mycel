@@ -1,7 +1,7 @@
 // The admin's shared components and page patterns (brief #56 § A, § B): every admin screen is
 // built from these, on the tokens of theme/admin.css and the styles of ui.css. One import path
 // keeps screens from reaching into single files, so a component can be split or renamed here
-// without touching them. The files sit in groups (page, nav, form, feedback, display, facts, fold,
+// without touching them. The files sit in groups (page, bar, nav, form, feedback, display, facts, fold,
 // list, photos, edit; #94) so a new component lands next to its kind instead of at the bottom of one flat list.
 export { default as ActionLine } from './facts/ActionLine.svelte';
 export { default as Actions } from './display/Actions.svelte';
@@ -18,6 +18,7 @@ export { default as Card } from './display/Card.svelte';
 export { default as CardGrid } from './display/CardGrid.svelte';
 export { default as Checkbox } from './form/Checkbox.svelte';
 export { default as Choices } from './form/Choices.svelte';
+export { default as ClosedSite } from './bar/ClosedSite.svelte';
 export { default as ColorField } from './form/ColorField.svelte';
 export { default as RolePicker } from './form/RolePicker.svelte';
 export { default as ConfirmAction } from './feedback/ConfirmAction.svelte';
@@ -38,12 +39,11 @@ export { default as Fieldset } from './form/Fieldset.svelte';
 export { default as FileDrop } from './form/FileDrop.svelte';
 export { default as Fold } from './fold/Fold.svelte';
 export { default as FormPage } from './page/FormPage.svelte';
-export { default as AccountMenu } from './nav/AccountMenu.svelte';
 export { default as ScreenMenu } from './nav/ScreenMenu.svelte';
 export { default as InsertPoint } from './edit/InsertPoint.svelte';
 export { default as Icon } from './Icon.svelte';
 export { default as IconSprite } from './IconSprite.svelte';
-export { default as ItemBar } from './page/ItemBar.svelte';
+export { default as ItemBar } from './bar/ItemBar.svelte';
 export { default as KeyReveal } from './form/KeyReveal.svelte';
 export { default as LocaleSwitch } from './nav/LocaleSwitch.svelte';
 export { default as MediaPicker } from './form/MediaPicker.svelte';
@@ -59,6 +59,7 @@ export { default as Pagination } from './nav/Pagination.svelte';
 export { default as PhotoCaption } from './photos/PhotoCaption.svelte';
 export { default as PhotoGrid } from './photos/PhotoGrid.svelte';
 export { default as PhotoStrip } from './photos/PhotoStrip.svelte';
+export { default as MenuTop } from './bar/MenuTop.svelte';
 export { default as Select } from './form/Select.svelte';
 export { default as SettingsPage } from './page/SettingsPage.svelte';
 export { default as SettingsSection } from './page/SettingsSection.svelte';
@@ -71,7 +72,9 @@ export { default as SubNav } from './nav/SubNav.svelte';
 export { default as SystemState } from './feedback/SystemState.svelte';
 export { default as Table } from './display/Table.svelte';
 export { default as Tabs } from './nav/Tabs.svelte';
+export { default as TopBar } from './bar/TopBar.svelte';
 export { default as ViewSwitch } from './nav/ViewSwitch.svelte';
+export { setShell } from './bar/shell.js';
 export { ICONS, type IconName } from './icons.js';
 
 export { default as UploadDropZone } from './form/UploadDropZone.svelte';

@@ -130,7 +130,7 @@ export async function more(page: Page, n: number): Promise<Locator> {
 
 /**
  * Save the one edit form after editing block `n` (#66 PR 2: one form, one save). Through
- * `reloadsEditor`: after an earlier save the old screen already has `?saved` and the status, so
+ * `reloadsEditor`: after an earlier save the old screen already has `?saved` and says so, so
  * those two alone pass before the new screen is there.
  */
 export async function save(page: Page, n: number): Promise<void> {
@@ -139,10 +139,12 @@ export async function save(page: Page, n: number): Promise<void> {
     page.getByRole('button', { name: 'Opslaan', exact: true }).click()
   );
   await expect(page).toHaveURL(/\?saved/);
-  await expect(
-    page.getByRole('status').filter({ hasText: 'Opgeslagen als nieuwe revisie' })
-  ).toContainText('Opgeslagen als nieuwe revisie');
+  await expectSaved(page);
 }
+
+/** What was typed reached the server. The bar says so; a plain save has no notice beside it. */
+export const expectSaved = (page: Page) =>
+  expect(page.locator('[data-save-live]')).toHaveText('Alles opgeslagen');
 
 /**
  * Point button `n` (0-based) inside `scope` at an address: with JavaScript through the target's

@@ -9,12 +9,12 @@ import { isA11y } from '../project';
 
 /** Screens that differ in what stands in the header: a path, an explanation, an action. */
 const SCREENS = [
-  'connections', // path and action
+  'connections', // action only
   'status/audit', // path only
   'content/trash', // path and explanation
   'sections', // action only
   'access', // explanation and action
-  'campaigns', // path, a button and a link, and tabs under the title
+  'campaigns', // a button and a link, and tabs under the title
   'navigation', // a heading of the list's own
   'welcome-mails',
 ] as const;

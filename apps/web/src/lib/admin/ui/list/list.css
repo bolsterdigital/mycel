@@ -54,12 +54,28 @@
     text-decoration: underline;
   }
   /* A `link` button is underlined where it stands alone. Beside the title, in a row, in the
-     heading of a table and in a group of buttons its place says what it is. */
-  :is(.ui-page-actions, .ui-row-actions, .ui-row-menu, .ui-table-tools, .ui-actions)
+     heading of a table, in a group of buttons and in the bar its place says what it is. */
+  :is(
+      .ui-page-actions,
+      .ui-row-actions,
+      .ui-row-menu,
+      .ui-table-tools,
+      .ui-actions,
+      .admin-bar,
+      .admin-menu-top
+    )
     .ui-button.link {
     text-decoration: none;
   }
-  :is(.ui-page-actions, .ui-row-actions, .ui-row-menu, .ui-table-tools, .ui-actions)
+  :is(
+      .ui-page-actions,
+      .ui-row-actions,
+      .ui-row-menu,
+      .ui-table-tools,
+      .ui-actions,
+      .admin-bar,
+      .admin-menu-top
+    )
     .ui-button.link:not(:disabled):hover {
     text-decoration: underline;
   }

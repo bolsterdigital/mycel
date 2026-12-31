@@ -10,7 +10,7 @@
      link to the items in the content locale. "Usage and limits" shows the usage the
      tenant home showed, with its suspended notice; the settings show the same list. -->
 <script lang="ts">
-  import { Button, DashboardWidget, Notice, PageHeader, SiteLink } from '#lib/admin/ui/index.js';
+  import { Button, DashboardWidget, Notice, PageHeader } from '#lib/admin/ui/index.js';
   import UsageList from '#lib/admin/UsageList.svelte';
   import AttentionList from '#lib/admin/attention/AttentionList.svelte';
   import FirstSteps from '#lib/admin/dashboard/FirstSteps.svelte';
@@ -33,7 +33,6 @@
   const WAITING = 5;
   type Row = NonNullable<typeof data.content>['recent'][number];
   const failed = $derived(form && 'error' in form ? form : null);
-  const newTab = $derived(!!data.siteHref || !!data.firstSteps?.some((step) => step.manual));
 </script>
 
 {#snippet items(
@@ -63,14 +62,7 @@
 </svelte:head>
 
 <main class="page admin">
-  <PageHeader title={data.tenant.name} locale={data.locale}>
-    {#snippet actions()}
-      <SiteLink href={data.siteHref} locale={data.locale} front />
-      {#if newTab}
-        <p id="new-tab" class="ui-visually-hidden">{t('admin.content.edit.newTab')}</p>
-      {/if}
-    {/snippet}
-  </PageHeader>
+  <PageHeader title={data.tenant.name} locale={data.locale} />
 
   {#if failed}
     <Notice tone="error"><p>{refusalCopy(t, failed)}</p></Notice>

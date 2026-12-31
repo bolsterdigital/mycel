@@ -46,7 +46,7 @@ async function signInToFreshSite(page: Page) {
   await login(page, `${base(page)}/site?section=assist`, email);
   // Signed in as this member; the account disclosure retains the identity at every width.
   await expect(
-    page.locator('.admin-account-actions').getByText(email, { exact: true })
+    page.locator('.admin-bar .admin-account-actions').getByText(email, { exact: true })
   ).toBeAttached();
 }
 

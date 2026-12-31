@@ -3,13 +3,16 @@
      sidebar. The side column comes after the main one in the source and below it on a narrow
      page; the columns follow the width the page has (a container query), like DetailPage.
      Rejected: DetailPage with the form as its "preview", which names the main column wrongly and
-     shrinks forms to their content. An item's edit screen puts its ItemBar where the header is
-     (#66 PR 2), and its live preview between the columns (#66 PR 3): a grid child of its own, so
-     it can take the place of the side column while it is open. -->
+     shrinks forms to their content. An item's edit screen puts its ItemBar in the place of the
+     header. That is the shell's bar too, so it stands before <main>, as it does on other screens,
+     and "Skip to content" lands past it; the <h1> is out of sight, since the title field under it
+     says the same. Its live preview stands between the columns: a grid child of its own, so it can
+     take the place of the side column while it is open. -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import type { HTMLFormAttributes } from 'svelte/elements';
   import PageHeader from './PageHeader.svelte';
+  import ClosedSite from '../bar/ClosedSite.svelte';
 
   type Crumb = { label: string; href?: string | undefined };
 
@@ -37,7 +40,7 @@
     aside: Snippet;
     /** The side column's accessible name. */
     asideLabel: string;
-    /** An item's own bar (ItemBar) in place of the page header; it carries the <h1>. */
+    /** An item's own bar (ItemBar) in place of the page header and of the shell's bar. */
     bar?: Snippet;
     /** Makes both columns one form, so the side column's fields are saved with the main ones. */
     form?: HTMLFormAttributes | undefined;
@@ -46,10 +49,13 @@
     /** The fields, in groups, and anything edited with them. */
     children: Snippet;
   } = $props();
+  /** Where "Skip to content" goes; without a bar of its own the shell has the place. */
+  const landing = $derived(bar ? { id: 'admin-main', tabindex: -1 } : {});
 </script>
 
-<main class="page admin ui-edit-page">
-  {#if bar}{@render bar()}{:else}<PageHeader
+{#if bar}{@render bar()}<ClosedSite />{/if}
+<main class="page admin ui-edit-page" {...landing}>
+  {#if bar}<h1 class="ui-visually-hidden">{title}</h1>{:else}<PageHeader
       {title}
       {locale}
       {breadcrumb}

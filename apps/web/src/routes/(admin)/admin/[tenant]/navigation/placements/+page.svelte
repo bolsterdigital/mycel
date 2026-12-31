@@ -55,11 +55,7 @@
 <FormPage
   {title}
   locale={data.locale}
-  breadcrumb={[
-    { label: data.tenant.name, href: `/admin/${data.tenant.slug}` },
-    { label: t('admin.navigation.title'), href: base },
-    { label: title },
-  ]}
+  breadcrumb={[{ label: t('admin.navigation.title'), href: base }, { label: title }]}
   description={t('admin.navigation.placements.intro')}
   submit={t('admin.navigation.placements.submit')}
   cancel={{ href: base, label: t('admin.navigation.title') }}

@@ -63,7 +63,7 @@ export async function exerciseAdminIcons(page: Page, locale: string, email: stri
   await page.screenshot({ path: test.info().outputPath(`admin-icons-${locale}-sidebar.png`) });
 
   if (isA11y()) {
-    const toggle = sidebar.locator('[data-nav-toggle]');
+    const toggle = page.locator('[data-nav-toggle]');
     await toggle.click();
     await expect(page.locator('html')).toHaveAttribute('data-admin-nav', 'rail');
     await checkLinks();

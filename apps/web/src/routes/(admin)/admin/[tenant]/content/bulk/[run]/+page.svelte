@@ -21,10 +21,6 @@
   locale={data.locale}
   title={t('admin.content.bulk.title')}
   listTitle={t('admin.content.bulk.results')}
-  breadcrumb={[
-    { label: data.tenant.name, href: `/admin/${data.tenant.slug}` },
-    { label: t('admin.content.bulk.title') },
-  ]}
 >
   {#snippet notices()}
     {#if form}<Notice tone="error"><p>{t(form.error)}</p></Notice>{/if}
