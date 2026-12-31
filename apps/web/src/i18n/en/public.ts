@@ -416,7 +416,7 @@ export const publicSite = {
   'reader.feeds.how.apps':
     'Copy your address and add it in a podcast app that lets you enter an address yourself, such as Apple Podcasts, Pocket Casts, Overcast or AntennaPod. In Apple Podcasts, go to Library, tap the three dots and choose ‘Follow a Show by URL’. In most other apps you paste the address in the search field or under ‘Add by URL’.',
   'reader.feeds.how.spotify':
-    'Spotify does not take addresses of your own. If you use Spotify, you need one of the other apps for the episodes for members.',
+    'Spotify does not take addresses of your own. If you use Spotify, listen to the episodes for members on the site, or use one of the other apps.',
   'reader.feeds.how.personal':
     'The address is yours alone. Whoever has it hears what you may hear, so do not share it. If it ends up somewhere it should not be, renew it. The old address stops at once.',
   'reader.feeds.how.server':

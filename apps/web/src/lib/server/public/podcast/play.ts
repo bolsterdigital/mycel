@@ -9,6 +9,10 @@
 // HEAD and a range alike, before a byte is read (`grantedEpisodeAudio`), and answers and refusals
 // are `private, no-store`, so no cache holds a file after its article is withdrawn.
 //
+// Both take the reader of the request, if there is one (`readerOfRequest`): an episode for
+// supporters plays for a signed-in reader with access, and its address only in that session (ADR
+// 048 rule 12). The browser sends the cookie with its own `<audio>`, which asks the same origin.
+//
 // Rejected: the address in the article's HTML (a cached page would carry a grant), and the feed's
 // `episode.mp3` as the source (it closes when the podcast is switched off, and the article stays).
 import {
@@ -17,6 +21,7 @@ import {
   grantedEpisodeAudio,
   isUuid,
   type EpisodeAudioGrant,
+  type Principal,
   type TenantRef,
 } from '@mycel/core';
 import { escape } from '../../../blocks/rich-text.js';
@@ -41,7 +46,9 @@ export async function serveGrantedAudio(
   deps: PodcastFileDeps,
   tenant: Tenant,
   params: { itemId: string; locale: string },
-  request: Request
+  request: Request,
+  /** The signed-in reader of the request; null for a visitor. */
+  reader: Principal | null
 ): Promise<Response> {
   const query = new URL(request.url).searchParams;
   const [file, signature] = [query.get('file'), query.get('sig')];
@@ -49,7 +56,7 @@ export async function serveGrantedAudio(
   const { itemId, locale } = params;
   const found =
     file && signature && signature.length <= 1024 && isUuid(file) && isUuid(itemId)
-      ? await deps.uow.run(visitor(tenant), (ctx) =>
+      ? await deps.uow.run(reader ?? visitor(tenant), (ctx) =>
           grantedEpisodeAudio(ctx, { itemId, locale }, { file, exp, signature })
         )
       : null;
@@ -68,12 +75,15 @@ export async function grantAudioPlay(
   tenant: Tenant,
   params: { itemId: string; locale: string },
   request: Request,
-  page: PlayPage
+  page: PlayPage,
+  reader: Principal | null
 ): Promise<Response> {
   const { itemId, locale } = params;
   const data = await request.formData();
   const grant = isUuid(itemId)
-    ? await deps.uow.run(visitor(tenant), (ctx) => grantEpisodeAudio(ctx, { itemId, locale }))
+    ? await deps.uow.run(reader ?? visitor(tenant), (ctx) =>
+        grantEpisodeAudio(ctx, { itemId, locale })
+      )
     : null;
   const status = grant ? 200 : 404;
   if (data.get('renew') === '1')

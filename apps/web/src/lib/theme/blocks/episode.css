@@ -69,13 +69,18 @@
 .episode-subscribe .actions {
   justify-content: center;
 }
-.episode-player {
+.episode-player,
+.episode-subscribe {
   text-align: center;
+}
+.episode-subscribe > * + p {
+  margin-block: var(--space-2) 0;
 }
 .page[data-layout='frame'] > .episode-show,
 .page[data-layout='frame'] > .episode-subscribe .actions {
   justify-content: flex-start;
 }
-.page[data-layout='frame'] > .episode-player {
+.page[data-layout='frame'] > .episode-player,
+.page[data-layout='frame'] > .episode-subscribe {
   text-align: start;
 }

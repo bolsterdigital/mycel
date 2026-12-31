@@ -421,7 +421,7 @@ export const publicSite: Partial<Record<UiKey, string>> = {
   'reader.feeds.how.apps':
     'Kopieer je adres en voeg het toe in een podcastapp waarin je zelf een adres kunt invullen, zoals Apple Podcasts, Pocket Casts, Overcast of AntennaPod. In Apple Podcasts ga je naar Bibliotheek, tik je op de drie puntjes en kies je ‘Volg een programma via URL’. In de meeste andere apps plak je het adres in het zoekveld of bij ‘Voeg toe via URL’.',
   'reader.feeds.how.spotify':
-    'Spotify neemt geen eigen adressen aan. Gebruik je Spotify, dan heb je voor de afleveringen voor leden een van de andere apps nodig.',
+    'Spotify neemt geen eigen adressen aan. Gebruik je Spotify, luister dan op de site naar de afleveringen voor leden, of gebruik een van de andere apps.',
   'reader.feeds.how.personal':
     'Het adres is van jou alleen. Wie het heeft, hoort wat jij mag horen; deel het dus niet. Staat het toch ergens waar het niet hoort, vernieuw het dan. Het oude adres stopt meteen.',
   'reader.feeds.how.server':

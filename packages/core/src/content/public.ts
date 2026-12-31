@@ -75,9 +75,10 @@ export const PublishedItem = z.object({
   /** The podcast it is an episode of or news about, while that podcast is on. */
   podcast: PublishedPodcast.optional(),
   /**
-   * An episode's own MP3, by its length, when this reader may play it on the article: the episode
-   * is public and its file is ready (ADR 046 rules 4 and 7). The file has no address here; the
-   * play action of the article grants one. It does not depend on the podcast being on.
+   * An episode's own MP3, by its length, when this reader may play it on the article: its file is
+   * ready and the episode is public, or open to them (ADR 046 rules 4 and 7, ADR 048 rule 12). The
+   * file has no address here; the play action of the article grants one. It does not depend on the
+   * podcast being on.
    */
   episodeAudio: z.object({ seconds: z.number().int().nonnegative() }).strict().optional(),
   /**

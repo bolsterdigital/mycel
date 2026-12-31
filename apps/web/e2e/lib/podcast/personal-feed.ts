@@ -5,7 +5,8 @@
 // public feed leaves out and its file answers by range. Renewing asks first and closes the old
 // address; a second post of the same question renews nothing. Ending asks first, and then the feed,
 // a HEAD and a range on the kept addresses are 404s nobody stores. The address stands in the answer
-// to the reader's form and in no page they open with a GET. Who may hear what is core's
+// to the reader's form and in no page they open with a GET. On the article the same reader plays the
+// episode in their session, and the address the press grants is a 404 without it. Who may hear what is core's
 // `podcast/personal.test.ts`.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { blobStoreFor, loadConfig } from '@mycel/api/compose';
@@ -62,6 +63,36 @@ async function seedMembersEpisode(slug: string, sound: Uint8Array): Promise<stri
 const asApp = (address: string) =>
   `/probe${new URL(address).pathname.replace(/^\/probe(?=\/)/, '')}`;
 
+type NarrowGate = (page: Page, label: string, part?: Locator) => Promise<void>;
+
+/** Playing on the open article of a restricted episode, as the reader who is signed in (rule 12). */
+async function listenOnArticle(page: Page, bytes: number, narrowGate: NarrowGate) {
+  const press = page.getByRole('button', { name: 'Luister 1 min' });
+  await expect(press).toBeVisible();
+  expect(await page.content()).not.toContain('play?file=');
+  await page.screenshot({ path: test.info().outputPath('episode-members-wide.png') });
+  await narrowGate(page, 'episode-members');
+  await press.click();
+  const player = page.locator(isA11y() ? '.episode-player audio' : 'main audio');
+  // The browser's own request carries the session: the sound has a length only once it arrived.
+  await expect.poll(() => player.evaluate((a: HTMLAudioElement) => a.duration)).toBeGreaterThan(20);
+  const src = await player.evaluate((a: HTMLAudioElement) => a.src);
+  const range = { headers: { range: 'bytes=10-19' } };
+  const part = await page.request.get(src, range);
+  expect([part.status(), part.headers()['content-range']]).toEqual([206, `bytes 10-19/${bytes}`]);
+  expect(part.headers()['cache-control']).toBe('private, no-store');
+  // The same address without the reader's cookie.
+  const { pathname, search } = new URL(src);
+  const copied = `/probe${pathname}${search}`;
+  for (const method of ['GET', 'HEAD']) {
+    const refused = await page.request.fetch(copied, { method, ...range });
+    expect([refused.status(), refused.headers()['cache-control']]).toEqual([
+      404,
+      'private, no-store',
+    ]);
+  }
+}
+
 export async function exercisePersonalFeed(
   page: Page,
   {
@@ -72,7 +103,7 @@ export async function exercisePersonalFeed(
     /** A podcast that is on, and its title. */
     slug: string;
     title: string;
-    narrowGate: (page: Page, label: string, part?: Locator) => Promise<void>;
+    narrowGate: NarrowGate;
   }
 ) {
   const sound = silentMp3(900);
@@ -92,6 +123,7 @@ export async function exercisePersonalFeed(
       '/probe/reader#podcast-feeds'
     );
     expect(await page.content()).not.toContain('/_podcast/personal/');
+    await expect(page.locator('.episode-player')).toHaveCount(0);
   }
 
   // The project in the address: both may start in the same millisecond.
@@ -173,6 +205,7 @@ export async function exercisePersonalFeed(
   await expect(
     page.getByRole('link', { name: 'Luister naar deze aflevering in je podcastapp' })
   ).toHaveAttribute('href', '/reader#podcast-feeds');
+  await listenOnArticle(page, sound.length, narrowGate);
 
   // Renewing asks first, and says what stops.
   await page.goto(`${site}/reader`);
