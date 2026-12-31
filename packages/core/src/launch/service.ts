@@ -7,7 +7,7 @@
 // launch gate on publishing or domains (rule 6: the list advises, it never blocks).
 
 import { z } from 'zod';
-import { isOwnSite, sameSite } from '../analytics/own-site.js';
+import { measuredSite } from '../analytics/own-site.js';
 import '../analytics/ports.js';
 import '../connections/ports.js';
 import '../content/ports.js';
@@ -63,6 +63,8 @@ async function facts(ctx: TransactionContext): Promise<LaunchFacts> {
     formMail,
     connections,
     analytics,
+    analyticsSite,
+    countedSite,
     hostnames,
     visibility,
     jobs,
@@ -76,6 +78,8 @@ async function facts(ctx: TransactionContext): Promise<LaunchFacts> {
     ctx.formMail.get(),
     ctx.connections.list(),
     ctx.analyticsSettings.get(),
+    ctx.visits.site(),
+    measuredSite(ctx),
     ctx.hostnames.list(),
     ctx.siteVisibility.get(),
     ctx.jobRecovery.exhausted(OPS_JOBS),
@@ -86,7 +90,6 @@ async function facts(ctx: TransactionContext): Promise<LaunchFacts> {
   const mailOf = new Map(formMail.value.forms.map((f) => [f.formId, f]));
   const mollie = connections.find((c) => c.provider === 'mollie' && c.state !== 'disconnected');
   const primary = hostnames.find((h) => h.primary);
-  const domain = analytics.value.plausibleDomain;
   const late =
     erasures.oldestUnsecuredAt !== null &&
     now.getTime() - erasures.oldestUnsecuredAt.getTime() > ERASURE_UNSECURED_WARN_MS;
@@ -117,9 +120,9 @@ async function facts(ctx: TransactionContext): Promise<LaunchFacts> {
         }
       : null,
     analytics: {
-      domain,
-      counting: domain !== null && isOwnSite(domain, hostnames),
-      hostnameMismatch: domain !== null && !!primary && !sameSite(domain, primary.hostname),
+      on: analytics.value.visits,
+      site: analyticsSite,
+      counting: countedSite !== null,
     },
     hostnames: hostnames.map((h) => ({
       hostname: h.hostname,

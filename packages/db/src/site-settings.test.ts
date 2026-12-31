@@ -11,6 +11,7 @@ import {
   memoryBrandProcessor,
   memoryPlatform,
   runSuffix,
+  testPlatformActor,
 } from '@mycel/core/testing';
 import {
   DEFAULT_THEME,
@@ -19,7 +20,7 @@ import {
   DEFAULT_IMAGES,
   DEFAULT_INTEGRATIONS,
 } from '@mycel/core';
-import { createDb, createUnitOfWork, uuidv7Ids } from './index.js';
+import { connectVisits, createDb, createUnitOfWork, uuidv7Ids } from './index.js';
 import type { Database } from './infra/schema.js';
 import { enterTenant } from './infra/roles.js';
 import { requireDatabase, testTenant, migrateSchema } from './testing.js';
@@ -48,7 +49,7 @@ describe.skipIf(skip)('site settings conformance', () => {
   const invoker = new Invoker(buildRegistry(), uow);
   let a = '';
   let b = '';
-  // Their platform hostnames: what each may name as its Plausible site.
+  // Their platform hostnames: what the host may connect each under in the visit counter.
   let hostA = '';
   let hostB = '';
   beforeAll(async () => {
@@ -194,54 +195,58 @@ describe.skipIf(skip)('site settings conformance', () => {
   });
   it('keeps the measurement setting per tenant, off by default and off when unreadable (#12)', async () => {
     const principal = systemPrincipal(a, 'test');
-    const off = { plausibleDomain: null };
-    expect(await invoker.run(useCases.getAnalyticsSettings, principal, {})).toMatchObject({
+    const none = { plausibleDomain: null, arrivals: false };
+    const on = { visits: true, arrivals: false };
+    const tracker = () => invoker.run(useCases.getAnalyticsTracker, principal, {});
+    const settings = () => invoker.run(useCases.getAnalyticsSettings, principal, {});
+    const connect = (tenantId: string, site: string) =>
+      connectVisits(
+        owner,
+        tenantId,
+        { site, key: 'a-key-of-this-suite' },
+        '5a'.repeat(32),
+        testPlatformActor
+      );
+    expect(await settings()).toEqual({
       version: 0,
-      value: off,
+      value: { visits: false, arrivals: false },
+      site: null,
+      counting: false,
     });
     const writes = await Promise.allSettled(
-      [hostA, `www.${hostA}`].map((plausibleDomain) =>
+      [true, false].map((arrivals) =>
         invoker.run(useCases.updateAnalyticsSettings, principal, {
           baseVersion: 0,
-          settings: { plausibleDomain, arrivals: false },
+          settings: { visits: true, arrivals },
         })
       )
     );
     expect(writes.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
-    const tracker = await invoker.run(useCases.getAnalyticsTracker, principal, {});
-    expect([hostA, `www.${hostA}`]).toContain(tracker.plausibleDomain);
-    // Another tenant's hostname is not visible under RLS, so it is refused like an unknown one.
-    await expect(
-      invoker.run(useCases.updateAnalyticsSettings, principal, {
-        baseVersion: 1,
-        settings: { plausibleDomain: hostB, arrivals: false },
-      })
-    ).rejects.toMatchObject({
-      code: 'invalid_input',
-      issues: [{ message: 'analytics.domain.not-own' }],
+    await invoker.run(useCases.updateAnalyticsSettings, principal, {
+      baseVersion: 1,
+      settings: on,
     });
-    // Stored past the use case (an older release, a direct write), it still counts nothing.
-    const store = (plausibleDomain: string) =>
+    // Another tenant's connection is not visible under RLS: this one still counts nothing.
+    await connect(b, hostB);
+    expect(await tracker()).toEqual(none);
+    expect(await settings()).toMatchObject({ site: null, counting: false });
+    await connect(a, hostA);
+    expect(await tracker()).toEqual({ plausibleDomain: hostA, arrivals: false });
+    expect(await settings()).toMatchObject({ value: on, site: hostA, counting: true });
+    const store = (analytics: unknown) =>
       owner.transaction().execute(async (trx) => {
         await enterTenant(trx, a);
         await trx
           .updateTable('site_settings')
-          .set({ analytics: JSON.stringify({ plausibleDomain }) })
+          .set({ analytics: JSON.stringify(analytics) })
           .where('tenant_id', '=', a)
           .execute();
       });
-    await store(hostB);
-    expect(await invoker.run(useCases.getAnalyticsTracker, principal, {})).toEqual({
-      ...off,
-      arrivals: false,
-    });
-    expect(await invoker.run(useCases.getAnalyticsSettings, principal, {})).toMatchObject({
-      value: { plausibleDomain: hostB },
-      counting: false,
-    });
-    expect(await invoker.run(useCases.getAnalyticsTracker, systemPrincipal(b, 'test'), {})).toEqual(
-      { plausibleDomain: null, arrivals: false }
-    );
+    // A value of a release that kept the name is on, and counts under the connected name only.
+    await store({ plausibleDomain: hostB });
+    expect(await tracker()).toEqual({ plausibleDomain: hostA, arrivals: false });
+    await store({ plausibleDomain: null });
+    expect(await tracker()).toEqual(none);
     // The app role sees no other tenant's row, whatever it asks for.
     const leaked = await app.transaction().execute(async (trx) => {
       await enterTenant(trx, b);
@@ -252,21 +257,19 @@ describe.skipIf(skip)('site settings conformance', () => {
         .execute();
     });
     expect(leaked).toEqual([]);
-    await store('https://evil.example/x.js');
-    expect(await invoker.run(useCases.getAnalyticsTracker, principal, {})).toEqual({
-      ...off,
-      arrivals: false,
-    });
-    // Clearing it at the current version stops the tracker read at once.
-    const { version } = await invoker.run(useCases.getAnalyticsSettings, principal, {});
+    await store({ plausibleDomain: 'https://evil.example/x.js' });
+    expect(await tracker()).toEqual(none);
+    await store({ visits: 'yes', arrivals: false });
+    expect(await tracker()).toEqual(none);
+    // Switching it off at the current version stops the tracker read at once.
+    await store(on);
+    expect(await tracker()).toMatchObject({ plausibleDomain: hostA });
+    const { version } = await settings();
     await invoker.run(useCases.updateAnalyticsSettings, principal, {
       baseVersion: version,
-      settings: { ...off, arrivals: false },
+      settings: { visits: false, arrivals: false },
     });
-    expect(await invoker.run(useCases.getAnalyticsTracker, principal, {})).toEqual({
-      ...off,
-      arrivals: false,
-    });
+    expect(await tracker()).toEqual(none);
   });
   it('keeps the integration setting per tenant, off by default and off when unreadable', async () => {
     const principal = systemPrincipal(a, 'test');

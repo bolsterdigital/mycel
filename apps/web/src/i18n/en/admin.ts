@@ -105,9 +105,8 @@ export const admin = {
   'admin.gifts.members.one': '{n} paying member',
   'admin.gifts.members.other': '{n} paying members',
   'admin.gifts.none': 'No gifts this month or last month yet.',
-  'admin.visits.on': 'Measured with Plausible as {domain}.',
-  'admin.visits.open': 'Open the statistics',
-  'admin.visits.mismatch': 'This no longer matches the site address {hostname}.',
+  'admin.visits.on': 'Visits are counted as {domain}.',
+  'admin.visits.waiting': 'Counting is on, but nothing is counted yet.',
   'admin.visits.stopped':
     'This site does not measure visits: {domain} is not a verified address of this site.',
   'admin.visits.off': 'This site does not measure visits.',

@@ -109,9 +109,8 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.gifts.members.one': '{n} betalend lid',
   'admin.gifts.members.other': '{n} betalende leden',
   'admin.gifts.none': 'Nog geen giften deze maand of vorige maand.',
-  'admin.visits.on': 'Gemeten met Plausible als {domain}.',
-  'admin.visits.open': 'Open de statistieken',
-  'admin.visits.mismatch': 'Dit past niet meer bij het siteadres {hostname}.',
+  'admin.visits.on': 'Bezoek wordt geteld als {domain}.',
+  'admin.visits.waiting': 'Tellen staat aan, maar er wordt nog niets geteld.',
   'admin.visits.stopped':
     'Deze site meet geen bezoek: {domain} is geen geverifieerd adres van deze site.',
   'admin.visits.off': 'Deze site meet geen bezoek.',

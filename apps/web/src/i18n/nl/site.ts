@@ -561,19 +561,16 @@ export const site: Partial<Record<UiKey, string>> = {
   'admin.site.retention.day.other': '{n} dagen',
   'admin.site.retention.save': 'Termijnen opslaan',
   'admin.site.analytics.title': 'Statistiek',
-  'admin.site.analytics.off':
-    'Deze site telt niets. Vul een Plausible-site in om bezoeken aan gepubliceerde openbare pagina’s te tellen.',
+  'admin.site.analytics.off': 'Deze site telt geen bezoeken.',
   'admin.site.analytics.on':
-    'Deze site telt bezoeken aan gepubliceerde openbare pagina’s in de Plausible-site {domain}.',
-  'admin.site.analytics.domain': 'Plausible-site',
-  'admin.site.analytics.hint':
-    'Het adres van deze site of een eigen geverifieerd domein, met of zonder www., zoals de site in Plausible heet. Laat leeg om te stoppen met tellen; wat Plausible al heeft blijft daar tot je het in Plausible verwijdert.',
-  'admin.site.analytics.mismatch':
-    'De Plausible-site {domain} is niet het hoofdadres van deze site, {hostname}. Mycel past hem niet aan: verbeter hem hier als het adres is veranderd.',
+    'Deze site telt bezoeken aan gepubliceerde openbare pagina’s, onder het adres {domain}.',
+  'admin.site.analytics.visits': 'Bezoek tellen',
+  'admin.site.analytics.visits.hint':
+    'Telt hoeveel mensen de gepubliceerde openbare pagina’s bezoeken, zonder cookies. Je ziet de cijfers bij Bezoek op het dashboard. Uitzetten stopt het tellen; wat al geteld is blijft bewaard.',
+  'admin.site.analytics.waiting':
+    'Tellen staat aan, maar je hoster heeft deze site nog niet aan de bezoekteller gekoppeld. Tot die tijd wordt er niets geteld.',
   'admin.site.analytics.stopped':
-    'De Plausible-site {domain} is geen geverifieerd adres van deze site. Daarom telt Mycel niets. Verifieer het domein opnieuw of vul een ander adres van deze site in.',
-  'admin.site.analytics.notOwn':
-    'Deze Plausible-site hoort niet bij deze site. Vul het adres van deze site in, of een eigen domein dat geverifieerd is.',
+    'Er wordt niets geteld: {domain} is geen geverifieerd adres meer van deze site. Verifieer het domein opnieuw, of vraag je hoster de site onder een ander adres te koppelen.',
   'admin.site.analytics.arrivals': 'Bijhouden hoe iemand op de pagina kwam',
   'admin.site.analytics.arrivals.hint':
     'Mycel bewaart dan bij een inzending, handtekening of gift alleen een soort: zoekmachine, sociaal netwerk, andere website, campagnelink, eigen nieuwsbrief of direct. Nooit het adres of de zoekterm. Je ziet alleen aantallen, bij het resultaat van een campagne. Meet de site ook bezoek, dan gaat die soort met elk bezoek mee naar de bezoekteller. Of je site hiervoor toestemming moet vragen, beoordeel je zelf. Uitzetten stopt het bewaren; wat er al is blijft meetellen.',
