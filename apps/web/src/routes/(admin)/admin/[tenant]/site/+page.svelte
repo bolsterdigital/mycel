@@ -419,6 +419,8 @@
       roles={data.api.roles}
       capabilities={data.api.capabilities}
       locale={data.locale}
+      timeZone={data.timeZone}
+      relative={data.dateFormat !== 'absolute'}
       {form}
     />
   {:else if data.section === 'usage' && data.usage}
