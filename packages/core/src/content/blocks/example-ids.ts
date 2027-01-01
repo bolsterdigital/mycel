@@ -14,4 +14,8 @@ export const EXAMPLE_IDS = {
   campaign: exampleId(0xc1),
   section: exampleId(0x5ec1),
   dossier: exampleId(0xd055),
+  podcast: exampleId(0xb0d1),
+  podcastMembers: exampleId(0xb0d2),
+  podcastLong: exampleId(0xb0d3),
+  podcastEmpty: exampleId(0xb0d4),
 } as const;

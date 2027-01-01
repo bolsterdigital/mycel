@@ -169,10 +169,12 @@ export function campaignNotes(admin: string): {
   live: string;
   reasons: Record<string, string>;
   form: Record<string, string>;
+  podcast: string;
 } {
   const t = ui(admin);
   return {
     live: t('admin.block.campaign.live'),
+    podcast: t('admin.block.podcast.reason.off'),
     reasons: Object.fromEntries(
       CampaignCardReason.options.map((r) => [r, t(`admin.block.campaign.reason.${r}`)])
     ),

@@ -1,0 +1,107 @@
+// The block that features one podcast, on the registry's own example pages that
+// scripts/e2e/probe-fixtures.mjs fills: a show with an episode to hear, one whose episode is for
+// members, one with long words and no cover, and one without an episode.
+// The task is hearing the newest episode: by mouse and by keyboard the browser's player takes the
+// button's place, and without JavaScript the same button leads to the episode's page. Around it:
+// the cover square and whole at both widths, no address of the file in the page, and every example
+// whole at 320 px with the text at 200%, where the buttons and links keep 44 px.
+// Called from podcast.ts. Rejected: a test of its own (the run budget is full) and a page made here
+// (the examples are seeded for the axe walk anyway).
+import { expect, test, type Page } from '@playwright/test';
+import { expectNoAxeViolations } from '../axe';
+import { NARROW, layoutGate, setTextSize } from '../layout';
+import { isA11y } from '../project';
+
+const EXAMPLES = ['podcast-wide', 'podcast-content', 'podcast-long', 'podcast-empty'];
+const WIDE = '/probe/blok-podcast-wide';
+const EPISODE = '/probe/articles/e2e-rivier-aflevering';
+
+const shot = (page: Page, name: string) =>
+  page.locator('.podcast').screenshot({ path: test.info().outputPath(`${name}.png`) });
+
+export async function exerciseFeaturedPodcast(page: Page) {
+  const size = page.viewportSize()!;
+  await page.goto(WIDE);
+  const body = await (await page.request.get(WIDE)).text();
+  expect(body).not.toMatch(/play\?file=|episode\.mp3/);
+  const panel = page.locator('.podcast-panel');
+  const name = panel.getByRole('heading', { level: 2, name: 'Langs de rivier' });
+  await expect(name.getByRole('link')).toHaveAttribute('href', '/probe/podcasts/e2e-rivier');
+  await expect(panel.locator('.podcast-facts')).toContainText('seizoen 2, afl. 12');
+  await panel.getByRole('link', { name: 'Volg in je podcastapp' }).click();
+  await expect(page).toHaveURL(/\/podcasts\/e2e-rivier#follow-podcast$/);
+  await expect(page.locator('#follow-podcast')).toBeInViewport();
+
+  if (!isA11y()) {
+    await page.goto(WIDE);
+    await panel.getByRole('link', { name: 'Luister: De otter op bezoek' }).click();
+    await expect(page).toHaveURL(new RegExp(`${EPISODE}$`));
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('De otter op bezoek');
+    return;
+  }
+
+  for (const press of ['mouse', 'keyboard'] as const) {
+    await page.goto(WIDE);
+    const button = panel.getByRole('button', { name: 'Luister: De otter op bezoek' });
+    // A shape of its own on the panel, where the button's usual fill is the panel's colour.
+    // As painted pixels: a mixed colour and a plain one are written differently when they are equal.
+    const fill = (element: Element) => {
+      const pen = new OffscreenCanvas(1, 1).getContext('2d')!;
+      pen.fillStyle = getComputedStyle(element).backgroundColor;
+      pen.fillRect(0, 0, 1, 1);
+      return [...pen.getImageData(0, 0, 1, 1).data].join();
+    };
+    expect(await button.evaluate(fill)).not.toBe(await panel.evaluate(fill));
+    if (press === 'mouse') await button.click();
+    else {
+      await name.getByRole('link').focus();
+      await page.keyboard.press('Tab');
+      await expect(button).toBeFocused();
+      await page.keyboard.press('Enter');
+    }
+    const player = panel.locator('audio');
+    await expect(player).toBeFocused();
+    await expect(player).toHaveAttribute('aria-label', 'De otter op bezoek');
+    await expect(button).toBeHidden();
+    await expect
+      .poll(() => player.evaluate((audio: HTMLAudioElement) => audio.duration))
+      .toBeGreaterThan(20);
+    await expect(page).toHaveURL(new RegExp(`${WIDE}$`));
+  }
+  await layoutGate(page, 'podcast-playing', 'main');
+  await expectNoAxeViolations(page, { label: 'podcast-playing' });
+  await shot(page, 'podcast-playing');
+
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const example of EXAMPLES) {
+      await page.goto(`/probe/blok-${example}`);
+      await layoutGate(page, `${example}-${width}`, 'main');
+      const cover = panel.locator('.podcast-art img');
+      if (await cover.count()) {
+        const box = (await cover.boundingBox())!;
+        expect(Math.abs(box.width - box.height), `${example} at ${width}`).toBeLessThan(1);
+      }
+      await shot(page, `${example}-${width}`);
+    }
+  }
+
+  await page.setViewportSize(NARROW);
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    for (const example of EXAMPLES) {
+      await page.goto(`/probe/blok-${example}`);
+      await setTextSize(page, '200%');
+      await layoutGate(page, `${example}-320-200-${colorScheme}`, 'main');
+      await expectNoAxeViolations(page, { label: `${example}-320-200-${colorScheme}` });
+      const targets = panel.locator('.podcast-play, .podcast-links a');
+      for (const target of await targets.all()) {
+        const box = (await target.boundingBox())!;
+        expect(Math.min(box.width, box.height), example).toBeGreaterThanOrEqual(44);
+      }
+      await shot(page, `${example}-320-200-${colorScheme}`);
+    }
+  }
+  await page.emulateMedia({ colorScheme: null });
+  await page.setViewportSize(size);
+}

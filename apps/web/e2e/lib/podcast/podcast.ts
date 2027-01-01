@@ -16,6 +16,7 @@ import { NARROW, layoutGate, setTextSize } from '../layout';
 import { login } from '../login';
 import { isA11y } from '../project';
 import { exerciseEpisodePage, schema, seedOwnEpisode } from './episode-page';
+import { exerciseFeaturedPodcast } from './featured';
 import { exercisePersonalFeed } from './personal-feed';
 import { seedRecordingSound } from './recording-sound';
 
@@ -298,6 +299,7 @@ export async function exercisePodcast(page: Page) {
   await exerciseOwnFile(page, { itemId, feedPath });
   const episode = await exerciseEpisodePage(page, { slug, title, ...(await seedOwnEpisode(slug)) });
   await episode.withdrawn();
+  await exerciseFeaturedPodcast(page);
   await exercisePersonalFeed(page, { slug, title, narrowGate });
 
   // The feed names the site's own hostname; the suite reaches the same route under /probe.

@@ -82,6 +82,11 @@ describe('a menu anchor lands only on a block that renders', () => {
       'stories-mixed',
       'stories-content',
       'stories-full',
+      // A podcast the site has not, or has switched off.
+      'podcast-wide',
+      'podcast-content',
+      'podcast-long',
+      'podcast-empty',
     ]);
   });
 });

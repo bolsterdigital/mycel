@@ -1,0 +1,213 @@
+/* One podcast on a page (blocks/Podcast.svelte): a panel in the theme's main pair, or in the
+   surface pair where text does not read on the main one (`--podcast-*`, tokens.ts). The block
+   measures itself, so the same one stands in the reading column and on the wide rail: from 40rem
+   the square cover beside everything, below it small beside the name alone. The rows above and
+   below the text take what a taller cover leaves, so a podcast without an episode does not pull
+   its name and its text apart.
+   The distances are those of docs/architecture/frontend-quality.md: 4 to 8 px inside a part, a new
+   part after 12 to 20 px. The play button is the page's own button, round and in the panel's pair
+   turned round. Rejected: the facts in a thinned colour (small text on a full colour needs all the
+   contrast it has) and a stretched link over the panel (it holds four ways on, not one). */
+.podcast {
+  container-type: inline-size;
+  clear: both;
+}
+.podcast-panel {
+  display: grid;
+  grid-template-columns: min(6rem, 32cqi) minmax(0, 1fr);
+  padding: var(--inset);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  color: var(--podcast-fg);
+  background: var(--podcast-bg);
+  overflow-wrap: break-word;
+}
+.podcast-panel p,
+.podcast-title {
+  margin-block: 0;
+}
+.podcast-panel a:not(.button) {
+  color: inherit;
+}
+.podcast-art {
+  --card-image-ratio: 1;
+  align-self: center;
+  overflow: clip;
+  grid-column: 1;
+  border-radius: var(--radius);
+}
+.podcast-art img {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  aspect-ratio: 1;
+  object-fit: var(--frame-fit, cover);
+}
+/* The site's logo stands on the header's pair, which may be the panel's own. */
+.podcast-art .card-placeholder {
+  border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+  border-radius: inherit;
+}
+.podcast-name {
+  align-self: center;
+  grid-column: 2;
+  padding-inline-start: 1rem;
+}
+.podcast-bare .podcast-name {
+  grid-column: 1 / -1;
+  padding-inline-start: 0;
+}
+.podcast-more {
+  grid-column: 1 / -1;
+}
+.podcast-kicker {
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.podcast-title {
+  margin-block-start: 0.25rem;
+  font-size: 1.375rem;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+.podcast-title a,
+.podcast-episode-title a {
+  hyphens: auto;
+  text-decoration: none;
+}
+.podcast-title a:hover,
+.podcast-episode-title a:hover {
+  text-decoration: underline;
+}
+.podcast-description {
+  max-inline-size: 34em;
+  padding-block-start: 1rem;
+  font-size: 1rem;
+  line-height: 1.5;
+  white-space: pre-line;
+}
+.podcast-episode {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  row-gap: 1rem;
+  margin-block-start: 1.25rem;
+  padding-block-start: 1.25rem;
+  border-block-start: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+}
+/* The button's own margin and not a column gap: once it gives way to the player, its column closes. */
+.podcast-episode > form,
+.podcast-episode > .podcast-play {
+  margin-inline-end: 1rem;
+}
+.podcast-episode > form > .podcast-play {
+  display: inline-flex;
+}
+.page:not(.admin) .podcast-panel .podcast-play {
+  --action-base-fg: var(--podcast-bg);
+  --action-base-bg: var(--podcast-fg);
+  flex: none;
+  justify-content: center;
+  inline-size: 3rem;
+  block-size: 3rem;
+  min-block-size: 0;
+  padding: 0;
+  border-radius: 50%;
+}
+.podcast-episode-text {
+  grid-area: 1 / 2;
+}
+.podcast-episode > audio,
+.podcast-episode > .episode-player-unavailable {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  inline-size: 100%;
+}
+.podcast-facts {
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+/* Each fact whole on its line where it fits, the dot at the end of a line and never at the start. */
+.podcast-facts > span {
+  display: inline-block;
+  hyphens: manual;
+}
+.podcast-facts > span:not(:last-child)::after {
+  content: ' ·';
+}
+.podcast-panel .podcast-episode-title {
+  margin-block-start: 0.25rem;
+  font-family: var(--font-heading);
+  font-size: 1.1875rem;
+  font-weight: var(--heading-weight);
+  line-height: 1.25;
+}
+.podcast-links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  /* The last link's height reaches 10 px under its words; the panel's own edge is enough. */
+  margin-block: 0.75rem -0.5rem;
+}
+.podcast-links a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--tap);
+  font-size: 1rem;
+  font-weight: 600;
+}
+/* Large text on a small phone: beside a cover or a button a word no longer fits, so they stack. */
+@container (max-width: 15rem) {
+  .podcast-name {
+    grid-column: 1 / -1;
+    padding-inline-start: 0;
+  }
+  .podcast-art + .podcast-name {
+    margin-block-start: 0.5rem;
+  }
+  .podcast-episode {
+    display: block;
+  }
+  .podcast-episode > :not(.podcast-episode-text) {
+    margin-block-end: 0.5rem;
+  }
+}
+@container (min-width: 40rem) {
+  .podcast-panel:not(.podcast-bare) {
+    grid-template: 1fr auto auto 1fr / 14.5rem minmax(0, 1fr);
+  }
+  .podcast-panel {
+    padding: 2rem;
+  }
+  .podcast-art {
+    align-self: start;
+    grid-row: 1 / -1;
+  }
+  .podcast-panel:not(.podcast-bare) :is(.podcast-name, .podcast-more) {
+    grid-column: 2;
+    padding-inline-start: 2rem;
+  }
+  .podcast-panel:not(.podcast-bare) .podcast-name {
+    grid-row: 2;
+  }
+  .podcast-panel:not(.podcast-bare) .podcast-more {
+    grid-row: 3;
+  }
+  .podcast-title {
+    font-size: 1.875rem;
+  }
+  .podcast-description {
+    padding-block-start: 0.5rem;
+  }
+  .page:not(.admin) .podcast-panel .podcast-play {
+    inline-size: 3.5rem;
+    block-size: 3.5rem;
+  }
+  .podcast-links {
+    flex-flow: row wrap;
+    column-gap: 2rem;
+  }
+}

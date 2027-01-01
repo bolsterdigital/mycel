@@ -3,7 +3,8 @@
      (restricted or deleted image, unknown form) renders nothing either. `preview` is the admin
      preview's note for forms (#11), which then do not post; `campaignNotes` are the preview's words
      for a campaign card: that it is a live reference, or why it shows nothing (ADR 033 rule 4),
-     and for a campaign's form that the public page does not show yet or any more. -->
+     and for a campaign's form that the public page does not show yet or any more, and for a podcast
+     that is off. -->
 <script lang="ts">
   import type { FormState, RenderBlock, RenderModel } from './model.js';
   import Self from './Blocks.svelte';
@@ -13,6 +14,7 @@
   import Cards from './Cards.svelte';
   import Overview from './Overview.svelte';
   import Stories from './Stories.svelte';
+  import Podcast from './Podcast.svelte';
   import PeopleGrid from './PeopleGrid.svelte';
   import Cta from './Cta.svelte';
   import Faq from './Faq.svelte';
@@ -50,6 +52,7 @@
       live: string;
       reasons: Record<string, string>;
       form: Record<string, string>;
+      podcast: string;
     } | null;
     selectable?: boolean;
     /** Public article body: the remainder can be tucked away behind an editorial CTA. */
@@ -72,6 +75,7 @@
             (((b.type === 'image' || b.type === 'hero' || b.type === 'row') && b.image) ||
               ((b.type === 'video-embed' || b.type === 'video') && b.poster) ||
               (b.type === 'gallery' && b.images.length) ||
+              (b.type === 'podcast' && b.podcast?.cover) ||
               (b.type === 'people-grid' && b.people.some((p) => p.image)) ||
               ((b.type === 'overview' || b.type === 'stories') && b.entries.some((e) => e.image)))
         )?.id
@@ -125,6 +129,17 @@
     />
   {:else if block.type === 'stories'}
     <Stories
+      anchor={anchors.get(block.id)}
+      {depth}
+      {block}
+      {model}
+      eager={block.id === firstImage}
+    />
+  {:else if block.type === 'podcast'}
+    {#if campaignNotes && block.diagnosis}
+      <p class="block preview-note preview-note-warning">{campaignNotes.podcast}</p>
+    {/if}
+    <Podcast
       anchor={anchors.get(block.id)}
       {depth}
       {block}

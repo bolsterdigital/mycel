@@ -1,9 +1,9 @@
-// Otterdam's articles: twenty-three, published between May 2025 and November 2026 (`publishedAt` is
+// Otterdam's articles: twenty-four, published between May 2025 and November 2026 (`publishedAt` is
 // their first publication, ADR 012 rule 4), plus one draft and one scheduled. Between them they
 // carry every article state a tester should see: the cover and the standard header, no image,
 // a lead, footnotes, links to other items, two authors, tags, dossiers, members only with a
 // paywall, an earlier revision, and an English translation that lags behind the Dutch. The podcast
-// has all it can have: news about it, an episode with only sound, one with a video and one for
+// has all it can have: news about it, episodes with only sound, one with a video and one for
 // members only.
 
 import type { z } from 'zod';
@@ -595,6 +595,35 @@ export const OTTERDAM_ARTICLES: ItemDef[] = [
               'Om kwart over drie kwam het moederdier voorbij, met twee jongen achter zich aan. Joris vertelt wat hij hoorde voordat hij iets zag.'
             ),
             p('Deze aflevering hoor je als lid in je eigen podcastapp.'),
+          ],
+        }),
+      ],
+    },
+    { recording: { filename: PODCAST_FILENAME, contentType: 'audio/mpeg' } }
+  ),
+  // The newest and for everybody, so the podcast on the front page has something to play.
+  article(
+    {
+      key: 'aflevering-4',
+      slug: 'onder-water-zoet-water-in-de-stad',
+      title: { nl: 'Zoet water in de stad' },
+      date: '2026-06-09',
+      sections: ['onderzoek'],
+      authors: ['lotte'],
+      tags: ['podcast', 'waterkwaliteit'],
+      extra: (r) => ({
+        podcast: { kind: 'episode', podcastId: r.podcast('onder-water'), season: 1, number: 4 },
+      }),
+      photo: 'kijken',
+      lead: { nl: 'Joris neemt de zoutmeter mee naar een Rotterdamse singel.' },
+      // The same sound as the first episode (`demo-sound.ts`).
+      blocks: () => [
+        text({
+          nl: [
+            p(
+              'Weer drie piepjes en één hogere toon, maar nu midden in de stad. Het water is zoet genoeg om een vacht in te spoelen.'
+            ),
+            p('Een otter die langs de Maas jaagt, heeft zo een plek dicht bij huis.'),
           ],
         }),
       ],

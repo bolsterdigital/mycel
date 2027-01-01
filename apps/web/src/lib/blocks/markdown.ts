@@ -24,6 +24,7 @@ import {
   type RenderModel,
 } from './model.js';
 import { linkTarget } from './rich-text.js';
+import { ui } from '../../i18n/index.js';
 
 export interface MarkdownOptions {
   /** The page's own absolute URL. */
@@ -326,6 +327,26 @@ export function renderMarkdown(model: RenderModel, options: MarkdownOptions): st
               .filter(Boolean)
               .join('\n\n')
           : null;
+      case 'podcast': {
+        if (!b.podcast) return null;
+        const { title, href, description, episode } = b.podcast;
+        const t = ui(model.locale);
+        const facts = episode && [
+          ...(episode.restricted ? [model.copy.overview.restricted] : []),
+          ...(episode.position ? [episode.position] : []),
+          episode.date.label,
+          ...(episode.duration ? [episode.duration.label] : []),
+        ];
+        return [
+          `${'#'.repeat(BLOCK_DEPTH)} ${link(title, href)}`,
+          ...(description ? [md(description)] : []),
+          ...(episode && facts
+            ? [
+                `${md(t('block.podcast.latest'))}: ${link(episode.title, episode.href)} (${md(facts.join(', '))})`,
+              ]
+            : []),
+        ].join('\n\n');
+      }
       case 'campaign-card':
         if (!b.campaign) return null;
         return [

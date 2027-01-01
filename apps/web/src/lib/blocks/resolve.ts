@@ -47,6 +47,8 @@ import {
   type Overview,
   type StoryCard,
   storiesOf,
+  type FeaturedPodcast,
+  featuredPodcast,
   type VacancyFilterSelection,
   formCampaignCard,
   formRegistration,
@@ -89,10 +91,11 @@ import type {
   RenderModel,
   CardPlaceholder,
 } from './model.js';
-import { renderEvent } from './event/render.js';
 import { videoPlayerUrl, videoUrl, type RenderEvent, type RenderMeta } from './model.js';
 import { vacancyCardText } from '../public/vacancy.js';
 import { cardRecording } from './recording.js';
+import { overviewWhen } from './overview-when.js';
+import { renderPodcast } from './podcast.js';
 import { overviewQuery, renderOverviewFilters } from './overview-filters.js';
 import { archivePaging, editionList, searchedOverview } from './overview-search.js';
 
@@ -122,6 +125,8 @@ export interface ResolveSource {
   landingCampaign?(itemId: string): Promise<LandingCampaign | null>;
   /** A `stories` block's cards in this locale (ADR 042); absent in fixtures without one. */
   stories?(props: BlockProps<'stories'>, locale: string): Promise<StoryCard[]>;
+  /** What a `podcast` block shows, null while it is off; absent in fixtures without one. */
+  podcast?(podcastId: string, locale: string): Promise<FeaturedPodcast | null>;
   /** What an overview block lists on one page; absent in fixtures without one. */
   overview?(
     props: BlockProps<'overview'>,
@@ -187,6 +192,8 @@ export function runtimeSource(deps: {
     landingCampaign: (itemId) => readIn(uow, reader, (ctx) => landingCampaignOf(ctx, itemId)),
     stories: (props, locale) =>
       readIn(uow, reader, (ctx) => storiesOf(ctx, props, locale, defaultLocale)),
+    podcast: (podcastId, locale) =>
+      readIn(uow, reader, (ctx) => featuredPodcast(ctx, podcastId, locale)),
     overview: (props, locale, page, filters, question) =>
       invoker.run(useCases.getOverview, reader, { props, locale, page, filters, question }),
     itemPath: (itemId, locale) =>
@@ -283,40 +290,6 @@ export async function resolveIntro(
     meta: intro.meta ?? null,
     ...(intro.vacancy ? { vacancy: intro.vacancy } : {}),
     ...(intro.event ? { event: intro.event } : {}),
-  };
-}
-
-/**
- * An event's when and where. The times are the site's wall clock, so they are formatted as
- * UTC: no zone shifts them a second time. A range on one day names the day once. Rejected: the
- * zone's name beside the time, which a visitor of a local event does not need.
- */
-/**
- * The time an overview card shows: an event's when (as its own header writes it) and place,
- * else the first publication as a date. `event` says which of the two it is: a card that
- * names its campaign in place of the date still says when an event takes place.
- */
-export function overviewWhen(
-  e: Pick<Overview['entries'][number], 'date' | 'event'>,
-  locale: string,
-  tz: string
-) {
-  if (e.event) {
-    const { when, where, online } = renderEvent(e.event, locale);
-    return {
-      date: { iso: when.iso, label: when.label },
-      place: where?.text ?? online?.text ?? null,
-      event: true,
-    };
-  }
-  const at = new Date(e.date);
-  return {
-    date: {
-      iso: new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(at),
-      label: longDate(at, locale, tz),
-    },
-    place: null,
-    event: false,
   };
 }
 
@@ -481,6 +454,13 @@ export async function resolveDocument(
   for (const b of blocks.filter((b) => b.type === 'stories')) {
     stories.set(b.id, (await source.stories?.(b.props, locale)) ?? []);
     for (const card of stories.get(b.id)!) if (card.imageId) mediaIds.add(card.imageId);
+  }
+  const podcasts = new Map<string, FeaturedPodcast | null>();
+  for (const b of blocks) {
+    if (b.type !== 'podcast' || podcasts.has(b.props.podcastId)) continue;
+    const podcast = (await source.podcast?.(b.props.podcastId, locale)) ?? null;
+    podcasts.set(b.props.podcastId, podcast);
+    if (podcast?.imageId) mediaIds.add(podcast.imageId);
   }
   // An overview reads its list once per block (one query for the list, one for the pins); only a
   // block with an archive follows `?p=`, so a second overview on the page stays on page 1.
@@ -697,6 +677,21 @@ export async function resolveDocument(
             };
           }),
         };
+      case 'podcast': {
+        const podcast = podcasts.get(b.props.podcastId) ?? null;
+        const image = podcast?.imageId ? (media.get(podcast.imageId) ?? null) : null;
+        return renderPodcast({ ...b, id }, podcast, {
+          cover: renderImage(
+            image,
+            { decorative: true, alt: null, placement: podcast?.imagePlacement },
+            locale
+          ),
+          locale,
+          defaultLocale,
+          timeZone,
+          preview: options.diagnose ?? false,
+        });
+      }
       case 'people-grid':
         return {
           id,

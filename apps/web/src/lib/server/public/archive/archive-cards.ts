@@ -6,7 +6,8 @@
 // resolving images in core, which knows no address of a derivative.
 import { contentPath, type ImagePlacement, type OverviewEntry } from '@mycel/core';
 import { cardRecording } from '../../../blocks/recording.js';
-import { overviewWhen, resolveIntro, type ResolveSource } from '../../../blocks/resolve.js';
+import { resolveIntro, type ResolveSource } from '../../../blocks/resolve.js';
+import { overviewWhen } from '../../../blocks/overview-when.js';
 import { sitePath, type Site } from '../../site.js';
 
 /** The image of a library file on this page, or null without one. */

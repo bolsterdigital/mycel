@@ -41,6 +41,7 @@ import {
   seedSampleArticle,
   seedPodcast,
   seedSectionArchive,
+  shownByBlocks,
 } from './probe-fixtures.mjs';
 import { closeProbeWork } from './probe-teardown.mjs';
 import { seedNeighbour } from './neighbour-fixture.mjs';
@@ -232,7 +233,6 @@ run('npm', ['run', '-s', 'seed', '-w', '@mycel/db'], root, {
     BLOCK_DEFINITIONS,
     videoSourceKey,
     EXAMPLE_IDS,
-    PEOPLE_GRID_IDS,
     Invoker,
     appDelivery,
     buildRegistry,
@@ -688,13 +688,8 @@ run('npm', ['run', '-s', 'seed', '-w', '@mycel/db'], root, {
       props: { content: { nl: longRead('nl'), en: longRead('en') } },
     };
     const qualityAuthor = await uow.run(admin, (ctx) => ctx.authors.findBySlug('e2e-auteur'));
-    const groups = await invoker.run(useCases.listPersonGroups, admin, {});
-    const gridGroup =
-      groups.groups.find((g) => g.name.en === 'Grid team') ??
-      (await invoker.run(useCases.createPersonGroup, admin, {
-        name: { en: 'Grid team', nl: 'Rasterteam' },
-        personIds: [qualityAuthor.id],
-      }));
+    const personId = qualityAuthor.id;
+    const swapShown = await shownByBlocks(invoker, admin, useCases, personId, portrait.id);
     await seedManagedVideo({
       uow,
       admin,
@@ -706,9 +701,7 @@ run('npm', ['run', '-s', 'seed', '-w', '@mycel/db'], root, {
     });
     const swap = (block) =>
       JSON.parse(
-        JSON.stringify(block)
-          .replaceAll(PEOPLE_GRID_IDS.person, qualityAuthor.id)
-          .replaceAll(PEOPLE_GRID_IDS.group, gridGroup.id)
+        swapShown(JSON.stringify(block))
           .replaceAll(EXAMPLE_IDS.image, landscape.id)
           .replaceAll(EXAMPLE_IDS.portrait, portrait.id)
           .replaceAll(EXAMPLE_IDS.document, report.id)

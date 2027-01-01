@@ -7,11 +7,13 @@
 // renders. A newsletter's pieces (`stories`, ADR 042) render here too: a piece of the site as a
 // published article with the example image, a piece elsewhere from its own fields. Which pieces
 // a real block finds is `storiesOf` in core. In a file of its own because the suite stands at its
-// size ceiling.
+// size ceiling. A podcast (`podcast`) stands here for the same reason, one per example: with
+// everything, for members, with long words and no cover, and without an episode.
 import {
   EXAMPLE_IDS,
   exampleId,
   type BlockProps,
+  type FeaturedPodcast,
   type Overview,
   type StoryCard,
 } from '@mycel/core';
@@ -121,3 +123,58 @@ export function overviewFixture(props: BlockProps<'overview'>, locale: string): 
   }
   return { entries: [entry(1, props.pinned.length > 0), entry(2, false)], older: props.archive };
 }
+
+const LONG_SHOW = 'Gesprekken aan de waterkant over woningbouwplannen en wie er blijft wonen';
+const LONG_EPISODE =
+  'Hoe een verdwaalde otter de gemeenteraad haalde en waarom de vergunningaanvraag daarna bleef liggen';
+
+export function podcastFixture(podcastId: string, locale: string): FeaturedPodcast | null {
+  const show = [
+    EXAMPLE_IDS.podcast,
+    EXAMPLE_IDS.podcastMembers,
+    EXAMPLE_IDS.podcastLong,
+    EXAMPLE_IDS.podcastEmpty,
+  ].findIndex((id) => id === podcastId);
+  if (show < 0) return null;
+  const nl = locale === 'nl';
+  const long = podcastId === EXAMPLE_IDS.podcastLong && nl;
+  const restricted = podcastId === EXAMPLE_IDS.podcastMembers;
+  return {
+    slug: `show-${show + 1}`,
+    title: long ? LONG_SHOW : nl ? 'Langs de rivier' : 'Along the river',
+    description: nl
+      ? 'Elke twee weken een gesprek aan het water.'
+      : 'A conversation by the water every two weeks.',
+    imageId: podcastId === EXAMPLE_IDS.podcastLong ? null : EXAMPLE_IDS.portrait,
+    episode:
+      podcastId === EXAMPLE_IDS.podcastEmpty
+        ? null
+        : {
+            card: {
+              id: exampleId(0xb0e0 + show),
+              type: 'article',
+              slug: nl ? `aflevering-${show + 1}` : `episode-${show + 1}`,
+              revisionId: exampleId(0xb0f0 + show),
+              date: '2027-01-01T10:00:00.000Z',
+              title: long ? LONG_EPISODE : nl ? 'De otter op bezoek' : 'The otter comes to visit',
+              summary: null,
+              imageId: null,
+              event: null,
+              pinned: false,
+              restricted,
+              campaign: null,
+            },
+            ...(restricted ? {} : { season: 2 }),
+            number: 12,
+            seconds: restricted ? null : 2040,
+            playable: !restricted,
+          },
+  };
+}
+
+/** What the suite's resolver reads for the blocks that show lists: how they render, not which items they hold. */
+export const LIST_FIXTURES = {
+  overview: async (props: BlockProps<'overview'>, locale: string) => overviewFixture(props, locale),
+  stories: async (props: BlockProps<'stories'>, locale: string) => storiesFixture(props, locale),
+  podcast: async (podcastId: string, locale: string) => podcastFixture(podcastId, locale),
+};

@@ -7,6 +7,7 @@ import { campaignCardDefinition } from './campaign-card.js';
 import { socialConversationDefinition } from './social-conversation.js';
 import { overviewDefinition } from './overview.js';
 import { videoDefinition } from './video.js';
+import { podcastDefinition } from '../podcast/block.js';
 import { storiesDefinition } from './stories.js';
 
 export const REFERENCE_BLOCKS = {
@@ -15,4 +16,5 @@ export const REFERENCE_BLOCKS = {
   overview: overviewDefinition,
   video: videoDefinition,
   stories: storiesDefinition,
+  podcast: podcastDefinition,
 } as const;

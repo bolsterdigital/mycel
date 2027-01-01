@@ -187,6 +187,8 @@ describe('theme tokens', () => {
     '--color-surface-caption-fg',
     '--color-kicker-fg',
     '--color-surface-kicker-fg',
+    '--podcast-fg',
+    '--podcast-bg',
     ...['form-fg', 'form-bg', 'progress-fg', 'progress-bg', 'progress-fill'].map(
       (part) => `--campaign-${part}`
     ),
@@ -263,6 +265,31 @@ describe('theme tokens', () => {
       expect(kicker(primary, background, '#010203'), `${primary} on ${background}`).toBe(primary);
     for (const [primary, background] of fails)
       expect(kicker(primary, background, '#010203'), `${primary} on ${background}`).toBe('#010203');
+  });
+
+  it('gives a featured podcast the primary pair only where running text reads on it', () => {
+    const panel = ([foreground, background]: readonly [string, string]) => {
+      const theme = structuredClone(DEFAULT_THEME);
+      theme.palettes.light.primary = { foreground, background };
+      theme.palettes.light.surface = { foreground: '#010203', background: '#fdfeff' };
+      const css = themeCss(theme);
+      return ['fg', 'bg'].map(
+        (k) => new RegExp(`--podcast-${k}: (#[a-f0-9]{6});`, 'i').exec(css)![1]
+      );
+    };
+    // White on a dark blue and on Otterdam's green, near black on a pale blue.
+    for (const pair of [
+      ['#ffffff', '#15243f'],
+      ['#ffffff', '#0f5257'],
+      ['#000000', '#c9e6f6'],
+    ] as const)
+      expect(panel(pair)).toEqual(pair);
+    // Black on a full orange is 7:1 in WCAG and Lc 48; white on a middle green fails too.
+    for (const pair of [
+      ['#000000', '#ec731d'],
+      ['#ffffff', '#3f9a4c'],
+    ] as const)
+      expect(panel(pair)).toEqual(['#010203', '#fdfeff']);
   });
 
   // The grammar of the output: declarations of our own properties with hex colours, plain

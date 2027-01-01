@@ -25,7 +25,7 @@ import {
 import { DEFAULT_THEME } from './presets.js';
 import { FONT_KEYS } from './fonts.js';
 import { DEFAULT_TIME_ZONE, IanaTimeZone } from '../util/time-zone.js';
-import { imageIssue } from '../content/service.js';
+import { imageIssue } from '../content/media/reference-issues.js';
 import '../media/ports.js';
 import { SiteRetention } from '../ops/retention.js';
 import { AiUse } from './ai-use.js';

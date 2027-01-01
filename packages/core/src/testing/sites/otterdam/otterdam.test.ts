@@ -102,7 +102,7 @@ describe('Otterdam is complete', () => {
       (i) => i.publishedAt && !i.key.startsWith('test-') && !OTTERDAM.editions?.includes(i.key)
     );
     const dates = published.map((i) => i.publishedAt!).sort();
-    expect(published.length).toBe(23);
+    expect(published.length).toBe(24);
     expect(Date.parse(dates.at(-1)!) - Date.parse(dates[0]!)).toBeGreaterThan(400 * 86_400_000);
   });
 });

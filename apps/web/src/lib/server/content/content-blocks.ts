@@ -788,6 +788,7 @@ const ISSUE_COPY: Record<string, UiKey> = {
   'content.reference.item-unknown': 'admin.content.issue.referenceUnknown',
   'content.reference.form-unknown': 'admin.content.issue.referenceUnknown',
   'content.reference.campaign-unknown': 'admin.content.issue.referenceUnknown',
+  'content.reference.podcast-unknown': 'admin.content.issue.referenceUnknown',
   'content.reference.media-unknown': 'admin.content.issue.referenceUnknown',
   'content.reference.media-not-image': 'admin.content.issue.mediaNotImage',
   'content.blocks.adjacent-rich-text': 'admin.block.issue.adjacentText',
