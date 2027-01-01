@@ -52,22 +52,34 @@ export function amountChoices(f: FormField, locale: string): Choices {
 
 /** A membership form's choice of price, or nothing for another form (`form.get`'s `membership`). */
 export function membershipChoices(
-  membership: { name: Record<string, string>; prices: TierPrices } | null | undefined,
+  membership:
+    { name: Record<string, string>; prices: TierPrices; payable: boolean } | null | undefined,
   locale: string,
   fallback: string
 ): Pick<RenderForm, 'membership'> {
   if (membership === undefined) return {};
   if (membership === null) return { membership: null };
   const name = pick(membership.name, locale, fallback) ?? '';
+  const intervals = tierIntervals(membership.prices);
+  const price = (interval: (typeof intervals)[number]) =>
+    formatEuros(membership.prices[interval]! / 100, locale);
   return {
     membership: {
       legend: translate(locale, 'forms.membership.legend', { tier: name }),
-      options: tierIntervals(membership.prices).map((interval) => ({
+      options: intervals.map((interval) => ({
         value: interval,
         label: translate(locale, `forms.membership.price.${interval}`, {
-          amount: formatEuros(membership.prices[interval]! / 100, locale),
+          amount: price(interval),
         }),
       })),
+      ...(membership.payable
+        ? {}
+        : {
+            plan: {
+              name,
+              prices: intervals.map((interval) => ({ interval, amount: price(interval) })),
+            },
+          }),
     },
   };
 }

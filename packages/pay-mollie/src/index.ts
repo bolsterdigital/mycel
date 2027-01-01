@@ -158,6 +158,8 @@ export class MollieError extends Error {
 export interface MolliePaymentProviderOptions {
   /** The tenant's key, read when a call needs it; null when the site has no active connection. */
   apiKey: () => Promise<string | null>;
+  /** Whether the site has one, without reading the key (`ready`). */
+  connected: () => Promise<boolean>;
   /** Where Mollie reports a change of this payment; null leaves it to the reconciliation. */
   webhookUrl?: ((paymentId: string) => Promise<string | null>) | undefined;
   /** Mollie's API origin; a recorded-answer server in tests. */
@@ -235,6 +237,11 @@ export class MolliePaymentProvider implements PaymentProvider {
     this.#origin = (options.origin ?? MOLLIE_API_ORIGIN).replace(/\/$/, '');
     this.#timeoutMs = options.timeoutMs ?? 5000;
     this.#fetch = options.fetch ?? fetch;
+  }
+
+  /** An active connection of the site is all it takes; whether Mollie is up shows at checkout. */
+  ready(): Promise<boolean> {
+    return this.options.connected();
   }
 
   async #key(): Promise<string> {

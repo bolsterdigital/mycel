@@ -23,6 +23,7 @@ import {
 import { startDonation } from '../money/service.js';
 import { startSubscription } from '../money/subscriptions.js';
 import { membershipOf } from '../money/membership.js';
+import { membershipPayable } from '../money/readiness.js';
 import { TierPrices, sellable } from '../content/access/model.js';
 import '../content/ports.js';
 import { pickAny } from '../i18n/locale.js';
@@ -49,7 +50,7 @@ export const getForm = defineUseCase({
   name: 'form.get',
   kind: 'query',
   description:
-    'Get a form definition by id, plus a fresh signed timing token and proof-of-work challenge for rendering it publicly. A membership form also gets `membership`: the name of the tier it sells and its prices per interval in minor units, which the form offers to choose from; null when the tier sells nothing now.',
+    'Get a form definition by id, plus a fresh signed timing token and proof-of-work challenge for rendering it publicly. A membership form also gets `membership`: the name of the tier it sells and its prices per interval in minor units, which the form offers to choose from, and `payable`: whether a payment can start now (while it is false the page shows the prices and no fields); null when the tier sells nothing now.',
   requires: 'forms:read',
   input: z.object({ id: z.string().guid() }),
   output: z.object({
@@ -58,7 +59,11 @@ export const getForm = defineUseCase({
     proof: ProofChallenge,
     version: z.string(),
     membership: z
-      .object({ name: z.record(z.string(), z.string()), prices: TierPrices })
+      .object({
+        name: z.record(z.string(), z.string()),
+        prices: TierPrices,
+        payable: z.boolean(),
+      })
       .nullable()
       .optional(),
   }),
@@ -76,7 +81,11 @@ export const getForm = defineUseCase({
         ? {
             membership:
               tier && sellable(tier)
-                ? { name: { ...tier.name } as Record<string, string>, prices: tier.prices }
+                ? {
+                    name: { ...tier.name } as Record<string, string>,
+                    prices: tier.prices,
+                    payable: await membershipPayable(ctx),
+                  }
                 : null,
           }
         : {}),

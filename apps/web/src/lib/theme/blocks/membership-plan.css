@@ -1,0 +1,82 @@
+/* A membership on a site that cannot take a payment now (MembershipPlan.svelte): the name and its
+   prices as tiles on the surface panel, and below them, where the form would be, a band that says
+   joining is not possible yet. In a card the panel is the card itself; in a card with words beside
+   it the panel takes the page's colours, so it stands out, and a line replaces the band. Text
+   keeps the full colour of its panel and is quiet by its size: small text in a caption's colour
+   is under Lc 75 on some themes. Container units, so the plan fits a column as well as a page. */
+.plan {
+  overflow: hidden;
+  color: var(--color-surface-fg);
+  background: var(--color-surface-bg);
+  border-radius: var(--radius);
+  overflow-wrap: break-word;
+}
+.plan-offer,
+.plan-note {
+  padding: clamp(1rem, 6cqi, 2.25rem);
+}
+.plan :is(p, h2, h3, h4, h5) {
+  margin: 0;
+}
+.plan-kind,
+.plan-prices span {
+  font-size: var(--step--1);
+}
+.plan-offer > :is(h2, h3, h4) {
+  margin-block-start: 0.125rem;
+  font-size: var(--step-2);
+  line-height: 1.15;
+  text-wrap: balance;
+}
+.plan-prices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+  gap: 0.75rem;
+  margin: 1.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.plan-prices > li {
+  display: grid;
+  margin: 0;
+  padding: 1rem min(1.125rem, 6cqi) 1.125rem;
+  color: var(--color-body-fg);
+  background: var(--color-body-bg);
+  border-radius: var(--radius);
+}
+.plan-prices strong {
+  font-family: var(--font-heading);
+  /* A price has no place to break: on a phone with large text it grows with the block instead. */
+  font-size: min(var(--step-4), 15cqi);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+.plan-note {
+  display: grid;
+  gap: 0.5rem;
+  padding-block: 1.5rem 1.75rem;
+  background: var(--color-surface-band-bg);
+}
+.plan-note > :is(h3, h4, h5) {
+  font-size: var(--step-1);
+  line-height: 1.2;
+}
+.plan-note > p {
+  max-inline-size: 34rem;
+}
+.form-card:has(> .plan) {
+  padding: 0;
+  background: none;
+}
+.form-card .form-side > .plan {
+  color: var(--color-body-fg);
+  background: var(--color-body-bg);
+}
+.form-card .form-side .plan-prices > li {
+  color: var(--color-surface-fg);
+  background: var(--color-surface-bg);
+}
+.form-card .form-side .plan-note {
+  background: none;
+  border-block-start: 1px solid var(--color-rule);
+}
