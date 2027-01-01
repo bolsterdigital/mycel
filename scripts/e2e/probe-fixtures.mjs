@@ -427,6 +427,102 @@ export async function seedPodcast(invoker, admin, useCases, articleSlug, slug) {
     });
 }
 
+/**
+ * What the registry's examples of the people grid and the podcast block point at: one group, and a
+ * podcast per example. The same name and cover with an episode to hear, one for members, long words
+ * without a cover, and no episode at all. Returns the swap of the example ids in a block's JSON.
+ */
+export async function shownByBlocks(invoker, admin, useCases, personId, imageId) {
+  const { EXAMPLE_IDS, PEOPLE_GRID_IDS } = await import('@mycel/core');
+  const { silentMp3 } = await import('@mycel/core/testing');
+  const { groups } = await invoker.run(useCases.listPersonGroups, admin, {});
+  const group =
+    groups.find((g) => g.name.en === 'Grid team') ??
+    (await invoker.run(useCases.createPersonGroup, admin, {
+      name: { en: 'Grid team', nl: 'Rasterteam' },
+      personIds: [personId],
+    }));
+  const river = { nl: 'Langs de rivier', en: 'Along the river' };
+  const visit = { nl: 'De otter op bezoek', en: 'The otter comes to visit' };
+  const shows = [
+    { id: EXAMPLE_IDS.podcast, slug: 'e2e-rivier', title: river, imageId, episode: visit },
+    {
+      id: EXAMPLE_IDS.podcastMembers,
+      slug: 'e2e-leden',
+      title: river,
+      imageId,
+      episode: visit,
+      extra: { access: { level: 'members' } },
+    },
+    {
+      id: EXAMPLE_IDS.podcastLong,
+      slug: 'e2e-lang',
+      title: {
+        nl: 'Gesprekken aan de waterkant over woningbouwplannen en wie er blijft wonen',
+        en: 'Conversations by the waterside about housing plans and who gets to stay there',
+      },
+      episode: {
+        nl: 'Hoe een verdwaalde otter de gemeenteraad haalde en waarom de vergunningaanvraag daarna bleef liggen',
+        en: 'How a lost otter reached the council and why the application for a permit was left lying after that',
+      },
+    },
+    { id: EXAMPLE_IDS.podcastEmpty, slug: 'e2e-leeg', title: river, imageId },
+  ];
+  const { podcasts } = await invoker.run(useCases.listPodcasts, admin, { limit: 100 });
+  const pairs = [
+    [PEOPLE_GRID_IDS.person, personId],
+    [PEOPLE_GRID_IDS.group, group.id],
+  ];
+  for (const { id, slug, title, imageId, episode, extra } of shows) {
+    const podcast =
+      podcasts.find((p) => p.slug === slug) ??
+      (await invoker.run(useCases.createPodcast, admin, {
+        slug,
+        title,
+        description: {
+          nl: 'Elke twee weken een gesprek aan het water.',
+          en: 'A conversation by the water every two weeks.',
+        },
+        ...(imageId && { imageId }),
+        category: 'Society & Culture',
+      }));
+    pairs.push([id, podcast.id]);
+    if (podcasts.includes(podcast)) continue;
+    await invoker.run(useCases.publishPodcast, admin, {
+      podcastId: podcast.id,
+      baseUpdatedAt: podcast.updatedAt,
+    });
+    if (!episode) continue;
+    const bytes = Buffer.from(silentMp3(900));
+    const { id: audioId } = await invoker.run(useCases.createEpisodeAudio, admin, {
+      filename: 'aflevering.mp3',
+      bytes: bytes.length,
+    });
+    const part = { id: audioId, index: 0, bytes: bytes.toString('base64') };
+    await invoker.run(useCases.uploadEpisodeAudio, admin, part);
+    const { item, revision } = await invoker.run(useCases.createItem, admin, {
+      slug: `${slug}-aflevering`,
+      document: {
+        type: 'article',
+        defaultLocale: 'nl',
+        locales: ['nl', 'en'],
+        title: episode,
+        lead: { nl: 'Over het water.', en: 'About the water.' },
+        podcast: { kind: 'episode', podcastId: podcast.id, season: 2, number: 12, audioId },
+        blocks: [],
+        ...extra,
+      },
+    });
+    for (const locale of ['nl', 'en'])
+      await invoker.run(useCases.publishItem, admin, {
+        itemId: item.id,
+        revisionId: revision.id,
+        locale,
+      });
+  }
+  return (json) => pairs.reduce((text, [from, to]) => text.replaceAll(from, to), json);
+}
+
 // Seed the referenced article first so the same opening example works in both locales.
 export function editorialOpeningFixtures(opening) {
   return {

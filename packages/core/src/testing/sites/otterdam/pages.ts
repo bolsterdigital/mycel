@@ -105,6 +105,19 @@ export const OTTERDAM_PAGES: ItemDef[] = [
           width: 'wide',
         }),
         text({
+          nl: [
+            p(
+              "Waarom zo'n oversteek werkt, en wat er misgaat zonder, hoor je in onze eigen podcast. Elke aflevering gaat iemand mee het water op."
+            ),
+          ],
+          en: [
+            p(
+              'Why such a crossing works, and what goes wrong without one, is what our own podcast is about. In every episode someone joins us on the water. It is in Dutch.'
+            ),
+          ],
+        }),
+        block('podcast', { podcastId: r.podcast('onder-water') }),
+        text({
           nl: [p('Liever zelf op pad? Kom mee naar een excursie of help bij een opruimactie.')],
           en: [p('Rather go out yourself? Join an excursion or help at a clean-up.')],
         }),

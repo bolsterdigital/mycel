@@ -201,6 +201,16 @@ export const blocks = {
   'admin.block.type.campaign-card': 'Campaign card',
   'admin.block.type.overview': 'Overview',
   'admin.block.type.stories': 'Pieces',
+  'admin.block.type.podcast': 'Featured podcast',
+  'admin.block.field.podcastId': 'Podcast',
+  'admin.block.field.showDescription': 'Show the description of the podcast',
+  'admin.block.podcast.unknown': 'Missing podcast ({id})',
+  'admin.block.podcast.off': '{title} (off)',
+  'admin.block.podcast.live':
+    'The block shows the newest published episode by itself. While the podcast is off, the site does not show this block.',
+  'admin.block.podcast.manage': 'Manage podcasts',
+  'admin.block.podcast.reason.off':
+    'The podcast in this block is off or no longer exists, so the site does not show this block.',
   'admin.block.field.stories': 'Piece',
   'admin.block.option.edition': 'Newsletter editions',
   'admin.block.field.sectionId': 'Section',

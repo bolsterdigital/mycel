@@ -207,6 +207,16 @@ export const blocks: Partial<Record<UiKey, string>> = {
   'admin.block.type.campaign-card': 'Campagnekaart',
   'admin.block.type.overview': 'Overzicht',
   'admin.block.type.stories': 'Stukken',
+  'admin.block.type.podcast': 'Podcast uitlichten',
+  'admin.block.field.podcastId': 'Podcast',
+  'admin.block.field.showDescription': 'Toon de beschrijving van de podcast',
+  'admin.block.podcast.unknown': 'Ontbrekende podcast ({id})',
+  'admin.block.podcast.off': '{title} (staat uit)',
+  'admin.block.podcast.live':
+    'Het blok toont vanzelf de nieuwste gepubliceerde aflevering. Staat de podcast uit, dan toont de site dit blok niet.',
+  'admin.block.podcast.manage': 'Podcasts beheren',
+  'admin.block.podcast.reason.off':
+    'De podcast in dit blok staat uit of bestaat niet meer. De site toont dit blok daarom niet.',
   'admin.block.field.stories': 'Stuk',
   'admin.block.option.edition': 'Nieuwsbriefedities',
   'admin.block.field.sectionId': 'Rubriek',

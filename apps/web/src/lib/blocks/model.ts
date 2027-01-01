@@ -235,6 +235,29 @@ export interface RenderEpisodeAudio {
   duration: { iso: string; label: string } | null;
 }
 
+/** A podcast on a page with its newest episode (the `podcast` block); paths are site-root paths. */
+export interface RenderPodcast {
+  title: string;
+  /** The podcast's page. */
+  href: string;
+  description: string | null;
+  /** Decorative: the name beside it says what it is. */
+  cover: RenderImage | null;
+  /** Null while nothing is published in this locale. */
+  episode: {
+    title: string;
+    href: string;
+    /** "season 2, ep. 5", or null when the editor gave neither. */
+    position: string | null;
+    date: { iso: string; label: string };
+    duration: { iso: string; label: string } | null;
+    /** For members: named so and without a play button, because nobody hears it here. */
+    restricted: boolean;
+    /** The play action of its own sound; null when it plays on its own page only. */
+    play: string | null;
+  } | null;
+}
+
 export interface RenderAction {
   label: string;
   /** A site-root path (`/x`) or an external URL. */
@@ -561,6 +584,14 @@ export type RenderBlock = { id: string } & (
         image: RenderImage | null;
         restricted: boolean;
       }[];
+    }
+  | {
+      type: 'podcast';
+      width: 'content' | 'wide';
+      /** Null: the podcast is off or gone, and the page shows nothing for it. */
+      podcast: RenderPodcast | null;
+      /** Why `podcast` is null; the admin preview only. */
+      diagnosis?: 'off';
     }
   | {
       type: 'campaign-card';

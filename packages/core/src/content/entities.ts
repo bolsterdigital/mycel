@@ -25,10 +25,10 @@ import {
   Slug,
 } from './model.js';
 import type { SluggedRepository } from './ports.js';
+import { imageIssue } from './media/reference-issues.js';
 import {
   DEFAULT_PAGE_SIZE,
   blockReferenceIssues,
-  imageIssue,
   recordMediaUsages,
   requireBlockTypes,
 } from './service.js';

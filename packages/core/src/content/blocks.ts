@@ -339,6 +339,7 @@ export function blockReferences(blocks: readonly BlockInput[]): {
   videos: string[];
   /** Sections an overview filters on. */
   sections: string[];
+  podcasts: string[];
 } {
   // Input blocks may lack an id; the sets do not need one.
   const refs = allBlocks(blocks.map((b) => ({ ...b, id: b.id ?? '-' }) as Block)).flatMap((b) =>
@@ -358,6 +359,7 @@ export function blockReferences(blocks: readonly BlockInput[]): {
     campaigns: of((r) => r.type === 'campaign'),
     videos: of((r) => r.type === 'video'),
     sections: of((r) => r.type === 'section'),
+    podcasts: of((r) => r.type === 'podcast'),
   };
 }
 

@@ -193,7 +193,7 @@ export const load: PageServerLoad = async ({ parent, locals, params, url, cookie
   );
   const canWrite = can(principal, 'content:write');
   const viewLink = await itemLinks(principal, tenant, item, viewClosedSite);
-  const refs = await editorReferences(principal, doc.blocks, read, tenant.defaultLocale);
+  const refs = await editorReferences(principal, doc.blocks, read, tenant, dates.locale);
   rememberListFromReferer(cookies, request.headers.get('referer'), url, params.tenant, item.type);
   return {
     workspace: workspace
@@ -214,7 +214,7 @@ export const load: PageServerLoad = async ({ parent, locals, params, url, cookie
       type: b.type,
       naming: blockNaming(b, work, doc.defaultLocale, options.media),
       summary: summaryOf(b, read),
-      preview: previewOf(b, read, options),
+      preview: previewOf(b, read, { ...options, ...refs.choices }),
       image: imageRestOf(b, read, options.media, doc.locales, options.people),
       text: refs.rest(b, blockPrefix(b.id)),
       duplicable: !SINGLE.has(b.type),

@@ -3,6 +3,7 @@ import { blockNaming } from './block-names.js';
 import { describe, expect, it, vi } from 'vitest';
 import {
   BLOCK_DEFINITIONS,
+  EXAMPLE_IDS,
   Block,
   ContentDocument,
   FormDefinition,
@@ -306,6 +307,12 @@ describe('previewOf', () => {
       mediaId: null,
       entries: [],
     });
+    // A reference has no words of its own: the podcast's name, and whether it is off, is its line.
+    const podcast = example('podcast');
+    const podcastChoices = [{ id: EXAMPLE_IDS.podcast, label: 'Langs de rivier' }];
+    expect(previewOf(podcast, 'nl', { people: [], personGroups: [], podcastChoices }).text).toBe(
+      'Langs de rivier'
+    );
     const faq = previewOf(example('faq'), 'nl');
     expect(faq.text).toBe('Veelgestelde vragen');
     expect(faq.entries.length).toBeGreaterThan(1);

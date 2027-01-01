@@ -33,3 +33,7 @@ export const episodeEmbedPath = (itemId: string, locale: string): string =>
 /** The podcast's square cover by its fingerprint. */
 export const podcastCoverPath = (slug: string, fingerprint: string): string =>
   `/_podcast/cover/${slug}/${fingerprint}.jpg`;
+
+/** The play action of an episode's own MP3: a same-site POST that answers with a grant. */
+export const episodePlayPath = (itemId: string, locale: string): string =>
+  `/_podcast/${itemId}/${locale}/play`;

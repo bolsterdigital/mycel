@@ -38,7 +38,16 @@ export interface LocalField {
 
 /** A tenant reference inside a block's props (the `type` column of `content_block_refs`). */
 export interface PropReference {
-  type: 'form' | 'item' | 'media' | 'person' | 'person_group' | 'campaign' | 'section' | 'video';
+  type:
+    | 'form'
+    | 'item'
+    | 'media'
+    | 'person'
+    | 'person_group'
+    | 'campaign'
+    | 'section'
+    | 'video'
+    | 'podcast';
   refId: string;
   /** This media slot takes a document, not an image; the `content_block_refs` row stays `media`. */
   document?: true;

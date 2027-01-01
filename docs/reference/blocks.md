@@ -413,6 +413,18 @@ Version 1.
 
 Examples: `stories-mixed` (A piece from elsewhere with an image, one of the site and one more from elsewhere), `stories-content`, `stories-full`.
 
+## `podcast` (Featured podcast)
+
+Version 1.
+
+| Prop              | Label                               | Kind                     | Presence |
+| ----------------- | ----------------------------------- | ------------------------ | -------- |
+| `podcastId`       | Podcast                             | podcast reference (id)   | required |
+| `width`           | Width                               | one of `content`, `wide` | required |
+| `showDescription` | Show the description of the podcast | yes or no                | required |
+
+Examples: `podcast-wide` (A cover, the description and the newest episode with its number, date and length), `podcast-content` (In the reading column, without the description; the newest episode is for members), `podcast-long` (A long name and a long episode title, without a cover), `podcast-empty` (A podcast without a published episode).
+
 ## Rich text in the no-JavaScript form
 
 A rich-text field is a `textarea` with a Markdown subset that reads back into exactly the stored document (`apps/web/src/lib/editor/markdown.ts`):

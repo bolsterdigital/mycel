@@ -91,6 +91,8 @@
       /** The site's own campaigns that are not archived (ADR 033 rule 4); null: not offered. */
       campaigns?: readonly Option[] | null;
       videos?: readonly Option[];
+      /** Every podcast of the site, one that is off with that word; null: not offered. */
+      podcastChoices?: readonly Option[] | null;
       items: readonly Option[];
       people: readonly Option[];
       personGroups: readonly Option[];
@@ -527,6 +529,24 @@
     <p class="ui-hint">
       {t('admin.block.campaign.live')}
       <a href="{base}/campaigns">{t('admin.block.campaign.manage')}</a>
+    </p>
+  {:else if f.kind === 'reference' && f.to === 'podcast' && references?.podcastChoices}
+    {@const chosen = v(name)}
+    {@const available = references.podcastChoices}
+    {@render select(
+      name,
+      label(f.key),
+      chosen && !available.some((o) => o.id === chosen)
+        ? [
+            { id: chosen, label: fill(t('admin.block.podcast.unknown'), { id: chosen }) },
+            ...available,
+          ]
+        : available,
+      t('admin.block.none')
+    )}
+    <p class="ui-hint">
+      {t('admin.block.podcast.live')}
+      <a href="{base}/podcasts">{t('admin.block.podcast.manage')}</a>
     </p>
   {:else if f.kind === 'reference' && f.to === 'section' && references?.sectionChoices}
     {@render select(name, label(f.key), references.sectionChoices, t('admin.block.section.all'))}

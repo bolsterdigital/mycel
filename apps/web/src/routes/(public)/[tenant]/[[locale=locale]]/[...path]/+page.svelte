@@ -42,6 +42,13 @@
       ? form.message
       : null
   );
+  // A `podcast` block that plays its newest episode here, in the page or in the zone under it.
+  const playsEpisode = $derived(
+    data.view === 'item' &&
+      [...data.model.blocks, ...(data.prefooter?.model.blocks ?? [])].some(
+        (b) => b.type === 'podcast' && b.podcast?.episode?.play
+      )
+  );
 </script>
 
 <svelte:head>
@@ -118,7 +125,7 @@
         type="module"
         src="/_site/managed-video.js"
       ></script>{/if}
-    {#if data.view === 'item' && data.intro.audio}<script
+    {#if (data.view === 'item' && data.intro.audio) || playsEpisode}<script
         type="module"
         src="/_site/episode-audio.js"
       ></script>{/if}

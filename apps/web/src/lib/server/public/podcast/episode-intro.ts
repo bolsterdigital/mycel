@@ -9,7 +9,7 @@ import type { PublishedItem } from '@mycel/core';
 import type { RenderImage, RenderIntro } from '../../../blocks/model.js';
 import { durationMinutes, isoDuration } from '../../../blocks/recording.js';
 import { episodePosition } from '../../../public/episode-position.js';
-import { podcastFeedPath, podcastPath } from '../../../public/podcast-path.js';
+import { episodePlayPath, podcastFeedPath, podcastPath } from '../../../public/podcast-path.js';
 import { ui } from '../../../../i18n/index.js';
 
 type Episode = Extract<NonNullable<PublishedItem['podcast']>, { kind: 'episode' }>;
@@ -75,7 +75,7 @@ export async function withEpisode(
       ? {}
       : {
           audio: {
-            play: `/_podcast/${item.id}/${locale}/play`,
+            play: episodePlayPath(item.id, locale),
             title: item.title,
             duration: seconds
               ? {

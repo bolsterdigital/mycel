@@ -33,6 +33,7 @@ export const BLOCK_ICONS: Readonly<Record<BlockType, IconName>> = {
   'campaign-card': 'megaphone',
   overview: 'newspaper',
   stories: 'newspaper',
+  podcast: 'volume',
   paywall: 'lock',
   hero: 'image',
   chart: 'chart-column',
@@ -137,6 +138,7 @@ export const BLOCK_PRESENTATION: { readonly [T in BlockType]: BlockPresentation 
   overview: { rest: 'text', display: ['layout', 'width'], source: [], stage: 'C3' },
   // ADR 042: a newsletter's pieces, as the generated list until an edition screen of its own.
   stories: { rest: 'text', display: ['width'], source: [], stage: 'C3' },
+  podcast: { rest: 'text', display: ['width', 'showDescription'], source: [], stage: 'C3' },
   paywall: { rest: 'text', display: [], source: [], stage: 'C4' },
   hero: { rest: 'text', display: ['variant', 'width', 'align'], source: [], stage: 'C4' },
   row: { rest: 'row', display: [], source: [], stage: 'C2' },

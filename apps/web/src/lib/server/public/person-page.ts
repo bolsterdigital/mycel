@@ -11,7 +11,8 @@ import {
   UseCaseError,
   useCases,
 } from '@mycel/core';
-import { runtimeSource, resolveIntro, overviewWhen } from '../../blocks/resolve.js';
+import { runtimeSource, resolveIntro } from '../../blocks/resolve.js';
+import { overviewWhen } from '../../blocks/overview-when.js';
 import { cardRecording } from '../../blocks/recording.js';
 import { personPath } from '../../public/person-path.js';
 import { personData } from '../../public/structured-data.js';

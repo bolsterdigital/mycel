@@ -40,7 +40,7 @@ import {
 import { formValues } from '../editor/block-form.js';
 import Blocks from './Blocks.svelte';
 import BlockText from '../admin/ui/display/BlockText.svelte';
-import { overviewFixture, storiesFixture } from './overview-fixture.js';
+import { LIST_FIXTURES } from './overview-fixture.js';
 import { textRestOf } from '../server/content/content-blocks.js';
 import { headingTag } from './headings.js';
 import { renderMarkdown } from './markdown.js';
@@ -256,9 +256,8 @@ const fixtures: ResolveSource = {
     };
   },
   formCampaign: async () => null,
-  // How a list or a newsletter's pieces render, not which items they hold: `overview-fixture.ts`.
-  overview: async (props, locale) => overviewFixture(props, locale),
-  stories: async (props, locale) => storiesFixture(props, locale),
+  // How a list, a newsletter's pieces or a podcast render, not which items they hold: `overview-fixture.ts`.
+  ...LIST_FIXTURES,
 };
 
 function paragraph(text: string) {

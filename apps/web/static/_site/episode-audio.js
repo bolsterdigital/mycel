@@ -8,8 +8,25 @@
 // An ES module in `static/`, under `script-src 'self'`. It sets no HTML and no style attribute:
 // text through `textContent`. Rejected: asking for a grant when the page loads (every page view of
 // an episode would mint an address nobody plays).
+//
+// On a page that features a podcast the button is a link to the episode's page (`Podcast.svelte`),
+// so it works where this does not. Here it becomes that same form first, with its look and name,
+// and everything after is one path. Rejected: a second script for it, with its own way to fail.
 
 import { listen } from './native-audio.js';
+
+for (const link of document.querySelectorAll('a[data-episode-audio]')) {
+  const form = document.createElement('form');
+  form.method = 'post';
+  form.action = link.dataset.episodeAudio;
+  Object.assign(form.dataset, link.dataset);
+  const button = document.createElement('button');
+  button.className = link.className;
+  button.setAttribute('aria-label', link.getAttribute('aria-label'));
+  button.append(...link.childNodes);
+  form.append(button);
+  link.replaceWith(form);
+}
 
 function unavailable(form, audio) {
   audio.remove();

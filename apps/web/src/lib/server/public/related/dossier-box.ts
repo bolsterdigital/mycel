@@ -6,7 +6,7 @@
 // box is not a block of the document: the editor switches it off with `showDossier`, never moves it.
 
 import { contentPath, type PublishedItem } from '@mycel/core';
-import { overviewWhen } from '../../../blocks/resolve.js';
+import { overviewWhen } from '../../../blocks/overview-when.js';
 import { ui } from '../../../../i18n/index.js';
 
 export interface RenderDossier {

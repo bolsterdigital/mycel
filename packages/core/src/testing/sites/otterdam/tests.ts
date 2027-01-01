@@ -166,6 +166,7 @@ const BASES: Record<string, (r: SiteRefs) => Record<string, unknown>> = {
       },
     ],
   }),
+  podcast: (r) => ({ podcastId: r.podcast('onder-water') }),
   overview: () => ({
     sectionId: null,
     dossierId: null,
