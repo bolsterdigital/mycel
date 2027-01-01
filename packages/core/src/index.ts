@@ -161,7 +161,13 @@ export * from './theme/fonts.js';
 export * from './theme/contrast.js';
 export * from './theme/chart-palette.js';
 export * from './theme/chart-image.js';
-export { captionForeground, kickerForeground, mixColours, readingPair } from './theme/colour.js';
+export {
+  bandBackground,
+  captionForeground,
+  kickerForeground,
+  mixColours,
+  readingPair,
+} from './theme/colour.js';
 export * from './theme/ports.js';
 export * from './theme/presets.js';
 export * from './theme/service.js';

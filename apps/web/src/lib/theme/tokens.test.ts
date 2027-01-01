@@ -187,6 +187,7 @@ describe('theme tokens', () => {
     '--color-surface-caption-fg',
     '--color-kicker-fg',
     '--color-surface-kicker-fg',
+    '--color-surface-band-bg',
     '--podcast-fg',
     '--podcast-bg',
     ...['form-fg', 'form-bg', 'progress-fg', 'progress-bg', 'progress-fill'].map(
@@ -209,6 +210,20 @@ describe('theme tokens', () => {
     ]),
     ...['series-1', 'series-2', 'series-3', 'rest', 'accent'].map((slot) => `--chart-${slot}`),
   ];
+  it('keeps the text of a panel readable on the band inside it', () => {
+    for (const theme of Object.values(THEME_PRESETS)) {
+      const css = themeCss(resolveTheme({ ...theme }));
+      // The light palette and the dark one, each with its own pair.
+      const of = (name: string) =>
+        [...css.matchAll(new RegExp(`--color-surface-${name}: (#[a-f0-9]{6});`, 'gi'))].map(
+          (m) => m[1]!
+        );
+      const [text, band] = [of('fg'), of('band-bg')];
+      expect(band.length).toBe(text.length);
+      band.forEach((b, i) => expect(contrastRatio(text[i]!, b)).toBeGreaterThanOrEqual(4.5));
+    }
+  });
+
   it('keeps a caption readable on the page, lighter than muted text where there is room', () => {
     for (const theme of Object.values(THEME_PRESETS)) {
       const css = themeCss(resolveTheme({ ...theme }));

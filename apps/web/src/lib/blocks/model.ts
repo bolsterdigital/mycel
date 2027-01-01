@@ -71,6 +71,13 @@ export interface BlockCopy {
   summaryTitle: string;
   /** Where a membership form's tier sells nothing now (MY-254 PR 4). */
   membershipUnavailable: string;
+  /** A membership shown while the site cannot take a payment (`MembershipPlan.svelte`). */
+  membershipPlan: {
+    kind: string;
+    per: Record<'month' | 'year', string>;
+    notYet: string;
+    notYetText: string;
+  };
   /** A campaign card's and a closed campaign form's words (ADR 033 rule 4). */
   campaign: {
     kind: Record<CampaignKind, string>;
@@ -264,13 +271,24 @@ export interface RenderAction {
   href: string;
 }
 
+export interface MembershipPlan {
+  name: string;
+  prices: { interval: 'month' | 'year'; amount: string }[];
+}
+
 export interface RenderForm {
   formId: string;
   /**
    * A membership form (MY-254 PR 4): the tier's prices to choose from, posted as
    * `membership-interval`; null when the tier sells nothing now, absent on every other form.
+   * `plan` is there while the site cannot take a payment (ADR 050 rule 9): the name and prices to
+   * show instead of the form.
    */
-  membership?: { legend: string; options: { value: string; label: string }[] } | null;
+  membership?: {
+    legend: string;
+    options: { value: string; label: string }[];
+    plan?: MembershipPlan;
+  } | null;
   startedToken?: string;
   /** The ALTCHA challenge the form script solves (`forms/proof.ts`); fresh per render. */
   proof?: ProofChallenge;

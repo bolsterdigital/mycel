@@ -527,15 +527,17 @@ export async function loadPublicItem(
  */
 function gateOf(site: Site, item: PublishedItem, locale: string): PublicGate {
   const t = ui(locale);
-  const { prompt, join: joinPath } = item.gate!;
+  const { prompt, join: joinPath, payable } = item.gate!;
   const join = joinPath
     ? {
         href: sitePath(site, joinPath),
         path: joinPath,
-        label: t('reader.gate.join.action'),
+        // Never "become a member" while nobody can (ADR 050 rule 8): the page shows the prices.
+        label: t(payable ? 'reader.gate.join.action' : 'reader.gate.join.see'),
         other: t(prompt === 'tier' ? 'reader.gate.join.account' : 'reader.gate.join.signin'),
       }
     : null;
+  const joinBody = payable ? 'reader.gate.join.body' : 'reader.gate.closed.body';
   // An episode is also heard in a podcast app, at the member's own address. Not for a reader
   // whose access does not reach this episode: their address would leave it out as well.
   const app =
@@ -547,7 +549,7 @@ function gateOf(site: Site, item: PublishedItem, locale: string): PublicGate {
       prompt,
       app,
       title: t('reader.gate.tier.title'),
-      body: t(join ? 'reader.gate.join.body' : 'reader.gate.tier.body'),
+      body: t(join ? joinBody : 'reader.gate.tier.body'),
       action: {
         href: sitePath(site, READER_PATH),
         path: READER_PATH,
@@ -560,10 +562,16 @@ function gateOf(site: Site, item: PublishedItem, locale: string): PublicGate {
   return {
     prompt,
     app,
-    title: t(join ? 'reader.gate.join.title' : 'reader.gate.signin.title'),
+    title: t(
+      !join
+        ? 'reader.gate.signin.title'
+        : payable
+          ? 'reader.gate.join.title'
+          : 'reader.gate.closed.title'
+    ),
     body: t(
       join
-        ? 'reader.gate.join.body'
+        ? joinBody
         : item.access === 'tier'
           ? 'reader.gate.signin.tier'
           : 'reader.gate.signin.members'

@@ -122,6 +122,12 @@ export type ProviderRefund =
 export interface PaymentProvider {
   /** Stable name of the adapter, stored with each payment. */
   readonly id: string;
+  /**
+   * Whether a payment can start for this site now: an adapter that needs a connection of the site
+   * says whether there is an active one. Reads only what is stored here, never the provider,
+   * since every view of a membership form asks. Absent means always.
+   */
+  ready?(): Promise<boolean>;
   /** Throws when the provider refuses or cannot be reached. */
   createCheckout(request: CheckoutRequest): Promise<ProviderPayment>;
   /** Null when the provider does not know the reference. Throws when it cannot be reached. */

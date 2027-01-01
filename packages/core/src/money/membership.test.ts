@@ -21,6 +21,8 @@ import {
 } from '../testing/index.js';
 import { buildRegistry, useCases } from '../use-cases.js';
 import { MEMBERSHIP_INTERVAL } from './membership.js';
+import type { PaymentProvider } from './ports.js';
+import { membershipPayable } from './readiness.js';
 import { GIVING_NOTICE, selfToken } from './self-service-model.js';
 import { chargeSubscription } from './subscriptions.js';
 
@@ -81,7 +83,20 @@ async function setup() {
     hasAccess(readerOf(await projection(id)), article, at);
   const run = systemPrincipal(TENANT, 'subscriptions.charge');
   const charge = (id: string) => chargeSubscription(uow, run, id);
-  return { clock, provider, uow, invoker, admin, tier, join, member, projection, reads, charge };
+  return {
+    clock,
+    provider,
+    uow,
+    invoker,
+    admin,
+    tier,
+    form,
+    join,
+    member,
+    projection,
+    reads,
+    charge,
+  };
 }
 
 describe('a paid tier', () => {
@@ -285,7 +300,47 @@ describe('the way in', () => {
       blocks: [],
     } as unknown as ContentDocument;
     const { gate } = await uow.run(visitor, (ctx) => accessProjection(ctx, doc));
-    expect(gate).toEqual({ prompt: 'signin', join: '/word-lid' });
+    expect(gate).toEqual({ prompt: 'signin', join: '/word-lid', payable: true });
+  });
+
+  it('says on the form and the prompt whether a payment can start now', async () => {
+    const { uow, tier, form, invoker, provider } = await setup();
+    const ask = async (patch: Partial<ReturnType<typeof anonymousPrincipal>> = {}) => {
+      const visitor = { ...anonymousPrincipal(TENANT, ['content:read', 'forms:read']), ...patch };
+      const doc = {
+        type: 'page',
+        access: { level: 'tier', tierIds: [tier.id], teaser: 'lead' },
+        blocks: [],
+      } as unknown as ContentDocument;
+      const { membership } = await invoker.run(useCases.getForm, visitor, { id: form.id });
+      const { gate } = await uow.run(visitor, (ctx) => accessProjection(ctx, doc));
+      // The name and the prices stay, whatever the answer.
+      expect(membership).toMatchObject({ prices: { month: 500, year: 5000 } });
+      expect(gate).toMatchObject({ join: '/word-lid', payable: membership!.payable });
+      return membership!.payable;
+    };
+    // A provider without `ready` (the trial one) can always start a payment.
+    expect(await ask()).toBe(true);
+    const connected: PaymentProvider = provider;
+    connected.ready = async () => false;
+    expect(await ask()).toBe(false);
+    connected.ready = async () => true;
+    expect(await ask()).toBe(true);
+    const { entitlements } = anonymousPrincipal(TENANT, []);
+    expect(await ask({ entitlements: { ...entitlements, 'donations.enabled': false } })).toBe(
+      false
+    );
+    expect(await ask({ tenantStatus: 'suspended' })).toBe(false);
+  });
+
+  it('takes no membership without a provider, or with one that cannot charge a mandate', async () => {
+    for (const paymentProvider of [
+      null,
+      { id: 'once', createCheckout: async () => null!, fetchPayment: async () => null },
+    ]) {
+      const uow = new MemoryUnitOfWork({ paymentProvider });
+      expect(await uow.run(systemPrincipal(TENANT, 'test'), membershipPayable)).toBe(false);
+    }
   });
 
   it('mails a sign-in link from the return page of a paid membership, never signs in', async () => {

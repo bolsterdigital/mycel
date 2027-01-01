@@ -19,6 +19,7 @@
      the button beside the address, which would take Tab past the consent and back. -->
 <script lang="ts">
   import { headingTag } from './headings.js';
+  import MembershipPlan from './MembershipPlan.svelte';
   import type { FormState, RenderForm, RenderModel } from './model.js';
 
   let {
@@ -100,6 +101,13 @@
   {#if def.membership === null}
     <!-- A membership form whose tier sells nothing now takes no member: no form to fill in. -->
     <p>{model.copy.membershipUnavailable}</p>
+  {:else if def.membership?.plan}
+    <!-- And while the site cannot take a payment, what it costs and nothing to fill in. -->
+    <MembershipPlan
+      plan={def.membership.plan}
+      copy={model.copy.membershipPlan}
+      depth={title ? depth + 2 : depth + 1}
+    />
   {:else}
     {#if intro}<p class="form-intro">{intro}</p>{/if}
     <form

@@ -41,6 +41,12 @@ export function blockCopy(locale: string): BlockCopy {
     registrationOver: t('block.event.registrationOver'),
     summaryTitle: t('error.summary.title'),
     membershipUnavailable: t('forms.membership.unavailable'),
+    membershipPlan: {
+      kind: t('forms.membership.kind'),
+      per: { month: t('forms.membership.per.month'), year: t('forms.membership.per.year') },
+      notYet: t('forms.membership.notYet.title'),
+      notYetText: t('forms.membership.notYet.text'),
+    },
     campaign: {
       kind: {
         petition: t('block.campaign.kind.petition'),

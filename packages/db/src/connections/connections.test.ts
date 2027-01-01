@@ -446,8 +446,9 @@ describe.skipIf(skip)('managed connection storage', () => {
       dns: new FakeDns({}),
       platform: memoryPlatform,
       connectionCredentialKey: key,
-      paymentProvider: ({ tenantId, apiKey }) => ({
+      paymentProvider: ({ tenantId, apiKey, connected }) => ({
         id: 'probe',
+        ready: connected,
         createCheckout: async () => {
           throw new Error('unused');
         },
@@ -457,8 +458,13 @@ describe.skipIf(skip)('managed connection storage', () => {
         },
       }),
     });
+    // `ready` answers without the key what `apiKey` finds with it.
+    const ready: boolean[] = [];
     const ask = (tenantId: string) =>
-      keys.run(systemPrincipal(tenantId, 'test'), (ctx) => ctx.paymentProvider!.fetchPayment('x'));
+      keys.run(systemPrincipal(tenantId, 'test'), async (ctx) => {
+        ready.push(await ctx.paymentProvider!.ready!());
+        await ctx.paymentProvider!.fetchPayment('x');
+      });
     const pa = systemPrincipal(a, 'test');
     const created = await invoker.run(useCases.createConnection, pa, {
       ...input,
@@ -484,5 +490,6 @@ describe.skipIf(skip)('managed connection storage', () => {
     });
     await ask(a);
     expect(asked).toEqual(['a:none', `a:test_${'x'.repeat(30)}`, 'b:none', 'a:none']);
+    expect(ready).toEqual([false, true, false, false]);
   });
 });

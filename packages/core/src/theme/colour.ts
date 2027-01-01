@@ -70,6 +70,21 @@ export const readingPair = <P extends { foreground: string; background: string }
 ): P => (readsSmall(panel.foreground, panel.background) ? panel : fallback);
 
 /**
+ * A band inside a panel, a step darker (lighter on a dark panel): up to 7% of the way from the
+ * panel to its text, as far as running text keeps its contrast on it. The panel's own colour
+ * where there is none to spare.
+ */
+export function bandBackground(pair: { foreground: string; background: string }): string {
+  const { foreground, background } = pair;
+  const small = readsSmall(foreground, background);
+  const step = [7, 6, 5, 4, 3, 2, 1].find((t) => {
+    const band = mixColours(background, foreground, t / 100);
+    return small ? readsSmall(foreground, band) : contrastRatio(foreground, band) >= 4.6;
+  });
+  return step ? mixColours(background, foreground, step / 100) : background;
+}
+
+/**
  * The small heading above a card's title (its section): the site's primary colour where small
  * text reads in it on that background, else the text colour. A light or middle primary (yellow,
  * cyan) is a fine panel and poor lettering.
