@@ -15,10 +15,12 @@
     Dialog,
     Field,
     KeyReveal,
+    Moment,
     Notice,
     RolePicker,
     SettingsSection,
   } from '#lib/admin/ui/index.js';
+  import { formatMoment } from './format.js';
   import { fill, ui, refusalCopy } from '../../i18n/index.js';
 
   let {
@@ -26,17 +28,24 @@
     roles,
     capabilities,
     locale,
+    timeZone,
+    relative,
     form,
   }: {
     keys: readonly ApiKeyView[];
     roles: readonly Role[];
     capabilities: readonly string[];
     locale: string;
+    timeZone: string;
+    /** `false` is the operator's choice of always the full date. */
+    relative: boolean;
     form: Record<string, unknown> | null | undefined;
   } = $props();
 
   const t = $derived(ui(locale));
-  const when = (iso: string | null) => (iso ? `${iso.slice(0, 16).replace('T', ' ')} UTC` : null);
+  // A key has no screen of its own, so its card keeps the time.
+  const now = new Date();
+  const when = (iso: string) => formatMoment(iso, { locale, zone: timeZone, now, relative });
   /** A key the host issued stops by itself; there is nothing left to revoke then. */
   const ended = (key: ApiKeyView) =>
     key.expiresAt !== null && Date.parse(key.expiresAt) <= Date.now();
@@ -130,22 +139,26 @@
             </div>
             <div>
               <dt>{t('admin.keys.created')}</dt>
-              <dd>{when(key.createdAt)}</dd>
+              <dd><Moment at={when(key.createdAt)} /></dd>
             </div>
             <div>
               <dt>{t('admin.keys.lastUsed')}</dt>
-              <dd>{when(key.lastUsedAt) ?? t('admin.keys.never')}</dd>
+              <dd>
+                {#if key.lastUsedAt}<Moment at={when(key.lastUsedAt)} />{:else}{t(
+                    'admin.keys.never'
+                  )}{/if}
+              </dd>
             </div>
             {#if key.expiresAt}
               <div>
                 <dt>{t('admin.keys.expires')}</dt>
-                <dd>{when(key.expiresAt)}</dd>
+                <dd><Moment at={when(key.expiresAt)} /></dd>
               </div>
             {/if}
             {#if key.revokedAt}
               <div>
                 <dt>{t('admin.keys.revoked')}</dt>
-                <dd>{when(key.revokedAt)}</dd>
+                <dd><Moment at={when(key.revokedAt)} /></dd>
               </div>
             {/if}
           </dl>

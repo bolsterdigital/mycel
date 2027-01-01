@@ -11,6 +11,7 @@
      that is closed has none, since a bar about it would be over at once. -->
 <script lang="ts">
   import { Actions, Badge, Button, Field, MetaList, Notice } from '#lib/admin/ui/index.js';
+  import { formatFull } from '../format.js';
   import { fill, ui } from '../../../i18n/index.js';
   import type { UiKey } from '../../../i18n/index.js';
   import type { CampaignPanel } from '../../server/admin/campaigns.js';
@@ -49,6 +50,9 @@
   const shown = $derived(
     panel.milestones.length ? countFigures(panel, panel.shownTarget, locale).target : null
   );
+  /** The window is the clock on the operator's wall, without a zone: written and read in UTC. */
+  const planned = (local: string) =>
+    local ? formatFull(`${local}Z`, { locale, zone: 'UTC', weekday: true }) : '–';
   const edits = $derived(panel.canWrite && !panel.archived);
 </script>
 
@@ -103,11 +107,11 @@
         items={[
           {
             term: t('admin.campaign.field.opensAt'),
-            value: panel.opensAt.replace('T', ' ') || '–',
+            value: planned(panel.opensAt),
           },
           {
             term: t('admin.campaign.field.closesAt'),
-            value: panel.closesAt.replace('T', ' ') || '–',
+            value: planned(panel.closesAt),
           },
         ]}
       />
