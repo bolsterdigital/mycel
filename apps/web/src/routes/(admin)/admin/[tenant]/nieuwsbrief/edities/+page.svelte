@@ -1,7 +1,7 @@
 <!-- Each edition is one row link to its overview; views and new editions work without JS. -->
 <script lang="ts">
   import { Button, OverviewPage, RowAction, Select, Notice } from '#lib/admin/ui/index.js';
-  import { formatWhen } from '#lib/admin/format.js';
+  import { formatMoment, formatWhen } from '#lib/admin/format.js';
   import { fill, plural, ui } from '../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
 
@@ -35,11 +35,12 @@
         )
       : e.schedule && !e.schedule.failure
         ? fill(t('admin.newsletter.schedule.planned'), {
-            at: new Intl.DateTimeFormat(data.locale, {
-              dateStyle: 'medium',
-              timeStyle: 'short',
-              timeZone: data.scheduleZone,
-            }).format(new Date(e.schedule.at)),
+            at: formatMoment(e.schedule.at, {
+              locale: data.locale,
+              zone: data.scheduleZone,
+              now,
+              relative: data.dateFormat !== 'absolute',
+            }).text,
             zone: data.scheduleZone,
           })
         : e.schedule?.failure

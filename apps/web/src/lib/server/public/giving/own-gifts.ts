@@ -13,7 +13,7 @@
 
 import { centsOf } from '#lib/money.js';
 import { fail, redirect, type RequestEvent } from '@sveltejs/kit';
-import { pickAny, useCases, type OwnGift, type Principal } from '@mycel/core';
+import { pickAny, useCases, type OwnGift, type Principal, dateLocale } from '@mycel/core';
 import { fill, ui } from '../../../../i18n/index.js';
 import { formatMoney } from '../../../money.js';
 import { refusalOf, refuse } from '../../http/refuse.js';
@@ -50,7 +50,7 @@ export function ownGiftsLocale(site: Site, event: Pick<RequestEvent, 'request' |
 
 export function viewOf(gift: OwnGift, locale: string, timeZone: string): OwnGiftView {
   const t = ui(locale);
-  const day = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone });
+  const day = new Intl.DateTimeFormat(dateLocale(locale), { dateStyle: 'long', timeZone });
   const at = (iso: string) => day.format(new Date(iso));
   const amount = formatMoney(gift.amount, gift.currency, locale);
   const member = gift.kind === 'membership';

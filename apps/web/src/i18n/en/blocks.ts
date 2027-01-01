@@ -55,7 +55,7 @@ export const blocks = {
   'admin.block.new.before': 'before block {n}',
   'admin.block.new.after': 'after block {n}',
   'admin.block.new.conflict':
-    '{who} saved a newer revision at {when}. What you typed is still below; insert again to add the block to that revision.',
+    '{who} saved a newer revision on {when}. What you typed is still below; insert again to add the block to that revision.',
   'admin.block.new.submit': 'Insert block',
   'admin.block.remove.short': 'Remove',
   'admin.block.duplicate': 'Duplicate',

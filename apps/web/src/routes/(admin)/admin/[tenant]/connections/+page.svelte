@@ -22,6 +22,7 @@
     Section,
     Table,
     Fold,
+    Moment,
   } from '#lib/admin/ui/index.js';
   import { formatWhen } from '#lib/admin/format.js';
   import { STAND_TONE, lastActivity, standOf } from '#lib/admin/connection-stand.js';
@@ -137,7 +138,7 @@
           <td data-label={t('admin.connections.col.last')} class="time">
             {#if row.last}
               {@const at = when(row.last)}
-              <time datetime={at.iso} title={at.full}>{at.text}</time>
+              <Moment {at} />
             {:else}
               {t('admin.connections.never')}
             {/if}

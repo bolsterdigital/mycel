@@ -18,6 +18,7 @@
      until someone saves it, and one line above the list leads to where the examples are cleared,
      for as long as there is something to clear. -->
 <script lang="ts">
+  import { dateLocale } from '@mycel/core';
   import {
     ActionLine,
     Actions,
@@ -35,6 +36,7 @@
     RowSelect,
     Select,
     Table,
+    Moment,
   } from '#lib/admin/ui/index.js';
   import { formatWhen } from '#lib/admin/format.js';
   import { fill, plural, ui, type UiKey } from '../../../../../i18n/index.js';
@@ -87,9 +89,10 @@
     t(`admin.content.list.column.${column}` as const);
   /** A day of the filter, as the operator reads dates: it is a calendar day, so no zone. */
   const dayText = (value: string) =>
-    new Intl.DateTimeFormat(data.locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(
-      Date.parse(`${value}T00:00:00Z`)
-    );
+    new Intl.DateTimeFormat(dateLocale(data.locale), {
+      dateStyle: 'medium',
+      timeZone: 'UTC',
+    }).format(Date.parse(`${value}T00:00:00Z`));
   const chipValue = (chip: (typeof data.chips)[number]) =>
     chip.name === 'status' && data.view.status
       ? t(`admin.content.list.status.${data.view.status}` as const)
@@ -514,7 +517,7 @@
                 {item.slug}
               {:else}
                 {@const moment = when(column === 'created' ? item.created : item.updated)}
-                <time datetime={moment.iso} title={moment.full}>{moment.text}</time>
+                <Moment at={moment} />
               {/if}
             </td>
           {/each}

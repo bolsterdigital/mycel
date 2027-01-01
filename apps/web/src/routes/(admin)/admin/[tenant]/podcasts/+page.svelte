@@ -2,7 +2,7 @@
 <script lang="ts">
   import { pickAny } from '@mycel/core';
   import { formatWhen } from '#lib/admin/format.js';
-  import { Badge, Button, OverviewPage, Table } from '#lib/admin/ui/index.js';
+  import { Badge, Button, OverviewPage, Table, Moment } from '#lib/admin/ui/index.js';
   import { ui } from '../../../../../i18n/index.js';
   import type { PageProps } from './$types';
 
@@ -50,7 +50,11 @@
       {#each data.podcasts as podcast (podcast.id)}
         {@const name =
           pickAny(podcast.title, data.contentLocale, data.tenant.defaultLocale) ?? podcast.slug}
-        {@const when = formatWhen(podcast.updatedAt, { locale: data.locale, zone: data.timeZone })}
+        {@const when = formatWhen(podcast.updatedAt, {
+          locale: data.locale,
+          zone: data.timeZone,
+          relative: data.dateFormat !== 'absolute',
+        })}
         <tr>
           <th scope="row" data-label={t('admin.sections.name')}>
             {#if data.write}<a href="{base}/{podcast.id}">{name}</a>{:else}{name}{/if}
@@ -61,7 +65,7 @@
             >
           </td>
           <td class="time" data-label={t('admin.podcasts.changed')}>
-            <time datetime={when.iso} title={when.full}>{when.text}</time>
+            <Moment at={when} />
           </td>
         </tr>
       {/each}

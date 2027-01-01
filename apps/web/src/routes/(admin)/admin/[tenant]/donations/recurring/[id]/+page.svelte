@@ -12,9 +12,10 @@
     PageHeader,
     Section,
     Table,
+    Moment,
   } from '#lib/admin/ui/index.js';
   import { DEFAULT_DUNNING } from '@mycel/core';
-  import { formatWhen } from '#lib/admin/format.js';
+  import { formatMoment } from '#lib/admin/format.js';
   import {
     givingStatus,
     givingTone,
@@ -36,7 +37,7 @@
   );
   const now = new Date();
   const when = (iso: string) =>
-    formatWhen(iso, {
+    formatMoment(iso, {
       locale: data.locale,
       zone: data.timeZone,
       now,
@@ -174,9 +175,7 @@
       {#snippet rows()}{#each data.payments as p (p.id)}
           {@const at = when(p.createdAt)}
           <tr
-            ><th scope="row" data-label={t('admin.donations.date')}
-              ><time datetime={at.iso} title={at.full}>{at.text}</time></th
-            >
+            ><th scope="row" data-label={t('admin.donations.date')}><Moment {at} /></th>
             <td data-label={t('admin.giving.what')}
               >{t(p.sequence === 'first' ? 'admin.giving.first' : 'admin.giving.charge')}</td
             >
@@ -208,9 +207,7 @@
       {#snippet rows()}{#each data.ledger as e (e.id)}
           {@const at = when(e.at)}
           <tr
-            ><th scope="row" data-label={t('admin.donations.date')}
-              ><time datetime={at.iso} title={at.full}>{at.text}</time></th
-            >
+            ><th scope="row" data-label={t('admin.donations.date')}><Moment {at} /></th>
             <td data-label={t('admin.giving.step')}>{t(`admin.giving.step.${e.step}`)}</td>
             <td data-label={t('admin.giving.cause')}
               >{e.who ?? t(`admin.giving.cause.${e.cause}`)}</td

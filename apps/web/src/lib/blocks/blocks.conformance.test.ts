@@ -707,8 +707,8 @@ describe('nothing leaks into any representation', () => {
       expect(first).toBeLessThan(second!);
       expect(second).toBeLessThan(third!);
     }
-    expect(html).toContain('<time datetime="2026-03-02">March 2, 2026</time>');
-    expect(markdown).toContain('*March 2, 2026*');
+    expect(html).toContain('<time datetime="2026-03-02">2 March 2026</time>');
+    expect(markdown).toContain('*2 March 2026*');
     expect((await representations([block], 'nl')).html).toContain('2 maart 2026');
 
     const newest = await representations(

@@ -240,7 +240,7 @@ describe('an event with a campaign', () => {
 
   it.each([
     ['nl', '1 december 2026'],
-    ['en', 'December 1, 2026'],
+    ['en', '1 December 2026'],
   ])('says when it takes place beside the kind, in %s', async (locale, day) => {
     for (const layout of ['cards', 'list']) {
       const shown = await html(locale, layout, signup(true, 'closed'));

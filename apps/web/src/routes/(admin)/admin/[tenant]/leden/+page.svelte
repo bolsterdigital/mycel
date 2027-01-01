@@ -32,6 +32,7 @@
     RolePicker,
     RowActions,
     Table,
+    Moment,
   } from '#lib/admin/ui/index.js';
   import { formatWhen } from '#lib/admin/format.js';
   import { fill, ui, refusalCopy } from '../../../../../i18n/index.js';
@@ -127,9 +128,9 @@
       {#if m.pending}<Badge tone="warning">{t('admin.members.pending')}</Badge>{/if}
     </td>
     <td data-label={t('admin.members.column.lastActive')} class="time">
-      {#if m.lastLoginAt}{@const at = when(m.lastLoginAt)}<time datetime={at.iso} title={at.full}
-          >{at.text}</time
-        >{:else}{t('admin.members.never')}{/if}
+      {#if m.lastLoginAt}{@const at = when(m.lastLoginAt)}<Moment {at} />{:else}{t(
+          'admin.members.never'
+        )}{/if}
     </td>
     <td class="ui-row-actions-cell">
       <RowActions>{@render actions(m)}</RowActions>

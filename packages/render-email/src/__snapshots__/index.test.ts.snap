@@ -1213,7 +1213,7 @@ https://vogelwijk.example.org
 exports[`render-email > renders timeline in en > html 1`] = `
 "<tr><td style="padding:28px 24px 20px;"><h1 style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:32px;line-height:1.25;font-weight:700;">A neighbourhood battery</h1></td></tr>
 
-<tr><td style="padding:0 24px 20px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;background-color:#f3f3f0;color:#1b1b1f;"><tr><td style="padding:20px;"><p style="margin:0 0 4px;font-size:14px;">May 19, 2026</p><h2 style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:20px;line-height:1.25;font-weight:700;">Debate in the council</h2></td></tr></table></td></tr><tr><td style="padding:0 24px 20px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;background-color:#f3f3f0;color:#1b1b1f;"><tr><td style="padding:20px;"><p style="margin:0 0 4px;font-size:14px;">March 2, 2026</p><h2 style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:20px;line-height:1.25;font-weight:700;">Petition handed over</h2></td></tr></table></td></tr>
+<tr><td style="padding:0 24px 20px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;background-color:#f3f3f0;color:#1b1b1f;"><tr><td style="padding:20px;"><p style="margin:0 0 4px;font-size:14px;">19 May 2026</p><h2 style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:20px;line-height:1.25;font-weight:700;">Debate in the council</h2></td></tr></table></td></tr><tr><td style="padding:0 24px 20px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;background-color:#f3f3f0;color:#1b1b1f;"><tr><td style="padding:20px;"><p style="margin:0 0 4px;font-size:14px;">2 March 2026</p><h2 style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:20px;line-height:1.25;font-weight:700;">Petition handed over</h2></td></tr></table></td></tr>
 "
 `;
 
@@ -1225,10 +1225,10 @@ View this e-mail in your browser: https://vogelwijk.example.org/en/articles/buur
 A neighbourhood battery
 =======================
 
-May 19, 2026
+19 May 2026
 DEBATE IN THE COUNCIL
 
-March 2, 2026
+2 March 2026
 PETITION HANDED OVER
 
 --

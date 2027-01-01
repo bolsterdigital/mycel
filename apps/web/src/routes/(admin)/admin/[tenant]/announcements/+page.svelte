@@ -6,7 +6,7 @@
 <script lang="ts">
   import { periodWords, stateBadge, type Speaker } from '#lib/admin/announcements/words.js';
   import { campaignTabs } from '#lib/admin/campaigns/tabs.js';
-  import { formatPlanned } from '#lib/admin/format.js';
+  import { formatMoment } from '#lib/admin/format.js';
   import {
     Badge,
     Button,
@@ -29,7 +29,7 @@
     t,
     now,
     at: (iso) =>
-      formatPlanned(iso, {
+      formatMoment(iso, {
         locale: data.locale,
         zone: data.timeZone,
         now,

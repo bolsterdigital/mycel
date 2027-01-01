@@ -8,6 +8,7 @@
      running total (the people without a date would have to start somewhere on the line) and a
      chart library (JavaScript for a row of rectangles). -->
 <script lang="ts">
+  import { dateLocale } from '@mycel/core';
   import type { CampaignCourse } from '@mycel/core';
   import { Table, Fold } from '#lib/admin/ui/index.js';
   import { formatMoney } from '../../money.js';
@@ -17,7 +18,7 @@
   const t = $derived(ui(locale));
   const number = $derived(new Intl.NumberFormat(locale));
   const dates = $derived(
-    new Intl.DateTimeFormat(locale, {
+    new Intl.DateTimeFormat(dateLocale(locale), {
       day: 'numeric',
       month: 'short',
       year: 'numeric',

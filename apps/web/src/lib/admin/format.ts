@@ -1,5 +1,6 @@
 // Formatting the admin's screens share: sizes and moments, in the reader's locale. Rejected: a
 // copy per page, which is how two pages start showing one file's size or one date differently.
+import { dateLocale } from '@mycel/core';
 import { ui } from '../../i18n/index.js';
 
 /** A locale's name in its own language ("Nederlands", "English"), else its code. */
@@ -19,8 +20,8 @@ export function formatBytes(n: number, locale: string): string {
   );
 }
 
-/** A moment as the admin shows it in lists and cards (#87): `text` for the cell, `iso` for the
- * `<time datetime>`, `full` for its title. */
+/** A moment as the admin shows it (`ui/display/Moment.svelte`): `text` is what the eye gets, `iso`
+ * the `<time datetime>`, `full` the whole date and time, for its title and a screen reader. */
 export type When = { text: string; iso: string; full: string };
 
 const DAY_MS = 86_400_000;
@@ -41,70 +42,93 @@ interface WhenOptions {
   locale: string;
   zone: string;
   now?: Date;
+  /** `false` is the operator's choice of always the full date (#88). */
   relative?: boolean;
 }
 
-/** What both forms below are made of: the moment in the reader's zone and language. */
+/** What the forms below are made of: the moment in the reader's zone and language. */
 function partsOf(instant: string | Date, { locale, zone, now = new Date() }: WhenOptions) {
   const at = typeof instant === 'string' ? new Date(instant) : instant;
   const format = (options: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat(locale, { timeZone: zone, ...options }).format(at);
+    new Intl.DateTimeFormat(dateLocale(locale), { timeZone: zone, ...options }).format(at);
   const year = (d: Date) =>
     new Intl.DateTimeFormat('en', { timeZone: zone, year: 'numeric' }).format(d);
-  const words = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
-  const time = format({ timeStyle: 'short' });
-  const days = dayIn(at, zone) - dayIn(now, zone);
   return {
-    format,
-    words,
-    time,
-    days,
+    words: new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }),
+    time: format({ timeStyle: 'short' }),
+    /** Calendar days from now: -1 is yesterday, also when that is an hour ago. */
+    days: dayIn(at, zone) - dayIn(now, zone),
     ago: now.getTime() - at.getTime(),
-    /** "yesterday 09:12", "today 14:05" or "tomorrow 09:00"; null for any other day. */
-    near: days >= -1 && days <= 1 ? `${words.format(days, 'day')} ${time}` : null,
     /** "12 Oct", with the year only outside this one. */
     date: format({
       day: 'numeric',
       month: 'short',
       ...(year(at) === year(now) ? {} : { year: 'numeric' }),
     }),
+    /** "12 Oct 2026". */
+    day: format({ dateStyle: 'medium' }),
     absolute: format({ dateStyle: 'medium', timeStyle: 'short' }),
     iso: at.toISOString(),
-    full: format({ dateStyle: 'full', timeStyle: 'short' }),
+    full: format({ dateStyle: 'long', timeStyle: 'short' }),
   };
 }
 
-// The admin's one way to say when something happened (#87, editor trial 4b-2): a list asks "how
-// old is this", not for a timestamp. Relative while that is shorter ("just now", "5 minutes ago",
-// "today 14:05", "yesterday 09:12", a weekday within the week), then a short date, with the year
-// only outside this one; the full date and time is the title. Words and order come from Intl in
-// the admin's locale, the calendar day from the operator's zone, never the server's; `relative:
-// false` is the operator's choice of absolute dates (#88). No zone in the text: it is the
-// operator's own. Rejected: a date library (Intl has all of it) and relative time for every age
-// ("43 days ago" makes the reader count back). "Just now" is catalogue copy: Intl says "now",
-// which reads as a state, not a moment.
+// Three ways to say when something happened; the place decides which one (the owner's
+// rule of 2026-12-29 for every admin). The words and their order come from Intl in the admin's
+// locale, the calendar day from the operator's zone, never the server's, and no zone stands in
+// the text, because it is the operator's own. Rejected: one form for every place, which put
+// "Thursday 19:46" in a list where only the day counts and left the reader to count back; a date
+// library (Intl has all of it); and a button per date for the precise one, which the item's own
+// screen shows.
+
+/**
+ * How long ago, for a list whose rows have a screen of their own: "just now", "5 minutes ago",
+ * "3 hours ago", "yesterday", "6 days ago", and a date from a week on ("43 days ago" makes the
+ * reader count back). Never a time of day. "Just now" is catalogue copy: Intl says "now", which
+ * reads as a state, not a moment.
+ */
 export function formatWhen(instant: string | Date, options: WhenOptions): When {
-  const { format, words, time, days, ago, near, date, absolute, iso, full } = partsOf(
-    instant,
-    options
-  );
-  if (options.relative === false) return { text: absolute, iso, full };
-  let text: string;
-  if (ago >= 0 && ago < 60_000) text = ui(options.locale)('admin.when.justNow');
-  else if (ago >= 0 && ago < 3_600_000) text = words.format(-Math.floor(ago / 60_000), 'minute');
-  else if (near) text = near;
-  else if (days < -1 && days > -7) text = `${format({ weekday: 'long' })} ${time}`;
-  else text = date;
-  return { text, iso, full };
+  const { words, days, ago, date, absolute, iso, full } = partsOf(instant, options);
+  const text = () => {
+    if (options.relative === false) return absolute;
+    if (ago >= 0 && ago < 60_000) return ui(options.locale)('admin.when.justNow');
+    // Within the hour minutes count, also over midnight; after that the calendar day does.
+    if (ago >= 0 && ago < 3_600_000) return words.format(-Math.floor(ago / 60_000), 'minute');
+    if (ago >= 0 && days === 0) return words.format(-Math.floor(ago / 3_600_000), 'hour');
+    return days <= 1 && days > -7 ? words.format(days, 'day') : date;
+  };
+  return { text: text(), iso, full };
 }
 
 /**
- * A moment that is planned or was planned, as day and time: "tomorrow 09:00", further away
- * "22 Dec, 14:05". `formatWhen` leaves the time out from a week on, because nobody asks at what
- * hour something was a month ago; of something that begins or ends that hour is the point.
+ * Day and time, where the hour is the point: a log, a history, a plan, and a list whose rows have
+ * no screen of their own. "Yesterday 09:12", "tomorrow 09:00", further away "22 Dec, 14:05".
  */
-export function formatPlanned(instant: string | Date, options: WhenOptions): When {
-  const { near, date, time, absolute, iso, full } = partsOf(instant, options);
-  const text = options.relative === false ? absolute : (near ?? `${date}, ${time}`);
+export function formatMoment(instant: string | Date, options: WhenOptions): When {
+  const { words, days, time, date, absolute, iso, full } = partsOf(instant, options);
+  const text =
+    options.relative === false
+      ? absolute
+      : Math.abs(days) <= 1
+        ? `${words.format(days, 'day')} ${time}`
+        : `${date}, ${time}`;
   return { text, iso, full };
 }
+
+/** The same short date in every row, "22 Dec 2026", for a table that is read by comparing dates:
+ * gifts, and until when they are paid. */
+export function formatDay(instant: string | Date, options: WhenOptions): When {
+  const { day, absolute, iso, full } = partsOf(instant, options);
+  return { text: options.relative === false ? absolute : day, iso, full };
+}
+
+/** The whole date and time in a sentence or a field, with the weekday where a plan is confirmed. */
+export const formatFull = (
+  instant: string | Date,
+  { locale, zone, weekday = false }: { locale: string; zone: string; weekday?: boolean }
+): string =>
+  new Intl.DateTimeFormat(dateLocale(locale), {
+    dateStyle: weekday ? 'full' : 'long',
+    timeStyle: 'short',
+    timeZone: zone,
+  }).format(new Date(instant));

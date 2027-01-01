@@ -20,7 +20,7 @@ import { archiveSlugs, itemArchiveSlugs } from './archive.js';
 
 import { z } from 'zod';
 import { notFound } from '../errors.js';
-import { Locale } from '../i18n/locale.js';
+import { Locale, dateLocale } from '../i18n/locale.js';
 import { defineUseCase } from '../registry.js';
 import { exampleId } from '../util/ids.js';
 import { cellText, chartLanguage, checkChart } from '@mycel/chart/check';
@@ -497,7 +497,7 @@ export async function emailDocument(
                   {
                     type: 'panel',
                     tone: 'plain',
-                    label: new Intl.DateTimeFormat(locale, {
+                    label: new Intl.DateTimeFormat(dateLocale(locale), {
                       dateStyle: 'long',
                       timeZone: 'UTC',
                     }).format(new Date(`${e.date}T00:00:00Z`)),

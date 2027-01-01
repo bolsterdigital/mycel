@@ -6,6 +6,7 @@
 // then runs its own use case on the revision that save made, so no action loses what was typed.
 // A conflict shows both versions and the newest revision becomes the next explicit save's base.
 // Publication and locale switches also save first; registry capabilities own each operation.
+import { formatFull } from '#lib/admin/format.js';
 import { editorReferences } from '#lib/server/content/editor-references.js';
 import { editorRelationships, postedChoices } from '#lib/server/people/relationships.js';
 import { dossiersOf } from '#lib/server/content/dossier-choices.js';
@@ -56,7 +57,6 @@ import {
   withAssigned,
   withLocale,
   valuesOf,
-  when,
 } from '#lib/server/content/content-admin.js';
 import { chooseContentLocale, contentLocale } from '#lib/server/content/content-locale.js';
 import { recalledListPath, rememberListFromReferer } from '#lib/server/content/content-list.js';
@@ -132,6 +132,7 @@ export const load: PageServerLoad = async ({ parent, locals, params, url, cookie
   const { tenant, viewClosedSite } = await parent();
   const principal = locals.principal!;
   const { zone, site } = await adminTimeZone(locals);
+  const dates = { locale: langOf(locals), zone, named: zone !== site };
   const { item, revision, effective } = await latest(principal, params.itemId);
   const doc = revision.document;
   const workspace = !!editionEditorTarget(url.pathname);
@@ -158,7 +159,7 @@ export const load: PageServerLoad = async ({ parent, locals, params, url, cookie
               .run(useCases.getItem, principal, { itemId: item.id, revisionId: id })
               .then((r) => r.revision)
         ).then((r) => ({
-          when: when(r.createdAt, zone),
+          when: formatFull(r.createdAt, dates),
           who: actorLabel(r.actor, names),
           latest: r.id === revision.id,
         }))
@@ -264,13 +265,13 @@ export const load: PageServerLoad = async ({ parent, locals, params, url, cookie
           pin:
             p.scheduledRevisionId && p.scheduledFor
               ? {
-                  at: localLabel(new Date(p.scheduledFor), zone, zone !== site),
+                  at: localLabel(p.scheduledFor, { ...dates, weekday: true }),
                   input: localInput(new Date(p.scheduledFor), zone),
                   revision: await describe(p.scheduledRevisionId),
                 }
               : null,
           review: p.review && {
-            at: localLabel(new Date(p.review.since), zone, zone !== site),
+            at: localLabel(p.review.since, dates),
             note: p.review.note,
           },
           ...readiness(doc, p.locale),
@@ -283,7 +284,7 @@ export const load: PageServerLoad = async ({ parent, locals, params, url, cookie
     tiers: await loaded(tierChoices(principal, tenant.defaultLocale)),
     dossiers: await dossiersOf(principal, tenant.defaultLocale, doc),
     timeZone: zone,
-    timeZoneNamed: zone !== site,
+    timeZoneNamed: dates.named,
     siteTimeZone: site,
     done: DONE[url.searchParams.get('done') ?? ''] ?? null,
     undo:
@@ -291,11 +292,7 @@ export const load: PageServerLoad = async ({ parent, locals, params, url, cookie
         ? (url.searchParams.get('undo') ?? null)
         : null,
     doneLocale: url.searchParams.get('locale') ?? '',
-    revision: {
-      id: revision.id,
-      when: when(revision.createdAt, zone),
-      who: actorLabel(revision.actor, names),
-    },
+    revision: { id: revision.id, ...(await describe(revision.id)) },
     corrections: doc.type === 'article' ? doc.corrections : [],
     values: valuesOf(doc),
     heroConversion: canWrite ? proposeHeroConversion(doc) : null,

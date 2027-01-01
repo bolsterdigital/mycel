@@ -47,6 +47,19 @@ export function textDirection(locale: string): 'ltr' | 'rtl' {
   return RIGHT_TO_LEFT.has(locale.split('-')[0] ?? locale) ? 'rtl' : 'ltr';
 }
 
+/**
+ * The locale a date is written in, for `Intl.DateTimeFormat`. Plain `en` is European English, the
+ * day before the month and a clock of 24 hours ("22 December 2026 at 14:05"): `Intl` alone reads
+ * it as American. Every other language, and an English one that names its region, is its own.
+ * Rejected: numbers and money along with it, in which the two do not differ.
+ */
+export const dateLocale = (locale: string): string => (locale === 'en' ? 'en-GB' : locale);
+
+/** "22 December 2026", as a page writes a date. A calendar date has no zone: it is written in UTC
+ * and read in UTC, so no server shifts it a day. */
+export const longDate = (at: Date, locale: string, timeZone = 'UTC'): string =>
+  new Intl.DateTimeFormat(dateLocale(locale), { dateStyle: 'long', timeZone }).format(at);
+
 /** Schema for a localisable field: a non-empty map from locale to value. */
 export function localized<T extends z.ZodTypeAny>(schema: T): z.ZodRecord<typeof Locale, T> {
   return z

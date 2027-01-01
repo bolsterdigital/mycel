@@ -46,7 +46,7 @@ describe('the course of a fundraiser', () => {
     ]);
     expect(out).toContain('-€25');
     expect(out).toMatch(/Refunded<\/dt>\s*<dd[^>]*>€25/);
-    expect(out).toContain('Best day: €75 on Dec 1, 2026');
+    expect(out).toContain('Best day: €75 on 1 Dec 2026');
   });
 
   it('shows a period with only a refund, and says so when nothing happened', () => {

@@ -7,7 +7,15 @@
 <script lang="ts">
   import { page } from '$app/state';
   import { formatWhen } from '#lib/admin/format.js';
-  import { Button, MetaList, Notice, OverviewPage, Section, Table } from '#lib/admin/ui/index.js';
+  import {
+    Button,
+    MetaList,
+    Notice,
+    OverviewPage,
+    Section,
+    Table,
+    Moment,
+  } from '#lib/admin/ui/index.js';
   import { fill, ui } from '../../../../../i18n/index.js';
   import type { PageProps } from './$types';
 
@@ -84,10 +92,9 @@
                   ></td
                 >
                 <td data-label={t('admin.navigation.column.live')}>
-                  {#if l.live}{@const w = when(l.live.publishedAt)}<time
-                      datetime={w.iso}
-                      title={w.full}>{w.text}</time
-                    >{:else}{t('admin.navigation.live.none')}{/if}
+                  {#if l.live}{@const w = when(l.live.publishedAt)}<Moment at={w} />{:else}{t(
+                      'admin.navigation.live.none'
+                    )}{/if}
                 </td>
                 <td data-label={t('admin.navigation.column.draft')}
                   >{t(`admin.navigation.draft.${l.draft}`)}</td

@@ -5,7 +5,8 @@
 import { isUuid, readinessIssues, useCases } from '@mycel/core';
 import { loaded } from '#lib/server/admin/admin-actions.js';
 import { actorNames, adminTimeZone, requireTenantPrincipal } from '#lib/server/admin/admin.js';
-import { actorLabel, when } from '#lib/server/content/content-admin.js';
+import { formatFull } from '#lib/admin/format.js';
+import { actorLabel } from '#lib/server/content/content-admin.js';
 import {
   campaignNotes,
   previewDocument,
@@ -85,7 +86,10 @@ export const load: PageServerLoad = async ({ locals, url, params, setHeaders }) 
     ...(await chromeModel(site, locale, base, doc.locales)),
     issues: readinessIssues(doc, locale).map((i) => i.path),
     revision: {
-      when: when(revision.createdAt, (await adminTimeZone(locals)).zone),
+      when: formatFull(revision.createdAt, {
+        locale: admin,
+        zone: (await adminTimeZone(locals)).zone,
+      }),
       who: actorLabel(revision.actor, names),
       latest: revision.id === item.latestRevisionId,
       // Which version this is (#66 PR 6d): what visitors see in this locale, the saved draft

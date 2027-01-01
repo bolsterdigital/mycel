@@ -571,7 +571,7 @@ export const content = {
   'admin.content.recovered.discard': 'Discard',
   'admin.content.conflict.title': 'Someone else saved this item in the meantime',
   'admin.content.conflict.body':
-    '{who} saved a newer revision at {when}. Their changes are now in the form below, together with yours; nothing has been saved yet. You both changed the values listed here: choose which version to keep for each, then save.',
+    '{who} saved a newer revision on {when}. Their changes are now in the form below, together with yours; nothing has been saved yet. You both changed the values listed here: choose which version to keep for each, then save.',
   'admin.content.conflict.choices': 'Changed by both of you',
   'admin.content.conflict.mine': 'Keep mine',
   'admin.content.conflict.theirs': 'Use theirs',
@@ -581,13 +581,13 @@ export const content = {
   'admin.content.conflict.field.block': 'Block {n} ({type})',
   'admin.content.conflict.field.other': 'Field {path}',
   'admin.content.done.mergedHeld':
-    'Your changes were saved as a new revision, together with what {who} saved at {when}. That revision has changes you had not seen yet, so nothing was published, scheduled or approved. Check it below, then choose the action again.',
+    'Your changes were saved as a new revision, together with what {who} saved on {when}. That revision has changes you had not seen yet, so nothing was published, scheduled or approved. Check it below, then choose the action again.',
   'admin.content.done.mergedWith':
-    'Your changes were saved first, together with what {who} saved at {when}. Nothing either of you changed was overwritten.',
+    'Your changes were saved first, together with what {who} saved on {when}. Nothing either of you changed was overwritten.',
   'admin.content.done.merged':
-    'Saved as a new revision, together with what {who} saved at {when}. Nothing either of you changed was overwritten. What is published has not changed.',
+    'Saved as a new revision, together with what {who} saved on {when}. Nothing either of you changed was overwritten. What is published has not changed.',
   'admin.content.conflict.bodyTable':
-    '{who} saved a newer revision at {when}. Your changes are still in the form below and have not been saved. The table shows what changed since you opened the page. Check it, then save again to put your changes on top.',
+    '{who} saved a newer revision on {when}. Your changes are still in the form below and have not been saved. The table shows what changed since you opened the page. Check it, then save again to put your changes on top.',
   'admin.content.diff.label': 'Changes',
   'admin.content.diff.path': 'Field',
   'admin.content.diff.before': 'Before',

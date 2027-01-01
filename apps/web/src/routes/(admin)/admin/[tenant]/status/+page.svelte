@@ -13,6 +13,7 @@
      with the moment it was checked, never in loose text. Rejected: cards per task (the reader
      scans a list, #82) and a confirmation above the page (it left the row it acts on). -->
 <script lang="ts">
+  import { dateLocale } from '@mycel/core';
   import AdminScript from '#lib/admin/trusted/AdminScript.svelte';
   import {
     Actions,
@@ -29,8 +30,9 @@
     StatusSummary,
     Table,
     Fold,
+    Moment,
   } from '#lib/admin/ui/index.js';
-  import { formatWhen } from '#lib/admin/format.js';
+  import { formatMoment, formatWhen } from '#lib/admin/format.js';
   import { actorLabel, operationKey, resultKey } from '#lib/admin/audit-words.js';
   import { taskKind as named, taskName as nameOf } from '#lib/admin/attention/words.js';
   import {
@@ -52,13 +54,14 @@
   const done = $derived(form && 'done' in form && form.done ? form : null);
 
   const now = $derived(new Date(status.verdict.checkedAt));
-  const when = (iso: string) =>
-    formatWhen(iso, {
-      locale: data.locale,
-      zone: data.timeZone,
-      now,
-      relative: data.dateFormat !== 'absolute',
-    });
+  const dates = $derived({
+    locale: data.locale,
+    zone: data.timeZone,
+    now,
+    relative: data.dateFormat !== 'absolute',
+  });
+  const when = (iso: string) => formatMoment(iso, dates);
+  const checkedAt = $derived(formatWhen(status.verdict.checkedAt, dates));
 
   const taskName = (type: string) => nameOf(t, type);
   const count = (key: PluralKey, n: number) => plural(t, key, n);
@@ -107,7 +110,7 @@
       .reverse()
       .map((d) => ({
         ...d,
-        label: new Intl.DateTimeFormat(data.locale, {
+        label: new Intl.DateTimeFormat(dateLocale(data.locale), {
           weekday: 'short',
           day: 'numeric',
           month: 'short',
@@ -118,7 +121,6 @@
   const givenUp = $derived(status.mails.filter((m) => m.state === 'abandoned').length);
   const settling = $derived(status.mails.filter((m) => m.state === 'unknown').length);
   const waitingTotal = $derived(waiting.reduce((n, w) => n + w.count, 0) + settling);
-  const checkedAt = $derived(when(status.verdict.checkedAt));
 
   type Job = (typeof status.jobs)[number];
   type Mail = (typeof status.mails)[number];
@@ -170,7 +172,7 @@
       id="verdict"
       title={verdictTitle}
       tone={status.verdict.state}
-      checked={when(status.verdict.checkedAt)}
+      checked={checkedAt}
       checkedLabel={t('admin.status.checked')}
       items={attention}
     >
@@ -271,7 +273,7 @@
               {#snippet time()}
                 {#if w.next}
                   {t('admin.status.waiting.next')}
-                  <time datetime={w.next.iso} title={w.next.full}>{w.next.text}</time>
+                  <Moment at={w.next} />
                 {/if}
               {/snippet}
             </Row>
@@ -403,7 +405,7 @@
             <Row>
               {operationWords(row.operation)}
               {#snippet state()}{actorLabel(t, row, {})} · {t(resultKey(row.result))}{/snippet}
-              {#snippet time()}<time datetime={at.iso} title={at.full}>{at.text}</time>{/snippet}
+              {#snippet time()}<Moment {at} />{/snippet}
             </Row>
           {/each}
         </Rows>

@@ -21,8 +21,9 @@
     Select,
     StatusLine,
     Table,
+    Moment,
   } from '#lib/admin/ui/index.js';
-  import { formatWhen } from '#lib/admin/format.js';
+  import { formatMoment } from '#lib/admin/format.js';
   import { eventSentence } from '#lib/admin/supporters/words.js';
   import { perInterval } from '#lib/admin/donations/giving.js';
   import { fill, plural, refusalCopy, ui } from '../../../../../../i18n/index.js';
@@ -34,7 +35,7 @@
   const s = $derived(data.supporter);
   const now = new Date();
   const when = (iso: string) =>
-    formatWhen(iso, {
+    formatMoment(iso, {
       locale: data.locale,
       zone: data.timeZone,
       now,
@@ -168,9 +169,7 @@
               <td data-label={t('admin.supporter.campaign.kind')}
                 >{t(`admin.campaign.kind.${p.kind}`)}</td
               >
-              <td data-label={t('admin.supporter.campaign.when')}
-                ><time datetime={at.iso} title={at.full}>{at.text}</time></td
-              >
+              <td data-label={t('admin.supporter.campaign.when')}><Moment {at} /></td>
               <td data-label={t('admin.supporter.campaign.state')}
                 ><Badge tone={p.withdrawnAt ? 'warning' : 'success'}
                   >{t(
@@ -210,9 +209,9 @@
                 >{t(`admin.supporter.access.${a.grantKind}`)}</td
               >
               <td data-label={t('admin.supporter.access.until')}
-                >{#if a.until}{@const end = when(a.until)}<time datetime={end.iso} title={end.full}
-                    >{end.text}</time
-                  >{:else}{t('admin.supporter.access.openEnded')}{/if}</td
+                >{#if a.until}{@const end = when(a.until)}<Moment at={end} />{:else}{t(
+                    'admin.supporter.access.openEnded'
+                  )}{/if}</td
               >
               <td data-label={t('admin.supporter.access.state')}
                 ><Badge tone={a.standing ? 'success' : 'neutral'}
@@ -340,9 +339,7 @@
             ><td data-label={t('admin.supporter.timeline.what')}
               >{eventSentence(t, e, data.names, data.locale)}</td
             >
-            <td data-label={t('admin.supporter.timeline.when')}
-              ><time datetime={at.iso} title={at.full}>{at.text}</time></td
-            ></tr
+            <td data-label={t('admin.supporter.timeline.when')}><Moment {at} /></td></tr
           >
         {/each}{/snippet}
     </Table>

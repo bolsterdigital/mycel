@@ -17,9 +17,10 @@
     Select,
     SubNav,
     Table,
+    Moment,
   } from '#lib/admin/ui/index.js';
   import GivingFigures from '#lib/admin/donations/GivingFigures.svelte';
-  import { formatWhen } from '#lib/admin/format.js';
+  import { formatDay } from '#lib/admin/format.js';
   import {
     donationTabs,
     givingStatus,
@@ -35,7 +36,7 @@
   const base = $derived(`${donations}/recurring`);
   const now = new Date();
   const when = (iso: string) =>
-    formatWhen(iso, {
+    formatDay(iso, {
       locale: data.locale,
       zone: data.timeZone,
       now,
@@ -158,10 +159,9 @@
           >
           <td data-label={t('admin.giving.failed')} class="numeric">{s.failedAttempts}</td>
           <td data-label={t('admin.giving.next')} class="time"
-            >{#if s.nextChargeAt}{@const at = when(s.nextChargeAt)}<time
-                datetime={at.iso}
-                title={at.full}>{at.text}</time
-              >{:else}{t('admin.giving.noNext')}{/if}</td
+            >{#if s.nextChargeAt}{@const at = when(s.nextChargeAt)}<Moment {at} />{:else}{t(
+                'admin.giving.noNext'
+              )}{/if}</td
           ></tr
         >
       {/each}{/snippet}

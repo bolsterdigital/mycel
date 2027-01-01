@@ -12,6 +12,7 @@
     RowAction,
     Section,
     Table,
+    Moment,
   } from '#lib/admin/ui/index.js';
   import { formatWhen } from '#lib/admin/format.js';
   import { fill, ui, refusalCopy } from '../../../../../i18n/index.js';
@@ -82,7 +83,7 @@
                 zone: data.timeZone,
                 relative: data.dateFormat !== 'absolute',
               })}
-              <time datetime={f.updatedAt} title={at.full}>{at.text}</time>
+              <Moment {at} />
             {:else}{t('admin.forms.dateUnknown')}{/if}
           </td>
           <td>

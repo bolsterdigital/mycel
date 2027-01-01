@@ -43,7 +43,7 @@ describe('read more under an article (MY-304)', () => {
         href: '/en/articles/stuk-1',
         title: 'Stuk 1',
         summary: 'Kort gezegd.',
-        date: { iso: '2026-11-19', label: 'November 19, 2026' },
+        date: { iso: '2026-11-19', label: '19 November 2026' },
         image: null,
         restricted: false,
         recording: null,

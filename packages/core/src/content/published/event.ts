@@ -2,6 +2,7 @@
 // the item's own read (`public.ts`) and the cards of an agenda (`overview.ts`). In a module of its
 // own so both can import it without importing each other.
 
+import { dateLocale } from '../../i18n/locale.js';
 import { z } from 'zod';
 import { LocalDateTime, type ContentDocument } from '../model.js';
 
@@ -42,7 +43,7 @@ export function formatEventRange(
   dateStyle: 'full' | 'medium' = 'full'
 ): string {
   const at = (value: string) => new Date(`${value}:00Z`);
-  const format = new Intl.DateTimeFormat(locale, {
+  const format = new Intl.DateTimeFormat(dateLocale(locale), {
     dateStyle,
     timeStyle: 'short',
     timeZone: 'UTC',

@@ -12,6 +12,7 @@
 // the amount read from the subscription when sending (a later change would make the reconcile
 // build another message than the one that went out).
 
+import { dateLocale } from '../i18n/locale.js';
 import { t, type MessageKey } from '../i18n/index.js';
 import type { ConfirmationMailDeps } from '../mailing/confirmation.js';
 import { siteSender } from '../mailing/domain/model.js';
@@ -260,9 +261,10 @@ export function givingMailSource(deps: ConfirmationMailDeps): MailSource {
         )
       : null;
     const day = (iso: string) =>
-      new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: read.timeZone }).format(
-        new Date(iso)
-      );
+      new Intl.DateTimeFormat(dateLocale(locale), {
+        dateStyle: 'long',
+        timeZone: read.timeZone,
+      }).format(new Date(iso));
     const nextAttempt = notice?.nextChargeAt ? day(notice.nextChargeAt) : null;
     return renderGivingMail({
       kind,

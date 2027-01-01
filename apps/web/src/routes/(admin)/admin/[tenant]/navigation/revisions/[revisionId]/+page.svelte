@@ -3,7 +3,7 @@
      draft again, behind a confirmation. Restoring publishes nothing; the screen says so. -->
 <script lang="ts">
   import NavigationPreview from '#lib/admin/navigation/NavigationPreview.svelte';
-  import { formatWhen } from '#lib/admin/format.js';
+  import { formatMoment } from '#lib/admin/format.js';
   import { Actions, ConfirmAction, Notice, PageHeader, Section } from '#lib/admin/ui/index.js';
   import { fill, ui } from '../../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
@@ -13,7 +13,7 @@
   const base = $derived(`/admin/${data.tenant.slug}/navigation`);
   const when = $derived(
     data.createdAt
-      ? formatWhen(data.createdAt, {
+      ? formatMoment(data.createdAt, {
           locale: data.locale,
           zone: data.timeZone,
           relative: data.dateFormat !== 'absolute',
