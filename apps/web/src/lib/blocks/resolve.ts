@@ -671,6 +671,7 @@ export async function resolveDocument(
                   )
                 : null,
             ...(e.leadStory ? { leadStory: { section: e.leadStory.section } } : {}),
+            section: e.section ?? null,
             pinned: e.pinned,
             restricted: e.restricted,
             ...(e.vacancy ? { vacancy: vacancyCardText(e.vacancy, source.siteName, locale) } : {}),

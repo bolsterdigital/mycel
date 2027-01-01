@@ -63,7 +63,7 @@ import { localDate, wallClock } from '../../util/time-zone.js';
 import { effectiveOf, type ChainSite } from '../header/effective.js';
 import { cardDocument } from '../access/projection.js';
 import { OPENING_ENTRIES, OverviewProps } from '../blocks/overview.js';
-import { publicSection } from '../public.js';
+import { publicSection, sectionReader } from '../public.js';
 import { queryTokens } from './search.js';
 import { MAX_SEARCH_QUERY } from './search-facets.js';
 import type { PublishedCardRow } from '../ports.js';
@@ -103,6 +103,8 @@ export const OverviewEntry = z.object({
       location: z.string().nullable(),
     })
     .optional(),
+  /** An article's first section by name, the small heading above a card's title; absent without one. */
+  section: z.string().optional(),
   /** Only the first entry of the editorial opening uses the document header. */
   leadStory: z.object({ section: z.string().nullable(), alt: z.string().nullable() }).optional(),
   pinned: z.boolean(),
@@ -164,6 +166,25 @@ export function cardEntry(
     pinned,
     restricted: doc.access.level !== 'public',
   };
+}
+
+/**
+ * The entries of `rows`, in that order, each with its article's first section. Apart from
+ * `cardEntry`, because not every list names it: on a section's own page the page's title does.
+ */
+export async function withSections(
+  ctx: TransactionContext,
+  rows: readonly PublishedCardRow[],
+  entries: readonly OverviewEntry[],
+  locale: string
+): Promise<OverviewEntry[]> {
+  const sectionOf = sectionReader(ctx, locale);
+  const named: OverviewEntry[] = [];
+  for (const [i, entry] of entries.entries()) {
+    const section = await sectionOf(rows[i]!.document);
+    named.push(section ? { ...entry, section: section.name } : entry);
+  }
+  return named;
 }
 
 export async function overviewOf(
@@ -242,10 +263,15 @@ export async function overviewOf(
       .filter((c) => !c.archivedAt);
     const standings = await campaignStandings(ctx, campaigns);
     return {
-      entries: pins.map((r) => ({
-        ...entry(r, true, recordings),
-        ...(standings.has(r.itemId) ? { campaign: standings.get(r.itemId)! } : {}),
-      })),
+      entries: await withSections(
+        ctx,
+        pins,
+        pins.map((r) => ({
+          ...entry(r, true, recordings),
+          ...(standings.has(r.itemId) ? { campaign: standings.get(r.itemId)! } : {}),
+        })),
+        locale
+      ),
       older: false,
     };
   }
@@ -334,7 +360,7 @@ export async function overviewOf(
       (offset > 0 ? (await ctx.content.publishedCards(filter, 0, 1))[0]?.total : undefined) ??
       0);
   return {
-    entries,
+    entries: await withSections(ctx, listed, entries, locale),
     older: rows.length > take,
     ...(facets && selection && total !== undefined
       ? { filters: { facets, selection, total: total + shownPins } }
@@ -372,7 +398,12 @@ async function searchedEditions(
     shown.map((r) => r.document)
   );
   return {
-    entries: shown.map((row) => cardEntry(row, false, locale, site, timeZone, recordings)),
+    entries: await withSections(
+      ctx,
+      shown,
+      shown.map((row) => cardEntry(row, false, locale, site, timeZone, recordings)),
+      locale
+    ),
     older: rows.length > limit,
     search: { question, total: rows[0]?.total ?? 0 },
   };

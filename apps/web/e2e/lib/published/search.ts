@@ -12,6 +12,7 @@ import { systemPrincipal, useCases, type Invoker, type Principal } from '@mycel/
 import { expectNoAxeViolations } from '../axe';
 import { tenantId, withInvoker } from '../invoker';
 import { NARROW, TEXT_SIZES, layoutGate, setTextSize } from '../layout';
+import { expectResultRhythm } from '../overview/card-rhythm';
 import { isA11y } from '../project';
 
 const para = (text: string) => ({
@@ -152,6 +153,7 @@ export async function exercisePublicSearch(page: Page) {
   await expect(results.nth(1).locator('.overview-kind')).toHaveText(`Rubriek ${id}`);
   await expect(results.nth(1).locator('.overview-date')).toHaveAttribute('datetime', /^\d{4}-/);
   await expect(results.nth(1).locator('.overview-access')).toHaveCount(0);
+  await expectResultRhythm(results.nth(1));
   await expect(results.nth(2).locator('h2 a')).toHaveText('Alleen voor leden');
   await expect(results.nth(2).locator('.overview-access')).toHaveText('Voor leden');
   await expect(results.nth(2).locator('p mark')).toHaveText(word);

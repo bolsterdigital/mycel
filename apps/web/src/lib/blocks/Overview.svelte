@@ -100,6 +100,15 @@
                   <span class="overview-vacancy">{entry.vacancy}</span>
                 {/if}
               {/snippet}
+              {#snippet count()}
+                {#if entry.campaign}
+                  <CampaignCount
+                    campaign={entry.campaign}
+                    {model}
+                    id="{anchor ?? block.id}-{entry.id}"
+                  />
+                {/if}
+              {/snippet}
               <ArticleCard
                 title={entry.title}
                 href={withBase(model.base, entry.href)}
@@ -114,22 +123,14 @@
                 heading={headingTag(depth + 1)}
                 date={entry.date}
                 summary={entry.summary}
+                section={entry.section}
                 place={entry.place}
                 restrictedLabel={entry.restricted ? copy.restricted : null}
                 recording={entry.recording}
                 eager={eager && i === 0}
                 metadata={entry.campaign || entry.vacancy ? metadata : undefined}
-              >
-                {#snippet footer()}
-                  {#if entry.campaign}
-                    <CampaignCount
-                      campaign={entry.campaign}
-                      {model}
-                      id="{anchor ?? block.id}-{entry.id}"
-                    />
-                  {/if}
-                {/snippet}
-              </ArticleCard>
+                footer={entry.campaign ? count : undefined}
+              />
             {:else}
               <a href={withBase(model.base, entry.href)}>{entry.title}</a>
               {#if entry.campaign}

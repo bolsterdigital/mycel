@@ -28,6 +28,14 @@ Each result identifies a route, state, locale, profile and exact SHA. There is n
 
 The Lighthouse and 44 px criteria are Mycel product choices, not claims that WCAG demands a Lighthouse score or 44 px for every target. A tool score of 100 is not WCAG certification. Manual tests are empirical: a named task, reproducible state and observable success/failure, rather than “looks accessible”.
 
+## Distances
+
+The room between two parts says whether they belong together. At the default density, in the spacing steps of the theme:
+
+- What belongs together stands 4 to 8 px apart: a small heading and its title, a title and the line about it.
+- A new part starts after 12 to 16 px.
+- The lower edge of a panel is wider than its sides, or the text seems to sink: a card keeps 20 px beside its text and 24 px under it.
+
 ## Representative fixtures, from the first build
 
 Do not wait for customer content. Start from the existing composed campaign and article examples and registry fixtures; publish them through real use cases with synthetic tenant data and local media. Give the quality corpus a version/hash and assert that images load, fonts resolve, expected headings/text/controls exist, and the final URL is the intended page before measuring. An empty shell, redirect, login or error page invalidates the sample.

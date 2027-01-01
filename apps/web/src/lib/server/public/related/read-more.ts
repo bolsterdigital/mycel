@@ -26,6 +26,8 @@ export interface RenderReadMore {
     date: { iso: string; label: string };
     image: RenderImage | null;
     restricted: boolean;
+    /** The article's first section, above the card's title. */
+    section: string | null;
     /** A Video/audio article's recording (play mark and length); else null. */
     recording: RenderCardRecording | null;
     /** Its published revision, so the digest moves when the article is republished. */
@@ -70,6 +72,7 @@ export async function renderReadMore(
         date: overviewWhen(entry, locale, timeZone).date,
         image: await image(entry),
         restricted: entry.restricted,
+        section: entry.section ?? null,
         recording: cardRecording(entry.recording, locale),
         revisionId: entry.revisionId,
       }))

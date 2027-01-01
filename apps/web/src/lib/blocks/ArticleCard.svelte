@@ -1,8 +1,11 @@
 <!-- The title is the single stretched link. Both archives and author profiles use this surface,
      including its decorative image, excerpt, and focus ring. The caller owns the grid and heading.
-     Under the title stands one line of facts (date or the caller's own, a recording's mark and
-     length, an event's place, "for members"), each a span the stylesheet separates with a dot,
-     then a short excerpt. Rejected: a paragraph per fact, which made a card with three facts
+     An article's section stands above the title as a small heading, a short excerpt under it, and
+     the card closes with one line of facts (date or the caller's own, a recording's mark and
+     length, an event's place, "for members"), each a span the stylesheet separates with a dot.
+     A card with a footer keeps the facts under the title. Rejected: the date between title and
+     excerpt, which parted two texts that read as one (none of twelve news sites measured in
+     2027-01 does it), and a paragraph per fact, which made a card with three facts
      three lines taller than its neighbours, and the summary at body size, larger than the title
      on a site whose heading font runs small.
      A caller with its own excerpt (the search page's fragment, MY-308) passes `fragment` in place
@@ -62,6 +65,7 @@
     heading,
     date,
     summary,
+    section,
     place,
     restrictedLabel,
     recording,
@@ -81,6 +85,9 @@
     /** Absent on a piece without one (a newsletter's piece elsewhere): no date line. */
     date?: { iso: string; label: string } | undefined;
     summary: string | null;
+    /** An article's first section, the small heading above the title. Absent on a list whose own
+     *  title says it (a section's page). */
+    section?: string | null | undefined;
     place?: string | null;
     restrictedLabel?: string | null;
     recording?: RenderCardRecording | null;
@@ -90,7 +97,38 @@
     footer?: Snippet;
     leadStory?: { section: string | null; creditWords: BlockCopy['credit'] } | undefined;
   } = $props();
+
+  // A search result, a campaign with its count and the lead of an opening keep the facts under the
+  // title: there they say what the text below them is. A card's own facts close it.
+  const factsUnderTitle = $derived(!!leadStory || !!footer);
 </script>
+
+{#snippet facts()}
+  {#if leadStory ? leadStory.section || restrictedLabel : date || metadata || recording || place || restrictedLabel}
+    <p class="overview-meta" class:overview-closing={!factsUnderTitle}>
+      {#if leadStory}
+        {#if leadStory.section}<span>{leadStory.section}</span>{/if}
+      {:else if metadata}
+        {@render metadata()}
+      {:else if date}
+        <time class="overview-date" datetime={date.iso}>{date.label}</time>
+      {/if}
+      {#if recording}
+        <!-- A Video/audio article (MY-304): the play mark is decoration, the word beside it says it. -->
+        <span class="overview-recording">
+          <svg class="overview-play" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+            <path d="M4 2.5v11l9-5.5z" />
+          </svg>
+          {recording.label}{#if recording.duration}{' · '}<time datetime={recording.duration.iso}
+              >{recording.duration.label}</time
+            >{/if}
+        </span>
+      {/if}
+      {#if place}<span class="overview-place">{place}</span>{/if}
+      {#if restrictedLabel}<span class="overview-access">{restrictedLabel}</span>{/if}
+    </p>
+  {/if}
+{/snippet}
 
 <article class="campaign-card-inner overview-card" class:lead-story={leadStory}>
   {#if image}
@@ -104,33 +142,11 @@
     <CardPlaceholder {placeholder} />
   {/if}
   <div class="campaign-card-text">
+    {#if section}<p class="overview-kicker">{section}</p>{/if}
     <svelte:element this={heading} class="overview-card-title">
       <a {href}>{title}</a>
     </svelte:element>
-    {#if leadStory ? leadStory.section || restrictedLabel : date || metadata || recording || place || restrictedLabel}
-      <p class="overview-meta">
-        {#if leadStory}
-          {#if leadStory.section}<span>{leadStory.section}</span>{/if}
-        {:else if metadata}
-          {@render metadata()}
-        {:else if date}
-          <time class="overview-date" datetime={date.iso}>{date.label}</time>
-        {/if}
-        {#if recording}
-          <!-- A Video/audio article (MY-304): the play mark is decoration, the word beside it says it. -->
-          <span class="overview-recording">
-            <svg class="overview-play" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-              <path d="M4 2.5v11l9-5.5z" />
-            </svg>
-            {recording.label}{#if recording.duration}{' · '}<time datetime={recording.duration.iso}
-                >{recording.duration.label}</time
-              >{/if}
-          </span>
-        {/if}
-        {#if place}<span class="overview-place">{place}</span>{/if}
-        {#if restrictedLabel}<span class="overview-access">{restrictedLabel}</span>{/if}
-      </p>
-    {/if}
+    {#if factsUnderTitle}{@render facts()}{/if}
     {#if fragment?.length}<p class="overview-excerpt">
         {#each fragment as segment, i (i)}{#if segment.match}<mark>{segment.text}</mark
             >{:else}{segment.text}{/if}{/each}
@@ -138,6 +154,7 @@
     {:else if summary}<p class="overview-excerpt">
         {leadStory ? summary : cardExcerpt(summary)}
       </p>{/if}
+    {#if !factsUnderTitle}{@render facts()}{/if}
     {@render footer?.()}
   </div>
 </article>

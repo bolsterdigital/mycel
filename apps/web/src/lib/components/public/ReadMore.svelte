@@ -36,6 +36,7 @@
           heading="h3"
           date={card.date}
           summary={card.summary}
+          section={card.section}
           restrictedLabel={card.restricted ? more.restricted : null}
           recording={card.recording}
         />

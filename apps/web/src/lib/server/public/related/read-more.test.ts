@@ -30,7 +30,7 @@ describe('read more under an article (MY-304)', () => {
 
   it('gives each card its address, date and access in the asked locale', async () => {
     const more = await renderReadMore(
-      { readMore: [entry(1), entry(2, true)] },
+      { readMore: [{ ...entry(1), section: 'City' }, entry(2, true)] },
       source,
       'en',
       'nl',
@@ -47,9 +47,10 @@ describe('read more under an article (MY-304)', () => {
         image: null,
         restricted: false,
         recording: null,
+        section: 'City',
         revisionId: exampleId(0xe201),
       },
-      expect.objectContaining({ href: '/en/articles/stuk-2', restricted: true }),
+      expect.objectContaining({ href: '/en/articles/stuk-2', restricted: true, section: null }),
     ]);
   });
 });

@@ -164,7 +164,7 @@ export function renderMarkdown(model: RenderModel, options: MarkdownOptions): st
               const facts =
                 b.layout === 'opening'
                   ? [e.leadStory?.section]
-                  : [e.vacancy ?? e.date.label, e.place];
+                  : [b.layout === 'cards' && e.section, e.vacancy ?? e.date.label, e.place];
               if (e.restricted) facts.push(model.copy.overview.restricted);
               const detail = facts.filter(Boolean).join(', ');
               return [

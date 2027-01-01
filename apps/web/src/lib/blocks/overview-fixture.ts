@@ -81,6 +81,10 @@ export function overviewFixture(props: BlockProps<'overview'>, locale: string): 
     // An opening's recent stories carry an image too; the third has none, as a real one may.
     imageId: n === 1 || (props.layout === 'opening' && n > 3) ? EXAMPLE_IDS.image : null,
     event: event(n),
+    // The first article stands in a section, which its card names; the second in none.
+    ...(n === 1 && props.source === 'article' && props.layout !== 'opening'
+      ? { section: locale === 'nl' ? 'Stad' : 'City' }
+      : {}),
     ...(props.source === 'vacancy'
       ? {
           vacancy: {

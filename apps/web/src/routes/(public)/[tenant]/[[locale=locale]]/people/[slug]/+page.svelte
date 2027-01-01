@@ -72,6 +72,7 @@
               heading="h3"
               date={article.date}
               summary={article.lead}
+              section={article.section}
               restrictedLabel={article.access === 'public' ? null : t('block.overview.restricted')}
               recording={article.recording}
             />
