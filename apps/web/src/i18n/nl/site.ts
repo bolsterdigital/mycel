@@ -133,6 +133,8 @@ export const site: Partial<Record<UiKey, string>> = {
   'admin.site.chrome': 'Voettekst',
   'admin.site.saveChrome': 'Voettekst opslaan',
   'admin.site.chrome.menus': "De menu's van kop en voet stel je in onder",
+  'admin.site.brand.colours': 'De kleuren van de site kies je onder',
+  'admin.site.theme.logo': 'Het logo van de site zet je erin onder',
   'admin.site.footer': 'Voettekst',
   'admin.site.conflict':
     'Deze instellingen zijn elders gewijzigd. Controleer je invoer en laad opnieuw voordat je opslaat.',

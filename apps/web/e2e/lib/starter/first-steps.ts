@@ -29,6 +29,9 @@ const COPY = {
     ticked: 'Klaar.',
     open: 'Nog te doen.',
     manual: 'Uitleg',
+    upload: 'Uploaden',
+    colours: 'Thema',
+    saveColours: 'Thema opslaan',
     hide: 'Verberg dit blok',
     hidden: 'De eerste stappen zijn verborgen, alleen voor jou.',
     show: 'Zet ze terug',
@@ -48,6 +51,9 @@ const COPY = {
     ticked: 'Done.',
     open: 'To do.',
     manual: 'Guide',
+    upload: 'Upload',
+    colours: 'Theme',
+    saveColours: 'Save theme',
     hide: 'Hide this block',
     hidden: 'The first steps are hidden, for you only.',
     show: 'Bring them back',
@@ -56,7 +62,7 @@ const COPY = {
 } as const;
 
 export async function exerciseFirstSteps(page: Page) {
-  test.setTimeout(60_000); // a site is made, and two screens of it are measured at three sizes
+  test.setTimeout(60_000); // a site is made, and three screens of it are measured at three sizes
   const lang = flowLanguage();
   const copy = COPY[lang];
   const site = await newTeamSite(`stappen-${lang}`, { goals: ['petition'] });
@@ -102,6 +108,36 @@ export async function exerciseFirstSteps(page: Page) {
     await page.goto(dashboard);
   }
 
+  // Logo and colours are two screens. The row opens the logo, and a logo alone leaves the step
+  // open, so that screen says where the colours are.
+  await link('branding').click();
+  const logo = page.locator('form[action$="&/brand"]').first();
+  await logo.locator('input[type=file]').setInputFiles({
+    name: 'mark.svg',
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><rect width="20" height="20" fill="#123456"/></svg>'
+    ),
+  });
+  await logo.getByRole('button', { name: copy.upload, exact: true }).click();
+  await expect(page.locator('img.site-logo')).toBeVisible();
+  const toColours = page.getByRole('main').getByRole('link', { name: copy.colours, exact: true });
+  await measure(page, `first-steps-logo-${lang}`);
+  await toColours.click();
+  await page.locator('input[name="light.primary.background"]').fill('#123456');
+  await page.getByRole('button', { name: copy.saveColours, exact: true }).click();
+  await expect
+    .poll(() =>
+      withInvoker(async (invoker) => {
+        const theme = await invoker.run(useCases.getSiteTheme, site.system, {});
+        return theme.value.palettes.light.primary.background;
+      })
+    )
+    .toBe('#123456');
+  await page.goto(dashboard);
+  await expect(block).toContainText(copy.done(2));
+  await expect(link('branding')).toContainText(copy.ticked);
+
   await block.getByRole('button', { name: copy.hide }).click();
   await expect(page.getByText(copy.hidden)).toBeVisible();
   await expect(block).toHaveCount(0);
@@ -109,7 +145,7 @@ export async function exerciseFirstSteps(page: Page) {
   expect(await (await page.request.get(dashboard)).text()).not.toContain(copy.title);
   await page.getByRole('button', { name: copy.show }).click();
   await expect(page.getByText(copy.shown)).toBeVisible();
-  await expect(block).toContainText(copy.done(1));
+  await expect(block).toContainText(copy.done(2));
 
   // What a colleague and the site itself finish shows on the next look.
   await withInvoker((invoker) =>
@@ -119,7 +155,7 @@ export async function exerciseFirstSteps(page: Page) {
     })
   );
   await page.goto(dashboard);
-  await expect(block).toContainText(copy.done(2));
+  await expect(block).toContainText(copy.done(3));
   await expect(link('team')).toContainText(copy.ticked);
   await withInvoker((_, uow) =>
     uow.run(site.system, (ctx) => ctx.starter.keepSteps(FirstStep.options, new Date()))

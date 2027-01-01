@@ -131,6 +131,8 @@ export const site = {
   'admin.site.chrome': 'Footer text',
   'admin.site.saveChrome': 'Save footer text',
   'admin.site.chrome.menus': 'The menus of the header and footer are set under',
+  'admin.site.brand.colours': 'The colours of the site are chosen under',
+  'admin.site.theme.logo': 'The logo of the site is set under',
   'admin.site.footer': 'Footer text',
   'admin.site.conflict':
     'These settings changed in another session. Review your values and reload before saving.',

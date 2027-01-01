@@ -450,6 +450,10 @@
           ? value('baseVersion', String(data.theme.version))
           : data.theme.version}
       />
+      <p>
+        {t('admin.site.theme.logo')}
+        <a href="{base}/site?section=brand">{t('admin.site.brand')}</a>
+      </p>
       <!-- The whole theme is written on every save, so a value without a field travels along. -->
       <input
         type="hidden"
@@ -809,6 +813,13 @@
       >
         <input type="hidden" name="kind" value={kind} />
         <input type="hidden" name="baseVersion" value={state.version} />
+        {#if kind === 'logo'}
+          <!-- The first step asks for a logo and a colour, and this screen has only the logo. -->
+          <p>
+            {t('admin.site.brand.colours')}
+            <a href="{base}/site?section=theme">{t('admin.site.theme')}</a>
+          </p>
+        {/if}
         {#if state.active && kind === 'logo'}
           <img
             class="site-logo"
