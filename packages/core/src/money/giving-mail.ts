@@ -169,7 +169,7 @@ export function renderGivingMail(input: GivingMailInput): MailMessage {
   const html = `<!doctype html>
 <html lang="${escapeHtml(locale)}">
   <head><meta charset="utf-8"><title>${escapeHtml(subject)}</title></head>
-  <body style="font-family:system-ui,sans-serif;line-height:1.5;color:#18181b;max-width:36rem;padding:1.5rem">
+  <body style="font-family:system-ui,sans-serif;line-height:1.5;color:#18181b;max-width:36rem;padding:1.5rem;overflow-wrap:break-word">
     <h1 style="font-size:1.25rem">${escapeHtml(subject)}</h1>
 ${paragraphs.map((p) => `    <p>${escapeHtml(p)}</p>`).join('\n')}
 ${

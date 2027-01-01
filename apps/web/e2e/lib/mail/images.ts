@@ -40,8 +40,12 @@ export async function exerciseMailImages(page: Page, project: string) {
     type: 'article' as const,
     defaultLocale: 'nl',
     locales: ['nl', 'en'],
-    title: { nl: subject, en: subject },
-    lead: { nl: 'Twee grafieken.', en: 'Two charts.' },
+    // A word and an address wider than a phone: `fits-a-phone.ts` measures the test mail.
+    title: { nl: `Gemeenteraadsverkiezingen ${stamp}`, en: subject },
+    lead: {
+      nl: `Twee grafieken, zie https://example.org/${'a1b2c3d4'.repeat(8)}`,
+      en: 'Two charts.',
+    },
     blocks: [chart('chart-line'), chart('chart-bars')],
     delivery: { web: true, email: { listId: 'newsletter', subject: { nl: subject, en: subject } } },
   };

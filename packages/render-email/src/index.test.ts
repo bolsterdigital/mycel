@@ -79,6 +79,20 @@ describe('render-email', () => {
     expect(plain.text).not.toContain('nsubscribe');
   });
 
+  it('lets a long word break, hyphenates it in a heading and keeps a data table whole', () => {
+    const { html } = renderEmail({
+      ...fixture.header.nl,
+      title: 'De Nieuwjaarsbijeenkomst <in> Otterdam',
+      blocks: fixture.examples.find((e) => e.type === 'chart' && e.locale === 'nl')!.email.blocks,
+    });
+    expect(html).toMatch(/<table role="presentation" width="600"[^>]*;word-break:break-word;">/);
+    expect(html).toContain(
+      '>De <span style="-webkit-hyphens:auto;hyphens:auto;">Nieuwjaarsbijeenkomst</span> &lt;in&gt; Otterdam</h1>'
+    );
+    expect(html.match(/hyphens:auto;">/g)).toHaveLength(1);
+    expect(html).toMatch(/<table width="100%"[^>]*;word-break:normal;"><thead>/);
+  });
+
   it('keeps every style inline and every link absolute', () => {
     for (const { email } of [...fixture.examples, { email: fixture.header.nl }]) {
       const { html } = renderEmail(email);
