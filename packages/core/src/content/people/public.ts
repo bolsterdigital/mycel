@@ -29,6 +29,8 @@ export const PublicPerson = z.object({
   publicEmail: z.string().email().nullable(),
   phone: z.string().nullable(),
   imageId: z.string().guid().nullable(),
+  /** The editor's crop of the portrait; an organisation's logo has none. */
+  imagePlacement: ImagePlacement.optional(),
   links: Person.shape.links,
 });
 export type PublicPerson = z.infer<typeof PublicPerson>;
@@ -63,6 +65,9 @@ export function projectPerson(person: Person, locale: string): PublicPerson {
     publicEmail: person.publicEmail ?? null,
     phone: person.phone ?? null,
     imageId: person.imageId ?? null,
+    ...(person.kind === 'person' && {
+      imagePlacement: placementFor(person.imagePlacement, person.imageId),
+    }),
     links: person.links,
   };
 }

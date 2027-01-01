@@ -281,7 +281,7 @@ describe('authored person grids', () => {
           defaultLocale: 'en',
           locales: ['en'],
           title: { en: 'Team' },
-          blocks: [{ type: 'people-grid', version: 1, props }],
+          blocks: [{ type: 'people-grid', version: 2, props }],
         },
       });
     await expect(

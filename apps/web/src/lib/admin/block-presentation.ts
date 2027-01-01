@@ -88,7 +88,7 @@ export const listOptions = (type: BlockType) => {
 export const BLOCK_PRESENTATION: { readonly [T in BlockType]: BlockPresentation } = {
   'people-grid': {
     rest: 'text',
-    display: ['columns', 'showRole', 'showBio', 'showContact'],
+    display: ['showRole', 'showBio', 'showContact'],
     source: [],
     stage: 'C2',
   },

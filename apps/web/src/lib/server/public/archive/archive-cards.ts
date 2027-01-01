@@ -42,4 +42,3 @@ export function archiveCards<T extends OverviewEntry>(
     }))
   );
 }
-export type ArchiveCard = Awaited<ReturnType<typeof archiveCards>>[number];

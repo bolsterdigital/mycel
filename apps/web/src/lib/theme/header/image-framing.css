@@ -8,12 +8,13 @@ img[data-frame-fit] {
 img[data-frame-fit='cover'] {
   --frame-fit: cover;
 }
-/* A card's image area has one shape for every card of a row, so an image nobody framed fills it
-   around its focal point; the whole image an editor asked for (`contain`) stays whole. `:where`
-   keeps the weight of the rules around it, so a later narrow or wide choice still wins.
+/* A card's image area has one shape for every card of a row, and a portrait one for every person,
+   so an image nobody framed fills it around its focal point; the whole image an editor asked for
+   (`contain`) stays whole. `:where` keeps the weight of the rules around it, so a later narrow or
+   wide choice still wins.
    Rejected: showing an unframed image whole in a card too, which left bars of a different
    height above and under every image that is not 3:2. */
-:where(.overview-card) img[data-frame-fit='auto'] {
+:where(.overview-card, .person-photo) img[data-frame-fit='auto'] {
   --frame-fit: cover;
   --frame-x: var(--fx, 50%);
   --frame-y: var(--fy, 50%);
@@ -174,7 +175,7 @@ img[data-frame-y] {
     --frame-x: 50%;
     --frame-y: 50%;
   }
-  :where(.overview-card) img[data-frame-fit-narrow='auto'] {
+  :where(.overview-card, .person-photo) img[data-frame-fit-narrow='auto'] {
     --frame-fit: cover;
     --frame-x: var(--fx, 50%);
     --frame-y: var(--fy, 50%);
@@ -335,7 +336,7 @@ img[data-frame-y-narrow='100'] {
     --frame-x: 50%;
     --frame-y: 50%;
   }
-  :where(.overview-card) img[data-frame-fit-wide='auto'] {
+  :where(.overview-card, .person-photo) img[data-frame-fit-wide='auto'] {
     --frame-fit: cover;
     --frame-x: var(--fx, 50%);
     --frame-y: var(--fy, 50%);
@@ -499,7 +500,7 @@ img[data-frame-y-wide='100'] {
     .page-cover,
     .page-split-media,
     .overview-card,
-    .person-card,
+    .person-photo,
     [data-frame-preview]
   )
   img:where([data-frame-fit], [data-frame-fit-narrow], [data-frame-fit-wide]) {

@@ -1,25 +1,5 @@
-/* The existing public type scale and colour pairs also style profile cards; rejected: a second
-   theme or inline tenant styles for this route. Flex wrapping keeps contact links readable. */
-.person-page .person-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space, 1.5rem);
-}
-.person-page .person-header > div {
-  min-width: 0;
-  flex: 1 1 16rem;
-}
-.person-page .person-portrait {
-  flex: 0 1 15rem;
-}
-.person-portrait img {
-  width: 100%;
-  height: auto;
-}
-.person-bio {
-  white-space: pre-line;
-}
+/* Contact links and the pages of an archive: links in a row that wraps, each high enough to tap. The
+   people themselves are in blocks/people.css. */
 .person-contact,
 .archive-pagination {
   display: flex;
@@ -37,6 +17,13 @@
 .archive-article {
   container-type: inline-size;
 }
+/* How many there are, beside the title of the list: a fact, not a part of the title. */
+.archive-count {
+  font-family: var(--font-body);
+  font-size: var(--step-0);
+  font-weight: 400;
+  letter-spacing: normal;
+}
 
 /* A section's cover says where you are; its articles are what you came for. So on a laptop the title
    and the start of the first row stand under it, on the first screen. A phone's 16:9 is lower than
@@ -44,66 +31,4 @@
 .section-page .page-hero img {
   max-height: max(10rem, 28svh);
   object-fit: var(--frame-fit, cover);
-}
-/* A shared surface groups the name and details even when a profile has no photo; layout/card-grid.css
-   places the cards. */
-.people-grid {
-  align-items: start;
-}
-.person-card {
-  min-width: 0;
-  padding-block-end: 1rem;
-  border: 1px solid color-mix(in srgb, var(--color-surface-fg) 22%, var(--color-surface-bg));
-  border-radius: var(--radius);
-  color: var(--color-surface-fg);
-  background: var(--color-surface-bg);
-  font-size: 1rem;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-.person-card > picture {
-  display: block;
-}
-.person-card img {
-  display: block;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 3 / 2;
-  border-radius: var(--radius) var(--radius) 0 0;
-  object-fit: var(--frame-fit, cover);
-}
-/* Give logos their own padded frame so the whole mark remains visible. */
-.person-card-organisation img {
-  box-sizing: border-box;
-  height: 6rem;
-  aspect-ratio: auto;
-  padding: 0.75rem 1rem 0;
-  object-fit: contain;
-  object-position: left center;
-}
-.person-card > :not(picture) {
-  margin: 0.5rem 1rem 0;
-}
-.person-card > :is(h2, h3, h4, h5, h6) {
-  margin-block-start: 0.75rem;
-  font-size: var(--step-1);
-  line-height: 1.2;
-}
-.person-card p {
-  white-space: pre-line;
-}
-.person-card a {
-  color: inherit;
-}
-.person-card > :is(h2, h3, h4, h5, h6) a {
-  display: inline-flex;
-  min-block-size: 44px;
-  min-inline-size: 44px;
-  align-items: center;
-}
-.person-card .person-contact {
-  gap: 0.25rem 0.75rem;
-}
-.person-card .person-contact:empty {
-  display: none;
 }

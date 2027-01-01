@@ -30,12 +30,11 @@ export async function demoPerson(invoker: Invoker, principal: Principal): Promis
 export function peopleBlock(personId?: string): BlockInput {
   return {
     type: 'people-grid',
-    version: 1,
+    version: 2,
     props: {
       source: 'selection',
       groupId: null,
       people: personId ? [{ personId }] : [],
-      columns: '2',
       showBio: true,
       showRole: true,
       showContact: false,

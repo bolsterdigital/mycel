@@ -697,7 +697,6 @@ export async function resolveDocument(
         return {
           id,
           type: 'people-grid',
-          columns: b.props.columns,
           showRole: b.props.showRole,
           showBio: b.props.showBio,
           showContact: b.props.showContact,

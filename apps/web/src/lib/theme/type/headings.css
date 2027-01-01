@@ -74,8 +74,6 @@ h6 {
 :where(
     .page:not(.admin),
     .preview-selectable,
-    .person-header > div,
-    .person-page > section,
     .section-page > section,
     .faq,
     .timeline,
@@ -90,6 +88,6 @@ h6 {
 :where(.rich-text, .reading-preview, .answer, .callout-body) :is(h1, h2, h3, h4, h5, h6) {
   margin-block: var(--space-4) var(--space-2);
 }
-:where(.page:not(.admin), .person-header > div) > h1 {
+:where(.page:not(.admin)) > h1 {
   margin-block-start: var(--space-3);
 }

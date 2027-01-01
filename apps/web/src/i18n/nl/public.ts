@@ -7,6 +7,7 @@ export const publicSite: Partial<Record<UiKey, string>> = {
   'public.donation.recurring.month': 'Je geeft voortaan {amount} per maand.',
   'public.donation.recurring.year': 'Je geeft voortaan {amount} per jaar.',
   'public.people.articles': 'Artikelen',
+  'public.people.feed': 'Volg via RSS',
   'public.people.previous': 'Vorige artikelen',
   'public.sections.latest': 'Laatste artikelen',
   'public.sections.empty': 'Nog geen artikelen.',

@@ -69,7 +69,17 @@ The WordPress import makes a row of a `core/media-text`, and of two `core/column
 
 ## The card grid
 
-Overviews as cards, "Read more", a section's or person's articles and people grids share one grid (`apps/web/src/lib/theme/layout/card-grid.css`): as many columns as fit, at most `--card-cols` (three; the editor's choice of two, three or four for people), none narrower than `--card-min` (17rem; 15rem for people, so four fit on the wide rail). The grid measures its own room, not the screen. On the frame a card is 424px at 1440px, 304px at 1024px and 348px, two beside each other, at 768px. A row that is not full keeps its cards at the start, at the width they have in a full row. The gallery and the action row have smaller tiles and their own steps.
+Overviews as cards, "Read more", a section's or person's articles and people grids share one grid (`apps/web/src/lib/theme/layout/card-grid.css`): as many columns as fit, at most `--card-cols` (three; people have their own, below), none narrower than `--card-min` (17rem). The grid measures its own room, not the screen. On the frame a card is 424px at 1440px, 304px at 1024px and 348px, two beside each other, at 768px. A row that is not full keeps its cards at the start, at the width they have in a full row. The gallery and the action row have smaller tiles and their own steps.
+
+## People
+
+A person has one portrait everywhere (`apps/web/src/lib/theme/blocks/people.css`): a square with the theme's radius, filled by the photo around the editor's crop or its focal point. Who has no photo has their initials in the same square, a team in which nobody has one shows names only, and a logo stays whole. Nothing stands on a panel: a face as large as an article's image asked for more attention than the name under it.
+
+- **A people grid** puts three to five portraits beside each other, none narrower than 9.5rem, with the name and the role under them. The editor chooses what a person shows, not how many stand in a row.
+- **With the biography on** it is a row per person: a portrait of 4.5rem, the text beside it, a line between two rows, two columns from 48rem. Under 31.5rem every people grid has such rows, because two portraits beside each other are large again there.
+- **A person's page** is in the frame layout of a section: a portrait of 8.5rem beside the role, the name, the biography at reading width and the links, or of 5.5rem above them on a phone; then a line and the articles as cards.
+
+The name is the link, stretched over the portrait, and underlined: in one team some have a page and some do not. Role, biography and contact links are in the ink of the text, since neither the caption colour nor the link colour reads at 14px on every theme (under Lc 75 in APCA).
 
 ## Galleries
 
