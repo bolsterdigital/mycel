@@ -198,7 +198,8 @@ export const load: PageServerLoad = async ({
   const intro = withMoment(view.intro, url.search);
   const editionDate = view.item.edition ? intro.meta?.date : null;
   if (editionDate && intro.meta)
-    intro.meta = intro.meta.byline || intro.meta.section ? { ...intro.meta, date: null } : null;
+    intro.meta =
+      intro.meta.byline || intro.meta.sections.length ? { ...intro.meta, date: null } : null;
   return {
     view: 'item' as const,
     recovery,

@@ -74,6 +74,11 @@
                   .map((id) => data.sections[id])
                   .join(', ') || t('admin.content.bulk.noSection')}
               </p>
+              {#if data.dropped[ordinal]?.length}<p>
+                  {fill(t('admin.content.bulk.dropped'), {
+                    names: data.dropped[ordinal].map((id) => data.sections[id]).join(', '),
+                  })}
+                </p>{/if}
             {/if}
           </td>
           <td data-label={t('admin.content.bulk.column.preview')}

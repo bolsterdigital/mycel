@@ -189,7 +189,7 @@ describe('section proposal', () => {
     });
   });
 
-  it('puts the proposed section first and keeps the sections behind the one it replaces', async () => {
+  it('puts the proposed section first and keeps the sections the article had', async () => {
     const { invoker, created, run, food, politics } = await setup();
     const sport = await invoker.run(useCases.createSection, operator, {
       slug: 'sport-erbij',
@@ -211,7 +211,48 @@ describe('section proposal', () => {
       baseRevisionId: both.revision.id,
     });
     const after = await invoker.run(useCases.getItem, operator, { itemId: created.item.id });
-    expect(after.revision.document).toMatchObject({ sectionIds: [food.id, sport.id] });
+    expect(after.revision.document).toMatchObject({
+      sectionIds: [food.id, politics.id, sport.id],
+    });
+  });
+
+  it('moves a section it already had to the front, and refuses a sixth', async () => {
+    const { invoker, created, run, food, politics } = await setup();
+    const more: string[] = [];
+    for (const n of [1, 2, 3, 4]) {
+      // Untitled in the asked locale, so the offered list stays the two of the setup.
+      const made = await invoker.run(useCases.createSection, operator, {
+        slug: `extra-${n}`,
+        title: { en: `Extra ${n}` },
+      });
+      more.push(made.id);
+    }
+    const accept = async (baseRevisionId: string, sectionIds: string[]) => {
+      const { revision } = await invoker.run(useCases.updateItem, operator, {
+        itemId: created.item.id,
+        baseRevisionId,
+        document: { ...created.revision.document, sectionIds } as never,
+      });
+      const { suggestionId } = await invoker.run(useCases.suggestSection, operator, {
+        itemId: created.item.id,
+        baseRevisionId: revision.id,
+        locale: 'nl',
+      });
+      await run(suggestionId);
+      const taken = invoker.run(useCases.acceptSuggestion, operator, {
+        suggestionId,
+        baseRevisionId: revision.id,
+      });
+      return { taken, revisionId: revision.id };
+    };
+    const full = await accept(created.revision.id, [politics.id, ...more]);
+    await expect(full.taken).rejects.toMatchObject(refusal('section-full', 'conflict'));
+    const has = await accept(full.revisionId, [politics.id, ...more.slice(1), food.id]);
+    await has.taken;
+    const after = await invoker.run(useCases.getItem, operator, { itemId: created.item.id });
+    expect(after.revision.document).toMatchObject({
+      sectionIds: [food.id, politics.id, ...more.slice(1)],
+    });
   });
 
   it('needs a lead of 50 to 1,000 characters and two titled sections in the asked locale', async () => {

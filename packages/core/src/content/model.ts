@@ -396,7 +396,7 @@ function documentSchemas<B extends typeof Block | typeof BlockInput>(block: B) {
       /** In the editor's order; a card shows the first (ADR 012 rule 1, amended 2026-12-28). */
       sectionIds: z
         .array(Uuid)
-        .max(MAX_SECTIONS)
+        .max(MAX_SECTIONS, 'content.sections.too-many')
         .refine((a) => new Set(a).size === a.length, 'content.sections.duplicate')
         .default([]),
       /** The podcast it belongs to, as an episode or as news (ADR 046 rule 2); absent: none. */
@@ -681,6 +681,12 @@ export interface DocumentReference {
 export const withFirstSection = (ids: readonly string[], first: string | null): string[] => [
   ...(first ? [first] : []),
   ...ids.slice(1).filter((id) => id !== first),
+];
+
+/** An article's sections with `id` in front: added, or moved there from further on; none leaves. */
+export const sectionInFront = (ids: readonly string[], id: string): string[] => [
+  id,
+  ...ids.filter((other) => other !== id),
 ];
 
 /**

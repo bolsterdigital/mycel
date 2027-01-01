@@ -9,4 +9,5 @@ export const LIST_FIELDS: ReadonlySet<string> = new Set([
   'authorIds',
   'tierIds',
   'dossierIds',
+  'alsoSectionIds',
 ]);

@@ -75,6 +75,7 @@ export const ISSUES: Record<string, UiKey> = {
   'content.overview.opening-settings': 'admin.block.opening.settings',
   'content.vacancy.range': 'vacancy.rangeError',
   'i18n.default-not-in-locales': 'admin.content.error.defaultLocale',
+  'content.sections.too-many': 'admin.content.error.sectionsTooMany',
   'content.seo.canonical.invalid': 'admin.content.error.canonical',
   'content.tag.invalid': 'admin.content.error.tag',
   'content.access.marker-needs-one-paywall': 'admin.content.error.marker',

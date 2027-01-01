@@ -333,6 +333,13 @@
   .article-meta.expanded .article-authors {
     flex-basis: 100%;
   }
+  /* A section's name with its dot: a line breaks between two of them, and within one only when it
+     is wider than the line. */
+  .section-name {
+    display: inline-block;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
   .article-author {
     max-width: 100%;
     overflow-wrap: anywhere;

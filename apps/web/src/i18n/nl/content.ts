@@ -328,6 +328,10 @@ export const content: Partial<Record<UiKey, string>> = {
     'Zeg in een of twee zinnen wat lezers krijgen, en hoe vaak. Deze intro staat ook boven het aanmeldformulier onder elke editie.',
   'admin.content.field.authors': 'Auteurs',
   'admin.content.field.section': 'Rubriek',
+  'admin.content.field.sections': 'Rubrieken',
+  'admin.content.field.alsoSections': 'Ook in deze rubrieken',
+  'admin.content.field.alsoSections.hint':
+    'Hooguit vier. Op kaarten staat alleen de rubriek hierboven; bij het artikel staan ze allemaal.',
   'admin.content.field.tags': 'Tags, gescheiden door komma’s',
   'admin.content.field.corrections': 'Correcties',
   'admin.content.field.seoTitle': 'Titel in zoekresultaten',
@@ -679,6 +683,8 @@ export const content: Partial<Record<UiKey, string>> = {
   'admin.content.error.dossierUnavailable':
     'Een gekozen dossier is niet meer beschikbaar. Haal het weg onder Dossiers.',
   'admin.content.error.dossierTooMany': 'Kies hooguit drie dossiers.',
+  'admin.content.error.sectionsTooMany':
+    'Een artikel staat in hooguit vijf rubrieken. Kies er minder onder Ook in deze rubrieken.',
   'admin.content.error.tag':
     'Een tag heeft alleen letters en cijfers, met één spatie of streepje tussen woorden.',
   'admin.content.error.marker':
@@ -900,11 +906,13 @@ export const content: Partial<Record<UiKey, string>> = {
   'admin.assist.section.proposal': 'Voorgestelde rubriek:',
   'admin.assist.section.accept': 'Rubriek overnemen',
   'admin.assist.section.check':
-    'Overnemen zet het artikel in deze rubriek als ongepubliceerde wijziging. Liever een andere? Negeer het voorstel en kies hem zelf.',
+    'Overnemen zet deze rubriek vooraan, als ongepubliceerde wijziging; andere rubrieken van het artikel blijven. Liever een andere? Negeer het voorstel en kies hem zelf.',
   'admin.assist.error.section-source':
     'Schrijf eerst een lead van 50 tot 1.000 tekens in deze taal; de rubriek wordt daaruit gekozen.',
   'admin.assist.error.section-candidates':
     'Een voorstel vraagt twee tot twintig rubrieken met een naam in deze taal. Kies de rubriek zelf.',
+  'admin.assist.error.section-full':
+    'Het artikel staat al in vijf rubrieken. Haal er eerst een weg op het bewerkscherm.',
   'admin.assist.error.section-value': 'Neem de voorgestelde rubriek over, of kies zelf een andere.',
   'admin.content.state.short.live': 'Gepubliceerd',
   'admin.content.state.short.changed': 'Gepubliceerd · ongepubliceerde wijzigingen',
@@ -917,6 +925,7 @@ export const content: Partial<Record<UiKey, string>> = {
   'admin.content.bulk.operation': 'Handeling',
   'admin.content.bulk.section': 'Rubriek wijzigen',
   'admin.content.bulk.noSection': 'Geen rubriek',
+  'admin.content.bulk.dropped': 'Vervalt: {names}',
   'admin.content.bulk.locale': 'Doeltaal',
   'admin.content.bulk.preview': 'Droogloop voorbereiden',
   'admin.content.bulk.select': 'Selecteren: {title}',

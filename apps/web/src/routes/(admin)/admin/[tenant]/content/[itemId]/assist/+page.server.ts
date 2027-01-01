@@ -148,6 +148,7 @@ const SPECIFIC = [
   'section-source',
   'section-candidates',
   'section-value',
+  'section-full',
 ] as const;
 const failure = (e: UseCaseError) => {
   const issue = e.issues?.[0]?.message.replace(/^assist\.error\./, '');

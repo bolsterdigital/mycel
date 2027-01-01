@@ -24,7 +24,7 @@
   import Picture from './Picture.svelte';
   import SubscribeLinks from '../public/archive/SubscribeLinks.svelte';
   import { sizesOf } from './sizes.js';
-  import type { RenderIntro, RenderModel } from './model.js';
+  import type { RenderIntro, RenderMeta, RenderModel } from './model.js';
 
   let { intro, model }: { intro: RenderIntro; model: RenderModel } = $props();
   const { wide } = $derived(sizesOf(model.layout).image);
@@ -96,8 +96,13 @@
   {@render event()}
 {/snippet}
 
-{#snippet sectionName(name: string, href: string | undefined)}
-  {#if href}<a class="section-link" {href}>{name}</a>{:else}{name}{/if}
+<!-- Every section the article stands in, in the editor's order. Each name holds together and the
+     dot stays with the name before it, so a narrow line breaks between two sections. -->
+{#snippet sectionNames(sections: RenderMeta['sections'])}
+  {#each sections as { name, href }, index (index)}{#if index}{' '}{/if}<span class="section-name"
+      >{#if href}<a class="section-link" {href}>{name}</a
+        >{:else}{name}{/if}{#if index < sections.length - 1}{' ·'}{/if}</span
+    >{/each}
 {/snippet}
 
 {#snippet meta()}
@@ -121,8 +126,8 @@
       {/if}
       {#if intro.meta?.date}<time datetime={intro.meta.date.iso}>{intro.meta.date.label}</time>{/if}
       {#if intro.article.readingTime}<span>{intro.article.readingTime}</span>{/if}
-      {#if intro.header !== 'wide' && intro.meta?.section}<span
-          >{@render sectionName(intro.meta.section, intro.meta.sectionHref)}</span
+      {#if intro.header !== 'wide' && intro.meta?.sections.length}<span
+          >{@render sectionNames(intro.meta.sections)}</span
         >{/if}
     </div>
   {:else if intro.meta}
@@ -133,9 +138,8 @@
           ? intro.meta.byline
           : ''}{#if intro.meta.bylineParts}{#each intro.meta.bylineParts as part, i (i)}{#if part.href}<a
                 href={part.href}>{part.text}</a
-              >{:else}{part.text}{/if}{/each}{/if}{/if}{#if intro.meta.section}{#if intro.meta.date || intro.meta.byline}{' · '}{/if}{@render sectionName(
-          intro.meta.section,
-          intro.meta.sectionHref
+              >{:else}{part.text}{/if}{/each}{/if}{/if}{#if intro.meta.sections.length}{#if intro.meta.date || intro.meta.byline}{' · '}{/if}{@render sectionNames(
+          intro.meta.sections
         )}{/if}
     </p>
   {/if}
@@ -180,9 +184,9 @@
   {@render meta()}
 {:else if intro.header === 'wide'}
   <header class="wide-article-heading">
-    {#if intro.meta?.section}
+    {#if intro.meta?.sections.length}
       <p class="wide-article-section">
-        {@render sectionName(intro.meta.section, intro.meta.sectionHref)}
+        {@render sectionNames(intro.meta.sections)}
       </p>
     {/if}
     <h1>{model.title}</h1>

@@ -61,7 +61,7 @@ export function fieldOf(path: string, locale: string): string | null {
     return `featuredDescription.${rest[1] ?? locale}`;
   if (head === 'delivery' && rest[1] === 'subject') return `emailSubject.${rest[2] ?? locale}`;
   if (head === 'authorIds') return 'authors';
-  if (head === 'sectionIds') return 'sectionId';
+  if (head === 'sectionIds') return Number(rest[0]) > 0 ? 'alsoSections' : 'sectionId';
   if (head === 'podcast') return 'podcastId';
   if (head === 'dossiers') return 'dossiers';
   if (head === 'access') return 'level';

@@ -51,6 +51,7 @@ it('describes an article as a NewsArticle with its access and section, and escap
     updatedAt: '2026-11-02T10:00:00.000Z',
     access: 'public',
     section: { slug: 'stad', name: 'Stad' },
+    sections: [{ slug: 'stad', name: 'Stad' }],
     authors: [
       { id: '00000000-0000-4000-8000-000000000004', slug: 'sam', name: 'Sam', pageEnabled: false },
     ],
@@ -75,6 +76,10 @@ it('describes an article as a NewsArticle with its access and section, and escap
   expect(articleData({ ...item, access: 'members' }, url, 'nl', 'nl', (p) => p)).toMatchObject({
     isAccessibleForFree: false,
     hasPart: { '@type': 'WebPageElement', isAccessibleForFree: false, cssSelector: '.reader-gate' },
+  });
+  const two = [...item.sections!, { slug: 'groen', name: 'Groen' }];
+  expect(articleData({ ...item, sections: two }, url, 'nl', 'nl', (p) => p)).toMatchObject({
+    articleSection: ['Stad', 'Groen'],
   });
   expect(articleData({ ...item, type: 'page' }, url, 'nl', 'nl', (p) => p)).toBeNull();
   // Corrections the projection released are CorrectionComments; none (a teaser) adds nothing.
