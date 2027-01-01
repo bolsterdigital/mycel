@@ -188,13 +188,13 @@ export function layoutProblems(page: Page, within = 'body'): Promise<string[]> {
         // passed (#66 PR 2).
         if (
           !b.matches(
-            'button, .ui-button, .ui-picker-option, .ui-block-card-action, .ui-navgroup a, .ui-navgroup summary, .admin-site-name, .ui-item-bar-back, .admin-bell, .admin-account > summary, .admin-menu > summary, .site-menu-toggle, .site-dialog-close, .site-bar a'
+            'button, .ui-button, .ui-picker-option, .ui-block-card-action, .ui-navgroup a, .ui-navgroup summary, .admin-site-name, .ui-item-bar-back, .admin-bell, .admin-account > summary, .admin-menu > summary, .dreamkit-menu__trigger, .dreamkit-menu__service, .site-menu-toggle, .site-dialog-close, .site-bar a'
           )
         )
           continue;
         if (
           !b.matches(
-            '.ui-navgroup a, .ui-navgroup summary, .ui-item-bar-back, .admin-bell, .admin-account > summary, .admin-menu > summary, .site-menu-toggle, .site-dialog-close, .site-bar a'
+            '.ui-navgroup a, .ui-navgroup summary, .ui-item-bar-back, .admin-bell, .admin-account > summary, .admin-menu > summary, .dreamkit-menu__trigger, .dreamkit-menu__service, .site-menu-toggle, .site-dialog-close, .site-bar a'
           ) &&
           getComputedStyle(b).hyphens === 'auto'
         )
