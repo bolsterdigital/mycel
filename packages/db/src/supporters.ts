@@ -105,7 +105,7 @@ export function supporterRepository(trx: Trx, tenantId: string, ids: Ids): Suppo
       return row ? toProjection(row) : null;
     },
     // `lists @> array[list]`: confirmed members only; pending ones are in `pending_lists`.
-    async members(list, { after, limit, except }) {
+    async members(list, { after, limit, except = [] }) {
       let query = trx
         .selectFrom('supporters')
         .selectAll()
@@ -114,7 +114,7 @@ export function supporterRepository(trx: Trx, tenantId: string, ids: Ids): Suppo
         .orderBy('id')
         .limit(limit);
       if (after) query = query.where('id', '>', after);
-      if (except) query = query.where(sql<boolean>`not lists @> array[${except}]::text[]`);
+      if (except.length) query = query.where(sql<boolean>`not lists && ${[...except]}::text[]`);
       return (await query.execute()).map(toProjection);
     },
     async countMembers(list) {
@@ -125,7 +125,7 @@ export function supporterRepository(trx: Trx, tenantId: string, ids: Ids): Suppo
         .executeTakeFirstOrThrow();
       return Number(row.n);
     },
-    async audience(list, except) {
+    async audience(list, except = []) {
       let query = trx
         .selectFrom('supporters')
         .select([
@@ -133,7 +133,7 @@ export function supporterRepository(trx: Trx, tenantId: string, ids: Ids): Suppo
           sql<number>`(count(*) filter (where mail_block is not null))::int`.as('skipped'),
         ])
         .where(sql<boolean>`lists @> array[${list}]::text[]`);
-      if (except) query = query.where(sql<boolean>`not lists @> array[${except}]::text[]`);
+      if (except.length) query = query.where(sql<boolean>`not lists && ${[...except]}::text[]`);
       const row = await query.executeTakeFirstOrThrow();
       return { recipients: row.recipients, skipped: row.skipped };
     },

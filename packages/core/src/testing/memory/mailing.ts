@@ -238,7 +238,7 @@ export function memoryMailEditions(s: TenantStore): MailEditionsRepository {
         edition.id,
         structuredClone({
           ...edition,
-          exceptList: edition.exceptList ?? null,
+          exceptLists: edition.exceptLists ?? [],
           deliveredThrough: null,
           completedAt: null,
         })
@@ -253,7 +253,7 @@ export function memoryMailEditions(s: TenantStore): MailEditionsRepository {
       [...s.mailEditions.values()]
         .filter((e) => e.itemId === itemId)
         .sort((a, b) => b.sentAt.getTime() - a.sentAt.getTime() || (a.id < b.id ? 1 : -1))
-        .map(({ deliveredThrough: _d, exceptList: _x, locales, ...e }) =>
+        .map(({ deliveredThrough: _d, exceptLists: _x, locales, ...e }) =>
           structuredClone({
             ...e,
             locales: locales
@@ -349,7 +349,9 @@ export function memoryMailAutomations(s: TenantStore): MailAutomationsRepository
 /** Follows and announcements in memory (0097, 0126): one follow per section or podcast. */
 export function memoryMailFollows(s: TenantStore): MailFollowsRepository {
   const followKey = ({ kind, id }: FollowTarget) => `${kind}:${id}`;
-  const announcementKey = (kind: FollowTarget['kind'], itemId: string) => `${kind}:${itemId}`;
+  // One per article and section (0133), one per article for its podcast (0126).
+  const announcementKey = (itemId: string, { kind, id }: FollowTarget) =>
+    kind === 'section' ? `${itemId}:${kind}:${id}` : `${itemId}:${kind}`;
   return {
     // Sections before podcasts, each by id.
     list: async () =>
@@ -364,11 +366,9 @@ export function memoryMailFollows(s: TenantStore): MailFollowsRepository {
       s.mailFollows.set(followKey(follow.target), structuredClone(follow));
     },
     announced: async (itemId) =>
-      (['section', 'podcast'] as const).some((kind) =>
-        s.mailFollowAnnouncements.has(announcementKey(kind, itemId))
-      ),
+      [...s.mailFollowAnnouncements.values()].some((a) => a.itemId === itemId),
     async announce(announcement) {
-      const key = announcementKey(announcement.target.kind, announcement.itemId);
+      const key = announcementKey(announcement.itemId, announcement.target);
       if (s.mailFollowAnnouncements.has(key)) return false;
       s.mailFollowAnnouncements.set(key, structuredClone(announcement));
       return true;

@@ -451,7 +451,7 @@ export const audience: Partial<Record<UiKey, string>> = {
   'admin.follow.noForms': 'Er is nog geen aanmeldformulier. Maak er eerst een bij Formulieren.',
   'admin.follow.enabled': 'Volgers mailen bij een nieuw artikel',
   'admin.follow.enabled.hint':
-    'Alleen artikelen die na het aanzetten voor het eerst verschijnen. Een correctie, een vertaling later en besloten artikelen sturen niets.',
+    'Alleen artikelen die na het aanzetten voor het eerst verschijnen. Een correctie, een vertaling later en besloten artikelen sturen niets. Wie nog een rubriek van het artikel volgt, krijgt één mail.',
   'admin.follow.save': 'Opslaan',
   'admin.follow.turnOn': 'Volgen per mail aanzetten',
   'admin.follow.confirm':
@@ -483,7 +483,7 @@ export const audience: Partial<Record<UiKey, string>> = {
   'admin.follow.refused.notSignup':
     'Dat formulier is geen aanmeldformulier. Kies een aanmeldformulier.',
   'admin.follow.refused.notMailable':
-    'Dit artikel kan niet worden aangekondigd: het is niet openbaar gepubliceerd of staat in een andere rubriek.',
+    'Dit artikel kan niet worden aangekondigd: het is niet openbaar gepubliceerd of staat niet in deze rubriek.',
   'admin.follow.podcast.intro':
     'Wie zich via het gekozen aanmeldformulier aanmeldt, krijgt bij elke nieuwe aflevering een korte mail met titel, beeld, inleiding en een link. Een bericht over de podcast stuurt niets. Het formulier staat op de podcastpagina zolang dit aan staat.',
   'admin.follow.podcast.enabled': 'Volgers mailen bij een nieuwe aflevering',

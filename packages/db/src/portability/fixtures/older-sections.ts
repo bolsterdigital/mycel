@@ -1,13 +1,20 @@
 // An archive from before 0132 must import: its article names one `sectionId` and its search index
 // has the column `section_id`. The revision travels as it is and the index is built again from it,
-// with the section the filter of the site search asks for.
+// with the section the filter of the site search asks for. It is from before 0133 too: an edition
+// that left out one list names it as text, and comes in with a list of one.
 
 import { expect } from 'vitest';
 import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { sql, type Kysely } from 'kysely';
-import { systemPrincipal, useCases, type BlobStore, type Invoker } from '@mycel/core';
+import {
+  systemPrincipal,
+  useCases,
+  type BlobStore,
+  type Invoker,
+  type UnitOfWork,
+} from '@mycel/core';
 import { createTenant } from '../../platform.js';
 import { uuidv7 } from '../../infra/ids.js';
 import { enterTenant } from '../../infra/roles.js';
@@ -19,6 +26,7 @@ export async function checkOlderSectionsImport(options: {
   operatorDb: Kysely<Database>;
   targetDb: Kysely<Database>;
   invoker: Invoker;
+  uow: UnitOfWork;
   blobs: BlobStore;
   targetBlobs: BlobStore;
   root: string;
@@ -55,6 +63,19 @@ export async function checkOlderSectionsImport(options: {
     revisionId: revision.id,
     locale: 'nl',
   });
+  const mail = { subject: 'Stad', html: '<p>Stad</p>', text: 'Stad' };
+  await options.uow.run(admin, (ctx) =>
+    ctx.mailEditions.insert({
+      id: uuidv7(),
+      itemId: item.id,
+      list: 'stad',
+      recipients: 1,
+      skipped: 0,
+      exceptLists: ['podcast'],
+      sentAt: new Date(),
+      locales: [{ locale: 'nl', revisionId: revision.id, ...mail }],
+    })
+  );
   const dir = join(options.root, slug);
   const manifest = await exportTenant({ operatorDb, blobs, slug, out: dir, mycelVersion: 'test' });
 
@@ -74,6 +95,7 @@ export async function checkOlderSectionsImport(options: {
     `"sectionIds": ["${section.id}"]`,
     `"sectionId": "${section.id}"`
   );
+  await older('mail_editions', `"except_list": ["podcast"]`, `"except_list": "podcast"`);
   const index = await older(
     'content_search',
     `"section_ids": ["${section.id}"]`,
@@ -92,12 +114,16 @@ export async function checkOlderSectionsImport(options: {
   expect(report.lines).toContain('content_search: older schema, rebuilt, 1 rows');
   // The revision is only named here if its stored text changed on the way in.
   expect(report.differences).toEqual([]);
-  const rows = await targetDb.transaction().execute(async (trx) => {
+  const { rows, editions } = await targetDb.transaction().execute(async (trx) => {
     await enterTenant(trx, id);
-    return (
-      await sql<{ item_id: string; section_ids: string[] }>`
-        select item_id, section_ids from content_search`.execute(trx)
-    ).rows;
+    return {
+      rows: (
+        await sql<{ item_id: string; section_ids: string[] }>`
+          select item_id, section_ids from content_search`.execute(trx)
+      ).rows,
+      editions: (await sql`select except_list from mail_editions`.execute(trx)).rows,
+    };
   });
   expect(rows).toEqual([{ item_id: item.id, section_ids: [section.id] }]);
+  expect(editions).toEqual([{ except_list: ['podcast'] }]);
 }

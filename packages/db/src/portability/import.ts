@@ -262,9 +262,22 @@ function normaliseActors(
   return changed;
 }
 
+/**
+ * A line of an older schema in today's shape, in place: until 0133 an edition named the one list
+ * it left out as text. Rejected: an expression in `DERIVED`, which sees the row after Postgres read
+ * it, and there a bare name is no array.
+ */
+function upgradeLine(table: ExportTable, row: Record<string, unknown>): void {
+  if (table === 'mail_editions' && typeof row['except_list'] === 'string')
+    row['except_list'] = [row['except_list']];
+}
+
 /** Tables whose lines the import changes on the way in, so the comparison does the same. */
 const rewritten = (table: ExportTable): boolean =>
-  ACTOR_FIELDS[table] !== undefined || table === 'audit_log' || table === 'tenant_memberships';
+  ACTOR_FIELDS[table] !== undefined ||
+  table === 'audit_log' ||
+  table === 'mail_editions' ||
+  table === 'tenant_memberships';
 
 /** What the import did with the membership lines, for the line rewrites and the comparison. */
 interface Memberships {
@@ -273,6 +286,9 @@ interface Memberships {
   skipped: ReadonlySet<string>;
 }
 
+/** A rewritten line to compare by: its digest, since an edition's line holds a whole mail. */
+const comparable = (row: unknown): string => sha256(canonicalJson(row));
+
 /** A line of a rewritten table as the import writes it, with its keys in one order. */
 const expectedLine = (table: ExportTable, line: string, m: Memberships): string | null => {
   const row = JSON.parse(line) as Record<string, unknown>;
@@ -280,10 +296,11 @@ const expectedLine = (table: ExportTable, line: string, m: Memberships): string 
     const source = String(row['operator_id']);
     if (m.skipped.has(source) || !m.ids.has(source)) return null;
     row['operator_id'] = m.ids.get(source);
-    return canonicalJson(row);
+    return comparable(row);
   }
+  upgradeLine(table, row);
   normaliseActors(table, row, m.ids);
-  return canonicalJson(row);
+  return comparable(row);
 };
 
 /** `mycel import <path> [--slug <slug>]`. */
@@ -527,6 +544,7 @@ async function importTable(
   };
   for await (const line of linesOf(path)) {
     const row = JSON.parse(line) as Record<string, unknown>;
+    upgradeLine(table, row);
     if (normaliseActors(table, row, ids)) normalised++;
     if (IMPORT_RULE[table] === 'custom-only') {
       // This installation's platform hostname came with the tenant; a custom one is unverified
@@ -595,7 +613,7 @@ async function compare(
       if (table === 'audit_log' && ownImport(line)) return;
       if (rewritten(table)) {
         const list = lines.get(table) ?? [];
-        list.push(canonicalJson(JSON.parse(line)));
+        list.push(comparable(JSON.parse(line)));
         lines.set(table, list);
         return;
       }
