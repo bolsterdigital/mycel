@@ -36,7 +36,7 @@ function transactional(
     to: { email },
     subject,
     text: link ? `${text}\n\n${link.label}: ${link.url}` : text,
-    html: `<!doctype html><html lang="${escape(locale)}"><head><meta charset="utf-8"><title>${escape(subject)}</title></head><body><p>${escape(text).replace(/\n/g, '<br>')}</p>${link ? `<p><a href="${escape(link.url)}">${escape(link.label)}</a></p>` : ''}</body></html>`,
+    html: `<!doctype html><html lang="${escape(locale)}"><head><meta charset="utf-8"><title>${escape(subject)}</title></head><body style="overflow-wrap:break-word"><p>${escape(text).replace(/\n/g, '<br>')}</p>${link ? `<p><a href="${escape(link.url)}">${escape(link.label)}</a></p>` : ''}</body></html>`,
     stream: 'transactional',
   };
 }

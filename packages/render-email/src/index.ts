@@ -9,6 +9,12 @@
 // px that shrinks to the screen (`width:100%; max-width:600px`) needs no media query. Colours are
 // the site's light palette, whose contrast `site.theme.update` already checked.
 //
+// A word wider than the phone may not widen that column: Mail on an iPhone then shrinks the whole
+// message to a strip, and at the size of a title "Nieuwjaarsbijeenkomst" is enough. Hence
+// `word-break:break-word` on the column. `overflow-wrap:break-word` would not do: a cell stays as
+// wide as its longest word, and Gmail drops it. A data table takes the rule back, because its
+// columns would shrink to a letter each before the table gave way; there only long words break.
+//
 // Rejected: MJML or React Email (a build step and dependencies for markup this size), and a
 // `<style>` block with classes (stripped by several clients, and the text must survive without it).
 
@@ -31,6 +37,7 @@ const SERIF = "Georgia,'Times New Roman',Times,serif";
 const MONO = "ui-monospace,Menlo,Consolas,'Courier New',monospace";
 const WIDTH = 600;
 const GUTTER = 24;
+const HYPHENS = '-webkit-hyphens:auto;hyphens:auto;';
 
 export const esc = (s: string): string =>
   s
@@ -70,8 +77,15 @@ function renderHtml(email: EmailDocument): string {
   const head = theme.headingFont === 'serif' ? SERIF : SANS;
   const link = (href: string, label: string, extra = '') =>
     `<a href="${esc(href)}" style="color:${theme.link};text-decoration:underline;${extra}">${label}</a>`;
+  // A long compound in a heading breaks at a syllable, with a hyphen, in a client that knows the
+  // language (Apple Mail; Gmail breaks it anywhere). Only long words: `hyphens` on the heading
+  // itself would also split the ordinary word at the end of a line.
+  const compounds = (html: string) =>
+    html.replace(/<[^>]*>|\p{L}{16,}/gu, (part) =>
+      part.startsWith('<') ? part : `<span style="${HYPHENS}">${part}</span>`
+    );
   const heading = (tag: 'h1' | 'h2' | 'h3' | 'h4', html: string, size: number, margin: string) =>
-    `<${tag} style="margin:${margin};font-family:${head};font-size:${size}px;line-height:1.25;font-weight:700;">${html}</${tag}>`;
+    `<${tag} style="margin:${margin};font-family:${head};font-size:${size}px;line-height:1.25;font-weight:700;">${compounds(html)}</${tag}>`;
   const row = (html: string, pad = `0 ${GUTTER}px 20px`) =>
     `<tr><td style="padding:${pad};">${html}</td></tr>`;
   const box = (tone: EmailTone, html: string, border = '') =>
@@ -158,10 +172,20 @@ function renderHtml(email: EmailDocument): string {
     const align = (k: number) => (t.numeric[k] ? 'right' : 'left');
     const cell = 'padding:6px 8px;vertical-align:top;';
     const line = `border-bottom:1px solid ${theme.muted.foreground};`;
+    // A word of eight letters or more may break, so that a chart of three series fits a phone of
+    // 320 px. A shorter word, a date and a figure stay whole: if every heading could break, the
+    // narrow first column would write "2021" as "20" above "21".
+    const words = (text: string) =>
+      text
+        .split(/((?=\S*\p{L})\S{8,})/u)
+        .map((w, i) =>
+          i % 2 ? `<span style="word-break:break-word;${HYPHENS}">${esc(w)}</span>` : esc(w)
+        )
+        .join('');
     const headings = t.columns
       .map(
         (c, k) =>
-          `<th scope="col" style="${cell}text-align:${align(k)};font-weight:700;border-bottom:2px solid ${theme.body.foreground};">${esc(c)}</th>`
+          `<th scope="col" style="${cell}text-align:${align(k)};font-weight:700;border-bottom:2px solid ${theme.body.foreground};">${words(c)}</th>`
       )
       .join('');
     const rows = t.rows
@@ -170,13 +194,13 @@ function renderHtml(email: EmailDocument): string {
           `<tr>${r
             .map((c, k) =>
               k === 0
-                ? `<th scope="row" style="${cell}${line}text-align:left;font-weight:400;">${esc(c)}</th>`
-                : `<td style="${cell}${line}text-align:${align(k)};">${esc(c)}</td>`
+                ? `<th scope="row" style="${cell}${line}text-align:left;font-weight:400;">${words(c)}</th>`
+                : `<td style="${cell}${line}text-align:${align(k)};">${t.numeric[k] ? esc(c) : words(c)}</td>`
             )
             .join('')}</tr>`
       )
       .join('');
-    return `<table width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;font-size:15px;line-height:1.4;"><thead><tr>${headings}</tr></thead><tbody>${rows}</tbody></table>`;
+    return `<table width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;font-size:15px;line-height:1.4;word-break:normal;"><thead><tr>${headings}</tr></thead><tbody>${rows}</tbody></table>`;
   };
 
   const blockHtml = (b: EmailBlock): string => {
@@ -292,7 +316,7 @@ function renderHtml(email: EmailDocument): string {
           '</td></tr>',
         ]),
     '<tr><td align="center" style="padding:0 8px 24px;">',
-    `<table role="presentation" width="${WIDTH}" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:${WIDTH}px;background-color:${theme.body.background};color:${theme.body.foreground};font-family:${SANS};font-size:17px;line-height:1.55;">`,
+    `<table role="presentation" width="${WIDTH}" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:${WIDTH}px;background-color:${theme.body.background};color:${theme.body.foreground};font-family:${SANS};font-size:17px;line-height:1.55;word-break:break-word;">`,
     `<tr><td style="padding:16px ${GUTTER}px;background-color:${theme.primary.background};font-size:18px;font-weight:700;"><a href="${esc(email.site.url)}" style="color:${theme.primary.foreground};text-decoration:none;">${esc(email.site.name)}</a></td></tr>`,
     row(
       heading('h1', esc(email.title), 32, '0') +

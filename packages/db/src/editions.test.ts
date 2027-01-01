@@ -24,7 +24,7 @@ import {
   runSuffix,
 } from '@mycel/core/testing';
 import { createDb, createUnitOfWork, uuidv7Ids } from './index.js';
-import { requireDatabase, testTenant } from './testing.js';
+import { closeTenantWork, requireDatabase, testTenant } from './testing.js';
 
 const { skip, operator: operatorUrl, app: appUrl } = requireDatabase('app');
 const HOUR = 60 * 60 * 1000;
@@ -34,8 +34,10 @@ describe.skipIf(skip)('newsletter editions in Postgres (ADR 042)', () => {
   it('reserves archives per list and locale in both representations', async () => {
     const owner = createDb(operatorUrl);
     const app = createDb(appUrl);
+    const made: string[] = [];
     try {
       const tenant = await testTenant(owner, `archive-${runSuffix()}`, { locales: ['nl', 'en'] });
+      made.push(tenant.id);
       const uow = createUnitOfWork(app, {
         clock: new FakeClock(),
         ids: uuidv7Ids,
@@ -65,6 +67,8 @@ describe.skipIf(skip)('newsletter editions in Postgres (ADR 042)', () => {
       const old = { q: 'ouderij', locale: 'nl' };
       expect((await invoker.run(useCases.findPublished, visitor, old)).total).toBe(0);
     } finally {
+      // The four editions it sends would go out with the next worker on this database.
+      await closeTenantWork(owner, made);
       await app.destroy();
       await owner.destroy();
     }
