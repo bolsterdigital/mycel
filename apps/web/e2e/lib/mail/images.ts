@@ -21,6 +21,27 @@ const chart = (name: string) => ({
   props: BLOCK_DEFINITIONS.chart.examples.find((e) => e.name === name)!.props,
 });
 
+/** The widest table a phone of 320 px holds: three series, each named by a long word. */
+const threeSeries = {
+  ...chart('chart-line'),
+  props: {
+    ...chart('chart-line').props,
+    table: {
+      columns: [
+        { nl: 'Jaar', en: 'Year' },
+        { nl: 'Energiebesparing', en: 'Energy saving' },
+        { nl: 'Woningbouw', en: 'Housing' },
+        { nl: 'Handtekeningen', en: 'Signatures' },
+      ],
+      rows: [
+        [{ nl: '2024', en: '2024' }, 2568, 3852, 5136],
+        [{ nl: '2025', en: '2025' }, 5136, 7704, 10272],
+        [{ nl: '2026', en: '2026' }, 7704, 11556, 15408],
+      ],
+    },
+  },
+};
+
 async function testMail(subject: string): Promise<{ html: string; text: string }> {
   const dir = process.env['MAIL_SPOOL_DIR'];
   if (!dir) throw new Error('MAIL_SPOOL_DIR is not set; run through scripts/e2e/e2e.mjs');
@@ -40,13 +61,13 @@ export async function exerciseMailImages(page: Page, project: string) {
     type: 'article' as const,
     defaultLocale: 'nl',
     locales: ['nl', 'en'],
-    // A word and an address wider than a phone: `fits-a-phone.ts` measures the test mail.
+    // A word, an address and a table wider than a phone: `fits-a-phone.ts` measures the test mail.
     title: { nl: `Gemeenteraadsverkiezingen ${stamp}`, en: subject },
     lead: {
       nl: `Twee grafieken, zie https://example.org/${'a1b2c3d4'.repeat(8)}`,
       en: 'Two charts.',
     },
-    blocks: [chart('chart-line'), chart('chart-bars')],
+    blocks: [threeSeries, chart('chart-bars')],
     delivery: { web: true, email: { listId: 'newsletter', subject: { nl: subject, en: subject } } },
   };
   const id = await withInvoker(async (invoker) => {

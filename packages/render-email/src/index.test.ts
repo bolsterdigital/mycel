@@ -89,8 +89,30 @@ describe('render-email', () => {
     expect(html).toContain(
       '>De <span style="-webkit-hyphens:auto;hyphens:auto;">Nieuwjaarsbijeenkomst</span> &lt;in&gt; Otterdam</h1>'
     );
-    expect(html.match(/hyphens:auto;">/g)).toHaveLength(1);
+    expect(html.match(/<span style="-webkit-hyphens/g)).toHaveLength(1);
     expect(html).toMatch(/<table width="100%"[^>]*;word-break:normal;"><thead>/);
+  });
+
+  it('breaks only a long word in a data table, never a year, a date or a figure', () => {
+    const chart = fixture.examples.find((e) => e.type === 'chart' && e.locale === 'nl')!.email;
+    const table = {
+      columns: ['Jaar', 'Energiebesparing', 'Partij <en> kandidaat'],
+      rows: [
+        ['2021', '1.234.567', 'Partijvoorzitter'],
+        ['01-01-2026', '12', 'Kort'],
+      ],
+      numeric: [false, true, false],
+    };
+    const { html } = renderEmail({
+      ...chart,
+      blocks: chart.blocks.map((b) => (b.type === 'chart' ? { ...b, table } : b)),
+    });
+    const style = 'word-break:break-word;-webkit-hyphens:auto;hyphens:auto;';
+    const broken = [...html.matchAll(new RegExp(`<span style="${style}">([^<]*)</span>`, 'g'))];
+    expect(broken.map((m) => m[1])).toEqual(['Energiebesparing', 'kandidaat', 'Partijvoorzitter']);
+    for (const whole of ['Jaar', '2021', '01-01-2026', '1.234.567', 'Kort'])
+      expect(html).toContain(`;">${whole}</t`);
+    expect(html).toContain(';">Partij &lt;en&gt; <span');
   });
 
   it('keeps every style inline and every link absolute', () => {
@@ -175,7 +197,9 @@ describe('render-email', () => {
       ],
     });
     expect(html).not.toContain('<img src=x');
-    expect(html.match(/&lt;img src=x onerror=alert\(1\)&gt;&amp;&quot;&#39;/g)).toHaveLength(7);
+    // The table puts its own span around a long word; without it each text is one escaped string.
+    const bare = html.replace(/<\/?span\b[^>]*>/g, '');
+    expect(bare.match(/&lt;img src=x onerror=alert\(1\)&gt;&amp;&quot;&#39;/g)).toHaveLength(7);
     expect(html).toContain('#block-a&quot;b"');
     expect(html).toContain('<th scope="col"');
     expect(html).toContain('<th scope="row"');
