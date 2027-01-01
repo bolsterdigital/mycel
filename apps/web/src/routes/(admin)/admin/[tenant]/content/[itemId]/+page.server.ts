@@ -214,7 +214,7 @@ export const load: PageServerLoad = async ({ parent, locals, params, url, cookie
       type: b.type,
       naming: blockNaming(b, work, doc.defaultLocale, options.media),
       summary: summaryOf(b, read),
-      preview: previewOf(b, read, options),
+      preview: previewOf(b, read, { ...options, ...refs.choices }),
       image: imageRestOf(b, read, options.media, doc.locales, options.people),
       text: refs.rest(b, blockPrefix(b.id)),
       duplicable: !SINGLE.has(b.type),

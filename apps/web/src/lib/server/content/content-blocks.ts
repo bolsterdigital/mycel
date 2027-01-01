@@ -266,8 +266,16 @@ export interface BlockPreview {
 export function previewOf(
   block: Block,
   locale: string,
-  references?: { people: Option[]; personGroups: Option[] }
+  references?: {
+    people: Option[];
+    personGroups: Option[];
+    podcastChoices?: readonly Option[] | null;
+  }
 ): BlockPreview {
+  if (block.type === 'podcast') {
+    const shown = references?.podcastChoices?.find((p) => p.id === block.props.podcastId);
+    return { text: shown?.label ?? '', entries: [], mediaId: null };
+  }
   if (block.type === 'people-grid') {
     const entries =
       block.props.source === 'group'
