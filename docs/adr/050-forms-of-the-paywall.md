@@ -1,6 +1,6 @@
 # ADR 050 - The form of a paywall is a message; only an article's access closes its text
 
-- **Status**: proposed
+- **Status**: accepted
 - **Date**: 2027-01-01
 - **Builds on**: [ADR 016](016-readers-access-and-paywall.md) (readers, access per item, no paywall made of styling), [ADR 018](018-precise-editorial-operations.md) rules 5 to 8 (capabilities, explicit teaser, every representation, caches), [ADR 028](028-durable-content-bulk-plans.md) (bulk plans), [ADR 045](045-announcement-bar.md) rule 7 (an item that keeps the bar off)
 - **Supersedes**: the part of ADR 016 rule 4 that counts metered articles in "a first-party functional cookie plus the reader session". Counting is in the browser only (rule 6). The rest of that rule stands.
@@ -39,7 +39,11 @@ The danger is in the word "paywall". A message that darkens an open article and 
 
    It waits until an open consent banner is answered. It never appears on load, and never on an article too short to have a boundary with text after it.
 
-6. **Counting happens in the browser and stays there.** One entry in `localStorage` per site holds the month, the ids of the articles read past the boundary this month (never more than the limit, 1 to 20), when the message was last closed and whether this browser signed up or signed in. Reading an article twice counts once. Nothing of it is sent, logged or measured, and no server code reads it. Closing keeps the message away for 30 days; signing up or signing in on this browser for a year, and the article opens at once. So the newsletter is enough to read on after the free articles; who wants to ask for money there closes the article.
+6. **Counting happens in the browser and stays there.** One entry in `localStorage` per site holds the month, the ids of the articles read past the boundary this month (never more than the limit, 1 to 20), when the message was last closed, and two separate marks: this browser signed up for the newsletter or signed in, and it signed in as a reader who holds a paid tier. Reading an article twice counts once. Nothing of it is sent, logged or measured, and no server code reads it. Closing a `closable` message keeps it away for 30 days. Signing up or signing in keeps it away for a year.
+   - **What opens a `metered` article is the site's choice** (the maintainer, 2027-01-01), `opensWith` in the setting. With `newsletter`, where every site starts, the first mark is enough: signing up or signing in opens the article at once, and for a year. With `subscription` only the second mark opens it. Signing up still works there and the message says that it does not open the article; the subscription stands first and the newsletter last, as on the hard wall. Signing in with an account that holds no paid tier opens nothing either, since anyone can make one.
+   - **The second mark** is set by the reader's own page after signing in, which is personal and already knows the grants; a tier given as `comp` or `gift` counts. The article page learns nothing about the reader. The mark holds for a year and is not withdrawn when the membership ends, until that reader's own page is opened again in this browser. That is accepted, because the text is public.
+   - **Changing the choice** works from the next page view, in both directions, because the marks are kept apart.
+   - **`subscription` stays soft.** It changes what the message asks, not who can read the text. Who wants the text itself to be paid for closes the article.
    - **Cleared storage, a private window, another browser**: the count starts again. That is accepted, because the text is public. We take no fingerprint and no address to prevent it.
    - **Storage refused**: every article is the first one; `metered` shows nothing.
    - **Consent**: remembering a closed message and a free sample that the visitor asked to read is treated as functional, so no banner. The French regulator names the sample of a paying site as exempt; we found no such sentence from the Dutch one. The admin therefore names what is kept in the browser, so a site can put it in its privacy statement.
@@ -60,7 +64,7 @@ The danger is in the word "paywall". A message that darkens an open article and 
    - **the subscription**: a link to the page of a tier that sells (ADR 016, 2026-11-18). It says "Become a member" only while the site can take a payment. Otherwise it says "See the subscription";
    - **signing in**, for who already has an account, when the site has closed articles.
 
-   Title and text are the site's own per locale, with a proposal from the catalogue. The hard wall has words of its own, puts the subscription first and the newsletter last, since that does not open the article, and never has "Read on". Without anything to offer a soft form cannot be switched on.
+   Title and text are the site's own per locale, with a proposal from the catalogue. The hard wall has words of its own, puts the subscription first and the newsletter last, since that does not open the article, and never has "Read on". Without anything to offer a soft form cannot be switched on, and `opensWith: subscription` cannot be chosen without a subscription to offer. While the site cannot take a payment that choice is allowed and the admin says what it means: after the free articles a new reader waits for the next month.
 
 9. **A site that cannot take a payment says so before anyone fills in a form.** `form.get` reports for a membership form whether a payment can start now: the site may take money, and it has an active payment connection. While it cannot, the page still shows the tier and its prices, says that subscribing is not possible yet, and shows no field or button to pay. An installation with the fake provider keeps its trial checkout, which says it is one.
 
@@ -71,7 +75,7 @@ The danger is in the word "paywall". A message that darkens an open article and 
 ## Examples
 
 - **From hard to closable.** A site with 40 closed articles changes its form. They stay closed and still show the wall. The next new article starts open.
-- **Metered, three a month.** Noor reads three articles past the boundary. On the fourth the text stops there and she is offered the newsletter. She opens the third again and reads it whole.
+- **Metered, three a month.** Noor reads three articles past the boundary. On the fourth the text stops there and she is offered the newsletter. She opens the third again and reads it whole. She signs up and the fourth opens. On a site that chose `subscription` she would get the newsletter and the fourth would stay shut until she is a member or the month ends.
 - **The same article in a feed reader.** It shows the title and summary, as it does for every article, and its link opens the page.
 - **A demo site without a payment account.** The message offers the newsletter and "See the subscription". That page shows € 5 per month and "You cannot subscribe here yet".
 
@@ -79,6 +83,8 @@ The danger is in the word "paywall". A message that darkens an open article and 
 
 - **One setting that decides both**, with `hard` closing everything that is not marked open: one change of form would open or close the whole archive, and the safety of each article would hang on a row outside its revision.
 - **Counting on the server**, by cookie, address or session: every open article becomes a personal response outside the shared cache, and we would hold who read what.
+- **The newsletter always enough, or never**: the first takes a choice from a newsroom that lives on subscriptions, the second loses the addresses of the people who read most. Each is right for some site.
+- **Any sign-in enough with `subscription`**: an account is free, so the choice would mean nothing.
 - **A cookie for the count**: sent with every request while nobody at the other end needs it.
 - **Keeping the text back after the free articles**: that is a hard wall with a counter a visitor can reset, and it needs the server to count. A site that wants the text closed closes it.
 - **Marking metered articles as not free in structured data**: every crawler and visitor gets the whole text, so it would not be true.
