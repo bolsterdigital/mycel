@@ -25,7 +25,7 @@ import { login } from '../login';
 import { block as editBlock, editorReady, save as saveBlock } from '../editor';
 import { transitionSettled } from '../navigation/transition';
 import { shareCardOf } from '../published/share-cards';
-import { exerciseOpeningRows } from './opening-rows';
+import { exerciseOpeningRows } from '../overview/opening-rows';
 
 export const LONG = 'Zes nieuwe faunapassages in één jaar';
 
@@ -266,7 +266,7 @@ export async function exerciseOverviewCards(page: Page) {
 }
 
 /** The registered opening shows the same five destinations with or without the router; then the
- *  rows of an opening on a site of its own (opening-rows.ts). */
+ *  rows of an opening on a site of its own (`../overview/opening-rows.ts`). */
 export async function exerciseEditorialOpening(page: Page) {
   test.setTimeout(60_000); // five destinations by keyboard, then a site of its own at three sizes
   const opening = page.locator('.overview-opening');
