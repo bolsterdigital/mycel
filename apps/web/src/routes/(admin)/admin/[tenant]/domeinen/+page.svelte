@@ -380,7 +380,9 @@
                   : t('admin.domains.sending.warmUp.start')}
               </p>
             {/if}
-            <p>{t('admin.domains.sending.records.intro')}</p>
+            {#if !d.verifiedAt}
+              <p>{t('admin.domains.sending.records.intro')}</p>
+            {/if}
             {#each d.records as record, i (record.name)}
               <h4>{purpose(d.records, i)}</h4>
               <ul class="ui-badges">
