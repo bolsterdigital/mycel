@@ -43,7 +43,7 @@ describe('validation boundary', () => {
       access: { level: 'public', teaser: 'lead' },
       delivery: { web: true },
       authorIds: [],
-      sectionId: null,
+      sectionIds: [],
       tags: [],
       corrections: [],
     });

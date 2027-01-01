@@ -130,7 +130,7 @@ export async function editorRelationships(
     locale,
     !!article,
     article?.authorIds ?? [],
-    article?.sectionId ?? ''
+    article?.sectionIds[0] ?? ''
   );
   const organisations =
     doc.type === 'page' && doc.profile === 'vacancy'

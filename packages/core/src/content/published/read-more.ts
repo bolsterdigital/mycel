@@ -1,7 +1,7 @@
 // "Read more" under a published article (MY-304, brief read-more): up to three other articles, the
-// newest of the article's own section first, filled up with the newest of the site. Read with the
-// item, like the dossier boxes (`dossier.ts`), so the site, the read route and MCP carry the same
-// cards and the site's ETag, which hashes the render model, moves when a new article appears.
+// newest of the article's own sections first, each once, filled up with the newest of the site.
+// Read with the item, like the dossier boxes (`dossier.ts`), so the site, the read route and MCP
+// carry the same cards and the site's ETag, which hashes the render model, moves when a new article appears.
 //
 // What shows is what an overview would show: published in this locale, outside the trash, a
 // restricted article as its teaser card (`cardEntry` reads `cardDocument`). Never the article
@@ -36,9 +36,9 @@ export async function readMore(
   if (general.readMore === 'off') return [];
   const exclude = [itemId, ...episodes, ...dossiers.flatMap((d) => d.members.map((m) => m.id))];
   const base = { locale, type: 'article' as const, order: 'newest' as const, restricted: true };
-  const rows = doc.sectionId
+  const rows = doc.sectionIds.length
     ? await ctx.content.publishedCards(
-        { ...base, sectionId: doc.sectionId, exclude },
+        { ...base, sectionIds: doc.sectionIds, exclude },
         0,
         READ_MORE_CARDS
       )

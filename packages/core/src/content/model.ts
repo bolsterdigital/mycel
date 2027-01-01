@@ -312,6 +312,9 @@ export type DocumentHeader = (typeof DOCUMENT_HEADERS)[number];
 export const PAGE_LAYOUTS = ['reading', 'frame'] as const;
 export type PageLayout = (typeof PAGE_LAYOUTS)[number];
 
+/** How many sections an article stands in at most (ADR 012 rule 1, amended 2026-12-28). */
+export const MAX_SECTIONS = 5;
+
 function documentSchemas<B extends typeof Block | typeof BlockInput>(block: B) {
   const base = {
     title: localized(z.string().min(1).max(200)),
@@ -390,7 +393,12 @@ function documentSchemas<B extends typeof Block | typeof BlockInput>(block: B) {
         .max(20)
         .refine((a) => new Set(a).size === a.length, 'content.authors.duplicate')
         .default([]),
-      sectionId: Uuid.nullable().default(null),
+      /** In the editor's order; a card shows the first (ADR 012 rule 1, amended 2026-12-28). */
+      sectionIds: z
+        .array(Uuid)
+        .max(MAX_SECTIONS)
+        .refine((a) => new Set(a).size === a.length, 'content.sections.duplicate')
+        .default([]),
       /** The podcast it belongs to, as an episode or as news (ADR 046 rule 2); absent: none. */
       podcast: PodcastLink.optional(),
       series: localized(z.string().trim().min(1).max(160)).optional(),
@@ -667,8 +675,17 @@ export interface DocumentReference {
 }
 
 /**
+ * An article's sections with another first one, or none in its place; the rest stay, in order.
+ * For a front that offers one section: it writes the one it shows and leaves what it does not.
+ */
+export const withFirstSection = (ids: readonly string[], first: string | null): string[] => [
+  ...(first ? [first] : []),
+  ...ids.slice(1).filter((id) => id !== first),
+];
+
+/**
  * Every structured reference of a stored document (ADR 020 rule 7): the blocks' forms, items and
- * media, plus an article's authors, section, podcast and episode file, and an event's form. The
+ * media, plus an article's authors, sections, podcast and episode file, and an event's form. The
  * repositories derive `content_block_refs` from this on every revision insert, and migration 0017's backfill is its SQL twin.
  */
 export function documentReferences(doc: ContentDocument): DocumentReference[] {
@@ -679,7 +696,7 @@ export function documentReferences(doc: ContentDocument): DocumentReference[] {
     refs.push({ blockId: null, type: 'form', refId: doc.event.registration.formId });
   if (doc.type === 'article') {
     for (const id of doc.authorIds) refs.push({ blockId: null, type: 'author', refId: id });
-    if (doc.sectionId) refs.push({ blockId: null, type: 'section', refId: doc.sectionId });
+    for (const id of doc.sectionIds) refs.push({ blockId: null, type: 'section', refId: id });
     if (doc.podcast) refs.push({ blockId: null, type: 'podcast', refId: doc.podcast.podcastId });
     if (doc.podcast?.kind === 'episode' && doc.podcast.audioId)
       refs.push({ blockId: null, type: 'episode_audio', refId: doc.podcast.audioId });

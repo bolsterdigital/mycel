@@ -3,7 +3,7 @@
 // revision. Rejected: calling a provider from a use case, which holds an RLS transaction open.
 
 import { z } from 'zod';
-import { ContentDocument } from '../content/model.js';
+import { ContentDocument, withFirstSection } from '../content/model.js';
 import {
   TranslationResult,
   TranslationTargets,
@@ -360,15 +360,19 @@ export const acceptSuggestion = defineUseCase({
         !offered.candidates.some((c) => c.id === row.value)
       )
         return refuse('conflict', 'stale');
-      // Already in that section: nothing to write, the proposal is still taken.
+      // Already its first section: nothing to write, the proposal is still taken. Otherwise it
+      // takes the place of the one the editor sees, and the article's other sections stay.
       const revisionId =
-        doc.sectionId === row.value
+        doc.sectionIds[0] === row.value
           ? revision.id
           : (
               await writeRevision(
                 ctx,
                 item,
-                ContentDocument.parse({ ...doc, sectionId: row.value }),
+                ContentDocument.parse({
+                  ...doc,
+                  sectionIds: withFirstSection(doc.sectionIds, row.value),
+                }),
                 provenance('section')
               )
             ).revision.id;

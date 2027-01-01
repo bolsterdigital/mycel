@@ -84,7 +84,7 @@ export async function observeSearch(
     type: 'article',
     defaultLocale: 'nl',
     locales: ['nl'],
-    sectionId: section.id,
+    sectionIds: [section.id],
     title: { nl: 'Fietspad voor leden' },
     lead: { nl: 'De wethouder schrijft alleen voor leden.' },
     access: { level: 'members' },
@@ -236,20 +236,24 @@ async function observeFilters(invoker: Invoker, admin: Principal, clock: Clock, 
   const longAgo = new Date(clock.now().getTime() - 20 * 86_400_000);
   await make(
     'zebra-oud',
-    article({ sectionId: verkeer, title: { nl: 'Zebrapad van toen' } }),
+    article({ sectionIds: [verkeer], title: { nl: 'Zebrapad van toen' } }),
     longAgo
   );
   await make(
     'zebra-video',
     article({
-      sectionId: verkeer,
+      sectionIds: [verkeer],
       title: { nl: 'Het zebrapad op video' },
       presentation: { profile: 'media' },
     })
   );
   await make(
     'zebra-sport',
-    article({ sectionId: sport.id, title: { nl: 'Hardlopen' }, lead: { nl: 'Over het zebrapad.' } })
+    article({
+      sectionIds: [sport.id],
+      title: { nl: 'Hardlopen' },
+      lead: { nl: 'Over het zebrapad.' },
+    })
   );
   await make(
     'zebra-pagina',
@@ -258,7 +262,7 @@ async function observeFilters(invoker: Invoker, admin: Principal, clock: Clock, 
   await make(
     'zebra-leden',
     article({
-      sectionId: sport.id,
+      sectionIds: [sport.id],
       title: { nl: 'Besloten' },
       lead: { nl: 'Voor steuners.' },
       access: { level: 'members' },

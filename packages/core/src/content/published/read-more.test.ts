@@ -55,11 +55,11 @@ describe('read more under an article (MY-304)', () => {
 
   it('shows its own section newest first, then fills up with the site newest', async () => {
     const [city, sport] = [await section('stad'), await section('sport')];
-    await item('stad-oud', { sectionId: city });
-    await item('sport-1', { sectionId: sport });
-    await item('stad-nieuw', { sectionId: city });
+    await item('stad-oud', { sectionIds: [city] });
+    await item('sport-1', { sectionIds: [sport] });
+    await item('stad-nieuw', { sectionIds: [city] });
     await item('los', {});
-    await item('stuk', { sectionId: city });
+    await item('stuk', { sectionIds: [city] });
     expect(await slugs('stuk')).toEqual(['stad-nieuw', 'stad-oud', 'los']);
     // Without a section it is the site's newest, never the article itself.
     await item('zonder', {});
@@ -105,12 +105,12 @@ describe('read more under an article (MY-304)', () => {
   it('pages a public archive by first publication in the requested locale, using teaser cards', async () => {
     const city = await section('stad');
     await section('leeg');
-    await item('stad-oud', { sectionId: city });
-    await item('engels', { sectionId: city }, ['en']);
-    await item('concept', { sectionId: city }, []);
+    await item('stad-oud', { sectionIds: [city] });
+    await item('engels', { sectionIds: [city] }, ['en']);
+    await item('concept', { sectionIds: [city] }, []);
     await item('los', {});
     await item('leden', {
-      sectionId: city,
+      sectionIds: [city],
       lead: { nl: 'Alleen de inleiding.' },
       access: { level: 'members', teaser: 'lead' },
       blocks: [{ type: 'heading', version: 1, props: { text: { nl: 'SENTINEL-BODY' } } }],

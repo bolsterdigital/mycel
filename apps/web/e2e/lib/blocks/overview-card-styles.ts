@@ -120,7 +120,7 @@ export async function exerciseCardStyles(page: Page, stamp: string) {
           locales: ['nl'],
           title: { nl: title },
           lead: { nl: `Kort over ${title.toLowerCase()}, in één zin die op een kaart past.` },
-          sectionId: section.id,
+          sectionIds: [section.id],
           ...(featuredImageId ? { featuredImageId } : {}),
           blocks: [],
         },

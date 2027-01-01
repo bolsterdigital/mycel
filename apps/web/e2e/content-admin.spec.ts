@@ -785,12 +785,12 @@ test.describe('content-admin', () => {
       locales: ['nl'],
       blocks: [],
       authorIds,
-      sectionId: oldSection.id,
+      sectionIds: [oldSection.id],
     });
     const saved = async () =>
       (
         await callApi<{
-          revision: { document: { authorIds: string[]; sectionId: string | null } };
+          revision: { document: { authorIds: string[]; sectionIds: string[] } };
         }>(request, 'content.item.get', { itemId: item.id })
       ).revision.document;
 
@@ -802,7 +802,7 @@ test.describe('content-admin', () => {
     await page.locator('#title\\.nl').fill('Alleen de titel');
     await reloadsEditor(page, () => save(page));
     await expect(page).toHaveURL(new RegExp(`${item.id}\\?saved$`));
-    expect(await saved()).toMatchObject({ authorIds, sectionId: oldSection.id });
+    expect(await saved()).toMatchObject({ authorIds, sectionIds: [oldSection.id] });
 
     // Another editor changes the title after this form was opened: a conflict on the title only,
     // and the off-page choices of this editor's post (beyond the directory page) come back.
@@ -845,7 +845,7 @@ test.describe('content-admin', () => {
     expect(await saved()).toMatchObject({
       title: { nl: 'Mijn artikel bij conflict' },
       authorIds,
-      sectionId: oldSection.id,
+      sectionIds: [oldSection.id],
     });
 
     // An explicit change still works: one author off, one on, the rest keeps its order.
@@ -856,7 +856,7 @@ test.describe('content-admin', () => {
     await expect(page).toHaveURL(new RegExp(`${item.id}\\?saved$`));
     const after = await saved();
     expect(after.authorIds).toEqual([second.id, old.id, fresh.id]);
-    expect(after.sectionId).toBeNull();
+    expect(after.sectionIds).toEqual([]);
   });
 
   // A redaction with a hundred authors (the seed has that many): the list is a box, the chosen stand

@@ -320,7 +320,7 @@ For all three mails:
 
 ## Follow a section or a podcast
 
-The second automation of ADR 010 rule 10 (`packages/core/src/mailing/follow.ts`, migrations 0097 and 0126): a section or a podcast names a signup form, and the confirmed members of that form's list hear of each new article in the section or each new episode of the podcast. The three use cases take either a `sectionId` or a `podcastId`.
+The second automation of ADR 010 rule 10 (`packages/core/src/mailing/follow.ts`, migrations 0097 and 0126): a section or a podcast names a signup form, and the confirmed members of that form's list hear of each new article in the section or each new episode of the podcast. The three use cases take either a `sectionId` or a `podcastId`. An article in several sections is announced to the followers of its first one only.
 
 | Use case                | Needs             | Does                                                                                                                                      |
 | ----------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |

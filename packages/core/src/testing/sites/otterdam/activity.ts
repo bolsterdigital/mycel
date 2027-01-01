@@ -334,7 +334,7 @@ export const OTTERDAM_ACTIVITY_ITEMS: ItemDef[] = [
         'Our winter appeal has started, the petition goes to the water managers and in March we go otter spotting.'
       ),
       authorIds: [r.person('anouk')],
-      sectionId: r.section('nieuws'),
+      sectionIds: [r.section('nieuws')],
       tags: [],
       delivery: {
         web: true,

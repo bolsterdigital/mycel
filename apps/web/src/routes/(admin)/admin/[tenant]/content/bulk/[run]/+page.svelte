@@ -70,9 +70,9 @@
             >{t(`admin.content.bulk.operation.${slot.selection.operation.kind}` as const)}
             {#if slot.selection.operation.kind === 'save' && slot.preview.candidate?.type === 'article'}
               <p>
-                {t('admin.content.bulk.section')}: {slot.preview.candidate.sectionId
-                  ? data.sections[slot.preview.candidate.sectionId]
-                  : t('admin.content.bulk.noSection')}
+                {t('admin.content.bulk.section')}: {slot.preview.candidate.sectionIds
+                  .map((id) => data.sections[id])
+                  .join(', ') || t('admin.content.bulk.noSection')}
               </p>
             {/if}
           </td>

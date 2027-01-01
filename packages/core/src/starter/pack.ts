@@ -62,7 +62,7 @@ export function campaignPack(input: StarterInput, now: Date): SiteDefinition {
       lead: l(lead),
       ...opensWith(refs, photo),
       authorIds: [],
-      sectionId: null,
+      sectionIds: [],
       tags: [],
       blocks: [prose(paragraphs)],
     }),

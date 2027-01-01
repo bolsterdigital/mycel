@@ -335,8 +335,8 @@ export interface Database extends AssistTables {
     teaser: string | null;
     access_level: 'public' | 'members' | 'tier';
     tier_ids: string[];
-    /** The revision's section and article profile, for the search facets (0094). */
-    section_id: string | null;
+    /** The revision's sections (0132) and article profile (0094), for the search facets. */
+    section_ids: string[];
     profile: string | null;
   };
   /** Old addresses of published items (0062): the slug stays held and forwards to the item. */

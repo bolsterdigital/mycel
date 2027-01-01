@@ -51,7 +51,7 @@ describe('a list without the document of a row', () => {
 
     const { items } = await list({});
     expect(items).toHaveLength(1);
-    expect(items[0]).toMatchObject({ id: item.id, authorIds: [], sectionId: null, tags: [] });
+    expect(items[0]).toMatchObject({ id: item.id, authorIds: [], sectionIds: [], tags: [] });
     expect(items[0]!.translations).toEqual({});
     expect(log.lines).toContainEqual(
       expect.objectContaining({

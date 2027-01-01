@@ -266,7 +266,7 @@ export async function seedSampleArticle(invoker, admin, useCases, uow) {
           en: 'Why the neighbourhood wants more green.',
         },
         authorIds: [authorId],
-        sectionId,
+        sectionIds: [sectionId],
         blocks: [
           {
             type: 'rich-text',

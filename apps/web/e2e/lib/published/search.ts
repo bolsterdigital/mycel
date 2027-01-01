@@ -85,7 +85,7 @@ export async function exercisePublicSearch(page: Page) {
       {
         type: 'article',
         title: { nl: 'Bomen en banken', en: 'Trees' },
-        sectionId: section.id,
+        sectionIds: [section.id],
         blocks: [{ type: 'rich-text', version: 1, props: { content: { nl: para(body) } } }],
       },
       ['nl']

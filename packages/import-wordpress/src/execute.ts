@@ -234,7 +234,7 @@ export async function execute(
       delete presentation.action;
     }
     if (Array.isArray(doc.authorIds)) doc.authorIds = doc.authorIds.filter((r) => known(r));
-    if (typeof doc.sectionId === 'string' && !known(doc.sectionId)) doc.sectionId = null;
+    if (Array.isArray(doc.sectionIds)) doc.sectionIds = doc.sectionIds.filter((r) => known(r));
     if (Array.isArray(doc.dossiers)) {
       const dossiers = (doc.dossiers as { itemId: string }[]).filter(({ itemId }) => {
         if (!known(itemId)) at({ code: 'dossier.unlinked', detail: 'dossier page not created' });

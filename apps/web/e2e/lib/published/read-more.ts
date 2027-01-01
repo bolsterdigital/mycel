@@ -25,7 +25,7 @@ async function article(principal: Principal, slug: string, sectionId?: string) {
         title: { nl: `Stuk ${slug}`, en: `Story ${slug}` },
         lead: { nl: `Over ${slug}.`, en: `About ${slug}.` },
         blocks: [],
-        ...(sectionId ? { sectionId } : {}),
+        ...(sectionId ? { sectionIds: [sectionId] } : {}),
       } as never,
     });
     for (const locale of ['nl', 'en'])

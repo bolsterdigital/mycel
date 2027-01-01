@@ -345,8 +345,9 @@ export async function referenceIssues(
           message: 'content.reference.author-organisation',
           params: { id },
         });
-    if (doc.sectionId && !(await ctx.sections.get(doc.sectionId)))
-      issues.push({ path: 'sectionId', message: 'content.reference.section-unknown' });
+    for (const [i, id] of doc.sectionIds.entries())
+      if (!(await ctx.sections.get(id)))
+        issues.push({ path: `sectionIds.${i}`, message: 'content.reference.section-unknown' });
     if (doc.podcast) issues.push(...(await podcastLinkIssues(ctx, doc.podcast)));
   }
   // A dossier is a page with the `dossier` profile of this tenant, outside the trash: the read
@@ -628,7 +629,7 @@ const ListedItem = ContentItem.extend({
   /** Per locale of the latest revision; a locale it lacks is missing; empty when unreadable. */
   translations: z.record(z.string(), z.enum(['ok', 'behind'])),
   authorIds: z.array(z.string().guid()),
-  sectionId: z.string().guid().nullable(),
+  sectionIds: z.array(z.string().guid()),
   tags: z.array(z.string()),
 });
 
@@ -638,7 +639,7 @@ function listedItem(row: ItemRecord, doc: ContentDocument | undefined): z.infer<
     ...toContentItem(row),
     translations: doc ? listedTranslations(doc) : {},
     authorIds: article?.authorIds ?? [],
-    sectionId: article?.sectionId ?? null,
+    sectionIds: article?.sectionIds ?? [],
     tags: article?.tags ?? [],
   };
 }
@@ -649,7 +650,7 @@ export const listItems = defineUseCase({
   description:
     'List items a page at a time, newest first unless `sort` orders them; narrow by type, slug, `q` (in a title or the slug), the publication state of `locale`, the author, section or tag of the latest revision, when it was last saved, or where a translation stands; `total` counts every match. The translation filter refuses when more than ' +
     MAX_TRANSLATION_WALK +
-    ' items match the other filters: narrow those first. Each item says where its translations stand, and its latest authors, section and tags; an item whose latest document cannot be read says none of those and still lists.',
+    ' items match the other filters: narrow those first. Each item says where its translations stand, and its latest authors, sections and tags; an item whose latest document cannot be read says none of those and still lists.',
   requires: 'content:read',
   input: z.object({
     type: ContentType.optional(),

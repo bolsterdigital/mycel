@@ -196,6 +196,20 @@ export function upgradeBlockVersions(document: unknown): unknown {
   };
 }
 
+/**
+ * A stored document in today's shape, for every read of one: its blocks (`upgradeBlockVersions`)
+ * and an article's sections. Until 0132 a revision named at most one, as `sectionId`; it reads as
+ * a list of one and its row stays as it was saved (ADR 004 rule 5, ADR 012 rule 1 as amended
+ * 2026-12-28). Rejected: accepting `sectionId` in the schema, which OpenAPI and MCP would then
+ * offer to a caller beside the list it may contradict.
+ */
+export function upgradeStoredDocument(stored: unknown): unknown {
+  const document = upgradeBlockVersions(stored);
+  if (!document || typeof document !== 'object' || !('sectionId' in document)) return document;
+  const { sectionId, ...rest } = document;
+  return { ...rest, sectionIds: sectionId === null ? [] : [sectionId] };
+}
+
 /** A stored block: the id is required. */
 export const Block = blockSchema(BlockId) as z.ZodType<StoredBlock, StoredBlockIn>;
 export type Block = StoredBlock;

@@ -1,6 +1,6 @@
 // A section proposal sends only the article's lead in one locale and the id and title of every
 // section with a title in that locale; the model chooses one, the editor accepts it as a revision
-// that changes only `sectionId`. The fake model records the exact parts, so the data-minimisation
+// that changes only `sectionIds`. The fake model records the exact parts, so the data-minimisation
 // claim is checked on what actually crossed the model boundary.
 
 import { describe, expect, it } from 'vitest';
@@ -150,9 +150,9 @@ describe('section proposal', () => {
     });
     const after = await invoker.run(useCases.getItem, operator, { itemId: created.item.id });
     expect(after.revision.id).toBe(accepted.revisionId);
-    const { sectionId, ...restAfter } = after.revision.document as { sectionId: string };
-    const { sectionId: was, ...restBefore } = before.revision.document as { sectionId: null };
-    expect([was, sectionId]).toEqual([null, food.id]);
+    const { sectionIds, ...restAfter } = after.revision.document as { sectionIds: string[] };
+    const { sectionIds: was, ...restBefore } = before.revision.document as { sectionIds: string[] };
+    expect([was, sectionIds]).toEqual([[], [food.id]]);
     expect(restAfter).toEqual(restBefore);
     expect(after.revision.provenance).toEqual({
       suggestionId,
@@ -171,7 +171,7 @@ describe('section proposal', () => {
     const inFood = await invoker.run(useCases.updateItem, operator, {
       itemId: created.item.id,
       baseRevisionId: created.revision.id,
-      document: { ...created.revision.document, sectionId: food.id } as never,
+      document: { ...created.revision.document, sectionIds: [food.id] } as never,
     });
     const { suggestionId } = await invoker.run(useCases.suggestSection, operator, {
       itemId: created.item.id,
@@ -187,6 +187,31 @@ describe('section proposal', () => {
     expect(await invoker.run(useCases.getSuggestion, operator, { suggestionId })).toMatchObject({
       status: 'accepted',
     });
+  });
+
+  it('puts the proposed section first and keeps the sections behind the one it replaces', async () => {
+    const { invoker, created, run, food, politics } = await setup();
+    const sport = await invoker.run(useCases.createSection, operator, {
+      slug: 'sport-erbij',
+      title: { nl: 'Sport erbij' },
+    });
+    const both = await invoker.run(useCases.updateItem, operator, {
+      itemId: created.item.id,
+      baseRevisionId: created.revision.id,
+      document: { ...created.revision.document, sectionIds: [politics.id, sport.id] } as never,
+    });
+    const { suggestionId } = await invoker.run(useCases.suggestSection, operator, {
+      itemId: created.item.id,
+      baseRevisionId: both.revision.id,
+      locale: 'nl',
+    });
+    await run(suggestionId);
+    await invoker.run(useCases.acceptSuggestion, operator, {
+      suggestionId,
+      baseRevisionId: both.revision.id,
+    });
+    const after = await invoker.run(useCases.getItem, operator, { itemId: created.item.id });
+    expect(after.revision.document).toMatchObject({ sectionIds: [food.id, sport.id] });
   });
 
   it('needs a lead of 50 to 1,000 characters and two titled sections in the asked locale', async () => {

@@ -1,8 +1,24 @@
 // Immutable plans over Postgres, behind the same tenant transaction as content. Composite
 // foreign keys bind every resolved base/latest pointer; opaque refused ids resolve to nothing.
 import type { Kysely } from 'kysely';
-import { BulkPlan, BulkPhase, BulkResult, storedActor, type BulkPlanRepository } from '@mycel/core';
+import {
+  BulkPlan,
+  BulkPhase,
+  BulkResult,
+  storedActor,
+  upgradeStoredDocument,
+  type BulkPlanRepository,
+} from '@mycel/core';
 import type { Database } from './infra/schema.js';
+
+/**
+ * A stored part of a plan with the document under `key` in today's shape, as a revision is read:
+ * a plan is immutable and outlives the version that proposed it.
+ */
+const upgraded = (part: unknown, key: 'document' | 'candidate'): unknown =>
+  part && typeof part === 'object' && key in part
+    ? { ...part, [key]: upgradeStoredDocument((part as Record<string, unknown>)[key]) }
+    : part;
 
 export function bulkPlanRepository(trx: Kysely<Database>, tenantId: string): BulkPlanRepository {
   return {
@@ -163,12 +179,15 @@ export function bulkPlanRepository(trx: Kysely<Database>, tenantId: string): Bul
         locale: plan.locale,
         createdAt: new Date(plan.created_at).toISOString(),
         items: items.map((i) => ({
-          selection: i.selection,
+          selection: {
+            ...(i.selection as object),
+            operation: upgraded((i.selection as { operation: unknown }).operation, 'document'),
+          },
           resolvedItemId: i.item_id,
           baseRevisionId: i.base_revision_id,
           latestRevisionId: i.latest_revision_id,
           publication: i.publication,
-          preview: i.preview,
+          preview: upgraded(i.preview, 'candidate'),
         })),
       });
     },

@@ -67,17 +67,17 @@ describe.skipIf(skip)('read more in Postgres (MY-304)', () => {
             locale,
           });
       };
-      await item('stad-oud', { sectionId: section });
+      await item('stad-oud', { sectionIds: [section] });
       await item('los-oud');
       await item('leden', {
-        sectionId: section,
+        sectionIds: [section],
         access: { level: 'members', teaser: 'lead' },
         lead: { nl: 'Voor leden.' },
       });
-      await item('engels', { sectionId: section }, ['en']);
-      await item('concept', { sectionId: section }, []);
+      await item('engels', { sectionIds: [section] }, ['en']);
+      await item('concept', { sectionIds: [section] }, []);
       await item('los-nieuw');
-      await item('stuk', { sectionId: section });
+      await item('stuk', { sectionIds: [section] });
       const read = await invoker.run(
         useCases.getPublished,
         anonymousPrincipal(tenant, ['content:read']),

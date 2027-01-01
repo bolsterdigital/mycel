@@ -464,7 +464,7 @@ describe('content items', () => {
           type: 'article',
           lead: { nl: 'Kort gezegd.', en: 'EN-LEAD' },
           authorIds: [author.id],
-          sectionId: section.id,
+          sectionIds: [section.id],
           corrections: [{ date: '2026-10-01', text: { nl: 'Datum hersteld.', en: 'EN-FIX' } }],
         } as never,
         'story'
@@ -594,13 +594,23 @@ describe('content items', () => {
         systemPrincipal(OTHER, 't'),
         { slug: 'x', title: { nl: 'Elders' } }
       );
-      const sectioned = { ...pageDoc(), type: 'article' as const, sectionId: foreignSection.id };
+      const sectioned = { ...pageDoc(), type: 'article' as const, sectionIds: [foreignSection.id] };
       const sectionError = await create(sectioned as never).catch((e) => e);
       expect(sectionError).toMatchObject({
         code: 'invalid_input',
-        issues: [{ path: 'sectionId', message: 'content.reference.section-unknown' }],
+        issues: [{ path: 'sectionIds.0', message: 'content.reference.section-unknown' }],
       });
       expect(JSON.stringify(sectionError.issues)).not.toContain('Elders');
+      // At most five, each once; and the field a client knew before the list is refused.
+      const ids = Array.from({ length: 6 }, (_, i) => `01900000-0000-7000-8000-00000000000${i}`);
+      for (const over of [
+        { sectionIds: ids },
+        { sectionIds: [ids[0], ids[0]] },
+        { sectionId: null },
+      ])
+        await expect(
+          create({ ...pageDoc(), type: 'article', ...over } as never)
+        ).rejects.toMatchObject({ code: 'invalid_input' });
     });
 
     it('publishes an article without an author (ADR 012 rule 2, amended 2026-10-28)', async () => {
