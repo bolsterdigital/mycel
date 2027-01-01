@@ -54,12 +54,13 @@
   for (const type of ['mouseover', 'focusin', 'scroll'])
     document.addEventListener(type, placeLabels, { capture: true, passive: true });
 
-  // What opens over the page: the account in the bar, the menu on a phone. Escape closes it and
-  // gives the focus back to its button, and so does going on beside it, without that. On a wide
-  // screen the menu's button is not there, and neither is anything to close.
+  // What opens over the page: the account in the bar, the screens of Manage or Settings beside the
+  // menu and, on a phone, the menu itself. Escape closes it and gives the focus back to its button,
+  // and so does going on beside it, without that. The same <details> can stand in the page at
+  // another width, as Manage does in the menu of a phone. There it stays open.
   const over = () =>
     [...document.querySelectorAll('details[data-over-page][open]')].filter(
-      (panel) => panel.querySelector('summary').getClientRects().length
+      ({ lastElementChild }) => getComputedStyle(lastElementChild).position === 'absolute'
     );
   document.addEventListener('keydown', ({ key }) => {
     if (key !== 'Escape') return;
@@ -73,18 +74,16 @@
     document.addEventListener(type, ({ target }) => {
       for (const panel of over()) if (!panel.contains(target)) panel.open = false;
     });
+  // A page that comes back with the browser's Back button comes back without what lay over it.
+  addEventListener('pagehide', () => {
+    for (const panel of over()) panel.open = false;
+  });
   document.addEventListener('click', (event) => {
     if (!(event.target instanceof Element)) return;
-    if (event.target.closest('[data-nav-toggle]')) {
+    if (event.target.closest('[data-nav-toggle]'))
       setView(root.dataset.adminNav === 'rail' ? 'full' : 'rail');
-      return;
-    }
-    const summary = event.target.closest('.admin-sidebar summary[data-nav-expand]');
-    if (summary && root.dataset.adminNav === 'rail' && matchMedia('(min-width: 60rem)').matches) {
-      // A rail has no room for a child panel. Expand it, then let the native disclosure open;
-      // an already-open group must stay open rather than closing on this first rail click.
-      setView('full');
-      summary.parentElement.open = false;
-    }
+    // The menu of a phone opens on where you are: with the screens of Manage, when this is one.
+    const menu = event.target.closest('.admin-menu > summary')?.parentElement;
+    menu?.querySelector('details:has(> summary[aria-current])')?.setAttribute('open', '');
   });
 })();

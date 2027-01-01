@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
 import { Invoker, buildRegistry, starterStanding, useCases } from '@mycel/core';
 import { MemoryUnitOfWork, adminOf } from '@mycel/core/testing';
-import { MANAGE, SETTINGS } from './nav.js';
+import { SECTIONS, screensOf } from './nav.js';
 
 const route = (path: string) =>
   existsSync(fileURLToPath(new URL(`../../routes/${path}`, import.meta.url)));
@@ -28,7 +28,7 @@ it('sends people to screens and routes that exist', async () => {
 
   const base = `${uow.platform.platformOrigin}/admin/wilg/`;
   const label = (address: string) =>
-    [...MANAGE.screens, ...SETTINGS.screens].find((s) => base + s.path === address)?.label;
+    SECTIONS.flatMap(screensOf).find((s) => base + s.path === address)?.label;
   expect(label(links!.team)).toBe('admin.nav.members');
   expect(label(links!.branding)).toBe('admin.site.brand');
 

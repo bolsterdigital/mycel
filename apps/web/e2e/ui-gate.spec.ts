@@ -66,6 +66,12 @@ import { callApi, longArticle, requireApi } from './lib/api';
 import { ask, armRenderer, rendererStack } from './lib/evidence/renderer';
 import { block, editorReady, openUnscripted, reloadsEditor } from './lib/editor';
 import { exerciseAdminHeader } from './lib/navigation/admin-header';
+import {
+  eachScreens,
+  exerciseScreensInMenu,
+  exerciseSidePanel,
+  openScreens,
+} from './lib/navigation/side-panel';
 import { exerciseTopBar } from './lib/navigation/top-bar';
 
 // The generic gate over routes.ts: every route at 320 CSS px in default and 200% text passes
@@ -81,8 +87,6 @@ test.describe('ui-gate', () => {
         .locator('.admin-account:not([open]) > summary:visible')
         .all())
         await summary.click();
-      const closedGroups = page.locator('.ui-navgroup-disclosure:not([open]) > summary');
-      while (await closedGroups.count()) await closedGroups.first().click();
     }
     if (route.folds) {
       const folds = page.locator('.ui-fold > summary');
@@ -97,6 +101,10 @@ test.describe('ui-gate', () => {
     await setTextSize(page, text);
     await layoutGate(page, `${route.path} at ${text}`, route.within);
     if (text === '100%') await expectNoAxeViolations(page, { label: route.path });
+    if (route.menu)
+      await eachScreens(page, (label) =>
+        layoutGate(page, `${label} on ${route.path} at ${text}`, '.admin-menu')
+      );
   };
 
   for (const locale of ADMIN_LOCALES)
@@ -426,7 +434,9 @@ test.describe('admin-ui', () => {
           await page.setViewportSize({ width, height: NARROW.height });
           if (width === NARROW.width) await setTextSize(page, '200%');
           const navigation = page.locator('section[aria-labelledby="ui-navigation"]');
-          const labels = navigation.locator('.ui-navgroup-label, a > span, summary > span');
+          const labels = navigation.locator(
+            '.ui-navgroup > .ui-navgroup-label, a > span, summary > span'
+          );
           expect(await labels.count()).toBeGreaterThan(5);
           for (const label of await labels.all()) {
             await expect(label).toBeVisible();
@@ -1224,52 +1234,8 @@ test.describe('admin-shell', () => {
   }) => {
     await login(page, '/admin/probe/content?type=page', email);
     await expect(page.locator('.admin-bar [data-nav-toggle]')).toHaveCount(1);
-    const nav = page.getByRole('navigation', { name: 'Site navigation' });
-    const manage = nav
-      .locator('details')
-      .filter({ has: page.locator('summary', { hasText: /^Manage$/ }) });
-    await expect(nav.getByRole('link', { name: 'Team', exact: true })).toBeHidden();
-    const summary = manage.locator(':scope > summary');
-    await summary.click();
-    await expect(manage).toHaveAttribute('open');
-    await expect(page).toHaveURL(/\/content\?type=page$/);
-    await expect(nav.getByRole('link', { name: 'Team', exact: true })).toBeVisible();
-    await summary.click();
-    await expect(manage).not.toHaveAttribute('open');
-    await expect(nav.getByRole('link', { name: 'Team', exact: true })).toBeHidden();
-    await summary.focus();
-    await page.keyboard.press('Enter');
-    await expect(manage).toHaveAttribute('open');
-    await page.keyboard.press('Space');
-    await expect(manage).not.toHaveAttribute('open');
-    await page.keyboard.press('Enter');
-    if (isA11y()) {
-      await page.locator('[data-nav-toggle]').click();
-      await expect(page.locator('html')).toHaveAttribute('data-admin-nav', 'rail');
-      await page.screenshot({ path: '../../.scratch/sidebar-rail.png' });
-      await summary.click();
-      await expect(page.locator('html')).toHaveAttribute('data-admin-nav', 'full');
-      await expect(manage).toHaveAttribute('open');
-      await page.locator('[data-nav-toggle]').click();
-      // The account is in the bar, so opening it leaves the menu collapsed.
-      const account = page.locator('.admin-bar .admin-account');
-      await account.locator('summary').click();
-      await expect(account).toHaveAttribute('open');
-      await expect(page.locator('html')).toHaveAttribute('data-admin-nav', 'rail');
-      await expect(page.getByRole('link', { name: 'Profile', exact: true })).toBeVisible();
-      await expectNoAxeViolations(page);
-      await page.locator('[data-nav-toggle]').click();
-      await expect(page.locator('html')).toHaveAttribute('data-admin-nav', 'full');
-    }
-    await nav.getByRole('link', { name: 'Team', exact: true }).click();
-    await expect(page).toHaveURL(/\/leden$/);
-    await expect(nav.getByRole('link', { name: 'Team', exact: true })).toHaveAttribute(
-      'aria-current',
-      'page'
-    );
-    await expect(manage).toHaveAttribute('open');
-    await manage.locator(':scope > summary').click();
-    await expect(manage).not.toHaveAttribute('open');
+    await exerciseSidePanel(page);
+    await exerciseScreensInMenu(page);
   });
 
   /** At 320 CSS px the navigation is one ☰ bar, closed on every page load (#66 PR 1). */
@@ -1381,21 +1347,11 @@ test.describe('admin-shell', () => {
       .getByRole('link', { name: 'Media' })
       .click();
     await checkShell(page, 'Probe', 'Media');
-    await page
-      .locator('.ui-navgroup-disclosure > summary')
-      .filter({ hasText: /^Settings$/ })
-      .click();
-    await page
-      .getByRole('navigation', { name: 'Site navigation' })
-      .getByRole('link', { name: 'Settings', exact: true })
-      .click();
+    await (await openScreens(page, 'Settings')).locator('> a').click();
     await expect(page).toHaveURL(/\/admin\/probe\/site$/);
     // The subjects of Settings sit under it in the sidebar (#81-rest), not as tabs on the page;
     // since #114 the look only, API access, assistance and usage are under Manage.
-    const sections = page
-      .locator('.ui-navgroup-disclosure')
-      .filter({ has: page.locator('summary', { hasText: /^Settings$/ }) })
-      .locator('.ui-navgroup-sub');
+    const sections = await openScreens(page, 'Settings');
     await expect(sections.getByRole('link')).toHaveText([
       'Settings',
       'General',
@@ -1411,10 +1367,7 @@ test.describe('admin-shell', () => {
     await expect(page.getByRole('main').locator('.ui-subnav')).toHaveCount(0);
     await sections.getByRole('link', { name: 'Theme' }).click();
     await expect(page).toHaveURL(/\/admin\/probe\/site\?section=theme$/);
-    await expect(sections.getByRole('link', { name: 'Theme' })).toHaveAttribute(
-      'aria-current',
-      'page'
-    );
+    await expect(sections.locator('a[aria-current="page"]')).toHaveText('Theme');
     await page.locator('.admin-bar .admin-account > summary').click();
     await page.getByRole('link', { name: 'Back to your sites' }).click();
     await page.getByRole('main').getByRole('link', { name: 'Second editorial site' }).click();
@@ -1498,38 +1451,26 @@ test.describe('admin-shell', () => {
     // screens you set once (domains, status, export) within its native disclosure.
     await expect(nav.locator('.ui-navgroup:last-child summary')).toHaveText(['Manage', 'Settings']);
     await expect(nav.getByRole('link', { name: 'Team', exact: true })).toBeHidden();
-    await nav
-      .locator('summary')
-      .filter({ hasText: /^Manage$/ })
-      .click();
-    await nav.getByRole('link', { name: 'Manage' }).click();
+    const manage = await openScreens(page, 'Manage');
+    await manage.locator('> a').click();
     await expect(page.getByRole('heading', { level: 1, name: 'Manage' })).toBeVisible();
-    await expect(nav.getByRole('link', { name: 'Manage' })).toHaveAttribute('aria-current', 'page');
-    await expect(nav.getByRole('link', { name: 'Team', exact: true })).toBeVisible();
-    await expect(nav.locator('summary').filter({ hasText: /^Settings$/ })).toBeVisible();
-    await expect(page.getByRole('main').getByRole('link')).toHaveText([
-      'Team',
-      'Domains',
-      'Forms',
-      'Reader access',
-      'Supporters',
-      'Welcome mails',
-      'Donations',
-      'Connections',
-      'API access',
-      'AI assistance',
-      'Usage and limits',
-      'Status',
-      'Log',
-      'Export',
-      'Launch',
-    ]);
+    await expect(manage.locator('> a')).toHaveAttribute('aria-current', 'page');
+    // Fifteen screens in three groups, under the same headings in the menu and on the page.
+    await openScreens(page, 'Manage');
+    for (const [group, links] of [
+      ['Audience', ['Forms', 'Supporters', 'Welcome mails', 'Donations', 'Reader access']],
+      ['Site and team', ['Team', 'Domains', 'Launch', 'Usage and limits', 'Export']],
+      ['Technical', ['Connections', 'API access', 'AI assistance', 'Status', 'Log']],
+    ] as const) {
+      const list = manage.getByRole('list', { name: group });
+      await expect(list.getByRole('link')).toHaveText([...links]);
+      const part = page.getByRole('main').getByRole('region', { name: group });
+      await expect(part.getByRole('link')).toHaveText([...links]);
+    }
+    await expect(page.getByRole('main').getByRole('link')).toHaveCount(15);
     await page.getByRole('main').getByRole('link', { name: 'Domains' }).click();
-    await expect(nav.getByRole('link', { name: 'Domains' })).toHaveAttribute(
-      'aria-current',
-      'page'
-    );
-    await expect(nav.getByRole('link', { name: 'Manage' })).toHaveAttribute('aria-current', 'true');
+    await expect(manage.locator('a[aria-current="page"]')).toHaveText('Domains');
+    await expect(manage.locator('> a')).toHaveAttribute('aria-current', 'true');
     if (isA11y()) await expectNoAxeViolations(page, { dark: true });
     await page.goto('/admin/probe');
     await expect(nav.getByRole('link', { name: 'Overview' })).toHaveCount(0);
@@ -1573,8 +1514,9 @@ test.describe('admin-shell', () => {
     await login(page, '/admin/probe', author);
     const nav = page.getByRole('navigation', { name: 'Site navigation' });
     await expect(nav.getByRole('link', { name: 'Pages' })).toBeVisible();
-    await expect(nav.getByRole('link', { name: 'Manage' })).toHaveCount(0);
-    await expect(nav.getByRole('link', { name: 'Team' })).toHaveCount(0);
+    // By address: to a role a link in a closed panel is not there, whoever looks.
+    await expect(nav.locator('a[href$="/forms"]')).toHaveCount(1);
+    await expect(nav.locator('a[href$="/leden"]')).toHaveCount(0);
     expect(
       await nav
         .locator('.ui-navgroup')
@@ -1800,8 +1742,7 @@ test.describe('admin-shell', () => {
         expect(metrics.width - metrics.longest).toBeLessThan(100);
         expect(metrics.edge).toBeLessThan(2);
         expect(metrics.wrapped).toBe(0);
-        // Closed children still reserve their intrinsic width: opening either group must not
-        // move the workspace. Closing it again keeps the same width and hides its destinations.
+        // The screens under an entry stand beside the column: opening either one moves nothing.
         for (const label of locale === 'nl' ? ['Beheer', 'Instellingen'] : ['Manage', 'Settings']) {
           const summary = page
             .locator('.ui-navgroup-disclosure > summary')
@@ -1824,9 +1765,9 @@ test.describe('admin-shell', () => {
         await setTextSize(page, '200%');
         await page.locator('.admin-menu > summary').click();
         await page.locator('.admin-sidebar .admin-account > summary').click();
-        for (const summary of await page.locator('.ui-navgroup-disclosure > summary').all())
-          await summary.click();
-        await layoutGate(page, `sidebar ${locale}`, '.admin-sidebar');
+        await eachScreens(page, (label) =>
+          layoutGate(page, `${label} in the menu (${locale})`, '.admin-sidebar')
+        );
         await page.evaluate(() => window.scrollTo(0, 0));
         await page.screenshot({
           path: `../../.scratch/sidebar-${locale}-320-200-${test.info().project.name}.png`,

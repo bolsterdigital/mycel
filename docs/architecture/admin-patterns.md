@@ -64,7 +64,22 @@ One row over every screen, beside the menu: at its start which site this is, the
 - On a site that is not public yet one line under the bar says so on every screen. The way in is the link to the site in the bar.
 - **Do** leave the bar to the shell. **Don't** add a destination to it, or repeat what it says: the name of the site in a path, a link to the front page on a screen.
 - **Catalogue**: over `_ui` itself.
-- **In the code: yes**, in both environments, the site and its newsletter. [`top-bar.ts`](../../apps/web/e2e/lib/navigation/top-bar.ts) measures that it is one row with a long name, that it stands in the same place on every kind of screen, and that the menu fits 1280 × 720 without scrolling. There is room for no row more: a new main entry takes the place of another.
+- **In the code: yes**, in both environments, the site and its newsletter. [`top-bar.ts`](../../apps/web/e2e/lib/navigation/top-bar.ts) measures that it is one row with a long name, and that it stands in the same place on every kind of screen, beside a [menu](#menu) of one width.
+
+## Menu
+
+The way to every screen of a site, on the left of all of them. Sixteen entries are always in sight; the screens of Manage and Settings open beside the one they belong to. Chosen: a panel over the page with the fifteen screens of Manage in three columns under a heading each, 550 px wide and 260 px high. Not chosen: opening them in the menu itself, which made it 1280 px high and gave it a scrollbar on every laptop, and one list under the other, where the first group starts half a screen above the entry it belongs to.
+
+- **Component**: [`NavGroup`](../../apps/web/src/lib/admin/ui/nav/NavGroup.svelte), a `<details>` per entry with screens under it. Which screens, in which group and for whom is one list, [`nav.ts`](../../apps/web/src/lib/admin/nav.ts), which the page of Manage draws as cards under the same headings.
+- **Tokens**: the panel is a popover, on `--color-surface-bg` with `--color-border-strong`, `--radius-lg` and `--shadow-2`. Where you are is `--color-selected-fg` on `--color-selected-bg`, in the menu and in the panel; the entry whose panel is open is on `--color-muted-bg`.
+- **By a press or a key, never by hovering**, and one at a time. The panel is closed when a screen loads. Escape closes it and gives the focus back to its entry, and going on beside it closes it too; without JavaScript the entry itself does, and so does the other one.
+- The chevron of these two entries points to the right, because that is where their screens open. In the menu of a phone it points down, as on a [fold](#fold).
+- The first row of a panel is the page of the entry itself. A group none of whose screens a member may open is not there, heading included.
+- **The column is as wide on every screen**: as its longest label, set in bold as the current one is, so nothing beside it moves.
+- **Below 60rem** the same screens stand in the menu, under their entry. It opens on where you are, and stays open until you close it.
+- **Do** put a new screen of management in one of the three groups. **Don't** add a main entry without taking one away: a row more no longer fits 1280 × 720. **Don't** open a third level.
+- **Catalogue**: `_ui#ui-navigation`, which shows it as on a phone.
+- **In the code: yes.** [`side-panel.ts`](../../apps/web/e2e/lib/navigation/side-panel.ts) measures that no entry moves, that every screen in a panel is in the window with nothing over it, also beside the collapsed menu, and what closes it; [`menu-rows.ts`](../../apps/web/e2e/lib/navigation/menu-rows.ts) that the menu has sixteen rows and no scrollbar at 1280 × 720.
 
 ## Page header
 

@@ -23,6 +23,7 @@ import { operatorProfile } from './lib/operators/profile';
 import { neighbourGetsNothing, uninvitedLogin } from './lib/access/uninvited';
 import { OTHER_SCRIPTS, flowLanguage, flowLocale, isA11y, onlyA11y, onlyNoJs } from './lib/project';
 import { editorReady } from './lib/editor';
+import { openScreens } from './lib/navigation/side-panel';
 import * as menus from './lib/site-navigation/admin';
 import { settingsEvidence } from './lib/evidence/settings';
 import { callApi, requireApi } from './lib/api';
@@ -107,7 +108,7 @@ test.describe('admin', () => {
     // Keys live under API access (#101), one of the screens of Beheer since #114, no longer a
     // sentence on Team (#113).
     await expect(page.locator('main a[href$="section=api"]')).toHaveCount(0);
-    await page.getByRole('link', { name: 'Beheer', exact: true }).click();
+    await (await openScreens(page, 'Beheer')).locator('> a').click();
     await page.getByRole('main').getByRole('link', { name: 'API-toegang' }).click();
     await expect(page).toHaveURL(/\/admin\/probe\/site\?section=api$/);
     // Creating a key happens in a dialog, opened by a native invoker button (no script), with

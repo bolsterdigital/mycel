@@ -197,7 +197,12 @@
     width: 1.125em;
     height: 1.125em;
   }
-  .admin-sidebar > .admin-site-name {
+  /* The two boxes around the menu do their work from 60rem. */
+  .admin-sidebar-frame,
+  .admin-sidebar-scroll {
+    display: contents;
+  }
+  .admin-sidebar .admin-site-name {
     flex: 1 1 5rem;
     min-width: 0;
     max-width: 100%;
@@ -206,7 +211,7 @@
   /* At normal text a phone has room for nineteen letters, so a shorter word stays whole. Safari does
      not know that limit, only how many letters stand before and after the hyphen. */
   @media (width >= 20rem) {
-    .admin-sidebar > .admin-site-name {
+    .admin-sidebar .admin-site-name {
       hyphenate-limit-chars: 20 10 6;
       -webkit-hyphenate-limit-before: 10;
       -webkit-hyphenate-limit-after: 6;
@@ -299,7 +304,6 @@
       position: sticky;
       inset-block-start: 0;
       z-index: 1;
-      flex: none;
       display: flex;
       align-items: center;
       height: var(--bar-height);
@@ -319,22 +323,20 @@
       padding-inline: calc((var(--rail-width) - 24px) / 2) 0;
     }
     :root:not([data-admin-nav='rail']) .admin-brand > img,
-    .admin-sidebar > .admin-site-name {
+    .admin-sidebar .admin-site-name {
       display: none;
     }
-    /* The rail keeps named native links and disclosures. Opening a disclosure expands the
-       sidebar first (nav.js), so its children never become a clipped floating panel. */
+    /* The rail keeps named native links and disclosures, and its panels open beside it. */
     :root[data-admin-nav='rail'] .admin-shell {
       grid-template-columns: var(--rail-width) minmax(0, 1fr);
     }
     :root[data-admin-nav='rail'] .admin-menu {
       padding-inline: var(--space-0);
     }
-    :root[data-admin-nav='rail'] .admin-sidebar .ui-navgroup-sub,
     :root[data-admin-nav='rail'] .admin-sidebar summary > .ui-icon:last-child {
       display: none;
     }
-    :root[data-admin-nav='rail'] .admin-sidebar .ui-navgroup-label {
+    :root[data-admin-nav='rail'] .admin-sidebar .ui-navgroup > .ui-navgroup-label {
       position: absolute;
       width: 1px;
       height: 1px;
@@ -370,8 +372,10 @@
       :is(.ui-navgroup > ul > li > a, .ui-navgroup summary, .admin-brand):is(
         :hover,
         :focus-visible
-      ):not([data-label-off])
+      ):not([data-label-off], details[open] > summary)
       > span {
+      /* Over a panel that is open. The panel itself starts with the word of its entry. */
+      z-index: 1;
       /* The middle of the row, in px of the window: nav.js sets it. */
       inset-block-start: var(--rail-label-at);
       translate: 0 -50%;
@@ -397,36 +401,101 @@
       padding-inline: var(--space-2);
       border-radius: 0;
     }
-    /* One layer that stands over the bar (4): only so does the label of a collapsed menu's icon show
-       over the page, its boxes and links. It scrolls with its head in it, not the list alone: to axe
-       everything in a closed <details> is hidden, so a list that scrolls there has no focus stop. */
+    /* One layer that stands over the bar (4): only so do the label of a collapsed menu's icon and
+       the panel beside the menu show over the page, its boxes and links. */
     .admin-sidebar {
       position: sticky;
       inset-block-start: 0;
       z-index: 5;
-      flex-flow: column nowrap;
-      align-items: stretch;
-      justify-content: flex-start;
+      display: block;
       height: 100dvh;
       padding: 0;
-      overflow-y: auto;
-      scroll-padding-block-start: var(--bar-height);
       border-inline-end: var(--border-width) solid var(--color-border);
       border-block-end: 0;
     }
+    /* What stands under Manage and Settings opens in a panel beside the menu, over the page, so no
+       entry moves. A box that scrolls cuts off what stands beside it, except what hangs on a box
+       around it. So the menu scrolls in one box, where the window is low, and the panel hangs on
+       the frame around that. The frame ends where the menu ends, so the panel stands beside its
+       entry in a window of any height. Rejected: a panel at the foot of the window, which on a high
+       screen is far from its entry, and one that a script or an anchor puts in its place, for which
+       a browser without either needs this one too. */
+    .admin-sidebar-frame {
+      position: relative;
+      display: block;
+      /* A member who sees few entries has a menu that is lower than the panel. */
+      min-height: min(22rem, 100dvh);
+    }
+    /* It scrolls with its head in it, not the list alone: to axe everything in a closed <details> is
+       hidden, so a list that scrolls there has no focus stop. */
+    .admin-sidebar-scroll {
+      display: block;
+      max-height: 100dvh;
+      overflow-y: auto;
+      scroll-padding-block-start: var(--bar-height);
+    }
     .admin-menu {
-      flex: none;
       padding: var(--space-1) var(--space-2);
     }
-    /* The newsletter's menu has shorter words than the site's. The longest label of that one, as a
-       row that is not shown, keeps the column as wide, so the bar beside it does not move between
-       the two. Rejected: a wider floor for the column, which takes that room on every screen and is
-       wrong again in the next font or language. */
+    .admin-menu .ui-navgroup-sub {
+      position: absolute;
+      inset-block-end: var(--space-1);
+      inset-inline-start: calc(100% + var(--space-0));
+      width: max-content;
+      max-width: calc(100vw - 100% - 2 * var(--space-2));
+      max-height: calc(100% - 2 * var(--space-1));
+      margin: 0;
+      padding: var(--space-1);
+      overflow-y: auto;
+      background: var(--color-surface-bg);
+      border: var(--border-width) solid var(--color-border-strong);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-2);
+    }
+    /* Beside each other, so fifteen screens are seen at once and near their entry; one under the
+       other they are as high as a laptop screen. Large text puts a group on a next line. */
+    .admin-menu .ui-navgroup-screens {
+      display: flex;
+      flex-wrap: wrap;
+    }
+    .admin-menu .ui-navgroup-screens > div {
+      flex: 1 0 auto;
+      min-width: 11rem;
+    }
+    .admin-menu .ui-navgroup-sub :is(a, .ui-navgroup-label) {
+      padding-inline: 0.75rem;
+    }
+    .admin-menu .ui-navgroup-sub a {
+      border-inline-start: 0;
+      border-radius: var(--radius);
+    }
+    .admin-menu .ui-navgroup-sub > a {
+      font-weight: 700;
+      border-block-end: var(--border-width) solid var(--color-border);
+      border-end-start-radius: 0;
+      border-end-end-radius: 0;
+    }
+    .admin-menu .ui-navgroup-sub a[aria-current='page'] {
+      color: var(--color-selected-fg);
+      background: var(--color-selected-bg);
+    }
+    .admin-menu .ui-navgroup .ui-navgroup-disclosure > summary > .ui-icon:last-child {
+      transform: rotate(-90deg);
+    }
+    .admin-menu .ui-navgroup-disclosure[open] > summary:not([aria-current]) {
+      background: var(--color-muted-bg);
+    }
+    /* The longest label of the site's menu, as a row that is not shown, keeps the column as wide on
+       every screen, so the bar beside it does not move: that label is bold on its own screen, and
+       the newsletter's menu has shorter words. Rejected: a wider floor for the column, which takes
+       that room on every screen and is wrong again in the next font or language. */
     :root:not([data-admin-nav='rail']) .admin-sidebar[data-longest]::after {
       content: attr(data-longest);
+      display: block;
       block-size: 0;
       padding-inline: calc(var(--space-2) + 1.125em + 0.5rem) var(--space-2);
       overflow: clip;
+      font-weight: 700;
       white-space: nowrap;
       visibility: hidden;
     }

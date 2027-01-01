@@ -108,9 +108,10 @@ export async function exerciseAdminIcons(page: Page, locale: string, email: stri
     await nav.locator('summary').nth(-2).focus();
     await page.keyboard.press('Tab');
     await expect(last).toBeFocused();
-    expect(await sidebar.evaluate((bar) => bar.scrollTop)).toBeGreaterThan(MENU_ROW.mouse);
+    const scroll = sidebar.locator('.admin-sidebar-scroll');
+    expect(await scroll.evaluate((menu) => menu.scrollTop)).toBeGreaterThan(MENU_ROW.mouse);
     await expect.poll(() => labelOf(last), 'the label of an icon in sight').toEqual(BESIDE);
-    await sidebar.evaluate((bar) => bar.scrollBy(0, -20));
+    await scroll.evaluate((menu) => menu.scrollBy(0, -20));
     await expect.poll(() => labelOf(last), 'the label of an icon that scrolls').toEqual(BESIDE);
     await toggle.click();
   }

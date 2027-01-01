@@ -14,7 +14,9 @@
      static/_admin/nav.js shows it and remembers the choice per browser, so without JavaScript there
      is no button and the list stays whole. Manage and Settings, and the screens under them, come
      from one data file (src/lib/admin/nav.ts, #114): the shell shows a screen's place before it is
-     opened, and a screen knows nothing of the shell.
+     opened, and a screen knows nothing of the shell. From 60rem those screens stand in a panel
+     beside the menu; the two boxes around the menu are what the panel hangs on and what scrolls
+     (admin.css).
      Manage gets a dot while something only an administrator can solve asks for attention. It and the
      bell's count come from the one `attention.list` of the layout load (brief § 5).
      `data-sveltekit-reload`: every link in the shell is a real navigation, also on the two hydrated
@@ -45,7 +47,7 @@
     setShell,
     type IconName,
   } from '#lib/admin/ui/index.js';
-  import { inNewsletter, navEntries, newsletterEntries } from '#lib/admin/nav.js';
+  import { inNewsletter, navEntries, newsletterEntries, type NavEntry } from '#lib/admin/nav.js';
   import { MANAGE_SOURCES } from '#lib/admin/attention/words.js';
   import '#lib/admin/attention/attention.css';
   import '#lib/admin/ui/bar/bar.css';
@@ -110,7 +112,7 @@
     label: string;
     icon: IconName;
     current: boolean;
-    children?: readonly { label: string; href: string; current: boolean }[] | undefined;
+    groups?: NavEntry['groups'];
   };
   const newsletter = $derived(inNewsletter(base, path));
   const home = $derived<Item[]>([
@@ -239,7 +241,7 @@
       { id: 'nav-site', label: undefined, items: site },
     ];
   });
-  /** The longest label of the site's menu: under the newsletter's own the column keeps its width. */
+  /** The longest label of the site's menu: the column keeps its width on every screen. */
   const longest = $derived(
     [...home, ...groups.flatMap(({ items }) => items)]
       .map(({ label }) => label)
@@ -259,34 +261,34 @@
   data-image-limit={MAX_STORED_EDGE}
   data-image-refusal={fill(t('admin.media.error.browserScale'), { max: MAX_STORED_EDGE })}
 >
-  <aside
-    class="admin-sidebar"
-    aria-label={t('admin.shell.navigation')}
-    data-longest={newsletter ? longest : undefined}
-  >
-    <a class="admin-brand" href="/admin?all"
-      ><img src={brand} alt="" width="24" height="24" /><span>{t('admin.shell.brand')}</span></a
-    >
-    <a class="admin-site-name" href={base} lang={data.tenant.defaultLocale}
-      ><span>{data.tenant.name}</span></a
-    >
-    <ScreenMenu
-      label={t('admin.shell.menu')}
-      navigation={t('admin.shell.navigation')}
-      attention={unread ? plural(t, 'admin.attention.bell', unread) : undefined}
-    >
-      {#snippet top()}<MenuTop />{/snippet}
-      {#if newsletter}
-        {#each newsletterGroups as group (group.id)}
-          <NavGroup id={group.id} label={group.label} items={group.items} />
-        {/each}
-      {:else}
-        <NavGroup id="nav-home" items={home} />
-        {#each groups as group (group.id)}
-          <NavGroup id={group.id} label={group.label} items={group.items} />
-        {/each}
-      {/if}
-    </ScreenMenu>
+  <aside class="admin-sidebar" aria-label={t('admin.shell.navigation')} data-longest={longest}>
+    <div class="admin-sidebar-frame">
+      <div class="admin-sidebar-scroll">
+        <a class="admin-brand" href="/admin?all"
+          ><img src={brand} alt="" width="24" height="24" /><span>{t('admin.shell.brand')}</span></a
+        >
+        <a class="admin-site-name" href={base} lang={data.tenant.defaultLocale}
+          ><span>{data.tenant.name}</span></a
+        >
+        <ScreenMenu
+          label={t('admin.shell.menu')}
+          navigation={t('admin.shell.navigation')}
+          attention={unread ? plural(t, 'admin.attention.bell', unread) : undefined}
+        >
+          {#snippet top()}<MenuTop />{/snippet}
+          {#if newsletter}
+            {#each newsletterGroups as group (group.id)}
+              <NavGroup id={group.id} label={group.label} items={group.items} />
+            {/each}
+          {:else}
+            <NavGroup id="nav-home" items={home} />
+            {#each groups as group (group.id)}
+              <NavGroup id={group.id} label={group.label} items={group.items} />
+            {/each}
+          {/if}
+        </ScreenMenu>
+      </div>
+    </div>
   </aside>
   <div class="admin-workspace">
     {#if editing}
