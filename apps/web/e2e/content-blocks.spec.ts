@@ -12,6 +12,7 @@ import {
 import { conditionalProbeForm } from '@mycel/core/testing';
 import { type APIRequestContext, type Locator, type Page, expect } from '@playwright/test';
 import { test } from './lib/evidence/page';
+import { leaveQuestion } from './lib/admin/leave';
 import { exerciseFormPicker } from './lib/blocks/forms';
 import { expectNoAxeViolations } from './lib/axe';
 import { tenantId, withInvoker } from './lib/invoker';
@@ -630,14 +631,15 @@ test.describe('content-blocks', () => {
     await page.locator('#title\\.nl').fill('Nog niet bewaard');
     await expect(state).toHaveAttribute('data-current', 'unsaved');
     await expect(state.locator('[data-save-live]')).toHaveText('Niet opgeslagen wijzigingen');
-    // Leaving asks first; staying keeps what was typed.
-    let asked = false;
-    page.once('dialog', (dialog) => {
-      asked = dialog.type() === 'beforeunload';
+    // Leaving asks first, and only the browser does; staying keeps what was typed.
+    const asked: string[] = [];
+    page.on('dialog', (dialog) => {
+      asked.push(dialog.type());
       void dialog.dismiss();
     });
     await page.locator('.ui-item-bar-back').click();
-    await expect.poll(() => asked).toBe(true);
+    await expect.poll(() => asked).toEqual(['beforeunload']);
+    await expect(page.locator('#leave-question')).toBeHidden();
     await expect(page).toHaveURL(edit);
     await expect(page.locator('#title\\.nl')).toHaveValue('Nog niet bewaard');
     await page.locator('#title\\.nl').press('ControlOrMeta+s');
@@ -653,6 +655,8 @@ test.describe('content-blocks', () => {
       .focus();
     await expect(state).toHaveAttribute('data-current', 'done');
   });
+
+  leaveQuestion();
 
   // The router must not carry a click from the editor to another admin page: that page ships no
   // client code by design, and the editor's scripts run once per document, so coming back left a

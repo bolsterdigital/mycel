@@ -697,6 +697,10 @@
       <img src={sample} alt="" width="1200" height="900" />
       <p>{t('admin.ui.catalogue.dialog.body')}</p>
     </Dialog>
+    <!-- The question of the shell itself, which only an iPad or iPhone ever sees. -->
+    <Button variant="secondary" type="button" commandfor="leave-question" command="show-modal"
+      >{t('admin.shell.leave')}</Button
+    >
   </section>
   <section aria-labelledby="ui-confirm">
     <h2 id="ui-confirm">{t('admin.ui.catalogue.confirm')}</h2>

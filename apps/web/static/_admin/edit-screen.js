@@ -27,9 +27,10 @@
 // - "Insert a block below" opening the chooser it points at, and one open "More actions" at a time;
 // - a search field over each block type list that narrows it, Enter adding the first match;
 // - a shortcuts panel that `?` opens (outside text fields).
-// Rejected: autosave (brief § 5: every pause would be a revision), a custom leave dialog
-// (browsers only allow their own), and comparing every field with its initial value (a value
-// typed and typed back still counts as a change, which errs on the side of asking).
+// Rejected: autosave (brief § 5: every pause would be a revision), a leave dialog of its own (the
+// browser asks, and leave.js does where it never will), and comparing every field with its initial
+// value (a value typed and typed back still counts as a change, which errs on the side of asking).
+import './leave.js';
 import { selectBlockName } from './block-name.js';
 import { updateLength } from './row-length.js';
 import { forget, giveBack, isField, keep } from './save-place.js';

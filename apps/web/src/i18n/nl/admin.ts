@@ -23,6 +23,11 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.shell.collapse': 'Menu inklappen',
   'admin.shell.expand': 'Menu uitklappen',
   'admin.shell.viewSite': 'Bekijk de site',
+  'admin.shell.leave': 'Weggaan zonder opslaan?',
+  'admin.shell.leave.lost':
+    'Wat je hier hebt gewijzigd, is nog niet opgeslagen. Ga je weg, dan ben je het kwijt.',
+  'admin.shell.leave.stay': 'Blijven',
+  'admin.shell.leave.go': 'Weggaan zonder opslaan',
   'admin.dreamkit': 'Dreamkit',
   'admin.dreamkit.portal': 'Portaal',
   'admin.dreamkit.portal.about': 'Projecten en facturen',

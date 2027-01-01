@@ -25,6 +25,7 @@
      a router carrying a click off the editor left a screen that no longer noticed changes (#145).
      Rejected: re-initialising each script per mount, which would need every script to undo its
      document listeners, for a transition this admin does not want.
+     An iPad or iPhone never gives that warning, so there the shell does (LeaveQuestion).
      Under `nieuwsbrief/` the same shell shows the newsletter's own menu instead of the site's
      (ADR 042 rule 4): Editions, Lists, Subscribers and, last, a way back to the site
      admin; the site's menu has a Newsletter entry beside the dashboard. One shell keeps the session
@@ -41,6 +42,7 @@
   import {
     ClosedSite,
     IconSprite,
+    LeaveQuestion,
     MenuEnd,
     MenuHead,
     MenuTop,
@@ -305,3 +307,4 @@
   </div>
 </div>
 <p id="new-tab" hidden>{t('admin.content.edit.newTab')}</p>
+<LeaveQuestion locale={data.locale} />
