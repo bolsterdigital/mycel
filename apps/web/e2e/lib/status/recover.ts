@@ -5,6 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { expectNoAxeViolations } from '../axe';
 import { finishJobs, stuckJob } from '../invoker';
 import { login } from '../login';
+import { openScreens } from '../navigation/side-panel';
 import { offerAgain, openWithRefusedMail } from './refused-mail';
 
 /** A task's row; its technical type is in the folded details, so the row is found by it. */
@@ -20,11 +21,7 @@ export async function recoverStuckWork(page: Page): Promise<void> {
   let settleMail = async () => {};
   try {
     await login(page, '/admin/probe');
-    await page
-      .locator('.ui-navgroup-disclosure > summary')
-      .filter({ hasText: /^Beheer$/ })
-      .click();
-    await page.getByRole('link', { name: 'Beheer', exact: true }).click();
+    await (await openScreens(page, 'Beheer')).locator('> a').click();
     await page.getByRole('main').getByRole('link', { name: 'Status', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Status' })).toBeVisible();
 

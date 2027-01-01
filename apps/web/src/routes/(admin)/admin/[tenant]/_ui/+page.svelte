@@ -757,13 +757,17 @@
             label: t('admin.nav.settings'),
             icon: 'settings',
             current: true,
-            children: [
+            groups: [
               {
-                href: `${here}#ui-navigation`,
-                label: t('admin.ui.pattern.settings.general'),
-                current: true,
+                links: [
+                  {
+                    href: `${here}#ui-navigation`,
+                    label: t('admin.ui.pattern.settings.general'),
+                    current: true,
+                  },
+                  { href: `${base}/site`, label: t('admin.ui.pattern.settings.contact') },
+                ],
               },
-              { href: `${base}/site`, label: t('admin.ui.pattern.settings.contact') },
             ],
           },
           { href: `${base}/connections`, label: t('admin.nav.connections'), icon: 'plug' },
@@ -777,7 +781,19 @@
             href: `${base}/beheer`,
             label: t('admin.nav.manage'),
             icon: 'shield',
-            children: [{ href: `${base}/leden`, label: t('admin.nav.members') }],
+            groups: [
+              {
+                label: t('admin.nav.group.team'),
+                links: [
+                  { href: `${base}/leden`, label: t('admin.nav.members') },
+                  { href: `${base}/domeinen`, label: t('admin.nav.domains') },
+                ],
+              },
+              {
+                label: t('admin.nav.group.technical'),
+                links: [{ href: `${base}/status`, label: t('admin.nav.status') }],
+              },
+            ],
           },
         ]}
       />

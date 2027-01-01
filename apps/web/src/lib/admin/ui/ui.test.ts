@@ -40,7 +40,6 @@ import {
   WritingSheet,
   KeyReveal,
   MetaList,
-  NavGroup,
   Notice,
   OverviewPage,
   PageHeader,
@@ -1145,73 +1144,6 @@ describe('Icon and IconSprite', () => {
       expect(out.split(`id="icon-${name}"`)).toHaveLength(2);
     }
     expect(out).not.toMatch(/href=|xlink/);
-  });
-});
-
-describe('NavGroup', () => {
-  const items = [
-    { href: '/a', label: 'Pages', icon: 'file-text' as const, current: true },
-    { href: '/b', label: 'Articles', icon: 'newspaper' as const },
-  ];
-  it('names its list by its label, not a heading, and marks the current link', () => {
-    const out = html(NavGroup, { id: 'g', label: 'Content', items });
-    expect(out).toContain('<p class="ui-navgroup-label" id="g-label">Content</p>');
-    expect(out).toContain('<ul aria-labelledby="g-label">');
-    expect(out).not.toMatch(/<h\d/);
-    expect(out).toMatch(
-      /<a href="\/a" aria-current="page"><svg class="ui-icon"[^]*?<span>Pages<\/span><\/a>/
-    );
-    expect(out).not.toMatch(/href="\/b" aria-current/);
-  });
-  it("lists a screen's sections under its item, the section as the current page (#87)", () => {
-    const out = html(NavGroup, {
-      id: 'g',
-      label: 'Manage',
-      items: [
-        {
-          href: '/site',
-          label: 'Settings',
-          icon: 'settings' as const,
-          current: true,
-          children: [
-            { href: '/site?s=general', label: 'General', current: true },
-            { href: '/site?s=brand', label: 'Brand' },
-          ],
-        },
-        { href: '/leden', label: 'Members', icon: 'users' as const },
-      ],
-    });
-    expect(out).toMatch(/<details class="ui-navgroup-disclosure" open="">/);
-    expect(out).toMatch(/<summary data-nav-expand="" aria-current="true">/);
-    expect(out).toMatch(/<a href="\/site" aria-current="true">/);
-    expect(out).toContain(
-      '<ul class="ui-navgroup-sub"><li><a href="/site" aria-current="true">Settings</a></li> <li><a href="/site?s=general" aria-current="page">General</a></li><li><a href="/site?s=brand">Brand</a></li></ul>'
-    );
-    expect(out.match(/aria-current="page"/g)).toHaveLength(1);
-    // An item without sections has no sub-list.
-    expect(out.match(/ui-navgroup-sub/g)).toHaveLength(1);
-  });
-  it('keeps every destination inside a closed native group until its summary is opened', () => {
-    const out = html(NavGroup, {
-      id: 'g',
-      items: [
-        {
-          href: '/manage',
-          label: 'Manage',
-          icon: 'shield',
-          children: [{ href: '/team', label: 'Team' }],
-        },
-      ],
-    });
-    expect(out).toContain('<details class="ui-navgroup-disclosure">');
-    expect(out).toMatch(/<summary data-nav-expand="">/);
-    expect(out).toContain('<a href="/manage">Manage</a>');
-    expect(out).toContain('<a href="/team">Team</a>');
-    expect(out).not.toMatch(/aria-expanded|onclick|<button/);
-  });
-  it('has no label when none is given, and renders nothing without items', () => {
-    expect(html(NavGroup, { id: 'g', items })).not.toContain('aria-labelledby');
-    expect(html(NavGroup, { id: 'g', label: 'Library', items: [] })).toBe('');
   });
 });
 

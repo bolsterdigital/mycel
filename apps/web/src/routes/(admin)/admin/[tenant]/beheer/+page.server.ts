@@ -2,13 +2,13 @@
 // in the menu. Rejected: an empty overview for everyone else (a page that says nothing is there
 // reads as broken).
 import { error } from '@sveltejs/kit';
-import { MANAGE, opens } from '#lib/admin/nav.js';
+import { MANAGE, opens, screensOf } from '#lib/admin/nav.js';
 import { ui } from '../../../../../i18n/index.js';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ parent }) => {
   const { capabilities, locale } = await parent();
-  if (!MANAGE.screens.some((s) => opens(capabilities, s.needs)))
+  if (!screensOf(MANAGE).some((s) => opens(capabilities, s.needs)))
     error(403, ui(locale)('admin.error.forbidden'));
   return {};
 };

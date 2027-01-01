@@ -6,7 +6,7 @@ import { login } from '../login';
 
 export async function exerciseSupporterRefusal(page: Page, author: string, supporterId: string) {
   await login(page, '/admin/probe/beheer', author);
-  await expect(page.getByRole('link', { name: 'Supporters', exact: true })).toHaveCount(0);
+  await expect(page.locator('a[href$="/supporters"]')).toHaveCount(0);
   expect((await page.goto('/admin/probe/supporters'))?.status()).toBe(403);
   expect((await page.goto('/admin/probe/welcome-mails'))?.status()).toBe(403);
   await expect(page.getByText('lijst.example')).toHaveCount(0);

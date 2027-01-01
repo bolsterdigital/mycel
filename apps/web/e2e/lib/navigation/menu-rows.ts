@@ -7,6 +7,7 @@
 import { expect, type Page } from '@playwright/test';
 import { layoutGate, layoutProblems } from '../layout';
 import { forwarded } from '../login';
+import { eachScreens } from './side-panel';
 
 /** The height of a menu row in CSS px, by the pointer the page reports. */
 export const MENU_ROW = { mouse: 36, finger: 44 } as const;
@@ -14,12 +15,19 @@ export const MENU_ROW = { mouse: 36, finger: 44 } as const;
 /** What an administrator has in the menu with its groups closed: a row more needs a place first. */
 const MENU_ROWS = 16;
 
-/** Every height among the rows, those inside a closed group included: they keep their box. */
-const rowHeights = (page: Page) =>
-  page
-    .locator('.admin-menu')
-    .locator('.ui-navgroup a, .ui-navgroup summary')
-    .evaluateAll((rows) => [...new Set(rows.map((r) => r.getBoundingClientRect().height))]);
+/** Every height among the rows, those under an entry included. */
+async function rowHeights(page: Page) {
+  const heights = new Set<number>();
+  await eachScreens(page, async () => {
+    const rows = page.locator('.admin-menu :is(.ui-navgroup a, .ui-navgroup summary):visible');
+    for (const height of await rows.evaluateAll((all) =>
+      all.map((row) => row.getBoundingClientRect().height)
+    ))
+      heights.add(height);
+  });
+  await page.keyboard.press('Escape');
+  return [...heights];
+}
 
 /** On a signed-in admin page with the sidebar in full; leaves `page` at 1280 × 720. */
 export async function exerciseMenuRows(page: Page, locale: string) {
@@ -30,8 +38,8 @@ export async function exerciseMenuRows(page: Page, locale: string) {
   ).toHaveCount(MENU_ROWS);
   expect(
     await page
-      .locator('.admin-sidebar')
-      .evaluate((sidebar) => sidebar.scrollHeight - sidebar.clientHeight),
+      .locator('.admin-sidebar-scroll')
+      .evaluate((menu) => menu.scrollHeight - menu.clientHeight),
     'px the menu is too high for the window'
   ).toBe(0);
   await layoutGate(page, `menu under a mouse (${locale})`, '.admin-sidebar');

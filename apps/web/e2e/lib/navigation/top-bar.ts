@@ -107,13 +107,13 @@ async function oneRow(page: Page, { list, edit }: { list: string; edit: string }
   }
   // A word breaks with a hyphen where the site's language allows it, whatever the admin speaks.
   const row = page.locator('.admin-sidebar');
-  await expect(row.locator('> .admin-site-name')).toHaveAttribute('lang', 'nl');
+  await expect(row.locator('.admin-site-name')).toHaveAttribute('lang', 'nl');
   for (const width of [390, 320])
     for (const name of [NAME, LONG_WORD]) {
       const at = `the row on a phone at ${width}, ${name}`;
       await page.setViewportSize({ width, height: 844 });
       await row
-        .locator('> .admin-site-name > span')
+        .locator('.admin-site-name > span')
         .evaluate((text, word) => (text.textContent = word), name);
       expect(await height(row), at).toBeLessThanOrEqual(ROW + 1);
       expect((await nameIn(row)).lines, at).toBeLessThanOrEqual(2);
@@ -140,9 +140,12 @@ async function samePlace(page: Page) {
   // A menu someone opened stays open, on an edit screen too.
   await page.evaluate(() => localStorage.setItem('mycel.admin.nav', 'full'));
   const dashboard = await places(page);
+  // People has the longest label in the menu, which is bold there and as wide on every screen.
   for (const path of [
     'content?type=page',
     `content/${items[0]!.id}`,
+    'people',
+    'leden',
     'nieuwsbrief/edities',
     'profiel',
     'site?section=theme',

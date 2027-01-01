@@ -2,13 +2,15 @@
 // screen sits where, under which label and for which capability, and the shell only renders it.
 // Two entries hold the rarer screens: Manage (who and what runs the site: team, domains,
 // connections, status) and Settings (how the site looks and works). Each lists its screens under
-// native disclosures, including while you are elsewhere. Team is a screen within Manage, and so
-// are Supporters, next to the forms they come in through (MY-251).
-// Addresses do not move: API access, AI
-// assistance and usage stay sections of `/site`, they only appear under Manage.
+// native disclosures, including while you are elsewhere. Manage has fifteen of them, too many for
+// one list to find something in, so they stand in three groups by whom the work is about: the
+// people who follow the site, the site with its team, and the technique under it. The same groups
+// head the overview page of Manage. Addresses do not move: API access, AI assistance and usage stay
+// sections of `/site`, they only appear under Manage.
 // Rejected: sections named by each screen's page data (the menu could not show a screen's place
-// before you opened it, and two screens could each claim the same section), and one Settings
-// entry with four groups (Jaap: "een lijst met gebruikers zijn geen instellingen").
+// before you opened it, and two screens could each claim the same section), one Settings entry
+// with four groups (Jaap: "een lijst met gebruikers zijn geen instellingen"), and a main entry of
+// its own for the first group, for which a laptop screen has no row left.
 import type { UiKey } from '../../i18n/index.js';
 import type { IconName } from './ui/icons.js';
 
@@ -33,6 +35,12 @@ export interface NavScreen {
   hint: UiKey;
 }
 
+/** Screens that belong together, under a heading unless they are all the section has. */
+export interface NavScreens {
+  label?: UiKey;
+  screens: readonly NavScreen[];
+}
+
 /** An entry that opens a list of screens. */
 export interface NavSection {
   id: 'manage' | 'settings';
@@ -40,7 +48,7 @@ export interface NavSection {
   icon: IconName;
   /** Where the entry itself leads. */
   path: string;
-  screens: readonly NavScreen[];
+  groups: readonly NavScreens[];
 }
 
 export const MANAGE: NavSection = {
@@ -48,96 +56,111 @@ export const MANAGE: NavSection = {
   label: 'admin.nav.manage',
   icon: 'wrench',
   path: 'beheer',
-  screens: [
+  groups: [
     {
-      path: 'leden',
-      label: 'admin.nav.members',
-      needs: 'tenant:admin',
-      hint: 'admin.manage.hint.members',
+      label: 'admin.nav.group.audience',
+      screens: [
+        {
+          path: 'forms',
+          label: 'admin.forms.title',
+          needs: 'content:write',
+          hint: 'admin.forms.intro',
+        },
+        {
+          path: 'supporters',
+          label: 'admin.supporters.title',
+          needs: 'supporters:read',
+          hint: 'admin.supporters.hint',
+        },
+        {
+          path: 'welcome-mails',
+          label: 'admin.nav.welcome',
+          needs: 'supporters:read',
+          hint: 'admin.welcome.hint',
+        },
+        {
+          path: 'donations',
+          label: 'admin.donations.title',
+          needs: 'donations:read',
+          hint: 'admin.donations.hint',
+        },
+        {
+          path: 'access',
+          label: 'admin.nav.tiers',
+          needs: 'content:publish',
+          hint: 'admin.manage.hint.tiers',
+        },
+      ],
     },
     {
-      path: 'domeinen',
-      label: 'admin.nav.domains',
-      needs: 'tenant:admin',
-      hint: 'admin.manage.hint.domains',
+      label: 'admin.nav.group.team',
+      screens: [
+        {
+          path: 'leden',
+          label: 'admin.nav.members',
+          needs: 'tenant:admin',
+          hint: 'admin.manage.hint.members',
+        },
+        {
+          path: 'domeinen',
+          label: 'admin.nav.domains',
+          needs: 'tenant:admin',
+          hint: 'admin.manage.hint.domains',
+        },
+        {
+          path: 'livegang',
+          label: 'admin.nav.launch',
+          needs: 'tenant:admin',
+          hint: 'admin.manage.hint.launch',
+        },
+        {
+          path: 'site?section=usage',
+          label: 'admin.dashboard.usage',
+          needs: 'tenant:admin',
+          hint: 'admin.manage.hint.usage',
+        },
+        {
+          path: 'export',
+          label: 'admin.nav.export',
+          needs: 'tenant:admin',
+          hint: 'admin.manage.hint.export',
+        },
+      ],
     },
     {
-      path: 'forms',
-      label: 'admin.forms.title',
-      needs: 'content:write',
-      hint: 'admin.forms.intro',
-    },
-    {
-      path: 'access',
-      label: 'admin.nav.tiers',
-      needs: 'content:publish',
-      hint: 'admin.manage.hint.tiers',
-    },
-    {
-      path: 'supporters',
-      label: 'admin.supporters.title',
-      needs: 'supporters:read',
-      hint: 'admin.supporters.hint',
-    },
-    {
-      path: 'welcome-mails',
-      label: 'admin.nav.welcome',
-      needs: 'supporters:read',
-      hint: 'admin.welcome.hint',
-    },
-    {
-      path: 'donations',
-      label: 'admin.donations.title',
-      needs: 'donations:read',
-      hint: 'admin.donations.hint',
-    },
-    {
-      path: 'connections',
-      label: 'admin.nav.connections',
-      needs: 'connections:read',
-      hint: 'admin.manage.hint.connections',
-    },
-    {
-      path: 'site?section=api',
-      label: 'admin.access.title',
-      needs: 'tenant:admin',
-      hint: 'admin.manage.hint.api',
-    },
-    {
-      path: 'site?section=assist',
-      label: 'admin.nav.assist',
-      needs: 'tenant:admin',
-      hint: 'admin.manage.hint.assist',
-    },
-    {
-      path: 'site?section=usage',
-      label: 'admin.dashboard.usage',
-      needs: 'tenant:admin',
-      hint: 'admin.manage.hint.usage',
-    },
-    {
-      path: 'status',
-      label: 'admin.nav.status',
-      needs: 'tenant:admin',
-      hint: 'admin.manage.hint.status',
-    },
-    {
-      path: 'status/audit',
-      label: 'admin.audit.title',
-      needs: 'tenant:admin',
-      hint: 'admin.manage.hint.audit',
-    },
-    {
-      path: 'export',
-      label: 'admin.nav.export',
-      needs: 'tenant:admin',
-      hint: 'admin.manage.hint.export',
-    },
-    {
-      path: 'livegang',
-      label: 'admin.nav.launch',
-      needs: 'tenant:admin',
-      hint: 'admin.manage.hint.launch',
+      label: 'admin.nav.group.technical',
+      screens: [
+        {
+          path: 'connections',
+          label: 'admin.nav.connections',
+          needs: 'connections:read',
+          hint: 'admin.manage.hint.connections',
+        },
+        {
+          path: 'site?section=api',
+          label: 'admin.access.title',
+          needs: 'tenant:admin',
+          hint: 'admin.manage.hint.api',
+        },
+        {
+          path: 'site?section=assist',
+          label: 'admin.nav.assist',
+          needs: 'tenant:admin',
+          hint: 'admin.manage.hint.assist',
+        },
+        {
+          path: 'status',
+          label: 'admin.nav.status',
+          needs: 'tenant:admin',
+          hint: 'admin.manage.hint.status',
+        },
+        {
+          path: 'status/audit',
+          label: 'admin.audit.title',
+          needs: 'tenant:admin',
+          hint: 'admin.manage.hint.audit',
+        },
+      ],
     },
   ],
 };
@@ -147,41 +170,48 @@ export const SETTINGS: NavSection = {
   label: 'admin.nav.settings',
   icon: 'settings',
   path: 'site',
-  screens: [
+  groups: [
     {
-      path: 'site',
-      label: 'admin.site.general',
-      needs: 'content:write',
-      hint: 'admin.manage.hint.general',
-    },
-    {
-      path: 'site?section=theme',
-      label: 'admin.site.theme',
-      needs: 'content:write',
-      hint: 'admin.manage.hint.theme',
-    },
-    {
-      path: 'site?section=brand',
-      label: 'admin.site.brand',
-      needs: 'content:write',
-      hint: 'admin.manage.hint.brand',
-    },
-    {
-      path: 'site?section=chrome',
-      label: 'admin.nav.footer',
-      needs: 'content:write',
-      hint: 'admin.manage.hint.footer',
-    },
-    {
-      path: 'navigation',
-      label: 'admin.nav.navigation',
-      needs: 'content:write',
-      hint: 'admin.manage.hint.navigation',
+      screens: [
+        {
+          path: 'site',
+          label: 'admin.site.general',
+          needs: 'content:write',
+          hint: 'admin.manage.hint.general',
+        },
+        {
+          path: 'site?section=theme',
+          label: 'admin.site.theme',
+          needs: 'content:write',
+          hint: 'admin.manage.hint.theme',
+        },
+        {
+          path: 'site?section=brand',
+          label: 'admin.site.brand',
+          needs: 'content:write',
+          hint: 'admin.manage.hint.brand',
+        },
+        {
+          path: 'site?section=chrome',
+          label: 'admin.nav.footer',
+          needs: 'content:write',
+          hint: 'admin.manage.hint.footer',
+        },
+        {
+          path: 'navigation',
+          label: 'admin.nav.navigation',
+          needs: 'content:write',
+          hint: 'admin.manage.hint.navigation',
+        },
+      ],
     },
   ],
 };
 
 export const SECTIONS = [MANAGE, SETTINGS] as const;
+
+/** Every screen of a section, whatever group it stands in. */
+export const screensOf = (section: NavSection) => section.groups.flatMap((g) => g.screens);
 
 /** Whether a member with these capabilities may open a screen. */
 export const opens = (capabilities: readonly string[], needs: NavCapability) =>
@@ -196,7 +226,8 @@ export function isScreen(screen: NavScreen, base: string, pathname: string, sear
   // `/site` without a known section is General, as the page itself decides.
   if (path !== 'site') return true;
   return (
-    !section || !SECTIONS.some((s) => s.screens.some((x) => x.path === `site?section=${section}`))
+    !section ||
+    !SECTIONS.some((s) => screensOf(s).some((x) => x.path === `site?section=${section}`))
   );
 }
 
@@ -213,12 +244,13 @@ export interface NavEntry {
   label: string;
   icon: IconName;
   current: boolean;
-  children: NavLink[];
+  groups: { label: string | undefined; links: NavLink[] }[];
 }
 
 /**
  * Every permitted screen is present for the native disclosure, regardless of the current route.
- * An entry without a permitted screen is left out. Visibility is never an authorization check.
+ * A group without a permitted screen is left out with its heading, and so is an entry without one.
+ * Visibility is never an authorization check.
  */
 export function navEntries(input: {
   base: string;
@@ -229,20 +261,24 @@ export function navEntries(input: {
 }): NavEntry[] {
   const { base, pathname, search, capabilities, t } = input;
   return SECTIONS.flatMap((section) => {
-    const screens = section.screens.filter((s) => opens(capabilities, s.needs));
-    if (!screens.length) return [];
-    const links = screens.map((s) => ({
-      href: `${base}/${s.path}`,
-      label: t(s.label),
-      hint: t(s.hint),
-      current: isScreen(s, base, pathname, search),
-    }));
+    const groups = section.groups.flatMap(({ label, screens }) => {
+      const links = screens
+        .filter((s) => opens(capabilities, s.needs))
+        .map((s) => ({
+          href: `${base}/${s.path}`,
+          label: t(s.label),
+          hint: t(s.hint),
+          current: isScreen(s, base, pathname, search),
+        }));
+      return links.length ? [{ label: label && t(label), links }] : [];
+    });
+    if (!groups.length) return [];
     // An entry's own page counts only when it is not one of its screens: `/site?section=api` is
     // Manage's, though Settings leads to `/site`.
     const own =
       pathname === `${base}/${section.path}` &&
-      !section.screens.some((s) => s.path === section.path);
-    const inside = own || links.some((l) => l.current);
+      !screensOf(section).some((s) => s.path === section.path);
+    const inside = own || groups.some((g) => g.links.some((l) => l.current));
     return [
       {
         id: section.id,
@@ -250,7 +286,7 @@ export function navEntries(input: {
         label: t(section.label),
         icon: section.icon,
         current: inside,
-        children: links.map(({ href, label, current, hint }) => ({ href, label, current, hint })),
+        groups,
       },
     ];
   });

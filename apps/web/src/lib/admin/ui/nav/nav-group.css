@@ -1,8 +1,8 @@
-/* The admin's main navigation (NavGroup): the rows, their label and the sections under a row. A file
+/* The admin's main navigation (NavGroup): the rows, their label and the screens under a row. A file
    of its own because ui.css is at its ceiling (scripts/gates/file-size); same layer, same tokens.
-   What the shell does with these rows, the rail and the bleed to the sidebar's edge, stays with the
-   shell in admin.css. Rejected: a style block in NavGroup.svelte, whose scoped selectors admin.css
-   and attention.css could not reach. */
+   What the shell does with these rows, the rail, the bleed to the sidebar's edge and the panel for
+   the screens under a row, stays with the shell in admin.css. Rejected: a style block in
+   NavGroup.svelte, whose scoped selectors admin.css and attention.css could not reach. */
 
 /* The order of the layers, as admin.css and base.css state it (see row-editor.css). */
 @layer tokens, base, components;
@@ -71,7 +71,6 @@
     background: var(--color-muted-bg);
   }
   .ui-navgroup a[aria-current='page'],
-  .ui-navgroup a[aria-current='true'],
   .ui-navgroup summary[aria-current='true'] {
     color: var(--color-selected-fg);
     background: var(--color-selected-bg);
@@ -80,14 +79,6 @@
   .ui-navgroup summary {
     cursor: pointer;
     list-style: none;
-  }
-  /* Keep closed children's intrinsic width in the column calculation. Visibility and clipping
-     keep them unavailable until the native disclosure opens, without a width jump on opening. */
-  .ui-navgroup details:not([open])::details-content {
-    content-visibility: visible;
-    block-size: 0;
-    overflow: clip;
-    visibility: hidden;
   }
   .ui-navgroup summary::-webkit-details-marker {
     display: none;
@@ -98,11 +89,16 @@
   .ui-navgroup details[open] > summary > .ui-icon:last-child {
     transform: rotate(180deg);
   }
-  /* A screen's sections under its item: indented to the item's label, the current one
-     marked by a bar and weight, so it reads apart from the filled item above it. */
-  .ui-navgroup .ui-navgroup-sub {
+  /* The screens under an item, in place: indented to the item's label, each list along a line, the
+     current one marked on that line and by weight, so it reads apart from the filled item above. */
+  .ui-navgroup-sub {
     margin-block: 0.125rem var(--space-0);
     padding-inline-start: calc(0.5rem + 1.125em);
+  }
+  /* On the line of the words under it, and nearer to them than to the list before it. */
+  .ui-navgroup-sub .ui-navgroup-label {
+    padding-block-start: var(--space-1);
+    padding-inline-start: calc(0.1875rem + min(0.5rem, 2vw));
   }
   .ui-navgroup-sub a {
     font-weight: 400;
