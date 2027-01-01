@@ -369,6 +369,22 @@ describe('field descriptions (brief content-editor § B)', () => {
           );
     }
   });
+
+  it('starts a new form on the defaults of the schema', () => {
+    const differ = BLOCK_TYPES.flatMap((type) => {
+      const shape = shapeOf(BLOCK_DEFINITIONS[type].props)!;
+      return BLOCK_DEFINITIONS[type].fields.flatMap((f) => {
+        if (f.kind !== 'choice' && f.kind !== 'boolean') return [];
+        const unset = shape[f.key]!.safeParse(undefined);
+        const shown = f.kind === 'choice' ? (f.initial ?? f.options[0]) : (f.initial ?? false);
+        // A prop without a default is the editor's to choose, and an omitted one reads as unset.
+        return !unset.success || unset.data === undefined || unset.data === shown
+          ? []
+          : [`${type}.${f.key} shows ${shown}, stores ${String(unset.data)}`];
+      });
+    });
+    expect(differ).toEqual([]);
+  });
 });
 
 describe('locale projection', () => {

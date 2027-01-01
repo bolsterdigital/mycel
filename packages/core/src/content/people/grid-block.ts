@@ -55,7 +55,7 @@ export const peopleGridDefinition: BlockDefinition<typeof PeopleGridProps, 2> = 
       max: 100,
       fields: [{ key: 'personId', kind: 'reference', to: 'person' }],
     },
-    { key: 'showRole', kind: 'boolean' },
+    { key: 'showRole', kind: 'boolean', initial: true },
     { key: 'showBio', kind: 'boolean' },
     { key: 'showContact', kind: 'boolean' },
   ],
