@@ -793,7 +793,7 @@ test.describe('preferences', () => {
     await nl.getByLabel('Publiceren op').fill('2030-01-04T17:00');
     await nl.getByRole('button', { name: 'Inplannen', exact: true }).click();
     await expect(page).toHaveURL(`${edit}?done=schedule&locale=nl`);
-    await expect(nl).toContainText('Ingepland voor 2030-01-04 17:00 (Asia/Tokyo)');
+    await expect(nl).toContainText('Ingepland voor vrijdag 4 januari 2030 om 17:00 (Asia/Tokyo)');
 
     // Back to the site's zone: the same instant, nine hours earlier on the clock, unnamed. The
     // profile outside any site (from the site picker) is the same form.
@@ -802,7 +802,7 @@ test.describe('preferences', () => {
     await page.getByRole('button', { name: 'Voorkeuren opslaan' }).click();
     await expect(page.getByText('Voorkeuren opgeslagen.')).toBeVisible();
     await page.goto(edit);
-    await expect(nl).toContainText('Ingepland voor 2030-01-04 09:00');
+    await expect(nl).toContainText('Ingepland voor vrijdag 4 januari 2030 om 09:00');
     await expect(nl).not.toContainText('(Europe/Amsterdam)');
   });
 });

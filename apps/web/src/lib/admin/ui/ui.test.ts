@@ -1210,8 +1210,8 @@ describe('StatusSummary', () => {
     // changes the class changes the mark with it.
     for (const name of ['circle-check', 'triangle-alert', 'circle-help'])
       expect(out).toContain(`#icon-${name}`);
-    expect(out).toContain(
-      '<time datetime="2026-10-31T10:00:00.000Z" title="Saturday 11:00">just now</time>'
+    expect(out).toMatch(
+      /<time datetime="2026-10-31T10:00:00.000Z" title="Saturday 11:00"[^>]*><span aria-hidden="true">just now<\/span><span class="ui-visually-hidden">Saturday 11:00<\/span><\/time>/
     );
     expect(out).toContain('<li><a href="#jobs">1 task failed</a> Try it again or close it.</li>');
     expect(out.indexOf('Refresh')).toBeGreaterThan(out.indexOf('1 task failed'));
@@ -1240,7 +1240,7 @@ describe('StatusLine (#116)', () => {
     expect(out).toMatch(/^<div class="ui-status-line ok" role="status">/);
     expect(out).toContain('#icon-circle-check');
     expect(out).toContain('<span class="ui-status-line-text">No task is stuck.</span>');
-    expect(out).toContain('<time datetime="2026-10-31T18:43:00.000Z" title="Saturday 19:43">');
+    expect(out).toContain('<time datetime="2026-10-31T18:43:00.000Z" title="Saturday 19:43"');
   });
   it('never draws unknown or no data as healthy', () => {
     const unknown = html(StatusLine, { text: 'Could not be read.', tone: 'unknown' });

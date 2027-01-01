@@ -46,6 +46,7 @@ const revision = (document: ContentDocument) => ({
 const ctx = (values = {}) => ({
   values,
   editing: 'nl',
+  lang: 'nl',
   zone: 'Europe/Amsterdam',
   names: { byId: {}, teamMember: 'A team member' },
   slug: null,

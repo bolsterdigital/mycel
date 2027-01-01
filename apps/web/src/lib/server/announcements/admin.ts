@@ -19,7 +19,7 @@ import {
 } from '@mycel/core';
 import { fail, redirect, type RequestEvent } from '@sveltejs/kit';
 import { barFacts, type BarFacts } from '#lib/admin/announcements/words.js';
-import { formatWhen } from '#lib/admin/format.js';
+import { formatFull } from '#lib/admin/format.js';
 import { ui, type UiKey } from '../../../i18n/index.js';
 import { failureOf, text, type ActionCopy } from '../admin/admin-actions.js';
 import { adminTimeZone, requireTenantPrincipal } from '../admin/admin.js';
@@ -134,7 +134,11 @@ export async function askBar(
 ): Promise<{ announcement: AnnouncementCheck['announcement']; facts: BarFacts }> {
   const input = barInput(values, { locale, zone, current });
   const t = ui(lang);
-  const speaker = { t, at: (iso: string) => formatWhen(iso, { locale: lang, zone }).full, now };
+  const speaker = {
+    t,
+    at: (iso: string) => formatFull(iso, { locale: lang, zone, weekday: true }),
+    now,
+  };
   let check: AnnouncementCheck | null = null;
   // An empty form is not wrong yet: it says so when it is saved.
   let refused: UiKey | null =

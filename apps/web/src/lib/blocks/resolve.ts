@@ -67,6 +67,7 @@ import {
   type Block,
   type MediaCredit,
   readIn,
+  longDate,
 } from '@mycel/core';
 import { checkChart } from '@mycel/chart/check';
 import { chartLanguage } from './chart-tokens.js';
@@ -312,7 +313,7 @@ export function overviewWhen(
   return {
     date: {
       iso: new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(at),
-      label: new Intl.DateTimeFormat(locale, { timeZone: tz, dateStyle: 'long' }).format(at),
+      label: longDate(at, locale, tz),
     },
     place: null,
     event: false,
@@ -338,7 +339,7 @@ export function renderMeta(
     date: at && {
       // en-CA writes the ISO order; the attribute is a date in the same zone as the label.
       iso: new Intl.DateTimeFormat('en-CA', { timeZone }).format(at),
-      label: new Intl.DateTimeFormat(locale, { timeZone, dateStyle: 'long' }).format(at),
+      label: longDate(at, locale, timeZone),
     },
     // A function, so `$&` in a name stays text instead of a replacement pattern.
     byline: authors.length ? ui(locale)('block.meta.by').replace('{names}', () => names) : null,
@@ -356,11 +357,10 @@ export function renderCorrections(
   locale: string
 ): RenderCorrections | null {
   if (!corrections?.length) return null;
-  const format = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' });
   return {
     title: ui(locale)('block.corrections.title'),
     entries: corrections.map((c) => ({
-      date: { iso: c.date, label: format.format(new Date(`${c.date}T00:00:00Z`)) },
+      date: { iso: c.date, label: longDate(new Date(`${c.date}T00:00:00Z`), locale) },
       text: c.text,
     })),
   };
@@ -804,8 +804,6 @@ export async function resolveDocument(
           }),
         };
       case 'timeline': {
-        // A calendar date has no zone: written in UTC, read in UTC, so no server shifts it a day.
-        const dateLabel = new Intl.DateTimeFormat(locale, { timeZone: 'UTC', dateStyle: 'long' });
         const newestFirst = b.props.order === 'newest';
         return {
           id,
@@ -818,7 +816,7 @@ export async function resolveDocument(
             )
             .map((e) => ({
               date: e.date,
-              dateLabel: dateLabel.format(new Date(`${e.date}T00:00:00Z`)),
+              dateLabel: longDate(new Date(`${e.date}T00:00:00Z`), locale),
               when: e.date <= today ? ('past' as const) : ('future' as const),
               title: text(e.title) ?? '',
               body: text(e.body),

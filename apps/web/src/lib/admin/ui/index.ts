@@ -29,6 +29,7 @@ export { default as DashboardWidget } from './display/DashboardWidget.svelte';
 export { default as Row } from './facts/Row.svelte';
 export { default as Rows } from './facts/Rows.svelte';
 export { default as RowActions } from './display/RowActions.svelte';
+export { default as Moment } from './display/Moment.svelte';
 export { default as RowSelect } from './list/RowSelect.svelte';
 export { default as Dialog } from './feedback/Dialog.svelte';
 export { default as EditPage } from './page/EditPage.svelte';

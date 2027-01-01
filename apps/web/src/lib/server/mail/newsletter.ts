@@ -22,7 +22,7 @@ import {
 import { refusalOf } from '../http/refuse.js';
 import { runtime } from '../runtime.js';
 import { adminSiteUrls } from '../site.js';
-import { when } from '../content/content-admin.js';
+import { formatFull } from '../../admin/format.js';
 import { SENDING_REFUSED, sendingDomainOf } from './sender.js';
 import type { UiKey } from '../../../i18n/index.js';
 
@@ -202,7 +202,7 @@ export async function newsletterPanel(
   return {
     lists: await signupLists(principal, ui),
     editions: editions.map((e) => ({
-      at: when(e.sentAt, zone),
+      at: formatFull(e.sentAt, { locale: ui, zone }),
       recipients: e.recipients,
       delivering: !e.completedAt,
       href: `${base}?${new URLSearchParams({

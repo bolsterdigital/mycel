@@ -75,7 +75,7 @@
   import { fieldAnchor, fieldWords, issueWords, WRITER_FIELD } from '#lib/admin/issue-label.js';
   import { BLOCK_ICONS } from '#lib/admin/block-presentation.js';
   import { blockNotice } from '#lib/admin/block-rest-words.js';
-  import { pickAny, BLOCK_DEFINITIONS, pick, type BlockType } from '@mycel/core';
+  import { pickAny, BLOCK_DEFINITIONS, pick, type BlockType, dateLocale } from '@mycel/core';
   import { fill, ui, type UiKey, refusalCopy } from '../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
 
@@ -192,7 +192,7 @@
         ? t('admin.locale.state.missing')
         : '';
   const dateOf = $derived(
-    new Intl.DateTimeFormat(data.locale, {
+    new Intl.DateTimeFormat(dateLocale(data.locale), {
       day: 'numeric',
       month: 'long',
       year: 'numeric',

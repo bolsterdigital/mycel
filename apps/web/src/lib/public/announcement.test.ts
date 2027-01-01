@@ -158,7 +158,7 @@ describe('the date of an event', () => {
     });
     const en = event('en');
     expect(en).toMatchObject({ weekday: 'Sat', day: '13', month: 'Mar' });
-    expect(en?.kind === 'date' && plain(en.spoken)).toBe('Saturday, March 13, 2:00 PM');
+    expect(en?.kind === 'date' && plain(en.spoken)).toBe('Saturday 13 March, 14:00');
   });
 
   it('goes before the count while people can sign up for the event', () => {

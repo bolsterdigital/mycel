@@ -374,7 +374,7 @@ describe('the two article headers (#105)', () => {
       expect(html).toContain('fetchpriority="high"');
       // Past midnight in the site's zone: the date there, in the attribute as well.
       expect(html).toContain('datetime="2026-10-31"');
-      expect(html).toContain(locale === 'nl' ? '31 oktober 2026' : 'October 31, 2026');
+      expect(html).toContain(locale === 'nl' ? '31 oktober 2026' : '31 October 2026');
       expect(html).toContain(
         locale === 'nl'
           ? 'door Sam de Vries, Noor Aziz en Lena Bos'
@@ -572,7 +572,9 @@ describe('an event page’s when and where', () => {
       // The wall clock as entered, one day named once, no zone shift.
       expect(html).toContain('datetime="2026-12-05T20:00"');
       expect(html).toContain(
-        locale === 'nl' ? 'zaterdag 5 december 2026, 20:00–22:00' : 'Saturday, December 5, 2026'
+        locale === 'nl'
+          ? 'zaterdag 5 december 2026, 20:00–22:00'
+          : 'Saturday, 5 December 2026, 20:00–22:00'
       );
       expect(html).toContain(locale === 'nl' ? 'Buurthuis' : 'Community centre');
       expect(html).toContain('href="https://example.org/live"');
@@ -641,7 +643,7 @@ describe('an article’s corrections (ADR 012 rule 1)', () => {
       );
       expect(html).toContain(locale === 'nl' ? '>Correcties</h2>' : '>Corrections</h2>');
       expect(html).toContain('datetime="2026-11-01"');
-      expect(html).toContain(locale === 'nl' ? '1 november 2026' : 'November 1, 2026');
+      expect(html).toContain(locale === 'nl' ? '1 november 2026' : '1 November 2026');
       expect(html.match(/<li>/g)).toHaveLength(corrections[locale].length);
     });
 

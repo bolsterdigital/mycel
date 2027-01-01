@@ -58,6 +58,7 @@ import {
   UseCaseError,
   useCases,
   type PublishedSearchResult,
+  dateLocale,
 } from '@mycel/core';
 import { cardRecording, clockTime, isoDuration } from '../../blocks/recording.js';
 import { resolveIntro, runtimeSource } from '../../blocks/resolve.js';
@@ -140,7 +141,7 @@ export async function loadSearchPage(site: Site, locale: string, url: URL, cooki
   // A page past the last result is not a page, like an offset past a profile's articles.
   if (page > 1 && !result.items.length) refuse(404);
   const timeZone = (await invoker.run(useCases.getSiteGeneral, reader, {})).value.timeZone;
-  const date = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone });
+  const date = new Intl.DateTimeFormat(dateLocale(locale), { dateStyle: 'long', timeZone });
   const action = sitePath(site, searchPath(locale, defaultLocale));
   // An address of this search with some filters changed; defaults and empty values left out.
   const query = (over: Partial<SearchFilters> = {}, n = 1) => {

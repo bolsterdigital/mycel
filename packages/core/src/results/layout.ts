@@ -5,6 +5,7 @@
 //
 // Rejected: `render-email`, which lays out blocks an editor wrote and is no dependency of core.
 
+import { dateLocale } from '../i18n/locale.js';
 import type { CampaignKind } from '../campaigns/model.js';
 import type { CampaignResult } from '../campaigns/result.js';
 import { t } from '../i18n/index.js';
@@ -16,8 +17,11 @@ export const escapeHtml = (s: string): string =>
 
 /** The day of a report in words. Days are calendar days already in the site's zone. */
 export const dayFormat = (locale: string) => {
-  const format = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' });
-  const month = new Intl.DateTimeFormat(locale, {
+  const format = new Intl.DateTimeFormat(dateLocale(locale), {
+    dateStyle: 'long',
+    timeZone: 'UTC',
+  });
+  const month = new Intl.DateTimeFormat(dateLocale(locale), {
     month: 'long',
     year: 'numeric',
     timeZone: 'UTC',

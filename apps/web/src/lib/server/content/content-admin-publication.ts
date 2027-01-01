@@ -17,6 +17,7 @@ import {
   type ContentDocument,
 } from '@mycel/core';
 import { issueCopy } from './edit-copy.js';
+import { formatFull } from '../../admin/format.js';
 import { fromLocalInput, localInput } from '../../public/wall-clock.js';
 export { fromLocalInput, localInput } from '../../public/wall-clock.js';
 
@@ -31,12 +32,14 @@ export function instant(at: string, zone: string): string {
 }
 
 /**
- * `2026-10-24 09:00`, how the panel names a planned time; with the zone in brackets when it is
- * named (`2026-10-24 09:00 (America/New_York)`): the page names it only where the operator's own
- * zone differs from the site's.
+ * "Saturday, 24 October 2026 at 09:00", how the panel names a planned time; with the zone in
+ * brackets when it is named: the page names it only where the operator's own zone differs from
+ * the site's. `weekday` belongs to a plan, where it catches a date typed wrong.
  */
-export const localLabel = (instant: Date, zone: string, named = false): string =>
-  `${localInput(instant, zone).replace('T', ' ')}${named ? ` (${zone})` : ''}`;
+export const localLabel = (
+  instant: string,
+  { named, zone, ...options }: { locale: string; zone: string; named: boolean; weekday?: boolean }
+): string => `${formatFull(instant, { zone, ...options })}${named ? ` (${zone})` : ''}`;
 
 /**
  * The id of the edit page's field a readiness or reference issue is about, so the panel can link

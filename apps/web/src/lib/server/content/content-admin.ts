@@ -38,7 +38,6 @@ import {
 import { ui } from '../../../i18n/index.js';
 import { LIST_FIELDS } from '../../editor/form/list-fields.js';
 import { placementFrom, placementValues } from '../../admin/header-fields/placement-fields.js';
-import { localInput } from './content-admin-publication.js';
 import { podcastFrom, podcastValues } from './podcast/article-link.js';
 
 /** Form values: one string per field, a list for checkboxes and multi-selects. */
@@ -699,10 +698,6 @@ export function actorLabel(actor: Actor, names: ActorNames): string {
       return actor.kind;
   }
 }
-
-/** `2026-10-23 16:05`, the admin's one timestamp form, in the admin's zone (`adminTimeZone`). */
-export const when = (iso: string, zone: string): string =>
-  localInput(new Date(iso), zone).replace('T', ' ');
 
 /** The rows of a diff table: short JSON per value, never a whole document. */
 export function diffRows(

@@ -5,8 +5,8 @@
      alone. One action, the export, in a form of its own below the count; the way back to the
      campaign is the breadcrumb. -->
 <script lang="ts">
-  import { Badge, Button, OverviewPage, Table } from '#lib/admin/ui/index.js';
-  import { formatWhen } from '#lib/admin/format.js';
+  import { Badge, Button, OverviewPage, Table, Moment } from '#lib/admin/ui/index.js';
+  import { formatMoment } from '#lib/admin/format.js';
   import { fill, plural, ui } from '../../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
 
@@ -20,7 +20,7 @@
   const withdrawn = $derived(data.total - data.active);
   const now = new Date();
   const when = (iso: string) =>
-    formatWhen(iso, {
+    formatMoment(iso, {
       locale: data.locale,
       zone: data.timeZone,
       now,
@@ -85,16 +85,12 @@
           ><th scope="row" data-label={t('admin.supporters.email')} class="participants-email"
             ><a href="{base}/supporters/{p.supporterId}">{p.email}</a></th
           >
-          <td data-label={t('admin.campaign.participants.confirmed')}
-            ><time datetime={confirmed.iso} title={confirmed.full}>{confirmed.text}</time></td
-          >
+          <td data-label={t('admin.campaign.participants.confirmed')}><Moment at={confirmed} /></td>
           <td data-label={t('admin.campaign.participants.status')}
             >{#if p.withdrawnAt}{@const gone = when(p.withdrawnAt)}<Badge tone="warning"
                 >{t('admin.supporter.campaign.withdrawn')}</Badge
               >
-              <time datetime={gone.iso} title={gone.full}>{gone.text}</time>{:else}{t(
-                'admin.campaign.participants.counts'
-              )}{/if}</td
+              <Moment at={gone} />{:else}{t('admin.campaign.participants.counts')}{/if}</td
           ></tr
         >
       {/each}{/snippet}

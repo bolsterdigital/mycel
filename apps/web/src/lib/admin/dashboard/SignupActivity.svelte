@@ -8,7 +8,7 @@
      (thirty lines in a widget) and a hidden table (a table keeps its own width behind the clip).
      -->
 <script lang="ts">
-  import { pickAny, type SupporterActivity } from '@mycel/core';
+  import { pickAny, type SupporterActivity, dateLocale } from '@mycel/core';
   import { fill, plural, ui } from '../../../i18n/index.js';
 
   let {
@@ -27,7 +27,7 @@
   const t = $derived(ui(locale));
   const number = $derived(new Intl.NumberFormat(locale));
   const dayLabel = $derived(
-    new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' })
+    new Intl.DateTimeFormat(dateLocale(locale), { day: 'numeric', month: 'short', timeZone: 'UTC' })
   );
   const totals = $derived(activity.days.map((d) => d.joined + d.participations));
   const peak = $derived(Math.max(1, ...totals));

@@ -19,9 +19,10 @@
     PageHeader,
     Section,
     Table,
+    Moment,
   } from '#lib/admin/ui/index.js';
   import { page } from '$app/state';
-  import { formatWhen } from '#lib/admin/format.js';
+  import { formatMoment } from '#lib/admin/format.js';
   import { STAND_TONE, standOf } from '#lib/admin/connection-stand.js';
   import { ui, refusalCopy } from '../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
@@ -40,7 +41,7 @@
 
   const now = $derived(new Date(data.now));
   const when = (iso: string) =>
-    formatWhen(iso, {
+    formatMoment(iso, {
       locale: data.locale,
       zone: data.timeZone,
       now,
@@ -151,9 +152,7 @@
           {#each data.intents as intent (intent.id)}
             {@const at = when(intent.updatedAt)}
             <tr data-intent={intent.id}>
-              <td data-label={t('admin.connections.attempts.when')}
-                ><time datetime={at.iso} title={at.full}>{at.text}</time></td
-              >
+              <td data-label={t('admin.connections.attempts.when')}><Moment {at} /></td>
               <td data-label={t('admin.connections.attempts.outcome')}>
                 {t(`admin.connections.delivery.${intent.state}` as const)}{intent.failure
                   ? ` · ${intent.failure}`

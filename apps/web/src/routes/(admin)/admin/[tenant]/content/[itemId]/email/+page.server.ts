@@ -10,7 +10,8 @@ import { refuse } from '#lib/server/http/refuse.js';
 import { emailFramePath, renderItemEmail } from '#lib/server/mail/email-preview.js';
 import { runtime } from '#lib/server/runtime.js';
 import { adminTimeZone } from '#lib/server/admin/admin.js';
-import { when } from '#lib/server/content/content-admin.js';
+import { langOf } from '../../../../../../../i18n/index.js';
+import { formatFull } from '#lib/admin/format.js';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ parent, locals, params, url, cookies }) => {
@@ -38,7 +39,11 @@ export const load: PageServerLoad = async ({ parent, locals, params, url, cookie
   const { zone } = await adminTimeZone(locals);
   return {
     edition: sent
-      ? { id: sent.id, at: when(sent.sentAt, zone), recipients: sent.recipients }
+      ? {
+          id: sent.id,
+          at: formatFull(sent.sentAt, { locale: langOf(locals), zone }),
+          recipients: sent.recipients,
+        }
       : null,
     contentType: item.type,
     profile: item.profile,

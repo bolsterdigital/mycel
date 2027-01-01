@@ -8,6 +8,7 @@
      Rejected: EmptyState (a title and an action for a list that can be filled; these lines have
      no action) and a Notice (a message about what just happened, not a state). -->
 <script lang="ts">
+  import Moment from '../display/Moment.svelte';
   import type { When } from '../../format.js';
   import Icon from '../Icon.svelte';
   import type { IconName } from '../icons.js';
@@ -43,7 +44,7 @@
   {#if checked}
     <span class="ui-status-line-time"
       >{checkedLabel}
-      <time datetime={checked.iso} title={checked.full}>{checked.text}</time></span
+      <Moment at={checked} /></span
     >
   {/if}
 </div>
