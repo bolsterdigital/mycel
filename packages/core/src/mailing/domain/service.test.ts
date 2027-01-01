@@ -38,8 +38,8 @@ import { EDITION_TEST_REQUESTED } from '../edition.js';
 import { recipientIntentKey } from '../send-attempts.js';
 import {
   bulkRefusal,
+  bulkAddress,
   bulkRoute,
-  bulkSender,
   dailyCeiling,
   recordsVerify,
   warmUpDailyMax,
@@ -104,15 +104,24 @@ describe('the sending domain rules', () => {
     const verified = { domain: DOMAIN, verifiedAt: new Date() };
     const pending = { domain: DOMAIN, verifiedAt: null };
     const from = 'news@host.example';
+    const sender = (
+      sendsFrom: 'installation' | 'site',
+      domain: typeof verified | typeof pending | null,
+      own?: string
+    ) => bulkAddress(from, bulkRoute({ sendsFrom }, domain), domain, own);
     expect(bulkRoute({ sendsFrom: 'installation' }, null)).toBe('installation');
     expect(bulkRoute({ sendsFrom: 'installation' }, pending)).toBe('installation');
     expect(bulkRoute({ sendsFrom: 'installation' }, verified)).toBe('own');
     expect(bulkRoute({ sendsFrom: 'site' }, null)).toBe('none');
     expect(bulkRoute({ sendsFrom: 'site' }, pending)).toBe('none');
     expect(bulkRoute({ sendsFrom: 'site' }, verified)).toBe('own');
-    expect(bulkSender(from, { sendsFrom: 'installation' }, null)).toBe(from);
-    expect(bulkSender(from, { sendsFrom: 'installation' }, verified)).toBe(`news@${DOMAIN}`);
-    expect(bulkSender(from, { sendsFrom: 'site' }, pending)).toBeNull();
+    expect(sender('installation', null)).toBe(from);
+    expect(sender('installation', verified)).toBe(`news@${DOMAIN}`);
+    expect(sender('site', pending)).toBeNull();
+    // The site's own part before the @ needs a domain of its own: never on the shared address.
+    expect(sender('site', verified, 'ada')).toBe(`ada@${DOMAIN}`);
+    expect(sender('installation', pending, 'ada')).toBe(from);
+    expect(sender('site', pending, 'ada')).toBeNull();
     expect(bulkRefusal({ sendsFrom: 'installation' }, null)).toBeNull();
     expect(bulkRefusal({ sendsFrom: 'site' }, pending)).toBe('no-sending-domain');
     expect(bulkRefusal({ sendsFrom: 'site' }, verified)).toBeNull();
@@ -121,7 +130,7 @@ describe('the sending domain rules', () => {
   it('sends from nowhere where the installation sends none, a verified domain or not', () => {
     for (const domain of [null, { domain: DOMAIN, verifiedAt: new Date() }]) {
       expect(bulkRoute({ sendsFrom: 'none' }, domain)).toBe('none');
-      expect(bulkSender('news@host.example', { sendsFrom: 'none' }, domain)).toBeNull();
+      expect(bulkAddress('news@host.example', 'none', domain, 'ada')).toBeNull();
       expect(bulkRefusal({ sendsFrom: 'none' }, domain)).toBe('not-offered');
     }
   });
@@ -424,6 +433,73 @@ describe('mailing.domain', () => {
       expect(mailer.sent.at(-1)).toMatchObject({ stream: 'bulk', from: { name: 'Probe' } });
     });
 
+    it('carries the name, address and reply address the site chose, also on a retry', async () => {
+      await signup('ada@example.org');
+      await verified();
+      const { editionId } = await send();
+      // Chosen after the send: what is still waiting goes out under it.
+      await invoker.run(useCases.updateMailSender, admin, {
+        baseVersion: 0,
+        sender: { name: 'Ada Lovelace', localPart: ' Ada ', replyTo: 'Ada@Example.org' },
+      });
+      await deliver(editionId);
+      const sender = {
+        from: { email: `ada@${DOMAIN}`, name: 'Ada Lovelace' },
+        replyTo: { email: 'ada@example.org' },
+      };
+      expect(mailer.sent).toHaveLength(1);
+      expect(mailer.sent[0]).toMatchObject(sender);
+      const ada = (await uow.run(admin, (ctx) => ctx.supporters.getProjection('ada@example.org')))!;
+      const event = uow.store.outbox.find((e) => e.id === editionId)!;
+      const key = recipientIntentKey(EDITION_SUBSCRIBER, ada.id, editionId);
+      expect(await editionMailSource(deps)(event, key)).toMatchObject(sender);
+    });
+
+    it('without a choice has no reply address, and a shared address keeps its own name', async () => {
+      await signup('ada@example.org');
+      await deliver((await send()).editionId);
+      expect(mailer.sent[0]!.from).toEqual({ email: 'noreply@example.org', name: 'Probe' });
+      expect(mailer.sent[0]).not.toHaveProperty('replyTo');
+      await invoker.run(useCases.updateMailSender, admin, {
+        baseVersion: 0,
+        sender: { name: null, localPart: 'ada', replyTo: 'ada@example.org' },
+      });
+      clock.advance(60_001);
+      await deliver((await send()).editionId);
+      expect(mailer.sent[1]).toMatchObject({
+        from: { email: 'noreply@example.org', name: 'Probe' },
+        replyTo: { email: 'ada@example.org' },
+      });
+    });
+
+    it('takes only a sender that fits a mail header, from an administrator, at a known version', async () => {
+      const update = (sender: object, as = admin, baseVersion = 0) =>
+        invoker.run(useCases.updateMailSender, as, {
+          baseVersion,
+          sender: { name: null, localPart: null, replyTo: null, ...sender },
+        });
+      for (const localPart of ['a b', 'a@b', '.a', 'a..b', 'a\r\nBcc: x', 'é', 'a'.repeat(65)])
+        await expectCode(
+          update({ localPart }),
+          'invalid_input',
+          'mailing.sender.local-part.invalid'
+        );
+      await expectCode(
+        update({ name: 'Ada\r\nBcc: x@example.org' }),
+        'invalid_input',
+        'mailing.sender.name.invalid'
+      );
+      await expectCode(update({ replyTo: 'nobody' }), 'invalid_input');
+      const editor = principal({
+        actor: { kind: 'operator', operatorId: exampleId(906) },
+        capabilities: ['content:read', 'content:write', 'mailing:send'],
+      });
+      await expectCode(update({ name: 'Ada' }, editor), 'forbidden');
+      await update({ name: 'Ada' });
+      await expectCode(update({ name: 'Bea' }), 'conflict');
+      expect((await invoker.run(useCases.getMailSender, editor, {})).value.name).toBe('Ada');
+    });
+
     it('is refused where a site needs its own domain and has none verified', async () => {
       uow.bulkMail.sendsFrom = 'site';
       await signup('ada@example.org');
@@ -456,6 +532,10 @@ describe('mailing.domain', () => {
 
     it('is all that waits there: a test to oneself and a confirmation still go', async () => {
       uow.bulkMail.sendsFrom = 'none';
+      await invoker.run(useCases.updateMailSender, admin, {
+        baseVersion: 0,
+        sender: { name: 'Ada', localPart: 'ada', replyTo: 'ada@example.org' },
+      });
       const { operatorId } = await invoker.run(useCases.inviteMember, admin, {
         email: 'editor@example.org',
         capabilities: ['content:read', 'mailing:send'],
@@ -477,6 +557,11 @@ describe('mailing.domain', () => {
       expect(mailer.sent.map((m) => [m.to.email, m.from.email, m.stream])).toEqual([
         ['editor@example.org', 'noreply@example.org', 'transactional'],
         ['ada@example.org', 'noreply@example.org', 'transactional'],
+      ]);
+      // The test shows who the newsletter will be from; a confirmation is the site's own mail.
+      expect(mailer.sent.map((m) => [m.from.name, m.replyTo?.email])).toEqual([
+        ['Ada', 'ada@example.org'],
+        ['Probe', undefined],
       ]);
     });
 

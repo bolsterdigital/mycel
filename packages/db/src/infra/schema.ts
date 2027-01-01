@@ -100,6 +100,8 @@ export interface Database extends AssistTables {
     analytics_version: Generated<number>;
     integrations: Json<unknown> | null;
     integrations_version: Generated<number>;
+    mail_sender: Json<unknown> | null;
+    mail_sender_version: Generated<number>;
   };
   connection_intents: {
     id: string;

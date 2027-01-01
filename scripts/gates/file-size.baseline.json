@@ -1,6 +1,6 @@
 {
   "ceilings": {
-    "apps/web/src/lib/admin/ui/ui.css": 2672,
+    "apps/web/src/lib/admin/ui/ui.css": 2660,
     "apps/web/src/lib/admin/ui/ui.test.ts": 1413,
     "apps/web/src/routes/(admin)/admin/[tenant]/content/[itemId]/+page.server.ts": 1108,
     "apps/web/src/routes/(admin)/admin/[tenant]/content/[itemId]/+page.svelte": 1260,

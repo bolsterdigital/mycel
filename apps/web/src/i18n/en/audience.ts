@@ -496,7 +496,31 @@ export const audience = {
   'admin.newsletter.nav.editions': 'Editions',
   'admin.newsletter.nav.lists': 'Lists',
   'admin.newsletter.nav.subscribers': 'Subscribers',
+  'admin.newsletter.nav.settings': 'Settings',
   'admin.newsletter.nav.site': 'Site admin',
+  'admin.newsletter.settings.intro':
+    'Who your newsletter is from and where replies from readers arrive.',
+  'admin.newsletter.settings.now':
+    'Readers see this sender: {from}. Their reply goes to {replyTo}.',
+  'admin.newsletter.settings.name': 'Name',
+  'admin.newsletter.settings.name.hint':
+    'The name in the reader’s inbox. Without one it is the name of the site: {site}.',
+  'admin.newsletter.settings.name.invalid': 'This name is not possible. Type it on one line.',
+  'admin.newsletter.settings.address': 'Sender address',
+  'admin.newsletter.settings.address.hint':
+    'Only the part before the @. It counts once the sending domain is verified.',
+  'admin.newsletter.settings.address.invalid':
+    'This address is not possible. Use letters and digits, with at most a dot, hyphen or plus sign between them.',
+  'admin.newsletter.settings.replyTo': 'Reply address',
+  'admin.newsletter.settings.replyTo.hint':
+    'Choose a mailbox somebody reads. Without a reply address replies go to the sender address, where perhaps nobody reads them.',
+  'admin.newsletter.settings.replyTo.invalid': 'Enter a valid email address as the reply address.',
+  'admin.newsletter.settings.save': 'Save sender',
+  'admin.newsletter.settings.saved':
+    'The sender is saved. It holds for every newsletter that goes out from now on.',
+  'admin.newsletter.settings.conflict':
+    'Someone else changed the sender in the meantime. What you typed is still here; check it and save again.',
+  'admin.newsletter.settings.domain': 'See the sending domain under Domains',
   'admin.newsletter.editions.intro': 'Every edition of the newsletter, newest first.',
   'admin.newsletter.editions.views': 'Show',
   'admin.newsletter.editions.view.all': 'All',
@@ -555,8 +579,8 @@ export const audience = {
   'admin.newsletter.overview.web': 'Web version',
   'admin.newsletter.overview.send': 'Preview and send',
   'admin.newsletter.overview.sender': 'Sender',
-  'admin.newsletter.overview.senderHint': 'The installation’s current sending address.',
-  'admin.newsletter.overview.senderOwn': 'This site’s sending domain.',
+  'admin.newsletter.overview.replies': 'Replies from readers go to {replyTo}.',
+  'admin.newsletter.overview.senderChange': 'Set the sender and reply address',
   'admin.newsletter.overview.skipped.one':
     '{n} confirmed subscriber gets nothing, because mail bounced or was reported as unwanted.',
   'admin.newsletter.overview.skipped.other':

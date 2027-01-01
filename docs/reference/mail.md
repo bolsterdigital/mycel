@@ -137,7 +137,7 @@ A sender that lands on a blocklist gets a hard bounce for every reader; taking t
 
 ## Sending domain
 
-A site's newsletters leave from a domain whose records are proven before the first send, and a new domain starts slowly (ADR 010 rule 8; `packages/core/src/mailing/domain/`). This covers bulk mail only: an edition, an announcement to followers and a step of a welcome series. Every other mail leaves from the address in `MAIL_FROM`. A confirmation, a sign-in link, a mail about a gift and everything a form sends carry the site's name, and so does a test of one (`siteSender`): whoever gets them knows the organisation, not the software or its host. Mail to the team (an invitation, a result) carries the name in `MAIL_FROM`.
+A site's newsletters leave from a domain whose records are proven before the first send, and a new domain starts slowly (ADR 010 rule 8; `packages/core/src/mailing/domain/`). This covers bulk mail only: an edition, an announcement to followers and a step of a welcome series. Every other mail leaves from the address in `MAIL_FROM`. A confirmation, a sign-in link, a mail about a gift and everything a form sends carry the site's name, and so does a test of a form's mail (`siteSender`): whoever gets them knows the organisation, not the software or its host. Mail to the team (an invitation, a result) carries the name in `MAIL_FROM`.
 
 **Three ways to run an installation**, `MAIL_SENDING_DOMAIN`:
 
@@ -147,7 +147,7 @@ A site's newsletters leave from a domain whose records are proven before the fir
 | `site`                   | sends no bulk mail and is told so in advance | sends from its own domain |
 | `none`                   | sends no bulk mail and is told so in advance | sends no bulk mail either |
 
-The own sender is the local part of `MAIL_FROM` at the site's domain, under the site's name (`bulkSender`). `site` needs a mailer that sets sending domains up (`SendingDomainProvider`): `BULK_MAILER` ([below](#newsletters-through-ahasend)) or the console mailer. The configuration refuses it with `MAILER=tem` alone, which does not. Under `installation` one domain's reputation carries every site, which suits one organisation or a trial, not a platform for many.
+The own sender is the local part of `MAIL_FROM` at the site's domain, under the site's name, until the site chooses its own ([below](#sender-and-reply-address)). `site` needs a mailer that sets sending domains up (`SendingDomainProvider`): `BULK_MAILER` ([below](#newsletters-through-ahasend)) or the console mailer. The configuration refuses it with `MAILER=tem` alone, which does not. Under `installation` one domain's reputation carries every site, which suits one organisation or a trial, not a platform for many.
 
 `none` is for a mailer that may not carry newsletters, as with `MAILER=tem` and no `BULK_MAILER`: TEM's terms exclude them. The default is `installation` there too, so whoever runs the installation sets it. All transactional mail still goes out: confirmations, notifications, results and a test to oneself.
 
@@ -178,6 +178,22 @@ The own sender is the local part of `MAIL_FROM` at the site's domain, under the 
 **Where a send is refused.** `mailing.edition.send` and `mailing.edition.schedule` refuse with `mailing.edition.no-sending-domain` when the site has no address to send from, and with `mailing.edition.not-offered` where the installation sends no newsletters (`bulkRefusal`; `refusal` in `mailing.domain.get`). The overview, the panel of an article and the confirmation page say so before the button. A scheduled edition that meets it at its moment stays a draft with a reason. An announcement to followers is recorded as skipped (`no_sending_domain`, for either reason), and a welcome step waits a day and looks again, so a domain verified later still delivers it.
 
 **In the admin.** The followers of a section and the welcome mails give the same reason above their settings, with what happens to their mail meanwhile; a test to oneself stays everywhere (`apps/web/src/lib/server/mail/sender.ts`). Domains shows the section where the installation manages sending domains and sends newsletters, and the site has mailing: the address newsletters leave from now, the records with what each is for and whether it was found, the ceiling of a new domain, Check DNS and Remove.
+
+### Sender and reply address
+
+`mailing.sender.update` (`tenant:admin`) says who a site's newsletters are from, `mailing.sender.get` (`content:read`) reads it (`packages/core/src/mailing/domain/sender.ts`). One versioned document on `site_settings` (migration 0134), which a tenant export carries:
+
+| Field       | Empty means                               | Where it holds                                                    |
+| ----------- | ----------------------------------------- | ----------------------------------------------------------------- |
+| `name`      | the site's name                           | every newsletter, announcement and welcome mail, and a test of it |
+| `localPart` | the local part of `MAIL_FROM`             | before the @ of the site's own domain, once that is verified      |
+| `replyTo`   | no Reply-To: an answer goes to the `From` | as `name`                                                         |
+
+A site that sends from the installation's address shares it with other sites, so its `localPart` waits for a domain of its own. The sender is read when a mail is built (`newsletterSender`), not stored with the edition, so a correction also holds for the mails of an edition still on its way and for a retry. A test leaves from `MAIL_FROM` with the chosen name and reply address (`newsletterTestSender`). A confirmation mail and everything a form sends keep `siteSender` and have no reply address.
+
+`MailMessage.replyTo` is a field of its own, never a header: AhaSend has `reply_to` and refuses a `reply-to` header beside it, TEM takes `Reply-To` in `additional_headers`.
+
+The sending domain often receives no mail itself: its MX record can point at the provider. Without a reply address answers are then lost, which the screen says. In the admin this is Settings in the newsletter's own menu; the overview of an edition and its confirmation page name the sender and where replies go.
 
 **Export.** `sending_domains` is operational: a registration belongs to this installation's provider account, so an imported site sets its domain up again.
 

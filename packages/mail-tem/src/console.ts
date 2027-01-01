@@ -82,6 +82,7 @@ export class ConsoleMailer implements Mailer, MailFeedback, SendingDomainProvide
       [
         `--- mail ${id} (${message.stream}) key=${key} ---`,
         `From: ${message.from.name ? `${message.from.name} <${message.from.email}>` : message.from.email}`,
+        ...(message.replyTo ? [`Reply-To: ${message.replyTo.email}`] : []),
         `To: ${message.to.email}`,
         `Subject: ${message.subject}`,
         '',

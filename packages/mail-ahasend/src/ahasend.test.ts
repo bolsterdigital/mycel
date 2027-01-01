@@ -190,6 +190,12 @@ describe('newsletters through AhaSend', () => {
     });
     // A refused send would stay refused under the same key for a day (ahasend.ts).
     expect(calls[0]!.headers.has('idempotency-key')).toBe(false);
+    // AhaSend refuses a Reply-To among the headers beside its own field.
+    await mailer.send({ ...message, replyTo: { email: 'ada@example.net' } }, 'k', SITE);
+    expect(calls[1]!.body).toMatchObject({
+      reply_to: { email: 'ada@example.net' },
+      headers: message.headers,
+    });
   });
 
   it('tells a refusal that waiting mends from one about the mail, and from no answer', async () => {

@@ -83,24 +83,18 @@ export function bulkRefusal(
 
 /**
  * The address bulk mail goes out from on a route, or null when that is nowhere. `from` is the
- * installation's own address (MAIL_FROM); its local part names every site's sender, so
- * `news@host.example` becomes `news@site.example`.
+ * installation's own address (MAIL_FROM); its local part names a site's sender until the
+ * site chose one (`own`), so `news@host.example` becomes `news@site.example`.
  */
 export function bulkAddress(
   from: string,
   route: BulkRoute,
-  domain: { domain: string } | null
+  domain: { domain: string } | null,
+  own: string | null = null
 ): string | null {
   if (route === 'none') return null;
-  return route === 'own' && domain ? `${localPart(from)}@${domain.domain}` : from;
+  return route === 'own' && domain ? `${own ?? localPart(from)}@${domain.domain}` : from;
 }
-
-/** The address a site's bulk mail goes out from, or null when it may send none. */
-export const bulkSender = (
-  from: string,
-  policy: Policy,
-  domain: { domain: string; verifiedAt: Date | null } | null
-): string | null => bulkAddress(from, bulkRoute(policy, domain), domain);
 
 /**
  * Who a single mail to a visitor is from: the site, at the installation's own address. A visitor

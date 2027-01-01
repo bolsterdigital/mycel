@@ -82,6 +82,7 @@ export function buildSendBody(message: MailMessage): Record<string, unknown> {
   return {
     from: message.from,
     recipients: [message.to],
+    ...(message.replyTo && { reply_to: message.replyTo }),
     subject: message.subject,
     text_content: message.text,
     html_content: message.html,

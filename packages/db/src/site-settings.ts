@@ -1,5 +1,5 @@
 // The row stays tenant scoped under forced RLS. Every setting on it (theme, chrome, general,
-// images, retention, analytics, integrations, logo, font) is a value with its own version, written through one compare-and-set (`writeVersioned`). A
+// images, retention, mail sender, analytics, integrations, logo, font) is a value with its own version, written through one compare-and-set (`writeVersioned`). A
 // column that was never written is null and reads as the current default, so the first write of
 // one setting does not freeze the defaults of the others (TODO #53). Rejected: read, then
 // unconditional update; and one upsert per setting, which drifted into three copies.
@@ -14,8 +14,10 @@ import {
   DEFAULT_CHROME,
   DEFAULT_GENERAL,
   DEFAULT_IMAGES,
+  DEFAULT_MAIL_SENDER,
   DEFAULT_RETENTION,
   DEFAULT_THEME,
+  MailSender,
   SiteChrome,
   SiteGeneral,
   SiteImages,
@@ -38,6 +40,7 @@ type VersionColumn =
   | 'retention_version'
   | 'analytics_version'
   | 'integrations_version'
+  | 'mail_sender_version'
   | 'logo_version'
   | 'font_version';
 
@@ -100,6 +103,8 @@ const settingsRow = (db: Kysely<Database>, tenantId: string) =>
         'analytics_version',
         'integrations',
         'integrations_version',
+        'mail_sender',
+        'mail_sender_version',
         'logo_width',
         'logo_height',
         'logo_version',
@@ -177,6 +182,20 @@ export function siteSettingsRepository(
     updateRetention: (baseVersion, value) =>
       writeVersioned(db, tenantId, 'retention_version', baseVersion, {
         retention: JSON.stringify(value),
+      }),
+    async mailSender() {
+      const row = await settingsRow(db, tenantId);
+      // A stored value this version no longer accepts reads as the site's name and the
+      // installation's address: a newsletter still goes out, under a sender that exists.
+      const parsed = row?.mail_sender == null ? null : MailSender.safeParse(row.mail_sender);
+      return {
+        version: row?.mail_sender_version ?? 0,
+        value: parsed?.success ? parsed.data : DEFAULT_MAIL_SENDER,
+      };
+    },
+    updateMailSender: (baseVersion, value) =>
+      writeVersioned(db, tenantId, 'mail_sender_version', baseVersion, {
+        mail_sender: JSON.stringify(value),
       }),
   };
 }

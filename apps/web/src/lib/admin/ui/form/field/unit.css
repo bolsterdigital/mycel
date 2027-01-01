@@ -1,0 +1,22 @@
+/* The unit after a control of Field.svelte, in a file of its own because ui.css is at its ceiling. */
+@layer tokens, base, components;
+@layer components {
+  /* A unit after its control ("px"), on the same line while both fit. */
+  .ui-unit {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-0);
+  }
+  .ui-unit > :first-child {
+    flex: 0 1 var(--field-width);
+    min-inline-size: 0;
+  }
+  .ui-unit-suffix {
+    color: var(--color-muted-fg);
+    /* A domain is one long word; it breaks without a hyphen, which would read as part of it. */
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    hyphens: none;
+  }
+}

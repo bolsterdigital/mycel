@@ -199,6 +199,7 @@ import {
   removeSendingDomain,
   verifySendingDomainUseCase,
 } from './mailing/domain/service.js';
+import { getMailSender, updateMailSender } from './mailing/domain/sender.js';
 import {
   bulkDeleteMedia,
   deleteMedia,
@@ -495,6 +496,8 @@ export const useCases = {
   addSendingDomain,
   verifySendingDomainUseCase,
   removeSendingDomain,
+  getMailSender,
+  updateMailSender,
   testAutomation,
   getSupporter,
   listSupporters,

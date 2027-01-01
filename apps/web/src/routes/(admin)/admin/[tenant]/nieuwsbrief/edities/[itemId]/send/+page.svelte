@@ -27,6 +27,14 @@
         { list: data.label, subject: data.subject }
       )}
     </p>
+    {#if data.from && data.sender}
+      <p>
+        {fill(t('admin.newsletter.settings.now'), {
+          from: data.from,
+          replyTo: data.replyTo ?? data.sender,
+        })}
+      </p>
+    {/if}
     {#if data.skipped}<p>{plural(t, 'admin.newsletter.overview.skipped', data.skipped)}</p>{/if}
     {#if data.dailyMax && (data.recipients ?? 0) > data.dailyMax}
       <p>{fill(t('admin.email.spread'), { n: data.dailyMax.toLocaleString(data.locale) })}</p>

@@ -54,7 +54,8 @@ import {
 } from '../content/publication/first-published.js';
 import { siteUrl } from '../tenants/url.js';
 import type { ConfirmationMailDeps } from './confirmation.js';
-import { bulkRoute, siteSender } from './domain/model.js';
+import { bulkRoute } from './domain/model.js';
+import { newsletterTestSender } from './domain/sender.js';
 import { storeEdition, testSubject } from './edition.js';
 import type { EditionMailDeps } from './edition-delivery.js';
 import {
@@ -494,7 +495,7 @@ export function followTestMailSource(
       const { doc, locale } = one;
       const mail = await followMail(ctx, { item, doc, locale, site, target });
       return {
-        from: siteSender(deps.from, tenant),
+        ...(await newsletterTestSender(ctx, deps.from, tenant)),
         to: { email: member.email },
         subject: testSubject(one.locale, mail.subject),
         ...withUnsubscribeUrl(mail, `${site.url}${UNSUBSCRIBE_PATH}`),
