@@ -66,7 +66,7 @@ import { allBlocks, blockLocalized } from '../blocks.js';
 import { articleProfile, mediaRecording } from '../header/article-profile.js';
 import { effectiveOf } from '../header/effective.js';
 import { ContentType, Slug, type Access, type ContentDocument } from '../model.js';
-import { publicSection, sectionName } from '../public.js';
+import { sectionName, sectionReader } from '../public.js';
 import { notFound } from '../../errors.js';
 import type { PublishedHit } from '../ports.js';
 import { CardRecording, cardRecording, cardRecordings } from './recording.js';
@@ -436,15 +436,7 @@ export const findPublished = defineUseCase({
         ? ctx.videoProvider.libraryId
         : null;
     const site = (await ctx.siteSettings.images()).value;
-    // A page of results often shares a section: read each one once.
-    const sections = new Map<string, ReturnType<typeof publicSection>>();
-    const sectionOf = (doc: ContentDocument) => {
-      if (doc.type !== 'article' || !doc.sectionIds.length) return null;
-      // Its name falls back to the item's default locale, so that is part of the key.
-      const key = `${doc.sectionIds.join()}:${doc.defaultLocale}`;
-      if (!sections.has(key)) sections.set(key, publicSection(ctx, doc, locale));
-      return sections.get(key)!;
-    };
+    const sectionOf = sectionReader(ctx, locale);
     const chosen = section ? await ctx.sections.findBySlug(section) : null;
     if (section && !chosen) throw notFound('section', 'that slug');
     const filter = {

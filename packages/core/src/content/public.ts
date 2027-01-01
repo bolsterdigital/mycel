@@ -540,6 +540,18 @@ export async function publicSections(
 export const publicSection = async (...of: Parameters<typeof publicSections>) =>
   (await publicSections(...of))[0] ?? null;
 
+/** `publicSection` for the cards of one list, which often share a section: each is read once. */
+export function sectionReader(ctx: TransactionContext, locale: string) {
+  const read = new Map<string, ReturnType<typeof publicSection>>();
+  return (doc: ContentDocument): ReturnType<typeof publicSection> => {
+    if (doc.type !== 'article' || !doc.sectionIds.length) return Promise.resolve(null);
+    // Its name falls back to the item's default locale, so that is part of the key.
+    const key = `${doc.sectionIds.join()}:${doc.defaultLocale}`;
+    if (!read.has(key)) read.set(key, publicSection(ctx, doc, locale));
+    return read.get(key)!;
+  };
+}
+
 /**
  * A section's name in `locale`, else in `fallback`, else in any locale it has, else its slug: a
  * section's title is not part of an item's readiness, so it may lack this locale.

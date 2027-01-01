@@ -16,7 +16,7 @@
 import type { TransactionContext } from '../../ports.js';
 import type { ContentDocument } from '../model.js';
 import type { PublishedDossier } from './dossier.js';
-import { OverviewEntry, cardEntry } from './overview.js';
+import { OverviewEntry, cardEntry, withSections } from './overview.js';
 import { cardRecordings } from './recording.js';
 
 /** How many cards the row shows at most. */
@@ -56,5 +56,10 @@ export async function readMore(
     ctx,
     rows.map((r) => r.document)
   );
-  return rows.map((row) => cardEntry(row, false, locale, site, general.timeZone, recordings));
+  return withSections(
+    ctx,
+    rows,
+    rows.map((row) => cardEntry(row, false, locale, site, general.timeZone, recordings)),
+    locale
+  );
 }

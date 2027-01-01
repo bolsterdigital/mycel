@@ -20,6 +20,7 @@ import {
   contrastRatio,
   focusHalo,
   FONT_KEYS,
+  kickerForeground,
   luminance,
   preloadFace,
   siteFontFile,
@@ -282,6 +283,8 @@ function palette(p: Palette, chrome: ResolvedTheme['chrome']): string[] {
   lines.push(
     `--color-caption-fg: ${captionForeground(p.muted.foreground, p.body.background)};`,
     `--color-surface-caption-fg: ${captionForeground(p.surface.foreground, p.surface.background)};`,
+    `--color-kicker-fg: ${kickerForeground(p.primary.background, p.body)};`,
+    `--color-surface-kicker-fg: ${kickerForeground(p.primary.background, p.surface)};`,
     `--color-link: ${p.link};`,
     `--color-focus: ${p.focus};`,
     `--color-focus-halo: ${focusHalo(p)};`,
@@ -305,8 +308,8 @@ function palette(p: Palette, chrome: ResolvedTheme['chrome']): string[] {
  * `checkTheme` measured, so they follow the dark palette by themselves. `surface` adds nothing,
  * so a stored theme keeps its stylesheet and its URL. `outline` stands on the page with a line;
  * `plain` has no frame, so the text loses its side inset and the image area gets the corners;
- * `primary` is the primary pair. The facts line is the caption colour of the background it
- * stands on.
+ * `primary` is the primary pair. The facts line and the section above the title take the caption
+ * and the kicker colour of the background they stand on.
  * Rejected: a class per style on the page (the markup would have to know the theme).
  */
 const CARD_STYLE_LINES: Record<CardStyle, readonly string[]> = {
@@ -315,19 +318,22 @@ const CARD_STYLE_LINES: Record<CardStyle, readonly string[]> = {
     '--overview-card-fg: var(--color-body-fg);',
     '--overview-card-bg: var(--color-body-bg);',
     '--overview-card-meta: var(--color-caption-fg);',
+    '--overview-card-kicker: var(--color-kicker-fg);',
     '--overview-card-line: var(--color-rule);',
   ],
   plain: [
     '--overview-card-fg: var(--color-body-fg);',
     '--overview-card-bg: transparent;',
     '--overview-card-meta: var(--color-caption-fg);',
-    '--overview-card-inset: var(--space-1) 0 0;',
+    '--overview-card-kicker: var(--color-kicker-fg);',
+    '--overview-card-inset: calc(1.75 * var(--space-1)) 0 0;',
     '--overview-card-image-radius: var(--radius);',
   ],
   primary: [
     '--overview-card-fg: var(--color-primary-fg);',
     '--overview-card-bg: var(--color-primary-bg);',
     '--overview-card-meta: currentColor;',
+    '--overview-card-kicker: currentColor;',
   ],
 };
 

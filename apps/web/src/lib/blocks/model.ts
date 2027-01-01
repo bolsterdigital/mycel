@@ -532,6 +532,8 @@ export type RenderBlock = { id: string } & (
         /** Decorative: the title beside it names the item. */
         image: RenderImage | null;
         leadStory?: { section: string | null };
+        /** An article's first section by name, above the title of its card. */
+        section: string | null;
         pinned: boolean;
         /** For members or a tier: the card names it, and its link leads to the teaser. */
         restricted: boolean;

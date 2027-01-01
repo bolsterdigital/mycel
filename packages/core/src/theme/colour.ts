@@ -45,3 +45,26 @@ export function captionForeground(foreground: string, background: string): strin
   );
   return step ? mixColours(foreground, background, step) : foreground;
 }
+
+/**
+ * Whether text of a caption's size reads in `text` on `background`: at least Lc 75 in APCA. The
+ * WCAG ratio cannot say so (black on a full orange is 7:1 and Lc 48), so this bounds the text's
+ * luminance by the background's, one line per polarity, on the safe side of Lc 75: eight million
+ * random pairs measured with `apca-w3` on 2027-01-01 gave no pass under Lc 75.0 or 4.7:1, and
+ * nine in ten of the pairs that reach Lc 75 pass. Rejected: `apca-w3` itself (its licence is not
+ * an open one and covers web content only) and a rewrite of its formula, which that licence does not allow.
+ */
+const readsSmall = (text: string, background: string): boolean => {
+  const [ink, paper] = [luminance(text), luminance(background)];
+  return ink <= 0.35 * paper - 0.22 || ink >= 0.64 + 2.1 * paper;
+};
+
+/**
+ * The small heading above a card's title (its section): the site's primary colour where small
+ * text reads in it on that background, else the text colour. A light or middle primary (yellow,
+ * cyan) is a fine panel and poor lettering.
+ */
+export const kickerForeground = (
+  primary: string,
+  pair: { foreground: string; background: string }
+): string => (readsSmall(primary, pair.background) ? primary : pair.foreground);

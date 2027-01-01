@@ -102,6 +102,49 @@ describe('read more under an article (MY-304)', () => {
     expect(JSON.stringify(card)).not.toContain('SENTINEL-BODY');
   });
 
+  it('names the first section on a card, and not on the page of that section', async () => {
+    const [city, sport] = [await section('stad'), await section('sport')];
+    const sam = (await invoker.run(useCases.createPerson, admin, { slug: 'sam', name: 'Sam' })).id;
+    await item('los', { authorIds: [sam] });
+    // For members: the section is as public on its card as the title is.
+    await item('leden', {
+      sectionIds: [city],
+      lead: { nl: 'Voor leden.' },
+      access: { level: 'members' },
+    });
+    const both = await item('beide', { sectionIds: [sport, city], authorIds: [sam] });
+    await item('stuk', { sectionIds: [city] });
+    const named = (cards: readonly { slug: string; section?: string | undefined }[] = []) =>
+      cards.map((c) => `${c.slug}: ${c.section ?? '-'}`);
+    expect(named((await read('stuk')).readMore)).toEqual(['beide: sport', 'leden: stad', 'los: -']);
+    const overview = async (props: object) =>
+      named(
+        (await invoker.run(useCases.getOverview, admin, { props, locale: 'nl', page: 1 } as never))
+          .entries
+      );
+    expect(await overview({})).toEqual(['stuk: stad', 'beide: sport', 'leden: stad', 'los: -']);
+    expect(await overview({ source: 'selection', pinned: [{ itemId: both }] })).toEqual([
+      'beide: sport',
+    ]);
+    // The lead of an opening names its section in a place of its own, a recent story none.
+    expect(await overview({ layout: 'opening', limit: '4', pinned: [{ itemId: both }] })).toEqual([
+      'beide: -',
+      'stuk: -',
+      'leden: -',
+      'los: -',
+    ]);
+    const person = await invoker.run(useCases.getPublicPerson, visitor, {
+      slug: 'sam',
+      locale: 'nl',
+    });
+    expect(named(person.articles)).toEqual(['beide: sport', 'los: -']);
+    const archive = await invoker.run(useCases.getPublicSection, visitor, {
+      slug: 'stad',
+      locale: 'nl',
+    });
+    expect(named(archive.articles)).toEqual(['stuk: -', 'beide: -', 'leden: -']);
+  });
+
   it('pages a public archive by first publication in the requested locale, using teaser cards', async () => {
     const city = await section('stad');
     await section('leeg');

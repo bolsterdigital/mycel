@@ -26,10 +26,11 @@
   /* Each card measures itself, so the campaign card's side-by-side rule needs a wide card. */
   container-type: inline-size;
 }
-/* The card itself (the redesign of 2026-11-27). Image area, then title, one line of facts and a
-   short excerpt, the last two smaller than the title, so a row of cards is a row of pictures and
-   titles. A site chooses how the card stands on the page (`cardStyle`: the surface pair, a line
-   around it, no frame at all, or the primary pair) and the shape of its image area (`cardImage`);
+/* The card itself (the redesign of 2026-11-27). Image area, then the section as a small heading,
+   the title, a short excerpt and one line of facts, all but the title small, so a row of cards is
+   a row of pictures and titles. A site chooses how the card stands on the page (`cardStyle`: the
+   surface pair, a line around it, no frame at all, or the primary pair) and the shape of its image
+   area (`cardImage`);
    tokens.ts turns either choice into the `--overview-card-*` properties read here, and without
    them the card is the surface pair with a 3:2 image. The card never pads itself: the image area
    runs to its edges and the text keeps the inset. Rejected: a class per style on the page (the
@@ -47,17 +48,58 @@
   gap: 0;
   padding: 0;
 }
+/* The rhythm of the card's text (frontend-quality.md § Distances): what belongs together stands 6
+   or 8 px apart, a new part 12 or 16 px, and the text keeps 18 px above, 20 beside and 24 under
+   it, so it does not sink to the lower edge; all at the default density, from one inset that is
+   whole from a card of 260 px and gives way where the text is large for its card, so a long word
+   still fits at 200% text on a phone. The inset stays one property with a shorthand's values, so a
+   theme without one of its own (every style but `plain`) has no line to change. Rejected: one gap
+   for everything, which until 2027-01 gave the date as much to the title as to the excerpt, and a
+   second property for the lower inset, which a theme could then set against the first. */
 .overview-card.campaign-card-inner > .campaign-card-text {
-  gap: calc(0.75 * var(--space-1));
-  padding: var(--overview-card-inset, min(var(--space-2), 6cqi));
+  --card-side: clamp(var(--space-1), 10cqi - 0.75 * var(--space-1), 1.25 * var(--space-2));
+  gap: 0;
+  padding: var(
+    --overview-card-inset,
+    calc(0.9 * var(--card-side)) var(--card-side) calc(1.2 * var(--card-side))
+  );
+}
+.overview-card:not(.lead-story) > .campaign-card-text {
+  > .overview-kicker + .overview-card-title,
+  > .overview-card-title + .overview-meta {
+    margin-block-start: calc(0.75 * var(--space-1));
+  }
+  > .overview-card-title + .overview-excerpt {
+    margin-block-start: var(--space-1);
+  }
+  > .overview-meta + *,
+  > .overview-excerpt + * {
+    margin-block-start: calc(1.5 * var(--space-1));
+  }
+  /* The facts that close a card stand on its lower edge, so in a row of cards they share one line
+     whatever the titles take. The room above them is padding: the margin may be nothing. */
+  > .overview-closing {
+    margin-block-start: auto;
+    padding-block-start: var(--space-2);
+  }
+}
+/* The text takes what the image leaves of a card as tall as its neighbours. */
+.overview-card.campaign-card-inner:not(.lead-story) {
+  grid-template-rows: 1fr;
+}
+.overview-card.campaign-card-inner:not(.lead-story):has(> .campaign-card-image) {
+  grid-template-rows: auto 1fr;
 }
 /* Side by side (campaign-card.css, from 34rem) the text keeps off the image also on a card
    without a frame (`plain`, whose inset has no sides): the other styles already have this much.
    A lead story keeps its image on top, so its text keeps the image's edge. */
 @container (min-width: 34rem) {
-  .overview-card.campaign-card-inner:not(.lead-story):has(> .campaign-card-image)
+  .overview-card.campaign-card-inner:not(.lead-story):has(> .campaign-card-image) {
+    grid-template-rows: 1fr;
     > .campaign-card-text {
-    padding-inline-start: var(--space-2);
+      align-self: stretch;
+      padding-inline-start: calc(1.25 * var(--space-2));
+    }
   }
 }
 /* Without a frame the image area carries the corners the card would have had. */
@@ -80,14 +122,32 @@
    heading. */
 .overview-card .overview-card-title {
   font-size: clamp(var(--step-0), 0.5rem + 4.5cqi, 0.94 * var(--step-1));
-  line-height: 1.2;
+  line-height: 1.18;
   text-wrap: pretty;
+}
+/* A bold title is set a touch tighter; a light one, and capitals with their own spacing, are not. */
+.overview-card:not(.lead-story) > .campaign-card-text > .overview-card-title {
+  letter-spacing: var(
+    --heading-tracking,
+    calc(clamp(0, (var(--heading-weight) - 500) / 100, 1) * -0.01em)
+  );
+}
+/* The section above the title. Its colour is the site's primary one where small text reads in it
+   on the card, else the text's (`kickerForeground`, tokens.ts). */
+.overview-kicker {
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--overview-card-kicker, var(--color-surface-kicker-fg));
 }
 /* A title is prose, not a URL: hyphenate in the page's language (an overview lists items in that
    language), and break a word only as the last resort. On a card with room for its text only a
    word of ten letters or more is hyphenated, so a card does not split "alleen" or "ander"; the
    room is measured in the text's own size, so at 200% text on a narrow screen every word may
    still be hyphenated before it is broken. */
+.overview-kicker,
 .overview-card-title a,
 .overview-excerpt {
   hyphens: auto;
@@ -127,7 +187,7 @@
   border: var(--overview-card-line-width, 1px) solid var(--overview-card-line, transparent);
   pointer-events: none;
 }
-/* The facts under the title, on one line while they fit. Each carries its dot in its own leading
+/* The facts of a card, on one line while they fit. Each carries its dot in its own leading
    space and the line is pulled back by that space and clipped there, so the dot of whatever
    starts a line, the first fact or one that wrapped, is cut off. The clip makes the line a layer
    above the stretched link, so it lets the pointer through: a click on a fact opens the item.
@@ -169,10 +229,17 @@
   inline-size: var(--overview-meta-gap);
   text-align: center;
 }
+/* On a card 13 px: small enough to close it quietly, and no smaller. */
+.overview-card:not(.lead-story) > .campaign-card-text > .overview-meta {
+  font-size: 0.8125rem;
+  > * {
+    font-size: inherit;
+  }
+}
 /* Smaller than the title on every scale, never under 15 px. */
 .overview-excerpt {
   font-size: max(var(--step--1), 0.9375rem);
-  line-height: 1.45;
+  line-height: 1.5;
   text-wrap: pretty;
 }
 /* No underline (MY-277, Jaap 2026-11-22: "On hover hebben de titels in de cards underline, dat
@@ -185,6 +252,7 @@
    not at the card: the card stays as it is and the link shows its own hover (search.css). */
 @media (hover: hover) {
   .overview-card:hover:not(:has(a:not(.overview-card-title a):hover)) {
+    --overview-card-kicker: currentColor;
     --overview-card-meta: var(--overview-card-hover-meta, currentColor);
     --overview-card-line: var(--overview-card-hover-line, transparent);
     --overview-card-line-width: var(--overview-card-hover-line-width, 1px);
@@ -200,6 +268,7 @@
 /* Only the title's link: a link of the card's own text (a search result's moment) shows its own
    ring and leaves the card as it is. */
 .overview-card:has(.overview-card-title a:focus-visible) {
+  --overview-card-kicker: currentColor;
   --overview-card-meta: var(--overview-card-hover-meta, currentColor);
   --overview-card-line: var(--overview-card-hover-line, transparent);
   --overview-card-line-width: var(--overview-card-hover-line-width, 1px);

@@ -3,7 +3,8 @@
 // stands in at rest, what it paints when pointed at and how far its image zooms, in the light and
 // the dark palette, the shape of its image area, axe on every style at rest and in focus (the
 // facts line is the caption colour of the background it stands on, which only a rendered page can
-// measure), and the layout at 320 px with 200% text. tokens.test.ts holds the lines each choice
+// measure), the rhythm and order of its text (card-rhythm.ts), and the layout at 320 px with 200%
+// text. tokens.test.ts holds the lines each choice
 // adds; this proves the stylesheet that reads them. The palettes link in their own text colour,
 // as Tegenmacht's does: a style whose hover leant on the link colour would show no change at all
 // there (MY-309), and every style must.
@@ -27,6 +28,7 @@ import { expectNoAxeViolations } from '../axe';
 import { asOwner, withInvoker } from '../invoker';
 import { NARROW, layoutGate, setTextSize } from '../layout';
 import { isA11y } from '../project';
+import { expectCardRhythm } from '../overview/card-rhythm';
 import { zoomOf } from './overview-cards';
 
 const rgb = (hex: string) =>
@@ -110,7 +112,12 @@ export async function exerciseCardStyles(page: Page, stamp: string) {
       invoker.run(useCases.publishItem, principal, { itemId, revisionId, locale: 'nl' });
     for (const [itemSlug, title, featuredImageId] of [
       ['vrijwilliger', 'Een dag met een vrijwilliger', undefined],
-      ['fauna', 'Zes nieuwe faunapassages in één jaar', image.id],
+      // Longer than its neighbour's by some lines: the facts of both still stand on one line.
+      [
+        'fauna',
+        'Zes nieuwe faunapassages in één jaar, en waarom het er langs de rivier twaalf hadden moeten zijn',
+        image.id,
+      ],
     ] as const) {
       const { item, revision } = await invoker.run(useCases.createItem, principal, {
         slug: itemSlug,
@@ -213,6 +220,7 @@ export async function exerciseCardStyles(page: Page, stamp: string) {
       const { width, height } = (await area.boundingBox())!;
       expect(Math.abs(width / height - w / h), `${label}: image area`).toBeLessThan(0.02);
     }
+    await expectCardRhythm(page, label, { framed: cardStyle !== 'plain' });
     await expectNoAxeViolations(page, { label: `card style ${label}`, dark: true });
     await page.setViewportSize(NARROW);
     await setTextSize(page, '200%');

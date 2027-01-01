@@ -185,6 +185,8 @@ describe('theme tokens', () => {
     '--color-primary-active-bg',
     '--color-caption-fg',
     '--color-surface-caption-fg',
+    '--color-kicker-fg',
+    '--color-surface-kicker-fg',
     ...['form-fg', 'form-bg', 'progress-fg', 'progress-bg', 'progress-fill'].map(
       (part) => `--campaign-${part}`
     ),
@@ -234,6 +236,35 @@ describe('theme tokens', () => {
     }
   });
 
+  // Pairs measured with apca-w3 (not a dependency: its licence), so the rule is held to Lc 75.
+  it('sets a card heading in the primary colour only where small text reads in it', () => {
+    const kicker = (primary: string, background: string, foreground: string) => {
+      const theme = structuredClone(DEFAULT_THEME);
+      theme.palettes.light.primary.background = primary;
+      theme.palettes.light.surface = { foreground, background };
+      return /--color-surface-kicker-fg: (#[a-f0-9]{6});/i.exec(themeCss(theme))![1];
+    };
+    // Lc 82.2, 82.6 and -101.0.
+    const reads = [
+      ['#1d4ed8', '#ffffff'],
+      ['#14532d', '#eef2f7'],
+      ['#ffff00', '#1f1d1c'],
+    ] as const;
+    // Lc 0, 28.4, 55.8, -15.4, 48.2 (7:1 in WCAG) and 70.3.
+    const fails = [
+      ['#ffff00', '#ffffff'],
+      ['#8dd3f6', '#ffffff'],
+      ['#ec731d', '#ffffff'],
+      ['#1f5f86', '#16263a'],
+      ['#000000', '#ec731d'],
+      ['#008a3e', '#ffffff'],
+    ] as const;
+    for (const [primary, background] of reads)
+      expect(kicker(primary, background, '#010203'), `${primary} on ${background}`).toBe(primary);
+    for (const [primary, background] of fails)
+      expect(kicker(primary, background, '#010203'), `${primary} on ${background}`).toBe('#010203');
+  });
+
   // The grammar of the output: declarations of our own properties with hex colours, plain
   // numbers with a unit, our font names and the @font-face rules of our own files.
   const family = FONT_KEYS.map((k) => FONTS[k].family).join('|');
@@ -244,7 +275,7 @@ describe('theme tokens', () => {
   // The lines of a card choice: fixed literals that name roles of the palette and set sizes, so no
   // colour of their own and no unchecked contrast.
   const cardLine =
-    /^--overview-card-([a-z-]+: (var\(--(color|space|radius)[a-z0-9-]*\)|transparent|currentColor|0)( (var\(--space-1\)|0))*|ratio: 16 \/ 9|zoom: 1|hover-line-width: 3px);$/;
+    /^--overview-card-([a-z-]+: (var\(--(color|space|radius)[a-z0-9-]*\)|calc\(1\.75 \* var\(--space-1\)\)|transparent|currentColor|0)( (var\(--space-1\)|0))*|ratio: 16 \/ 9|zoom: 1|hover-line-width: 3px);$/;
 
   function problems(theme: ResolvedTheme): string[] {
     const css = themeCss(theme);

@@ -10,6 +10,7 @@ import { defineUseCase } from '../../registry.js';
 import { MAX_PAGE_SIZE } from '../../util/page-size.js';
 import { cardDocument } from '../access/projection.js';
 import { CardRecording, cardRecording, cardRecordings } from '../published/recording.js';
+import { sectionReader } from '../public.js';
 import { effectiveOf } from '../header/effective.js';
 import { MAX_TRANSLATION_WALK } from '../listing.js';
 import { statusOf } from '../lifecycle.js';
@@ -45,6 +46,8 @@ export const PublishedArticleCard = z.object({
   access: z.enum(['public', 'members', 'tier']),
   /** A Video/audio article's recording, as on an overview card (MY-304). */
   recording: CardRecording.optional(),
+  /** Its first section by name, as on an overview card; absent without one. */
+  section: z.string().optional(),
 });
 export type PublishedArticleCard = z.infer<typeof PublishedArticleCard>;
 
@@ -97,6 +100,7 @@ export async function personPageEnabled(
 async function articleCards(ctx: TransactionContext, personId: string, locale: string) {
   const cards: PublishedArticleCard[] = [];
   const images = (await ctx.siteSettings.images()).value;
+  const sectionOf = sectionReader(ctx, locale);
   let after: string | null = null;
   let scanned = 0;
   do {
@@ -109,7 +113,7 @@ async function articleCards(ctx: TransactionContext, personId: string, locale: s
     if (scanned > MAX_TRANSLATION_WALK)
       throw new UseCaseError('invalid_input', 'the public person article list is too broad');
     for (const { item } of page.rows) {
-      const card = await articleCard(ctx, item, personId, locale, images);
+      const card = await articleCard(ctx, item, personId, locale, images, sectionOf);
       if (card) cards.push(card);
     }
     after = page.next;
@@ -123,7 +127,8 @@ async function articleCard(
   item: ItemRecord,
   personId: string,
   locale: string,
-  images: { defaultImageId: string | null }
+  images: { defaultImageId: string | null },
+  sectionOf: ReturnType<typeof sectionReader>
 ): Promise<PublishedArticleCard | null> {
   const state = item.publication.find((s) => s.locale === locale && statusOf(s) === 'published');
   if (!state?.publishedRevisionId || !state.publishedAt) return null;
@@ -135,7 +140,9 @@ async function articleCard(
   const effective = effectiveOf(doc, locale, images);
   const imageId = effective.images.featured.mediaId;
   const recording = cardRecording(doc, await cardRecordings(ctx, [doc]));
+  const section = await sectionOf(doc);
   return {
+    ...(section ? { section: section.name } : {}),
     ...(recording ? { recording } : {}),
     id: item.id,
     slug: item.slug,

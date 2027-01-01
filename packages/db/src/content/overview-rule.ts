@@ -185,11 +185,15 @@ export async function observeOverview(
       };
     })(),
     card: first && {
+      section: first.section,
       title: first.title,
       summary: first.summary,
       revisionIsPublished: first.revisionId === nieuw.latestRevisionId,
     },
+    // Nothing on a card of an item without a section.
+    sectionless: 'section' in (await get({ source: 'page' })).entries[0]!,
     restricted: members && {
+      section: members.section,
       title: members.title,
       summary: members.summary,
       restricted: members.restricted,
@@ -691,11 +695,19 @@ export const expectedOverview = {
     selection: 'nieuw* pagina* oud* midden* leden*',
   },
   card: {
+    section: 'Buurt',
     title: 'Titel nieuw',
     summary: 'Kort en nieuw.',
     revisionIsPublished: true,
   },
-  restricted: { title: 'Titel leden', summary: 'Voor leden.', restricted: true, body: false },
+  sectionless: false,
+  restricted: {
+    section: 'Buurt',
+    title: 'Titel leden',
+    summary: 'Voor leden.',
+    restricted: true,
+    body: false,
+  },
   pageWithSection: 'invalid_input',
   opening: {
     // The lead and four recent articles (`OPENING_ENTRIES`), whatever limit the block stored.
