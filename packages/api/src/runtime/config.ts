@@ -201,6 +201,12 @@ const Config = z
       })
       .optional(),
     /**
+     * `1` on an installation of Dreamkit itself: the head of the admin's menu then opens the
+     * services of Dreamkit, among them this one. `0`: the name of the product, a link to the list
+     * of sites.
+     */
+    ADMIN_DREAMKIT_MENU: z.enum(['0', '1']).default('0'),
+    /**
      * Where media files live: `fs` (a directory, BLOB_DIR) for development, the e2e
      * gate and a small self-host; `s3` (any S3-compatible bucket, private) in production.
      */

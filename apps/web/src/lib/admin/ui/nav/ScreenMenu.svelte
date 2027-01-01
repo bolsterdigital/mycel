@@ -1,8 +1,9 @@
 <!-- The main navigation: behind "Menu" on a phone, always shown beside the screen from 60rem
      (theme/admin.css, `.admin-menu`). A native <details>, so the menu opens without JavaScript. On a
      phone it lies over the page (`data-over-page`: nav.js closes it with Escape and a tap beside
-     it), and `top` holds what stands in the bar on a wider screen. What asks for attention in there
-     shows as a dot on the button, with its words in the button's name. -->
+     it), `top` holds what stands in the bar on a wider screen and `end` what stands in the head of
+     the menu there. What asks for attention in there shows as a dot on the button, with its words in
+     the button's name. -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import Icon from '../Icon.svelte';
@@ -12,6 +13,7 @@
     navigation,
     attention,
     top,
+    end,
     children,
   }: {
     /** The word on the button. */
@@ -22,6 +24,8 @@
     attention?: string | undefined;
     /** The first rows of the menu on a phone, before the navigation. */
     top: Snippet;
+    /** Its last rows on a phone, after the navigation. */
+    end: Snippet;
     children: Snippet;
   } = $props();
 </script>
@@ -34,5 +38,6 @@
   <div class="admin-menu-panel">
     <div class="admin-menu-top">{@render top()}</div>
     <nav aria-label={navigation}>{@render children()}</nav>
+    {@render end()}
   </div>
 </details>

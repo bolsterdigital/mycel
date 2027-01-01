@@ -55,20 +55,34 @@
     document.addEventListener(type, placeLabels, { capture: true, passive: true });
 
   // What opens over the page: the account in the bar, the screens of Manage or Settings beside the
-  // menu and, on a phone, the menu itself. Escape closes it and gives the focus back to its button,
-  // and so does going on beside it, without that. The same <details> can stand in the page at
-  // another width, as Manage does in the menu of a phone. There it stays open.
+  // menu, the services in its head and, on a phone, the menu itself. Escape closes it and gives the
+  // focus back to its button, and so does going on beside it, without that. The same <details> can
+  // stand in the page at another width, as Manage does in the menu of a phone. There it stays open.
   const over = () =>
-    [...document.querySelectorAll('details[data-over-page][open]')].filter(
-      ({ lastElementChild }) => getComputedStyle(lastElementChild).position === 'absolute'
+    [...document.querySelectorAll('details[data-over-page][open]')].filter(({ lastElementChild }) =>
+      ['absolute', 'fixed'].includes(getComputedStyle(lastElementChild).position)
     );
+  // The services hang on the window, under a head that holds its place in the box that scrolls. On
+  // iPadOS a fixed panel in a sticky head stays inside that box, which then cuts it off. So while it is
+  // open this one is in the browser's top layer, in the same place, where nothing cuts it off.
+  // Rejected: its `toggle` event, which comes a frame late in Chromium, and the head outside the box
+  // that scrolls, which costs one more stop of Tab on every screen.
+  new MutationObserver((changes) => {
+    for (const { target } of changes) {
+      if (!target.matches('.dreamkit-menu')) continue;
+      const { open, lastElementChild: panel } = target;
+      panel.popover = open ? 'manual' : null;
+      if (open) panel.togglePopover?.(true);
+    }
+  }).observe(document, { subtree: true, attributeFilter: ['open'] });
+  const closeFromInside = (panel) => {
+    panel.open = false;
+    panel.querySelector('summary').focus();
+  };
   document.addEventListener('keydown', ({ key }) => {
     if (key !== 'Escape') return;
     for (const icon of icons()) if (labelled(icon)) icon.dataset.labelOff = '';
-    for (const panel of over()) {
-      panel.open = false;
-      panel.querySelector('summary').focus();
-    }
+    over().forEach(closeFromInside);
   });
   for (const type of ['click', 'focusin'])
     document.addEventListener(type, ({ target }) => {
@@ -82,6 +96,8 @@
     if (!(event.target instanceof Element)) return;
     if (event.target.closest('[data-nav-toggle]'))
       setView(root.dataset.adminNav === 'rail' ? 'full' : 'rail');
+    // A service in a tab of its own leaves this page as it was, with the services still over it.
+    if (event.target.closest('.dreamkit-menu__service[target]')) over().forEach(closeFromInside);
     // The menu of a phone opens on where you are: with the screens of Manage, when this is one.
     const menu = event.target.closest('.admin-menu > summary')?.parentElement;
     menu?.querySelector('details:has(> summary[aria-current])')?.setAttribute('open', '');

@@ -913,6 +913,7 @@ const env = {
   PUBLIC_API_URL: `http://127.0.0.1:${API_PORT}`,
   SECURITY_CONTACT: 'mailto:security@probe.test',
   ADMIN_MANUAL_URL: 'https://manual.example.org/{locale}/{topic}',
+  ADMIN_DREAMKIT_MENU: '1',
 };
 // The mock is a public client; a secret from .env would make the token request differ.
 delete env.OIDC_CLIENT_SECRET;

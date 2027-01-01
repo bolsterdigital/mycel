@@ -24,6 +24,7 @@ const shell: Shell = {
   content: { current: 'nl', locales: ['nl', 'en'], back: `${base}/media` },
   account: { name: 'Ada', email: 'ada@otterdam.example' },
   unread: 0,
+  dreamkit: false,
 };
 const snippet = (markup: string) => createRawSnippet(() => ({ render: () => markup }));
 const html = <P extends Record<string, unknown>>(

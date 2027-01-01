@@ -27,6 +27,7 @@ import { outlineProblems } from './lib/admin/outline';
 import { openPublication } from './lib/publication';
 import { checkListScreens } from './lib/lists/list-order';
 import { exerciseAdminIcons } from './lib/navigation/admin-icons';
+import { exerciseDreamkitMenu } from './lib/navigation/dreamkit-menu';
 import { exerciseMenuRows } from './lib/navigation/menu-rows';
 import { exerciseSupporterGrants } from './lib/access/grants';
 import { recordBounce } from './lib/supporters/bounce';
@@ -392,7 +393,7 @@ test.describe('admin-ui', () => {
       const box = side.getBoundingClientRect();
       return [
         ...side.querySelectorAll(
-          '.admin-brand > img, .ui-navgroup > ul > li > a > svg, .ui-navgroup summary > svg:first-child'
+          '.dreamkit-menu__grid, .ui-navgroup > ul > li > a > svg, .ui-navgroup summary > svg:first-child'
         ),
       ]
         .map((icon) => icon.getBoundingClientRect())
@@ -403,12 +404,12 @@ test.describe('admin-ui', () => {
     expect(Math.max(...iconOffsets)).toBeLessThanOrEqual(1);
     for (const children of await sidebar.locator('.ui-navgroup-sub').all())
       await expect(children).toBeHidden();
-    // The label of an icon stands beside it, over the page: that of the logo as well as a row's.
-    for (const icon of [sidebar.locator('.admin-brand'), media]) {
+    // The label of an icon stands beside it, over the page: that of the head as well as a row's.
+    for (const icon of [sidebar.locator('.dreamkit-menu__trigger'), media]) {
       await icon.hover();
-      const label = (await icon.locator('span').boundingBox())!;
+      const label = (await icon.locator('span:not([aria-hidden])').boundingBox())!;
       expect(label.width).toBeGreaterThan(20);
-      const { x, width } = (await icon.locator('img, svg').boundingBox())!;
+      const { x, width } = (await icon.locator('.dreamkit-menu__grid, svg').boundingBox())!;
       expect(label.x).toBeGreaterThan(x + width);
     }
     await page.locator('main .ui-navgroup-disclosure:not([open]) > summary').first().click();
@@ -1687,8 +1688,10 @@ test.describe('admin-shell', () => {
       test.use({ locale });
       const layoutEmail = `shell-layout-${locale}@probe.test`;
       test.beforeAll(() => operatorIn(locale, layoutEmail));
-      test(`distinct admin navigation icons (${locale})`, ({ page }) =>
-        exerciseAdminIcons(page, locale, layoutEmail));
+      test(`distinct admin navigation icons (${locale})`, async ({ page }) => {
+        await exerciseAdminIcons(page, locale, layoutEmail);
+        await exerciseDreamkitMenu(page, locale);
+      });
       test(`sidebar follows its longest label and reflows in ${locale}`, async ({ page }) => {
         await login(page, '/admin/probe/content?type=page', layoutEmail, {
           'accept-language': locale,
@@ -1700,7 +1703,9 @@ test.describe('admin-shell', () => {
         const measure = () =>
           page.locator('.admin-sidebar').evaluate((sidebar) => {
             const links = [
-              ...sidebar.querySelectorAll('.admin-brand, .ui-navgroup a, .ui-navgroup summary'),
+              ...sidebar.querySelectorAll(
+                '.dreamkit-menu__trigger, .ui-navgroup a, .ui-navgroup summary'
+              ),
             ].filter((link) => link.getClientRects().length);
             // Lines of text per link: the distinct tops of its label text (icons and initials left out).
             const lines = links.map((link) => {

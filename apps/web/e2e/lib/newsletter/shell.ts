@@ -25,7 +25,8 @@ import { exerciseEditionWorkspace } from './workspace';
 
 const AUTHOR = 'newsletter-author@probe.test';
 
-const menu = (page: Page) => page.locator('.admin-menu nav');
+/** The links of this environment. The services of Dreamkit after them are a landmark of their own. */
+const menu = (page: Page) => page.locator('.admin-menu-panel > nav');
 
 export async function exerciseNewsletterShell(page: Page) {
   await login(page, '/admin/probe', ADMIN, { 'accept-language': 'nl' });

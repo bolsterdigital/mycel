@@ -1,0 +1,112 @@
+/* The menu of the Dreamkit services in the admin's menu, where the installation has it on
+   (MenuHead.svelte, MenuEnd.svelte). Its look is the stylesheet those services share, menu.css, the
+   file of https://portal.dreamkit.eu/dreamkit-menu/v1/menu.css as it is, so a new version replaces
+   that one file. Here stands what differs: the colours of the admin, the head as high as the bar, the
+   place of the panel, and the rows on a phone. The collapsed menu treats the head as one of its
+   icons (admin.css).
+   In the layer of the components, because outside any layer it would win from all the admin has.
+   Rejected: a link to the portal's own file, with which every screen waits for another service. */
+@layer tokens, base, components;
+@import './menu.css' layer(components);
+
+@layer components {
+  .dreamkit-menu,
+  .dreamkit-menu__panel {
+    --color-bg-surface: var(--color-surface-bg);
+    --color-bg-hover: var(--color-muted-bg);
+    --color-bg-active: var(--status-neutral-bg);
+    --color-text-primary: var(--color-body-fg);
+    --color-text-secondary: var(--color-muted-fg);
+    --dreamkit-focus: var(--color-focus);
+  }
+  .dreamkit-menu__description,
+  .dreamkit-menu__current {
+    font-size: var(--step--1);
+  }
+  /* One weight for every name: in the row that is already bold a <strong> would be heavier still. */
+  .dreamkit-menu__service strong {
+    font-weight: 700;
+  }
+  /* On the darker fill of a row that is pressed the quiet colour is too faint for small text. */
+  .dreamkit-menu__service:active {
+    --color-text-secondary: var(--color-body-fg);
+  }
+
+  /* On a phone the rows stand in the menu itself, under a line, as what stands above its screens does
+     over one (.admin-menu-top in bar.css). */
+  .dreamkit-menu {
+    display: none;
+  }
+  .admin-menu-end {
+    margin-block-start: var(--space-1);
+    padding-block-start: var(--space-1);
+    border-block-start: var(--border-width) solid var(--color-border);
+  }
+  .admin-menu-end > .dreamkit-menu__panel {
+    position: static;
+    inline-size: auto;
+    max-block-size: none;
+    padding: 0;
+    overflow: visible;
+    background: none;
+    border: 0;
+    box-shadow: none;
+  }
+  .admin-menu-end .dreamkit-menu__service {
+    padding-inline: min(0.5rem, 2vw);
+  }
+
+  @media (width >= 60rem) {
+    .admin-menu-end {
+      display: none;
+    }
+    /* The head without this menu (.admin-brand) has the same height, line and hold. */
+    .dreamkit-menu {
+      display: block;
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 1;
+      height: var(--bar-height);
+      padding: var(--bar-room) var(--space-0);
+      background: var(--color-surface);
+      border-block-end: var(--border-width) solid var(--color-border);
+    }
+    /* Its grid stands in the column of the icons under it, and its word in that of their words. */
+    .dreamkit-menu > summary.dreamkit-menu__trigger {
+      gap: 0.5rem;
+      min-block-size: var(--tap);
+      padding: 0 calc(var(--space-2) - var(--space-0));
+      border: 0;
+      border-radius: var(--radius);
+    }
+    .dreamkit-menu__grid {
+      margin-inline: calc((1.125em - 0.9em) / 2);
+    }
+    .dreamkit-menu[open] > summary.dreamkit-menu__trigger {
+      background: var(--color-bg-hover);
+    }
+    :root[data-admin-nav='rail'] .dreamkit-menu__trigger::after {
+      display: none;
+    }
+    /* On the window, and right under the head, because the menu starts at the top of the window however
+       far the page has scrolled. The head holds its place in the box that scrolls, and that box cuts off
+       whatever hangs on the head; on iPadOS it cuts off a fixed panel as well. So nav.js puts the open
+       panel in the browser's top layer, which has a margin and a colour of its own. Without JavaScript an
+       iPad whose menu scrolls shows a part of the panel. Rejected: a head that scrolls away with the
+       menu in a low window, for a panel that hangs on the frame. */
+    .dreamkit-menu > .dreamkit-menu__panel {
+      position: fixed;
+      margin: 0;
+      color: inherit;
+      inset-block-start: var(--bar-height);
+      inset-inline-start: var(--space-0);
+      inline-size: min(20rem, 100vw - 2 * var(--space-0));
+      max-block-size: calc(100dvh - var(--bar-height) - var(--space-0));
+      padding: var(--space-1);
+      overscroll-behavior: contain;
+      border-color: var(--color-border-strong);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-2);
+    }
+  }
+}
