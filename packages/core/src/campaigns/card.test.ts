@@ -11,7 +11,7 @@ import { Invoker } from '../invoke.js';
 import { FakeClock, MemoryUnitOfWork, TENANT, expectCode, principal } from '../testing/index.js';
 import { exampleId } from '../util/ids.js';
 import { buildRegistry, useCases } from '../use-cases.js';
-import { landingCampaignOf, publicTally } from './card.js';
+import { landingCampaignOf } from './card.js';
 import { visibleTarget } from './model.js';
 
 const TENANT_B = exampleId(0xbbbb);
@@ -208,7 +208,7 @@ describe('campaign.card.get (ADR 033 rule 4)', () => {
   });
 
   it('counts confirmed participants plus erased ones, and shows no number when hidden', async () => {
-    const { uow, invoker, admin, other, start, publish, card, current } = setup();
+    const { uow, invoker, admin, start, publish, card, current } = setup();
     const c = await start();
     await publish(c.landingItemId, 'nl');
     await uow.run(admin, async (ctx) => {
@@ -221,19 +221,12 @@ describe('campaign.card.get (ADR 033 rule 4)', () => {
         });
     });
     expect(await card(c.id)).toMatchObject({ counter: { participants: 2, target: 500 } });
-    // The number alone, for the announcement bar: the same count, and hidden with it.
-    const tally = (campaignId = c.id, by = admin) =>
-      uow.run(by, (ctx) => publicTally(ctx, campaignId));
-    expect(await tally()).toEqual({ participants: 2, raised: null });
-    expect(await tally(exampleId(0x404))).toBeNull();
-    expect(await tally(c.id, other)).toBeNull();
     await invoker.run(useCases.updateCampaign, admin, {
       campaignId: c.id,
       baseUpdatedAt: (await current(c.id)).updatedAt,
       counterVisible: false,
     });
     expect(await card(c.id)).toMatchObject({ available: true, counter: null });
-    expect(await tally()).toBeNull();
   });
 });
 

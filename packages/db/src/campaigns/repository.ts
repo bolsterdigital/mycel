@@ -229,6 +229,18 @@ export function campaignRepository(trx: Kysely<Database>, tenantId: string): Cam
       for (const row of found) steps[row.step] = row.n;
       return steps;
     },
+    async recentParticipations(campaignId, from, limit) {
+      const found = await trx
+        .selectFrom('campaign_participations')
+        .select('confirmed_at')
+        .where('campaign_id', '=', campaignId)
+        .where('withdrawn_at', 'is', null)
+        .where('confirmed_at', '>=', from)
+        .orderBy('confirmed_at', 'desc')
+        .limit(limit)
+        .execute();
+      return found.map((row) => new Date(row.confirmed_at));
+    },
     // The join is on the supporter's row, which RLS keeps to this tenant like the participation
     // itself; an erasure deletes the participation (erasures.ts), so no tombstone address shows.
     async participants(campaignId, { after, limit }) {

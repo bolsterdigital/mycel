@@ -203,6 +203,31 @@ describe.skipIf(skip)('campaign participation through Postgres', () => {
     ).toBe(1);
   });
 
+  it('has the latest signatures first, active ones only, and stops at the limit', async () => {
+    const recent = (from: Date, limit = 20) =>
+      uow.run(systemPrincipal(tenant, 'test'), (ctx) =>
+        ctx.campaigns.recentParticipations(campaignId, from, limit)
+      );
+    clock.advance(25 * HOUR);
+    const from = clock.now();
+    expect(await recent(from)).toEqual([]);
+    const emails = ['dik', 'els', 'fem'].map((name) => `${name}-${run}@example.org`);
+    for (const email of emails) {
+      await signAndConfirm(email);
+      clock.advance(1000);
+    }
+    const found = await recent(from);
+    expect(found).toHaveLength(3);
+    expect(found).toEqual([...found].sort((a, b) => b.getTime() - a.getTime()));
+    expect(await recent(from, 2)).toEqual(found.slice(0, 2));
+    expect(await recent(found[0]!)).toEqual(found.slice(0, 1));
+    await invoker.run(useCases.withdrawParticipation, admin, {
+      campaignId,
+      supporterId: await supporterId(emails[1]!),
+    });
+    expect(await recent(from)).toEqual([found[0], found[2]]);
+  });
+
   it('refuses a submission once the campaign is closed', async () => {
     const current = await invoker.run(useCases.getCampaign, admin, { campaignId });
     await invoker.run(useCases.closeCampaign, admin, {

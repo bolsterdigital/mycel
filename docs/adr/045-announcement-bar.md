@@ -7,6 +7,7 @@
 - **Rule 3 refined**: 2026-12-28, with the bar on the site. The label of an event is the word for an event, like the label of every other kind, and the date it starts stands beside the words, on the site's clock. The design the maintainer approved shows that date as three calendar blocks; a date in the label as well would say it twice. The date also stands there while people can sign up for the event, instead of the count of rule 11: a bar has one object beside its words, and when an event is tells a visitor more than how many come. The original wording is retained below.
 - **Rule 11 refined**: 2026-12-28, with the bar on the site. "More than" is said only when the real count is higher than the rounded one, so 3,200 signatures are "3,200 signatures". A count of zero is not shown. Money counts in whole units of the currency; cents above it are "more than". A count that cannot be read leaves the bar without one for the same fifteen seconds and is reported once, so a page never fails over a number beside it. The original wording is retained below.
 - **Rules 3 and 12 refined**: 2026-12-30, with the bar in the admin. Where a bar stands also says when visitors will see it: its turns, each from when, until when and after which other bar, and what it ends with. The function of rule 5 works them out, run at every begin and end to come, so a screen that foresees cannot disagree with the site. `site.announcement.check` answers the same for a bar that is not stored, or not stored like this, with what an empty field gives and what becomes of the bar that shows now. A campaign without a planned opening has no moment to foresee: its bar is planned, without a turn. While a bar waits for its campaign to open it already has the words it will have then, so a preview made before the opening is right; no visitor sees a bar that waits. The original wording is retained below.
+- **Rule 13 added, rules 7 and 11 refined**: 2027-01-01, with a count that moves while the page is open. The memory of rule 11 keeps, beside the total, how many seconds ago the latest acts in it were and what a gift was worth. It is still nothing about a person. The bar has a button beside its link then, in the same landmark.
 
 ## Context
 
@@ -38,6 +39,8 @@ A campaign shows on its own page, on the cards an editor places and as a button 
 
 12. **Every operation is a use case.** `site.announcement.list`, `get`, `create`, `update`, `publish` (on), `unpublish` (off), `delete` and `resolve`, each over HTTP and MCP with the same capability, and every command with an audit row (ADR 009). `list` and `get` say per bar where it stands in a locale (a draft, planned, showing, waiting behind another, hidden with its target, or over) from the function that decides what visitors see, so a screen or an agent cannot disagree with the site. The tenant export and its import carry the bars.
 
+13. **A count may move while the page is open, and only for a real act.** `campaign.live.get` answers a visitor with the public count of an open campaign with a published page and a visible counter, its goal, and the latest signatures, sign-ups or gifts of the past fifteen minutes: how many seconds ago each was and what a gift was worth. No name, no id, no moment. The site reads it through the memory of rule 11 at an address of its own that a cache may keep as long as that memory does, so a hundred visitors cost one count. A script rolls the rounded count to the real one and says what comes in, in one line: "Someone just signed". The figure is never above the server's and never goes down. An act shows a minute after it happened, so acts show at their own pace; whoever arrives from elsewhere sees the latest one again, once. A line is said only when the acts in it are together exactly what the count rose by, and only where the bar keeps its height with it. The bar stands still under a pointer or focus, in a hidden tab, once paused with its button (WCAG 2.2.2; the choice is kept in the browser) and after ten minutes. With reduced motion only the figure changes. Without a script the rounded count stands there. Names of people are a later decision.
+
 ## Examples
 
 - **Petition and event.** A petition bar is on from 1 January and follows its campaign. An event bar begins on 10 January and follows an event on 14 January at 20:00. Visitors see the petition, from the 10th the event, and from the 14th at 20:00 the petition again.
@@ -52,9 +55,13 @@ A campaign shows on its own page, on the cards an editor places and as a button 
 - **A sticky bar**: with the header it takes a fifth of a phone screen, and it needs a close button that remembers the choice in the visitor's browser.
 - **A priority per bar**: one more thing to manage, and wrong as soon as someone forgets it. The begin already says what is newest.
 - **A job that switches bars on and off**: a late worker would show a closed petition, and the state would be stored twice.
+- **An open connection per visitor for the live count**: thousands of them on a busy day and all of them again after an update, for seconds of freshness that rule 13 gives away on purpose.
+- **Counting up from zero**: a movement that stands for nothing.
+- **Remembering in the browser what a visitor has seen**: the referrer says whether someone arrives, without storage.
 
 ## Consequences
 
 - Migration 0113 adds one table, `site_announcements`, with forced RLS. The target is a column with a foreign key and the period is columns, so the database refuses an address without an end and an end before its begin.
 - `publishedTargets` (ADR 036) also returns when an event starts, and campaigns can be read by several landing pages at once, so resolving takes a fixed number of queries.
 - The bar on the site, with rules 7, 10 and 11, came in a change of its own; the admin screen and the switch per page in the editor follow.
+- Migration 0130 adds two indexes, on participations by confirmation and on paid payments by payment, so the latest few of a campaign cost no sort. ADR 038 rule 7 still holds on landing pages and cards: only the bar rolls.
