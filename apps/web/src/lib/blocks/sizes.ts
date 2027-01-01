@@ -20,6 +20,8 @@ import {
 import type { RenderModel } from './model.js';
 
 const NARROW = '(min-width: 32rem) 93.75vw, calc(100vw - 2rem)';
+/** The square image of a recent story in an opening (theme/overview.css). */
+export const RECENT_STORY_REM = 6;
 export const FLOAT_REM = 23;
 const FLOAT = `(min-width: 64rem) ${FLOAT_REM}rem, (min-width: 40rem) 18.5rem, ${NARROW}`;
 const BELOW_WIDE = `(min-width: 64rem) calc(100vw - ${2 * GUTTER_REM.max}rem), ${NARROW}`;
@@ -143,6 +145,9 @@ function sizesOn(wideRem: number) {
       wide: `${from} ${Math.ceil((wideRem * 2) / 3)}rem, (min-width: 51.2rem) 62vw, ${NARROW}`,
       full: '(min-width: 48rem) 66vw, 100vw',
     },
+    // A recent story beside or under the lead: a square of this size at every width
+    // (overview.css), so a phone does not fetch a card's file for it.
+    recentStory: `${RECENT_STORY_REM}rem`,
   } as const;
 }
 

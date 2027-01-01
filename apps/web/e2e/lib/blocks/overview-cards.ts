@@ -12,7 +12,7 @@
 // Assertions are relational (fits, same colour as the primary pair), never a pixel size: CI's
 // font is wider than a Mac's. Rejected: a new spec file (the spec budget is full; ui-gate.spec.ts
 // calls this).
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { systemPrincipal, useCases } from '@mycel/core';
 import { testTenant } from '@mycel/db/testing';
@@ -25,6 +25,7 @@ import { login } from '../login';
 import { block as editBlock, editorReady, save as saveBlock } from '../editor';
 import { transitionSettled } from '../navigation/transition';
 import { shareCardOf } from '../published/share-cards';
+import { exerciseOpeningRows } from './opening-rows';
 
 export const LONG = 'Zes nieuwe faunapassages in één jaar';
 
@@ -264,26 +265,47 @@ export async function exerciseOverviewCards(page: Page) {
   await expect(page.locator('h1')).toHaveText(LONG);
 }
 
-/** The registered opening shows the same four destinations with or without the router. */
+/** The registered opening shows the same five destinations with or without the router; then the
+ *  rows of an opening on a site of its own (opening-rows.ts). */
 export async function exerciseEditorialOpening(page: Page) {
+  test.setTimeout(60_000); // five destinations by keyboard, then a site of its own at three sizes
   const opening = page.locator('.overview-opening');
   const links = opening.getByRole('link');
+  // The seed has the lead and three more articles; the fourth row needs one more.
+  const principal = systemPrincipal(await tenantId(), 'e2e');
+  await withInvoker(async (invoker) => {
+    const { item, revision } = await invoker.run(useCases.createItem, principal, {
+      slug: `opening-row-${randomUUID().slice(0, 8)}`,
+      document: {
+        type: 'article',
+        defaultLocale: 'nl',
+        locales: ['nl'],
+        title: { nl: 'Een vierde verhaal naast de opening' },
+        blocks: [],
+      },
+    });
+    await invoker.run(useCases.publishItem, principal, {
+      itemId: item.id,
+      revisionId: revision.id,
+      locale: 'nl',
+    });
+  });
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto('/probe/journalistic-opening');
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
-  await expect(links).toHaveCount(4);
+  await expect(links).toHaveCount(5);
   await expect(links.first()).toHaveAttribute('href', '/probe/articles/editorial-lead');
   const destinations = await links.evaluateAll((nodes) =>
     nodes.map((node) => node.getAttribute('href'))
   );
-  expect(new Set(destinations).size).toBe(4);
+  expect(new Set(destinations).size).toBe(5);
   const lead = (await opening.locator('.lead-story').boundingBox())!;
   for (const card of await opening.locator('.recent-story').all()) {
     const box = (await card.boundingBox())!;
     expect(box.x).toBeGreaterThan(lead.x + lead.width);
     expect(box.y + box.height).toBeLessThan(960);
   }
-  await expect(opening.locator('img')).toHaveAttribute('fetchpriority', 'high');
+  await expect(opening.locator('.lead-story img')).toHaveAttribute('fetchpriority', 'high');
   // The lead's credit stands under its image in the same area, so the image zooms in a frame of
   // its own and never over the credit.
   await expect(opening.locator('.lead-story picture')).toHaveCSS('overflow', 'clip');
@@ -327,6 +349,8 @@ export async function exerciseEditorialOpening(page: Page) {
     await page.goto('/probe/journalistic-opening');
   }
   if (isA11y()) await expectNoAxeViolations(page, { label: 'editorial opening' });
+  await setTextSize(page, '16px');
+  await exerciseOpeningRows(page, { paint, zoomOf });
 }
 
 /** Conditional requests observe the live article even though the page itself stays untouched. */

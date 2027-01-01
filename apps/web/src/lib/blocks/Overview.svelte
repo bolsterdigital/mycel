@@ -20,6 +20,8 @@
   import type { RenderBlock, RenderModel } from './model.js';
   import { withBase } from './rich-text.js';
   import ArticleCard from './ArticleCard.svelte';
+  import CardPlaceholder from './CardPlaceholder.svelte';
+  import Picture from './Picture.svelte';
   import OverviewFilters from './OverviewFilters.svelte';
   import OverviewSearch from './OverviewSearch.svelte';
   import CampaignCount from './CampaignCount.svelte';
@@ -59,10 +61,28 @@
           <li class="overview-item">
             {#if block.layout === 'opening' && i > 0}
               <article class="overview-card recent-story">
-                <svelte:element this={headingTag(depth + 1)} class="overview-card-title">
-                  <a href={withBase(model.base, entry.href)}>{entry.title}</a>
-                </svelte:element>
-                {#if entry.restricted}<span class="overview-access">{copy.restricted}</span>{/if}
+                <div class="recent-story-text">
+                  <svelte:element this={headingTag(depth + 1)} class="overview-card-title">
+                    <a href={withBase(model.base, entry.href)}>{entry.title}</a>
+                  </svelte:element>
+                  <p class="overview-meta">
+                    <time class="overview-date" datetime={entry.date.iso}>{entry.date.label}</time>
+                    {#if entry.restricted}<span class="overview-access">{copy.restricted}</span
+                      >{/if}
+                  </p>
+                </div>
+                {#if entry.image}
+                  <div class="campaign-card-image">
+                    <Picture
+                      image={entry.image}
+                      base={model.base}
+                      sizes={sizes.recentStory}
+                      framed
+                    />
+                  </div>
+                {:else if model.placeholder}
+                  <CardPlaceholder placeholder={model.placeholder} />
+                {/if}
               </article>
             {:else if block.layout !== 'list'}
               {#snippet metadata()}

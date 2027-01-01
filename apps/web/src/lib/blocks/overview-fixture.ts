@@ -78,7 +78,8 @@ export function overviewFixture(props: BlockProps<'overview'>, locale: string): 
     date: `2026-11-0${n}T10:00:00.000Z`,
     title: locale === 'nl' ? `Bericht ${n}` : `Post ${n}`,
     summary: locale === 'nl' ? `Samenvatting ${n}.` : `Summary ${n}.`,
-    imageId: n === 1 ? EXAMPLE_IDS.image : null,
+    // An opening's recent stories carry an image too; the third has none, as a real one may.
+    imageId: n === 1 || (props.layout === 'opening' && n > 3) ? EXAMPLE_IDS.image : null,
     event: event(n),
     ...(props.source === 'vacancy'
       ? {
@@ -110,7 +111,7 @@ export function overviewFixture(props: BlockProps<'overview'>, locale: string): 
   });
   if (props.layout === 'opening') {
     return {
-      entries: [entry(1, true), entry(4, false), entry(3, false), entry(2, false)],
+      entries: [entry(1, true), entry(5, false), entry(4, false), entry(3, false), entry(2, false)],
       older: false,
     };
   }

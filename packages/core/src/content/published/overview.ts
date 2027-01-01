@@ -62,7 +62,7 @@ import { VacancyDetails, VacancyFacets } from '../vacancy/details.js';
 import { localDate, wallClock } from '../../util/time-zone.js';
 import { effectiveOf, type ChainSite } from '../header/effective.js';
 import { cardDocument } from '../access/projection.js';
-import { OverviewProps } from '../blocks/overview.js';
+import { OPENING_ENTRIES, OverviewProps } from '../blocks/overview.js';
 import { publicSection } from '../public.js';
 import { queryTokens } from './search.js';
 import { MAX_SEARCH_QUERY } from './search-facets.js';
@@ -178,7 +178,7 @@ export async function overviewOf(
     return searchedEditions(ctx, props, locale, page, question);
   const opening = props.layout === 'opening';
   if (opening && page !== 1) return { entries: [], older: false };
-  const limit = Number(props.limit);
+  const limit = opening ? OPENING_ENTRIES : Number(props.limit);
   const fixed = props.source === 'selection' || !!props.resolved;
   const pinIds = props.resolved
     ? (props.resolved.items[locale] ?? [])
@@ -300,12 +300,8 @@ export async function overviewOf(
             alt: imageId ? (doc.heroAlt?.[locale] ?? null) : null,
           },
         },
-        ...recent.map((row) => ({
-          ...entry(row, false),
-          summary: null,
-          imageId: null,
-          imagePlacement: undefined,
-        })),
+        // A recent story is its image, title and date: no summary beside the lead's.
+        ...recent.map((row) => ({ ...entry(row, false), summary: null })),
       ],
       older: false,
     };
@@ -428,7 +424,7 @@ export const getOverview = defineUseCase({
   kind: 'query',
   requires: 'content:read',
   description:
-    "Read what an overview block shows in one locale: an editorial opening shows its chosen article (or the newest available one) with the published header, followed by up to three recent articles; for a fixed selection only its chosen items that are published, in their order; otherwise its pinned items, then the published articles, pages, dossier pages or newsletter editions (which no other source lists) that match its filter (section, tags, dossier) (a restricted one as a teaser card marked `restricted`), or the public landing pages of one kind of campaign that is not archived, each with its phase and public count, newest or oldest first, or open vacancies in first-publication order or closed vacancies by latest closing date, or the upcoming (soonest first) or past (latest first) events on the site's clock now, as cards with featured title, summary, image and, for an event, when and where; page 2 and on continue the list without the pins. With `question`, an archive of newsletter editions (source `edition`, `archive` on) lists only the editions that carry every word, in the order of the list, with their number in `search`; a restricted edition is found by its teaser.",
+    "Read what an overview block shows in one locale: an editorial opening shows its chosen article (or the newest available one) with the published header, followed by up to four recent articles; for a fixed selection only its chosen items that are published, in their order; otherwise its pinned items, then the published articles, pages, dossier pages or newsletter editions (which no other source lists) that match its filter (section, tags, dossier) (a restricted one as a teaser card marked `restricted`), or the public landing pages of one kind of campaign that is not archived, each with its phase and public count, newest or oldest first, or open vacancies in first-publication order or closed vacancies by latest closing date, or the upcoming (soonest first) or past (latest first) events on the site's clock now, as cards with featured title, summary, image and, for an event, when and where; page 2 and on continue the list without the pins. With `question`, an archive of newsletter editions (source `edition`, `archive` on) lists only the editions that carry every word, in the order of the list, with their number in `search`; a restricted edition is found by its teaser.",
   input: z
     .object({
       props: OverviewProps,

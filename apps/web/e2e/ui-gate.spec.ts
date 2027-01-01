@@ -793,7 +793,7 @@ test.describe('overview-cards', () => {
   test.use({ locale: 'nl-NL', extraHTTPHeaders: forwarded() });
   test('one link, a title that fits, and the inversion on hover and focus', async ({ page }) =>
     exerciseOverviewCards(page));
-  test('editorial opening fits and links all four stories in reading order', async ({ page }) =>
+  test('editorial opening fits and links all five stories in reading order', async ({ page }) =>
     exerciseEditorialOpening(page));
   test('editorial opening revalidates after publishing only the article', async ({ page }) =>
     exerciseEditorialRevalidation(page));
