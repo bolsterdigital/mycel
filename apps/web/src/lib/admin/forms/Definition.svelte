@@ -7,7 +7,16 @@
   import '../ui/form/picker.css';
   import '#lib/admin/navigation/menu-list.css';
   import { pickAny, type FormDefinition } from '@mycel/core';
-  import { Actions, Button, ConfirmAction, Dialog, Icon, RowAction, Section } from '../ui/index.js';
+  import {
+    Actions,
+    Button,
+    ConfirmAction,
+    Dialog,
+    Icon,
+    Notice,
+    RowAction,
+    Section,
+  } from '../ui/index.js';
   import { fill, ui } from '../../../i18n/index.js';
   import FieldEditor from './FieldEditor.svelte';
   import FieldFacts from './FieldFacts.svelte';
@@ -24,6 +33,7 @@
   let {
     form,
     version,
+    campaign,
     locale,
     editable,
     fallback,
@@ -38,6 +48,8 @@
   }: {
     form: FormDefinition;
     version: string;
+    /** Whether a campaign has this form: only then can a visitor let their name show (ADR 049). */
+    campaign: boolean;
     locale: string;
     editable: boolean;
     fallback: string;
@@ -57,10 +69,19 @@
       (type) =>
         type !== 'email' &&
         !(type === 'consent' && form.fields.some((field) => field.type === 'consent')) &&
+        !(
+          type === 'name-consent' &&
+          (!campaign || form.fields.some((field) => field.type === 'name-consent'))
+        ) &&
         !(type === 'amount' && form.kind === 'donation')
     )
   );
-  const type = $derived(available.find((option) => option === newType));
+  const wanted = $derived(available.find((option) => option === newType));
+  /** That box is about a name, so a text field to ask for it comes first. */
+  const nameMissing = $derived(
+    wanted === 'name-consent' && !form.fields.some((field) => field.type === 'text')
+  );
+  const type = $derived(nameMissing ? undefined : wanted);
   const editing = $derived(!!type || form.fields.some((field) => fieldKey(field) === selected));
   const owner = $derived(editing ? 'field-editor' : 'field-list-steps');
   const canAdd = $derived(editable && !reorder && form.fields.length < 64);
@@ -137,7 +158,8 @@
     {@const key = fieldKey(field)}
     {@const title = labels[index]!}
     {@const protectedAmount = field.type === 'amount' && form.kind === 'donation'}
-    {@const canCopy = field.type !== 'email' && field.type !== 'consent' && !protectedAmount}
+    {@const canCopy =
+      !['email', 'consent', 'name-consent'].includes(field.type) && !protectedAmount}
     {@const canRemove =
       field.type !== 'email' &&
       !(field.type === 'consent' && form.kind === 'signup') &&
@@ -248,6 +270,11 @@
   {/each}
 </ol>
 {#if canAdd}
+  {#if nameMissing}
+    <div id="edit-field">
+      <Notice tone="warning" live={false}><p>{t('admin.forms.nameField.missing')}</p></Notice>
+    </div>
+  {/if}
   {#if type}
     <div id="edit-field" class="ui-menu-item">
       <h3>{t(`admin.forms.option.${type}`)}</h3>

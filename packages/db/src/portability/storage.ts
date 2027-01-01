@@ -334,6 +334,11 @@ export const STORAGE = {
         route: { kind: 'apply', does: 'goes with its submission' },
       },
       ARRIVAL('goes with its submission'),
+      {
+        field: 'name_consent',
+        subject: 'supporter',
+        route: { kind: 'apply', does: 'goes with its submission' },
+      },
     ],
     retention: {
       kind: 'term',

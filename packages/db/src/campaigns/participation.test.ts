@@ -228,6 +228,72 @@ describe.skipIf(skip)('campaign participation through Postgres', () => {
     expect(await recent(from)).toEqual([found[0], found[2]]);
   });
 
+  it('keeps the consent to show a name on the submission, until it is withdrawn or erased', async () => {
+    const { form, version } = await invoker.run(useCases.getFormForAuthoring, admin, {
+      id: formId,
+    });
+    await invoker.run(useCases.updateForm, admin, {
+      baseVersion: version,
+      value: {
+        ...form,
+        fields: [
+          ...form.fields,
+          { name: 'first_name', type: 'text', required: false, label: { nl: 'Voornaam' } },
+          {
+            name: 'show_name',
+            type: 'name-consent',
+            required: false,
+            label: { nl: 'Toon mijn voornaam' },
+            nameFieldId: 'first_name',
+          },
+        ],
+      },
+    });
+    const signNamed = async (name: string, show: boolean) => {
+      const r = await invoker.run(useCases.submitForm, admin, {
+        formId,
+        values: { email: `${name}-${run}@example.org`, first_name: name, show_name: show },
+        locale: 'nl',
+      });
+      if (r.status !== 'accepted') throw new Error(r.status);
+      await confirm(r.submissionId);
+      await drain();
+      return r.submissionId;
+    };
+    const stored = (id: string) =>
+      uow.run(systemPrincipal(tenant, 'test'), (ctx) => ctx.submissions.findById(id));
+    const [shown, kept, erased] = [
+      await signNamed('gijs', true),
+      await signNamed('hein', false),
+      await signNamed('ida', true),
+    ];
+    expect((await stored(shown))?.nameConsent).toMatchObject({
+      field: 'show_name',
+      nameField: 'first_name',
+    });
+    expect((await stored(kept))?.nameConsent).toBeNull();
+    await invoker.run(useCases.withdrawParticipation, admin, {
+      campaignId,
+      supporterId: await supporterId(`gijs-${run}@example.org`),
+    });
+    expect((await stored(shown))?.nameConsent).toBeNull();
+    await invoker.run(useCases.eraseSupporter, admin, {
+      supporterId: await supporterId(`ida-${run}@example.org`),
+    });
+    await applyErasures(owner, tenant);
+    expect(await stored(erased)).toBeNull();
+    // The column holds the three keys and nothing else, so no name ends up in it by accident.
+    await expect(
+      uow.run(systemPrincipal(tenant, 'test'), async (ctx) =>
+        ctx.submissions.insert({
+          ...(await stored(kept))!,
+          id: uuidv7Ids.next(),
+          nameConsent: { field: 'a', nameField: 'b', formVersion: 'c', name: 'Hein' } as never,
+        })
+      )
+    ).rejects.toThrow(/name_consent/);
+  });
+
   it('refuses a submission once the campaign is closed', async () => {
     const current = await invoker.run(useCases.getCampaign, admin, { campaignId });
     await invoker.run(useCases.closeCampaign, admin, {

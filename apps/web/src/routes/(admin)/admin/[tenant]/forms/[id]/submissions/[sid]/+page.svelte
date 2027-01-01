@@ -27,6 +27,14 @@
     ...(s.participationConfirmedAt
       ? [{ term: t('admin.forms.signatureConfirmed'), value: when(s.participationConfirmedAt) }]
       : []),
+    ...(s.nameConsent === null
+      ? []
+      : [
+          {
+            term: t('admin.forms.nameConsent'),
+            value: t(s.nameConsent ? 'admin.forms.nameConsent.yes' : 'admin.forms.nameConsent.no'),
+          },
+        ]),
     ...(s.version ? [{ term: t('admin.forms.definitionVersion'), value: String(s.version) }] : []),
   ]);
 </script>

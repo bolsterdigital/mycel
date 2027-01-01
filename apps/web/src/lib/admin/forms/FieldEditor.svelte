@@ -2,7 +2,7 @@
      read-only because submissions, conditions and integrations keep using it. -->
 <script lang="ts">
   import { page } from '$app/state';
-  import { pickAny, type FormDefinition, type FormField } from '@mycel/core';
+  import { pickAny, translate, type FormDefinition, type FormField } from '@mycel/core';
   import { Actions, Button, Checkbox, Choices, Field, Fold } from '../ui/index.js';
   import { ui } from '../../../i18n/index.js';
   import AdminScript from '../trusted/AdminScript.svelte';
@@ -68,6 +68,25 @@
           : []
       )
       .join(' · ') || t('admin.forms.conditions.none')
+  );
+  const nameFields = $derived(form.fields.slice(0, index).filter((item) => item.type === 'text'));
+  /** The words Mycel proposes for the box about a name, in the languages it has them in. */
+  const proposed = $derived(
+    type === 'name-consent' && !field
+      ? Object.fromEntries(
+          locales
+            .filter((lang) => /^(nl|en)(-|$)/.test(lang))
+            .map((lang) => [
+              lang,
+              translate(
+                lang,
+                form.kind === 'donation'
+                  ? 'forms.default.nameConsentGift'
+                  : 'forms.default.nameConsent'
+              ),
+            ])
+        )
+      : undefined
   );
   const short = $derived(type === 'text' || type === 'phone' || type === 'url' || type === 'email');
   const limits = $derived(
@@ -140,7 +159,7 @@
     label={t('admin.forms.label')}
     {locale}
     {locales}
-    value={copy('label', value?.label)}
+    value={copy('label', value?.label ?? proposed)}
     requiredLocale={field || removed ? undefined : fallback}
     editable={!removed}
     multiline={removed}
@@ -168,13 +187,36 @@
         action={`?/field&${actionQuery}`}
       />
     {/if}
-    <input type="hidden" name="requiredControl" value="1" />
-    <Checkbox
-      id="{prefix}-required"
-      name="required"
-      label={t('admin.forms.required')}
-      checked={posted ? posted.required === 'on' : value?.required}
-    />
+    {#if type !== 'name-consent'}
+      <input type="hidden" name="requiredControl" value="1" />
+      <Checkbox
+        id="{prefix}-required"
+        name="required"
+        label={t('admin.forms.required')}
+        checked={posted ? posted.required === 'on' : value?.required}
+      />
+    {/if}
+  {/if}
+
+  {#if type === 'name-consent'}
+    {@const chosen = posted?.nameFieldId ?? (value?.type === type ? value.nameFieldId : '')}
+    <Field
+      id="{prefix}-name-field"
+      label={t('admin.forms.nameField')}
+      hint={t('admin.forms.nameField.hint')}
+      {locale}
+    >
+      {#snippet control(attrs)}
+        <select {...attrs} name="nameFieldId">
+          {#each nameFields as item (item.name)}
+            {@const id = item.id ?? item.name}
+            <option value={id} selected={id === chosen}
+              >{pickAny(item.label, locale, fallback) ?? item.name}</option
+            >
+          {/each}
+        </select>
+      {/snippet}
+    </Field>
   {/if}
 
   {#if short}
@@ -285,16 +327,18 @@
       fields={form.fields.slice(0, index)}
       value={value?.activeWhen}
     />
-    <Condition
-      scope={prefix}
-      {posted}
-      prefix="requiredWhen"
-      label={t('admin.forms.requiredWhen')}
-      {locale}
-      {fallback}
-      fields={form.fields.slice(0, index)}
-      value={value?.requiredWhen}
-    />
+    {#if type !== 'name-consent'}
+      <Condition
+        scope={prefix}
+        {posted}
+        prefix="requiredWhen"
+        label={t('admin.forms.requiredWhen')}
+        {locale}
+        {fallback}
+        fields={form.fields.slice(0, index)}
+        value={value?.requiredWhen}
+      />
+    {/if}
     <Field id="{prefix}-policy" label={t('admin.forms.inactivePolicy')} {locale}>
       {#snippet control(attrs)}
         <select {...attrs} name="inactivePolicy">

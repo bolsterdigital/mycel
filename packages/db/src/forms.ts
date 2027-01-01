@@ -92,6 +92,7 @@ function readSubmission(row: Selectable<Database['form_submissions']>) {
     list: row.list,
     consentTextVersion: row.consent_text_version,
     evaluation: row.evaluation,
+    nameConsent: row.name_consent,
   };
 }
 
@@ -143,6 +144,7 @@ export function submissionRepository(trx: Trx, tenantId: string): SubmissionRepo
           list: s.list,
           consent_text_version: s.consentTextVersion,
           evaluation: s.evaluation ? JSON.stringify(s.evaluation) : null,
+          name_consent: s.nameConsent ? JSON.stringify(s.nameConsent) : null,
         })
         .execute();
     },
@@ -183,6 +185,16 @@ export function submissionRepository(trx: Trx, tenantId: string): SubmissionRepo
         .set({ participation_confirmed_at: at })
         .where('id', '=', id)
         .where('participation_confirmed_at', 'is', null)
+        .returning('id')
+        .executeTakeFirst();
+      return row !== undefined;
+    },
+    async withdrawNameConsent(id) {
+      const row = await trx
+        .updateTable('form_submissions')
+        .set({ name_consent: null })
+        .where('id', '=', id)
+        .where('name_consent', 'is not', null)
         .returning('id')
         .executeTakeFirst();
       return row !== undefined;

@@ -84,6 +84,7 @@ const submissionOf = (
     pageUrl: s.pageUrl,
     connectionDigest: s.ipHash,
     arrival: arrivals.get(s.id) ?? null,
+    nameConsent: s.nameConsent ?? null,
     answers: Object.entries(s.values).map(([field, value]) => ({
       field,
       label: labels.get(field) ?? null,

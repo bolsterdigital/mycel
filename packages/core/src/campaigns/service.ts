@@ -466,6 +466,9 @@ export const withdrawParticipation = defineUseCase({
       supporterId,
       ctx.clock.now().toISOString()
     );
+    // Their name goes with the signature it stood beside (ADR 049 rule 6).
+    const row = await ctx.campaigns.participation(campaignId, supporterId);
+    if (row) await ctx.submissions.withdrawNameConsent(row.submissionId);
     return { withdrawn, campaign: await view(ctx, campaign) };
   },
 });

@@ -11,6 +11,8 @@ export const en = {
   'forms.default.thankYou': 'Thank you',
   'forms.default.email': 'Email',
   'forms.default.consent': 'Subscribe to news',
+  'forms.default.nameConsent': 'Show my first name on the site',
+  'forms.default.nameConsentGift': 'Show my first name and the amount on the site',
   'forms.amount.other': 'Another amount (€)',
   'forms.amount.customChoice': 'Other',
   'forms.default.donationSubmit': 'Give',

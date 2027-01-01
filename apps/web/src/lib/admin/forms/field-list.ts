@@ -56,9 +56,11 @@ export function fieldMove(fields: FormField[], index: number, direction: Directi
   if (!neighbour || !field) return null;
   const earlier = offset < 0 ? neighbour : field;
   const later = offset < 0 ? field : neighbour;
-  const blocked = [later.activeWhen, later.requiredWhen].some((predicate) =>
-    conditionAtoms(predicate).some((atom) => atom.fieldId === fieldKey(earlier))
-  );
+  const blocked =
+    (later.type === 'name-consent' && later.nameFieldId === fieldKey(earlier)) ||
+    [later.activeWhen, later.requiredWhen].some((predicate) =>
+      conditionAtoms(predicate).some((atom) => atom.fieldId === fieldKey(earlier))
+    );
   return { earlier, later, blocked };
 }
 

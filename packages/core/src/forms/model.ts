@@ -61,6 +61,9 @@ export const FormDefinition = z
   .refine((f) => f.fields.filter((x) => x.type === 'consent').length <= 1, {
     message: 'forms.needs-one-consent-owner',
   })
+  .refine((f) => f.fields.filter((x) => x.type === 'name-consent').length <= 1, {
+    message: 'forms.needs-one-name-consent',
+  })
   .refine((f) => validFieldReferences(f.fields), { message: 'forms.fields.invalid-references' })
   // The gift is one amount the visitor always gives: no second one to choose between, none that
   // a condition can switch off.
@@ -166,6 +169,15 @@ export const SubmitResult = z.discriminatedUnion('status', [
 ]);
 export type SubmitResult = z.infer<typeof SubmitResult>;
 
+/**
+ * The consent to show a first name on the site (ADR 049): the posted names of the box and of the
+ * field that holds the name, and the fingerprint of the definition whose words the visitor read.
+ */
+export const NameConsent = z
+  .object({ field: z.string(), nameField: z.string(), formVersion: z.string() })
+  .strict();
+export type NameConsent = z.infer<typeof NameConsent>;
+
 export interface Submission {
   id: string;
   formId: string;
@@ -192,6 +204,12 @@ export interface Submission {
    * then and on every other form. Optional so a submission built before 0052 still type-checks.
    */
   participationConfirmedAt?: Date | null;
+  /**
+   * What permits showing the visitor's first name on the site, and the only thing that does: a
+   * ticked box among `values` does not (ADR 049 rule 5). Null or absent without that consent, and
+   * again once it is withdrawn.
+   */
+  nameConsent?: NameConsent | null;
   /** Null only on historical submissions made before versioned evaluation was introduced. */
   evaluation: {
     supporterLifecycleId?: string;

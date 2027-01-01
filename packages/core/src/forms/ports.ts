@@ -37,6 +37,8 @@ export interface SubmissionRepository {
    * confirmation of the same submission cannot turn each other into a no-op (ADR 033 rule 7).
    */
   confirmParticipation(id: string, at: Date): Promise<boolean>;
+  /** Forget the consent to show a first name (ADR 049 rule 6); false when there was none. */
+  withdrawNameConsent(id: string): Promise<boolean>;
 }
 
 /**

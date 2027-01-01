@@ -239,7 +239,7 @@
           >
           {#each definition.fields as f}
             {@const label = pickAny(f.label, data.locale, data.tenant.defaultLocale) ?? f.name}
-            {#if ['checkbox', 'consent'].includes(f.type)}<Checkbox
+            {#if ['checkbox', 'consent', 'name-consent'].includes(f.type)}<Checkbox
                 id="sample-{f.name}"
                 name="sample.{f.name}"
                 {label}

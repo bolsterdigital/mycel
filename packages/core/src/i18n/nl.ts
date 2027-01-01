@@ -13,6 +13,8 @@ export const nl: Partial<Messages> = {
   'forms.default.thankYou': 'Bedankt',
   'forms.default.email': 'E-mailadres',
   'forms.default.consent': 'Aanmelden voor nieuws',
+  'forms.default.nameConsent': 'Laat mijn voornaam zien op de site',
+  'forms.default.nameConsentGift': 'Laat mijn voornaam en het bedrag zien op de site',
   'forms.amount.other': 'Ander bedrag (€)',
   'forms.amount.customChoice': 'Anders',
   'forms.default.donationSubmit': 'Doneer',

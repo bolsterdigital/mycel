@@ -73,7 +73,7 @@ const sample = async (principal: Principal, id: string, data: FormData) => {
   const values = Object.fromEntries(
     form.fields.map((f) => [
       f.name,
-      ['consent', 'checkbox'].includes(f.type)
+      ['consent', 'name-consent', 'checkbox'].includes(f.type)
         ? checked(data, `sample.${f.name}`)
         : f.type === 'multiple-choice'
           ? data
