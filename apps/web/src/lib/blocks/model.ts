@@ -512,6 +512,9 @@ export type RenderBlock = { id: string } & (
       variant: 'default' | 'card';
       width: Width;
       form: RenderForm | null;
+      /** The block's own title and text, beside the form where the block is wide. */
+      title?: string | undefined;
+      body?: string | undefined;
       /** What someone signs up for, above the form: a newsletter's promise under its edition. */
       intro?: string;
       /**

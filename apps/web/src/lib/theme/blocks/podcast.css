@@ -3,7 +3,9 @@
    measures itself, so the same one stands in the reading column and on the wide rail: from 40rem
    the square cover beside everything, below it small beside the name alone. The rows above and
    below the text take what a taller cover leaves, so a podcast without an episode does not pull
-   its name and its text apart.
+   its name and its text apart. From 56rem the newest episode has a column of its own, as wide as
+   that of the name and the text, which stops the panel from running empty at its end; a podcast
+   without an episode (`podcast-quiet`) has nothing to put there and keeps two.
    The distances are those of docs/architecture/frontend-quality.md: 4 to 8 px inside a part, a new
    part after 12 to 20 px. The play button is the page's own button, round and in the panel's pair
    turned round. Rejected: the facts in a thinned colour (small text on a full colour needs all the
@@ -61,7 +63,8 @@
   grid-column: 1 / -1;
   padding-inline-start: 0;
 }
-.podcast-more {
+.podcast-description,
+.podcast-latest {
   grid-column: 1 / -1;
 }
 .podcast-kicker {
@@ -227,7 +230,7 @@
 }
 @container (min-width: 40rem) {
   .podcast-panel:not(.podcast-bare) {
-    grid-template: 1fr auto auto 1fr / 14.5rem minmax(0, 1fr);
+    grid-template: 1fr auto auto auto 1fr / 14.5rem minmax(0, 1fr);
   }
   .podcast-panel {
     padding: 2rem;
@@ -236,15 +239,18 @@
     align-self: start;
     grid-row: 1 / -1;
   }
-  .podcast-panel:not(.podcast-bare) :is(.podcast-name, .podcast-more) {
+  .podcast-panel:not(.podcast-bare) :is(.podcast-name, .podcast-description, .podcast-latest) {
     grid-column: 2;
     padding-inline-start: 2rem;
   }
   .podcast-panel:not(.podcast-bare) .podcast-name {
     grid-row: 2;
   }
-  .podcast-panel:not(.podcast-bare) .podcast-more {
+  .podcast-panel:not(.podcast-bare) .podcast-description {
     grid-row: 3;
+  }
+  .podcast-panel:not(.podcast-bare) .podcast-latest {
+    grid-row: 4;
   }
   .podcast-title {
     font-size: 1.875rem;
@@ -259,5 +265,34 @@
   .podcast-panel .podcast-links {
     flex-flow: row wrap;
     column-gap: 2rem;
+  }
+}
+@container (min-width: 56rem) {
+  .podcast-panel:not(.podcast-quiet) {
+    grid-template: 1fr auto auto 1fr / 14.5rem repeat(2, minmax(0, 1fr));
+  }
+  .podcast-bare:not(.podcast-quiet) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .podcast-bare:not(.podcast-quiet) .podcast-name {
+    grid-area: 2 / 1;
+  }
+  .podcast-bare:not(.podcast-quiet) .podcast-description {
+    grid-area: 3 / 1;
+  }
+  .podcast-panel:not(.podcast-quiet) :is(.podcast-name, .podcast-description) {
+    padding-inline-end: 2.5rem;
+  }
+  .podcast-panel:not(.podcast-quiet) .podcast-latest {
+    display: grid;
+    align-content: center;
+    grid-area: 1 / -2 / -1 / -1;
+    padding-inline-start: 2.5rem;
+    border-inline-start: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+  }
+  .podcast-panel:not(.podcast-quiet) .podcast-episode {
+    margin-block-start: 0;
+    padding-block-start: 0;
+    border-block-start: 0;
   }
 }

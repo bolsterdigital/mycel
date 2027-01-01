@@ -571,25 +571,26 @@ export async function resolveDocument(
     id: string,
     formId: string,
     variant: 'default' | 'card',
-    width: 'content' | 'wide' | 'full'
+    width: 'content' | 'wide' | 'full',
+    words: { title?: string | undefined; body?: string | undefined } = {}
   ): RenderBlock => {
+    const block = { id, type: 'form' as const, variant, width, ...words };
     // The campaign's own form stands in the action column; a block placing it renders nothing.
-    if (formId === landing?.formId) return { id, type: 'form', variant, width, form: null };
+    if (formId === landing?.formId) return { ...block, form: null };
     const gate = gates.get(formId) ?? null;
     const form = forms.get(formId) ?? null;
     if (over.has(formId))
       return options.diagnose
-        ? { id, type: 'form', variant, width, form, diagnosis: 'registration' }
-        : { id, type: 'form', variant, width, form: null, registrationClosed: true };
-    if (!gate || (gate.available && gate.phase === 'open'))
-      return { id, type: 'form', variant, width, form };
+        ? { ...block, form, diagnosis: 'registration' }
+        : { ...block, form: null, registrationClosed: true };
+    if (!gate || (gate.available && gate.phase === 'open')) return { ...block, form };
     // The admin preview keeps the form, which does not post there, and says what the public page
     // shows instead: an editor checks a form before opening participation, never by opening it.
     if (options.diagnose) {
       const diagnosis = gate.available ? (gate.phase as 'upcoming' | 'closed') : gate.reason;
-      return { id, type: 'form', variant, width, form, diagnosis };
+      return { ...block, form, diagnosis };
     }
-    return { id, type: 'form', variant, width, form: null, campaign: campaign(gate) };
+    return { ...block, form: null, campaign: campaign(gate) };
   };
 
   const text = (v: Partial<Record<string, string>> | undefined) => v?.[locale] ?? null;
@@ -921,7 +922,10 @@ export async function resolveDocument(
               : null,
         };
       case 'form':
-        return formBlock(id, b.props.formId, b.props.variant, b.props.width);
+        return formBlock(id, b.props.formId, b.props.variant, b.props.width, {
+          title: text(b.props.title) ?? undefined,
+          body: text(b.props.body) ?? undefined,
+        });
       case 'signup-form':
         // The legacy type renders as a default form: one form component for both (brief § 2).
         return formBlock(id, b.props.formId, 'default', 'content');

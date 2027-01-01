@@ -95,6 +95,7 @@
         kind: 'form';
         variant: string;
         variantFrom?: string;
+        words?: { title: string; titleFrom?: string; body: string; bodyFrom?: string };
         idFrom?: string;
         unread?: true;
         form: {
@@ -276,6 +277,10 @@
       >
         {kindLabel}
       </p>
+      {#if view.words}
+        <p class="ui-block-text-title" data-rest-from={view.words.titleFrom}>{view.words.title}</p>
+        <p class="ui-block-text-body" data-rest-from={view.words.bodyFrom}>{view.words.body}</p>
+      {/if}
       {#if view.form}
         {#each view.form.fields as field, i (i)}
           {#if field.type === 'hidden'}{:else if !['consent', 'name-consent', 'checkbox'].includes(field.type)}

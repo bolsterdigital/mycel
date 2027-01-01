@@ -12,8 +12,13 @@
      in a disabled fieldset and the proof script is not loaded: a preview never posts. The grid of
      `.signup` places its own children only, so that fieldset is a `.signup` as well (preview.css
      takes its frame away): the space between the fields and the half fields are those of the site.
-     Rejected: `display: contents` on it, under which the fields shift. -->
+     Rejected: `display: contents` on it, under which the fields shift.
+     A block with a title or a text of its own is one part: they stand beside the form where
+     the block is wide and above it where it is not, and there the fields fill their column. The
+     button follows the last field in the source, on its line where that is a box to tick. Rejected:
+     the button beside the address, which would take Tab past the consent and back. -->
 <script lang="ts">
+  import { headingTag } from './headings.js';
   import type { FormState, RenderForm, RenderModel } from './model.js';
 
   let {
@@ -26,6 +31,9 @@
     anchor,
     labels = 'above',
     intro,
+    title,
+    body: text,
+    depth = 1,
   }: {
     form: RenderForm;
     variant: 'default' | 'card';
@@ -39,6 +47,11 @@
     labels?: 'above' | 'compact';
     /** What the visitor signs up for, in the block so a link to it shows both. */
     intro?: string | undefined;
+    /** The block's own title and text. */
+    title?: string | undefined;
+    body?: string | undefined;
+    /** The heading depth the block sits under; its title is one deeper. */
+    depth?: number;
   } = $props();
 
   // A label inside a field suits a line of text someone types. A date shows its own pattern, a
@@ -70,6 +83,20 @@
 </svelte:head>
 
 <div id={anchor} class="block form form-{variant} width-{width}">
+  {#if title || text}
+    <div class="form-split">
+      <div class="form-words">
+        {#if title}<svelte:element this={headingTag(depth + 1)}>{title}</svelte:element>{/if}
+        {#if text}<p>{text}</p>{/if}
+      </div>
+      <div class="form-side">{@render content()}</div>
+    </div>
+  {:else}
+    {@render content()}
+  {/if}
+</div>
+
+{#snippet content()}
   {#if def.membership === null}
     <!-- A membership form whose tier sells nothing now takes no member: no form to fill in. -->
     <p>{model.copy.membershipUnavailable}</p>
@@ -89,7 +116,7 @@
       {/if}
     </form>
   {/if}
-</div>
+{/snippet}
 
 {#snippet body()}
   {#if mine && hasProblem}

@@ -4,10 +4,11 @@
 // The task is hearing the newest episode: by mouse and by keyboard the browser's player takes the
 // button's place, and without JavaScript the same button leads to the episode's page. Around it:
 // the cover square and whole at both widths, no address of the file in the page, and every example
-// whole at 320 px with the text at 200%, where the buttons and links keep 44 px.
+// whole at 320 px with the text at 200%, where the buttons and links keep 44 px, and the columns
+// of a wide page, also under a player.
 // Called from podcast.ts. Rejected: a test of its own (the run budget is full) and a page made here
 // (the examples are seeded for the axe walk anyway).
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { expectNoAxeViolations } from '../axe';
 import { NARROW, layoutGate, setTextSize } from '../layout';
 import { isA11y } from '../project';
@@ -18,6 +19,32 @@ const EPISODE = '/probe/articles/e2e-rivier-aflevering';
 
 const shot = (page: Page, name: string) =>
   page.locator('.podcast').screenshot({ path: test.info().outputPath(`${name}.png`) });
+
+/** On a wide page the newest episode has a column beside the name, as wide and at one height; a
+ *  podcast without an episode keeps its links under its name. Also without a text and without a cover. */
+async function expectColumns(panel: Locator, label: string) {
+  const read = () =>
+    panel.evaluate((element) => {
+      const rect = (part: string) => element.querySelector(part)!.getBoundingClientRect();
+      const name = rect('.podcast-name');
+      const latest = rect('.podcast-latest');
+      return {
+        beside: latest.left >= name.right - 1 && latest.top < name.bottom,
+        uneven: Math.abs(latest.width - name.width) > 1,
+      };
+    });
+  const expected = { beside: label !== 'podcast-empty', uneven: false };
+  expect(await read(), label).toEqual(expected);
+  // The seeded shows have a text, and a site with a logo never lacks a cover: both taken by hand.
+  await panel.locator('.podcast-description').evaluate((text) => text.remove());
+  expect(await read(), `${label} without a text`).toEqual(expected);
+  await panel.evaluate((element) => {
+    element.querySelector('.podcast-art')!.remove();
+    element.classList.add('podcast-bare');
+  });
+  expect(await read(), `${label} without a cover`).toEqual(expected);
+  await shot(panel.page(), `${label}-bare`);
+}
 
 export async function exerciseFeaturedPodcast(page: Page) {
   const size = page.viewportSize()!;
@@ -77,9 +104,11 @@ export async function exerciseFeaturedPodcast(page: Page) {
     await expect(player).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`${WIDE}$`));
   }
+  await page.setViewportSize({ width: 1280, height: 900 });
   await layoutGate(page, 'podcast-playing', 'main');
   await expectNoAxeViolations(page, { label: 'podcast-playing' });
   await shot(page, 'podcast-playing');
+  await expectColumns(panel, 'podcast-playing');
 
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
@@ -92,12 +121,13 @@ export async function exerciseFeaturedPodcast(page: Page) {
         expect(Math.abs(box.width - box.height), `${example} at ${width}`).toBeLessThan(1);
       }
       // The links stand off what is above them: a heavier rule once took that room away unseen.
-      const above = (await panel.locator('.podcast-links').evaluate((links) => {
-        const before = links.previousElementSibling;
-        return before && links.getBoundingClientRect().top - before.getBoundingClientRect().bottom;
-      }))!;
+      const above = await panel.locator('.podcast-links').evaluate((links) => {
+        const before = links.previousElementSibling ?? links.parentElement!.previousElementSibling!;
+        return links.getBoundingClientRect().top - before.getBoundingClientRect().bottom;
+      });
       expect(above, `${example} at ${width}`).toBeGreaterThanOrEqual(12);
       await shot(page, `${example}-${width}`);
+      if (width === 1440 && example !== 'podcast-content') await expectColumns(panel, example);
     }
   }
 

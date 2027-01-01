@@ -186,6 +186,9 @@
         state={formState}
         {preview}
         intro={block.intro}
+        title={block.title}
+        body={block.body}
+        {depth}
       />
     {:else if block.campaign}
       <CampaignNotice

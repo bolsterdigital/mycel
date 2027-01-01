@@ -208,6 +208,12 @@ describe('textRestOf', () => {
       kind: 'form',
       variant: 'default',
       variantFrom: 'b.b.p.variant',
+      words: {
+        title: '',
+        titleFrom: 'b.b.p.title.nl',
+        body: '',
+        bodyFrom: 'b.b.p.body.nl',
+      },
       idFrom: 'b.b.p.formId',
       form: {
         name: 'Samen meedoen',
@@ -224,11 +230,25 @@ describe('textRestOf', () => {
       kind: 'form',
       variant: 'default',
       variantFrom: 'b.b.p.variant',
+      words: {
+        title: '',
+        titleFrom: 'b.b.p.title.nl',
+        body: '',
+        bodyFrom: 'b.b.p.body.nl',
+      },
       idFrom: 'b.b.p.formId',
       form: null,
     });
     expect(textRestOf(block, 'nl', 'b.b.')).toMatchObject({ form: null, unread: true });
-    // The legacy type has the same view and no variant to follow.
+    // Its own title and text stand above the fields.
+    expect(textRestOf(example('form', 1), 'en', 'b.b.', found)).toMatchObject({
+      words: {
+        title: 'Stay informed',
+        titleFrom: 'b.b.p.title.en',
+        body: 'A short letter every month about what we saw and did.',
+      },
+    });
+    // The legacy type has the same view, without a variant to follow or words of its own.
     expect(textRestOf(block, 'en', 'b.b.', found)).toMatchObject({ form: { name: 'Join us' } });
     expect(textRestOf(block, 'fr', 'b.b.', found, 'nl')).toMatchObject({
       form: { name: 'Samen meedoen' },
@@ -236,6 +256,7 @@ describe('textRestOf', () => {
     const legacy = textRestOf(example('signup-form'), 'nl', 'b.b.', found);
     expect(legacy).toMatchObject({ kind: 'form', variant: 'default' });
     expect(legacy).not.toHaveProperty('variantFrom');
+    expect(legacy).not.toHaveProperty('words');
   });
 
   it('marks a paywall, and sets a legacy hero in the words of a CTA', () => {
