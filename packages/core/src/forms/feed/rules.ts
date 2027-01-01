@@ -15,7 +15,10 @@ export function validFeed(form: FormDefinition, feed: FormFeed) {
     JOINING_KINDS.includes(form.kind) &&
     feed.scope === form.list &&
     (!feed.when || validPredicateReferences(feed.when, form.fields, true)) &&
-    feed.mapping.every((m) => form.fields.some((f) => fieldId(f) === m.fieldId))
+    // The consent to show a name is for this site only (ADR 049 rule 2), so no provider gets it.
+    feed.mapping.every((m) =>
+      form.fields.some((f) => fieldId(f) === m.fieldId && f.type !== 'name-consent')
+    )
   );
 }
 export async function feedAuthority(ctx: TransactionContext, actor: FormFeedState['actor']) {

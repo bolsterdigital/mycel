@@ -151,6 +151,7 @@ export const giving: Partial<Record<UiKey, string>> = {
   'admin.forms.option.multiple-choice': 'Meerdere keuzes',
   'admin.forms.option.checkbox': 'Aankruisvak',
   'admin.forms.option.consent': 'Toestemming',
+  'admin.forms.option.name-consent': 'Voornaam tonen',
   'admin.forms.option.hidden': 'Vaste verborgen waarde',
   'admin.forms.option.min': 'Minimumwaarde',
   'admin.forms.option.max': 'Maximumwaarde',
@@ -163,6 +164,15 @@ export const giving: Partial<Record<UiKey, string>> = {
   'admin.forms.exportRows': 'Geëxporteerde rijen: {n}',
   'admin.forms.definitionVersion': 'Formulierversie',
   'admin.forms.signatureConfirmed': 'Ondertekening bevestigd',
+  'admin.forms.nameConsent': 'Voornaam op de site',
+  'admin.forms.nameConsent.yes': 'Mag getoond worden',
+  'admin.forms.nameConsent.no': 'Geen toestemming',
+  'admin.forms.nameField': 'Veld met de voornaam',
+  'admin.forms.nameField.hint':
+    'Alleen wat iemand in dit veld invult, mag met deze toestemming op de site komen.',
+  'admin.forms.nameField.missing':
+    'Voeg eerst een tekstveld toe waarin iemand zijn voornaam invult. Daarna kun je vragen of die naam op de site mag.',
+  'admin.audit.op.form.name_consent.withdraw': 'Toestemming voor voornaam ingetrokken',
   'admin.forms.from': 'Vanaf',
   'admin.forms.until': 'Tot en met',
   'admin.forms.failedDelivery': 'Bezorging mislukt',

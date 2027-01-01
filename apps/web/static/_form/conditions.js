@@ -54,7 +54,7 @@ export function enhance(form) {
       )
         continue;
       let value;
-      if (field.type === 'checkbox' || field.type === 'consent') value = control.checked;
+      if (['checkbox', 'consent', 'name-consent'].includes(field.type)) value = control.checked;
       else if (field.type === 'multiple-choice')
         value = controls.filter((input) => input.checked).map((input) => input.value);
       else if (raw) value = field.type === 'number' || field.type === 'amount' ? Number(raw) : raw;

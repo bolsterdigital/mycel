@@ -4,6 +4,7 @@
 - **Date**: 2026-10-24
 - **Supersedes**: ADR 010 rule 2's exclusion of conditional logic in v1 and its rejection of conditional forms as a single future bundle; refines ADR 010 rules 1, 4 and 5 with an explicit action and notification contract
 - **Preserves**: data-defined forms, server validation, HTML-first use, spam defence, double opt-in and separate transactional and bulk queues (ADRs 009, 010)
+- **Rule 6 refined**: 2027-01-01 by [ADR 049](049-consent-to-show-a-first-name.md). A campaign's form may also ask consent to show a first name on the site, as a field type of its own beside the one consent for the list.
 
 **Rule 4 in operation.** Reading submissions requires `supporters:read`. Taking them out through a CSV export requires `supporters:export` and carries the audited `export` effect. The original definition supplies field IDs and labels. [Submissions](../reference/forms.md#submissions).
 

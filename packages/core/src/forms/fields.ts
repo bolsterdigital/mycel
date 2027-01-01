@@ -161,6 +161,14 @@ export const FormField = z.discriminatedUnion('type', [
   z.object({ ...common, type: z.literal('date') }),
   z.object({ ...common, type: z.enum(['choice', 'multiple-choice']), options }),
   z.object({ ...common, type: z.enum(['checkbox', 'consent']) }),
+  // The consent to show a first name on the site (ADR 049): never demanded, and about the text
+  // field it names. A type of its own, so nothing that looks for the list's consent finds it.
+  z.object({
+    ...common,
+    type: z.literal('name-consent'),
+    required: z.literal(false),
+    nameFieldId: FieldId,
+  }),
   z.object({ ...common, type: z.literal('hidden'), value: z.string().max(4000) }),
 ]);
 export type FormField = z.infer<typeof FormField>;
@@ -210,6 +218,9 @@ export function validFieldReferences(fields: FormField[]): boolean {
       if (new Set(field.presets).size !== field.presets.length) return false;
       if (field.presets.some((p) => outside(field, p))) return false;
     }
+    if (field.type === 'name-consent') {
+      if (field.requiredWhen || prior.get(field.nameFieldId)?.type !== 'text') return false;
+    }
     for (const predicate of [field.activeWhen, field.requiredWhen]) {
       if (!predicate) continue;
       if (!validPredicateReferences(predicate, [...prior.values()])) return false;
@@ -230,6 +241,8 @@ export function validPredicateReferences(
     const target = fields.find((f) => fieldId(f) === atom.fieldId);
     if (!target || target.type === 'hidden' || (!allowConsent && target.type === 'consent'))
       return false;
+    // Nothing may depend on whether someone lets their name show (ADR 049 rule 2).
+    if (target.type === 'name-consent') return false;
     if (atom.op === 'present') continue;
     const kind = ['checkbox', 'consent'].includes(target.type)
       ? 'boolean'
@@ -273,6 +286,7 @@ export function evaluateFields(fields: readonly FormField[], raw: Record<string,
     discardedFieldIds: string[] = [];
   let email = '';
   let consent = false;
+  let nameConsent: { field: string; nameField: string } | null = null;
   for (const field of fields) {
     const id = fieldId(field);
     if (field.activeWhen && !predicateMatches(field.activeWhen, byId)) {
@@ -297,7 +311,7 @@ export function evaluateFields(fields: readonly FormField[], raw: Record<string,
     const text = typeof input === 'string' ? input.trim() : '';
     let value: FieldValue | undefined;
     let error: string | undefined;
-    if (field.type === 'checkbox' || field.type === 'consent') {
+    if (field.type === 'checkbox' || field.type === 'consent' || field.type === 'name-consent') {
       value = input === true || input === 'on' || input === 'true' || input === '1';
       if (
         input !== undefined &&
@@ -365,7 +379,21 @@ export function evaluateFields(fields: readonly FormField[], raw: Record<string,
       values[field.name] = byId[id] = value;
       if (field.type === 'email') email = String(value);
       if (field.type === 'consent' && value === true) consent = true;
+      // Only about a name that was given: an inactive or empty name field leaves nothing to show.
+      if (field.type === 'name-consent' && value === true && byId[field.nameFieldId]) {
+        const nameField = fields.find((f) => fieldId(f) === field.nameFieldId)!.name;
+        nameConsent = { field: field.name, nameField };
+      }
     }
   }
-  return { values, email, consent, errors, activeFieldIds, requiredFieldIds, discardedFieldIds };
+  return {
+    values,
+    email,
+    consent,
+    nameConsent,
+    errors,
+    activeFieldIds,
+    requiredFieldIds,
+    discardedFieldIds,
+  };
 }

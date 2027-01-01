@@ -255,7 +255,7 @@
           >
         {/each}
       </fieldset>
-    {:else if field.type === 'consent' || field.type === 'checkbox'}
+    {:else if field.type === 'consent' || field.type === 'name-consent' || field.type === 'checkbox'}
       <div class="field check" data-form-field>
         {#if error}<p class="error" id="{id}-error">{error}</p>{/if}
         <input

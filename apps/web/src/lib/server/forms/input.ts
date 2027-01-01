@@ -131,6 +131,7 @@ export function fieldInput(
       ? { options: optionRows(data, old, fallback) }
       : {}),
     ...(type === 'hidden' ? { value: text(data, 'hiddenValue') } : {}),
+    ...(type === 'name-consent' ? { nameFieldId: text(data, 'nameFieldId') } : {}),
   } as FormField;
 }
 function availableIdentity(label: string, fields: readonly FormField[], first = 1): string {

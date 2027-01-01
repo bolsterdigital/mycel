@@ -278,7 +278,7 @@
       </p>
       {#if view.form}
         {#each view.form.fields as field, i (i)}
-          {#if field.type === 'hidden'}{:else if field.type !== 'consent' && field.type !== 'checkbox'}
+          {#if field.type === 'hidden'}{:else if !['consent', 'name-consent', 'checkbox'].includes(field.type)}
             <p class="ui-block-text-field">{field.label}</p>
             <span class="ui-block-text-input"></span>
           {:else}

@@ -8,6 +8,7 @@ import type {
   ConnectionRecord,
   MailBlock,
   MailOutcomeKind,
+  NameConsent,
 } from '@mycel/core';
 import type { ColumnType, Generated } from 'kysely';
 import type { AnnouncementTable } from '../announcements/table.js';
@@ -242,6 +243,7 @@ export interface Database extends AssistTables {
     consent_text_version: string;
     evaluation: ColumnType<import('@mycel/core').Submission['evaluation'], string | null, never>;
     arrival: StoredArrival;
+    name_consent: ColumnType<NameConsent | null, string | null | undefined, null>;
   };
   content_items: {
     id: string;

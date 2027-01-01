@@ -53,6 +53,7 @@ The contract the code is built against. Mycel, in these records and the other do
 | 046 | [A podcast is its own entity, and an episode is an article in it](046-podcasts-are-their-own-entity.md)                                                         | accepted |
 | 047 | [A site can be closed: visitors get one fixed page, its team views it with a pass](047-closed-site.md)                                                          | accepted |
 | 048 | [A supporter hears exclusive episodes through a personal feed address](048-a-podcast-feed-for-supporters.md)                                                    | accepted |
+| 049 | [A first name shows on the site only with a consent of its own](049-consent-to-show-a-first-name.md)                                                            | accepted |
 
 ## Summary of the frozen decisions
 
@@ -81,6 +82,7 @@ One line per decision, for orientation before a change; the ADR itself wins wher
 - **A podcast is an entity with its own page and feed; an article joins at most one, as an episode (needs audio or video, gets the episode layout) or as news; an article has up to five sections, because only what decides the form is exclusive; one check decides for the feed and every file; an episode's own audio is stored outside the media library; public and exclusive episodes share one podcast** (ADR 046, ADR 012).
 - **A site is open only when its own setting (`visibility`) and the hoster's right (`public_site`) both say so; a closed site answers every address with one fixed page that shows nothing of the site, except a short list of signed links in code; a member views it with a pass tied to the browser that began, which carries no right and falls outside the Invoker** (ADR 047).
 - **A supporter's personal podcast feed is an address signed over a row, one per supporter and podcast; the database holds no secret, every request asks the grants again, the feed stands while the access does, a file has a key of its own that never opens the feed, and only the signed-in reader makes, renews or ends an address** (ADR 048).
+- **A first name may show beside a recent act only with a consent of its own: field type `name-consent` on a campaign's form, never ticked beforehand or required, recorded on the submission alone with the fingerprint of the words, cleared by withdrawal and gone with the submission** (ADR 049).
 - **Tenants resolve from the hostname; custom domains are tenant data with on-demand TLS; admin never runs on tenant domains** (ADR 014).
 - **One edition; features and limits are an `entitlements` document per tenant, enforced in core; prices never in this repo.** A limit is hard unless the document names it in `soft_limits`, which only supporters and monthly mail can be, mail with a ceiling. Without the switch `single_step_login` an operator needs a second login step (ADR 015).
 - **Readers are supporters with a magic-link session; content access is enforced server-side, teaser plus prompt for everyone else** (ADR 016).

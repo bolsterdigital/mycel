@@ -15,6 +15,7 @@ export const fieldTypes = [
   'multiple-choice',
   'checkbox',
   'consent',
+  'name-consent',
   'amount',
   'hidden',
 ] as const satisfies readonly FormField['type'][];
@@ -31,6 +32,7 @@ export const fieldIcons = {
   'multiple-choice': 'list-checks',
   checkbox: 'square-check',
   consent: 'shield',
+  'name-consent': 'circle-user',
   amount: 'euro',
   hidden: 'eye-off',
 } as const satisfies Record<(typeof fieldTypes)[number], IconName>;

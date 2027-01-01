@@ -26,6 +26,7 @@ export const RECORD_COVERAGE: Readonly<Record<string, RecordAnswer>> = {
   'form_submissions.evaluation': { in: 'submissions.form' },
   'form_submissions.ip_hash': { in: 'submissions.connectionDigest' },
   'form_submissions.arrival': { in: 'submissions.arrival' },
+  'form_submissions.name_consent': { in: 'submissions.nameConsent' },
   'campaign_participations.arrival': { in: 'participations.arrival' },
   'payments.arrival': { in: 'payments.arrival' },
   'subscriptions.arrival': { in: 'subscriptions.arrival' },

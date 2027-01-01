@@ -144,6 +144,11 @@ export const getFormSubmission = defineUseCase({
     version: z.string().nullable(),
     confirmedAt: z.string().nullable(),
     participationConfirmedAt: z.string().nullable(),
+    /**
+     * Whether the site may show their first name beside what they did (ADR 049); null when the
+     * form did not ask. False too after a withdrawal, whatever the answer among `fields` says.
+     */
+    nameConsent: z.boolean().nullable(),
     fields: z.array(field),
   }),
   examples: [{ input: { formId: exampleId(0xf000), submissionId: exampleId(1) } }],
@@ -159,8 +164,25 @@ export const getFormSubmission = defineUseCase({
       version: s.evaluation?.version ?? null,
       confirmedAt: iso(s.confirmedAt),
       participationConfirmedAt: iso(s.participationConfirmedAt),
+      nameConsent: s.evaluation?.definition.fields.some((f) => f.type === 'name-consent')
+        ? !!s.nameConsent
+        : null,
       fields: fieldsOf(s),
     };
+  },
+});
+export const withdrawNameConsent = defineUseCase({
+  name: 'form.name_consent.withdraw',
+  kind: 'command',
+  requires: 'supporters:write',
+  description:
+    "Withdraw someone's consent to show their first name on the site, at their request. Their signature, signup or gift stays and counts; withdrawing a participation (campaign.participation.withdraw) ends this consent too.",
+  input: z.object({ submissionId: Uuid }).strict(),
+  output: z.object({ withdrawn: z.boolean() }),
+  examples: [{ input: { submissionId: exampleId(1) } }],
+  async handler(ctx, { submissionId }) {
+    if (!(await ctx.submissions.findById(submissionId))) throw notFound('submission');
+    return { withdrawn: await ctx.submissions.withdrawNameConsent(submissionId) };
   },
 });
 export const exportFormSubmissions = defineUseCase({

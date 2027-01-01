@@ -20,7 +20,7 @@ const ofGoal = (count: number, goal: number) => new RegExp(`€\\s?${count} van 
 async function checkLayout(page: Page, slug: string, view: string) {
   await page.goto(`/probe/${slug}`);
   const form = page.locator('.campaign-action form');
-  await expect(form.getByLabel('Voornaam')).toBeVisible();
+  await expect(form.getByLabel('Voornaam', { exact: true })).toBeVisible();
   await expect(form.getByLabel('Achternaam')).toBeVisible();
   await expect(form.getByRole('radio', { name: /2[.]500/ })).toBeVisible();
   if (!isA11y()) return;
@@ -50,7 +50,7 @@ async function checkLayout(page: Page, slug: string, view: string) {
       expect(new Set(tiles.map(({ y }) => y)).size, `${view} at ${width}px / ${size}`).toBe(rows);
     }
     const labelsShareRow = await form
-      .getByLabel('Voornaam')
+      .getByLabel('Voornaam', { exact: true })
       .evaluate(
         (input) =>
           input.getBoundingClientRect().y ===
@@ -65,6 +65,30 @@ async function checkLayout(page: Page, slug: string, view: string) {
   }
   await expectNoAxeViolations(page, { label: `${view} fundraiser form` });
   await setTextSize(page, '16px');
+}
+
+/** The box for a first name (ADR 049), added in the form builder by the editor of the campaign. */
+async function askToShowName(page: Page, formPath: string) {
+  await page.goto(formPath);
+  await page.getByRole('button', { name: 'Veld toevoegen' }).first().click();
+  await page.locator('#field-types a[href^="?newField=name-consent&"]').click();
+  const editor = page.locator('#field-editor');
+  await expect(editor.locator('[name="label.nl"]')).toHaveValue(/voornaam en het bedrag/);
+  await expect(editor.locator('[name="required"]')).toHaveCount(0);
+  const named = editor.getByLabel('Veld met de voornaam');
+  await expect(named.locator('option')).toHaveText(['Voornaam', 'Achternaam']);
+  await named.selectOption({ label: 'Voornaam' });
+  if (isA11y()) {
+    await page.setViewportSize({ width: 320, height: 900 });
+    await setTextSize(page, '200%');
+    await layoutGate(page, 'name consent field at 320px / 200%', '#field-editor');
+    await expectNoAxeViolations(page, { label: 'name consent field' });
+    await editor.screenshot({ path: test.info().outputPath('name-consent-editor-320-200.png') });
+    await setTextSize(page, '100%');
+    await page.setViewportSize({ width: 1280, height: 900 });
+  }
+  await editor.getByRole('button', { name: 'Opslaan', exact: true }).click();
+  await expect(page.locator('#form-fields')).toContainText('Voornaam tonen');
 }
 
 export async function exerciseFundraiser(page: Page, project: string): Promise<void> {
@@ -87,7 +111,7 @@ export async function exerciseFundraiser(page: Page, project: string): Promise<v
   // Publish the landing page and place a card for the campaign on another page.
   const editor = systemPrincipal(await tenantId(), 'e2e-fundraiser');
   const host = `${slug}-kaart`;
-  await withInvoker(async (invoker) => {
+  const formId = await withInvoker(async (invoker) => {
     const { item } = await invoker.run(useCases.getItem, editor, { itemId });
     await invoker.run(useCases.publishItem, editor, {
       itemId,
@@ -144,7 +168,10 @@ export async function exerciseFundraiser(page: Page, project: string): Promise<v
       revisionId: card.revision.id,
       locale: 'nl',
     });
+    return form.id;
   });
+  const formPath = `/admin/probe/forms/${formId}`;
+  await askToShowName(page, formPath);
   await page.goto(`/admin/probe/content/${itemId}`);
   await panel.getByRole('button', { name: 'Deelname openen' }).click();
   await expect(panel.getByText('Deelname is open.')).toBeVisible();
@@ -160,8 +187,11 @@ export async function exerciseFundraiser(page: Page, project: string): Promise<v
   await expect(other).toBeChecked();
   const custom = visitor.getByLabel('Ander bedrag (€)');
   await custom.fill('geen bedrag');
-  await visitor.getByLabel('Voornaam').fill('Sam');
+  await visitor.getByLabel('Voornaam', { exact: true }).fill('Sam');
   await visitor.getByLabel('Achternaam').fill('Van Dam');
+  const showName = visitor.getByLabel('Laat mijn voornaam en het bedrag zien op de site');
+  await expect(showName).not.toBeChecked();
+  await showName.check();
   await visitor.getByLabel('E-mailadres').fill(`gever-${slug}@example.org`);
   await pastMinimumFillTime(visitor);
   await visitor.getByRole('button', { name: 'Doneer' }).click();
@@ -171,6 +201,7 @@ export async function exerciseFundraiser(page: Page, project: string): Promise<v
   await expect(other).toBeChecked();
   await expect(custom).toHaveValue('geen bedrag');
   await expect(visitor.getByLabel('Achternaam')).toHaveValue('Van Dam');
+  await expect(showName).toBeChecked();
   await preset.check();
   await expect(custom).toBeHidden();
   await payGift(visitor, 'Betaald');
@@ -186,6 +217,10 @@ export async function exerciseFundraiser(page: Page, project: string): Promise<v
   await expect(visitor.locator('progress')).toHaveAttribute('value', '2500');
   await expect(visitor.locator('progress')).toHaveAttribute('max', '10000');
   if (isA11y()) await expectNoAxeViolations(visitor, { label: 'fundraiser card' });
+
+  await page.goto(`${formPath}/submissions`);
+  await page.locator(`a[href*="${formId}/submissions/"]`).first().click();
+  await expect(page.locator('#confirmation')).toContainText('Mag getoond worden');
 
   await page.goto('/admin/probe/campaigns');
   await expect(

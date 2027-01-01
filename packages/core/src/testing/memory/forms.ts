@@ -91,6 +91,12 @@ export function memorySubmissions(s: TenantStore): SubmissionRepository {
       sub.participationConfirmedAt = new Date(at);
       return true;
     },
+    async withdrawNameConsent(id) {
+      const sub = s.submissions.get(id);
+      if (!sub?.nameConsent) return false;
+      sub.nameConsent = null;
+      return true;
+    },
   };
 }
 

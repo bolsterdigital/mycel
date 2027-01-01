@@ -47,7 +47,12 @@ export const getFormForAuthoring = defineUseCase({
   description:
     'Read a form and its save fingerprint for authoring, without a public timing token or challenge.',
   input: z.object({ id: z.string().guid() }).strict(),
-  output: z.object({ form: FormDefinition, version: z.string() }),
+  output: z.object({
+    form: FormDefinition,
+    version: z.string(),
+    /** The campaign this form is bound to: only such a form may ask to show a name (ADR 049). */
+    campaignId: z.string().guid().nullable(),
+  }),
   examples: [{ input: { id: exampleId(0xf000) } }],
   async handler(ctx, { id }) {
     const form = await ctx.forms.findById(id);
@@ -59,6 +64,7 @@ export const getFormForAuthoring = defineUseCase({
         tenantId: ctx.principal.tenantId,
         form,
       }),
+      campaignId: (await ctx.campaigns.byForm(id))?.id ?? null,
     };
   },
 });
@@ -250,7 +256,12 @@ export const updateForm = defineUseCase({
       throw new UseCaseError('forbidden', 'publishing permission required');
     // ADR 033 rule 3: a campaign's form keeps the kind of its campaign. Read after the form's
     // lock, which binding takes too, so a concurrent bind sees this kind or waits for it.
-    if (value.kind !== base.kind && (await ctx.campaigns.byForm(value.id)))
+    const campaign = await ctx.campaigns.byForm(value.id);
+    if (!campaign && value.fields.some((f) => f.type === 'name-consent'))
+      throw new UseCaseError('invalid_input', 'forms.name-consent.campaign-only', [
+        { path: 'value.fields', message: 'forms.name-consent.campaign-only' },
+      ]);
+    if (value.kind !== base.kind && campaign)
       throw new UseCaseError('conflict', 'campaign.form.kind-locked', [
         { path: 'value.kind', message: 'campaign.form.kind-locked' },
       ]);

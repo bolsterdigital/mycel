@@ -11,6 +11,7 @@
 
 import { z } from 'zod';
 import { FieldValue } from '../../forms/fields.js';
+import { NameConsent } from '../../forms/model.js';
 import { Arrival } from '../../analytics/arrival.js';
 import { AccessGrant, MailBlock } from '../model.js';
 import { SupporterEventType } from '../events.js';
@@ -100,6 +101,8 @@ export const SupporterRecord = z.object({
       /** A keyed digest of the connection it came from; the address itself is never kept. */
       connectionDigest: z.string().nullable(),
       arrival: ArrivedBy,
+      /** Set while the site may show their first name beside what they did (ADR 049). */
+      nameConsent: NameConsent.nullable(),
       answers: z.array(
         z.object({ field: z.string(), label: z.string().nullable(), value: FieldValue })
       ),

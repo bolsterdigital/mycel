@@ -326,6 +326,7 @@ export const submitForm = defineUseCase({
       consentTextVersion: form.consentTextVersion,
       confirmedAt: null,
       participationConfirmedAt: null,
+      nameConsent: null,
       evaluation: {
         version,
         definition: form,
@@ -367,6 +368,9 @@ export const submitForm = defineUseCase({
     if (bound?.kind === 'fundraiser') fundraiserId = bound.id;
     const campaign = bound?.kind === 'fundraiser' ? null : bound;
     if (campaign) submission.evaluation!.campaignId = campaign.id;
+    // A first name may show beside an act of a campaign only, a gift included (ADR 049 rule 4).
+    if (bound && evaluated.nameConsent)
+      submission.nameConsent = { ...evaluated.nameConsent, formVersion: version };
     const joins = consent && JOINING_KINDS.includes(form.kind);
 
     // One mail per address per form per day, whoever typed the address. A signup exists for its

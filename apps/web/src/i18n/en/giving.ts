@@ -148,6 +148,7 @@ export const giving = {
   'admin.forms.option.multiple-choice': 'Multiple choice',
   'admin.forms.option.checkbox': 'Checkbox',
   'admin.forms.option.consent': 'Consent',
+  'admin.forms.option.name-consent': 'Show first name',
   'admin.forms.option.hidden': 'Fixed hidden value',
   'admin.forms.option.min': 'Minimum value',
   'admin.forms.option.max': 'Maximum value',
@@ -160,6 +161,15 @@ export const giving = {
   'admin.forms.exportRows': 'Rows exported: {n}',
   'admin.forms.definitionVersion': 'Form version',
   'admin.forms.signatureConfirmed': 'Signature confirmed',
+  'admin.forms.nameConsent': 'First name on the site',
+  'admin.forms.nameConsent.yes': 'May be shown',
+  'admin.forms.nameConsent.no': 'No consent',
+  'admin.forms.nameField': 'Field with the first name',
+  'admin.forms.nameField.hint':
+    'Only what someone fills in here may appear on the site with this consent.',
+  'admin.forms.nameField.missing':
+    'First add a text field that asks for a first name. Then you can ask whether that name may appear on the site.',
+  'admin.audit.op.form.name_consent.withdraw': 'Consent to show first name withdrawn',
   'admin.forms.from': 'From',
   'admin.forms.until': 'Through',
   'admin.forms.failedDelivery': 'Delivery failed',

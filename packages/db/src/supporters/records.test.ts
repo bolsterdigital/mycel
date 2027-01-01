@@ -117,7 +117,9 @@ async function plant(
     },
     ...over,
   });
-  const signed = submission();
+  const signed = submission({
+    nameConsent: { field: 'show', nameField: 'message', formVersion: `seen by ${mark}` },
+  });
   const gift = submission({ values: { email, message: `gift of ${mark}` } });
   // No event refers to it yet; the address in the form's own field is all there is.
   const unconfirmed = submission({ values: { email: email.toUpperCase(), message: 'pending' } });

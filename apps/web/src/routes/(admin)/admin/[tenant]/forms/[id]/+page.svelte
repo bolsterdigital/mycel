@@ -154,6 +154,7 @@
           <Definition
             form={definition}
             version={data.definition.version}
+            campaign={data.definition.campaignId !== null}
             locale={data.locale}
             fallback={data.tenant.defaultLocale}
             locales={data.tenant.locales}
