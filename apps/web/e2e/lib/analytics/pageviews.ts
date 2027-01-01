@@ -18,6 +18,7 @@ import {
 } from '@mycel/core';
 import { testTenant } from '@mycel/db/testing';
 import { asOwner, withInvoker } from '../invoker';
+import { shareCardOf } from '../published/share-cards';
 import { connectSite, disconnectSite } from './connection';
 
 const TAG = /<script[^>]*src="\/_site\/pageview\.js"[^>]*>/g;
@@ -105,6 +106,9 @@ export async function exercisePageviews(page: Page, baseURL: string) {
     const res = await page.request.get(path);
     return { res, body: await res.text() };
   };
+  // The worker draws the page's share card after the seed; its tags would change the page between two
+  // reads that are compared below.
+  await shareCardOf(page.request, `/${slug}/over-ons`);
   await set(null);
   try {
     // Off: no tag, and the ETag says so.
