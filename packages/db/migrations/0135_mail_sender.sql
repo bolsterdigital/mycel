@@ -1,4 +1,4 @@
--- 0134 (docs/reference/mail.md): who a site's newsletters are from: a name, the part before the @
+-- 0135 (docs/reference/mail.md): who a site's newsletters are from: a name, the part before the @
 -- of its sending domain and a reply address. A versioned value on the site's settings row like
 -- `analytics` (0080): the row is tenant-owned under forced RLS (0026), exported and imported with
 -- the site, and deleted with the tenant. Null reads as "the site's name, the installation's

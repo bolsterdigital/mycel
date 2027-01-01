@@ -181,7 +181,7 @@ The own sender is the local part of `MAIL_FROM` at the site's domain, under the 
 
 ### Sender and reply address
 
-`mailing.sender.update` (`tenant:admin`) says who a site's newsletters are from, `mailing.sender.get` (`content:read`) reads it (`packages/core/src/mailing/domain/sender.ts`). One versioned document on `site_settings` (migration 0134), which a tenant export carries:
+`mailing.sender.update` (`tenant:admin`) says who a site's newsletters are from, `mailing.sender.get` (`content:read`) reads it (`packages/core/src/mailing/domain/sender.ts`). One versioned document on `site_settings` (migration 0135), which a tenant export carries:
 
 | Field       | Empty means                               | Where it holds                                                    |
 | ----------- | ----------------------------------------- | ----------------------------------------------------------------- |
