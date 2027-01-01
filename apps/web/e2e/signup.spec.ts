@@ -58,7 +58,7 @@ import { exerciseSecondStep } from './lib/access/second-step';
 import { exerciseDonation } from './lib/forms/donation';
 import { exerciseRecurring } from './lib/forms/recurring';
 import { exerciseOwnGifts } from './lib/forms/own-gifts';
-import { exerciseMembership } from './lib/forms/membership';
+import { exerciseMembership, exerciseUnpaidMembership } from './lib/forms/membership';
 import { exerciseMollieConnection } from './lib/forms/mollie';
 import { exerciseFormSplit } from './lib/forms/split';
 import { exerciseFundraiser } from './lib/forms/fundraiser';
@@ -973,7 +973,10 @@ test('a monthly gift managed by its giver: link, amount, pause, resume, stop', a
 // MY-254 PR 4: the prompt, the membership form, the sign-in link, reading, and cancelling.
 test('a membership: prompt, join, sign-in link, read, cancel, and read through the grace', async ({
   page,
-}, testInfo) => exerciseMembership(page, testInfo.project.name));
+}, testInfo) => {
+  await exerciseUnpaidMembership(page, testInfo.project.name);
+  await exerciseMembership(page, testInfo.project.name);
+});
 
 // MY-258 PR 2: Welcome mails in the admin: two steps, the confirmation to switch on, the test to me.
 test('welcome mails: set two steps, confirm switching on, send the test to me', async ({

@@ -33,8 +33,9 @@ export const load: PageServerLoad = async ({ locals, url, params, setHeaders }) 
   const id = { id: params.id };
   const { form } = await loaded(invoker.run(useCases.getFormForAuthoring, principal, id));
   const site = await previewSite(tenant);
-  // What a membership costs is read as a visitor reads it.
-  const membership =
+  // What a membership costs is read as a visitor reads it, but always with the form: whoever sets
+  // its fields sees them, also while the site cannot take a payment yet.
+  const sold =
     form.kind === 'membership'
       ? (await loaded(invoker.run(useCases.getForm, siteReader(site), id))).membership
       : undefined;
@@ -42,7 +43,11 @@ export const load: PageServerLoad = async ({ locals, url, params, setHeaders }) 
   locals.lang = locale;
   return {
     admin,
-    form: toRenderForm({ form, membership }, locale, tenant.defaultLocale)!,
+    form: toRenderForm(
+      { form, membership: sold && { ...sold, payable: true } },
+      locale,
+      tenant.defaultLocale
+    )!,
     model: { locale, copy: blockCopy(locale) },
     theme: previewTheme(await siteTheme(site), previewBase(tenant.slug)),
   };

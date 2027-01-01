@@ -93,30 +93,45 @@ export function decryptCredential(
 
 /**
  * The key of this tenant's active `mollie` connection, decrypted for the payment adapter only
- * (ADR 005 rule 3, MY-252 PR 3); null when there is none or it has no credential. The newest
- * active one wins if a site keeps two. Not on `ConnectionRepository`: no use case may read it.
+ * (ADR 005 rule 3, MY-252 PR 3); null when there is none or it has no credential. Not on
+ * `ConnectionRepository`: no use case may read it.
  */
 export async function paymentCredential(
   trx: Kysely<Database>,
   tenantId: string,
   key: Buffer
 ): Promise<string | null> {
-  const row = await trx
-    .selectFrom('connections as c')
-    .innerJoin('connection_credentials as k', (join) =>
-      join.onRef('k.connection_id', '=', 'c.id').onRef('k.tenant_id', '=', 'c.tenant_id')
-    )
+  const row = await activePaymentConnection(trx, tenantId)
     .select(['c.id', 'c.credential_version', 'k.ciphertext'])
-    .where('c.tenant_id', '=', tenantId)
-    .where('c.provider', '=', PAYMENT_CONNECTION_PROVIDER)
-    .where('c.state', '=', 'active')
-    .orderBy('c.updated_at', 'desc')
-    .limit(1)
     .executeTakeFirst();
   return row
     ? decryptCredential(row.ciphertext, key, tenantId, row.id, row.credential_version)
     : null;
 }
+
+/**
+ * Whether that connection is there, for the payment adapter's `ready`. Asked on every view of a
+ * membership form or its prompt, so it reads no ciphertext and decrypts nothing.
+ */
+export async function hasPaymentCredential(
+  trx: Kysely<Database>,
+  tenantId: string
+): Promise<boolean> {
+  return !!(await activePaymentConnection(trx, tenantId).select('c.id').executeTakeFirst());
+}
+
+/** The newest active one wins if a site keeps two. */
+const activePaymentConnection = (trx: Kysely<Database>, tenantId: string) =>
+  trx
+    .selectFrom('connections as c')
+    .innerJoin('connection_credentials as k', (join) =>
+      join.onRef('k.connection_id', '=', 'c.id').onRef('k.tenant_id', '=', 'c.tenant_id')
+    )
+    .where('c.tenant_id', '=', tenantId)
+    .where('c.provider', '=', PAYMENT_CONNECTION_PROVIDER)
+    .where('c.state', '=', 'active')
+    .orderBy('c.updated_at', 'desc')
+    .limit(1);
 
 function updates(changes: ConnectionChanges): Updateable<Database['connections']> {
   return {

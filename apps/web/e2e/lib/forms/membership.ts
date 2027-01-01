@@ -12,9 +12,10 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { chargeSubscription, systemPrincipal, useCases } from '@mycel/core';
+import { testTenant } from '@mycel/db/testing';
 import { expectNoAxeViolations } from '../axe';
 import { pastMinimumFillTime } from '../form';
-import { tenantId, withInvoker } from '../invoker';
+import { asOwner, tenantId, withInvoker } from '../invoker';
 import { NARROW, layoutGate, setTextSize } from '../layout';
 import { forwarded, login } from '../login';
 import { isA11y } from '../project';
@@ -44,23 +45,25 @@ async function mailTo(to: string, subject: RegExp): Promise<{ text: string }> {
 async function gate(page: Page, label: string) {
   if (!isA11y()) return;
   await expectNoAxeViolations(page, { label });
+  const picture = (size: string) =>
+    page.locator('main').screenshot({
+      path: test.info().outputPath(`${label.replaceAll(' ', '-')}-${size}.png`),
+    });
+  await picture('1280');
   const wide = page.viewportSize()!;
   await page.setViewportSize(NARROW);
   for (const size of ['200%', '16px']) {
     await setTextSize(page, size);
     await layoutGate(page, `${label} at 320px / ${size}`, 'main');
-    if (size === '200%')
-      await page.locator('main').screenshot({
-        path: test.info().outputPath(`${label.replaceAll(' ', '-')}-320-200.png`),
-      });
+    await picture(size === '200%' ? '320-200' : '320');
   }
   await page.setViewportSize(wide);
 }
 
 /** A paid tier with a monthly price, its signup page with the membership form, and an article. */
-async function fixtures(project: string) {
+async function fixtures(project: string, tenant?: string) {
   const id = `${project}-${randomUUID().slice(0, 8)}`;
-  const principal = systemPrincipal(await tenantId(), 'e2e-membership');
+  const principal = systemPrincipal(tenant ?? (await tenantId()), 'e2e-membership');
   return withInvoker(async (invoker) => {
     const signup = `word-lid-${id}`;
     const tier = await invoker.run(useCases.createAccessTier, principal, {
@@ -90,7 +93,24 @@ async function fixtures(project: string) {
       title: { nl: 'Word lid' },
       defaultLocale: 'nl',
       locales: ['nl'],
-      blocks: [{ type: 'form', version: 1, props: { formId: form.id } }],
+      blocks: [
+        { type: 'form', version: 1, props: { formId: form.id } },
+        ...(tenant
+          ? [
+              {
+                type: 'form',
+                version: 1,
+                props: {
+                  formId: form.id,
+                  variant: 'card',
+                  width: 'wide',
+                  title: { nl: 'Steun ons werk' },
+                  body: { nl: 'Elke maand of elk jaar.' },
+                },
+              },
+            ]
+          : []),
+      ],
     });
     const article = `voor-vrienden-${id}`;
     await publish(article, {
@@ -215,4 +235,58 @@ export async function exerciseMembership(page: Page, project: string): Promise<v
   );
   await page.goto(`${SITE}${article}`);
   await expect(page.getByText('LEDEN-BODY voor leden.')).toBeVisible();
+}
+
+/**
+ * The same way in on a site that cannot take a payment (ADR 050 rules 8 and 9), here because its
+ * hoster has not switched giving on: the prompt does not say "Word lid", and the page shows the
+ * prices with nothing to fill in, also where the block has words of its own.
+ */
+export async function exerciseUnpaidMembership(page: Page, project: string): Promise<void> {
+  const slug = `zonder-${project}-${Date.now().toString(36)}`;
+  const tenant = await asOwner((owner) =>
+    testTenant(owner, slug, {
+      name: 'Zonder betaalaccount',
+      locales: ['nl'],
+      platformDomain: process.env['PLATFORM_DOMAIN']!,
+    })
+  );
+  await asOwner((owner) =>
+    owner
+      .updateTable('tenants')
+      .set({ entitlements: JSON.stringify({ 'donations.enabled': false }) })
+      .where('id', '=', tenant.id)
+      .execute()
+  );
+  const { tier, signup, article } = await fixtures(project, tenant.id);
+  const origin = `http://${slug}.localhost:4173`;
+
+  await page.goto(`${origin}${article}`);
+  const prompt = page.locator('.reader-gate');
+  await expect(prompt.getByRole('heading', { name: 'Dit stuk is voor leden' })).toBeVisible();
+  await expect(prompt.getByText('Word lid')).toHaveCount(0);
+  await gate(page, 'unpaid prompt');
+  await prompt.getByRole('link', { name: 'Bekijk het abonnement' }).click();
+  await expect(page).toHaveURL(`${origin}/${signup}`);
+
+  // Without the transition of the click, which the pictures would catch halfway.
+  await page.reload();
+  const plans = page.locator('main .plan');
+  await expect(plans).toHaveCount(2);
+  for (const plan of await plans.all()) {
+    await expect(plan.getByRole('heading', { name: tier.name.nl! })).toBeVisible();
+    await expect(plan.getByRole('listitem')).toHaveText([/€\s?5 per maand/, /€\s?50 per jaar/]);
+    await expect(
+      plan.getByRole('heading', { name: 'Je kunt hier nog geen lid worden' })
+    ).toBeVisible();
+  }
+  await expect(page.locator('main').locator('form, input, button')).toHaveCount(0);
+  await gate(page, 'unpaid membership');
+  // A price has no place to break, and the layout gate does not see text leave its own tile.
+  await page.setViewportSize(NARROW);
+  await setTextSize(page, '200%');
+  const spills = await page
+    .locator('.plan-prices li')
+    .evaluateAll((tiles) => tiles.filter((tile) => tile.scrollWidth > tile.clientWidth).length);
+  expect(spills).toBe(0);
 }

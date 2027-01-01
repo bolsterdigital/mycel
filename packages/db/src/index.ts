@@ -54,6 +54,7 @@ import { connectionIntentsRepository } from './connections/connection-intents.js
 import {
   connectionRepository,
   credentialKey,
+  hasPaymentCredential,
   paymentCredential,
 } from './connections/connections.js';
 import { assistRepository } from './assist.js';
@@ -296,10 +297,14 @@ export interface UnitOfWorkDeps {
   paymentProvider?: import('@mycel/core').PaymentProvider | PaymentProviderFor | null | undefined;
 }
 
-/** Builds a site's payment provider; `apiKey` reads its connection's key in this transaction. */
+/**
+ * Builds a site's payment provider; `apiKey` reads its connection's key in this transaction, and
+ * `connected` says whether there is one without reading it.
+ */
 export type PaymentProviderFor = (site: {
   tenantId: string;
   apiKey: () => Promise<string | null>;
+  connected: () => Promise<boolean>;
 }) => import('@mycel/core').PaymentProvider;
 
 export type BulkMailPolicyFor = (tenantId: string) => import('@mycel/core').BulkMailPolicy;
@@ -336,6 +341,7 @@ export function createUnitOfWork(db: Kysely<Database>, deps: UnitOfWorkDeps): Sh
         (key ??= connectionKey
           ? paymentCredential(trx, tenantId, connectionKey)
           : Promise.resolve(null)),
+      connected: async () => !!connectionKey && (await hasPaymentCredential(trx, tenantId)),
     });
   };
   const contextOf = (trx: Kysely<Database>, principal: Principal): TransactionContext => {

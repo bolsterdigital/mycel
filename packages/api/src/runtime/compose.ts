@@ -387,9 +387,10 @@ export function createRuntime(
       : null;
   const paymentProvider: PaymentProviderFor | DirectoryPaymentProvider | null =
     config.PAYMENT_PROVIDER === 'mollie'
-      ? ({ tenantId, apiKey }) =>
+      ? ({ tenantId, apiKey, connected }) =>
           new MolliePaymentProvider({
             apiKey,
+            connected,
             origin: config.MOLLIE_API_ORIGIN,
             webhookUrl: webhookBase
               ? async (paymentId) =>

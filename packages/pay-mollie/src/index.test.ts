@@ -59,7 +59,13 @@ async function mollie(
 const provider = (
   origin: string,
   extra: Partial<ConstructorParameters<typeof MolliePaymentProvider>[0]> = {}
-) => new MolliePaymentProvider({ apiKey: async () => KEY, origin, ...extra });
+) =>
+  new MolliePaymentProvider({
+    apiKey: async () => KEY,
+    connected: async () => true,
+    origin,
+    ...extra,
+  });
 
 const checkout = {
   key: PAYMENT,

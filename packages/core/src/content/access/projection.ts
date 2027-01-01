@@ -32,6 +32,7 @@ import { variantFile, type MediaView } from '../../media/model.js';
 import '../../media/ports.js';
 import { toMediaView } from '../../media/service.js';
 import { readerMediaScope } from '../../media/signed-paths.js';
+import { membershipPayable } from '../../money/readiness.js';
 import { liveSession } from '../../readers/service.js';
 import '../../supporters/ports.js';
 import { blockReferenceRows } from '../blocks.js';
@@ -43,11 +44,13 @@ import '../ports.js';
  * Why the body was left out, as the one thing a visitor can do about it: `signin` for nobody
  * signed in, `tier` for a reader whose grants do not open this item. `join` is the site path where
  * a membership that opens it is sold (MY-254 PR 4): the signup page of the first of the item's
- * tiers that is paid, has a price and names one; absent otherwise.
+ * tiers that is paid, has a price and names one; absent otherwise. `payable` comes with it: whether
+ * that page can take a payment now (ADR 050 rule 8), so the prompt never promises what it cannot.
  */
 export const AccessGate = z.object({
   prompt: z.enum(['signin', 'tier']),
   join: z.string().optional(),
+  payable: z.boolean().optional(),
 });
 export type AccessGate = z.infer<typeof AccessGate>;
 
@@ -133,7 +136,10 @@ export async function accessProjection(
   const join = await joinPath(ctx, doc);
   return {
     document: teaserDocument(doc),
-    gate: { prompt: reader ? 'tier' : 'signin', ...(join ? { join } : {}) },
+    gate: {
+      prompt: reader ? 'tier' : 'signin',
+      ...(join ? { join, payable: await membershipPayable(ctx) } : {}),
+    },
     until: null,
   };
 }
