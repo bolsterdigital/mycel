@@ -27,6 +27,7 @@ import { exampleId } from '../../util/ids.js';
 import { PARTICIPATION_REQUESTED } from '../../forms/events.js';
 import { confirmationMailSubscriber } from '../confirmation.js';
 import {
+  AUTOMATION_MAIL_SUBSCRIBER,
   deliverEdition,
   EDITION_SUBSCRIBER,
   editionMailSource,
@@ -39,6 +40,7 @@ import {
   bulkRefusal,
   bulkRoute,
   bulkSender,
+  dailyCeiling,
   recordsVerify,
   warmUpDailyMax,
   WARM_UP_START,
@@ -82,6 +84,20 @@ describe('the sending domain rules', () => {
     // A record the provider only recommends does not hold a newsletter back.
     const spf = record({ type: 'TXT', purpose: 'spf', required: false, found: false });
     expect(recordsVerify({ usable: true, records: [record({}), spf, dmarc(true)] })).toBe(true);
+  });
+
+  it('takes the lower of the warm-up and what the hoster or the mailer allows', () => {
+    const now = new Date('2027-01-20T12:00:00Z');
+    const ago = (days: number) => new Date(now.getTime() - days * DAY);
+    const at = (first: Date | null, perDay: number, dailyMax?: number) =>
+      dailyCeiling(first, now, { perDay, policy: dailyMax ? { dailyMax } : {} });
+    expect(at(null, 0)).toEqual({ dailyMax: WARM_UP_START, grows: true, until: null });
+    expect(at(null, 0, 100)).toEqual({ dailyMax: 100, grows: false, until: null });
+    // A warm domain keeps the mailer's ceiling; the hoster's number replaces it, above or below.
+    expect(at(ago(30), 0, 100)?.dailyMax).toBe(100);
+    expect(at(ago(30), 5000, 100)).toEqual({ dailyMax: 5000, grows: false, until: null });
+    expect(at(ago(1), 5000, 100)).toMatchObject({ dailyMax: WARM_UP_START * 2, grows: true });
+    expect(at(ago(30), 0)).toBeNull();
   });
 
   it("sends from the site's verified domain, else from the installation where that is allowed", () => {
@@ -238,7 +254,7 @@ describe('mailing.domain', () => {
       const done = await verify();
       expect(done).toMatchObject({ checked: true, verified: true });
       expect(done.domain.verifiedAt).toBe(clock.now().toISOString());
-      expect(done.domain.warmUp).toEqual({ dailyMax: WARM_UP_START, until: null });
+      expect(done.domain.warmUp).toEqual({ dailyMax: WARM_UP_START, grows: true, until: null });
       expect((await get()).route).toBe('own');
     });
 
@@ -318,6 +334,22 @@ describe('mailing.domain', () => {
         expect(provider.registrations.get(left.providerRef!)).toBe(next);
         await remove();
       }
+    });
+
+    it('registers nothing for a domain removed while the provider said it did not know it', async () => {
+      await add();
+      provider.registrations.clear();
+      provider.meanwhile = () => invoker.run(useCases.removeSendingDomain, admin, {});
+      await expectCode(verify(), 'conflict', 'mailing.domain.changed');
+      expect(await row()).toBeNull();
+      expect([...provider.registrations.values()]).toEqual([]);
+    });
+
+    it("refuses the domain of the installation's own address, before the provider hears of it", async () => {
+      uow.bulkMail.reserved = [DOMAIN];
+      await expectCode(add(), 'conflict', 'mailing.domain.taken');
+      expect(provider.registrations.size).toBe(0);
+      expect((await add('news.post.example.org')).domain).toBe('news.post.example.org');
     });
 
     it('registers afresh when the provider no longer knows the registration', async () => {
@@ -482,6 +514,7 @@ describe('mailing.domain', () => {
       expect((await row())?.firstBulkAt).toEqual(clock.now());
       expect((await get()).domain?.warmUp).toEqual({
         dailyMax: WARM_UP_START,
+        grows: true,
         until: new Date(clock.now().getTime() + 10 * DAY).toISOString(),
       });
       // The day is used: the edition is looked at again in an hour, and sends nothing.
@@ -493,6 +526,33 @@ describe('mailing.domain', () => {
       expect(await deliver(editionId)).toEqual({});
       expect(mailer.sent).toHaveLength(WARM_UP_START + 20);
       expect(new Set(mailer.sent.map((m) => m.to.email)).size).toBe(WARM_UP_START + 20);
+    });
+
+    it('stays below what the mailer allows a new account, welcome mails counted, until raised', async () => {
+      uow.bulkMail.dailyMax = 5;
+      for (let i = 0; i < 12; i += 1) await signup(`reader-${i}@example.org`);
+      await verified();
+      expect((await get()).domain?.warmUp).toEqual({ dailyMax: 5, grows: false, until: null });
+      const welcome = { subscriber: AUTOMATION_MAIL_SUBSCRIBER, eventId: exampleId(905) };
+      await uow.run(admin, (ctx) =>
+        ctx.mailSends.claim(
+          { ...welcome, key: `${welcome.subscriber}:${welcome.eventId}`, correlation: 'c' },
+          { at: clock.now(), until: clock.now(), expected: null }
+        )
+      );
+      const { editionId } = await send();
+      await deliver(editionId);
+      expect(mailer.sent).toHaveLength(4);
+      clock.advance(60_001);
+      expect(await deliver(editionId)).toEqual({ next: new Date(clock.now().getTime() + HOUR) });
+      expect(mailer.sent).toHaveLength(4);
+
+      access = {
+        ...DEFAULT_ACCESS,
+        entitlements: { ...DEFAULT_ACCESS.entitlements, 'mail.bulk_per_day': 50 },
+      };
+      expect(await deliver(editionId)).toEqual({});
+      expect(mailer.sent).toHaveLength(12);
     });
 
     it('has no ceiling from the address of the installation', async () => {

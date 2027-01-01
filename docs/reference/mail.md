@@ -147,9 +147,9 @@ A site's newsletters leave from a domain whose records are proven before the fir
 | `site`                   | sends no bulk mail and is told so in advance | sends from its own domain |
 | `none`                   | sends no bulk mail and is told so in advance | sends no bulk mail either |
 
-The own sender is the local part of `MAIL_FROM` at the site's domain, under the site's name (`bulkSender`). `site` needs a mailer that sets sending domains up (`SendingDomainProvider`); the configuration refuses it with `MAILER=tem`, which does not. Under `installation` one domain's reputation carries every site, which suits one organisation or a trial, not a platform for many.
+The own sender is the local part of `MAIL_FROM` at the site's domain, under the site's name (`bulkSender`). `site` needs a mailer that sets sending domains up (`SendingDomainProvider`): `BULK_MAILER` ([below](#newsletters-through-ahasend)) or the console mailer. The configuration refuses it with `MAILER=tem` alone, which does not. Under `installation` one domain's reputation carries every site, which suits one organisation or a trial, not a platform for many.
 
-`none` is for a mailer that may not carry newsletters, as with `MAILER=tem`, whose terms exclude them. The default is `installation` there too, so whoever runs the installation sets it. All transactional mail still goes out: confirmations, notifications, results and a test to oneself.
+`none` is for a mailer that may not carry newsletters, as with `MAILER=tem` and no `BULK_MAILER`: TEM's terms exclude them. The default is `installation` there too, so whoever runs the installation sets it. All transactional mail still goes out: confirmations, notifications, results and a test to oneself.
 
 **Use cases.** A site has at most one sending domain (`sending_domains`, migration 0111), and a domain belongs to one site of the installation.
 
@@ -160,13 +160,15 @@ The own sender is the local part of `MAIL_FROM` at the site's domain, under the 
 | `mailing.domain.verify` | `tenant:admin` | asks the provider now which records it found                                                |
 | `mailing.domain.remove` | `tenant:admin` | removes the registration at the provider and the row                                        |
 
-`add` keeps the row only when the provider accepted the domain; a domain another site has is refused without naming that site, before the provider is asked. A removed and re-added domain is a new registration with records of its own, so the old records do not verify it. A check counts only for the registration it looked at: when that one was removed or replaced while the provider answered, nothing is stored, and `verify` refuses with `mailing.domain.changed`.
+`add` keeps the row only when the provider accepted the domain; a domain another site has is refused without naming that site, before the provider is asked, and so is the domain of `MAIL_FROM`. A removed and re-added domain is a new registration with records of its own, so the old records do not verify it. A check counts only for the registration it looked at: when that one was removed or replaced while the provider answered, nothing is stored, and `verify` refuses with `mailing.domain.changed`.
 
 **Verified** means: the provider says it can send for the domain, it reports a DMARC record, and no record it requires is missing (`recordsVerify`). SPF and DKIM are the provider's records, by whatever names it uses; DMARC is asked for on top of them because mailbox providers refuse bulk mail without it. Each record carries what it is for, where it goes and whether it was found, which is what the admin shows.
 
 **Staying verified.** Adding plans the tenant job `mailing.domain.reverify`, and every check plans the next a day later. Three checks in a row with a missing record withdraw the verification: the site then sends as a site without a domain does, and the admin says why. A provider that does not answer counts as no check, as for a hostname ([hostnames.md](hostnames.md)). Records that come back verify it again at the next check or at Check DNS.
 
 **Warm-up.** Counted from the first bulk mail over the own domain (`first_bulk_at`), a site starts at most `WARM_UP_START` newsletters per rolling 24 hours, twice that each following day, for `WARM_UP_DAYS` days; after that only `mail.bulk_per_minute` limits it. A list larger than the day's room is delivered over several days: the delivery job waits and continues, and nobody gets a mail twice. Both confirmation pages say so before the send button, and the edition's overview says it while the delivery runs. A domain that is removed and added again starts over. The installation's own address has no such ceiling.
+
+**Daily ceiling.** `mail.bulk_per_day` caps the same newsletters for as long as it is set, and where it is 0, the default, the mailer's own start does (`BulkMailPolicy.dailyMax`: 100 with AhaSend, nothing with the console mailer). The lower of this and the warm-up counts (`dailyCeiling`), and `mailing.domain.get` says which it is (`warmUp.grows`). Welcome mails are never held back by it, and take their share of the day's room.
 
 | Constant        | Value | Where                                       | Why                                                                   |
 | --------------- | ----- | ------------------------------------------- | --------------------------------------------------------------------- |
@@ -248,7 +250,28 @@ An erasure deletes the erased supporter's edition intents by the id in their key
 
 A site that needs a domain of its own and has none verified starts nothing and is looked at again in a day; the [warm-up](#sending-domain) of a new domain makes a run wait an hour once the day's room is used.
 
-Not built yet, and needed before a first send from a production site: an adapter for a provider whose terms allow newsletters and that sets sending domains up (ADR 010 rules 7 and 8).
+## Newsletters through AhaSend
+
+`BULK_MAILER=ahasend` sends bulk mail (newsletters, announcements to followers, welcome mails) through AhaSend (`packages/mail-ahasend`); every other mail stays with `MAILER`. The stream on the message decides (`SplitMailer`), for a send and for the lookup after it. Read in AhaSend's documentation and measured against its API on 2027-01-01, except where this section says otherwise.
+
+| Setting                     | What                                                                                                                               |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `BULK_MAILER`               | `ahasend`; refused with `MAIL_SENDING_DOMAIN=installation`                                                                         |
+| `AHASEND_ACCOUNT_ID`        | the account under which each site gets its own                                                                                     |
+| `AHASEND_API_KEY`           | a key of that account with `sub-accounts:read`, `sub-accounts:write`, `sub-account-api-keys:read` and `sub-account-api-keys:write` |
+| `CONNECTION_CREDENTIAL_KEY` | encrypts each site's key                                                                                                           |
+
+**An account per site.** Adding a sending domain opens a sub-account named `mycel <tenant id>` and makes a key for it, stored encrypted in `mail_accounts` (migration 0131), outside the use case's transaction: an account that was opened exists whether or not the domain was accepted. An account by that name is used again. It stays when the site changes its domain, and when the site is removed: the installation's key may not delete accounts, so the hoster closes it at AhaSend. A plan has room for a limited number. An import opens a new one.
+
+**The domain.** Registered with the sending type `marketing`, which AhaSend requires for newsletters through its API; its terms ask for a subdomain kept for that mail (`news.example.org`). Each registration points its DKIM records at new targets, so the records of an earlier one never verify it. Mycel asks for DKIM, SPF, DMARC and the return path, and leaves out the records for tracking, images, the unsubscribe page and inbound mail, which it does not use. A domain AhaSend paused does not verify.
+
+**The daily limit.** AhaSend holds a new account to a number of marketing mails per rolling 24 hours, shows it only in its dashboard, lets mail above it wait and drops that after about a day. Mycel therefore starts at 100 (`MARKETING_DAILY_MAX`). Once AhaSend has raised the limit of a site's account, the hoster sets `mail.bulk_per_day` for that site, below the new limit ([platform-api.md](platform-api.md)).
+
+**Refusals.** 401, 402, 403, 429 and "dns records are not valid" mean that nothing was sent and waiting may help; the pause after three in a row is kept per site (`SitePausingMailer`). Anything else is looked up in the listing like an attempt at TEM. No `Idempotency-Key` is sent: AhaSend would repeat a refusal for 24 hours, and refuse the retry of a newsletter because its unsubscribe link is signed anew.
+
+**Bounces and complaints.** `mail.outcomes` reads every site's account beside TEM. A bounce counts only when AhaSend classifies it as `InvalidRecipient`, `BadDomain` or `InactiveMailbox`. A complaint is a suppression with the reason `FBL Complaint Report`; it names the address and not the mail, so it is counted at the last mail this account sent there before it.
+
+**Not proven yet**, because it takes a verified domain: a real send, what a template mark (`{{ }}`) in the text of a newsletter does, and the listing of a bounce and a complaint. The tests for messages and suppressions follow AhaSend's published schema.
 
 ## Welcome series
 

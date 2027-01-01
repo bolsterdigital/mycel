@@ -1,0 +1,44 @@
+{
+  "object": "list",
+  "data": [
+    {
+      "object": "message",
+      "id": "m-dead",
+      "recipient": "ada@example.org",
+      "sender": "news@post.example.org",
+      "subject": "Het nieuws",
+      "status": "Bounced",
+      "bounce_classification": "InvalidRecipient",
+      "created_at": "2026-12-30T09:00:00Z",
+      "updated_at": "2026-12-30T09:00:30Z",
+      "is_bounce_notification": false
+    },
+    {
+      "object": "message",
+      "id": "m-policy",
+      "recipient": "bob@example.org",
+      "sender": "news@post.example.org",
+      "subject": "Het nieuws",
+      "status": "Bounced",
+      "bounce_classification": "PolicyRelated",
+      "created_at": "2026-12-30T09:00:00Z",
+      "updated_at": "2026-12-30T09:00:30Z",
+      "is_bounce_notification": false
+    },
+    {
+      "object": "message",
+      "id": "m-unknown",
+      "recipient": "cleo@example.org",
+      "sender": "news@post.example.org",
+      "subject": "Het nieuws",
+      "status": "Bounced",
+      "bounce_classification": null,
+      "created_at": "2026-12-30T09:00:00Z",
+      "updated_at": "2026-12-30T09:00:30Z",
+      "is_bounce_notification": false
+    }
+  ],
+  "pagination": {
+    "has_more": false
+  }
+}

@@ -20,6 +20,7 @@ import { ASSIST_STORAGE } from './storage/assist.js';
 import { ARRIVAL, MONEY_STORAGE } from './storage/money.js';
 import { NAVIGATION_STORAGE } from './storage/navigation.js';
 import { PODCAST_STORAGE } from './storage/podcast.js';
+import { SENDING_STORAGE } from './storage/sending.js';
 import { VIDEO_STORAGE } from './storage/video.js';
 
 export { OFF_TABLE_STORAGE } from './storage/off-table.js';
@@ -891,13 +892,7 @@ export const STORAGE = {
     copies: [],
     retention: SITE_KEPT,
   },
-  // A domain name and the DNS records the mail provider asks for (0111); nothing of a person.
-  sending_domains: {
-    category: 'mail',
-    owner: 'tenant',
-    copies: IDS_ONLY,
-    retention: { kind: 'kept', why: 'until the site removes its sending domain' },
-  },
+  ...SENDING_STORAGE,
   mail_automation_runs: {
     category: 'mail',
     owner: 'tenant',

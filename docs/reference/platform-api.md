@@ -301,30 +301,31 @@ A site's own administrators see their stuck jobs and mail on `/admin/<slug>/stat
 
 Flat keys, the names of ADR 015 rule 2. Missing keys get the default; an empty document means everything with these limits.
 
-| Key                        | Kind              | Default       | Enforced in                                               |
-| -------------------------- | ----------------- | ------------- | --------------------------------------------------------- |
-| `mailing.enabled`          | switch            | `true`        | planned (`scripts/gates/entitlements-enforced.test.mjs`)  |
-| `donations.enabled`        | switch            | `true`        | `donation.create`                                         |
-| `custom_domain`            | switch            | `true`        | `tenant.hostname.add`                                     |
-| `api_keys`                 | switch            | `true`        | `tenant.key.create`                                       |
-| `remove_branding`          | switch            | `false`       | the public layout: `false` shows the credit               |
-| `public_site`              | switch            | `true`        | `tenant.visibility.update` and the gate of a closed site  |
-| `single_step_login`        | switch            | `true`        | `operatorAccess`: every admin request of an operator      |
-| `blocks`                   | `{ type: false }` | `{}` (all on) | (per block type when a tree is saved)                     |
-| `supporters.max`           | limit             | 1 000 000     | `form.submit`, for a new address only                     |
-| `mail.monthly_max`         | limit             | 1 000 000     | form mail and `mailing.edition.send`                      |
-| `mail.monthly_ceiling`     | limit             | 0             | the same two, where a soft `mail.monthly_max` refuses     |
-| `soft_limits`              | list of limits    | `[]` (none)   | `enforcedLimit`: `supporters.max`, `mail.monthly_max`     |
-| `mail.bulk_per_minute`     | limit             | 120           | `mailing.edition.deliver`: newsletter throughput          |
-| `media.storage_max_bytes`  | limit             | 50 GiB        | `media.upload` (original plus every variant)              |
-| `video.storage_max_bytes`  | limit             | 10 GiB        | `media.video.create` (originals and playback versions)    |
-| `video.stored_max_minutes` | limit             | 120           | `media.video.create` (minutes of video kept)              |
-| `operators.max`            | limit             | 50            | `tenant.member.invite` (members plus pending invitations) |
-| `custom_domains.max`       | limit             | 20            | `tenant.hostname.add`                                     |
-| `ai.assist`                | switch            | `true`        | `assist.alt.suggest`, `assist.translation.suggest`        |
-| `ai.monthly_max`           | limit             | 2 000         | the same two, proposals this calendar month               |
-| `ai.pending_max`           | limit             | 3             | the same two, proposals pending in the last ten minutes   |
-| `ai.operator_hourly_max`   | limit             | 30            | the same two, one operator's proposals in the last hour   |
+| Key                        | Kind              | Default       | Enforced in                                                                                               |
+| -------------------------- | ----------------- | ------------- | --------------------------------------------------------------------------------------------------------- |
+| `mailing.enabled`          | switch            | `true`        | planned (`scripts/gates/entitlements-enforced.test.mjs`)                                                  |
+| `donations.enabled`        | switch            | `true`        | `donation.create`                                                                                         |
+| `custom_domain`            | switch            | `true`        | `tenant.hostname.add`                                                                                     |
+| `api_keys`                 | switch            | `true`        | `tenant.key.create`                                                                                       |
+| `remove_branding`          | switch            | `false`       | the public layout: `false` shows the credit                                                               |
+| `public_site`              | switch            | `true`        | `tenant.visibility.update` and the gate of a closed site                                                  |
+| `single_step_login`        | switch            | `true`        | `operatorAccess`: every admin request of an operator                                                      |
+| `blocks`                   | `{ type: false }` | `{}` (all on) | (per block type when a tree is saved)                                                                     |
+| `supporters.max`           | limit             | 1 000 000     | `form.submit`, for a new address only                                                                     |
+| `mail.monthly_max`         | limit             | 1 000 000     | form mail and `mailing.edition.send`                                                                      |
+| `mail.monthly_ceiling`     | limit             | 0             | the same two, where a soft `mail.monthly_max` refuses                                                     |
+| `soft_limits`              | list of limits    | `[]` (none)   | `enforcedLimit`: `supporters.max`, `mail.monthly_max`                                                     |
+| `mail.bulk_per_minute`     | limit             | 120           | `mailing.edition.deliver`: newsletter throughput                                                          |
+| `mail.bulk_per_day`        | limit             | 0             | `mailing.edition.deliver`: newsletters per 24 hours from the site's own domain; 0 leaves it to the mailer |
+| `media.storage_max_bytes`  | limit             | 50 GiB        | `media.upload` (original plus every variant)                                                              |
+| `video.storage_max_bytes`  | limit             | 10 GiB        | `media.video.create` (originals and playback versions)                                                    |
+| `video.stored_max_minutes` | limit             | 120           | `media.video.create` (minutes of video kept)                                                              |
+| `operators.max`            | limit             | 50            | `tenant.member.invite` (members plus pending invitations)                                                 |
+| `custom_domains.max`       | limit             | 20            | `tenant.hostname.add`                                                                                     |
+| `ai.assist`                | switch            | `true`        | `assist.alt.suggest`, `assist.translation.suggest`                                                        |
+| `ai.monthly_max`           | limit             | 2 000         | the same two, proposals this calendar month                                                               |
+| `ai.pending_max`           | limit             | 3             | the same two, proposals pending in the last ten minutes                                                   |
+| `ai.operator_hourly_max`   | limit             | 30            | the same two, one operator's proposals in the last hour                                                   |
 
 A refused action is `403` with `urn:mycel:problem:limit_exceeded` and an issue naming the key (`entitlements.limit.supporters.max`, `entitlements.feature-off`); the admin and the public pages turn that into "ask your host", never a price. Only growth is blocked: what a tenant already has stays published (ADR 015 rule 7).
 

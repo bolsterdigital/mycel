@@ -12,6 +12,7 @@ import type {
 import type { ColumnType, Generated } from 'kysely';
 import type { AnnouncementTable } from '../announcements/table.js';
 import type { AssistTables } from '../assist.js';
+import type { MailAccountTable, SendingDomainTable } from '../mailing/sending-tables.js';
 import type { SitePassTable, SiteVisibilityTable } from '../visibility/table.js';
 import type { VisitConnectionTable } from '../analytics/visit-connections.js';
 import type { SiteStarterTable } from '../starter/table.js';
@@ -806,18 +807,8 @@ export interface Database extends AssistTables {
     subject: string;
     made_at: Timestamp;
   };
-  /** A site's sending domain for bulk mail, at most one per tenant (0111). */
-  sending_domains: {
-    tenant_id: string;
-    domain: string;
-    provider_ref: string | null;
-    records: ColumnType<import('@mycel/core').SendingDomainRecord[], string | undefined, string>;
-    verified_at: Timestamp | null;
-    last_checked_at: Timestamp | null;
-    check_failures: Generated<number>;
-    first_bulk_at: Timestamp | null;
-    created_at: Timestamp;
-  };
+  mail_accounts: MailAccountTable;
+  sending_domains: SendingDomainTable;
   api_keys: {
     id: string;
     tenant_id: string;

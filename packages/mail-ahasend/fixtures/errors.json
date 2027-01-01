@@ -1,0 +1,18 @@
+{
+  "dns": {
+    "status": 400,
+    "body": "{\"message\":\"domain 'post.example.org' dns records are not valid\"}\n"
+  },
+  "key": {
+    "status": 401,
+    "body": "{\"message\":\"invalid API key\"}\n"
+  },
+  "missing": {
+    "status": 404,
+    "body": "{\"message\":\"domain not found\"}\n"
+  },
+  "address": {
+    "status": 400,
+    "body": "{\"message\":\"invalid recipient\"}\n"
+  }
+}

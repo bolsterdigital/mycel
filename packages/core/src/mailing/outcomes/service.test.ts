@@ -244,4 +244,29 @@ describe('mail outcomes', () => {
     await expect(visit).rejects.toThrow('1 tenant');
     expect((await projection(ADA))?.mailBlock?.reason).toBe('bounced');
   });
+
+  it("reads each site's own account, and one that is silent hides nothing of another", async () => {
+    const asked: string[] = [];
+    const providerId = await providerIdOf(ADA);
+    const visit = (shared: boolean) =>
+      readMailOutcomes({
+        feedback: { outcomes: async () => (shared ? [] : null) },
+        siteFeedback: {
+          outcomesOf: async (tenantId) => {
+            asked.push(tenantId);
+            if (tenantId !== TENANT) return null;
+            return [{ providerId, kind: 'bounced', recipient: ADA, at: clock.now() }];
+          },
+        },
+        uow,
+        clock,
+        tenantIds: async () => ['another', TENANT],
+      });
+    await expect(visit(true)).rejects.toThrow('1 tenant');
+    expect(asked).toEqual(['another', TENANT]);
+    expect((await projection(ADA))?.mailBlock?.reason).toBe('bounced');
+    // The provider of the other mail says nothing: the accounts are read all the same.
+    await expect(visit(false)).rejects.toThrow();
+    expect(asked).toHaveLength(4);
+  });
 });

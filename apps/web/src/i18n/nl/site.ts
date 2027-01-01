@@ -477,6 +477,8 @@ export const site: Partial<Record<UiKey, string>> = {
     'Een nieuw verzenddomein bouwt eerst vertrouwen op bij mailboxen. Nu gaan er hooguit {n} nieuwsbrieven per 24 uur uit en elke dag het dubbele; een grotere lijst wordt over meer dagen verstuurd.',
   'admin.domains.sending.warmUp.start': 'Dat geldt de eerste tien dagen na je eerste nieuwsbrief.',
   'admin.domains.sending.warmUp.until': 'Dat geldt tot {date}.',
+  'admin.domains.sending.ceiling':
+    'Er gaan hooguit {n} nieuwsbrieven per 24 uur uit vanaf dit domein; een grotere lijst wordt over meer dagen verstuurd. De beheerder van het platform kan dit aantal verhogen.',
   'admin.domains.sending.removeQuestion.installation':
     'Verzenddomein verwijderen? Nieuwsbrieven gaan dan weer uit vanaf het adres van de installatie.',
   'admin.domains.sending.removeQuestion.required':

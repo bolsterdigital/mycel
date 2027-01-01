@@ -363,6 +363,7 @@
         "packages/api/src/jobs.ts",
         "packages/api/src/health*",
         "packages/mail-tem/**",
+        "packages/mail-ahasend/**",
         "packages/assist-openai/**",
         "packages/pay-mollie/**",
         "packages/blob/**",

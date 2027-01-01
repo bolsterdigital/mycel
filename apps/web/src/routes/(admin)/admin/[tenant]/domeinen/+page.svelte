@@ -366,7 +366,11 @@
                     { when: moment(d.lastCheckedAt), n: d.checkFailures }
                   )}
             </p>
-            {#if d.warmUp}
+            {#if d.warmUp && !d.warmUp.grows}
+              <p class="ui-hint">
+                {fill(t('admin.domains.sending.ceiling'), { n: d.warmUp.dailyMax })}
+              </p>
+            {:else if d.warmUp}
               <p class="ui-hint">
                 {fill(t('admin.domains.sending.warmUp'), { n: d.warmUp.dailyMax })}
                 {d.warmUp.until
