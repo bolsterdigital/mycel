@@ -266,8 +266,16 @@ export interface BlockPreview {
 export function previewOf(
   block: Block,
   locale: string,
-  references?: { people: Option[]; personGroups: Option[] }
+  references?: {
+    people: Option[];
+    personGroups: Option[];
+    podcastChoices?: readonly Option[] | null;
+  }
 ): BlockPreview {
+  if (block.type === 'podcast') {
+    const shown = references?.podcastChoices?.find((p) => p.id === block.props.podcastId);
+    return { text: shown?.label ?? '', entries: [], mediaId: null };
+  }
   if (block.type === 'people-grid') {
     const entries =
       block.props.source === 'group'
@@ -788,6 +796,7 @@ const ISSUE_COPY: Record<string, UiKey> = {
   'content.reference.item-unknown': 'admin.content.issue.referenceUnknown',
   'content.reference.form-unknown': 'admin.content.issue.referenceUnknown',
   'content.reference.campaign-unknown': 'admin.content.issue.referenceUnknown',
+  'content.reference.podcast-unknown': 'admin.content.issue.referenceUnknown',
   'content.reference.media-unknown': 'admin.content.issue.referenceUnknown',
   'content.reference.media-not-image': 'admin.content.issue.mediaNotImage',
   'content.blocks.adjacent-rich-text': 'admin.block.issue.adjacentText',

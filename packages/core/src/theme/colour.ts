@@ -60,6 +60,16 @@ const readsSmall = (text: string, background: string): boolean => {
 };
 
 /**
+ * The pair a coloured panel with running text takes: `panel` where small text reads in its
+ * foreground, else `fallback`. A theme's primary pair is checked at 4.5:1 for a button's label,
+ * which a full orange or green passes and a paragraph does not read on.
+ */
+export const readingPair = <P extends { foreground: string; background: string }>(
+  panel: P,
+  fallback: P
+): P => (readsSmall(panel.foreground, panel.background) ? panel : fallback);
+
+/**
  * The small heading above a card's title (its section): the site's primary colour where small
  * text reads in it on that background, else the text colour. A light or middle primary (yellow,
  * cyan) is a fine panel and poor lettering.

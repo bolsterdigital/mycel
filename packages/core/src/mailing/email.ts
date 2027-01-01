@@ -219,6 +219,7 @@ export const EMAIL_FALLBACK_TYPES: readonly BlockType[] = [
   'people-grid',
   'file-download',
   'social-conversation',
+  'podcast',
 ];
 
 /**
@@ -669,6 +670,7 @@ export async function emailDocument(
       case 'people-grid':
       case 'video':
       case 'file-download':
+      case 'podcast':
         return web('mail.email.web.more');
       default:
         return b satisfies never;
@@ -734,6 +736,7 @@ export const EMAIL_WEB_ONLY_BLOCKS: readonly BlockType[] = [
   'people-grid',
   'video',
   'file-download',
+  'podcast',
   'paywall',
 ];
 

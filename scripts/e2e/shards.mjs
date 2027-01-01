@@ -54,10 +54,12 @@ export const SHARDS = [
  * switching it on through the double opt-in to one mail for an episode that two lists hear of.
  * From 828 to 829 for an article whose text is replaced: one flow over typing, pasting, copying
  * and cutting, each saved, with the other language untouched.
- * From 829 to 830 for a browser that never asks before unsaved input goes: one flow over the edit
+ * From 829 to 837 for the block that features a podcast: four examples in two languages; its flow
+ * runs inside the one of a podcast.
+ * From 837 to 838 for a browser that never asks before unsaved input goes: one flow over the edit
  * screen and the settings, by a link and by a form, which no other run does without `beforeunload`.
  */
-export const MAX_RUNS = 830;
+export const MAX_RUNS = 838;
 
 /** The Playwright arguments for shard `plan`, counted from one; null when there is no such shard. */
 export const specsOf = (plan) =>

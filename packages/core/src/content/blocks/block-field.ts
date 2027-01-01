@@ -31,7 +31,8 @@ export type BlockField = (
   | {
       key: string;
       kind: 'reference';
-      to: 'form' | 'item' | 'person' | 'person_group' | 'campaign' | 'section' | 'video';
+      to:
+        'form' | 'item' | 'person' | 'person_group' | 'campaign' | 'section' | 'video' | 'podcast';
       optional?: 'null' | 'omit';
     }
   | { key: string; kind: 'choice'; options: readonly string[]; initial?: string; optional?: 'omit' }

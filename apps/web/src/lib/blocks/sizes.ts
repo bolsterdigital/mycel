@@ -22,6 +22,9 @@ import type { RenderModel } from './model.js';
 const NARROW = '(min-width: 32rem) 93.75vw, calc(100vw - 2rem)';
 /** The square image of a recent story in an opening (theme/overview.css). */
 export const RECENT_STORY_REM = 6;
+/** The square cover in a `podcast` block: beside the text, or small beside the name. The block
+ *  measures itself from 40rem, which a page of 42.7rem gives it (theme/blocks/podcast.css). */
+export const PODCAST_COVER_SIZES = '(min-width: 42.7rem) 14.5rem, 6rem';
 export const FLOAT_REM = 23;
 const FLOAT = `(min-width: 64rem) ${FLOAT_REM}rem, (min-width: 40rem) 18.5rem, ${NARROW}`;
 const BELOW_WIDE = `(min-width: 64rem) calc(100vw - ${2 * GUTTER_REM.max}rem), ${NARROW}`;

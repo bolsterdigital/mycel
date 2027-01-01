@@ -124,7 +124,11 @@ test.describe('content-blocks', () => {
     };
     const gridColumns = (at: Locator) =>
       at.locator('select[name$=".columns"], select[name$=".limit"]');
-    const variant = (at: Locator) => at.locator('select[name$=".variant"]');
+    // A block with a reference and choices only: its variant, or the width of a featured podcast.
+    const choice = (at: Locator) =>
+      at.locator('select[name$=".variant"], select[name$=".width"]').first();
+    const other = async (at: Locator) =>
+      (await choice(at).getAttribute('name'))!.endsWith('.width') ? 'content' : 'full';
     const text = async (at: Locator, n: number) =>
       (await first(at).getAttribute('name'))?.endsWith('.blueskyPost.nl')
         ? `https://bsky.app/profile/example.org/post/${stamp}`
@@ -132,7 +136,7 @@ test.describe('content-blocks', () => {
     for (let n = 13; n <= BLOCK_TYPES.length; n++) {
       const at = await block(page, n);
       if (await gridColumns(at).count()) await gridColumns(at).selectOption('4');
-      else if (!(await first(at).count())) await variant(at).selectOption('full');
+      else if (!(await first(at).count())) await choice(at).selectOption(await other(at));
       else await write(at, await text(at, n));
     }
     await save(page, 1);
@@ -145,7 +149,7 @@ test.describe('content-blocks', () => {
     for (let n = 13; n <= BLOCK_TYPES.length; n++) {
       const at = await block(page, n);
       if (await gridColumns(at).count()) await expect(gridColumns(at)).toHaveValue('4');
-      else if (!(await first(at).count())) await expect(variant(at)).toHaveValue('full');
+      else if (!(await first(at).count())) await expect(choice(at)).toHaveValue(await other(at));
       else await expect(first(at)).toHaveValue(await text(at, n));
     }
     await expect(card(page, 2).locator('.ui-block-card-title')).toHaveText(

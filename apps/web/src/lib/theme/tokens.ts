@@ -23,6 +23,7 @@ import {
   kickerForeground,
   luminance,
   preloadFace,
+  readingPair,
   siteFontFile,
   THEME_ROLES,
   type CardHover,
@@ -276,6 +277,7 @@ function palette(p: Palette, chrome: ResolvedTheme['chrome']): string[] {
   ]);
   // The FAQ bar's softened hover (base.css); buttons invert instead (controls/button.css, MY-279).
   const active = interactionPair(p.primary);
+  const podcast = readingPair(p.primary, p.surface);
   lines.push(
     `--color-primary-active-fg: ${active.foreground};`,
     `--color-primary-active-bg: ${active.background};`
@@ -285,6 +287,8 @@ function palette(p: Palette, chrome: ResolvedTheme['chrome']): string[] {
     `--color-surface-caption-fg: ${captionForeground(p.surface.foreground, p.surface.background)};`,
     `--color-kicker-fg: ${kickerForeground(p.primary.background, p.body)};`,
     `--color-surface-kicker-fg: ${kickerForeground(p.primary.background, p.surface)};`,
+    `--podcast-fg: ${podcast.foreground};`,
+    `--podcast-bg: ${podcast.background};`,
     `--color-link: ${p.link};`,
     `--color-focus: ${p.focus};`,
     `--color-focus-halo: ${focusHalo(p)};`,

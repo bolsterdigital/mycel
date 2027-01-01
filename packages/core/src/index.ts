@@ -98,6 +98,7 @@ export { publishedVacancy } from './content/published/vacancy.js';
 export * from './content/published/dossier.js';
 export * from './content/published/feed.js';
 export * from './content/podcast/model.js';
+export * from './content/podcast/featured.js';
 export type { PodcastFeed } from './content/podcast/feed.js';
 export {
   PODCAST_COVER_MIN,
@@ -160,7 +161,7 @@ export * from './theme/fonts.js';
 export * from './theme/contrast.js';
 export * from './theme/chart-palette.js';
 export * from './theme/chart-image.js';
-export { captionForeground, kickerForeground, mixColours } from './theme/colour.js';
+export { captionForeground, kickerForeground, mixColours, readingPair } from './theme/colour.js';
 export * from './theme/ports.js';
 export * from './theme/presets.js';
 export * from './theme/service.js';

@@ -10,6 +10,7 @@
 
 import { assertOneEventPerForm, registrationFormIssues } from './registration/registration.js';
 import { podcastLinkIssues } from './podcast/link-issues.js';
+import { audioIssue, documentIssue, imageIssue } from './media/reference-issues.js';
 import { z } from 'zod';
 import { assertEditionWritable } from '../mailing/edition-guard.js';
 import { publishFirstPublications } from './publication/first-published.js';
@@ -201,8 +202,9 @@ export async function blockReferenceIssues(
 ): Promise<Issue[]> {
   const issues: Issue[] = [];
   const refs = blockReferences(blocks);
-  if (refs.media.length || refs.documents.length || refs.audio.length || refs.videos.length)
-    await ctx.media.lock();
+  // The lock `content.podcast.delete` takes too, so a block never names a podcast that just went.
+  const locked = [refs.media, refs.documents, refs.audio, refs.videos, refs.podcasts];
+  if (locked.some((ids) => ids.length)) await ctx.media.lock();
   for (const id of refs.forms)
     if (!(await ctx.forms.findById(id)))
       issues.push({ path, message: 'content.reference.form-unknown', params: { id } });
@@ -233,6 +235,9 @@ export async function blockReferenceIssues(
   for (const id of refs.sections)
     if (!(await ctx.sections.get(id)))
       issues.push({ path, message: 'content.reference.section-unknown', params: { id } });
+  for (const id of refs.podcasts)
+    if (!(await ctx.podcasts.get(id)))
+      issues.push({ path, message: 'content.reference.podcast-unknown', params: { id } });
   for (const id of refs.videos) {
     const video = await ctx.videos.get(id);
     if (!video || video.trashedAt)
@@ -251,50 +256,6 @@ export async function blockReferenceIssues(
     if (issue) issues.push(issue);
   }
   return issues;
-}
-/** A document slot's rule, next to the image rule: exists, not deleted, a document. */
-async function documentIssue(
-  ctx: TransactionContext,
-  mediaId: string,
-  path: string
-): Promise<Issue | null> {
-  const media = await ctx.media.get(mediaId);
-  if (!media || media.deletedAt)
-    return { path, message: 'content.reference.media-unknown', params: { id: mediaId } };
-  if (media.kind !== 'document')
-    return { path, message: 'content.reference.media-not-document', params: { id: mediaId } };
-  return null;
-}
-
-/** A sound slot's rule, the same again: exists, not deleted, audio. */
-async function audioIssue(
-  ctx: TransactionContext,
-  mediaId: string,
-  path: string
-): Promise<Issue | null> {
-  const media = await ctx.media.get(mediaId);
-  if (!media || media.deletedAt)
-    return { path, message: 'content.reference.media-unknown', params: { id: mediaId } };
-  if (media.kind !== 'audio')
-    return { path, message: 'content.reference.media-not-audio', params: { id: mediaId } };
-  return null;
-}
-
-/**
- * An image reference must exist, not be deleted and be an image: one rule for blocks, slots and
- * the site's default image (`site.image.update`).
- */
-export async function imageIssue(
-  ctx: TransactionContext,
-  mediaId: string,
-  path: string
-): Promise<Issue | null> {
-  const media = await ctx.media.get(mediaId);
-  if (!media || media.deletedAt)
-    return { path, message: 'content.reference.media-unknown', params: { id: mediaId } };
-  if (media.kind !== 'image')
-    return { path, message: 'content.reference.media-not-image', params: { id: mediaId } };
-  return null;
 }
 
 /**

@@ -8,7 +8,8 @@
 // beside it is the card's one link and names it.
 
 import { contentPath, type PublishedItem } from '@mycel/core';
-import { overviewWhen, resolveIntro, type ResolveSource } from '../../../blocks/resolve.js';
+import { resolveIntro, type ResolveSource } from '../../../blocks/resolve.js';
+import { overviewWhen } from '../../../blocks/overview-when.js';
 import type { RenderCardRecording, RenderImage } from '../../../blocks/model.js';
 import { cardRecording } from '../../../blocks/recording.js';
 import { ui } from '../../../../i18n/index.js';
