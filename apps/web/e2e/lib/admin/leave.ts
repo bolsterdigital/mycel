@@ -7,7 +7,7 @@
 // screen (`MAX_RUNS`). What a real iPad does is seen in its simulator, when leave.js changes.
 import { expect, type Page } from '@playwright/test';
 import { expectNoAxeViolations } from '../axe';
-import { blockPage } from '../editor';
+import { blockPage, editorReady } from '../editor';
 import { test } from '../evidence/page';
 import { login } from '../login';
 import { onlyA11y } from '../project';
@@ -50,6 +50,7 @@ export function leaveQuestion() {
     await media.click();
     await expect(page).toHaveURL(/\/media$/);
     await page.goto(edit);
+    await editorReady(page);
     const title = page.locator('#title\\.nl');
     const typed = 'Getypt op een iPad';
     await title.fill(typed);

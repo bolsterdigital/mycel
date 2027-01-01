@@ -31,7 +31,7 @@ describe('LeaveQuestion', () => {
       .filter((entry) => entry.isFile() && /(?<!\.test)\.(ts|js|svelte)$/.test(entry.name))
       .map((entry) => join(entry.parentPath, entry.name))
       .map((path) => ({ file: relative(WEB, path), text: readFileSync(path, 'utf8') }))
-      .filter(({ text }) => /\('beforeunload'|onbeforeunload=/.test(text));
+      .filter(({ text }) => /\(\s*'beforeunload'|onbeforeunload\s*=/.test(text));
     expect(objecting.length).toBeGreaterThan(3);
     const without = objecting.filter(({ text }) => !/['"][./_a-z]*\/leave\.js['"]/.test(text));
     expect(without.map(({ file }) => file).sort()).toEqual([
