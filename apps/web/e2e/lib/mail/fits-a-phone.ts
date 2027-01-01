@@ -2,6 +2,8 @@
 // the screen as a whole, to a strip nobody can read, and one address without a place to break is
 // enough: the confirmation link has more than 200 characters of it. Runs once, after the specs, over
 // the spool, so a new kind of mail is measured without a call in its own flow (playwright.config.ts).
+// A subject no flow knows comes from a database test that left its mail waiting on the same database:
+// that test closes its work with `closeTenantWork`.
 //
 // Rejected: a check where a flow reads its mail (nine places today, and the tenth would forget it),
 // and looking for the style in a unit test only, which says nothing about the width that results.
