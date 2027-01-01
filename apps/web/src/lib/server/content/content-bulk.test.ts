@@ -1,4 +1,4 @@
-// The dry run of a section change says what an article loses (MY-430), read from the real diff.
+// The dry run of a section change says what an article loses, read from the real diff.
 import { expect, it } from 'vitest';
 import { ContentDocument, diffDocuments } from '@mycel/core';
 import { droppedSections } from './content-bulk.js';

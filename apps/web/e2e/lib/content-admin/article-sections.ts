@@ -1,4 +1,4 @@
-// An article in several sections (ADR 012 rule 1, MY-430): the editor picks the one a card names
+// An article in several sections (ADR 012 rule 1): the editor picks the one a card names
 // and ticks the others, with and without JavaScript, and the published article links them all.
 // Long names, because a line of five is where a narrow screen and large text go wrong.
 
