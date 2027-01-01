@@ -6,6 +6,7 @@
   import { enhance } from '$app/forms';
   import { onMount, tick } from 'svelte';
   import NotSending from '#lib/admin/email-preview/NotSending.svelte';
+  import AdminScript from '#lib/admin/trusted/AdminScript.svelte';
   import { Actions, Button, Field, Select, Notice, Fold } from '#lib/admin/ui/index.js';
   import { fill, plural, ui } from '../../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
@@ -174,7 +175,7 @@
 
 <svelte:head
   ><title>{data.title || t('admin.content.untitled')} · {t('admin.newsletter.title')}</title
-  ></svelte:head
+  ><AdminScript src="/_admin/leave.js" /></svelte:head
 >
 <main class="page admin edition-overview" data-autosave-ready={enhanced ? 'true' : undefined}>
   <p><a href={base}>{t('admin.newsletter.nav.editions')}</a></p>

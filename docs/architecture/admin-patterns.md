@@ -311,6 +311,17 @@ What few people change, behind one press on the spot it is about. Chosen: a surf
 - **Catalogue**: `_ui#ui-fold`.
 - **In the code: yes.**
 
+## Leaving with something unsaved
+
+Whoever leaves a screen with unsaved input is asked first. The browser does that, in its own words. On an iPad or iPhone it never does, so there the admin asks. Not chosen: the same question in every browser, because only the browser's own also comes with Back, reloading and closing the tab.
+
+- **Component**: [`LeaveQuestion`](../../apps/web/src/lib/admin/ui/feedback/LeaveQuestion.svelte), a `Dialog` with `question`, once, in the shell. [`leave.js`](../../apps/web/static/_admin/leave.js) opens it before a link or a form takes the page away.
+- A screen that holds input has one listener for `beforeunload` that objects while something is unsaved, and brings `leave.js` along, as `edit-screen.js` and `unsaved.js` do; a unit test sees to it. The listener serves both: the browser sends the event, and on an iPad `leave.js` does.
+- Staying comes first, is the filled button and has the focus, so Enter and Escape keep the text. A `question` has no Close, because its answers close it.
+- **Do** say on the button what happens: "Leave without saving". **Don't** ask where nothing is unsaved, nor on a link that drops the input on purpose (`data-discard`).
+- **Catalogue**: `_ui#ui-dialog`.
+- **In the code: yes.** [`leave.ts`](../../apps/web/e2e/lib/admin/leave.ts) has a browser that never asks. On an iPad itself Back, reloading and closing the tab go without a question: nothing in the page can hold them.
+
 ## Photo grid
 
 The photos of a gallery as the editor arranges them. Chosen: a grid to look at and to order, with the fields of one photo in a dialog. Not chosen: a form per photo, which made a block of 24 photos 34,000 px high, and the layout of the carousel, in which nobody sees the whole series.

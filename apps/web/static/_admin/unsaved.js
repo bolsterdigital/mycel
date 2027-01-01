@@ -2,8 +2,10 @@
 // `data-unsaved` changes, its "unsaved changes" note appears, and leaving the page asks first
 // until that form is submitted. Without this script the form posts the same way and nothing is
 // shown. Rejected: comparing every field with its initial value (a colour picked and picked back
-// still counts as a change here, which errs on the side of asking) and a custom leave dialog
-// (browsers only allow their own).
+// still counts as a change here, which errs on the side of asking) and a leave dialog of its own
+// (the browser asks, and leave.js does where it never will).
+import './leave.js';
+
 const changed = new Set();
 
 for (const form of document.querySelectorAll('form[data-unsaved]')) {

@@ -60,6 +60,7 @@ export { default as Pagination } from './nav/Pagination.svelte';
 export { default as PhotoCaption } from './photos/PhotoCaption.svelte';
 export { default as PhotoGrid } from './photos/PhotoGrid.svelte';
 export { default as PhotoStrip } from './photos/PhotoStrip.svelte';
+export { default as LeaveQuestion } from './feedback/LeaveQuestion.svelte';
 export { default as MenuTop } from './bar/MenuTop.svelte';
 export { default as MenuHead } from './dreamkit/MenuHead.svelte';
 export { default as MenuEnd } from './dreamkit/MenuEnd.svelte';
