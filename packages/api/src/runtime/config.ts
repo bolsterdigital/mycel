@@ -55,10 +55,20 @@ const Config = z
     MAIL_FROM: z.string().min(3),
     MAILER: z.enum(['console', 'tem']).default('console'),
     /**
+     * Who carries newsletters and welcome mails, when that is not MAILER (ADR 010 rule 7).
+     * `ahasend`: through AhaSend, from an account there per site, opened under the account of
+     * AHASEND_ACCOUNT_ID when the site sets up its sending domain. Every other mail stays with
+     * MAILER. Needs MAIL_SENDING_DOMAIN=site, or `none` while the domains are being set up.
+     */
+    BULK_MAILER: z.enum(['ahasend']).optional(),
+    AHASEND_ACCOUNT_ID: z.string().uuid().optional(),
+    AHASEND_API_KEY: z.string().optional(),
+    /**
      * Which domain a site's newsletters go out from (ADR 010 rule 8). `installation`: the
      * address of MAIL_FROM, and a site's own domain once it set one up and it verified. `site`:
      * only a site's own verified domain, for a host with several organisations, whose newsletters
-     * must not share one sender reputation. `site` needs a mailer that manages sending domains.
+     * must not share one sender reputation. `site` needs a mailer that manages sending domains:
+     * BULK_MAILER, or the console mailer, which pretends.
      * `none`: no site sends newsletters, for a mailer whose terms exclude them, as TEM's do.
      */
     MAIL_SENDING_DOMAIN: z.enum(['installation', 'site', 'none']).default('installation'),
@@ -273,10 +283,22 @@ const Config = z
   .refine((c) => !(c.NODE_ENV === 'production' && c.MAILER === 'console'), {
     message: 'MAILER=console is not allowed in production',
   })
-  .refine((c) => !(c.MAIL_SENDING_DOMAIN === 'site' && c.MAILER === 'tem'), {
+  .refine((c) => !(c.MAIL_SENDING_DOMAIN === 'site' && c.MAILER === 'tem' && !c.BULK_MAILER), {
     message:
-      'MAIL_SENDING_DOMAIN=site needs a mailer that manages sending domains; MAILER=tem does not',
+      'MAIL_SENDING_DOMAIN=site needs a mailer that manages sending domains: set BULK_MAILER; MAILER=tem does not',
   })
+  .refine((c) => !(c.BULK_MAILER && c.MAIL_SENDING_DOMAIN === 'installation'), {
+    message: 'BULK_MAILER sends from a domain per site: set MAIL_SENDING_DOMAIN to site (or none)',
+  })
+  .refine(
+    (c) =>
+      !c.BULK_MAILER ||
+      !!(c.AHASEND_ACCOUNT_ID && c.AHASEND_API_KEY && c.CONNECTION_CREDENTIAL_KEY),
+    {
+      message:
+        'BULK_MAILER=ahasend needs AHASEND_ACCOUNT_ID, AHASEND_API_KEY and CONNECTION_CREDENTIAL_KEY',
+    }
+  )
   .refine((c) => c.MAIL_WORKERS <= c.DB_POOL_MAX - WORKER_SPARE_CONNECTIONS, {
     message: `MAIL_WORKERS needs a DB_POOL_MAX at least ${WORKER_SPARE_CONNECTIONS} higher`,
   })

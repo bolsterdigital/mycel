@@ -166,6 +166,8 @@ export const TABLES = {
   // A sending domain is registered at this installation's mail provider (0111): an import sets
   // it up again, and never inherits a verification from elsewhere.
   sending_domains: 'operational',
+  // The site's account at this installation's mail provider, with its key (0131).
+  mail_accounts: 'operational',
   // Who hears of new articles in a section or a podcast, and what was announced (0097, 0126): site
   // configuration and the history that keeps an import from announcing an article a second time.
   mail_follows: 'export',

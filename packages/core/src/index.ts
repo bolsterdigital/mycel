@@ -214,6 +214,7 @@ export * from './mailing/ports.js';
 export * from './mailing/confirmation.js';
 export * from './mailing/send-attempts.js';
 export * from './mailing/refused/pausing-mailer.js';
+export * from './mailing/refused/split-mailer.js';
 export * from './mailing/service.js';
 export * from './mailing/archive/reading.js';
 export * from './mailing/email.js';

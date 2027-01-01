@@ -69,8 +69,8 @@ export interface ProviderDomain {
 
 /**
  * The mail provider's side of a sending domain. A registration is bound to its own records:
- * registering a domain again never verifies on the records of an earlier registration (the
- * adapter gives each its own DKIM selectors), so a site cannot send from a domain on DNS records
+ * registering a domain again never verifies on the records of an earlier registration (each has
+ * DKIM selectors or DKIM targets of its own), so a site cannot send from a domain on DNS records
  * someone else once placed. Every method throws `SendingDomainUnavailableError` when the
  * provider gave no answer: that is "cannot tell now", never "not there".
  */
@@ -101,4 +101,12 @@ export interface BulkMailPolicy {
   sendsFrom: 'installation' | 'site' | 'none';
   /** Null when the installation's mailer manages no sending domains. */
   domains: SendingDomainProvider | null;
+  /**
+   * What a site may send per 24 hours as long as its `mail.bulk_per_day` says nothing, for a
+   * mailer that caps a new account itself. Mail above such a cap waits at the provider and
+   * expires there, so the ceiling has to stay below it. Absent: only the warm-up counts.
+   */
+  dailyMax?: number;
+  /** Domains no site may send from: that of the installation's own address. */
+  reserved?: readonly string[];
 }

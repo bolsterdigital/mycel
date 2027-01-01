@@ -16,7 +16,7 @@
 // ADR 011 rule 1).
 
 import { z } from 'zod';
-import { requireEntitled } from '../../entitlements/guards.js';
+import { limitOf, requireEntitled } from '../../entitlements/guards.js';
 import { UseCaseError } from '../../errors.js';
 import type { JobOutcome } from '../../jobs/ports.js';
 import { jobKey } from '../../jobs/types.js';
@@ -30,9 +30,8 @@ import {
   SendingDomain,
   bulkRefusal,
   bulkRoute,
+  dailyCeiling,
   recordsVerify,
-  warmUpDailyMax,
-  warmUpEnds,
   type SendingDomainRecord,
 } from './model.js';
 import {
@@ -52,15 +51,20 @@ export const DOMAIN_REVERIFY_MIN_GAP_MS = 60 * 60 * 1000;
 const refuse = (issue: string, message: string) =>
   new UseCaseError('conflict', message, [{ path: '', message: `mailing.domain.${issue}` }]);
 
-function toDomain(row: SendingDomainRow, now: Date): SendingDomain {
-  const dailyMax = row.verifiedAt ? warmUpDailyMax(row.firstBulkAt, now) : null;
+function toDomain(ctx: TransactionContext, row: SendingDomainRow): SendingDomain {
+  const ceiling = row.verifiedAt
+    ? dailyCeiling(row.firstBulkAt, ctx.clock.now(), {
+        perDay: limitOf(ctx.principal, 'mail.bulk_per_day'),
+        policy: ctx.bulkMail,
+      })
+    : null;
   return {
     domain: row.domain,
     records: row.records,
     verifiedAt: iso(row.verifiedAt),
     lastCheckedAt: iso(row.lastCheckedAt),
     checkFailures: row.checkFailures,
-    warmUp: dailyMax === null ? null : { dailyMax, until: iso(warmUpEnds(row.firstBulkAt)) },
+    warmUp: ceiling && { ...ceiling, until: iso(ceiling.until) },
   };
 }
 
@@ -119,9 +123,14 @@ export async function verifySendingDomain(
   const domains = provider(ctx);
   let state: ProviderDomain;
   try {
-    state =
-      (row.providerRef ? await domains.check(row.providerRef) : null) ??
-      (await domains.register(row.domain));
+    const known = row.providerRef ? await domains.check(row.providerRef) : null;
+    if (!known) {
+      // The provider took its time to say so, and registering is no read: a domain the site removed
+      // meanwhile must not come back at the provider.
+      const current = await ctx.sendingDomain.get();
+      if (current?.domain !== row.domain || +current.createdAt !== +row.createdAt) return null;
+    }
+    state = known ?? (await domains.register(row.domain));
   } catch (e) {
     if (!(e instanceof SendingDomainUnavailableError)) throw e;
     return { checked: false, verified: false, row };
@@ -170,7 +179,7 @@ export const getSendingDomain = defineUseCase({
       required: ctx.bulkMail.sendsFrom === 'site',
       route: bulkRoute(ctx.bulkMail, row),
       refusal: bulkRefusal(ctx.bulkMail, row),
-      domain: row ? toDomain(row, ctx.clock.now()) : null,
+      domain: row ? toDomain(ctx, row) : null,
     };
   },
 });
@@ -191,6 +200,10 @@ export const addSendingDomain = defineUseCase({
     const domain = normalizeCustomHostname(input.domain, ctx.platform);
     if (await ctx.sendingDomain.get())
       throw refuse('exists', 'this site has a sending domain already');
+    // In the words of a domain another site has: which address this installation uses is no secret,
+    // but to the site it is the same thing.
+    if (ctx.bulkMail.reserved?.includes(domain))
+      throw refuse('taken', 'that domain is already in use');
     const createdAt = ctx.clock.now();
     // The row first: a domain another site holds is refused before the provider hears of it.
     if (!(await ctx.sendingDomain.insert({ domain, createdAt })))
@@ -207,19 +220,16 @@ export const addSendingDomain = defineUseCase({
       { providerRef: state.ref, records: state.records }
     );
     await planReverify(ctx);
-    return toDomain(
-      {
-        domain,
-        providerRef: state.ref,
-        records: state.records,
-        verifiedAt: null,
-        lastCheckedAt: null,
-        checkFailures: 0,
-        firstBulkAt: null,
-        createdAt,
-      },
-      createdAt
-    );
+    return toDomain(ctx, {
+      domain,
+      providerRef: state.ref,
+      records: state.records,
+      verifiedAt: null,
+      lastCheckedAt: null,
+      checkFailures: 0,
+      firstBulkAt: null,
+      createdAt,
+    });
   },
 });
 
@@ -241,7 +251,7 @@ export const verifySendingDomainUseCase = defineUseCase({
     return {
       checked: check.checked,
       verified: check.verified,
-      domain: toDomain(check.row, ctx.clock.now()),
+      domain: toDomain(ctx, check.row),
     };
   },
 });

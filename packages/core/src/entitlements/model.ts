@@ -35,6 +35,7 @@ export const LIMITS = [
   'mail.monthly_max',
   'mail.monthly_ceiling',
   'mail.bulk_per_minute',
+  'mail.bulk_per_day',
   'media.storage_max_bytes',
   'video.storage_max_bytes',
   'video.stored_max_minutes',
@@ -78,6 +79,8 @@ export const Entitlements = z
     /** Where a soft `mail.monthly_max` refuses after all: a mail costs money, a supporter none. */
     'mail.monthly_ceiling': Limit,
     'mail.bulk_per_minute': Limit,
+    /** Newsletters per 24 hours from the site's own domain; 0 leaves it to the mailer. */
+    'mail.bulk_per_day': Limit,
     'media.storage_max_bytes': Limit,
     'video.storage_max_bytes': Limit,
     'video.stored_max_minutes': Limit,
@@ -116,6 +119,8 @@ export const DEFAULT_ENTITLEMENTS: Entitlements = Object.freeze({
   'mail.monthly_ceiling': 0,
   // Newsletter throughput (ADR 010 rule 8): bulk messages a tenant's editions start per minute.
   'mail.bulk_per_minute': 120,
+  // 0: what the mailer allows a new account (`BulkMailPolicy.dailyMax`), none where it caps nothing.
+  'mail.bulk_per_day': 0,
   'media.storage_max_bytes': 50 * 1024 ** 3,
   'video.storage_max_bytes': 10 * 1024 ** 3,
   'video.stored_max_minutes': 120,

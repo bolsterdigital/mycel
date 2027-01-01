@@ -327,7 +327,7 @@ export const audience = {
   'admin.email.skipped.other':
     '{n} confirmed subscribers get nothing, because mail bounced or was reported as unwanted.',
   'admin.email.spread':
-    'This site’s sending domain is new. At most {n} newsletters go out per 24 hours, doubling every day, so this send arrives over several days.',
+    'For now at most {n} newsletters go out per 24 hours from this site’s sending domain, so this send arrives over several days.',
   'admin.email.skipped.sent.one':
     '{n} confirmed subscriber got nothing, because mail had bounced or been reported as unwanted.',
   'admin.email.skipped.sent.other':
