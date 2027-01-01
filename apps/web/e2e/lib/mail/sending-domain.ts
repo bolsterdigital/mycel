@@ -143,6 +143,10 @@ export async function exerciseSendingDomain(page: Page, project: string) {
   await page.setViewportSize(NARROW);
   await setTextSize(page, '200%');
   await card.locator('summary', { hasText: copy.remove }).click();
+  // A value broken over lines gets no hyphen: someone who types it over would type that too.
+  const values = card.locator('.ui-copy-value');
+  await expect(values).toHaveCount(8);
+  for (const value of await values.all()) await expect(value).toHaveCSS('hyphens', 'none');
   if (isA11y()) {
     await layoutGate(page, 'sending domain actions', 'main');
     await expectNoAxeViolations(page, { label: 'sending domain, verified' });

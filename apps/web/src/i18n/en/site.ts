@@ -450,7 +450,7 @@ export const site = {
     'The domain after the @ of the address your newsletters come from, such as example.org. You need access to the DNS of that domain.',
   'admin.domains.sending.add.submit': 'Set up',
   'admin.domains.sending.records.intro':
-    'Add these records at the DNS provider of the domain, then check. A change in DNS can take a while.',
+    'Add these records at the DNS provider of the domain, then check. It can take a few hours until a new record is found. If it is right, all you do is wait and check again.',
   'admin.domains.sending.purpose.dkim': 'DKIM, the signature on your mail',
   'admin.domains.sending.purpose.return_path': 'Return address, for mail that does not arrive',
   'admin.domains.sending.purpose.spf': 'SPF, who may send for the domain',
