@@ -170,6 +170,7 @@
         {model}
         state={formState}
         {preview}
+        intro={block.intro}
       />
     {:else if block.campaign}
       <CampaignNotice

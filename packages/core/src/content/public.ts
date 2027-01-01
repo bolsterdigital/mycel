@@ -69,6 +69,11 @@ export const PublishedItem = z.object({
       archive: Slug.nullable(),
       /** The block with this list's signup form, in the text or under it; null without one. */
       signup: z.string().nullable(),
+      /**
+       * What the newsletter promises, above a form that was put under the text: the lead of the
+       * published archive page. Null when the form stands in the text, or nothing says it.
+       */
+      promise: z.string().nullable(),
       previous: z.object({ slug: Slug, title: z.string() }).nullable(),
       next: z.object({ slug: Slug, title: z.string() }).nullable(),
     })
@@ -417,7 +422,8 @@ export const getPublished = defineUseCase({
           block.props.formId === signup.id
       );
       edition.signup = placed?.id ?? `edition-signup-${signup.id}`;
-      if (!placed)
+      if (placed) edition.promise = null;
+      else
         base.blocks.push({
           id: edition.signup,
           type: 'signup-form',
@@ -482,12 +488,15 @@ async function editionNavigation(
     ctx.mailArchives.site(),
     ctx.hostnames.primary(),
   ]);
+  const live = page?.publication.find((state) => state.locale === locale)?.publishedRevisionId;
+  const archive = page && live ? await ctx.content.revision(page.id, live) : null;
   return {
     date: firstPublishedAt.toISOString(),
     previous,
     next,
     archive: page ? addresses[locale]! : null,
     signup: null as string | null,
+    promise: archive?.document.lead?.[locale] ?? null,
     webUrl: siteUrl(
       { slug: site.slug, primaryHostname: hostname?.hostname ?? null },
       ctx.platform,

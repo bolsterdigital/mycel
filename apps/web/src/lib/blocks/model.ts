@@ -10,6 +10,7 @@
 // storing finished hrefs, which would make the Markdown of a dev request carry the dev prefix.
 
 import type { RenderOverviewFilters } from './overview-filters.js';
+import type { RenderOverviewSearch } from './overview-search.js';
 import type { framingAttributes } from './framing.js';
 import type { ChartLanguage } from '@mycel/chart';
 import type { ChartSpec } from '@mycel/chart/check';
@@ -488,6 +489,8 @@ export type RenderBlock = { id: string } & (
       variant: 'default' | 'card';
       width: Width;
       form: RenderForm | null;
+      /** What someone signs up for, above the form: a newsletter's promise under its edition. */
+      intro?: string;
       /**
        * The campaign the form is bound to, while it does not accept participation: the block then
        * shows where it stands instead of its fields (ADR 033 rule 2). Null otherwise.
@@ -504,6 +507,10 @@ export type RenderBlock = { id: string } & (
   | {
       type: 'overview';
       filters?: RenderOverviewFilters;
+      /** The search of a newsletter's archive, above its list. */
+      search?: RenderOverviewSearch;
+      /** A list that shows each entry's summary: a newsletter's editions. */
+      introductions?: true;
       layout: BlockProps<'overview'>['layout'];
       width: Width;
       entries: {

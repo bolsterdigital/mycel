@@ -68,6 +68,7 @@ export async function subscribeFromEdition(
     edition,
     latest,
     name,
+    promise,
   }: {
     locale: 'nl' | 'en';
     list: string;
@@ -77,6 +78,8 @@ export async function subscribeFromEdition(
     latest: { title: string; path: string };
     /** The title of the archive page, which names the newsletter. */
     name: string;
+    /** What the archive page promises, above the form under the edition. */
+    promise: string;
   }
 ) {
   const t = COPY[locale];
@@ -89,6 +92,7 @@ export async function subscribeFromEdition(
   await page.keyboard.press('Enter');
   const address = page.getByLabel(t.email);
   await expect(address).toBeInViewport();
+  await expect(page.locator('main .form-intro')).toHaveText(promise);
   await page.keyboard.press('Tab');
   await expect(address).toBeFocused();
   await address.fill(email);

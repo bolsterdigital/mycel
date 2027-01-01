@@ -77,11 +77,10 @@ import {
   searchKind,
   searchSince,
   searchTotal,
+  MAX_SEARCH_QUERY,
 } from './search-facets.js';
 import '../ports.js';
 
-/** The longest question, in characters; a search box, not a document. */
-export const MAX_SEARCH_QUERY = 200;
 /** How many tokens of a question count; the rest is ignored. */
 export const MAX_SEARCH_TOKENS = 8;
 /** A token shorter than this matches nearly every document as a prefix, so it is ignored. */
@@ -186,6 +185,8 @@ export function searchEntry(doc: ContentDocument, locale: string): SearchEntry |
   // A zone has no address of its own to find.
   if (doc.seo.noindex) return null;
   if (doc.type === 'page' && doc.profile === 'zone') return null;
+  // Neither has an edition that went out as mail only (ADR 043 rule 2).
+  if (doc.type === 'article' && doc.profile === 'edition' && !doc.delivery.web) return null;
   const { level, tierIds = [] } = doc.access;
   const teaser = level === 'public' ? null : tokenSets(teaserDocument(doc), locale).all;
   const article = doc.type === 'article' ? doc : null;

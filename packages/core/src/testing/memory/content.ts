@@ -193,6 +193,8 @@ function memoryPublished(
         dossierId,
         profile,
         listId,
+        editions,
+        words,
         authorId,
         tags,
         ids,
@@ -210,7 +212,8 @@ function memoryPublished(
       const starts = new Map<string, string>();
       const rows: PublishedCardRow[] = kept().flatMap((item) => {
         // A zone is never a card or a row of its own; an edition only where asked for (ADR 042).
-        if (item.profile === 'zone' || (item.profile === 'edition' && !profile)) return [];
+        if (item.profile === 'zone' || (item.profile === 'edition' && !profile && !editions))
+          return [];
         if (type && item.type !== type) return [];
         if (profile && item.profile !== profile) return [];
         if (ids && !ids.includes(item.id)) return [];
@@ -222,6 +225,10 @@ function memoryPublished(
         if (doc.type === 'article' && doc.profile === 'edition' && !doc.delivery.web) return [];
         if (listId && memoryEditionList(s, item, doc) !== listId) return [];
         if (doc.access.level !== 'public' && !restricted) return [];
+        if (words) {
+          const found = searchEntry(doc, locale);
+          if (!found || !matchesSearch(found, words)) return [];
+        }
         if (sectionId && (doc.type !== 'article' || doc.sectionId !== sectionId)) return [];
         if (
           podcast &&

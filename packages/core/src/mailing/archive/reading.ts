@@ -9,6 +9,7 @@
 import { UseCaseError } from '../../errors.js';
 import { getPublished } from '../../content/public.js';
 import type { TransactionContext } from '../../ports.js';
+import { t } from '../../i18n/index.js';
 import { archiveSlugs } from '../archive.js';
 
 export interface NewsletterReading {
@@ -22,6 +23,13 @@ export interface NewsletterReading {
     archiveSlugs: Record<string, string>;
   } | null;
 }
+
+/**
+ * Whether an archive still has the title it was made with: then it names no newsletter, and a
+ * sentence that would call it by name says whose newsletter it is instead.
+ */
+export const isDefaultArchiveTitle = (title: string, locale: string) =>
+  title === t(locale, 'mail.archive.title');
 
 export async function newsletterReading(
   ctx: TransactionContext,

@@ -10,6 +10,43 @@ import { ADMIN, login } from '../login';
 import { isA11y } from '../project';
 import { subscribeFromEdition } from './subscribe';
 
+const PROMISE = {
+  nl: 'Elke maand het nieuws van de stad.',
+  en: 'News from the city every month.',
+};
+
+const SEARCH = {
+  nl: {
+    label: 'Zoek in deze nieuwsbrief',
+    word: 'agenda',
+    one: '1 editie met ‘agenda second’.',
+    none: 'Geen editie met ‘zonderantwoord’.',
+  },
+  en: {
+    label: 'Search this newsletter',
+    word: 'agenda',
+    one: '1 edition with ‘agenda second’.',
+    none: 'No edition with ‘zonderantwoord’.',
+  },
+};
+
+/** A paragraph with a link in it. */
+const linked = (text: string, slug: string) => ({
+  type: 'doc' as const,
+  content: [
+    {
+      type: 'paragraph' as const,
+      content: [
+        {
+          type: 'text' as const,
+          text: `${text} ${slug}`,
+          marks: [{ type: 'link' as const, attrs: { href: 'https://example.org/agenda' } }],
+        },
+      ],
+    },
+  ],
+});
+
 export async function exerciseNewsletterArchive(page: Page) {
   const list = `archive-${randomBytes(4).toString('hex')}`;
   const nl = `nieuws-${list}`;
@@ -34,14 +71,25 @@ export async function exerciseNewsletterArchive(page: Page) {
       path: test.info().outputPath('archive-list-nl-320-200.png'),
       fullPage: true,
     });
+  // The archive's editor says what its introduction is for; the site writes no promise itself.
+  await row.getByRole('link', { name: 'Archiefpagina bewerken' }).click();
+  await expect(page.locator('[id="lead.nl-hint"]')).toContainText('hoe vaak');
+  await expect(page.locator('[id="lead.nl"]')).toHaveValue('');
   await withInvoker(async (invoker) => {
     const actor = systemPrincipal(await tenantId(), 'archive-probe');
     const archive = await invoker.run(useCases.getArchive, actor, { list });
-    const { item } = await invoker.run(useCases.getItem, actor, { itemId: archive.pageId! });
+    const { item, revision } = await invoker.run(useCases.getItem, actor, {
+      itemId: archive.pageId!,
+    });
+    const promised = await invoker.run(useCases.updateItem, actor, {
+      itemId: item.id,
+      baseRevisionId: revision.id,
+      document: { ...revision.document, lead: PROMISE },
+    });
     for (const locale of ['nl', 'en'])
       await invoker.run(useCases.publishItem, actor, {
         itemId: item.id,
-        revisionId: item.latestRevisionId,
+        revisionId: promised.revision.id,
         locale,
       });
     for (const slug of [`${list}-first`, `${list}-second`]) {
@@ -56,11 +104,19 @@ export async function exerciseNewsletterArchive(page: Page) {
             nl: `Een editie voor de hele stad ${slug}`,
             en: `An edition for the whole city ${slug}`,
           },
+          lead: { nl: `Kort over ${slug}.`, en: `In short, ${slug}.` },
           blocks: [
             {
               type: 'heading',
               version: 1,
               props: { text: { nl: 'Nieuws uit de stad', en: 'News from the city' } },
+            },
+            // A link between the button and the form: one Tab after the button reaches the form
+            // only when the button really leads there.
+            {
+              type: 'rich-text',
+              version: 1,
+              props: { content: { nl: linked('De agenda', slug), en: linked('The agenda', slug) } },
             },
           ],
           delivery: { email: { listId: list, subject: { nl: slug, en: slug } } },
@@ -118,6 +174,7 @@ export async function exerciseNewsletterArchive(page: Page) {
     await setTextSize(page, '200%');
     await layoutGate(page, 'newsletter archive');
     await expectNoAxeViolations(page);
+    await searchArchive(page, { list, archive, locale: prefix ? 'en' : 'nl' });
     const rss = await page.request.get(`/probe${prefix}/${archive}/feed.xml`);
     expect(rss.status()).toBe(200);
     expect(await rss.text()).toContain(`/${archive}/${list}-first`);
@@ -133,6 +190,51 @@ export async function exerciseNewsletterArchive(page: Page) {
         path: `/${archive}/${list}-second`,
       },
       name: list,
+      promise: PROMISE[locale],
     });
   }
+}
+
+/** Looks for an edition by a word of its text, as a visitor: by keyboard, and back again. */
+async function searchArchive(
+  page: Page,
+  { list, archive, locale }: { list: string; archive: string; locale: 'nl' | 'en' }
+) {
+  const t = SEARCH[locale];
+  const main = page.locator('main');
+  await expect(main.locator('.overview-introduction')).toHaveCount(2);
+  const field = main.getByRole('searchbox', { name: t.label });
+  const ask = async (question: string) => {
+    await field.fill(question);
+    await field.press('Enter');
+    await expect(page).toHaveURL(new RegExp(`/${archive}\\?q=`));
+    await expect(field).toHaveValue(question);
+  };
+  await ask(`${t.word} second`);
+  await expect(main).toContainText(t.one);
+  await expect(main.locator('.overview-item')).toHaveCount(1);
+  await expect(main.locator(`a[href$="/${archive}/${list}-second"]`)).toBeVisible();
+  await expect(page.locator('head meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+  await expect(page.locator('head link[rel="canonical"]')).toHaveAttribute(
+    'href',
+    new RegExp(`/${archive}$`)
+  );
+  const answer = await page.request.get(page.url());
+  expect(answer.headers()['x-robots-tag']).toBe('noindex');
+  await ask('zonderantwoord');
+  await expect(main).toContainText(t.none);
+  await setTextSize(page, '200%');
+  await layoutGate(page, 'newsletter archive without an answer');
+  await expectNoAxeViolations(page);
+  if (isA11y())
+    await page.screenshot({
+      path: test.info().outputPath(`archive-search-${archive}-320-200.png`),
+      fullPage: true,
+    });
+  // The browser's way back keeps the question before; the link leads to every edition.
+  await page.goBack();
+  await expect(field).toHaveValue(`${t.word} second`);
+  await main.locator('.overview-found a').click();
+  await expect(page).toHaveURL(new RegExp(`/${archive}$`));
+  await expect(main.locator('.overview-item')).toHaveCount(2);
 }

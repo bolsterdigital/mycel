@@ -25,6 +25,7 @@
     preview = null,
     anchor,
     labels = 'above',
+    intro,
   }: {
     form: RenderForm;
     variant: 'default' | 'card';
@@ -36,6 +37,8 @@
     anchor?: string;
     /** Where the labels of text fields stand; `compact` is the campaign action area's alone. */
     labels?: 'above' | 'compact';
+    /** What the visitor signs up for, in the block so a link to it shows both. */
+    intro?: string | undefined;
   } = $props();
 
   // A label inside a field suits a line of text someone types. A date shows its own pattern, a
@@ -71,6 +74,7 @@
     <!-- A membership form whose tier sells nothing now takes no member: no form to fill in. -->
     <p>{model.copy.membershipUnavailable}</p>
   {:else}
+    {#if intro}<p class="form-intro">{intro}</p>{/if}
     <form
       method="post"
       class="signup"

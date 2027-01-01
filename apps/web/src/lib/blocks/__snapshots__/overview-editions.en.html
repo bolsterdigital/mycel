@@ -1,13 +1,32 @@
 <section id="block-overview-editions" class="block overview overview-list width-wide">
+  <search class="svelte-tbvg6b">
+    <form class="search-form" method="get" action="/en/overview">
+      <label for="q-block-overview-editions">Search this newsletter</label>
+      <div class="search-row">
+        <input
+          id="q-block-overview-editions"
+          name="q"
+          type="search"
+          value=""
+          maxlength="200"
+          autocomplete="off"
+          enterkeyhint="search"
+        />
+        <button type="submit" class="button svelte-tbvg6b">Search</button>
+      </div>
+    </form>
+  </search>
   <ul class="overview-items">
     <li class="overview-item">
       <a href="/en/articles/post-1">Post 1</a>
       <time class="overview-date" datetime="2026-11-01">November 1, 2026</time>
+      <p class="overview-introduction">Summary 1.</p>
     </li>
     <li class="overview-item">
       <a href="/en/articles/post-2">Post 2</a>
       <time class="overview-date" datetime="2026-11-02">November 2, 2026</time>
       <span class="overview-access">Members only</span>
+      <p class="overview-introduction">Summary 2.</p>
     </li>
   </ul>
   <nav class="overview-pages" aria-label="More in this overview">

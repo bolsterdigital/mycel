@@ -120,7 +120,7 @@ export interface PublishedEntry {
  * narrows to pages with the `event` profile and a start, and orders by that start instead.
  * `dossierId` keeps the members whose published revision names that dossier (MY-260); `profile`
  * keeps the items with that profile. A newsletter edition (ADR 042 rule 1) is left out unless
- * `profile` is `edition`, so no overview, section archive, feed or read-more lists one by chance.
+ * `profile` is `edition` or `editions` is set, so no overview, section archive, feed or read-more lists one by chance.
  */
 export interface PublishedCardFilter {
   locale: string;
@@ -131,6 +131,13 @@ export interface PublishedCardFilter {
   dossierId?: string | undefined;
   profile?: ContentProfile | undefined;
   listId?: string | undefined;
+  /** Also newsletter editions on the web, beside everything else: for a list that names its items. */
+  editions?: boolean | undefined;
+  /**
+   * Search tokens (`queryTokens`) the published revision must carry for a visitor: the index and
+   * the rule of `searchPublished` without a reader, so a restricted item matches on its teaser.
+   */
+  words?: readonly string[] | undefined;
   /** Articles whose published revision names this person among its authors. */
   authorId?: string | undefined;
   /** Canonical tags (`canonicalTag`), all required. */

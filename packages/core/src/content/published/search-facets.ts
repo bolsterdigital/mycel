@@ -22,6 +22,12 @@
 
 import { z } from 'zod';
 
+/**
+ * The longest question anyone may ask, here and in a newsletter's archive. In this file because
+ * the overview reads it while loading, when `search.ts` may still be waiting on the overview.
+ */
+export const MAX_SEARCH_QUERY = 200;
+
 export const SearchKind = z.enum(['page', 'article', 'media']);
 export type SearchKind = z.infer<typeof SearchKind>;
 export const SEARCH_KINDS = SearchKind.options;

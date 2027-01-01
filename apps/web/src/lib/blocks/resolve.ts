@@ -93,6 +93,7 @@ import { videoPlayerUrl, videoUrl, type RenderEvent, type RenderMeta } from './m
 import { vacancyCardText } from '../public/vacancy.js';
 import { cardRecording } from './recording.js';
 import { overviewQuery, renderOverviewFilters } from './overview-filters.js';
+import { archivePaging, editionList, searchedOverview } from './overview-search.js';
 
 /** Where the resolver reads tenant data; `runtimeSource` is the real one, tests may stub it. */
 export interface ResolveSource {
@@ -125,7 +126,8 @@ export interface ResolveSource {
     props: BlockProps<'overview'>,
     locale: string,
     page: number,
-    filters?: VacancyFilterSelection
+    filters?: VacancyFilterSelection,
+    question?: string
   ): Promise<Overview>;
 }
 
@@ -184,8 +186,8 @@ export function runtimeSource(deps: {
     landingCampaign: (itemId) => readIn(uow, reader, (ctx) => landingCampaignOf(ctx, itemId)),
     stories: (props, locale) =>
       readIn(uow, reader, (ctx) => storiesOf(ctx, props, locale, defaultLocale)),
-    overview: (props, locale, page, filters) =>
-      invoker.run(useCases.getOverview, reader, { props, locale, page, filters }),
+    overview: (props, locale, page, filters, question) =>
+      invoker.run(useCases.getOverview, reader, { props, locale, page, filters, question }),
     itemPath: (itemId, locale) =>
       readIn(uow, reader, (ctx) => publicItemPath(ctx, itemId, locale, defaultLocale)),
   };
@@ -383,6 +385,8 @@ export async function resolveDocument(
      */
     page?: number;
     vacancyFilters?: VacancyFilterSelection;
+    /** What a visitor looks for in the page's archive of newsletter editions (`?q=`). */
+    question?: string;
     path?: string;
     videoRoute?: string;
     /** The site's time zone for an overview's dates; UTC where a caller has none. */
@@ -481,6 +485,7 @@ export async function resolveDocument(
   // An overview reads its list once per block (one query for the list, one for the pins); only a
   // block with an archive follows `?p=`, so a second overview on the page stays on page 1.
   const page = options.page ?? 1;
+  const searched = searchedOverview(blocks);
   const overviews = new Map<string, Overview>();
   for (const b of blocks) {
     if (b.type !== 'overview') continue;
@@ -488,7 +493,8 @@ export async function resolveDocument(
       b.props,
       locale,
       b.props.archive ? page : 1,
-      options.vacancyFilters
+      options.vacancyFilters,
+      b.id === searched ? options.question : undefined
     )) ?? {
       entries: [],
       older: false,
@@ -624,7 +630,7 @@ export async function resolveDocument(
     : undefined;
   const pageLink = (n: number) => {
     if (options.path === undefined) return null;
-    const paging = new URLSearchParams(n > 1 ? { p: String(n) } : {});
+    const paging = archivePaging(searched ? options.question : undefined, n);
     const query = selection ? overviewQuery(selection, paging) : paging;
     return query.size ? `${options.path}?${query}` : options.path;
   };
@@ -643,6 +649,7 @@ export async function resolveDocument(
           ...(list.filters && options.path !== undefined && options.vacancyFilters
             ? { filters: renderOverviewFilters(list.filters, options.path, locale, defaultLocale) }
             : {}),
+          ...editionList(b.props, list, page, id === searched ? options.path : undefined, locale),
           layout: b.props.layout,
           width: b.props.width,
           entries: list.entries.map((e) => ({
