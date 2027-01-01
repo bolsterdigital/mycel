@@ -88,12 +88,16 @@
     :root[data-admin-nav='rail'] .dreamkit-menu__trigger::after {
       display: none;
     }
-    /* Fixed, as the word beside an icon of the collapsed menu is. The head holds its place in the box
-       that scrolls, and that box cuts off whatever hangs on the head. The menu starts at the top of
-       the window however far the page has scrolled, so this is right under the head. Rejected: a
-       head that scrolls away with the menu in a low window, for a panel that hangs on the frame. */
+    /* On the window, and right under the head, because the menu starts at the top of the window however
+       far the page has scrolled. The head holds its place in the box that scrolls, and that box cuts off
+       whatever hangs on the head; on iPadOS it cuts off a fixed panel as well. So nav.js puts the open
+       panel in the browser's top layer, which has a margin and a colour of its own. Without JavaScript an
+       iPad whose menu scrolls shows a part of the panel. Rejected: a head that scrolls away with the
+       menu in a low window, for a panel that hangs on the frame. */
     .dreamkit-menu > .dreamkit-menu__panel {
       position: fixed;
+      margin: 0;
+      color: inherit;
       inset-block-start: var(--bar-height);
       inset-inline-start: var(--space-0);
       inline-size: min(20rem, 100vw - 2 * var(--space-0));

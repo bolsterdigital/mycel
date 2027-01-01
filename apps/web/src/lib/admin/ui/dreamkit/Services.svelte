@@ -3,6 +3,8 @@
      and words are those of the menu every Dreamkit service shows
      (https://portal.dreamkit.eu/dreamkit-menu/v1/destinations.json); the words stand in the message
      catalogs, as all copy does (ADR 007), so a language added there cannot leave them out.
+     The others open beside the admin, as SiteLink does: on a link to another site WebKit does not ask
+     about words nobody saved, and they would be gone.
      Rejected: reading that file while the admin runs, which makes every screen depend on another
      service, and the renderer that comes with it, whose row for this service leads to `/`. -->
 <script lang="ts">
@@ -33,7 +35,7 @@
   <ul>
     {#each others as { href, label, about } (href)}
       <li>
-        <a class="dreamkit-menu__service" {href}>
+        <a class="dreamkit-menu__service" {href} target="_blank" aria-describedby="new-tab">
           <span class="dreamkit-menu__service-copy">
             <strong>{label}</strong>
             <span class="dreamkit-menu__description">{about}</span>

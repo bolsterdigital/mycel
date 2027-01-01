@@ -87,12 +87,13 @@ The name of the product, as high as the [bar](#bar) beside it, and the way to th
 
 - **Component**: [`MenuHead`](../../apps/web/src/lib/admin/ui/dreamkit/MenuHead.svelte), with [`Services`](../../apps/web/src/lib/admin/ui/dreamkit/Services.svelte) for its rows and [`MenuEnd`](../../apps/web/src/lib/admin/ui/dreamkit/MenuEnd.svelte) for the same rows on a phone.
 - **Tokens**: the look is the stylesheet those services share, [`menu.css`](../../apps/web/src/lib/admin/ui/dreamkit/menu.css), with the colours of the admin. The panel is the same popover as that of an entry, 20rem wide. This service is in bold on `--color-muted-bg`, with the words "You are here".
-- It opens and closes as the panel of an entry does, and hangs on the window, right under the head. The head holds its place in a box that scrolls, and that box would cut off a panel that hangs on the head.
+- It opens and closes as the panel of an entry does, and hangs on the window, right under the head. The head holds its place in a box that scrolls, and that box cuts off what hangs on the head, on iPadOS even a panel that is `fixed`. So [`nav.js`](../../apps/web/static/_admin/nav.js) puts the open panel in the top layer of the browser. Without JavaScript an iPad whose menu scrolls shows only a part of it.
+- **The portal, the guides and support open in a tab of their own**, as every link out of the admin does, and say so to a screen reader. Safari does not ask about unsaved words when a link leads to another site. The panel closes behind them. This service stays in the same tab.
 - In the collapsed menu the head is its grid, with its word beside it as at every other icon.
 - **Below 60rem** there is no head. The services are the last rows of the menu, in sight without another press.
 - **Do** take over a new version of the shared stylesheet whole. **Don't** change it: what the admin needs to differ stands in [`dreamkit-menu.css`](../../apps/web/src/lib/admin/ui/dreamkit/dreamkit-menu.css).
 - **Catalogue**: beside `_ui` itself.
-- **In the code: yes.** [`dreamkit-menu.ts`](../../apps/web/e2e/lib/navigation/dreamkit-menu.ts) measures that every row is in the window with nothing over it, in full, beside the collapsed menu, with the menu and the page scrolled and on a phone, and what closes the panel; [`menu-head.test.ts`](../../apps/web/src/lib/admin/ui/dreamkit/menu-head.test.ts) that without the setting the head is the link alone.
+- **In the code: yes.** [`dreamkit-menu.ts`](../../apps/web/e2e/lib/navigation/dreamkit-menu.ts) measures that every row is in the window with nothing over it, in full, beside the collapsed menu, with the menu and the page scrolled and on a phone, that the menu cannot cut the panel off, and what closes it; [`menu-head.test.ts`](../../apps/web/src/lib/admin/ui/dreamkit/menu-head.test.ts) that without the setting the head is the link alone, and which services open in a tab of their own.
 
 ## Page header
 

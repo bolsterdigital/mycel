@@ -12,27 +12,28 @@ import { SHELL } from '../bar/shell.js';
 const html = (part: Component, shell: { locale: string; dreamkit: boolean }) =>
   render(part, { context: new Map([[SHELL, () => shell]]) }).body.replace(/<!--[^]*?-->/g, '');
 
-/** Each service: where it leads, and every word in its row. */
+/** Each service: where it leads, every word in its row, and whether it opens in a tab of its own. */
 const rows = (out: string) =>
   [...out.matchAll(/<a class="dreamkit-menu__service" href="([^"]*)"([^>]*)>([^]*?)<\/a>/g)].map(
     ([, href, attributes, inner]) => [
       href,
       ...[...inner!.matchAll(/>([^<>]*\w[^<>]*)</g)].map(([, words]) => words),
       ...(attributes!.includes('aria-current="true"') ? ['current'] : []),
+      ...(/ target="_blank" aria-describedby="new-tab"/.test(attributes!) ? ['new tab'] : []),
     ]
   );
 
 const SERVICES = {
   nl: [
-    ['https://portal.dreamkit.eu/', 'Portaal', 'Projecten en facturen'],
-    ['https://docs.dreamkit.eu/', 'Docs', 'Handleidingen en Academy'],
-    ['https://support.dreamkit.eu/', 'Support', 'Vragen stellen en volgen'],
+    ['https://portal.dreamkit.eu/', 'Portaal', 'Projecten en facturen', 'new tab'],
+    ['https://docs.dreamkit.eu/', 'Docs', 'Handleidingen en Academy', 'new tab'],
+    ['https://support.dreamkit.eu/', 'Support', 'Vragen stellen en volgen', 'new tab'],
     ['/admin?all', 'Dreamkit CMS', 'Je website beheren', 'Je bent hier', 'current'],
   ],
   en: [
-    ['https://portal.dreamkit.eu/', 'Portal', 'Projects and invoices'],
-    ['https://docs.dreamkit.eu/', 'Docs', 'Guides and Academy'],
-    ['https://support.dreamkit.eu/', 'Support', 'Ask and follow up on questions'],
+    ['https://portal.dreamkit.eu/', 'Portal', 'Projects and invoices', 'new tab'],
+    ['https://docs.dreamkit.eu/', 'Docs', 'Guides and Academy', 'new tab'],
+    ['https://support.dreamkit.eu/', 'Support', 'Ask and follow up on questions', 'new tab'],
     ['/admin?all', 'Dreamkit CMS', 'Manage your website', 'You are here', 'current'],
   ],
 };
