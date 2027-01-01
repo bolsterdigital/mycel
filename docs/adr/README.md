@@ -54,6 +54,7 @@ The contract the code is built against. Mycel, in these records and the other do
 | 047 | [A site can be closed: visitors get one fixed page, its team views it with a pass](047-closed-site.md)                                                          | accepted |
 | 048 | [A supporter hears exclusive episodes through a personal feed address](048-a-podcast-feed-for-supporters.md)                                                    | accepted |
 | 049 | [A first name shows on the site only with a consent of its own](049-consent-to-show-a-first-name.md)                                                            | accepted |
+| 050 | [The form of a paywall is a message; only an article's access closes its text](050-forms-of-the-paywall.md)                                                     | accepted |
 
 ## Summary of the frozen decisions
 
@@ -83,6 +84,7 @@ One line per decision, for orientation before a change; the ADR itself wins wher
 - **A site is open only when its own setting (`visibility`) and the hoster's right (`public_site`) both say so; a closed site answers every address with one fixed page that shows nothing of the site, except a short list of signed links in code; a member views it with a pass tied to the browser that began, which carries no right and falls outside the Invoker** (ADR 047).
 - **A supporter's personal podcast feed is an address signed over a row, one per supporter and podcast; the database holds no secret, every request asks the grants again, the feed stands while the access does, a file has a key of its own that never opens the feed, and only the signed-in reader makes, renews or ends an address** (ADR 048).
 - **A first name may show beside a recent act only with a consent of its own: field type `name-consent` on a campaign's form, never ticked beforehand or required, recorded on the submission alone with the fingerprint of the words, cleared by withdrawal and gone with the submission** (ADR 049).
+- **The form of a paywall (`none`, `closable`, `metered`, `hard`) is a site setting that no access decision reads: a soft form is a message over an article that stays public in every output, counted in the browser only, and the site chooses whether the newsletter or only a subscription opens a metered article; `hard` gives new articles their own access, and changing the form opens or closes nothing that is published** (ADR 050).
 - **Tenants resolve from the hostname; custom domains are tenant data with on-demand TLS; admin never runs on tenant domains** (ADR 014).
 - **One edition; features and limits are an `entitlements` document per tenant, enforced in core; prices never in this repo.** A limit is hard unless the document names it in `soft_limits`, which only supporters and monthly mail can be, mail with a ceiling. Without the switch `single_step_login` an operator needs a second login step (ADR 015).
 - **Readers are supporters with a magic-link session; content access is enforced server-side, teaser plus prompt for everyone else** (ADR 016).
