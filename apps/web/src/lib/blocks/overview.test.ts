@@ -291,3 +291,86 @@ describe('a card without an image', () => {
     expect(await cards()).not.toContain('campaign-card-image');
   });
 });
+
+// The search of a newsletter's archive: where it stands, what it says and that a question stays
+// while paging. What a question finds is proven over both adapters by `observeNewsletterArchive`.
+describe('the search of a newsletter archive', () => {
+  const editions = (id: string, more: Record<string, unknown> = {}) =>
+    block(id, { source: 'edition', archive: true, limit: '12', layout: 'list', ...more });
+
+  async function searched(
+    { total, page = 1, question }: { total: number; page?: number; question?: string },
+    blocks = [editions('a')]
+  ) {
+    const asked: (string | undefined)[] = [];
+    const resolved = await resolveDocument(
+      {
+        form: async () => null,
+        media: async () => null,
+        itemPath: async () => null,
+        overview: async (_props, _locale, p, _filters, q) => {
+          asked.push(q);
+          const left = Math.max(0, total - (p - 1) * 12);
+          const entries = Array.from({ length: Math.min(left, 12) }, () => ({
+            ...entry(1),
+            summary: 'Een korte intro.',
+          }));
+          return {
+            entries,
+            older: left > 12,
+            ...(q ? { search: { question: q, total } } : {}),
+          };
+        },
+      },
+      { locale: 'nl', title: 'Nieuwsbrief', blocks: blocks.map((b) => projectBlock(b, 'nl')) },
+      {
+        base: '/probe',
+        fallbackLocale: 'nl',
+        path: '/nieuwsbrief',
+        page,
+        ...(question ? { question } : {}),
+        timeZone: 'Europe/Amsterdam',
+      }
+    );
+    return { asked, resolved, html: render(Blocks, { props: { model: resolved } }).body };
+  }
+
+  it('offers a search from the second edition on, and shows each introduction', async () => {
+    for (const total of [0, 1]) expect((await searched({ total })).html).not.toContain('<search');
+    for (const total of [2, 13, 40]) {
+      const { html } = await searched({ total });
+      expect(html).toMatch(/<form[^>]*method="get"[^>]*action="\/probe\/nieuwsbrief"/);
+      expect(html).toContain('Zoek in deze nieuwsbrief');
+      expect(html).toContain('Een korte intro.');
+    }
+  });
+
+  it('keeps the question while paging, and says how many editions answer it', async () => {
+    const first = await searched({ total: 13, question: 'kade & haven' });
+    expect(first.html).toContain('13 edities met ‘kade &amp; haven’.');
+    expect(first.html).toContain('value="kade &amp; haven"');
+    expect(first.html).toContain('href="/probe/nieuwsbrief?q=kade+%26+haven&amp;p=2"');
+    const second = await searched({ total: 13, question: 'kade & haven', page: 2 });
+    expect(second.html).toContain('href="/probe/nieuwsbrief?q=kade+%26+haven"');
+    expect((await searched({ total: 1, question: 'kade' })).html).toContain('1 editie met ‘kade’.');
+  });
+
+  it('gives a question without an answer a way back to every edition', async () => {
+    const { html } = await searched({ total: 0, question: 'niets' });
+    expect(html).toContain('Geen editie met ‘niets’.');
+    expect(html).toContain('<a href="/probe/nieuwsbrief">Alle edities</a>');
+    expect(html).not.toContain('<ul');
+  });
+
+  it('asks the first archive of editions only, and no other list', async () => {
+    const news = block('n', { archive: false });
+    const chosen = editions('b');
+    const { asked, html } = await searched({ total: 3, question: 'kade' }, [
+      news,
+      editions('a'),
+      chosen,
+    ]);
+    expect(asked).toEqual([undefined, 'kade', undefined]);
+    expect(html.match(/<search/g)).toHaveLength(1);
+  });
+});

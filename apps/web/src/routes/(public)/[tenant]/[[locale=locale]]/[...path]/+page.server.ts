@@ -37,6 +37,7 @@ import { NO_STORE, itemCacheHeaders } from '#lib/server/http/http-cache.js';
 import { forwardOldAddress } from '#lib/server/public/old-address.js';
 import { loadPublicItem } from '#lib/server/public/public-page.js';
 import { feedLinks } from '#lib/server/public/text/feed.js';
+import { searchQuery } from '#lib/server/public/search-page.js';
 import { pageviewTag } from '#lib/server/public/scripts/analytics.js';
 import { pagePlacement } from '#lib/server/public/scripts/integrations.js';
 import { overviewQuery, readVacancyFilters } from '#lib/blocks/overview-filters.js';
@@ -82,13 +83,15 @@ export const load: PageServerLoad = async ({
     route.thanks ? 1 : pageOf(url),
     cookies,
     route.thanks ? undefined : readVacancyFilters(url.searchParams),
-    route.thanks ? undefined : { referrer: request.headers.get('referer'), url }
+    route.thanks ? undefined : { referrer: request.headers.get('referer'), url },
+    route.thanks ? undefined : searchQuery(url.searchParams.get('q'))
   ).catch(async (e: unknown) => {
     // Nothing published here: an old address of an item forwards to it.
     if (isHttpError(e, 404) && !route.thanks)
       await forwardOldAddress(site, route, locale, url, setHeaders);
     throw e;
   });
+  if (!route.thanks && view.head.noindex) setHeaders({ 'x-robots-tag': 'noindex' });
   const canonicalPath = contentPath(view.item, locale, site.tenant.defaultLocale);
   const canonicalHere = sitePath(site, canonicalPath);
   if (

@@ -13,13 +13,15 @@
      hidden counter shows nothing. The list layout names a phase other than open after the title.
      An event keeps its moment in both: a sign-up for an evening says when the evening is.
      With an archive the block ends in plain page links (`?p=2`), no JavaScript. An empty overview
-     renders nothing unless its visitor filters can still be changed. -->
+     renders nothing unless its visitor filters can still be changed. An archive of newsletter
+     editions has a search field on top, and its list shows each edition's introduction. -->
 <script lang="ts">
   import { headingTag } from './headings.js';
   import type { RenderBlock, RenderModel } from './model.js';
   import { withBase } from './rich-text.js';
   import ArticleCard from './ArticleCard.svelte';
   import OverviewFilters from './OverviewFilters.svelte';
+  import OverviewSearch from './OverviewSearch.svelte';
   import CampaignCount from './CampaignCount.svelte';
   import { sizesOf } from './sizes.js';
 
@@ -43,9 +45,14 @@
   const sizes = $derived(sizesOf(model.layout));
 </script>
 
-{#if block.entries.length || block.filters}
+{#if block.entries.length || block.filters || block.search}
   <section id={anchor} class="block overview overview-{block.layout} width-{block.width}">
     {#if block.filters}<OverviewFilters filters={block.filters} base={model.base} />{/if}
+    {#if block.search}<OverviewSearch
+        search={block.search}
+        base={model.base}
+        id={anchor ?? block.id}
+      />{/if}
     {#if block.entries.length}
       <ul class="overview-items">
         {#each block.entries as entry, i (entry.id)}
@@ -118,6 +125,9 @@
                 <time class="overview-date" datetime={entry.date.iso}>{entry.date.label}</time>
               {/if}
               {#if entry.restricted}<span class="overview-access">{copy.restricted}</span>{/if}
+              {#if block.introductions && entry.summary}<p class="overview-introduction">
+                  {entry.summary}
+                </p>{/if}
             {/if}
           </li>
         {/each}

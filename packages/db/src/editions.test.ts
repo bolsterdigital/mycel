@@ -51,6 +51,19 @@ describe.skipIf(skip)('newsletter editions in Postgres (ADR 042)', () => {
       expect(await observeNewsletterArchive(invoker, uow, adminOf(tenant.id))).toEqual(
         expectedNewsletterArchive
       );
+      // An index row from before mail-only editions were left out finds nothing either.
+      await sql`
+        insert into content_search
+          (tenant_id, item_id, revision_id, locale, title, body, teaser, access_level, tier_ids,
+           section_id, profile)
+        select i.tenant_id, i.id, l.published_revision_id, l.locale,
+               array_to_tsvector(array['ouderij']), array_to_tsvector(array['ouderij']), null,
+               'public', '{}'::uuid[], null, 'edition'
+        from content_items i join content_item_locales l on l.item_id = i.id
+        where i.tenant_id = ${tenant.id} and i.slug = 'by-mail'`.execute(owner);
+      const visitor = anonymousPrincipal(tenant.id, ['content:read']);
+      const old = { q: 'ouderij', locale: 'nl' };
+      expect((await invoker.run(useCases.findPublished, visitor, old)).total).toBe(0);
     } finally {
       await app.destroy();
       await owner.destroy();

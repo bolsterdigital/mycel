@@ -121,7 +121,14 @@ export async function ensureArchivePage(
       {
         type: 'overview',
         version: 1,
-        props: { source: 'edition', listId: form.list, archive: true, limit: '12' },
+        props: {
+          source: 'edition',
+          listId: form.list,
+          archive: true,
+          limit: '12',
+          layout: 'list',
+          width: 'content',
+        },
       },
     ],
   });

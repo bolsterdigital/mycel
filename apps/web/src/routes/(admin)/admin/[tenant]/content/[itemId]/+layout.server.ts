@@ -7,7 +7,8 @@
 // Rejected: the edit route's load (past its ceiling, scripts/gates/file-size.test.mjs), and
 // repeating the page's checks here (two places to keep the same answer in step).
 // An article's newsletter panel (lib/server/mail/newsletter.ts) loads here for the
-// same reasons, with its outcome from `?newsletter=`.
+// same reasons, with its outcome from `?newsletter=`. So does the hint under the intro of a
+// newsletter's archive page, which says what belongs there instead of a made-up first sentence.
 import { adminTimeZone } from '#lib/server/admin/admin.js';
 import {
   CAMPAIGN_OUTCOMES,
@@ -22,7 +23,8 @@ import {
   newsletterOutcome,
   newsletterPanel,
 } from '#lib/server/mail/newsletter.js';
-import { langOf } from '../../../../../../i18n/index.js';
+import { isArchivePage } from '#lib/server/mail/archive-page.js';
+import { langOf, ui } from '../../../../../../i18n/index.js';
 import type { LayoutServerLoad } from './$types';
 
 export const load: LayoutServerLoad = async ({ parent, locals, params, url, cookies }) => {
@@ -40,7 +42,9 @@ export const load: LayoutServerLoad = async ({ parent, locals, params, url, cook
       zone,
     });
     const outcome = newsletterOutcome(url.searchParams.get('newsletter'));
+    const archive = await isArchivePage(locals.principal!, params.itemId);
     return {
+      leadHint: archive ? ui(langOf(locals))('admin.content.field.lead.archive') : undefined,
       campaign: null,
       newsletter: newsletter && {
         panel: newsletter,
@@ -54,6 +58,7 @@ export const load: LayoutServerLoad = async ({ parent, locals, params, url, cook
   }
   const outcome = campaignOutcome(url.searchParams.get('campaign'));
   return {
+    leadHint: undefined,
     newsletter: null,
     campaign: {
       panel,

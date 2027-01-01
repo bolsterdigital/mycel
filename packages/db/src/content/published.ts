@@ -15,6 +15,7 @@ import { sql, type Kysely } from 'kysely';
 import type { ContentRepository, ContentType, PublishedEntry } from '@mycel/core';
 import type { Database } from '../infra/schema.js';
 import { readableDocument } from './read-document.js';
+import { carriesWords } from './search.js';
 
 type Access = PublishedEntry['access'];
 // Sent editions keep their list through corrections; an edition published directly for a demo
@@ -124,6 +125,8 @@ export function publishedCards(trx: Kysely<Database>): ContentRepository['publis
       dossierId,
       profile,
       listId,
+      editions,
+      words,
       authorId,
       tags,
       ids,
@@ -185,7 +188,8 @@ export function publishedCards(trx: Kysely<Database>): ContentRepository['publis
         ${podcast ? sql`and i.type = 'article' and r.document @> ${JSON.stringify({ podcast: { podcastId: podcast.id, kind: podcast.kind } })}::jsonb` : sql``}
         ${dossierId ? sql`and r.document->'dossiers' @> ${JSON.stringify([{ itemId: dossierId }])}::jsonb` : sql``}
         ${profile ? sql`and i.profile = ${profile}` : sql``}
-        ${profile === 'edition' ? sql`and coalesce((r.document#>>'{delivery,web}')::boolean, true)` : sql`and i.profile is distinct from 'edition'`}
+        ${profile === 'edition' || editions ? sql`and (i.profile is distinct from 'edition' or coalesce((r.document#>>'{delivery,web}')::boolean, true))` : sql`and i.profile is distinct from 'edition'`}
+        ${words ? carriesWords(words) : sql``}
         ${listId ? sql`and ${editionList} = ${listId}` : sql``}
         ${authorId ? sql`and i.type = 'article' and r.document->'authorIds' @> ${JSON.stringify([authorId])}::jsonb` : sql``}
         ${tags?.length ? sql`and i.type = 'article' and r.document->'tags' @> ${JSON.stringify(tags)}::jsonb` : sql``}

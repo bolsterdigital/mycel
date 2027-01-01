@@ -125,6 +125,7 @@
         "apps/web/src/lib/server/mail/edition-workspace.ts",
         "apps/web/src/lib/server/mail/follow.ts",
         "apps/web/src/lib/server/public/forms/follow-form.ts",
+        "apps/web/src/lib/server/mail/archive-page.ts",
         "apps/web/src/lib/server/mail/newsletter.ts",
         "apps/web/src/lib/server/mail/sender.ts",
         "apps/web/src/lib/server/mail/welcome.ts",

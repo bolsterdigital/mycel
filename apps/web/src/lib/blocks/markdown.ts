@@ -169,7 +169,7 @@ export function renderMarkdown(model: RenderModel, options: MarkdownOptions): st
               const detail = facts.filter(Boolean).join(', ');
               return [
                 `- ${link(e.title, e.href)}${detail ? ` (${md(detail)})` : ''}`,
-                ...((b.layout === 'cards' || e.leadStory) && e.summary
+                ...((b.layout === 'cards' || e.leadStory || b.introductions) && e.summary
                   ? [`  ${md(e.summary)}`]
                   : []),
               ].join('\n');
@@ -321,7 +321,11 @@ export function renderMarkdown(model: RenderModel, options: MarkdownOptions): st
         return b.caption ? `${line}\n\n*${md(b.caption)}*` : line;
       }
       case 'form':
-        return b.form ? link(b.form.submitLabel, options.canonicalUrl) : null;
+        return b.form
+          ? [b.intro && md(b.intro), link(b.form.submitLabel, options.canonicalUrl)]
+              .filter(Boolean)
+              .join('\n\n')
+          : null;
       case 'campaign-card':
         if (!b.campaign) return null;
         return [

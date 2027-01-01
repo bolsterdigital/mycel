@@ -310,8 +310,8 @@
     value={v(name)}
   />
 {/snippet}
-{#snippet area(name: string, label: string, max: number)}
-  <Field id={name} {label} locale={data.locale}>
+{#snippet area(name: string, label: string, max: number, hint?: string)}
+  <Field id={name} {label} {hint} hintInline locale={data.locale}>
     {#snippet control(attributes)}
       <textarea {name} maxlength={max} rows="3" {...attributes}>{v(name)}</textarea>
     {/snippet}
@@ -542,7 +542,7 @@
         required={work === defaultLocale}
       />
       {@render translateLinks('title', 'title', work, t('admin.content.field.title'))}
-      {@render area(`lead.${work}`, t('admin.content.field.lead'), 1000)}
+      {@render area(`lead.${work}`, t('admin.content.field.lead'), 1000, data.leadHint)}
       {@render translateLinks('lead', 'lead', work, t('admin.content.field.lead'))}
       <ProfileFields {data} {work} {v} />
       <HeaderImageFields

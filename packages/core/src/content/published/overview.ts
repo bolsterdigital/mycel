@@ -40,7 +40,14 @@
 // show: archiving is how a site takes one out of its public history.
 //
 // Editions (ADR 042 rule 1): every list here leaves a newsletter edition out (`publishedCards`)
-// unless it asks for the profile `edition`, which only the source `edition` does.
+// unless it asks for the profile `edition`, which only the source `edition` does. A fixed
+// selection shows the editions an editor chose by hand, because it names its items.
+//
+// An archive of editions can be searched (`question`): the same list, newest first, narrowed to
+// the editions that carry every word. It asks the site search's index as a visitor, whoever
+// reads, so the page stays one public cache entry and the text of a restricted edition finds
+// nothing. Pins take their place in the order then. Rejected: the site search with a filter on
+// the list (it orders by the latest publication, so a corrected edition would jump to the top).
 
 import { z } from 'zod';
 import { ImagePlacement, placementFor } from '../../media/placement.js';
@@ -57,6 +64,8 @@ import { effectiveOf, type ChainSite } from '../header/effective.js';
 import { cardDocument } from '../access/projection.js';
 import { OverviewProps } from '../blocks/overview.js';
 import { publicSection } from '../public.js';
+import { queryTokens } from './search.js';
+import { MAX_SEARCH_QUERY } from './search-facets.js';
 import type { PublishedCardRow } from '../ports.js';
 import { CampaignStanding, campaignStandings } from '../../campaigns/card.js';
 import { CardRecording, NO_RECORDINGS, cardRecording, cardRecordings } from './recording.js';
@@ -117,6 +126,8 @@ export const Overview = z.object({
       total: z.number().int().nonnegative(),
     })
     .optional(),
+  /** An archive of editions, searched: the question and how many editions answer it. */
+  search: z.object({ question: z.string(), total: z.number().int().nonnegative() }).optional(),
 });
 export type Overview = z.infer<typeof Overview>;
 
@@ -160,8 +171,11 @@ export async function overviewOf(
   props: OverviewProps,
   locale: string,
   page: number,
-  requested: VacancyFilterSelection = {}
+  requested: VacancyFilterSelection = {},
+  question?: string
 ): Promise<Overview> {
+  if (question && props.source === 'edition' && props.archive && !props.resolved)
+    return searchedEditions(ctx, props, locale, page, question);
   const opening = props.layout === 'opening';
   if (opening && page !== 1) return { entries: [], older: false };
   const limit = Number(props.limit);
@@ -201,6 +215,7 @@ export async function overviewOf(
           ...(props.source === 'edition'
             ? { profile: 'edition' as const, listId: props.listId }
             : {}),
+          ...(props.source === 'selection' ? { editions: true } : {}),
           order: 'newest',
           restricted: !vacancies,
           ...vacancies,
@@ -331,6 +346,42 @@ export async function overviewOf(
   };
 }
 
+/** One page of the editions that carry every word of `question`, newest first. */
+async function searchedEditions(
+  ctx: TransactionContext,
+  props: OverviewProps,
+  locale: string,
+  page: number,
+  question: string
+): Promise<Overview> {
+  const words = queryTokens(question);
+  if (!words.length) return { entries: [], older: false, search: { question, total: 0 } };
+  const limit = Number(props.limit);
+  const filter = {
+    locale,
+    type: 'article' as const,
+    profile: 'edition' as const,
+    listId: props.listId,
+    words,
+    order: props.order,
+    restricted: true,
+    count: true,
+  };
+  const rows = await ctx.content.publishedCards(filter, (page - 1) * limit, limit + 1);
+  const site = (await ctx.siteSettings.images()).value;
+  const { timeZone } = (await ctx.siteSettings.general()).value;
+  const shown = rows.slice(0, limit);
+  const recordings = await cardRecordings(
+    ctx,
+    shown.map((r) => r.document)
+  );
+  return {
+    entries: shown.map((row) => cardEntry(row, false, locale, site, timeZone, recordings)),
+    older: rows.length > limit,
+    search: { question, total: rows[0]?.total ?? 0 },
+  };
+}
+
 /** One page of a campaign index: the pins, then the landing pages of one kind (MY-292). */
 async function campaignIndex(
   ctx: TransactionContext,
@@ -377,12 +428,14 @@ export const getOverview = defineUseCase({
   kind: 'query',
   requires: 'content:read',
   description:
-    "Read what an overview block shows in one locale: an editorial opening shows its chosen article (or the newest available one) with the published header, followed by up to three recent articles; for a fixed selection only its chosen items that are published, in their order; otherwise its pinned items, then the published articles, pages, dossier pages or newsletter editions (which no other source lists) that match its filter (section, tags, dossier) (a restricted one as a teaser card marked `restricted`), or the public landing pages of one kind of campaign that is not archived, each with its phase and public count, newest or oldest first, or open vacancies in first-publication order or closed vacancies by latest closing date, or the upcoming (soonest first) or past (latest first) events on the site's clock now, as cards with featured title, summary, image and, for an event, when and where; page 2 and on continue the list without the pins.",
+    "Read what an overview block shows in one locale: an editorial opening shows its chosen article (or the newest available one) with the published header, followed by up to three recent articles; for a fixed selection only its chosen items that are published, in their order; otherwise its pinned items, then the published articles, pages, dossier pages or newsletter editions (which no other source lists) that match its filter (section, tags, dossier) (a restricted one as a teaser card marked `restricted`), or the public landing pages of one kind of campaign that is not archived, each with its phase and public count, newest or oldest first, or open vacancies in first-publication order or closed vacancies by latest closing date, or the upcoming (soonest first) or past (latest first) events on the site's clock now, as cards with featured title, summary, image and, for an event, when and where; page 2 and on continue the list without the pins. With `question`, an archive of newsletter editions (source `edition`, `archive` on) lists only the editions that carry every word, in the order of the list, with their number in `search`; a restricted edition is found by its teaser.",
   input: z
     .object({
       props: OverviewProps,
       locale: Locale,
       filters: VacancyFilterSelection.optional(),
+      /** Words to find in an archive of editions; ignored for any other list. */
+      question: z.string().max(MAX_SEARCH_QUERY).optional(),
       page: z.number().int().min(1).max(OVERVIEW_MAX_PAGE).default(1),
     })
     .strict(),
@@ -396,7 +449,7 @@ export const getOverview = defineUseCase({
       note: 'The six newest articles of one section.',
     },
   ],
-  async handler(ctx, { props, locale, page, filters }) {
-    return overviewOf(ctx, props, locale, page, filters);
+  async handler(ctx, { props, locale, page, filters, question }) {
+    return overviewOf(ctx, props, locale, page, filters, question?.trim());
   },
 });

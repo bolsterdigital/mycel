@@ -125,17 +125,31 @@ interface Row {
 }
 
 /**
+ * Core's tokens as one prefix `tsquery`. They hold letters and digits only, so a quoted lexeme
+ * needs no escaping; the quote and backslash are doubled all the same, so this line does not rest
+ * on that.
+ */
+const prefixQuery = (tokens: readonly string[]) =>
+  tokens.map((t) => `'${t.replace(/\\/g, '\\\\').replace(/'/g, "''")}':*`).join(' & ');
+
+/**
+ * The condition of `publishedCards` on `words`, over its `l` and `r`: the index row of the
+ * published revision matches for a visitor, so the whole text of a public one or a teaser.
+ */
+export const carriesWords = (words: readonly string[]) => sql`
+  and exists (select 1 from content_search s
+              where s.item_id = l.item_id and s.locale = l.locale and s.revision_id = r.id
+                and ((s.access_level = 'public' and s.body @@ ${prefixQuery(words)}::tsquery)
+                     or s.teaser @@ ${prefixQuery(words)}::tsquery))`;
+
+/**
  * The rows a question matches before filters and page: one fragment for the list and for the
  * counts, so both stand on the same access rule and the same transcript part. It selects the
  * columns both read, with `kind` derived as core's `searchKind` does and the period applied.
  */
 async function matching(trx: Kysely<Database>, q: SearchQuery) {
   const { tokens, locale, reader, libraryId } = q;
-  // Core's tokens hold letters and digits only, so a quoted lexeme needs no escaping; the
-  // quote and backslash are doubled all the same, so this line does not rest on that.
-  const query = tokens
-    .map((t) => `'${t.replace(/\\/g, '\\\\').replace(/'/g, "''")}':*`)
-    .join(' & ');
+  const query = prefixQuery(tokens);
   // `searchOpens`: public, or a reader and `members`, or a reader standing in one of the tiers.
   const opens = reader
     ? sql`(s.access_level in ('public', 'members')
@@ -177,6 +191,10 @@ async function matching(trx: Kysely<Database>, q: SearchQuery) {
     join content_items i on i.id = s.item_id and i.deleted_at is null
     where s.locale = ${locale}
       and ((${opens} and s.body @@ ${query}::tsquery) or s.teaser @@ ${query}::tsquery ${videoBody})
+      -- Rows from before core left a mail-only edition out of the index stand until a rebuild.
+      and (s.profile is distinct from 'edition' or exists (
+        select 1 from content_revisions w
+        where w.id = s.revision_id and coalesce((w.document#>>'{delivery,web}')::boolean, true)))
       ${since ? sql`and l.published_at >= ${since}` : sql``}`;
 }
 

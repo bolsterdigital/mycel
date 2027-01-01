@@ -320,6 +320,8 @@ export const content = {
     'The last part of the address. Leave it empty and it is made from the title. You can change it later.',
   'admin.content.field.title': 'Title',
   'admin.content.field.lead': 'Lead',
+  'admin.content.field.lead.archive':
+    'Say in a sentence or two what readers get, and how often. This intro also stands above the signup form under every edition.',
   'admin.content.field.authors': 'Authors',
   'admin.content.field.section': 'Section',
   'admin.content.field.tags': 'Tags, separated by commas',

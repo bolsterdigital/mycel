@@ -205,7 +205,9 @@ export async function loadPublicItem(
   cookies?: Cookies,
   vacancyFilters?: VacancyFilterSelection,
   /** The request that gets this page, so a form on it can say how the visitor arrived. */
-  visit?: Visit
+  visit?: Visit,
+  /** What a visitor looks for in a newsletter's archive (`?q=`). */
+  question?: string
 ): Promise<PublicItem> {
   const { invoker, uow, conversationCounts } = runtime();
   const { tenant } = site;
@@ -242,6 +244,7 @@ export async function loadPublicItem(
     page: archivePage,
     layout: item.type === 'page' ? item.presentation?.layout : undefined,
     ...(vacancyFilters ? { vacancyFilters } : {}),
+    ...(question ? { question } : {}),
     path: contentPath(item, locale, tenant.defaultLocale),
     timeZone,
     // A reader who gets a restricted item whole plays its recording too (ADR 039, amendment).
@@ -253,6 +256,10 @@ export async function loadPublicItem(
     itemId: item.id,
     ...(item.readerMedia ? { signedMedia: item.readerMedia } : {}),
   });
+  // The form under an edition says what the newsletter promises, as its archive does.
+  for (const block of resolved.blocks)
+    if (block.type === 'form' && block.id === item.edition?.signup && item.edition.promise)
+      block.intro = item.edition.promise;
   let conversationCountsVisible = false;
   if (item.type === 'article' && !restricted) {
     const conversations = resolved.blocks.filter((block) => block.type === 'social-conversation');
@@ -364,7 +371,10 @@ export async function loadPublicItem(
     // An explicit canonical replaces only this link: the alternates stay the item's own paths,
     // since they name its translations here, not the address the editor points search to.
     canonical: item.seo.canonical ?? href(locale),
-    noindex: item.seo.noindex,
+    // An answer to a question is no content of its own, as on the search page.
+    noindex:
+      item.seo.noindex ||
+      resolved.blocks.some((block) => block.type === 'overview' && !!block.search?.question),
     alternates: [
       ...item.locales.map((l) => ({ hreflang: l, href: href(l) })),
       { hreflang: 'x-default', href: href(fallback) },

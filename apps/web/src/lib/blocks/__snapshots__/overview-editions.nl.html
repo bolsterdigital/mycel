@@ -1,13 +1,32 @@
 <section id="block-overview-editions" class="block overview overview-list width-wide">
+  <search class="svelte-tbvg6b">
+    <form class="search-form" method="get" action="/overzicht">
+      <label for="q-block-overview-editions">Zoek in deze nieuwsbrief</label>
+      <div class="search-row">
+        <input
+          id="q-block-overview-editions"
+          name="q"
+          type="search"
+          value=""
+          maxlength="200"
+          autocomplete="off"
+          enterkeyhint="search"
+        />
+        <button type="submit" class="button svelte-tbvg6b">Zoeken</button>
+      </div>
+    </form>
+  </search>
   <ul class="overview-items">
     <li class="overview-item">
       <a href="/articles/bericht-1">Bericht 1</a>
       <time class="overview-date" datetime="2026-11-01">1 november 2026</time>
+      <p class="overview-introduction">Samenvatting 1.</p>
     </li>
     <li class="overview-item">
       <a href="/articles/bericht-2">Bericht 2</a>
       <time class="overview-date" datetime="2026-11-02">2 november 2026</time>
       <span class="overview-access">Voor leden</span>
+      <p class="overview-introduction">Samenvatting 2.</p>
     </li>
   </ul>
   <nav class="overview-pages" aria-label="Meer in dit overzicht">

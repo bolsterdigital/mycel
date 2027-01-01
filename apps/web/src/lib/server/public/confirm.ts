@@ -11,10 +11,11 @@
 // public referrer policy only when the route set none, so this one wins (the e2e suite proves it).
 
 import { negotiateLocale, type ConfirmResult } from '@mycel/core';
-import { fill, ui, type UiKey } from '../../../i18n/index.js';
+import { ui, type UiKey } from '../../../i18n/index.js';
 import { NO_STORE } from '../http/http-cache.js';
 import { sitePath, type Site } from '../site.js';
 import { newsletterLinks } from './archive/newsletter.js';
+import { welcomeBody } from './archive/welcome.js';
 
 export const CONFIRM_HEADERS = { 'cache-control': NO_STORE, 'referrer-policy': 'strict-origin' };
 
@@ -120,7 +121,7 @@ export async function confirmMoment(
     title: t(copy.title),
     body:
       state === 'confirmed' && reading?.name
-        ? fill(t('confirm.ok.newsletter'), { name: reading.name })
+        ? welcomeBody(reading.name, site.tenant.name, locale)
         : t(copy.body),
     links: [reading?.latest, reading?.all].filter((link) => !!link),
   };

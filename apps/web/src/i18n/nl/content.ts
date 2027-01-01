@@ -324,6 +324,8 @@ export const content: Partial<Record<UiKey, string>> = {
     'Het laatste deel van het adres. Leeg laten: dan maken we hem uit de titel. Later te wijzigen.',
   'admin.content.field.title': 'Titel',
   'admin.content.field.lead': 'Intro',
+  'admin.content.field.lead.archive':
+    'Zeg in een of twee zinnen wat lezers krijgen, en hoe vaak. Deze intro staat ook boven het aanmeldformulier onder elke editie.',
   'admin.content.field.authors': 'Auteurs',
   'admin.content.field.section': 'Rubriek',
   'admin.content.field.tags': 'Tags, gescheiden door komma’s',
