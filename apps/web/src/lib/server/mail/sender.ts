@@ -20,7 +20,7 @@ export const SENDING_REFUSED = {
 
 /**
  * A site's sending domain as `mailing.domain.get` reads it, with the sender it gives and, while
- * the site's own domain is new, the most newsletters it starts per 24 hours (`dailyMax`).
+ * the site's own domain has a ceiling, the most newsletters it starts per 24 hours (`dailyMax`).
  */
 export async function sendingDomainOf(principal: Principal) {
   const rt = runtime();

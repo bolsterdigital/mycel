@@ -173,7 +173,7 @@ export async function settleIntent(
   const attempted = intent.attemptedAt.getTime();
   if (now.getTime() < attempted + (deps.reconcileLagMs ?? RECONCILE_LAG_MS)) return 'unknown';
 
-  const found = await deps.mailer.lookup(message, attemptWindow(intent.attemptedAt));
+  const found = await deps.mailer.lookup(message, attemptWindow(intent.attemptedAt), deps.tenantId);
   if (!found) return 'unknown';
 
   const run = runAs(deps, deps.tenantId, intent.subscriber);
@@ -259,7 +259,7 @@ export async function sendOnce(
 
   let providerId: string;
   try {
-    ({ providerId } = await deps.mailer.send(message, key));
+    ({ providerId } = await deps.mailer.send(message, key, event.tenantId));
   } catch (e) {
     // Scrubbed: the provider's message may quote the recipient, and #17c shows this column.
     const error = scrubText(errorMessage(e));

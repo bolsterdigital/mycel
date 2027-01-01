@@ -1,7 +1,8 @@
 // What the provider learned after it accepted a mail (ADR 010 rule 8): the mailbox does not
 // exist, or the reader reported the mail. Mycel reads that at the provider (ADR 005 rule 4), once
 // an hour for the whole installation, and each tenant recognises its own sends by the provider's
-// id under its own RLS context, so no role reads across tenants (ADR 011).
+// id under its own RLS context, so no role reads across tenants (ADR 011). A provider that gives
+// each site an account of its own (`SiteMailFeedback`) is read per site, next to that one reading.
 //
 // A recognised outcome is stored on the send, once, and becomes an event in the supporter's log,
 // `email.bounced` or `email.complained`. The projection folds it into `mailBlock` (supporters/
@@ -20,7 +21,7 @@ import { SOURCE, appendAndFold } from '../../supporters/service.js';
 import { sha1Hex } from '../../util/digest.js';
 import { normalizeEmail } from '../../util/email.js';
 import { EDITION_SUBSCRIBER } from '../edition-delivery.js';
-import type { MailFeedback, MailOutcome } from '../ports.js';
+import type { MailFeedback, MailOutcome, SiteMailFeedback } from '../ports.js';
 
 /** The job this runs as; also the principal's name. */
 export const MAIL_OUTCOMES_JOB = 'mail.outcomes';
@@ -95,38 +96,44 @@ async function recordForTenant(
 
 /**
  * One reading for the whole installation: ask the provider once, then let every tenant record what
- * is its own. Runs whatever a tenant's status: it sends nothing. One tenant's failure does not stop
+ * is its own, with what its own account says where sites have one. Runs whatever a tenant's status: it sends nothing. One tenant's failure does not stop
  * the others; the reading then fails as a whole, so the worker tries it again.
  */
 export async function readMailOutcomes({
   feedback,
+  siteFeedback,
   uow,
   clock,
   tenantIds,
   errors,
 }: {
   feedback: MailFeedback;
+  siteFeedback?: SiteMailFeedback | undefined;
   uow: UnitOfWork;
   clock: Clock;
   tenantIds: () => Promise<string[]>;
   errors?: ErrorReporter | undefined;
 }): Promise<number> {
   const until = clock.now();
-  const outcomes = await feedback.outcomes({
-    since: new Date(until.getTime() - MAIL_OUTCOMES_WINDOW_MS),
-    until,
-  });
-  if (!outcomes) throw new Error('the mail provider did not say what became of the mail');
-  if (!outcomes.length) return 0;
+  const window = { since: new Date(until.getTime() - MAIL_OUTCOMES_WINDOW_MS), until };
+  const silent = () => new Error('the mail provider did not say what became of the mail');
+  const shared = await feedback.outcomes(window);
+  // With accounts per site the other provider's silence is no reason to leave those unread.
+  if (!shared && !siteFeedback) throw silent();
+  if (!shared?.length && !siteFeedback) return 0;
   let recorded = 0;
   let failed = 0;
   for (const tenantId of await tenantIds())
     try {
-      recorded += await recordForTenant(uow, tenantId, outcomes);
+      const own = siteFeedback ? await siteFeedback.outcomesOf(tenantId, window) : [];
+      const outcomes = [...(shared ?? []), ...(own ?? [])];
+      if (outcomes.length) recorded += await recordForTenant(uow, tenantId, outcomes);
+      if (!own) throw silent();
     } catch (e) {
       errors?.capture(e, { tenantId, job: MAIL_OUTCOMES_JOB });
       failed++;
     }
   if (failed) throw new Error(`${MAIL_OUTCOMES_JOB} failed for ${failed} tenant(s)`);
+  if (!shared) throw silent();
   return recorded;
 }

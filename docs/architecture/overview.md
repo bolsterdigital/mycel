@@ -27,6 +27,7 @@ Short map; the reasoning is in [`../adr/`](../adr/).
                  │ packages/db          │   │ packages/blob (fs, S3)       │
                  │ Postgres · Kysely    │   │ packages/media-sharp         │
                  │ migrations · RLS     │   │ packages/mail-tem            │
+                 │                      │   │ packages/mail-ahasend        │
                  │                      │   │ packages/assist-openai       │
                  │                      │   │ packages/render-email        │
                  │                      │   │ packages/pay-mollie          │
@@ -88,17 +89,17 @@ Short map; the reasoning is in [`../adr/`](../adr/).
 
 **Where things live**
 
-| Path                             | Contents                                                                                                                             |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `packages/core/src/<module>/`    | `model.ts` (types, schemas), `service.ts` (use cases), `ports.ts`, `events.ts`, tests                                                |
-| `packages/core/src/use-cases.ts` | every use case; fronts call `buildRegistry()`, the class is in `registry.ts`                                                         |
-| `packages/db/migrations/`        | plain SQL, forward-only, one file per change, RLS policy next to the table                                                           |
-| `packages/api/src/`              | Hono app, composition root, API-key authentication, route generation, OpenAPI                                                        |
-| `packages/mcp/src/`              | MCP server over stdio (one API key per process), tool/resource generation                                                            |
-| `packages/observability/src/`    | JSON logger with redaction, request context, error reporters, Prometheus registry                                                    |
-| `apps/web/src/routes/(public)/`  | tenant sites, rendered from blocks                                                                                                   |
-| `apps/web/src/routes/(admin)/`   | operator admin behind OIDC, on the platform origin only (ADR 014 rule 4)                                                             |
-| `docs/reference/`                | one page per module or contract, listed below                                                                                        |
-| `docs/adr/`                      | decisions, indexed in [`docs/adr/README.md`](../adr/README.md); `docs/plans` is a gitignored symlink to the private planning sibling |
+| Path                             | Contents                                                                                                                |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `packages/core/src/<module>/`    | `model.ts` (types, schemas), `service.ts` (use cases), `ports.ts`, `events.ts`, tests                                   |
+| `packages/core/src/use-cases.ts` | every use case; fronts call `buildRegistry()`, the class is in `registry.ts`                                            |
+| `packages/db/migrations/`        | plain SQL, forward-only, one file per change, RLS policy next to the table                                              |
+| `packages/api/src/`              | Hono app, composition root, API-key authentication, route generation, OpenAPI                                           |
+| `packages/mcp/src/`              | MCP server over stdio (one API key per process), tool/resource generation                                               |
+| `packages/observability/src/`    | JSON logger with redaction, request context, error reporters, Prometheus registry                                       |
+| `apps/web/src/routes/(public)/`  | tenant sites, rendered from blocks                                                                                      |
+| `apps/web/src/routes/(admin)/`   | operator admin behind OIDC, on the platform origin only (ADR 014 rule 4)                                                |
+| `docs/reference/`                | one page per module or contract, listed below                                                                           |
+| `docs/adr/`                      | decisions, indexed in [`docs/adr/README.md`](../adr/README.md); `docs/plans` is a gitignored symlink (private planning) |
 
 **Reference pages.** Use cases: [names](../reference/use-cases.md). Tenancy, access: [hostnames](../reference/hostnames.md), [operators](../reference/operators.md), [entitlements](../reference/entitlements.md), [platform API](../reference/platform-api.md), [starter](../reference/starter.md), [database](../reference/database.md). Content: [content model](../reference/content-model.md), [blocks](../reference/blocks.md), [theme](../reference/theme.md), [fonts](../reference/fonts.md), [media](../reference/media.md), [i18n](../reference/i18n.md), [assist](../reference/assist.md), [analytics](../reference/analytics.md). Supporters, mail: [forms](../reference/forms.md), [supporters](../reference/supporters.md), [donations](../reference/donations.md), [readers](../reference/readers.md), [mail](../reference/mail.md), [connections](../reference/connections.md), [webhooks](../reference/managed-webhooks.md), [export, erasure](../reference/export.md). Running: [jobs](../reference/jobs.md), [ops](../reference/ops.md), [observability](../reference/observability.md), [capacity](../reference/capacity.md), [audit](../reference/audit.md), [CI](../reference/ci.md). Frontend quality: [runner](../reference/frontend-quality-runner.md), [enforcement](../reference/frontend-quality-enforcement.md).

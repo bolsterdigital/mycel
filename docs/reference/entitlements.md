@@ -10,11 +10,11 @@ What one tenant may use, as data on the tenant: a flat document of feature switc
 
 `Entitlements` (`model.ts`) is one strict Zod object with three kinds of key:
 
-| Kind             | Keys                                                                                                                                                                                                                                                                        |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| switch           | `mailing.enabled`, `donations.enabled`, `custom_domain`, `api_keys`, `remove_branding`, `public_site`, `single_step_login`, `ai.assist` (`FEATURE_SWITCHES`)                                                                                                                |
-| block types      | `blocks`: `{ <type>: boolean }`; a type is on unless the document says `false`                                                                                                                                                                                              |
-| limit (`LIMITS`) | `supporters.max`, `mail.monthly_max`, `mail.monthly_ceiling`, `mail.bulk_per_minute`, `media.storage_max_bytes`, `video.storage_max_bytes`, `video.stored_max_minutes`, `operators.max`, `custom_domains.max`, `ai.monthly_max`, `ai.pending_max`, `ai.operator_hourly_max` |
+| Kind             | Keys                                                                                                                                                                                                                                                                                             |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| switch           | `mailing.enabled`, `donations.enabled`, `custom_domain`, `api_keys`, `remove_branding`, `public_site`, `single_step_login`, `ai.assist` (`FEATURE_SWITCHES`)                                                                                                                                     |
+| block types      | `blocks`: `{ <type>: boolean }`; a type is on unless the document says `false`                                                                                                                                                                                                                   |
+| limit (`LIMITS`) | `supporters.max`, `mail.monthly_max`, `mail.monthly_ceiling`, `mail.bulk_per_minute`, `mail.bulk_per_day`, `media.storage_max_bytes`, `video.storage_max_bytes`, `video.stored_max_minutes`, `operators.max`, `custom_domains.max`, `ai.monthly_max`, `ai.pending_max`, `ai.operator_hourly_max` |
 
 Beside them stands `soft_limits`, a list of limit names (see [Hard and soft](#hard-and-soft)).
 
@@ -106,22 +106,23 @@ When the two sums of a month together reach `TRAFFIC_SIGNAL_BYTES`, the hoster g
 
 ## Constants
 
-| Constant                   | Value     | Where                                     | Why                                                            |
-| -------------------------- | --------- | ----------------------------------------- | -------------------------------------------------------------- |
-| `supporters.max`           | 1 000 000 | `packages/core/src/entitlements/model.ts` | default; generous enough that a self-hoster never meets it     |
-| `mail.monthly_max`         | 1 000 000 | `packages/core/src/entitlements/model.ts` | default; form mail and `mailing.edition.send` refuse past it   |
-| `mail.monthly_ceiling`     | 0         | `packages/core/src/entitlements/model.ts` | default; no room above the limit, so soft mail needs its own   |
-| `mail.bulk_per_minute`     | 120       | `packages/core/src/entitlements/model.ts` | default; newsletter messages a tenant starts per minute        |
-| `media.storage_max_bytes`  | 50 GiB    | `packages/core/src/entitlements/model.ts` | default; originals, every variant and the audio of videos      |
-| `video.storage_max_bytes`  | 10 GiB    | `packages/core/src/entitlements/model.ts` | default; originals and playback versions at the video provider |
-| `video.stored_max_minutes` | 120       | `packages/core/src/entitlements/model.ts` | default; minutes of video kept                                 |
-| `operators.max`            | 50        | `packages/core/src/entitlements/model.ts` | default; members plus pending invitations                      |
-| `TRAFFIC_SIGNAL_BYTES`     | 1 TB      | `packages/core/src/entitlements/ports.ts` | sound and video in one month from which the hoster hears once  |
-| `TRAFFIC_FLUSH_MS`         | 60 s      | `packages/api/src/traffic.ts`             | how often the web process writes the sound it counted          |
-| `custom_domains.max`       | 20        | `packages/core/src/entitlements/model.ts` | default                                                        |
-| `ai.monthly_max`           | 2 000     | `packages/core/src/entitlements/model.ts` | default; proposals per calendar month                          |
-| `ai.pending_max`           | 3         | `packages/core/src/entitlements/model.ts` | default; proposals pending in the last ten minutes             |
-| `ai.operator_hourly_max`   | 30        | `packages/core/src/entitlements/model.ts` | default; one operator's proposals in the last hour             |
-| `SITE_CACHE_TTL_MS`        | 30 s      | `packages/db/src/hostnames.ts`            | how stale the public site's entitlements and status can be     |
-| `SITE_CACHE_MAX`           | 10 000    | `packages/db/src/hostnames.ts`            | hostnames in that cache, oldest out                            |
-| `SUSPENDED_RETRY_MS`       | 24 h      | `packages/core/src/content/service.ts`    | when a scheduled publication of a suspended tenant looks again |
+| Constant                   | Value     | Where                                     | Why                                                                                     |
+| -------------------------- | --------- | ----------------------------------------- | --------------------------------------------------------------------------------------- |
+| `supporters.max`           | 1 000 000 | `packages/core/src/entitlements/model.ts` | default; generous enough that a self-hoster never meets it                              |
+| `mail.monthly_max`         | 1 000 000 | `packages/core/src/entitlements/model.ts` | default; form mail and `mailing.edition.send` refuse past it                            |
+| `mail.monthly_ceiling`     | 0         | `packages/core/src/entitlements/model.ts` | default; no room above the limit, so soft mail needs its own                            |
+| `mail.bulk_per_minute`     | 120       | `packages/core/src/entitlements/model.ts` | default; newsletter messages a tenant starts per minute                                 |
+| `mail.bulk_per_day`        | 0         | `packages/core/src/entitlements/model.ts` | default; newsletters per 24 hours from the site's own domain; 0 leaves it to the mailer |
+| `media.storage_max_bytes`  | 50 GiB    | `packages/core/src/entitlements/model.ts` | default; originals, every variant and the audio of videos                               |
+| `video.storage_max_bytes`  | 10 GiB    | `packages/core/src/entitlements/model.ts` | default; originals and playback versions at the video provider                          |
+| `video.stored_max_minutes` | 120       | `packages/core/src/entitlements/model.ts` | default; minutes of video kept                                                          |
+| `operators.max`            | 50        | `packages/core/src/entitlements/model.ts` | default; members plus pending invitations                                               |
+| `TRAFFIC_SIGNAL_BYTES`     | 1 TB      | `packages/core/src/entitlements/ports.ts` | sound and video in one month from which the hoster hears once                           |
+| `TRAFFIC_FLUSH_MS`         | 60 s      | `packages/api/src/traffic.ts`             | how often the web process writes the sound it counted                                   |
+| `custom_domains.max`       | 20        | `packages/core/src/entitlements/model.ts` | default                                                                                 |
+| `ai.monthly_max`           | 2 000     | `packages/core/src/entitlements/model.ts` | default; proposals per calendar month                                                   |
+| `ai.pending_max`           | 3         | `packages/core/src/entitlements/model.ts` | default; proposals pending in the last ten minutes                                      |
+| `ai.operator_hourly_max`   | 30        | `packages/core/src/entitlements/model.ts` | default; one operator's proposals in the last hour                                      |
+| `SITE_CACHE_TTL_MS`        | 30 s      | `packages/db/src/hostnames.ts`            | how stale the public site's entitlements and status can be                              |
+| `SITE_CACHE_MAX`           | 10 000    | `packages/db/src/hostnames.ts`            | hostnames in that cache, oldest out                                                     |
+| `SUSPENDED_RETRY_MS`       | 24 h      | `packages/core/src/content/service.ts`    | when a scheduled publication of a suspended tenant looks again                          |

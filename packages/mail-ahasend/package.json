@@ -1,0 +1,21 @@
+{
+  "name": "@mycel/mail-ahasend",
+  "version": "0.1.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "description": "AhaSend adapter: newsletters, their bounces and complaints, and sending domains, with an account per site (ADR 010)",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc -b",
+    "build": "tsc -b"
+  },
+  "dependencies": {
+    "@mycel/core": "*"
+  }
+}

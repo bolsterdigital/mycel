@@ -133,6 +133,31 @@ export function warmUpDailyMax(firstBulkAt: Date | null, now: Date): number | nu
 export const warmUpEnds = (firstBulkAt: Date | null): Date | null =>
   firstBulkAt ? new Date(firstBulkAt.getTime() + WARM_UP_DAYS * DAY_MS) : null;
 
+/** The most newsletters a domain may start per 24 hours, and how that number moves. */
+export interface DailyCeiling {
+  dailyMax: number;
+  /** It doubles every day until the domain is warm; false for a ceiling the hoster raises. */
+  grows: boolean;
+  /** When it ends by itself; null before the first bulk mail, and for one that does not. */
+  until: Date | null;
+}
+
+/**
+ * The ceiling that holds now: the lower of the warm-up and `cap`, the tenant's `mail.bulk_per_day`
+ * or, when that is 0, what the mailer allows a new account (`BulkMailPolicy.dailyMax`).
+ */
+export function dailyCeiling(
+  firstBulkAt: Date | null,
+  now: Date,
+  { perDay, policy }: { perDay: number; policy: Pick<BulkMailPolicy, 'dailyMax'> }
+): DailyCeiling | null {
+  const warm = warmUpDailyMax(firstBulkAt, now);
+  const cap = perDay || policy.dailyMax || null;
+  if (cap !== null && (warm === null || cap <= warm))
+    return { dailyMax: cap, grows: false, until: null };
+  return warm === null ? null : { dailyMax: warm, grows: true, until: warmUpEnds(firstBulkAt) };
+}
+
 /** A sending domain as a front shows it. */
 export const SendingDomain = z.object({
   domain: z.string(),
@@ -141,11 +166,13 @@ export const SendingDomain = z.object({
   lastCheckedAt: z.string().datetime().nullable(),
   /** Daily checks in a row that did not verify; three withdraw the verification. */
   checkFailures: z.number().int().nonnegative(),
-  /** The ceiling of a new domain, null once it is warm or while it is not verified. */
+  /** The daily ceiling (`dailyCeiling`), null without one or while the domain is not verified. */
   warmUp: z
     .object({
       dailyMax: z.number().int().positive(),
-      /** Null until the first bulk mail starts the count. */
+      /** Whether it doubles every day; false when only the hoster raises it. */
+      grows: z.boolean(),
+      /** Null until the first bulk mail starts the count, and when it does not grow. */
       until: z.string().datetime().nullable(),
     })
     .nullable(),

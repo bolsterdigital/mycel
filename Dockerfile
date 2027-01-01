@@ -19,6 +19,7 @@ COPY packages/core/package.json packages/core/
 COPY packages/chart/package.json packages/chart/
 COPY packages/db/package.json packages/db/
 COPY packages/api/package.json packages/api/
+COPY packages/mail-ahasend/package.json packages/mail-ahasend/
 COPY packages/mail-tem/package.json packages/mail-tem/
 COPY packages/assist-openai/package.json packages/assist-openai/
 COPY packages/pay-mollie/package.json packages/pay-mollie/
@@ -63,6 +64,7 @@ COPY --from=build /app/packages/core/package.json packages/core/
 COPY --from=build /app/packages/chart/package.json packages/chart/
 COPY --from=build /app/packages/db/package.json packages/db/
 COPY --from=build /app/packages/api/package.json packages/api/
+COPY --from=build /app/packages/mail-ahasend/package.json packages/mail-ahasend/
 COPY --from=build /app/packages/mail-tem/package.json packages/mail-tem/
 COPY --from=build /app/packages/assist-openai/package.json packages/assist-openai/
 COPY --from=build /app/packages/pay-mollie/package.json packages/pay-mollie/
@@ -83,6 +85,7 @@ COPY --from=build /app/packages/db/dist packages/db/dist
 COPY --from=build /app/packages/db/migrations packages/db/migrations
 COPY --from=build /app/packages/api/dist packages/api/dist
 COPY --from=build /app/packages/api/starter packages/api/starter
+COPY --from=build /app/packages/mail-ahasend/dist packages/mail-ahasend/dist
 COPY --from=build /app/packages/mail-tem/dist packages/mail-tem/dist
 COPY --from=build /app/packages/assist-openai/dist packages/assist-openai/dist
 COPY --from=build /app/packages/pay-mollie/dist packages/pay-mollie/dist

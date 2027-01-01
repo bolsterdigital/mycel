@@ -29,7 +29,9 @@ import {
   LONGEST_PAUSE_MS,
   PausingMailer,
   REFUSALS_BEFORE_PAUSE,
+  SitePausingMailer,
 } from './pausing-mailer.js';
+import { SplitMailer } from './split-mailer.js';
 import {
   MailRefusedError,
   type MailFeedback,
@@ -331,7 +333,7 @@ describe('PausingMailer', () => {
     const clock = new FakeClock();
     const provider = new Provider(clock);
     const mailer = new PausingMailer(provider, clock);
-    const send = () => mailer.send(message, 'k').catch((e: unknown) => e);
+    const send = () => mailer.send(message, 'k', TENANT).catch((e: unknown) => e);
     provider.mode = 'refuse';
     for (let i = 0; i < REFUSALS_BEFORE_PAUSE + 5; i++)
       expect(await send()).toBeInstanceOf(MailRefusedError);
@@ -353,13 +355,15 @@ describe('PausingMailer', () => {
     const provider = new Provider(clock);
     const mailer = new PausingMailer(provider, clock);
     const together = () =>
-      Promise.all(Array.from({ length: 8 }, () => mailer.send(message, 'k').catch(() => {})));
+      Promise.all(
+        Array.from({ length: 8 }, () => mailer.send(message, 'k', TENANT).catch(() => {}))
+      );
     provider.mode = 'refuse';
     await together();
     expect(provider.calls).toBe(8);
     clock.advance(FIRST_PAUSE_MS);
     provider.mode = 'ok';
-    expect(await mailer.send(message, 'k')).toEqual({ providerId: 'p1' });
+    expect(await mailer.send(message, 'k', TENANT)).toEqual({ providerId: 'p1' });
   });
 
   it('does not pause for a failure that says nothing', async () => {
@@ -367,7 +371,65 @@ describe('PausingMailer', () => {
     const provider = new Provider(clock);
     const mailer = new PausingMailer(provider, clock);
     provider.mode = 'fail';
-    for (let i = 0; i < 10; i++) await mailer.send(message, 'k').catch(() => {});
+    for (let i = 0; i < 10; i++) await mailer.send(message, 'k', TENANT).catch(() => {});
     expect(provider.calls).toBe(10);
+  });
+});
+
+describe('a mailer with an account per site', () => {
+  const mail = (stream: MailMessage['stream']): MailMessage => ({
+    from: { email: 'news@example.org' },
+    to: { email: 'ada@example.org' },
+    subject: 'Nieuws',
+    text: '',
+    html: '',
+    stream,
+  });
+
+  it('pauses the site whose account is refused, and no other', async () => {
+    const asked: string[] = [];
+    const mailer = new SitePausingMailer(
+      {
+        send: async (_message, _key, tenantId) => {
+          asked.push(tenantId);
+          if (tenantId === 'paused') throw new MailRefusedError('domain paused.example is paused');
+          return { providerId: 'p' };
+        },
+        lookup: async () => null,
+      },
+      new FakeClock()
+    );
+    const send = (tenantId: string) => mailer.send(mail('bulk'), 'k', tenantId);
+    for (let i = 0; i < REFUSALS_BEFORE_PAUSE + 2; i++)
+      await expect(send('paused')).rejects.toThrow('paused.example');
+    expect(asked).toHaveLength(REFUSALS_BEFORE_PAUSE);
+    expect(await send('other')).toEqual({ providerId: 'p' });
+    expect(asked.at(-1)).toBe('other');
+  });
+
+  it('sends and looks up each stream at its own provider, for the site it is from', async () => {
+    const seen: string[] = [];
+    const provider = (name: string): Mailer => ({
+      send: async (_message, _key, tenantId) => {
+        seen.push(`${name} send ${tenantId}`);
+        return { providerId: name };
+      },
+      lookup: async (_message, _window, tenantId) => {
+        seen.push(`${name} lookup ${tenantId}`);
+        return null;
+      },
+    });
+    const mailer = new SplitMailer(provider('own'), provider('bulk'));
+    const window = { since: new Date(0), until: new Date(1) };
+    for (const stream of ['transactional', 'bulk'] as const) {
+      await mailer.send(mail(stream), 'k', TENANT);
+      await mailer.lookup(mail(stream), window, TENANT);
+    }
+    expect(seen).toEqual([
+      `own send ${TENANT}`,
+      `own lookup ${TENANT}`,
+      `bulk send ${TENANT}`,
+      `bulk lookup ${TENANT}`,
+    ]);
   });
 });

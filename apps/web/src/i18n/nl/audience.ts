@@ -335,7 +335,7 @@ export const audience: Partial<Record<UiKey, string>> = {
   'admin.email.skipped.other':
     '{n} bevestigde inschrijvers krijgen niets, omdat mail terugkwam of als ongewenst is gemeld.',
   'admin.email.spread':
-    'Het verzenddomein van deze site is nieuw. Er gaan hooguit {n} nieuwsbrieven per 24 uur uit en elke dag het dubbele, dus deze verzending komt over meerdere dagen aan.',
+    'Vanaf het verzenddomein van deze site gaan nu hooguit {n} nieuwsbrieven per 24 uur uit, dus deze verzending komt over meerdere dagen aan.',
   'admin.email.skipped.sent.one':
     '{n} bevestigde abonnee kreeg niets, omdat mail terugkwam of als ongewenst was gemeld.',
   'admin.email.skipped.sent.other':

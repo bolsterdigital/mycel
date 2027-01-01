@@ -100,6 +100,7 @@ const ALLOWED = {
     'packages/observability',
     'packages/db',
     'packages/mail-tem',
+    'packages/mail-ahasend',
     'packages/blob',
     'packages/media-sharp',
     'packages/assist-openai',
@@ -111,6 +112,7 @@ const ALLOWED = {
   'packages/observability': ['packages/core'],
   'packages/db': ['packages/core'],
   'packages/mail-tem': ['packages/core'],
+  'packages/mail-ahasend': ['packages/core'],
   'packages/blob': ['packages/core'],
   // The chart image draws with the pure chart core, as apps/web does.
   'packages/media-sharp': ['packages/core', 'packages/chart'],
