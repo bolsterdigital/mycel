@@ -289,6 +289,7 @@
         "apps/web/src/lib/server/content/edit-path*",
         "apps/web/src/lib/server/content/address/**",
         "apps/web/src/lib/server/content/conflict/**",
+        "apps/web/src/lib/server/content/revisions/**",
         "apps/web/src/lib/server/content/arrange*",
         "apps/web/src/lib/editor/**",
         "apps/web/src/lib/theme/**",

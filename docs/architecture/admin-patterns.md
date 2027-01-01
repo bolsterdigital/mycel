@@ -179,7 +179,7 @@ What can be done with one row of a table. Chosen: text links at the end of the r
 - In a list of work the menu's label stands at the end of the title's line and the open menu under it, so a row stays one line at every width a table has; below 40rem the menu stands under the title. A table with a column of boxes gives its width to that column, the count and the status first: its buttons show from 74rem, five of them from 80rem.
 - A single action stays in its column at every width, gets no menu, and shows without hover once the row stacks.
 - A dialog that a row action opens stands once, outside the table: `Dialog` without `trigger`, and a `Button` with `commandfor`.
-- The links appear on hover and on focus, and are always visible on a screen without hover. They keep their place, so a row does not jump.
+- The links appear on hover and on focus, and are always visible on a screen without hover. They keep their place, so a row does not jump. On a list that is there for its actions, such as the revisions of an item, `shown` keeps them in sight.
 - A destructive action is a `ConfirmAction` with `link`, last in the row.
 - **Do** give the menu the name of its row. **Don't** put filled or outlined buttons in a row, or an action behind an icon alone.
 - **Catalogue**: `_ui#ui-row-actions`.

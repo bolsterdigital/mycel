@@ -95,7 +95,7 @@ const FIELDS: Record<string, UiKey> = {
 const BLOCK = /^blocks\[id=([^\]]+)\]/;
 
 /** What a conflict is about, in the editor's words: a field, a block by number, or the order. */
-function labelOf(
+export function labelOf(
   path: string,
   doc: ContentDocumentInput
 ): Pick<ConflictChoice, 'label' | 'params' | 'blockType'> {

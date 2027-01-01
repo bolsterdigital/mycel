@@ -736,7 +736,8 @@ export const Revision = z.object({
   /**
    * Where a revision came from when that is more than its actor: an applied assist suggestion
    * (ADR 021), or a save on an older base merged with the newest revision (ADR 026), which names
-   * both so the history says the merge happened.
+   * both so the history says the merge happened, or an older revision put back as the draft
+   * (`content.revision.restore`), which names that one.
    */
   provenance: z
     .union([
@@ -756,6 +757,7 @@ export const Revision = z.object({
           merged: z.object({ baseRevisionId: Uuid, latestRevisionId: Uuid }).strict(),
         })
         .strict(),
+      z.object({ restored: z.object({ revisionId: Uuid }).strict() }).strict(),
       z.object({ bulk: BulkOrigin }).strict(),
     ])
     .nullable()

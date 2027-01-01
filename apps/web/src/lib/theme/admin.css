@@ -760,13 +760,9 @@
   .admin .field :is(input:not([type='checkbox'], [type='radio'], [type='file']), select) {
     min-height: var(--tap);
   }
-  .admin .filter,
-  .admin .revisions {
+  .admin .filter {
     padding: 0;
     list-style: none;
-  }
-  .admin .revisions li {
-    margin-block: var(--space-1);
   }
   .admin .table-scroll {
     overflow-x: auto;

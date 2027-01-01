@@ -15,12 +15,15 @@
   let {
     menu,
     name,
+    shown = false,
     children,
   }: {
     /** The menu's label; without it, the row of buttons. */
     menu?: string | undefined;
     /** What the row is about, heard after the menu's label: fifty rows are not fifty "Actions". */
     name?: string | undefined;
+    /** Without waiting for the pointer, on a list that is there for these actions. */
+    shown?: boolean;
     children: Snippet;
   } = $props();
 </script>
@@ -33,5 +36,5 @@
     <div class="ui-row-actions">{@render children()}</div>
   </details>
 {:else}
-  <div class="ui-row-actions inline">{@render children()}</div>
+  <div class={['ui-row-actions inline', shown && 'shown']}>{@render children()}</div>
 {/if}

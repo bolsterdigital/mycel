@@ -127,6 +127,7 @@ import {
   setBlockProps,
   splitInsertBlock,
 } from './content/operations.js';
+import { restoreItemRevision } from './content/revisions/restore.js';
 import { convertHero, getHeroConversion } from './content/header/hero-conversion.js';
 import { getPublished } from './content/public.js';
 import { deleteRedirect, listRedirects, resolveRedirect } from './content/address/redirects.js';
@@ -399,6 +400,7 @@ export const useCases = {
   updatePresence,
   listRevisions,
   diffRevisions,
+  restoreItemRevision,
   publishItem,
   unpublishItem,
   scheduleItem,

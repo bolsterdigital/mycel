@@ -190,7 +190,7 @@
     }
   }
   @media (hover: hover) {
-    .ui-row-actions.inline {
+    .ui-row-actions.inline:not(.shown) {
       opacity: 0;
     }
     tr:hover .ui-row-actions.inline,

@@ -36,6 +36,7 @@ import { LIVE_ADMIN, LIVE_READER, ensureLiveAdmin } from './lib/content-admin/li
 import { freshContext, stranger } from './lib/content-admin/fresh-context';
 import { flowLocale, isA11y, onlyA11y, NAVIGATION_SCRIPT } from './lib/project';
 import { callApi, postUseCase, requireApi } from './lib/api';
+import { exerciseRestore, rowAction } from './lib/content-admin/restore-revision';
 import { exerciseRestrictedNotice } from './lib/content-admin/restricted-notice';
 import { newText, pageWithHeading } from './lib/content-admin/new-block';
 import { checkPageOrder } from './lib/content-admin/page-order';
@@ -143,7 +144,10 @@ test.describe('content-admin', () => {
     await expectNoAxeViolations(page);
   });
 
-  test('an operator makes a page, edits it, and compares its revisions', async ({ page }) => {
+  test('an operator makes a page, edits it, and compares its revisions', async ({
+    page,
+    request,
+  }) => {
     await login(page, '/admin/probe');
     await page.getByRole('link', { name: 'Pagina’s' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Pagina’s' })).toBeVisible();
@@ -188,14 +192,14 @@ test.describe('content-admin', () => {
     await expect(page.locator('#title\\.nl')).toHaveValue('Over onze buurt');
 
     await page.getByRole('link', { name: 'Revisies', exact: true }).click();
-    const revisions = page.locator('ol.revisions > li');
+    const revisions = page.locator('#revisions tbody tr');
     await expect(revisions).toHaveCount(2);
     await expect(revisions.first()).toContainText(ADMIN);
-    await expect(revisions.first()).toContainText('nieuwste');
-    await page.getByRole('button', { name: 'Vergelijken' }).click();
-    const diff = page.getByRole('region', { name: 'Wijzigingen' });
-    await expect(diff.getByRole('row', { name: /title\.nl/ })).toContainText('Over onze buurt');
-    await expect(diff.getByRole('row', { name: /seo\.title/ })).toBeVisible();
+    await expect(revisions.first()).toContainText('Huidig concept');
+    await (await rowAction(page, 1, 'link', /^Vergelijken met concept/)).click();
+    const changes = page.getByRole('region', { name: 'Wijzigingen' });
+    await expect(changes.getByRole('heading', { name: 'Titel (nl)' })).toBeVisible();
+    await expect(changes.getByRole('heading', { name: /Titel in zoekresultaten/ })).toBeVisible();
     await expectNoAxeViolations(page);
 
     // In the list: the new page, a draft in the content locale; English as a code without a dot,
@@ -204,6 +208,10 @@ test.describe('content-admin', () => {
     const card = page.locator('#content-table tbody tr');
     await expect(card.locator('.ui-badge')).toHaveText('concept');
     await expect(card.locator('.ui-locale-codes')).toHaveText('en');
+
+    await page.goto(edit);
+    const [old, next] = ['Over onze buurt', 'Over jullie buurt'];
+    await exerciseRestore(page, request, { edit, url: `${SITE}/${slug}`, old, next });
   });
 
   test('the preview shows a draft that the site does not serve', async ({ page, request }) => {

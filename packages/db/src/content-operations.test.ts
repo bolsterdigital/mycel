@@ -125,6 +125,39 @@ describe.skipIf(skip)('content operations conformance', () => {
     await appDb.destroy();
   });
 
+  it('restores an older revision as the draft, lists where it came from, and only for its site', async () => {
+    const page = (title: string) => ({
+      type: 'page' as const,
+      defaultLocale: 'nl',
+      locales: ['nl'],
+      title: { nl: title },
+      blocks: [richText('body', para(title))],
+    });
+    const { item, revision } = await invoker.run(useCases.createItem, adminOf(tenantA), {
+      slug: `restore-${run}`,
+      document: page('first'),
+    });
+    const next = await invoker.run(useCases.updateItem, adminOf(tenantA), {
+      itemId: item.id,
+      baseRevisionId: revision.id,
+      document: page('second'),
+    });
+    const input = { itemId: item.id, revisionId: revision.id, baseRevisionId: next.revision.id };
+    await expect(
+      invoker.run(useCases.restoreItemRevision, adminOf(tenantB), input)
+    ).rejects.toMatchObject({ code: 'not_found' });
+    const restored = await invoker.run(useCases.restoreItemRevision, adminOf(tenantA), input);
+    expect(restored.revision.document).toEqual(revision.document);
+    const { revisions } = await invoker.run(useCases.listRevisions, adminOf(tenantA), {
+      itemId: item.id,
+    });
+    expect(revisions.map((r) => r.provenance)).toEqual([
+      { restored: { revisionId: revision.id } },
+      undefined,
+      undefined,
+    ]);
+  });
+
   it('preserves pending locales across transactional split/save/remove and refuses stale or cross-tenant approval', async () => {
     const created = await invoker.run(useCases.createItem, adminOf(tenantA), {
       slug: `pending-ops-${run}`,
