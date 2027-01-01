@@ -192,7 +192,10 @@ export interface PaymentRepository {
     campaignIds: readonly string[],
     currency: string
   ): Promise<Map<string, { amount: number; gifts: number }>>;
-  /** The latest of those payments that were paid from `from` on, newest first. */
+  /**
+   * The latest of those payments that were paid from `from` on, newest first, without the
+   * `recurring` ones: a subscription's later charge is in the sum, but nobody gave just then.
+   */
   recentlyRaised(
     campaignId: string,
     currency: string,

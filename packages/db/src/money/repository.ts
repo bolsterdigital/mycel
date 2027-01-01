@@ -213,6 +213,7 @@ export function paymentRepository(trx: Kysely<Database>, tenantId: string): Paym
         .select(['paid_at', 'amount'])
         .where('campaign_id', '=', campaignId)
         .where('status', '=', 'paid')
+        .where('sequence', '!=', 'recurring')
         .where('currency', '=', currency)
         .where('paid_at', '>=', from)
         .orderBy('paid_at', 'desc')

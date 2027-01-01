@@ -105,7 +105,11 @@ export function memoryPayments(
     recentlyRaised: async (campaignId, currency, from, limit) =>
       [...rows.values()]
         .filter(
-          (p) => p.status === 'paid' && p.currency === currency && p.campaignId === campaignId
+          (p) =>
+            p.status === 'paid' &&
+            p.sequence !== 'recurring' &&
+            p.currency === currency &&
+            p.campaignId === campaignId
         )
         .flatMap((p) => (p.paidAt ? { at: new Date(p.paidAt), amount: p.amount } : []))
         .filter(({ at }) => at >= from)
