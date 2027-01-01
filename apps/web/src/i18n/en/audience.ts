@@ -327,7 +327,7 @@ export const audience = {
   'admin.email.skipped.other':
     '{n} confirmed subscribers get nothing, because mail bounced or was reported as unwanted.',
   'admin.email.spread':
-    'This site’s sending domain is new. At most {n} newsletters go out per 24 hours, doubling every day, so this send arrives over several days.',
+    'For now at most {n} newsletters go out per 24 hours from this site’s sending domain, so this send arrives over several days.',
   'admin.email.skipped.sent.one':
     '{n} confirmed subscriber got nothing, because mail had bounced or been reported as unwanted.',
   'admin.email.skipped.sent.other':
@@ -443,7 +443,7 @@ export const audience = {
   'admin.follow.noForms': 'There is no signup form yet. Create one under Forms first.',
   'admin.follow.enabled': 'Email followers about a new article',
   'admin.follow.enabled.hint':
-    'Only articles first published after switching this on. A correction, a later translation and restricted articles send nothing.',
+    'Only articles first published after switching this on. A correction, a later translation and restricted articles send nothing. Someone who follows another section of the article too gets one email.',
   'admin.follow.save': 'Save',
   'admin.follow.turnOn': 'Turn on follow by email',
   'admin.follow.confirm':
@@ -474,7 +474,7 @@ export const audience = {
   'admin.follow.refused.noForm': 'Choose a signup form.',
   'admin.follow.refused.notSignup': 'That form is not a signup form. Choose a signup form.',
   'admin.follow.refused.notMailable':
-    'This article cannot be announced: it is not published as public content or it is in another section.',
+    'This article cannot be announced: it is not published as public content or it is not in this section.',
   'admin.follow.podcast.intro':
     'Whoever signs up through the chosen signup form gets a short email for every new episode, with its title, image, lead and a link. News about the podcast sends nothing. The form shows on the podcast page while this is on.',
   'admin.follow.podcast.enabled': 'Email followers about a new episode',

@@ -683,7 +683,7 @@ test.describe('article-writing', () => {
     const {
       type: _type,
       authorIds: _authors,
-      sectionId: _section,
+      sectionIds: _sections,
       tags: _tags,
       corrections: _corrections,
       delivery: _delivery,
@@ -2052,6 +2052,15 @@ test.describe('bulk section', () => {
       slug,
       title: { nl: 'Bulk section' },
     });
+    const had = [];
+    for (const name of ['Eerste', 'Tweede'])
+      had.push(
+        await callApi(request, 'content.section.create', {
+          slug: `${slug}-${name.toLowerCase()}`,
+          title: { nl: name },
+        })
+      );
+    const before = had.map((s) => s.id);
     const { item } = await callApi(request, 'content.item.create', {
       slug,
       document: {
@@ -2059,6 +2068,7 @@ test.describe('bulk section', () => {
         defaultLocale: 'nl',
         locales: ['nl'],
         title: { nl: slug },
+        sectionIds: before,
         blocks: [],
       },
     });
@@ -2068,9 +2078,10 @@ test.describe('bulk section', () => {
     await page.getByLabel('Rubriek wijzigen', { exact: true }).selectOption(section.id);
     await page.getByRole('button', { name: 'Droogloop voorbereiden' }).click();
     await expect(page.getByText('Rubriek wijzigen: Bulk section', { exact: true })).toBeVisible();
+    await expect(page.getByText('Vervalt: Eerste, Tweede', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Bevestigen en eerste item verwerken' }).click();
     const saved = await callApi(request, 'content.item.get', { itemId: item.id });
-    expect(saved.revision.document.sectionId).toBe(section.id);
+    expect(saved.revision.document.sectionIds).toEqual([section.id]);
     expect(
       saved.item.publication.every(
         (p: { publishedRevisionId: string | null }) => !p.publishedRevisionId
@@ -2078,7 +2089,7 @@ test.describe('bulk section', () => {
     ).toBe(true);
     await page.getByRole('button', { name: 'Run stoppen en eerste item herstellen' }).click();
     const restored = await callApi(request, 'content.item.get', { itemId: item.id });
-    expect(restored.revision.document.sectionId).toBeNull();
+    expect(restored.revision.document.sectionIds).toEqual(before);
     await withInvoker(async (invoker) =>
       invoker.run(useCases.publishItem, systemPrincipal(await tenantId(), 'e2e'), {
         itemId: item.id,

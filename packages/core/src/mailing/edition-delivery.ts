@@ -14,8 +14,8 @@
 //
 // Members are read from the projection at the start of each run, so someone who unsubscribed
 // or was erased before their turn gets nothing; the claim itself checks the erasure register
-// again. An edition can name a list whose members it leaves out (`exceptList`): the followers of a
-// podcast get its announcement and not that of the section the episode stands in as well (follow.ts).
+// again. An edition can name lists whose members it leaves out (`exceptLists`): who follows two
+// sections of an article, or its podcast too, gets the first announcement only (follow.ts).
 // Whoever's address bounced or whose reader complained is not in that page (outcomes/service.ts).
 // Each message carries the recipient's own unsubscribe link and the RFC 8058 headers
 // (unsubscribe.ts). The address is never stored: `mail.reconcile` rebuilds a message from the
@@ -46,7 +46,7 @@ import {
   testSubject,
   type EditionTestProps,
 } from './edition.js';
-import { bulkSender, siteSender, warmUpDailyMax } from './domain/model.js';
+import { bulkSender, dailyCeiling, siteSender } from './domain/model.js';
 import { withUnsubscribeUrl } from './email.js';
 import { receivesBulk } from './outcomes/audience.js';
 import type { MailEdition, MailEditionLocale, MailMessage } from './ports.js';
@@ -56,6 +56,8 @@ import { unsubscribeLink } from './unsubscribe.js';
 
 export const EDITION_SUBSCRIBER = 'mailing.edition';
 export const EDITION_TEST_SUBSCRIBER = 'mailing.edition.test';
+/** The mail of a welcome step (automation.ts); here because it takes room from an edition. */
+export const AUTOMATION_MAIL_SUBSCRIBER = 'mailing.automation.mail';
 
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
@@ -192,17 +194,27 @@ export async function deliverEdition(
     let room = Math.max(0, perMinute - (await since(MINUTE)));
     // Another edition of this tenant used the minute: look again when it has passed.
     if (!room) return { wait: MINUTE };
-    // The site's own domain in its first days: at most so many per 24 hours.
+    // The site's own domain: at most so many per 24 hours, in its first days and where the mailer
+    // caps the account. Welcome mails are never held back, and use up the same room.
     const own = domain?.verifiedAt ? domain : null;
-    const dailyMax = own && warmUpDailyMax(own.firstBulkAt, started);
-    if (dailyMax) {
-      room = Math.min(room, Math.max(0, dailyMax - (await since(DAY))));
+    const ceiling =
+      own &&
+      dailyCeiling(own.firstBulkAt, started, {
+        perDay: limitOf(principal, 'mail.bulk_per_day'),
+        policy: ctx.bulkMail,
+      });
+    if (ceiling) {
+      const welcomed = await ctx.mailSends.attemptedSince(
+        AUTOMATION_MAIL_SUBSCRIBER,
+        new Date(started.getTime() - DAY)
+      );
+      room = Math.min(room, Math.max(0, ceiling.dailyMax - welcomed - (await since(DAY))));
       if (!room) return { wait: HOUR };
     }
     const members = await ctx.supporters.members(edition.list, {
       after: edition.deliveredThrough,
       limit: room,
-      except: edition.exceptList,
+      except: edition.exceptLists,
     });
     if (own && !own.firstBulkAt && members.length) await ctx.sendingDomain.startWarmUp(started);
     const recipients = [];

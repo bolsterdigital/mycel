@@ -106,7 +106,7 @@ import {
   mergedWithOf,
   noteRebase,
 } from '#lib/server/content/edit-path.js';
-import { insertedBefore } from '#lib/server/content/conflict/merge-conflict.js';
+import { insertedBefore, namedChoices } from '#lib/server/content/conflict/merge-conflict.js';
 import { itemLinks } from '#lib/server/content/address/view-links.js';
 import { langOf, ui, type UiKey } from '../../../../../../i18n/index.js';
 import type { Actions, PageServerLoad } from './$types';
@@ -612,7 +612,7 @@ async function refused(
     values,
     pending: pending && pendingView(pending, document.locales, values),
     fieldIssues: outcome.fieldIssues ?? [],
-    conflict: outcome.conflict ?? null,
+    conflict: outcome.conflict ? namedChoices(outcome.conflict, choices) : null,
   });
 }
 

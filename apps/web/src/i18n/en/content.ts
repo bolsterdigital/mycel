@@ -324,6 +324,10 @@ export const content = {
     'Say in a sentence or two what readers get, and how often. This intro also stands above the signup form under every edition.',
   'admin.content.field.authors': 'Authors',
   'admin.content.field.section': 'Section',
+  'admin.content.field.sections': 'Sections',
+  'admin.content.field.alsoSections': 'Also in these sections',
+  'admin.content.field.alsoSections.hint':
+    'Up to four. Cards show only the section above; the article shows them all.',
   'admin.content.field.tags': 'Tags, separated by commas',
   'admin.content.field.corrections': 'Corrections',
   'admin.content.field.seoTitle': 'Title in search results',
@@ -669,6 +673,8 @@ export const content = {
   'admin.content.error.dossierUnavailable':
     'A chosen dossier is no longer available. Remove it under Dossiers.',
   'admin.content.error.dossierTooMany': 'Choose up to three dossiers.',
+  'admin.content.error.sectionsTooMany':
+    'An article stands in up to five sections. Choose fewer under Also in these sections.',
   'admin.content.error.tag':
     'A tag has only letters and digits, with single spaces or hyphens between words.',
   'admin.content.error.marker':
@@ -885,11 +891,13 @@ export const content = {
   'admin.assist.section.proposal': 'Proposed section:',
   'admin.assist.section.accept': 'Accept section',
   'admin.assist.section.check':
-    'Accepting puts the article in this section as an unpublished change. Prefer another one? Dismiss and choose it yourself.',
+    'Accepting puts this section first, as an unpublished change; the article’s other sections stay. Prefer another one? Dismiss and choose it yourself.',
   'admin.assist.error.section-source':
     'Write a lead of 50 to 1,000 characters in this language first; the section is chosen from it.',
   'admin.assist.error.section-candidates':
     'A proposal needs two to twenty sections with a name in this language. Choose the section yourself.',
+  'admin.assist.error.section-full':
+    'The article is already in five sections. Remove one on the edit screen first.',
   'admin.assist.error.section-value':
     'Accept the proposed section, or choose another one yourself.',
   'admin.content.state.short.live': 'Published',
@@ -902,6 +910,7 @@ export const content = {
   'admin.content.bulk.operation': 'Action',
   'admin.content.bulk.section': 'Change section',
   'admin.content.bulk.noSection': 'No section',
+  'admin.content.bulk.dropped': 'Removed: {names}',
   'admin.content.bulk.locale': 'Target language',
   'admin.content.bulk.preview': 'Prepare dry run',
   'admin.content.bulk.select': 'Select: {title}',

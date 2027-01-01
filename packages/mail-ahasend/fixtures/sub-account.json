@@ -1,0 +1,13 @@
+{
+  "object": "sub_account",
+  "id": "5a30bbfe-0000-4000-8000-000000000001",
+  "parent_account_id": "9f2ceab3-0000-4000-8000-000000000000",
+  "name": "Example",
+  "website": "example.org",
+  "status": "active",
+  "monthly_credit": 0,
+  "created_at": "2027-01-01T09:04:35.095578Z",
+  "domain_count": 0,
+  "member_count": 1,
+  "last_activity_at": null
+}

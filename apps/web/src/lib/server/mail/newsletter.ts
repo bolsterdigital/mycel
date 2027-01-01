@@ -82,7 +82,7 @@ export type SendState =
       /** Confirmed, but mail to the address bounced or was reported: they get nothing. */
       skipped: number;
       locales: { locale: string; subject: string }[];
-      /** The most newsletters the site starts per 24 hours while its own domain is new. */
+      /** The most newsletters the site starts per 24 hours while its own domain has a ceiling. */
       dailyMax: number | null;
     }
   | {

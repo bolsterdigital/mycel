@@ -78,7 +78,7 @@ export async function exerciseFollowPodcast(page: Page, project: string) {
         locales: ['nl'],
         title: { nl: headline },
         lead: { nl: 'Een gesprek aan het water.' },
-        sectionId,
+        sectionIds: [sectionId],
         podcast: { kind: 'episode', podcastId },
         blocks: [{ id: 'film', type: 'video', version: 1, props: { videoId: EXAMPLE_IDS.video } }],
       } as never,

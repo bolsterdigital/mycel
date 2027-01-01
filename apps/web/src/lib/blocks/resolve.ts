@@ -327,12 +327,12 @@ export function overviewWhen(
  * page after load.
  */
 export function renderMeta(
-  meta: { publishedAt: string | null; authors: readonly string[]; section: string | null },
+  meta: Pick<RenderMeta, 'sections'> & { publishedAt: string | null; authors: readonly string[] },
   locale: string,
   timeZone: string
 ): RenderMeta | null {
-  const { publishedAt, authors, section } = meta;
-  if (!publishedAt && !authors.length && !section) return null;
+  const { publishedAt, authors, sections } = meta;
+  if (!publishedAt && !authors.length && !sections.length) return null;
   const at = publishedAt ? new Date(publishedAt) : null;
   const names = new Intl.ListFormat(locale, { type: 'conjunction' }).format(authors);
   return {
@@ -343,7 +343,7 @@ export function renderMeta(
     },
     // A function, so `$&` in a name stays text instead of a replacement pattern.
     byline: authors.length ? ui(locale)('block.meta.by').replace('{names}', () => names) : null,
-    section,
+    sections,
   };
 }
 

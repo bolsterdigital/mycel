@@ -1,0 +1,96 @@
+{
+  "object": "domain",
+  "id": "3d2df361-0000-4000-8000-000000000001",
+  "created_at": "2027-01-01T09:04:36.47705Z",
+  "updated_at": "2027-01-01T09:04:36.503448Z",
+  "domain": "post.example.org",
+  "dns_records": [
+    {
+      "type": "CNAME",
+      "label": null,
+      "host": "ahasend._domainkey.post.example.org",
+      "content": "48057bd880823ee1.setup.ahasend.com",
+      "required": true,
+      "propagated": false
+    },
+    {
+      "type": "CNAME",
+      "label": null,
+      "host": "ahasend2._domainkey.post.example.org",
+      "content": "310c2128b4470243.setup.ahasend.com",
+      "required": false,
+      "propagated": false
+    },
+    {
+      "type": "TXT",
+      "label": null,
+      "host": "post.example.org",
+      "content": "v=spf1 include:spf.ahasend.com ~all",
+      "required": true,
+      "propagated": false
+    },
+    {
+      "type": "TXT",
+      "label": null,
+      "host": "_dmarc.post.example.org",
+      "content": "v=DMARC1; p=quarantine; sp=none; adkim=r; aspf=r;",
+      "required": true,
+      "propagated": false
+    },
+    {
+      "type": "CNAME",
+      "label": null,
+      "host": "aharp.post.example.org",
+      "content": "rp.ahasend.com",
+      "required": false,
+      "propagated": false
+    },
+    {
+      "type": "CNAME",
+      "label": null,
+      "host": "t.post.example.org",
+      "content": "track.ahasend.com",
+      "required": false,
+      "propagated": false
+    },
+    {
+      "type": "CNAME",
+      "label": null,
+      "host": "media.post.example.org",
+      "content": "media.ahasend.com",
+      "required": false,
+      "propagated": false
+    },
+    {
+      "type": "CNAME",
+      "label": null,
+      "host": "subs.post.example.org",
+      "content": "subscriptions.ahasend.com",
+      "required": false,
+      "propagated": false
+    },
+    {
+      "type": "MX",
+      "label": null,
+      "host": "post.example.org",
+      "content": "mx.ahasend.com",
+      "required": false,
+      "propagated": false
+    }
+  ],
+  "account_id": "5a30bbfe-0000-4000-8000-000000000001",
+  "last_dns_check_at": null,
+  "dns_valid": false,
+  "tracking_subdomain": "t",
+  "return_path_subdomain": "aharp",
+  "subscription_subdomain": "subs",
+  "media_subdomain": "media",
+  "dkim_rotation_interval_days": null,
+  "dkim_selector": null,
+  "rotation_ready": false,
+  "dsn_recipient": null,
+  "sending_type": "marketing",
+  "paused": false,
+  "paused_at": null,
+  "pause_reason": null
+}

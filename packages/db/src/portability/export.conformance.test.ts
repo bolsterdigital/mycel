@@ -11,6 +11,7 @@
 import { seedFormActions } from './form-actions.fixture.js';
 import { checkLegacyActorImport } from './legacy-actors.fixture.js';
 import { checkLegacyPeopleImport, seedGroupedPerson } from './legacy-people.fixture.js';
+import { checkOlderSectionsImport } from './fixtures/older-sections.js';
 import { seedSectionCover } from './fixtures/section-cover.js';
 import { expectFilesCarried } from './fixtures/episode-audio.js';
 import { seedCampaign } from './campaigns.fixture.js';
@@ -531,18 +532,17 @@ describe.skipIf(skip)('tenant export and import', () => {
   describe('round trip into an empty database', () => {
     const otherPlatform = { ...memoryPlatform, domain: 'other.example' };
     const targetBlobs = new MemoryBlobStore();
-
     const legacy = () => ({
       ...{ operatorDb, targetDb: target.db!, invoker, blobs, targetBlobs, root: scratch.dir },
-      ...{ run, by, platform: otherPlatform },
+      ...{ run, by, uow, platform: otherPlatform },
     });
-    it('imports an older authors archive with ids and internal addresses intact', async (ctx) => {
+    it.for([
+      ['with an authors table, ids and internal addresses intact', checkLegacyPeopleImport],
+      ['from before 0053, without the addresses in its actors', checkLegacyActorImport],
+      ['from before 0132, its search index built again', checkOlderSectionsImport],
+    ] as const)('imports an older archive %s', async ([, check], ctx) => {
       if (!canCreateDb) ctx.skip();
-      await checkLegacyPeopleImport(legacy());
-    });
-    it('imports an archive from before 0053 without the addresses in its actors', async (ctx) => {
-      if (!canCreateDb) ctx.skip();
-      await checkLegacyActorImport(legacy());
+      await check(legacy());
     });
 
     it.skipIf(!operatorUrl)('refuses a slug that is taken there', async (ctx) => {

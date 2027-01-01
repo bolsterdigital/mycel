@@ -44,7 +44,11 @@ import { ingest, toSupporterEvent } from '../supporters/service.js';
 import { siteUrl } from '../tenants/url.js';
 import type { ConfirmationMailDeps } from './confirmation.js';
 import { bulkRoute, bulkSender, siteSender } from './domain/model.js';
-import { signupLocale, type EditionMailDeps } from './edition-delivery.js';
+import {
+  AUTOMATION_MAIL_SUBSCRIBER,
+  signupLocale,
+  type EditionMailDeps,
+} from './edition-delivery.js';
 import { testSubject } from './edition.js';
 import { emailDocument, UNSUBSCRIBE_PLACEHOLDER, withUnsubscribeUrl } from './email.js';
 import { storedCharts } from './images.js';
@@ -58,8 +62,6 @@ import './ports.js';
 
 /** Starts a run when someone joins a list that has a series switched on. */
 export const AUTOMATION_SUBSCRIBER = 'mailing.automation';
-/** Sends the mail of one due step; the intent key is this name and the due event's id. */
-export const AUTOMATION_MAIL_SUBSCRIBER = 'mailing.automation.mail';
 /** A step is due for one person: ids only, never an address. */
 export const AUTOMATION_DUE = 'mailing.automation.due';
 export interface AutomationDueProps {

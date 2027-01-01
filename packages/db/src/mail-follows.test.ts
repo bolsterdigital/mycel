@@ -1,4 +1,4 @@
-// Following a section or a podcast by mail against Postgres (migrations 0097 and 0126). The memory suite (core
+// Following a section or a podcast by mail against Postgres (migrations 0097, 0126 and 0133). The memory suite (core
 // `mailing/follow.test.ts`) proves which publication announces what; this one proves what only
 // the database can: one follow per section or podcast that saving replaces, an article announced once even
 // when two workers announce it together, the switch and its moment kept in step, and the
@@ -102,6 +102,21 @@ describe.skipIf(skip)('mail follows over Postgres', () => {
       editionId: null,
       skipped: 'no_recipients',
     });
+  });
+
+  it('announces an article once to each of its sections', async () => {
+    const itemId = uuidv7();
+    const other = await invoker.run(useCases.createSection, adminOf(tenantId), {
+      slug: 'vandaag',
+      title: { nl: 'Vandaag' },
+    });
+    const second = { ...announcement(itemId), target: { kind: 'section', id: other.id } as const };
+    const told = [];
+    for (const one of [announcement(itemId), second, second])
+      told.push(await as((ctx) => ctx.mailFollows.announce(one)));
+    expect(told).toEqual([true, true, false]);
+    for (const { id } of [target, other])
+      expect(await as((ctx) => ctx.mailFollows.latest({ kind: 'section', id }))).not.toBeNull();
   });
 
   it('keeps the follow of a podcast beside that of a section, and drops it with the podcast', async () => {

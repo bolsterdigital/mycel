@@ -16,7 +16,10 @@ import {
   type Principal,
   type UnitOfWork,
 } from '@mycel/core';
+import type { Kysely } from 'kysely';
 import { uuidv7 } from '../infra/ids.js';
+import type { Database } from '../infra/schema.js';
+import { createSiteMailAccounts } from '../mailing/mail-accounts.js';
 
 export async function seedEdition(invoker: Invoker, uow: UnitOfWork, admin: Principal) {
   const { item, revision } = await invoker.run(useCases.createItem, admin, {
@@ -37,6 +40,7 @@ export async function seedEdition(invoker: Invoker, uow: UnitOfWork, admin: Prin
       list: 'newsletter',
       recipients: 1,
       skipped: 0,
+      exceptLists: ['podcast', 'rubriek'],
       sentAt: new Date(),
       locales: [
         {
@@ -125,7 +129,12 @@ export async function seedEdition(invoker: Invoker, uow: UnitOfWork, admin: Prin
  * A pending send and a sending domain (0111) are installation-local, but RLS still has a row of
  * each to isolate. The tenant id keeps the domain unique over the runs.
  */
-export async function seedEditionSchedule(invoker: Invoker, uow: UnitOfWork, admin: Principal) {
+export async function seedEditionSchedule(
+  invoker: Invoker,
+  uow: UnitOfWork,
+  admin: Principal,
+  db?: Kysely<Database>
+) {
   const scheduled = await invoker.run(useCases.createItem, admin, {
     document: {
       type: 'article',
@@ -153,4 +162,9 @@ export async function seedEditionSchedule(invoker: Invoker, uow: UnitOfWork, adm
       createdAt: new Date(),
     })
   );
+  if (db)
+    await createSiteMailAccounts(db, '10'.repeat(32)).save(admin.tenantId, {
+      accountId: 'account',
+      secret: 'secret',
+    });
 }

@@ -8,9 +8,9 @@
 // immutable, so a row never needs an update; a `noindex` revision gets none.
 // `searchPublished` joins the publication pointer again and leaves the trash out, so a row that
 // stayed behind matches nothing; `searchFacets` counts the same rows (one fragment, `matching`),
-// grouped by kind and by section (0094). It matches `body` only where core's `searchOpens` would, stated
-// here once more in SQL for the tiers the reader stands in now, and `teaser` everywhere; a public
-// row has no teaser, its body is for everyone.
+// grouped by kind and by section (0094, 0132). It matches `body` only where core's
+// `searchOpens` would, stated here once more in SQL for the tiers the reader stands in now, and
+// `teaser` everywhere; a public row has no teaser, its body is for everyone.
 //
 // A question becomes a `tsquery` by a cast, not by `to_tsquery`: the tokens are core's already
 // (letters and digits only, see `searchTokens`), and a configuration would fold them a second
@@ -69,12 +69,12 @@ export async function indexPublished(
     await sql`
       insert into content_search
         (tenant_id, item_id, revision_id, locale, title, body, teaser, access_level, tier_ids,
-         section_id, profile)
+         section_ids, profile)
       values (${tenantId}, ${itemId}, ${row.revision_id}, ${row.locale},
               array_to_tsvector(${entry.title}::text[]), array_to_tsvector(${entry.all}::text[]),
               ${entry.teaser ? sql`array_to_tsvector(${entry.teaser}::text[])` : null},
               ${entry.access.level}, ${entry.access.tierIds}::uuid[],
-              ${entry.sectionId}::uuid, ${entry.profile})
+              ${entry.sectionIds}::uuid[], ${entry.profile})
     `.execute(trx);
   }
 }
@@ -116,7 +116,6 @@ export async function reindexSearch(
 interface Row {
   item_id: string;
   kind: SearchKind;
-  section_id: string | null;
   type: ContentType;
   slug: string;
   revision_id: string;
@@ -180,7 +179,7 @@ async function matching(trx: Kysely<Database>, q: SearchQuery) {
     : sql``;
   const since = q.filter?.since;
   return sql`
-    select s.item_id, i.type, i.slug, s.revision_id, l.published_at, s.section_id,
+    select s.item_id, i.type, i.slug, s.revision_id, l.published_at, s.section_ids,
            case when i.type = 'page' then 'page'
                 when s.profile = 'media' then 'media' else 'article' end as kind,
            s.title @@ ${query}::tsquery as in_title
@@ -202,7 +201,7 @@ async function matching(trx: Kysely<Database>, q: SearchQuery) {
 function facetConditions(filter: SearchFilter = {}) {
   return {
     kind: filter.kind ? sql`m.kind = ${filter.kind}` : sql`true`,
-    section: filter.sectionId ? sql`m.section_id = ${filter.sectionId}::uuid` : sql`true`,
+    section: filter.sectionId ? sql`${filter.sectionId}::uuid = any(m.section_ids)` : sql`true`,
   };
 }
 
@@ -229,8 +228,9 @@ export function searchPublished(trx: Kysely<Database>): ContentRepository['searc
 }
 
 /**
- * One grouping query over the same rows: per kind the rows that pass the section filter, per
- * section the rows that pass the kind filter (core's `searchFacetsOf`).
+ * Two counts over the same rows, read once: per kind the rows that pass the section filter, per
+ * section the rows that pass the kind filter (core's `searchFacetsOf`). Rejected: grouping sets over
+ * the unnested sections, which count an article in three sections three times in its kind.
  */
 export function searchFacets(trx: Kysely<Database>): ContentRepository['searchFacets'] {
   return async (q) => {
@@ -238,21 +238,21 @@ export function searchFacets(trx: Kysely<Database>): ContentRepository['searchFa
     if (!q.tokens.length) return facets;
     const holds = facetConditions(q.filter);
     const { rows } = await sql<{
-      by_kind: number;
       kind: SearchKind | null;
       section_id: string | null;
       n: string;
     }>`
-      select grouping(m.kind) = 0 as by_kind, m.kind, m.section_id,
-             case when grouping(m.kind) = 0 then count(*) filter (where ${holds.section})
-                  else count(*) filter (where ${holds.kind}) end as n
-      from (${await matching(trx, q)}) m
-      group by grouping sets ((m.kind), (m.section_id))
+      with m as materialized (${await matching(trx, q)})
+      select m.kind, null::uuid as section_id, count(*) filter (where ${holds.section}) as n
+      from m group by m.kind
+      union all
+      select null, section_id, count(*) filter (where ${holds.kind})
+      from m cross join lateral unnest(m.section_ids) as section_id group by section_id
     `.execute(trx);
     for (const row of rows) {
       const n = Number(row.n);
-      if (row.by_kind && row.kind) facets.kinds[row.kind] = n;
-      else if (!row.by_kind && row.section_id && n > 0)
+      if (row.kind) facets.kinds[row.kind] = n;
+      else if (row.section_id && n > 0)
         facets.sections.push({ sectionId: row.section_id, count: n });
     }
     facets.sections.sort(bySection);

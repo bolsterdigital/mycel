@@ -73,6 +73,7 @@ import { personErasureRepository } from './people/erasures.js';
 import { tenantExportRepository } from './portability/tenant-exports.js';
 import { hostnameRepository } from './hostnames.js';
 import { sendingDomainRepository } from './mailing/sending-domains.js';
+export { createSiteMailAccounts } from './mailing/mail-accounts.js';
 import { sitePassRepository, siteVisibilityRepository } from './visibility/repository.js';
 import { visitConnection } from './analytics/visit-connections.js';
 import { launchStepRepository } from './launch/repository.js';
@@ -283,9 +284,10 @@ export interface UnitOfWorkDeps {
   emailRenderer?: import('@mycel/core').EmailRenderer | undefined;
   /**
    * How bulk mail is sent (ADR 010 rule 8). Absent means what an installation without a mail
-   * provider that manages domains has: every site sends from the installation's own address.
+   * provider that manages domains has: every site sends from the installation's own address. A
+   * function where the provider gives each site an account of its own.
    */
-  bulkMail?: import('@mycel/core').BulkMailPolicy | undefined;
+  bulkMail?: import('@mycel/core').BulkMailPolicy | BulkMailPolicyFor | undefined;
   /**
    * The payment provider (ADR 005 rule 3); absent means no donation can be started. One provider
    * for every site (the fake one), or one per transaction built from the site's own key, read
@@ -299,6 +301,8 @@ export type PaymentProviderFor = (site: {
   tenantId: string;
   apiKey: () => Promise<string | null>;
 }) => import('@mycel/core').PaymentProvider;
+
+export type BulkMailPolicyFor = (tenantId: string) => import('@mycel/core').BulkMailPolicy;
 
 const INSTALLATION_ADDRESS: import('@mycel/core').BulkMailPolicy = {
   sendsFrom: 'installation',
@@ -397,7 +401,9 @@ export function createUnitOfWork(db: Kysely<Database>, deps: UnitOfWorkDeps): Sh
       mailAutomations: mailAutomationsRepository(trx, tenantId),
       mailFollows: mailFollowsRepository(trx, tenantId),
       sendingDomain: sendingDomainRepository(trx, tenantId),
-      bulkMail: deps.bulkMail ?? INSTALLATION_ADDRESS,
+      bulkMail:
+        (typeof deps.bulkMail === 'function' ? deps.bulkMail(tenantId) : deps.bulkMail) ??
+        INSTALLATION_ADDRESS,
       mailImages: mailImagesRepository(trx, tenantId),
       operators: operatorRepository(trx),
       members: membershipRepository(trx, tenantId),

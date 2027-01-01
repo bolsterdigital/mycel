@@ -5,7 +5,7 @@
 // The timestamp is compared and ordered at millisecond precision, the precision of the cursor and
 // of a JS Date, and the locale in the "C" collation, the code-point order of the memory adapter;
 // item ids are uuids, which Postgres orders bytewise like their lowercase text. `noindex`, the
-// section and the access level are read from the published revision's document without parsing
+// sections and the access level are read from the published revision's document without parsing
 // it: a list must not fail on one row (as `latestDocuments`), and these three are plain values.
 // Rejected: a join on `latest_revision_id` (a later draft would decide) and parsing every
 // document with core's schema (a whole document per row for three fields).
@@ -22,6 +22,14 @@ type Access = PublishedEntry['access'];
 // has no send record yet and reads the list from its published revision.
 const editionList = sql`coalesce((select m.list from mail_editions m where m.item_id = i.id order by m.sent_at desc, m.id limit 1), r.document#>>'{delivery,email,listId}')`;
 
+// A revision's sections, in order, whichever shape it was saved in: the list, or the one section a
+// revision from before 0132 names and keeps (core's `upgradeStoredDocument`, in SQL). A page's
+// document has neither.
+const SECTIONS = sql`coalesce(r.document->'sectionIds', case jsonb_typeof(r.document->'sectionId')
+  when 'string' then jsonb_build_array(r.document->'sectionId') else '[]' end)`;
+/** The condition that the revision stands in at least one of `ids`. */
+const standsIn = (ids: readonly string[]) => sql`and ${SECTIONS} ?| ${[...ids]}::text[]`;
+
 interface Row {
   item_id: string;
   type: ContentType;
@@ -34,7 +42,7 @@ interface Row {
   closes_on: string | null;
   noindex: boolean;
   canonical: string | null;
-  section_id: string | null;
+  section_ids: string[];
   access: Access;
   archive_slugs: Record<string, string> | null;
 }
@@ -58,7 +66,7 @@ export function listPublished(trx: Kysely<Database>): ContentRepository['listPub
              coalesce((r.document->'seo'->>'noindex')::boolean, false) as noindex,
              r.document->'vacancy'->>'closesOn' as closes_on,
              r.document->'seo'->>'canonical' as canonical,
-             case when i.type = 'article' then r.document->>'sectionId' end as section_id,
+             ${SECTIONS} as section_ids,
              coalesce(r.document->'access'->>'level', 'public') as access,
              (select jsonb_object_agg(a.locale, a.slug) from mail_archives a
               where (i.profile = 'edition' and a.list = ${editionList})
@@ -70,7 +78,7 @@ export function listPublished(trx: Kysely<Database>): ContentRepository['listPub
       where l.published_revision_id is not null
         and (i.profile is distinct from 'edition' or coalesce((r.document#>>'{delivery,web}')::boolean, true))
         ${type ? sql`and i.type = ${type}` : sql``}
-        ${sectionId ? sql`and i.type = 'article' and r.document->>'sectionId' = ${sectionId}` : sql``}
+        ${sectionId ? standsIn([sectionId]) : sql``}
         ${position}
       order by ${at} desc, l.item_id asc, l.locale collate "C" asc
       limit ${limit}
@@ -87,7 +95,7 @@ export function listPublished(trx: Kysely<Database>): ContentRepository['listPub
       closesOn: r.closes_on ?? undefined,
       noindex: r.noindex,
       canonical: r.canonical,
-      sectionId: r.section_id,
+      sectionIds: r.section_ids,
       access: r.access,
       ...(r.archive_slugs ? { archiveSlugs: r.archive_slugs } : {}),
     }));
@@ -120,7 +128,7 @@ export function publishedCards(trx: Kysely<Database>): ContentRepository['publis
     {
       locale,
       type,
-      sectionId,
+      sectionIds,
       podcast,
       dossierId,
       profile,
@@ -184,7 +192,7 @@ export function publishedCards(trx: Kysely<Database>): ContentRepository['publis
         and l.locale = ${locale}
         ${restricted ? sql`` : sql`and coalesce(r.document->'access'->>'level', 'public') = 'public'`}
         ${type ? sql`and i.type = ${type}` : sql``}
-        ${sectionId ? sql`and i.type = 'article' and r.document->>'sectionId' = ${sectionId}` : sql``}
+        ${sectionIds ? standsIn(sectionIds) : sql``}
         ${podcast ? sql`and i.type = 'article' and r.document @> ${JSON.stringify({ podcast: { podcastId: podcast.id, kind: podcast.kind } })}::jsonb` : sql``}
         ${dossierId ? sql`and r.document->'dossiers' @> ${JSON.stringify([{ itemId: dossierId }])}::jsonb` : sql``}
         ${profile ? sql`and i.profile = ${profile}` : sql``}

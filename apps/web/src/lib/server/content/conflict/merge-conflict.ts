@@ -81,7 +81,7 @@ const FIELDS: Record<string, UiKey> = {
   'featured.title': 'admin.content.field.featuredTitle',
   'featured.description': 'admin.content.field.featuredDescription',
   authorIds: 'admin.content.field.authors',
-  sectionId: 'admin.content.field.section',
+  sectionIds: 'admin.content.field.sections',
   podcast: 'admin.podcast.article',
   tags: 'admin.content.field.tags',
   corrections: 'admin.content.field.corrections',
@@ -147,6 +147,34 @@ function shown(v: unknown): string | null {
   walk(v);
   const s = words.join(' ').replace(/\s+/g, ' ').trim();
   return s.length > 200 ? `${s.slice(0, 199)}…` : s;
+}
+
+/** The view with the authors and sections both sides chose by name, where the form knows them. */
+export function namedChoices(
+  view: ConflictView,
+  known: {
+    authors: readonly { id: string; name: string }[];
+    sections: readonly { id: string; title: string }[];
+  }
+): ConflictView {
+  const names = new Map([
+    ...known.authors.map((a) => [a.id, a.name] as const),
+    ...known.sections.map((s) => [s.id, s.title] as const),
+  ]);
+  const named = (ids: string | null) =>
+    ids &&
+    ids
+      .split(' ')
+      .map((id) => names.get(id) ?? id)
+      .join(', ');
+  return {
+    ...view,
+    choices: view.choices.map((c) =>
+      /^(author|section)Ids/.test(c.path)
+        ? { ...c, theirs: named(c.theirs), mine: named(c.mine) }
+        : c
+    ),
+  };
 }
 
 /** A top-level block's presence: the proposal's list as ids around the one block itself. */

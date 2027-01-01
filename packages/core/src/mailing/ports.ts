@@ -50,15 +50,20 @@ export interface Mailer {
   /**
    * Deliver one message; `key` is the intent key (`<subscriber>:<event id>`), unique per message.
    * Throws on any failure, including one after the provider may have accepted the message; only
-   * `MailRefusedError` says that it certainly did not.
+   * `MailRefusedError` says that it certainly did not. `tenantId` is the site it is sent for: a
+   * provider that gives each site an account of its own (ADR 010 rule 7) sends from that one.
    */
-  send(message: MailMessage, key: string): Promise<{ providerId: string }>;
+  send(message: MailMessage, key: string, tenantId: string): Promise<{ providerId: string }>;
   /**
    * Every message the provider accepted for this recipient and subject in the window, in any
    * status. `null` when it cannot say completely: an error, no answer, or more than one page.
    * The adapter lists; it never judges which message is whose.
    */
-  lookup(message: MailMessage, window: MailWindow): Promise<{ providerIds: string[] } | null>;
+  lookup(
+    message: MailMessage,
+    window: MailWindow,
+    tenantId: string
+  ): Promise<{ providerIds: string[] } | null>;
 }
 
 /**
@@ -84,6 +89,29 @@ export interface MailFeedback {
    * `null` when it cannot say completely: an error, no answer, or more than it can page through.
    */
   outcomes(window: MailWindow): Promise<MailOutcome[] | null>;
+}
+
+/** The same reading at a provider that gives each site an account of its own. */
+export interface SiteMailFeedback {
+  /** As `MailFeedback.outcomes`, for one site; empty for a site without an account. */
+  outcomesOf(tenantId: string, window: MailWindow): Promise<MailOutcome[] | null>;
+}
+
+/** A site's own account at a mail provider, with the key that sends and reads for that site only. */
+export interface SiteMailAccount {
+  accountId: string;
+  secret: string;
+}
+
+/**
+ * Where an adapter keeps those accounts. Each call is a transaction of its own, never part of a
+ * use case: an account opened at the provider exists whether or not that use case commits, and a
+ * row that rolled back would leave it there, unknown, holding one of few places.
+ */
+export interface SiteMailAccounts {
+  get(tenantId: string): Promise<SiteMailAccount | null>;
+  /** Stores the account, or replaces the key of the one the site has. */
+  save(tenantId: string, account: SiteMailAccount): Promise<void>;
 }
 
 /**
@@ -229,10 +257,10 @@ export interface MailEdition {
   /** Confirmed members left out because mail to their address is blocked. */
   skipped: number;
   /**
-   * The list whose confirmed members are left out, because they are told by another edition of the
-   * same announcement (follow.ts); null for any other edition.
+   * The lists whose confirmed members are left out, because they are told by another edition of the
+   * same announcement (follow.ts); empty for any other edition.
    */
-  exceptList: string | null;
+  exceptLists: string[];
   sentAt: Date;
   /** The last supporter id the delivery handled; null before the first. */
   deliveredThrough: string | null;
@@ -244,7 +272,7 @@ export interface MailEdition {
 /** An edition without its mail, for a list of what an item was sent as. */
 export type MailEditionSummary = Omit<
   MailEdition,
-  'locales' | 'deliveredThrough' | 'exceptList'
+  'locales' | 'deliveredThrough' | 'exceptLists'
 > & {
   locales: Pick<MailEditionLocale, 'locale' | 'subject'>[];
 };
@@ -269,8 +297,8 @@ export interface MailEditionsRepository {
   setSchedule(schedule: EditionSchedule): Promise<void>;
   clearSchedule(itemId: string): Promise<void>;
   insert(
-    edition: Omit<MailEdition, 'deliveredThrough' | 'completedAt' | 'exceptList'> &
-      Partial<Pick<MailEdition, 'exceptList'>>
+    edition: Omit<MailEdition, 'deliveredThrough' | 'completedAt' | 'exceptLists'> &
+      Partial<Pick<MailEdition, 'exceptLists'>>
   ): Promise<void>;
   get(id: string): Promise<MailEdition | null>;
   /** Whether this tenant sent the edition, without reading its mail. */
@@ -351,7 +379,7 @@ export interface MailFollow {
 /** Why an announcement sent nothing. */
 export type MailFollowSkip = 'monthly_limit' | 'no_recipients' | 'no_sending_domain';
 
-/** One article announced to the followers of its section or its podcast: once for each, ever. */
+/** One article announced to the followers of one of its sections or its podcast: once for each, ever. */
 export interface MailFollowAnnouncement {
   itemId: string;
   target: FollowTarget;
@@ -368,7 +396,7 @@ export interface MailFollowsRepository {
   save(follow: MailFollow): Promise<void>;
   /** Whether the article was announced before, to any followers, sent or skipped. */
   announced(itemId: string): Promise<boolean>;
-  /** Record an announcement; false when this kind of follower was told before (once is once). */
+  /** Record an announcement; false when these followers were told before (once is once). */
   announce(announcement: MailFollowAnnouncement): Promise<boolean>;
   /** The latest announcement of a section or podcast, sent or skipped. */
   latest(target: FollowTarget): Promise<MailFollowAnnouncement | null>;

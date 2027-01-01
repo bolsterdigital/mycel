@@ -57,7 +57,7 @@ export async function observeOverview(
     slug: 'buurt',
     title: { nl: 'Buurt' },
   });
-  const inBuurt = { sectionId: buurt.id };
+  const inBuurt = { sectionIds: [buurt.id] };
 
   clock.advance(1000);
   const oud = await create('oud', article('oud', { ...inBuurt, tags: ['Zout', 'suiker'] }));

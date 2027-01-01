@@ -22,7 +22,7 @@ export async function relationshipChoices(
   defaultLocale: string,
   article: boolean,
   authorIds: string[],
-  sectionId: string
+  sectionIds: string[]
 ) {
   const { invoker } = runtime();
   const author = (a: {
@@ -60,7 +60,7 @@ export async function relationshipChoices(
           .run(useCases.listSections, principal, { limit: MAX_PAGE_SIZE })
           .then(({ sections }) =>
             withAssigned(
-              sectionId ? [sectionId] : [],
+              sectionIds,
               sections.map(section),
               async (sectionId) => {
                 const s = isUuid(sectionId)
@@ -77,7 +77,7 @@ export async function relationshipChoices(
 }
 
 /**
- * The choices of a form that comes back, from what it posted: authors, section, dossiers and the
+ * The choices of a form that comes back, from what it posted: authors, sections, dossiers and the
  * files it chose, so the screen shows the same picks again.
  */
 export async function postedChoices(
@@ -86,14 +86,16 @@ export async function postedChoices(
   doc: ContentDocument,
   values: Readonly<Record<string, unknown>>
 ) {
-  const { authorIds, sectionId, dossierIds } = values;
+  const { authorIds, sectionId, alsoSectionIds, dossierIds } = values;
+  const ids = (x: unknown) => (Array.isArray(x) ? (x as string[]) : []);
+  const first = typeof sectionId === 'string' && sectionId ? [sectionId] : [];
   const [relations, dossiers, media] = await Promise.all([
     relationshipChoices(
       principal,
       defaultLocale,
       doc.type === 'article',
-      Array.isArray(authorIds) ? [...new Set(authorIds as string[])] : [],
-      typeof sectionId === 'string' ? sectionId : ''
+      [...new Set(ids(authorIds))],
+      [...new Set([...first, ...ids(alsoSectionIds)])]
     ),
     dossiersOf(principal, defaultLocale, doc, dossierIds),
     postedMedia(principal, doc, values),
@@ -130,7 +132,7 @@ export async function editorRelationships(
     locale,
     !!article,
     article?.authorIds ?? [],
-    article?.sectionId ?? ''
+    article?.sectionIds ?? []
   );
   const organisations =
     doc.type === 'page' && doc.profile === 'vacancy'

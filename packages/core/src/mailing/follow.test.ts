@@ -34,6 +34,7 @@ const LIST = 'de-revolte';
 const FORM = '00000000-0000-7000-8002-000000000001';
 const OTHER_FORM = '00000000-0000-7000-8002-000000000002';
 const POD_FORM = '00000000-0000-7000-8002-000000000003';
+const THIRD_FORM = '00000000-0000-7000-8002-000000000004';
 const POD_LIST = 'onder-water';
 const VIDEO = '00000000-0000-7000-8003-000000000001';
 const DAY = 24 * 60 * 60 * 1000;
@@ -57,7 +58,7 @@ describe('mailing.follow', () => {
       document: {
         ...pageDocument({ title: { nl: title, en: `${title} (en)` } }),
         type: 'article' as const,
-        sectionId,
+        sectionIds: sectionId ? [sectionId] : [],
         lead: { nl: `Over ${title}`, en: `About ${title}` },
         ...over,
       },
@@ -184,6 +185,104 @@ describe('mailing.follow', () => {
     uow.store.outbox.splice(0);
   });
 
+  it('tells the followers of every section of an article, each person once', async () => {
+    // Two sections, each with a form and a list of its own.
+    await follow();
+    await follow(true, vandaag, POD_FORM);
+    await join('beide@example.org');
+    await join('beide@example.org', { list: POD_LIST });
+    await join('revolte@example.org');
+    await join('vandaag@example.org', { list: POD_LIST });
+    clock.advance(1000);
+    const { item, revision } = await article('Dubbel', null, { sectionIds: [vandaag, revolte] });
+    await publish(item.id, revision.id, ['nl']);
+    await settle();
+    expect(subjects().sort()).toEqual([
+      'beide@example.org Vandaag: Dubbel',
+      'revolte@example.org De Revolte: Dubbel',
+      'vandaag@example.org Vandaag: Dubbel',
+    ]);
+    const { follows } = await invoker.run(useCases.listFollows, admin, {});
+    expect(follows.map((f) => f.latest?.itemId)).toEqual([item.id, item.id]);
+  });
+
+  it('leaves out every list that was told before it, the podcast and each section', async () => {
+    const podcastId = await podcastOf('onder-water');
+    await uow.run(admin, (ctx) =>
+      ctx.forms.insert({ ...probeForm(THIRD_FORM), list: 'vandaag-lijst' })
+    );
+    await followPodcast(podcastId);
+    await follow();
+    await follow(true, vandaag, THIRD_FORM);
+    for (const list of [POD_LIST, LIST, 'vandaag-lijst']) {
+      await join('alles@example.org', { list });
+      await join(`${list}@example.org`, { list });
+    }
+    // On both sections, not on the podcast: the first of the two tells them.
+    await join('rubrieken@example.org');
+    await join('rubrieken@example.org', { list: 'vandaag-lijst' });
+    access = {
+      ...DEFAULT_ACCESS,
+      entitlements: { ...DEFAULT_ACCESS.entitlements, 'mail.monthly_max': 5 },
+    };
+    clock.advance(1000);
+    const made = await article('Drie', null, {
+      sectionIds: [revolte, vandaag],
+      ...episode(podcastId),
+    });
+    await publish(made.item.id, made.revision.id, ['nl']);
+    await settle();
+    expect(subjects().sort()).toEqual([
+      'alles@example.org Onder water: Drie',
+      'de-revolte@example.org De Revolte: Drie',
+      'onder-water@example.org Onder water: Drie',
+      'rubrieken@example.org De Revolte: Drie',
+      'vandaag-lijst@example.org Vandaag: Drie',
+    ]);
+
+    // The month has no room for the third list once the first two are counted.
+    access.entitlements['mail.monthly_max'] = 9;
+    clock.advance(1000);
+    const full = await article('Vol', null, {
+      sectionIds: [revolte, vandaag],
+      ...episode(podcastId),
+    });
+    await publish(full.item.id, full.revision.id, ['nl']);
+    await settle();
+    expect(subjects().filter((s) => s.endsWith('Vol'))).toHaveLength(4);
+    expect(announcements().at(-1)).toEqual({
+      itemId: full.item.id,
+      skipped: 'monthly_limit',
+      sent: false,
+    });
+  });
+
+  it('announces once when two sections share a form, and nothing for a section added later', async () => {
+    await follow();
+    await follow(true, vandaag);
+    await join('ada@example.org');
+    clock.advance(1000);
+    const { item, revision } = await article('Samen', revolte);
+    await publish(item.id, revision.id, ['nl']);
+    await settle();
+    const saved = await invoker.run(useCases.updateItem, admin, {
+      itemId: item.id,
+      baseRevisionId: revision.id,
+      document: { ...revision.document, sectionIds: [revolte, vandaag] } as never,
+    });
+    await publish(item.id, saved.revision.id, ['nl', 'en']);
+    await settle();
+    clock.advance(1000);
+    const both = await article('Beide', null, { sectionIds: [vandaag, revolte] });
+    await publish(both.item.id, both.revision.id, ['nl']);
+    await settle();
+    expect(subjects()).toEqual([
+      'ada@example.org De Revolte: Samen',
+      'ada@example.org Vandaag: Beide',
+    ]);
+    expect(announcements()).toHaveLength(2);
+  });
+
   it('announces a new article once, as an edition with a short mail per locale', async () => {
     await join('ada@example.org');
     await join('bob@example.org', { locale: 'en' });
@@ -225,7 +324,7 @@ describe('mailing.follow', () => {
       document: {
         ...pageDocument({ title: { nl: 'Eerste aflevering, verbeterd', en: 'First' } }),
         type: 'article' as const,
-        sectionId: revolte,
+        sectionIds: [revolte],
       },
     });
     await publish(item.id, saved.revision.id, ['nl']);

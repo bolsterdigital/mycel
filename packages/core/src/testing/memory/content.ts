@@ -113,7 +113,7 @@ function memorySearchRows(s: TenantStore, kept: () => ItemRecord[]) {
         {
           hit,
           kind: searchKind(item.type, entry.profile),
-          sectionId: entry.sectionId,
+          sectionIds: entry.sectionIds,
           publishedAt: hit.publishedAt,
         },
       ];
@@ -188,7 +188,7 @@ function memoryPublished(
       {
         locale,
         type,
-        sectionId,
+        sectionIds,
         podcast,
         dossierId,
         profile,
@@ -229,7 +229,11 @@ function memoryPublished(
           const found = searchEntry(doc, locale);
           if (!found || !matchesSearch(found, words)) return [];
         }
-        if (sectionId && (doc.type !== 'article' || doc.sectionId !== sectionId)) return [];
+        if (
+          sectionIds &&
+          (doc.type !== 'article' || !doc.sectionIds.some((id) => sectionIds.includes(id)))
+        )
+          return [];
         if (
           podcast &&
           (doc.type !== 'article' ||
@@ -324,8 +328,8 @@ function memoryPublishedList(
         const revision = s.revisions.get(p.publishedRevisionId!)!;
         const doc = revision.document;
         if (doc.type === 'article' && doc.profile === 'edition' && !doc.delivery.web) return [];
-        const section = doc.type === 'article' ? (doc.sectionId ?? null) : null;
-        if (sectionId && section !== sectionId) return [];
+        const sectionIds = doc.type === 'article' ? [...doc.sectionIds] : [];
+        if (sectionId && !sectionIds.includes(sectionId)) return [];
         return [
           {
             itemId: item.id,
@@ -339,7 +343,7 @@ function memoryPublishedList(
             closesOn: doc.type === 'page' ? doc.vacancy?.closesOn : undefined,
             noindex: doc.seo.noindex,
             canonical: doc.seo.canonical ?? null,
-            sectionId: section,
+            sectionIds,
             access: doc.access.level,
             ...memoryArchiveSlugs(s, item, doc),
           },

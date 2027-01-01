@@ -67,6 +67,7 @@ import {
   type Logger,
   type MailSources,
   type MailFeedback,
+  type SiteMailFeedback,
   type Mailer,
   type TransactionContext,
   type UnitOfWork,
@@ -385,6 +386,8 @@ export interface MailJobDeps {
   mailer: Mailer;
   /** Where `mail.outcomes` reads bounces and complaints; without it that job does nothing. */
   feedback?: MailFeedback | undefined;
+  /** The same at a provider with an account per site (`BULK_MAILER`). */
+  siteFeedback?: SiteMailFeedback | undefined;
   clock: Clock;
   /** Per subscriber name, how to rebuild its message from the event (`MailSource`). */
   sources: MailSources;
@@ -705,6 +708,7 @@ export function jobHandlers({
       if (mail.feedback)
         await readMailOutcomes({
           feedback: mail.feedback,
+          siteFeedback: mail.siteFeedback,
           uow,
           clock: mail.clock,
           tenantIds,

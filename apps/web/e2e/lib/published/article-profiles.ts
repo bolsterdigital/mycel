@@ -67,7 +67,7 @@ export async function exerciseArticleProfiles(page: Page) {
           mediaId: photo,
           framing: { mode: 'manual', point: { x: 0.5, y: index ? 0.3 : 0.5 } },
         },
-        sectionId: section.id,
+        sectionIds: [section.id],
         authorIds: index ? [second.id, first.id] : [first.id, second.id],
         blocks: [],
         presentation: { profile: 'longread', overrides: { longread: { header: 'standard' } } },

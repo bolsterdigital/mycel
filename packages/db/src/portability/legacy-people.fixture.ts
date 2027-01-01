@@ -98,9 +98,7 @@ export async function checkLegacyPeopleImport(options: {
   const row = JSON.parse((await readFile(join(restored, 'tables/people.ndjson'), 'utf8')).trim());
   expect(report.differences).toEqual([]);
   expect(report.lines).toContainEqual(expect.stringMatching(/^people: 1 imported/));
-  expect(report.lines).toContain(
-    'content_search: not in the export (older schema), rebuilt, 1 rows'
-  );
+  expect(report.lines).toContain('content_search: older schema, rebuilt, 1 rows');
   const indexed = await targetDb.transaction().execute(async (trx) => {
     await enterTenant(trx, source.id);
     return (await sql<{ item_id: string }>`select item_id from content_search`.execute(trx)).rows;

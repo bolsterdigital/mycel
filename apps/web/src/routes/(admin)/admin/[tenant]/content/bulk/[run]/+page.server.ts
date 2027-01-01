@@ -4,7 +4,7 @@ import { redirect } from '@sveltejs/kit';
 import { can, ContentType, pickAny, useCases } from '@mycel/core';
 import { act, loaded, orNull } from '#lib/server/admin/admin-actions.js';
 import { listPath, listViewFrom } from '#lib/server/content/content-list.js';
-import { nextBulkSlot } from '#lib/server/content/content-bulk.js';
+import { droppedSections, nextBulkSlot } from '#lib/server/content/content-bulk.js';
 import { runtime } from '#lib/server/runtime.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -14,11 +14,14 @@ export const load: PageServerLoad = async ({ parent, params, locals, url }) => {
   const principal = locals.principal!;
   const plan = await loaded(invoker.run(useCases.getBulk, principal, { planId: params.run }));
   const report = await loaded(invoker.run(useCases.checkBulk, principal, { planId: params.run }));
+  // What the article had and the chosen section replaces, read off the frozen changes: the dry run
+  // says which sections it loses, also after the article itself has moved on.
+  const dropped = plan.items.map(({ preview }) => droppedSections(preview));
   const sectionIds = [
     ...new Set(
-      plan.items.flatMap((slot) => {
+      plan.items.flatMap((slot, i) => {
         const doc = slot.preview.candidate;
-        return doc?.type === 'article' && doc.sectionId ? [doc.sectionId] : [];
+        return doc?.type === 'article' ? [...doc.sectionIds, ...dropped[i]!] : [];
       })
     ),
   ];
@@ -36,6 +39,7 @@ export const load: PageServerLoad = async ({ parent, params, locals, url }) => {
   const type = ContentType.safeParse(url.searchParams.get('type')).data ?? 'page';
   return {
     sections,
+    dropped,
     step: `${url.pathname}?${url.searchParams}&/step`,
     back: listPath(params.tenant, type, listViewFrom(url.searchParams, type)),
     plan,

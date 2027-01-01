@@ -840,7 +840,7 @@ describe('content.item.find and live references', () => {
         title: { nl: 'Verhaal' },
         blocks: [],
         authorIds: [author.id],
-        sectionId: section.id,
+        sectionIds: [section.id],
       },
     });
     const hit = async (input: object) =>

@@ -308,7 +308,10 @@ export async function loadPublicItem(
               {
                 publishedAt: item.edition?.date ?? item.publishedAt,
                 authors: (item.authors ?? []).map((a) => a.name),
-                section: item.section?.name ?? null,
+                sections: (item.sections ?? []).map(({ slug, name }) => ({
+                  name,
+                  href: sitePath(site, sectionPath(slug, locale, tenant.defaultLocale)),
+                })),
               },
               locale,
               timeZone
@@ -330,11 +333,6 @@ export async function loadPublicItem(
     personalPath: READER_FEEDS_PATH,
     cover: (show) => archiveImage(source, locale)(show.imageId, show.imagePlacement),
   });
-  if (intro.meta && item.section)
-    intro.meta.sectionHref = sitePath(
-      site,
-      sectionPath(item.section.slug, locale, tenant.defaultLocale)
-    );
   if (!intro.article && intro.meta && item.authors?.length) {
     const parts = new Intl.ListFormat(locale, { type: 'conjunction' }).formatToParts(
       item.authors.map((a) => a.name)

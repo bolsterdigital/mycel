@@ -16,11 +16,11 @@
 // text (until #11 B there is no way to clear a block's text in the admin), and keeping the values
 // (core rejects a value for a locale the document does not have).
 //
-// Authors and the section are picked from a bounded page of the site's directory, which need not
+// Authors and sections are picked from a bounded page of the site's directory, which need not
 // hold what the document already has. So the edit page lists the document's
-// own authors first, in its order, resolved one by one, and its section even when the page lacks
-// it (`withAssigned`); and `documentFrom` keeps the order of the authors that stay, adding new
-// ones after them. A save that only changes the title then keeps both. Rejected: a hidden field
+// own authors first, in its order, resolved one by one, and its sections even when the page lacks
+// one (`withAssigned`); and `documentFrom` keeps the order of those that stay, adding new ones
+// after them. A save that only changes the title then keeps both. Rejected: a hidden field
 // with the ids the form did not show (a second source of truth that a stale form gets wrong too),
 // and loading the whole directory (unbounded).
 
@@ -29,6 +29,7 @@ import {
   ARTICLE_PROFILES,
   canonicalTag,
   localizedFields,
+  withFirstSection,
   type Actor,
   type ContentDocument,
   type EventDetails,
@@ -285,7 +286,8 @@ export function valuesOf(doc: ContentDocument): FormValues {
         v[`profile.${profile}.${key}`] = doc.presentation?.overrides?.[profile]?.[key] ?? '';
     v.headerLayout = doc.presentation?.header ?? 'standard';
     v.authorIds = [...doc.authorIds];
-    v.sectionId = doc.sectionId ?? '';
+    v.sectionId = doc.sectionIds[0] ?? '';
+    v.alsoSectionIds = doc.sectionIds.slice(1);
     Object.assign(v, podcastValues(doc));
     v.tags = doc.tags.join(', ');
     if (doc.delivery.email) {
@@ -574,7 +576,7 @@ export function documentFrom(
     type: 'article',
     ...(series ? { series } : {}),
     authorIds: keepOrder(doc.authorIds, many(v, 'authorIds')),
-    sectionId: one(v, 'sectionId') || null,
+    sectionIds: sectionsFrom(doc.sectionIds, v),
     ...podcastFrom(doc.podcast, v),
     tags: one(v, 'tags')
       .split(',')
@@ -584,6 +586,18 @@ export function documentFrom(
       ? [...doc.corrections, { date: one(v, 'correctionDate') || today, text: correction }]
       : doc.corrections,
   } as ContentDocumentInput;
+}
+
+/**
+ * The chosen section first, then the ticked ones in the order they had, new ones after them. A
+ * form without the boxes (`alsoSectionsShown`, a site with one section) replaces the first and
+ * keeps the ones an import or the API wrote. Without a first one the ticked ones move up.
+ */
+function sectionsFrom(before: readonly string[], v: FormValues): string[] {
+  const first = one(v, 'sectionId') || null;
+  if (!('alsoSectionsShown' in v)) return withFirstSection(before, first);
+  const also = keepOrder(before, many(v, 'alsoSectionIds')).filter((id) => id !== first);
+  return first ? [first, ...also] : also;
 }
 
 /**

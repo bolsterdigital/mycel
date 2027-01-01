@@ -30,11 +30,25 @@ describe('search facets', () => {
 
   const day = (d: number) => new Date(Date.UTC(2026, 10, d));
   const rows: FacetRow[] = [
-    { kind: 'page', sectionId: null, publishedAt: day(1) },
-    { kind: 'article', sectionId: 'a', publishedAt: day(2) },
-    { kind: 'article', sectionId: 'b', publishedAt: day(20) },
-    { kind: 'media', sectionId: 'a', publishedAt: day(21) },
+    { kind: 'page', sectionIds: [], publishedAt: day(1) },
+    { kind: 'article', sectionIds: ['a'], publishedAt: day(2) },
+    { kind: 'article', sectionIds: ['b'], publishedAt: day(20) },
+    { kind: 'media', sectionIds: ['a'], publishedAt: day(21) },
   ];
+
+  it('counts an article in two sections in both, and once in its kind', () => {
+    const both: FacetRow[] = [
+      { kind: 'article', sectionIds: ['b', 'a'], publishedAt: day(2) },
+      { kind: 'article', sectionIds: ['a'], publishedAt: day(3) },
+    ];
+    expect(searchFacetsOf(both, { sectionId: 'b' })).toEqual({
+      kinds: { page: 0, article: 1, media: 0 },
+      sections: [
+        { sectionId: 'a', count: 2 },
+        { sectionId: 'b', count: 1 },
+      ],
+    });
+  });
 
   it('counts each facet under every other filter, and the period under all', () => {
     expect(searchFacetsOf(rows, {})).toEqual({

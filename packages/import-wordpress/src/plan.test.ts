@@ -97,7 +97,7 @@ describe('the plan of the fixture export', () => {
     expect(march.publishedAt).toBe('2025-03-02T14:30:00Z');
     expect(march.document).toMatchObject({
       authorIds: [placeholder('person', 1)],
-      sectionId: placeholder('section', 2),
+      sectionIds: [placeholder('section', 2), placeholder('section', 3)],
       tags: ['klimaat'],
       featuredImageId: placeholder('media', 101),
     });
@@ -227,6 +227,26 @@ describe('planning choices', () => {
     );
     expect(twice.items.map((i) => i.slug)).toEqual(['en-page', 'kopie', 'kopie-2']);
     expect(twice.report.filter((l) => l.code === 'item.slug-changed')).toHaveLength(2);
+  });
+
+  it('takes the first five categories as sections and reports the rest', () => {
+    const six = [1, 2, 3, 4, 5, 6];
+    const terms = six.map(
+      (n) =>
+        `<wp:category><wp:term_id>${n}</wp:term_id><wp:category_nicename>c${n}</wp:category_nicename><wp:cat_name>C${n}</wp:cat_name></wp:category>`
+    );
+    const categories = six.map(
+      (n) => `<category domain="category" nicename="c${n}">C${n}</category>`
+    );
+    const { items, report } = plan(
+      `<rss><channel><language>nl</language>${terms.join('')}<item><title>T</title><wp:post_id>9</wp:post_id><wp:post_name>t</wp:post_name><wp:status>publish</wp:status><wp:post_type>post</wp:post_type>${categories.join('')}<content:encoded><![CDATA[<p>x</p>]]></content:encoded></item></channel></rss>`
+    );
+    expect(items[0]?.document).toMatchObject({
+      sectionIds: six.slice(0, 5).map((n) => placeholder('section', n)),
+    });
+    expect(report.filter((r) => r.code === 'item.section-extra')).toMatchObject([
+      { postId: 9, detail: 'c6' },
+    ]);
   });
 
   it('reports the old and the new address of every changed slug', () => {

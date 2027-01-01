@@ -1,6 +1,6 @@
 // A section proposal sends only the article's lead in one locale and the id and title of every
 // section with a title in that locale; the model chooses one, the editor accepts it as a revision
-// that changes only `sectionId`. The fake model records the exact parts, so the data-minimisation
+// that changes only `sectionIds`. The fake model records the exact parts, so the data-minimisation
 // claim is checked on what actually crossed the model boundary.
 
 import { describe, expect, it } from 'vitest';
@@ -150,9 +150,9 @@ describe('section proposal', () => {
     });
     const after = await invoker.run(useCases.getItem, operator, { itemId: created.item.id });
     expect(after.revision.id).toBe(accepted.revisionId);
-    const { sectionId, ...restAfter } = after.revision.document as { sectionId: string };
-    const { sectionId: was, ...restBefore } = before.revision.document as { sectionId: null };
-    expect([was, sectionId]).toEqual([null, food.id]);
+    const { sectionIds, ...restAfter } = after.revision.document as { sectionIds: string[] };
+    const { sectionIds: was, ...restBefore } = before.revision.document as { sectionIds: string[] };
+    expect([was, sectionIds]).toEqual([[], [food.id]]);
     expect(restAfter).toEqual(restBefore);
     expect(after.revision.provenance).toEqual({
       suggestionId,
@@ -171,7 +171,7 @@ describe('section proposal', () => {
     const inFood = await invoker.run(useCases.updateItem, operator, {
       itemId: created.item.id,
       baseRevisionId: created.revision.id,
-      document: { ...created.revision.document, sectionId: food.id } as never,
+      document: { ...created.revision.document, sectionIds: [food.id] } as never,
     });
     const { suggestionId } = await invoker.run(useCases.suggestSection, operator, {
       itemId: created.item.id,
@@ -186,6 +186,72 @@ describe('section proposal', () => {
     expect(accepted.revisionId).toBe(inFood.revision.id);
     expect(await invoker.run(useCases.getSuggestion, operator, { suggestionId })).toMatchObject({
       status: 'accepted',
+    });
+  });
+
+  it('puts the proposed section first and keeps the sections the article had', async () => {
+    const { invoker, created, run, food, politics } = await setup();
+    const sport = await invoker.run(useCases.createSection, operator, {
+      slug: 'sport-erbij',
+      title: { nl: 'Sport erbij' },
+    });
+    const both = await invoker.run(useCases.updateItem, operator, {
+      itemId: created.item.id,
+      baseRevisionId: created.revision.id,
+      document: { ...created.revision.document, sectionIds: [politics.id, sport.id] } as never,
+    });
+    const { suggestionId } = await invoker.run(useCases.suggestSection, operator, {
+      itemId: created.item.id,
+      baseRevisionId: both.revision.id,
+      locale: 'nl',
+    });
+    await run(suggestionId);
+    await invoker.run(useCases.acceptSuggestion, operator, {
+      suggestionId,
+      baseRevisionId: both.revision.id,
+    });
+    const after = await invoker.run(useCases.getItem, operator, { itemId: created.item.id });
+    expect(after.revision.document).toMatchObject({
+      sectionIds: [food.id, politics.id, sport.id],
+    });
+  });
+
+  it('moves a section it already had to the front, and refuses a sixth', async () => {
+    const { invoker, created, run, food, politics } = await setup();
+    const more: string[] = [];
+    for (const n of [1, 2, 3, 4]) {
+      // Untitled in the asked locale, so the offered list stays the two of the setup.
+      const made = await invoker.run(useCases.createSection, operator, {
+        slug: `extra-${n}`,
+        title: { en: `Extra ${n}` },
+      });
+      more.push(made.id);
+    }
+    const accept = async (baseRevisionId: string, sectionIds: string[]) => {
+      const { revision } = await invoker.run(useCases.updateItem, operator, {
+        itemId: created.item.id,
+        baseRevisionId,
+        document: { ...created.revision.document, sectionIds } as never,
+      });
+      const { suggestionId } = await invoker.run(useCases.suggestSection, operator, {
+        itemId: created.item.id,
+        baseRevisionId: revision.id,
+        locale: 'nl',
+      });
+      await run(suggestionId);
+      const taken = invoker.run(useCases.acceptSuggestion, operator, {
+        suggestionId,
+        baseRevisionId: revision.id,
+      });
+      return { taken, revisionId: revision.id };
+    };
+    const full = await accept(created.revision.id, [politics.id, ...more]);
+    await expect(full.taken).rejects.toMatchObject(refusal('section-full', 'conflict'));
+    const has = await accept(full.revisionId, [politics.id, ...more.slice(1), food.id]);
+    await has.taken;
+    const after = await invoker.run(useCases.getItem, operator, { itemId: created.item.id });
+    expect(after.revision.document).toMatchObject({
+      sectionIds: [food.id, politics.id, ...more.slice(1)],
     });
   });
 

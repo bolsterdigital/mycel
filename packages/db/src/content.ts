@@ -21,6 +21,7 @@ import {
   Section,
   AccessTier,
   upgradeBlockVersions,
+  upgradeStoredDocument,
   type ContentRepository,
   type EntityRepository,
   type PatternRepository,
@@ -580,7 +581,7 @@ export function contentRepository(trx: Trx, tenantId: string): ContentRepository
             createdAt: toIso(r.created_at),
             actor: r.actor,
             ...(r.provenance ? { provenance: r.provenance } : {}),
-            document: upgradeBlockVersions(r.document),
+            document: upgradeStoredDocument(r.document),
           })
         : null;
     },

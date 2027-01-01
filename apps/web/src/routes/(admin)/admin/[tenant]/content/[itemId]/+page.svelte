@@ -1214,8 +1214,7 @@
             locale={data.locale}
             {sections}
             podcasts={data.podcasts}
-            {v}
-            invalid={flagged('podcastId')}
+            form={{ v, list, served, flagged }}
           >
             {@render translateLinks('sectionId', 'sectionId', work, '')}
           </ArticlePlace>

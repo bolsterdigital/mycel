@@ -295,15 +295,17 @@ describe.skipIf(skip)('mail editions over Postgres', () => {
     await closeTenantWork(operatorDb, [other]);
   });
 
-  it('leaves the members of another list out of an edition that names it', async () => {
+  it('leaves the members of other lists out of an edition that names them', async () => {
     const admin = adminOf(tenantId);
     await supporter('told', ['rubriek', 'podcast']);
+    await supporter('told-too', ['rubriek', 'stad']);
     const unconfirmed = await supporter('unconfirmed', ['rubriek'], ['podcast']);
     const only = await supporter('only', ['rubriek']);
-    const count = (except?: string) =>
+    const count = (except?: string[]) =>
       uow.run(admin, (ctx) => ctx.supporters.audience('rubriek', except));
-    expect(await count()).toEqual({ recipients: 3, skipped: 0 });
-    expect(await count('podcast')).toEqual({ recipients: 2, skipped: 0 });
+    expect(await count()).toEqual({ recipients: 4, skipped: 0 });
+    expect(await count(['podcast'])).toEqual({ recipients: 3, skipped: 0 });
+    expect(await count(['podcast', 'stad'])).toEqual({ recipients: 2, skipped: 0 });
 
     const id = uuidv7();
     await uow.run(admin, async (ctx) => {
@@ -315,7 +317,7 @@ describe.skipIf(skip)('mail editions over Postgres', () => {
         list: 'rubriek',
         recipients: 2,
         skipped: 0,
-        exceptList: 'podcast',
+        exceptLists: ['podcast', 'stad'],
         sentAt: new Date(),
         locales: [{ locale: 'nl', revisionId, ...mail }],
       });

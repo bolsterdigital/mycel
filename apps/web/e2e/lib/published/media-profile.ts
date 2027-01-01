@@ -48,7 +48,7 @@ async function publishMediaArticle() {
         title: { nl: 'Langs de rivier', en: 'Along the river' },
         lead: { nl: 'Een gesprek over otters.', en: 'A conversation about otters.' },
         presentation: { profile: 'media' },
-        sectionId,
+        sectionIds: [sectionId],
         blocks: [
           { id: 'film', type: 'video', version: 1, props: { videoId: EXAMPLE_IDS.video } },
           {
@@ -73,7 +73,7 @@ async function publishMediaArticle() {
         defaultLocale: 'nl',
         locales: ['nl', 'en'],
         title: { nl: 'Na de rivier', en: 'After the river' },
-        sectionId,
+        sectionIds: [sectionId],
         blocks: [],
       },
     });

@@ -412,7 +412,7 @@ export function mailEditionsRepository(trx: Trx, tenantId: string): MailEditions
             text: l.text,
             recipients: edition.recipients,
             skipped: edition.skipped,
-            except_list: edition.exceptList ?? null,
+            except_list: edition.exceptLists?.length ? edition.exceptLists : null,
             sent_at: edition.sentAt,
           }))
         )
@@ -440,7 +440,7 @@ export function mailEditionsRepository(trx: Trx, tenantId: string): MailEditions
         list: first.list,
         recipients: first.recipients,
         skipped: first.skipped,
-        exceptList: first.except_list,
+        exceptLists: first.except_list ?? [],
         sentAt: new Date(first.sent_at),
         deliveredThrough: first.delivered_through,
         completedAt: first.completed_at ? new Date(first.completed_at) : null,

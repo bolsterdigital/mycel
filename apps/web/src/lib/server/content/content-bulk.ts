@@ -1,6 +1,6 @@
 // The list freezes explicit visible rows, never a query to execute later. Each POST advances
 // one registry slot; rejected: a web execution loop that loses durable progress on disconnect.
-import { useCases, UseCaseError, type Principal } from '@mycel/core';
+import { useCases, UseCaseError, type ContentDocument, type Principal } from '@mycel/core';
 import type { z } from 'zod';
 import { runtime } from '../runtime.js';
 
@@ -47,7 +47,11 @@ export async function prepareListBulk(
         operation: {
           kind: 'save',
           publish: false,
-          document: { ...revision.document, sectionId: String(form.get('section')) || null },
+          // The chosen section replaces the whole list, so the result is the same for every row.
+          document: {
+            ...revision.document,
+            sectionIds: [form.get('section')].filter(Boolean).map(String),
+          },
         },
       });
     } else {
@@ -60,6 +64,19 @@ export async function prepareListBulk(
     }
   }
   return invoker.run(useCases.createBulk, principal, { locale: String(form.get('locale')), items });
+}
+
+/** The sections an article loses by a save, in their order, from the changes its plan froze. */
+export function droppedSections(preview: {
+  candidate: ContentDocument | null;
+  changes: readonly { path: string; before?: unknown }[];
+}): string[] {
+  const { candidate, changes } = preview;
+  if (candidate?.type !== 'article') return [];
+  return changes
+    .filter((c) => /^sectionIds\[\d+\]$/.test(c.path))
+    .flatMap(({ before }) => (typeof before === 'string' ? [before] : []))
+    .filter((id) => !candidate.sectionIds.includes(id));
 }
 
 /** Only pending or explicitly retryable effects need a request. Success is never repeated. */

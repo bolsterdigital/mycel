@@ -265,7 +265,7 @@ export async function overviewOf(
     ...(events ? { events } : {}),
     ...(props.source === 'dossier' ? { profile: 'dossier' as const } : {}),
     ...(props.source === 'edition' ? { profile: 'edition' as const, listId: props.listId } : {}),
-    ...(props.sectionId ? { sectionId: props.sectionId } : {}),
+    ...(props.sectionId ? { sectionIds: [props.sectionId] } : {}),
     ...(props.dossierId ? { dossierId: props.dossierId } : {}),
     ...(props.tags.length ? { tags: props.tags.map((t) => canonicalTag(t.tag)) } : {}),
     exclude: pinIds,

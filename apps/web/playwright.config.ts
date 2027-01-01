@@ -30,6 +30,8 @@ export default defineConfig({
   testDir: 'e2e',
   // A `.test.ts` beside the helpers is a Vitest suite over a pure helper; only specs drive a browser.
   testMatch: '**/*.spec.ts',
+  // Measures every mail the run sent, once the specs are done.
+  globalTeardown: './e2e/lib/mail/fits-a-phone.ts',
   fullyParallel: false,
   reporter: process.env['CI'] ? 'github' : 'list',
   use: {

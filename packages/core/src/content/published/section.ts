@@ -50,7 +50,7 @@ export const getPublicSection = defineUseCase({
     const section = await ctx.sections.findBySlug(slug);
     if (!section) throw notFound('section');
     const rows = await ctx.content.publishedCards(
-      { locale, type: 'article', sectionId: section.id, order: 'newest', restricted: true },
+      { locale, type: 'article', sectionIds: [section.id], order: 'newest', restricted: true },
       offset,
       limit + 1
     );

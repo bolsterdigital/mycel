@@ -161,7 +161,10 @@ export const PublishedItem = z.object({
       })
     )
     .optional(),
+  /** The first of `sections`, the one a card shows; null without any. */
   section: z.object({ slug: Slug, name: z.string() }).nullable().optional(),
+  /** Every section of an article, in the editor's order (ADR 012 rule 1, amended 2026-12-28). */
+  sections: z.array(z.object({ slug: Slug, name: z.string() })).optional(),
   /**
    * The chosen header (ADR 025 rule 3, amended 2026-11-23 for pages); a renderer without a hero
    * image shows `standard`. `action` is a split page header's button in this locale, its target as
@@ -200,7 +203,7 @@ export const PublishedItem = z.object({
   dossiers: z.array(PublishedDossier).optional(),
   /**
    * "Read more" under an article (MY-304): up to three other articles as overview cards, its own
-   * section's newest first; absent on a page, on a site that switched it off and when there is
+   * sections' newest first; absent on a page, on a site that switched it off and when there is
    * nothing to show. Never an article a dossier box above already lists.
    */
   readMore: z.array(OverviewEntry).optional(),
@@ -403,7 +406,7 @@ export const getPublished = defineUseCase({
       };
     }
 
-    // Authors and section as the public sees them: name and slug, never an author's e-mail.
+    // Authors and sections as the public sees them: name and slug, never an author's e-mail.
     // A reference that no longer resolves is left out rather than failing the page.
     const list =
       doc.profile === 'edition' && addresses?.[chosen]
@@ -433,7 +436,7 @@ export const getPublished = defineUseCase({
     }
     const view = articleView(doc, chosen);
     const authors = await publishedAuthors(ctx, doc.authorIds, !!view?.portraits);
-    const section = await publicSection(ctx, doc, chosen, item.defaultLocale);
+    const sections = await publicSections(ctx, doc, chosen, item.defaultLocale);
     const watchPage = await watchPageOf(
       ctx,
       item.id,
@@ -452,7 +455,8 @@ export const getPublished = defineUseCase({
         return text ? [{ date: c.date, text }] : [];
       }),
       authors,
-      section,
+      section: sections[0] ?? null,
+      sections,
     };
   },
 });
@@ -511,20 +515,30 @@ async function editionNavigation(
  * this locale; readiness requires one, so a missing label is a draft that never got here.
  */
 /**
- * An article's section as the public sees it, name and slug, or null; a section that no longer
- * resolves is left out. Shared with the search result's card (`published/search.ts`).
+ * An article's sections as the public sees them, name and slug, in the editor's order; a section
+ * that no longer resolves is left out.
  */
-export async function publicSection(
+export async function publicSections(
   ctx: TransactionContext,
   doc: ContentDocument,
   locale: string,
   fallback: string = doc.defaultLocale
-): Promise<{ slug: string; name: string } | null> {
-  const section =
-    doc.type === 'article' && doc.sectionId && (await ctx.sections.get(doc.sectionId));
-  if (!section) return null;
-  return { slug: section.slug, name: sectionName(section, locale, fallback) };
+): Promise<{ slug: string; name: string }[]> {
+  const sections = [];
+  for (const id of doc.type === 'article' ? doc.sectionIds : []) {
+    const section = await ctx.sections.get(id);
+    if (section)
+      sections.push({ slug: section.slug, name: sectionName(section, locale, fallback) });
+  }
+  return sections;
 }
+
+/**
+ * The one section a card shows: the first. Shared with the search result's card
+ * (`published/search.ts`).
+ */
+export const publicSection = async (...of: Parameters<typeof publicSections>) =>
+  (await publicSections(...of))[0] ?? null;
 
 /**
  * A section's name in `locale`, else in `fallback`, else in any locale it has, else its slug: a

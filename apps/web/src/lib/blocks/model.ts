@@ -135,8 +135,8 @@ export interface RenderMeta {
   byline: string | null;
   /** Structured public links; previews can keep the plain-text byline. */
   bylineParts?: { text: string; href?: string }[];
-  section: string | null;
-  sectionHref?: string;
+  /** Every section it stands in, in the editor's order (ADR 012 rule 1); a card names the first. */
+  sections: { name: string; href?: string }[];
 }
 
 /**

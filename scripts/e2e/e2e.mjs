@@ -762,7 +762,7 @@ run('npm', ['run', '-s', 'seed', '-w', '@mycel/db'], root, {
         ...(slug === qualityCorpus.public.article.slug && { featuredImageId: landscape.id }),
         ...(pages[slug].type === 'article' && {
           authorIds: [qualityAuthor.id],
-          sectionId: qualitySection.id,
+          sectionIds: [qualitySection.id],
         }),
         ...(pages[slug].access && { access: pages[slug].access }),
         ...(pages[slug].series && { series: pages[slug].series }),

@@ -118,7 +118,7 @@ export const getFeed = defineUseCase({
         locale,
         type: sectionId || authorId || address ? 'article' : type,
         ...(address ? { profile: 'edition' as const, listId: address.list } : {}),
-        ...(sectionId ? { sectionId } : {}),
+        ...(sectionId ? { sectionIds: [sectionId] } : {}),
         ...(authorId ? { authorId } : {}),
         order: 'newest',
         restricted: true,

@@ -219,6 +219,22 @@ describe('HmacInputHasher', () => {
     );
     const none = { ...base, MAIL_SENDING_DOMAIN: 'none', MAILER: 'tem' };
     expect(loadConfig(none).MAIL_SENDING_DOMAIN).toBe('none');
+    // Newsletters through a provider of their own: a domain per site, and every key it needs.
+    const bulk = {
+      ...base,
+      MAILER: 'tem',
+      BULK_MAILER: 'ahasend',
+      AHASEND_ACCOUNT_ID: '01900000-0000-4000-8000-000000000001',
+      AHASEND_API_KEY: 'k',
+      CONNECTION_CREDENTIAL_KEY: 'ab'.repeat(32),
+    };
+    for (const MAIL_SENDING_DOMAIN of ['site', 'none'])
+      expect(loadConfig({ ...bulk, MAIL_SENDING_DOMAIN }).BULK_MAILER).toBe('ahasend');
+    expect(() => loadConfig(bulk)).toThrow(/BULK_MAILER sends from a domain per site/);
+    for (const key of ['AHASEND_ACCOUNT_ID', 'AHASEND_API_KEY', 'CONNECTION_CREDENTIAL_KEY'])
+      expect(() => loadConfig({ ...bulk, MAIL_SENDING_DOMAIN: 'site', [key]: undefined })).toThrow(
+        /BULK_MAILER=ahasend needs/
+      );
     // The outbox loops hold their connections while they send; the job loops need some too.
     expect(loadConfig({ ...base, MAIL_WORKERS: '5' }).MAIL_WORKERS).toBe(5);
     expect(() => loadConfig({ ...base, MAIL_WORKERS: '6' })).toThrow(/a DB_POOL_MAX at least 5/);

@@ -354,7 +354,7 @@ describe.skipIf(skip)('row level security conformance', () => {
     await seedCampaign(invoker, operatorDb, admin, email);
     await seedPayment(operatorDb, admin, email);
     await seedEdition(invoker, uow, admin);
-    await seedEditionSchedule(invoker, uow, admin);
+    await seedEditionSchedule(invoker, uow, admin, operatorDb);
     await seedNavigation(invoker, admin);
     await seedSiteFont(operatorDb, admin.tenantId);
     // Ingest released that signup's admission seat (0010); a reservation without a signup keeps

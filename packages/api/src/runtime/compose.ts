@@ -95,6 +95,8 @@ import {
   type VisitConnectionInput,
   type UnitOfWork,
   PausingMailer,
+  SitePausingMailer,
+  SplitMailer,
 } from '@mycel/core';
 import {
   consoleErrorReporter,
@@ -113,6 +115,7 @@ import {
   createSiteDirectory,
   createTenantDirectory,
   createTenant,
+  createSiteMailAccounts,
   createUnitOfWork,
   eraseOperator,
   getTenant,
@@ -149,6 +152,7 @@ import {
   type PaymentProviderFor,
   type SharingUnitOfWork,
 } from '@mycel/db';
+import { AhaSendMailer, MARKETING_DAILY_MAX } from '@mycel/mail-ahasend';
 import { ConsoleMailer, TemMailer } from '@mycel/mail-tem';
 import { createSharpProcessor, createBrandProcessor } from '@mycel/media-sharp';
 import { FakeTextModel } from '@mycel/core/fake-text-model';
@@ -401,7 +405,7 @@ export function createRuntime(
           config.MAIL_SPOOL_DIR
         )
       : null;
-  const mailer: Mailer & MailFeedback = new PausingMailer(
+  const ownMailer: Mailer & MailFeedback = new PausingMailer(
     provider ??
       consoleMailer ??
       new TemMailer({
@@ -411,6 +415,22 @@ export function createRuntime(
       }),
     clock
   );
+  // Newsletters through a provider whose terms allow them, from an account per site; every other
+  // mail stays with `ownMailer` (ADR 010 rule 7). The configuration refuses it without the keys.
+  const bulkMailer =
+    config.BULK_MAILER === 'ahasend'
+      ? new AhaSendMailer({
+          parent: {
+            accountId: config.AHASEND_ACCOUNT_ID ?? '',
+            apiKey: config.AHASEND_API_KEY ?? '',
+          },
+          accounts: createSiteMailAccounts(appDb, config.CONNECTION_CREDENTIAL_KEY ?? ''),
+          report: (message) => log.warn(message),
+        })
+      : null;
+  const mailer: Mailer = bulkMailer
+    ? new SplitMailer(ownMailer, new SitePausingMailer(bulkMailer, clock))
+    : ownMailer;
   const mailchimpRequest = createMailchimpRequester(config.MAILCHIMP_FIXTURE_ORIGIN);
   const uow = createUnitOfWork(appDb, {
     clock,
@@ -430,9 +450,14 @@ export function createRuntime(
     visionProviderLabel: visionModel?.describe().label ?? null,
     emailRenderer: createEmailRenderer(),
     mailchimpDiscovery: { inspect: (key) => inspectMailchimp(key, mailchimpRequest) },
-    // Scaleway TEM registers no domains for us (ADR 010 rule 7): only the console mailer, which
-    // pretends, lets a site set one up.
-    bulkMail: { sendsFrom: config.MAIL_SENDING_DOMAIN, domains: consoleMailer },
+    // Scaleway TEM registers no domains for us (ADR 010 rule 7): the bulk mailer does, and the
+    // console mailer pretends to.
+    bulkMail: (tenantId) => ({
+      sendsFrom: config.MAIL_SENDING_DOMAIN,
+      domains: bulkMailer?.domainsOf(tenantId) ?? consoleMailer,
+      ...(bulkMailer && { dailyMax: MARKETING_DAILY_MAX }),
+      reserved: [parseAddress(config.MAIL_FROM).email.replace(/^.*@/, '').toLowerCase()],
+    }),
   });
   const tenants = createTenantDirectory(appDb);
   const identity = createIdentityStore(authDb);
@@ -714,7 +739,8 @@ export function createRuntime(
       });
       const mail = {
         mailer,
-        feedback: mailer,
+        feedback: ownMailer,
+        siteFeedback: bulkMailer ?? undefined,
         clock,
         sources: mailSources,
         reconcileLagMs: confirmation.reconcileLagMs,

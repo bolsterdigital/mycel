@@ -262,7 +262,7 @@ describe.skipIf(skip)('content conformance', () => {
         expect(row(good).translations).toEqual({ nl: 'ok', en: 'ok' });
         for (const id of [unknown, oldFaq]) {
           expect(row(id).translations).toEqual({});
-          expect(row(id)).toMatchObject({ authorIds: [], sectionId: null, tags: [] });
+          expect(row(id)).toMatchObject({ authorIds: [], sectionIds: [], tags: [] });
         }
       }
       const { items } = await invoker.run(useCases.listItems, admin, {
@@ -417,7 +417,7 @@ describe.skipIf(skip)('content conformance', () => {
         type: 'article',
         lead: { nl: 'Intro', en: 'Intro' },
         authorIds: [author.id],
-        sectionId: section.id,
+        sectionIds: [section.id],
         tags: ['Klimaat', 'klimaat'],
         corrections: [{ date: '2026-10-22', text: { nl: 'Gecorrigeerd', en: 'Corrected' } }],
         delivery: { web: true, email: { listId: 'newsletter', subject: { nl: 'S', en: 'S' } } },

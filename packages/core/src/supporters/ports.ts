@@ -28,18 +28,18 @@ export interface SupporterRepository {
   /**
    * Supporters with confirmed consent for `list` (ADR 010 rule 5), by id ascending, after the id
    * `after`, at most `limit`: the page a bulk send works through. Pending members are not in it,
-   * nor is one whose address is blocked (`mailBlock`), nor a member of the list `except`.
+   * nor is one whose address is blocked (`mailBlock`), nor a member of any list in `except`.
    */
   members(
     list: string,
-    page: { after: string | null; limit: number; except?: string | null }
+    page: { after: string | null; limit: number; except?: readonly string[] }
   ): Promise<SupporterProjection[]>;
   countMembers(list: string): Promise<number>;
   /**
    * The confirmed members of `list` as a bulk send sees them: who gets it and who is left out.
-   * Members of the list `except` are in neither number.
+   * Members of any list in `except` are in neither number.
    */
-  audience(list: string, except?: string | null): Promise<MailAudience>;
+  audience(list: string, except?: readonly string[]): Promise<MailAudience>;
   /**
    * List joins and leaves from `from` up to and including `until`, oldest first, then by event id
    * (`activity.ts`): a `newsletter.subscribed` that is not `confirmed: false` or a `consent.given`

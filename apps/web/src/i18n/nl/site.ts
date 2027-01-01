@@ -462,7 +462,7 @@ export const site: Partial<Record<UiKey, string>> = {
     'Het domein achter de @ van het adres waarvan je nieuwsbrieven komen, zoals voorbeeld.nl. Je hebt toegang tot de DNS van dat domein nodig.',
   'admin.domains.sending.add.submit': 'Instellen',
   'admin.domains.sending.records.intro':
-    'Zet deze records bij de DNS-provider van het domein en controleer daarna. Een wijziging in DNS kan even duren.',
+    'Zet deze records bij de DNS-provider van het domein en controleer daarna. Het kan een paar uur duren tot een nieuw record gevonden wordt. Staat het goed, dan hoef je alleen te wachten en opnieuw te controleren.',
   'admin.domains.sending.purpose.dkim': 'DKIM, de ondertekening van je mail',
   'admin.domains.sending.purpose.return_path': 'Retouradres, voor mail die niet aankomt',
   'admin.domains.sending.purpose.spf': 'SPF, wie namens het domein mag versturen',
@@ -477,6 +477,8 @@ export const site: Partial<Record<UiKey, string>> = {
     'Een nieuw verzenddomein bouwt eerst vertrouwen op bij mailboxen. Nu gaan er hooguit {n} nieuwsbrieven per 24 uur uit en elke dag het dubbele; een grotere lijst wordt over meer dagen verstuurd.',
   'admin.domains.sending.warmUp.start': 'Dat geldt de eerste tien dagen na je eerste nieuwsbrief.',
   'admin.domains.sending.warmUp.until': 'Dat geldt tot {date}.',
+  'admin.domains.sending.ceiling':
+    'Er gaan hooguit {n} nieuwsbrieven per 24 uur uit vanaf dit domein; een grotere lijst wordt over meer dagen verstuurd. De beheerder van het platform kan dit aantal verhogen.',
   'admin.domains.sending.removeQuestion.installation':
     'Verzenddomein verwijderen? Nieuwsbrieven gaan dan weer uit vanaf het adres van de installatie.',
   'admin.domains.sending.removeQuestion.required':

@@ -173,9 +173,10 @@ export const load: PageServerLoad = async ({ parent, locals, url, params, cookie
             ]),
           ],
           sections: [
-            ...new Set(
-              [view.section, ...items.map((i) => i.sectionId)].filter((id) => id !== null)
-            ),
+            ...new Set([
+              ...(view.section ? [view.section] : []),
+              ...items.flatMap((i) => i.sectionIds),
+            ]),
           ],
         })
       : { authors: [], sections: [] };
@@ -273,7 +274,7 @@ export const load: PageServerLoad = async ({ parent, locals, url, params, cookie
         created: i.createdAt,
         updated: i.updatedAt,
         authors: i.authorIds.map((id) => authorName.get(id) ?? id),
-        section: i.sectionId ? (sectionName.get(i.sectionId) ?? i.sectionId) : null,
+        sections: i.sectionIds.map((id) => sectionName.get(id) ?? id),
         tags: i.tags,
         live:
           siteUrl && p?.publishedRevisionId

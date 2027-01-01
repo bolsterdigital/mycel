@@ -38,6 +38,7 @@ import { flowLocale, isA11y, onlyA11y, NAVIGATION_SCRIPT } from './lib/project';
 import { callApi, postUseCase, requireApi } from './lib/api';
 import { exerciseRestore, rowAction } from './lib/content-admin/restore-revision';
 import { exerciseRestrictedNotice } from './lib/content-admin/restricted-notice';
+import { exerciseArticleSections } from './lib/content-admin/article-sections';
 import { newText, pageWithHeading } from './lib/content-admin/new-block';
 import { checkPageOrder } from './lib/content-admin/page-order';
 import {
@@ -785,12 +786,12 @@ test.describe('content-admin', () => {
       locales: ['nl'],
       blocks: [],
       authorIds,
-      sectionId: oldSection.id,
+      sectionIds: [oldSection.id],
     });
     const saved = async () =>
       (
         await callApi<{
-          revision: { document: { authorIds: string[]; sectionId: string | null } };
+          revision: { document: { authorIds: string[]; sectionIds: string[] } };
         }>(request, 'content.item.get', { itemId: item.id })
       ).revision.document;
 
@@ -798,11 +799,11 @@ test.describe('content-admin', () => {
     await login(page, `/admin/probe/content/${item.id}`);
     await editorReady(page);
     await expect(page.getByLabel('Ver Weg')).toBeChecked();
-    await expect(page.getByLabel('Rubriek')).toHaveValue(oldSection.id);
+    await expect(page.getByLabel('Rubriek', { exact: true })).toHaveValue(oldSection.id);
     await page.locator('#title\\.nl').fill('Alleen de titel');
     await reloadsEditor(page, () => save(page));
     await expect(page).toHaveURL(new RegExp(`${item.id}\\?saved$`));
-    expect(await saved()).toMatchObject({ authorIds, sectionId: oldSection.id });
+    expect(await saved()).toMatchObject({ authorIds, sectionIds: [oldSection.id] });
 
     // Another editor changes the title after this form was opened: a conflict on the title only,
     // and the off-page choices of this editor's post (beyond the directory page) come back.
@@ -822,7 +823,7 @@ test.describe('content-admin', () => {
     await expect(page.locator('#title\\.nl')).toHaveValue('Mijn artikel bij conflict');
     for (const name of [`Eerste ${run}`, `Tweede ${run}`, 'Ver Weg'])
       await expect(page.getByLabel(name, { exact: true })).toBeChecked();
-    await expect(page.getByLabel('Rubriek')).toHaveValue(oldSection.id);
+    await expect(page.getByLabel('Rubriek', { exact: true })).toHaveValue(oldSection.id);
     await expectNoAxeViolations(page);
 
     // A validation error on the new base must preserve the same choices too. They still
@@ -836,7 +837,7 @@ test.describe('content-admin', () => {
     );
     for (const name of [`Eerste ${run}`, `Tweede ${run}`, 'Ver Weg'])
       await expect(page.getByLabel(name, { exact: true })).toBeChecked();
-    await expect(page.getByLabel('Rubriek')).toHaveValue(oldSection.id);
+    await expect(page.getByLabel('Rubriek', { exact: true })).toHaveValue(oldSection.id);
     await expect(page.locator('#title\\.nl')).toHaveValue('Mijn artikel bij conflict');
     await showTab(page, 'Zoeken en delen');
     await page.locator('[name="canonical"]').fill('');
@@ -845,18 +846,19 @@ test.describe('content-admin', () => {
     expect(await saved()).toMatchObject({
       title: { nl: 'Mijn artikel bij conflict' },
       authorIds,
-      sectionId: oldSection.id,
+      sectionIds: [oldSection.id],
     });
 
     // An explicit change still works: one author off, one on, the rest keeps its order.
     await page.getByLabel(`Eerste ${run}`).uncheck();
     await page.getByLabel(`Nieuw ${run}`).check();
-    await page.getByLabel('Rubriek').selectOption({ label: 'Geen rubriek' });
+    await page.getByLabel('Rubriek', { exact: true }).selectOption({ label: 'Geen rubriek' });
     await reloadsEditor(page, () => save(page));
     await expect(page).toHaveURL(new RegExp(`${item.id}\\?saved$`));
     const after = await saved();
     expect(after.authorIds).toEqual([second.id, old.id, fresh.id]);
-    expect(after.sectionId).toBeNull();
+    expect(after.sectionIds).toEqual([]);
+    await exerciseArticleSections(page, request, run);
   });
 
   // A redaction with a hundred authors (the seed has that many): the list is a box, the chosen stand
@@ -895,7 +897,7 @@ test.describe('content-admin', () => {
     await expect(authors.locator('.ui-choice').first()).toContainText('Ver Weg');
     expect(await authors.locator('.ui-choice').count()).toBeGreaterThan(100);
     const top = (await authors.boundingBox())!.y;
-    const section = (await page.getByLabel('Rubriek').boundingBox())!;
+    const section = (await page.getByLabel('Rubriek', { exact: true }).boundingBox())!;
     expect(section.y + section.height - top).toBeLessThan(720);
 
     const search = authors.getByRole('searchbox', { name: 'Zoeken' });

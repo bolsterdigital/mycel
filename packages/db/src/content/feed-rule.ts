@@ -52,7 +52,11 @@ export async function observeFeed(
   clock.advance(1000);
   const een = await create(
     'een',
-    article('een', { sectionId: zout.id, authorIds: [sam.id], lead: { nl: 'Kort.', en: 'Short.' } })
+    article('een', {
+      sectionIds: [zout.id],
+      authorIds: [sam.id],
+      lead: { nl: 'Kort.', en: 'Short.' },
+    })
   );
   await publish(een, 'nl');
   await publish(een, 'en');
@@ -60,7 +64,7 @@ export async function observeFeed(
   const twee = await create('twee', article('twee', { authorIds: [verborgen.id] }));
   await publish(twee, 'nl');
   clock.advance(1000);
-  const drie = await create('drie', article('drie', { sectionId: zout.id }));
+  const drie = await create('drie', article('drie', { sectionIds: [zout.id] }));
   await publish(drie, 'nl');
   const pagina = await create('pagina', { ...article('pagina'), type: 'page' });
   await publish(pagina, 'nl');

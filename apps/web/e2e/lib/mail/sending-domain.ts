@@ -25,12 +25,14 @@ const COPY = {
     submit: 'Instellen',
     added: 'is ingesteld als verzenddomein',
     unverified: 'nog niet geverifieerd',
+    intro: 'Zet deze records bij de DNS-provider',
     missing: 'nog niet gevonden',
     found: 'gevonden',
     check: 'DNS controleren',
     verified: 'is geverifieerd',
     from: 'Nieuwsbrieven gaan uit vanaf',
     ceiling: 'hooguit 500 nieuwsbrieven per 24 uur',
+    fixed: 'Er gaan hooguit 100 nieuwsbrieven per 24 uur uit vanaf dit domein',
     remove: 'Verwijderen',
     confirm: 'Ja, verwijderen',
     removed: 'is verwijderd',
@@ -42,12 +44,14 @@ const COPY = {
     submit: 'Set up',
     added: 'is set up as the sending domain',
     unverified: 'not verified yet',
+    intro: 'Add these records at the DNS provider',
     missing: 'not found yet',
     found: 'found',
     check: 'Check DNS',
     verified: 'is verified',
     from: 'Newsletters go out from',
     ceiling: 'at most 500 newsletters go out per 24 hours',
+    fixed: 'At most 100 newsletters go out per 24 hours from this domain',
     remove: 'Remove',
     confirm: 'Yes, remove',
     removed: 'was removed',
@@ -55,7 +59,7 @@ const COPY = {
 } as const;
 
 /** A site of its own with one administrator and no sending domain, whatever an earlier run left. */
-async function site(project: string): Promise<{ slug: string; email: string }> {
+async function site(project: string): Promise<{ id: string; slug: string; email: string }> {
   const slug = `verzenddomein-${project}`;
   const email = `verzenddomein-${project}@probe.test`;
   const tenant = await asOwner((owner) =>
@@ -83,12 +87,23 @@ async function site(project: string): Promise<{ slug: string; email: string }> {
       .where('email', '=', email)
       .execute()
   );
-  return { slug, email };
+  await dailyCeiling(tenant.id, null);
+  return { id: tenant.id, slug, email };
 }
+
+/** The ceiling the hoster gives the site (`mail.bulk_per_day`); null leaves it to the mailer. */
+const dailyCeiling = (id: string, n: number | null) =>
+  asOwner((owner) =>
+    owner
+      .updateTable('tenants')
+      .set({ entitlements: JSON.stringify(n === null ? {} : { 'mail.bulk_per_day': n }) })
+      .where('id', '=', id)
+      .execute()
+  );
 
 export async function exerciseSendingDomain(page: Page, project: string) {
   const copy = COPY[flowLanguage()];
-  const { slug, email } = await site(project);
+  const { id, slug, email } = await site(project);
   // A long name, as an organisation's own often is: the card and its actions must hold it.
   const domain = `post-${project}-${Date.now().toString(36)}.een-langere-organisatienaam.example`;
   await login(page, `/admin/${slug}/domeinen`, email);
@@ -111,19 +126,31 @@ export async function exerciseSendingDomain(page: Page, project: string) {
   await expect(card.getByText(copy.unverified)).toBeVisible();
   await expect(card.getByRole('heading', { level: 4 })).toHaveCount(4);
   await expect(card.getByText(copy.missing, { exact: true })).toHaveCount(4);
+  await expect(card.getByText(copy.intro)).toBeVisible();
   await expect(card.getByText(`_dmarc.${domain}`, { exact: true })).toBeVisible();
   if (isA11y()) await expectNoAxeViolations(page, { label: 'sending domain, not verified' });
 
   await card.getByRole('button', { name: copy.check }).click();
   await expect(page.getByRole('status')).toContainText(`${domain} ${copy.verified}`);
   await expect(card.getByText(copy.found, { exact: true })).toHaveCount(4);
+  await expect(card.getByText(copy.intro)).toHaveCount(0);
   await expect(section.getByText(new RegExp(`${copy.from} \\S+@${domain}`))).toBeVisible();
   await expect(card.getByText(copy.ceiling)).toBeVisible();
+
+  // A ceiling the hoster set does not grow, so the card no longer says until when it holds.
+  await dailyCeiling(id, 100);
+  await page.reload();
+  await expect(card.getByText(copy.fixed)).toBeVisible();
+  await expect(card.getByText(copy.ceiling)).toHaveCount(0);
 
   // The card with both actions and the question open, at 320 CSS px and 200% text.
   await page.setViewportSize(NARROW);
   await setTextSize(page, '200%');
   await card.locator('summary', { hasText: copy.remove }).click();
+  // A value broken over lines gets no hyphen: someone who types it over would type that too.
+  const values = card.locator('.ui-copy-value');
+  await expect(values).toHaveCount(8);
+  for (const value of await values.all()) await expect(value).toHaveCSS('hyphens', 'none');
   if (isA11y()) {
     await layoutGate(page, 'sending domain actions', 'main');
     await expectNoAxeViolations(page, { label: 'sending domain, verified' });

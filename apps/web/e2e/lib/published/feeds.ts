@@ -55,16 +55,19 @@ export async function exerciseFeeds(page: Page) {
       slug: section,
       title: { nl: `Rubriek ${id}`, en: `Section ${id}` },
     });
-    await publish(invoker, principal, slugs.open, article(slugs.open, title, { sectionId }), [
-      'nl',
-      'en',
-    ]);
+    await publish(
+      invoker,
+      principal,
+      slugs.open,
+      article(slugs.open, title, { sectionIds: [sectionId] }),
+      ['nl', 'en']
+    );
     await publish(
       invoker,
       principal,
       slugs.members,
       article(slugs.members, `Geheim ${id}`, {
-        sectionId,
+        sectionIds: [sectionId],
         access: { level: 'members' },
         blocks: [
           { id: 'body', type: 'heading', version: 1, props: { text: { nl: `Romp ${id}` } } },
@@ -76,7 +79,7 @@ export async function exerciseFeeds(page: Page) {
       invoker,
       principal,
       slugs.hidden,
-      article(slugs.hidden, `Verborgen ${id}`, { sectionId, seo: { noindex: true } }),
+      article(slugs.hidden, `Verborgen ${id}`, { sectionIds: [sectionId], seo: { noindex: true } }),
       ['nl']
     );
     await publish(
@@ -84,7 +87,7 @@ export async function exerciseFeeds(page: Page) {
       principal,
       slugs.elsewhere,
       article(slugs.elsewhere, `Elders ${id}`, {
-        sectionId,
+        sectionIds: [sectionId],
         seo: { canonical: 'https://elders.example/x' },
       }),
       ['nl']

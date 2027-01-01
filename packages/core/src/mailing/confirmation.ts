@@ -90,7 +90,7 @@ export function renderConfirmationMail(input: {
   const html = `<!doctype html>
 <html lang="${escapeHtml(locale)}">
   <head><meta charset="utf-8"><title>${escapeHtml(heading)}</title></head>
-  <body style="font-family:system-ui,sans-serif;line-height:1.5;color:#18181b;max-width:36rem;padding:1.5rem">
+  <body style="font-family:system-ui,sans-serif;line-height:1.5;color:#18181b;max-width:36rem;padding:1.5rem;overflow-wrap:break-word">
     <h1 style="font-size:1.25rem">${escapeHtml(heading)}</h1>
     <p>${escapeHtml(intro)}</p>
     <p><a href="${url}" style="display:inline-block;background:#18181b;color:#fff;padding:.75rem 1.25rem;border-radius:.5rem;text-decoration:none">${escapeHtml(button)}</a></p>

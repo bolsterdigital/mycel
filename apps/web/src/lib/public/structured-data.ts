@@ -137,6 +137,7 @@ export function articleData(
   episode: ReturnType<typeof episodeData> = null
 ) {
   if (item.type !== 'article') return null;
+  const sections = (item.sections ?? []).map((s) => s.name);
   // NewsArticle: free access follows the served revision's level, the section is its public
   // name. Only fields the projection already releases; never a body fragment, so a restricted
   // article adds no text here. A restricted one says so and names the part that is not free
@@ -161,7 +162,9 @@ export function articleData(
             cssSelector: '.reader-gate',
           },
         }),
-    ...(item.section ? { articleSection: item.section.name } : {}),
+    // One name stays a text, more become a list: schema.org takes both, and an article in one
+    // section reads as it always did.
+    ...(sections.length ? { articleSection: sections.length > 1 ? sections : sections[0] } : {}),
     // Present only when the projection released them, so never on a teaser.
     ...(item.corrections?.length
       ? {
