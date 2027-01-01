@@ -5,7 +5,7 @@
 // player and the support button are.
 //
 // The trigger is `content.item.first_published`. The subscriber `mailing.follow` reads the
-// published revision, the follows of its podcast and its section and their forms, records one
+// published revision, the follows of its podcast and its sections and their forms, records one
 // announcement per article for each and stores it as an edition (ADR 018 rule 4) that the edition
 // delivery sends: so throughput, each recipient's unsubscribe link, `mail.reconcile` and erasure
 // are the newsletter's own, and the article's list of editions shows it. Everything happens in one
@@ -20,9 +20,10 @@
 // - news about a podcast is no episode and is not announced to its followers, nor is an episode
 //   that appears while the podcast is off.
 //
-// An episode in a followed section is announced to both lists at that one moment, and to nobody
-// twice: the podcast's followers get its announcement, and the section's edition leaves out who is
-// on the podcast's list (`exceptList`). When that leaves nobody, the section has no announcement.
+// An episode in a followed section, and an article in several, is announced to every list at that
+// one moment, and to nobody twice: the podcast's followers first, then those of each section in the
+// editor's order, each edition leaving out who is on a list that was told before it
+// (`exceptLists`). When that leaves nobody, that section has no announcement.
 //
 // Switching a follow on is the send decision and needs `mailing:send` (ADR 018 rule 5): an
 // editor who publishes with `content:publish` sends only to the list that someone with
@@ -77,7 +78,7 @@ import '../forms/ports.js';
 import '../supporters/ports.js';
 import './ports.js';
 
-/** Announces a newly published article to the followers of its section and of its podcast. */
+/** Announces a newly published article to the followers of its sections and of its podcast. */
 export const FOLLOW_SUBSCRIBER = 'mailing.follow';
 
 /** An operator asked for the announcement of one article in their own inbox. */
@@ -173,7 +174,7 @@ export const updateFollow = defineUseCase({
   name: 'mailing.follow.update',
   kind: 'command',
   description:
-    'Let people follow a section or a podcast by mail; give either sectionId or podcastId. Names the signup form shown on its page, whose list then gets one short mail (title, image, lead, link) for every article first published in the section, or every episode of the podcast (not its news), while this is on. Articles published before it was switched on are never mailed, nor restricted ones, nor episodes of a podcast that is off, nor any published while the site may send no newsletters (`route` of `mailing.domain.get`). Someone on both lists gets one mail for an episode. Refuses an unknown section or podcast and a form that is not a signup form.',
+    'Let people follow a section or a podcast by mail; give either sectionId or podcastId. Names the signup form shown on its page, whose list then gets one short mail (title, image, lead, link) for every article first published in the section, or every episode of the podcast (not its news), while this is on. Articles published before it was switched on are never mailed, nor restricted ones, nor episodes of a podcast that is off, nor any published while the site may send no newsletters (`route` of `mailing.domain.get`). Someone who follows more than one section of an article, or its podcast as well, gets one mail. Refuses an unknown section or podcast and a form that is not a signup form.',
   requires: 'mailing:send',
   input: z
     .object({ ...targetIds, formId: z.string().guid(), enabled: z.boolean() })
@@ -247,14 +248,11 @@ export const testFollow = defineUseCase({
 
 type Announceable = { locale: string; revisionId: string; doc: ContentDocument };
 
-/**
- * Whether `doc` is what the followers of `target` asked to hear of. Of an article's sections only
- * the first tells its followers: one announcement per article and target kind (0097).
- */
+/** Whether `doc` is what the followers of `target` asked to hear of. */
 const concerns = (doc: ContentDocument, { kind, id }: FollowTarget): boolean =>
   doc.type === 'article' &&
   (kind === 'section'
-    ? doc.sectionIds[0] === id
+    ? doc.sectionIds.includes(id)
     : doc.podcast?.kind === 'episode' && doc.podcast.podcastId === id);
 
 /**
@@ -352,7 +350,7 @@ export async function followMail(
 }
 
 /**
- * Announce an article to the followers of its podcast and of its section when this is the moment:
+ * Announce an article to the followers of its podcast and of its sections when this is the moment:
  * see the header for the conditions. Runs in the subscriber's transaction with the item locked.
  */
 async function announce(
@@ -370,20 +368,20 @@ async function announce(
   if (doc?.type !== 'article') return;
   // One moment per article: a later locale tells nobody else, wherever the article stands by then.
   if (await ctx.mailFollows.announced(item.id)) return;
-  let told: Told | null = null;
+  const told: Told = { lists: [], recipients: 0 };
   if (doc.podcast?.kind === 'episode') {
     const podcast = await ctx.podcasts.get(doc.podcast.podcastId);
     if (podcast?.enabled)
-      told = await tell(ctx, deps, tenant, event, item, { kind: 'podcast', id: podcast.id }, null);
+      await tell(ctx, deps, tenant, event, item, { kind: 'podcast', id: podcast.id }, told);
   }
-  const [section] = doc.sectionIds;
-  if (section) await tell(ctx, deps, tenant, event, item, { kind: 'section', id: section }, told);
+  for (const id of doc.sectionIds)
+    await tell(ctx, deps, tenant, event, item, { kind: 'section', id }, told);
 }
 
-/** An edition stored for the followers of one target, which the next one takes into account. */
-type Told = { list: string; recipients: number };
+/** What the editions of this moment reach so far: each next one leaves those lists out. */
+type Told = { lists: string[]; recipients: number };
 
-/** The announcement to the followers of one target; what it stored, or null when nothing goes out. */
+/** The announcement to the followers of one target; an edition it stores is added to `told`. */
 async function tell(
   ctx: TransactionContext,
   deps: Pick<ConfirmationMailDeps, 'platform'>,
@@ -391,24 +389,24 @@ async function tell(
   event: ContentFirstPublishedProps,
   item: ItemRecord,
   target: FollowTarget,
-  told: Told | null
-): Promise<Told | null> {
+  told: Told
+): Promise<void> {
   const follow = await ctx.mailFollows.get(target);
-  if (!follow?.enabled || !follow.enabledSince) return null;
+  if (!follow?.enabled || !follow.enabledSince) return;
   // Strictly after switching on: a publication in the same instant was not meant for it.
-  if (new Date(event.firstPublishedAt).getTime() <= follow.enabledSince.getTime()) return null;
+  if (new Date(event.firstPublishedAt).getTime() <= follow.enabledSince.getTime()) return;
   const form = await ctx.forms.findById(follow.formId);
-  if (!form || form.kind !== 'signup') return null;
+  if (!form || form.kind !== 'signup') return;
   const locales = await announceable(ctx, item, target);
-  if (!locales.length) return null;
+  if (!locales.length) return;
 
   const now = ctx.clock.now();
-  const exceptList = told?.list ?? null;
-  const { recipients, skipped: blocked } = await ctx.supporters.audience(form.list, exceptList);
+  const exceptLists = [...told.lists];
+  const { recipients, skipped: blocked } = await ctx.supporters.audience(form.list, exceptLists);
   // Everyone here is told already: that is no announcement, and no empty list either.
-  if (told && !recipients && (await ctx.supporters.audience(form.list)).recipients) return null;
-  // The month counts what was sent, so an edition stored a moment ago is not in it yet.
-  const used = (await ctx.usage.mailsThisMonth()) + (told?.recipients ?? 0);
+  if (!recipients && (await ctx.supporters.audience(form.list)).recipients) return;
+  // The month counts what was sent, so the editions stored a moment ago are not in it yet.
+  const used = (await ctx.usage.mailsThisMonth()) + told.recipients;
   const route = bulkRoute(ctx.bulkMail, await ctx.sendingDomain.get());
   const skipped: MailFollowSkip | null =
     route === 'none'
@@ -426,7 +424,7 @@ async function tell(
     skipped,
     announcedAt: now,
   });
-  if (!recorded || !editionId) return null;
+  if (!recorded || !editionId) return;
 
   const site = await emailSite(ctx, deps, tenant);
   const made: MailEditionLocale[] = [];
@@ -442,10 +440,11 @@ async function tell(
     list: form.list,
     recipients,
     skipped: blocked,
-    exceptList,
+    exceptLists,
     made,
   });
-  return { list: form.list, recipients };
+  told.lists.push(form.list);
+  told.recipients += recipients;
 }
 
 /** Announces a newly published article in a followed section or podcast, from the outbox. */

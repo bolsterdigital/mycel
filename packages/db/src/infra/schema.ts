@@ -704,7 +704,8 @@ export interface Database extends AssistTables {
     text: string;
     recipients: number;
     skipped: Generated<number>;
-    except_list: string | null;
+    /** The lists told by another edition of the same announcement (0126, 0133); else null. */
+    except_list: string[] | null;
     sent_at: Timestamp;
     delivered_through: string | null;
     completed_at: Timestamp | null;

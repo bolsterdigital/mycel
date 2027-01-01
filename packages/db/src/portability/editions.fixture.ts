@@ -40,6 +40,7 @@ export async function seedEdition(invoker: Invoker, uow: UnitOfWork, admin: Prin
       list: 'newsletter',
       recipients: 1,
       skipped: 0,
+      exceptLists: ['podcast', 'rubriek'],
       sentAt: new Date(),
       locales: [
         {
