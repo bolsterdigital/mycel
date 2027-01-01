@@ -9,7 +9,8 @@
 // shows no count, the notifications page says the list could not be read, and the error is
 // captured as any other.
 // Whether the site is open is read here too, for the line that says on every screen that it is not,
-// and where "View the site" in the bar leads.
+// and where "View the site" in the bar leads. What the head of the menu is comes from the
+// installation, not from the site.
 // Rejected: `attention.summary.get` here plus `attention.list` on the two pages that list (two
 // reads of the same sources on those pages, for a list of at most a few hundred short rows).
 import {
@@ -63,5 +64,6 @@ export const load: LayoutServerLoad = async ({ locals, url, params, cookies }) =
     dateFormat: (locals.preferences ?? DEFAULT_OPERATOR_PREFERENCES).dateFormat,
     contentLocale: work,
     attention,
+    dreamkitMenu: runtime().config.ADMIN_DREAMKIT_MENU === '1',
   };
 };

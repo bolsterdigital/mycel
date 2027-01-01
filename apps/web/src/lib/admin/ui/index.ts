@@ -2,7 +2,7 @@
 // built from these, on the tokens of theme/admin.css and the styles of ui.css. One import path
 // keeps screens from reaching into single files, so a component can be split or renamed here
 // without touching them. The files sit in groups (page, bar, nav, form, feedback, display, facts, fold,
-// list, photos, edit; #94) so a new component lands next to its kind instead of at the bottom of one flat list.
+// list, photos, edit, dreamkit; #94) so a new component lands next to its kind instead of at the bottom of one flat list.
 export { default as ActionLine } from './facts/ActionLine.svelte';
 export { default as Actions } from './display/Actions.svelte';
 export { default as ArrangeMenu } from './display/ArrangeMenu.svelte';
@@ -60,6 +60,8 @@ export { default as PhotoCaption } from './photos/PhotoCaption.svelte';
 export { default as PhotoGrid } from './photos/PhotoGrid.svelte';
 export { default as PhotoStrip } from './photos/PhotoStrip.svelte';
 export { default as MenuTop } from './bar/MenuTop.svelte';
+export { default as MenuHead } from './dreamkit/MenuHead.svelte';
+export { default as MenuEnd } from './dreamkit/MenuEnd.svelte';
 export { default as Select } from './form/Select.svelte';
 export { default as SettingsPage } from './page/SettingsPage.svelte';
 export { default as SettingsSection } from './page/SettingsSection.svelte';

@@ -55,12 +55,12 @@
     document.addEventListener(type, placeLabels, { capture: true, passive: true });
 
   // What opens over the page: the account in the bar, the screens of Manage or Settings beside the
-  // menu and, on a phone, the menu itself. Escape closes it and gives the focus back to its button,
-  // and so does going on beside it, without that. The same <details> can stand in the page at
-  // another width, as Manage does in the menu of a phone. There it stays open.
+  // menu, the services in its head and, on a phone, the menu itself. Escape closes it and gives the
+  // focus back to its button, and so does going on beside it, without that. The same <details> can
+  // stand in the page at another width, as Manage does in the menu of a phone. There it stays open.
   const over = () =>
-    [...document.querySelectorAll('details[data-over-page][open]')].filter(
-      ({ lastElementChild }) => getComputedStyle(lastElementChild).position === 'absolute'
+    [...document.querySelectorAll('details[data-over-page][open]')].filter(({ lastElementChild }) =>
+      ['absolute', 'fixed'].includes(getComputedStyle(lastElementChild).position)
     );
   document.addEventListener('keydown', ({ key }) => {
     if (key !== 'Escape') return;

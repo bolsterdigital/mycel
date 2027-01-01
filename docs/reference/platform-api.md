@@ -12,6 +12,7 @@ These routes are **not** use cases: they run under no tenant (ADR 002 rule 4), s
 | `INVITATIONS_AWAIT_HOSTER` | `1`: an invitation from a site's admin sends no mail until the hoster lets it go ([Invitations that wait](#invitations-that-wait-for-the-hoster)). Default `0`.                                                     |
 | `PLATFORM_CREDIT_URL`      | Where the "Runs on Dreamkit CMS" footer credit links (ADR 015 rule 5). Default `https://dreamkit.eu`.                                                                                                               |
 | `ADMIN_MANUAL_URL`         | Your manual for people who work in the admin, as one address with `{topic}` in it ([starter.md](starter.md#first-steps)). Unset: the admin links to no manual.                                                      |
+| `ADMIN_DREAMKIT_MENU`      | `1`: the head of the admin's menu opens the services of Dreamkit (portal, docs, support and this one). For Dreamkit's own installations. Default `0`: that head is a link to the list of sites.                     |
 
 The token is compared in constant time. It grants everything this page describes for every tenant, so it lives in the hoster's secret store and nowhere else, and the routes should not be reachable from the public internet ([`docker/caddy/Caddyfile`](../../docker/caddy/Caddyfile) answers 404 for `/platform/*` on the API host; a portal calls it over a private network).
 

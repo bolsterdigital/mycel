@@ -13,6 +13,8 @@ export async function exerciseAdminHeader(page: Page, language: string, email: s
   await expect(page.locator('html')).toHaveAttribute('lang', language);
   const menu = page.locator('.admin-menu > summary');
   const sidebar = page.locator('.admin-sidebar');
+  // The links of the site. The menu of the Dreamkit services is a landmark of its own.
+  const links = sidebar.locator('.admin-menu-panel > nav');
   const main = page.locator('main');
   const { title, create } =
     language === 'nl'
@@ -39,7 +41,7 @@ export async function exerciseAdminHeader(page: Page, language: string, email: s
     await page.setViewportSize({ width, height: 600 });
     await expect(menu).toBeVisible({ visible: width < 960 });
     await expect(page.locator('.admin-bar')).toBeVisible({ visible: width >= 960 });
-    await expect(sidebar.locator('nav')).toBeVisible({ visible: width >= 960 });
+    await expect(links).toBeVisible({ visible: width >= 960 });
     await layoutGate(page, `admin header at ${width}px`, '.admin-shell');
   }
 
@@ -58,14 +60,14 @@ export async function exerciseAdminHeader(page: Page, language: string, email: s
   };
   await tab(menu);
   await page.keyboard.press('Enter');
-  await expect(sidebar.locator('nav')).toBeVisible();
+  await expect(links).toBeVisible();
   await expect(sidebar.locator('.ui-locale-switch button')).toHaveCount(2);
   await layoutGate(page, 'expanded admin menu at 320px and 200% text', '.admin-sidebar');
   await page.screenshot({
     path: test.info().outputPath(`admin-header-${language}-320-200-open.png`),
   });
   const inside = sidebar.locator(
-    '.admin-bell, .admin-account > summary, .admin-menu-top > a, .ui-locale-switch button, nav a'
+    '.admin-bell, .admin-account > summary, .admin-menu-top > a, .ui-locale-switch button, .admin-menu-panel > nav a'
   );
   // The bell, the account, the way to the site, two languages and the first link.
   for (let i = 0; i < 6; i++) await tab(inside.nth(i));

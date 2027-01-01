@@ -35,7 +35,7 @@ export async function eachScreens(page: Page, check: (label: string) => Promise<
 }
 
 /** Where the entries of the menu stand, and by how many px the menu is too high for the window. */
-const menu = (page: Page) =>
+export const menu = (page: Page) =>
   page.locator('.admin-sidebar-scroll').evaluate((scroll) => ({
     over: scroll.scrollHeight - scroll.clientHeight,
     entries: [...scroll.querySelectorAll('.ui-navgroup > ul > li > a, .ui-navgroup summary')].map(
@@ -46,13 +46,15 @@ const menu = (page: Page) =>
     ),
   }));
 
-/** The links under an entry that are not whole in the window, or have something over them. */
-const outOfReach = (screens: Locator) =>
+/** The links in a panel that are not whole in the window, or have something over them. */
+export const outOfReach = (screens: Locator) =>
   screens.locator('a').evaluateAll((links) =>
     links
       .filter((link) => {
         const { left, top, right, bottom, width, height } = link.getBoundingClientRect();
-        const inside = left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight;
+        // Rounded: what is scrolled to the edge of the window can end a fraction of a px past it.
+        const end = Math.round(bottom);
+        const inside = left >= 0 && top >= 0 && right <= innerWidth && end <= innerHeight;
         const hits = [0.05, 0.5, 0.95].map((x) =>
           document.elementFromPoint(left + x * width, top + height / 2)
         );

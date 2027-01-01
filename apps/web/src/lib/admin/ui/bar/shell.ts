@@ -1,7 +1,7 @@
 // What the two ends of the bar over an admin screen show: the site, the language of its content, the
 // way to the site, the notifications and the account. The shell ([tenant]/+layout.svelte) says it
 // once; TopBar draws it on an ordinary screen, ItemBar around the actions of an edit screen, and
-// MenuTop in the menu on a phone.
+// MenuTop in the menu on a phone. The head of that menu reads here what it is (dreamkit/MenuHead).
 //
 // A context, because an edit screen has to draw its own bar. A layout renders before its page, so on
 // the server nothing a page holds can still reach a bar the shell has drawn, and without JavaScript
@@ -30,6 +30,8 @@ export interface Shell {
   account: ComponentProps<typeof OperatorAvatar>;
   /** How many notifications are new; null for a member who has no list of them. */
   unread: number | null;
+  /** This installation shows the menu of the Dreamkit services (ADMIN_DREAMKIT_MENU). */
+  dreamkit: boolean;
 }
 
 /** Exported for the test of one part, which has no shell around it. */

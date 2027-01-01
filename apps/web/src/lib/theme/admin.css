@@ -350,7 +350,7 @@
     }
     :root[data-admin-nav='rail']
       .admin-sidebar
-      :is(.ui-navgroup > ul > li > a, .ui-navgroup summary) {
+      :is(.ui-navgroup > ul > li > a, .ui-navgroup summary, .dreamkit-menu__trigger) {
       justify-content: flex-start;
       margin-inline: 0;
       border-radius: var(--radius);
@@ -358,8 +358,8 @@
     }
     :root[data-admin-nav='rail']
       .admin-sidebar
-      :is(.ui-navgroup > ul > li > a, .ui-navgroup summary, .admin-brand)
-      > span {
+      :is(.ui-navgroup > ul > li > a, .ui-navgroup summary, .admin-brand, .dreamkit-menu__trigger)
+      > span:not([aria-hidden]) {
       position: fixed;
       width: 1px;
       height: 1px;
@@ -369,11 +369,13 @@
     }
     :root[data-admin-nav='rail']
       .admin-sidebar
-      :is(.ui-navgroup > ul > li > a, .ui-navgroup summary, .admin-brand):is(
-        :hover,
-        :focus-visible
-      ):not([data-label-off], details[open] > summary)
-      > span {
+      :is(
+        .ui-navgroup > ul > li > a,
+        .ui-navgroup summary,
+        .admin-brand,
+        .dreamkit-menu__trigger
+      ):is(:hover, :focus-visible):not([data-label-off], details[open] > summary)
+      > span:not([aria-hidden]) {
       /* Over a panel that is open. The panel itself starts with the word of its entry. */
       z-index: 1;
       /* The middle of the row, in px of the window: nav.js sets it. */

@@ -225,6 +225,11 @@ describe('HmacInputHasher', () => {
     expect(loadConfig({ ...base, MAIL_WORKERS: '6', DB_POOL_MAX: '11' }).DB_POOL_MAX).toBe(11);
   });
 
+  it('leaves the menu of the Dreamkit services to the installation that asks for it', () => {
+    expect(loadConfig(base).ADMIN_DREAMKIT_MENU).toBe('0');
+    expect(loadConfig({ ...base, ADMIN_DREAMKIT_MENU: '1' }).ADMIN_DREAMKIT_MENU).toBe('1');
+  });
+
   it('refuses a manual every step would lead to the same page of, or that is no web address', () => {
     const manual = (ADMIN_MANUAL_URL: string) => () => loadConfig({ ...base, ADMIN_MANUAL_URL });
     expect(manual('https://docs.example.org/{locale}/{topic}/')).not.toThrow();

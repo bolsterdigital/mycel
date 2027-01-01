@@ -16,7 +16,8 @@
      from one data file (src/lib/admin/nav.ts, #114): the shell shows a screen's place before it is
      opened, and a screen knows nothing of the shell. From 60rem those screens stand in a panel
      beside the menu; the two boxes around the menu are what the panel hangs on and what scrolls
-     (admin.css).
+     (admin.css). Over the list stands the name of the product or, on an installation of Dreamkit
+     itself, the menu of its services (lib/admin/ui/dreamkit).
      Manage gets a dot while something only an administrator can solve asks for attention. It and the
      bell's count come from the one `attention.list` of the layout load (brief § 5).
      `data-sveltekit-reload`: every link in the shell is a real navigation, also on the two hydrated
@@ -40,6 +41,8 @@
   import {
     ClosedSite,
     IconSprite,
+    MenuEnd,
+    MenuHead,
     MenuTop,
     NavGroup,
     ScreenMenu,
@@ -51,7 +54,6 @@
   import { MANAGE_SOURCES } from '#lib/admin/attention/words.js';
   import '#lib/admin/attention/attention.css';
   import '#lib/admin/ui/bar/bar.css';
-  import brand from '#lib/assets/dreamkit-icon.svg';
   import { MAX_STORED_EDGE } from '@mycel/core';
   import { fill, plural, ui } from '../../../../i18n/index.js';
   import type { LayoutProps } from './$types';
@@ -105,6 +107,7 @@
         : null,
     account: data.account,
     unread: data.attention === null ? null : unread,
+    dreamkit: data.dreamkitMenu,
   }));
 
   type Item = {
@@ -264,9 +267,7 @@
   <aside class="admin-sidebar" aria-label={t('admin.shell.navigation')} data-longest={longest}>
     <div class="admin-sidebar-frame">
       <div class="admin-sidebar-scroll">
-        <a class="admin-brand" href="/admin?all"
-          ><img src={brand} alt="" width="24" height="24" /><span>{t('admin.shell.brand')}</span></a
-        >
+        <MenuHead />
         <a class="admin-site-name" href={base} lang={data.tenant.defaultLocale}
           ><span>{data.tenant.name}</span></a
         >
@@ -276,6 +277,7 @@
           attention={unread ? plural(t, 'admin.attention.bell', unread) : undefined}
         >
           {#snippet top()}<MenuTop />{/snippet}
+          {#snippet end()}<MenuEnd />{/snippet}
           {#if newsletter}
             {#each newsletterGroups as group (group.id)}
               <NavGroup id={group.id} label={group.label} items={group.items} />
