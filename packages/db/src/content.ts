@@ -587,7 +587,7 @@ export function contentRepository(trx: Trx, tenantId: string): ContentRepository
     async revisions(itemId, after, limit) {
       let q = trx
         .selectFrom('content_revisions')
-        .select(['id', 'item_id', 'actor', 'created_at'])
+        .select(['id', 'item_id', 'actor', 'provenance', 'created_at'])
         .where('item_id', '=', itemId);
       if (after) q = q.where('id', '<', after);
       const rows = await q
@@ -600,6 +600,7 @@ export function contentRepository(trx: Trx, tenantId: string): ContentRepository
           itemId: r.item_id,
           createdAt: toIso(r.created_at),
           actor: Actor.parse(r.actor),
+          ...(r.provenance ? { provenance: r.provenance as RevisionSummary['provenance'] } : {}),
         })),
         limit
       );

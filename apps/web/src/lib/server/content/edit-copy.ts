@@ -10,6 +10,7 @@ export const DONE: Record<string, UiKey> = {
   blockDuplicated: 'admin.block.done.duplicated',
   blockRemoved: 'admin.block.done.removed',
   blockRestored: 'admin.block.done.restored',
+  versionRestored: 'admin.content.revisions.done',
   patternInserted: 'admin.pattern.done.inserted',
   patternSaved: 'admin.pattern.done.saved',
   heroConverted: 'admin.content.heroConversion.done',
