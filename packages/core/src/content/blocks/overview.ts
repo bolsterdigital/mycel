@@ -53,6 +53,13 @@ export const OVERVIEW_LIMITS = Array.from({ length: 24 }, (_, i) => String(i + 1
   string,
   ...string[],
 ];
+/**
+ * What an editorial opening shows: its lead and four recent articles, as many rows as stand
+ * beside the lead without reaching past it. Its stored `limit` stays `'4'`, from when it showed
+ * three titles, so no page has to be saved again; the read takes this number.
+ * Rejected: a second allowed limit, which the editor would have to choose between.
+ */
+export const OPENING_ENTRIES = 5;
 /** Pins on top of an automatic list. */
 export const OVERVIEW_MAX_PINS = 6;
 /** Items in a fixed selection (source `selection`), the longest list a page shows at once. */
@@ -232,7 +239,7 @@ export const overviewDefinition: BlockDefinition<typeof OverviewProps, 1> = {
     },
     {
       name: 'overview-editorial-opening',
-      note: 'One lead story and three recent articles.',
+      note: 'One lead story and four recent articles.',
       props: { layout: 'opening', limit: '4', pinned: [{ itemId: EXAMPLE_IDS.item }] },
     },
     { name: 'overview-open-vacancies', props: { source: 'vacancy' } },

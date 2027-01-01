@@ -75,9 +75,11 @@
     transition: scale 500ms cubic-bezier(0.45, 0, 0.25, 1);
   }
 }
-/* About 20 px on a card of 260 px, 22.5 px from about 320 px; the steps grow with the text size. */
+/* About 20 px on a card of 260 px, 21 px from about 290 px; the steps grow with the text size.
+   A touch under the scale's own step, which beside a heading of the page read as a second
+   heading. */
 .overview-card .overview-card-title {
-  font-size: clamp(var(--step-0), 0.5rem + 4.5cqi, var(--step-1));
+  font-size: clamp(var(--step-0), 0.5rem + 4.5cqi, 0.94 * var(--step-1));
   line-height: 1.2;
   text-wrap: pretty;
 }
@@ -333,7 +335,7 @@
    line. A style without a frame keeps its own inset. Rejected: the grid cards' inset and small
    summary, under which a title twice their size looked loose and the summary an afterthought. */
 .overview-opening .overview-items {
-  gap: var(--space-2);
+  gap: 0;
 }
 .overview-opening .overview-item {
   min-inline-size: 0;
@@ -366,8 +368,13 @@
   height: 100%;
   aspect-ratio: auto;
 }
+/* As small and as quiet as a credit under any other image (media-blocks.css), in the caption
+   colour of the surface it stands on here. */
 .overview-opening .lead-story .credit {
+  display: block;
   margin: 0.35em 0.65em;
+  font-size: calc(var(--media-caption-size) * 0.85);
+  color: var(--overview-card-meta, var(--color-surface-caption-fg));
 }
 .overview-opening .lead-story .overview-card-title {
   font-size: clamp(var(--step-1), 4.5cqi, var(--step-3));
@@ -379,22 +386,77 @@
   font-size: var(--step-0);
   line-height: 1.5;
 }
+/* A recent story is a row on the page, not a card: its title and date, and at the end of the line
+   a small square of its image, or of the site's placeholder. It has no surface of its own, so it
+   stands as the card without a frame does (tokens.ts, `plain`), whatever style the site chose for
+   its cards: the page's pair at rest, and pointed at or focused its image zooms in its square and
+   its title takes the marker; nothing inverts, because there is no panel to invert. A line
+   separates the rows. The whole row is the title's link, as on a card. The square gives way on a
+   narrow screen with large text, so the title keeps most of the line.
+   Rejected: a card per story with a summary (three small cards competed with the lead, and no
+   news site in the comparison of 2027-01 gives a small story a summary) and the title alone on
+   a surface (a reader recognises a story by its picture). */
 .overview-opening .recent-story {
+  --card-image-ratio: 1;
+  --overview-card-fg: var(--color-body-fg);
+  --overview-card-bg: transparent;
+  /* The date is the one fact of a row, at the size of a caption: the muted colour, a step darker
+     than the caption colour a card's facts line has. */
+  --overview-card-meta: var(--color-muted-fg);
+  --overview-card-image-radius: var(--radius);
+  --overview-card-line: transparent;
+  --overview-card-hover-fg: var(--color-body-fg);
+  --overview-card-hover-bg: transparent;
+  --overview-card-hover-meta: var(--color-muted-fg);
+  --overview-card-hover-line: transparent;
+  --overview-card-mark-fg: var(--color-primary-fg);
+  --overview-card-mark-bg: var(--color-primary-bg);
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-1);
-  align-content: start;
+  grid-template-columns: minmax(0, 1fr) min(6rem, 30cqi);
+  gap: var(--space-2);
+  align-items: start;
   box-sizing: border-box;
+  height: auto;
   min-block-size: 44px;
-  padding: var(--overview-card-inset, var(--space-2) min(var(--space-3), 6cqi));
+  padding-block: var(--space-2);
+}
+.overview-opening .recent-story:not(:has(> :is(.campaign-card-image, .card-placeholder))) {
+  grid-template-columns: minmax(0, 1fr);
+}
+/* On a phone with its text at 200% the title takes the whole row: the image says nothing the
+   title does not (its `alt` is empty), and beside it a title broke in every word. */
+@container (max-width: 14rem) {
+  .overview-opening .recent-story {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .overview-opening .recent-story > :is(.campaign-card-image, .card-placeholder) {
+    display: none;
+  }
+}
+.overview-opening .overview-item:nth-child(n + 3) {
+  border-block-start: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+}
+.overview-opening .recent-story-text {
+  display: grid;
+  /* A title without a place to break wraps inside its row instead of widening it. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(0.75 * var(--space-1));
+  min-inline-size: 0;
 }
 .overview-opening .recent-story .overview-card-title {
-  font-size: var(--step-1);
+  font-size: var(--step-0);
+  line-height: 1.25;
+}
+.overview-opening .recent-story > .card-placeholder {
+  border-radius: var(--radius);
+}
+.overview-opening .recent-story > .card-placeholder span {
+  font-size: var(--step-2);
 }
 @container (min-width: 48rem) {
   .overview-opening .overview-items {
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-    grid-template-rows: repeat(3, min-content) 1fr;
+    grid-template-rows: repeat(4, min-content) 1fr;
     column-gap: var(--space-3);
   }
   .overview-opening .overview-item:first-child {
@@ -403,5 +465,9 @@
   }
   .overview-opening .overview-item:not(:first-child) {
     grid-column: 2;
+  }
+  /* The first row starts on the lead's upper edge. */
+  .overview-opening .overview-item:nth-child(2) .recent-story {
+    padding-block-start: 0;
   }
 }

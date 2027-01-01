@@ -659,7 +659,7 @@ export async function resolveDocument(
             summary: e.summary,
             ...overviewWhen(e, locale, timeZone),
             image:
-              (b.props.layout === 'cards' || e.leadStory) && e.imageId
+              b.props.layout !== 'list' && e.imageId
                 ? renderImage(
                     media.get(e.imageId) ?? null,
                     {
