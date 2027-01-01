@@ -510,7 +510,7 @@
               {:else if column === 'author'}
                 {item.authors.join(', ')}
               {:else if column === 'section'}
-                {item.section ?? ''}
+                {item.sections.join(', ')}
               {:else if column === 'tags'}
                 {item.tags.join(', ')}
               {:else if column === 'slug'}

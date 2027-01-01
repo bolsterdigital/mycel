@@ -582,6 +582,22 @@ describe('authors and section on a save', () => {
     expect(saved('')).toEqual([b, c]);
   });
 
+  it('reads the chosen section first and the ticked ones after it, in the order they had', () => {
+    const three = ContentDocument.parse({ ...article, sectionIds: [a, b, c] });
+    const saved = (sectionId: string, alsoSectionIds: string[]) => {
+      const v = { ...valuesOf(three), alsoSectionsShown: '1', sectionId, alsoSectionIds };
+      const out = documentFrom(three, v, '2026-10-23');
+      return out.type === 'article' && out.sectionIds;
+    };
+    expect(valuesOf(three).alsoSectionIds).toEqual([b, c]);
+    expect(saved(a, [b, c])).toEqual([a, b, c]);
+    expect(saved(a, [d, c, b])).toEqual([a, b, c, d]);
+    expect(saved(a, [])).toEqual([a]);
+    // The first one ticked as well counts once; the old first stays when it is ticked.
+    expect(saved(c, [c, a])).toEqual([c, a]);
+    expect(saved('', [c, b])).toEqual([b, c]);
+  });
+
   it('drops an unticked author and adds a new one after the others', () => {
     expect(keepOrder([b, a, c], [d, a, c])).toEqual([a, c, d]);
     expect(keepOrder([b, a], [a, a])).toEqual([a]);

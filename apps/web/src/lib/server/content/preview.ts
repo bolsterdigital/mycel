@@ -14,7 +14,7 @@
 import {
   articleView,
   publishedAuthors,
-  publicSection,
+  publicSections,
   CampaignCardReason,
   anonymousPrincipal,
   effectiveImages,
@@ -129,10 +129,10 @@ export async function introOf(
   }
   const { invoker } = runtime();
   const view = articleView(doc, locale);
-  const [authors, section] = await runtime().uow.run(reader, (ctx) =>
+  const [authors, sections] = await runtime().uow.run(reader, (ctx) =>
     Promise.all([
       publishedAuthors(ctx, doc.authorIds, !!view?.portraits),
-      publicSection(ctx, doc, locale),
+      publicSections(ctx, doc, locale),
     ])
   );
   const { timeZone } = (await invoker.run(useCases.getSiteGeneral, reader, {})).value;
@@ -140,13 +140,17 @@ export async function introOf(
     {
       publishedAt: publishedAt ?? new Date().toISOString(),
       authors: authors.map((a) => a.name),
-      section: section?.name ?? null,
+      // A link only above the wide heading, where the name is drawn as one.
+      sections: sections.map(({ slug, name }) => ({
+        name,
+        ...(view?.header === 'wide'
+          ? { href: sitePath(site, sectionPath(slug, locale, site.tenant.defaultLocale)) }
+          : {}),
+      })),
     },
     locale,
     timeZone
   );
-  if (meta && section && view?.header === 'wide')
-    meta.sectionHref = sitePath(site, sectionPath(section.slug, locale, site.tenant.defaultLocale));
   return {
     ...header,
     header: view?.header ?? doc.presentation?.header ?? ('standard' as const),

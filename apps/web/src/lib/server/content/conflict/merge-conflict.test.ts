@@ -9,7 +9,7 @@ import { fromArticleEditor, toArticleEditor } from '#lib/editor/article-document
 import { valuesOf } from '#lib/server/content/content-admin.js';
 import { formDocument } from '#lib/server/content/edit-form.js';
 import { posted } from '#lib/editor/block-form.js';
-import { applyChoices, proposalOf } from './merge-conflict.js';
+import { applyChoices, namedChoices, proposalOf } from './merge-conflict.js';
 
 const heading = (id: string, nl: string) => ({
   id,
@@ -104,6 +104,22 @@ describe('proposalOf', () => {
     );
     expect(kept?.keep).toBeNull();
   });
+});
+
+it('names the sections and authors both sides chose, and keeps an id nobody knows', () => {
+  const choice = (path: string, mine: string | null, theirs: string | null) => ({
+    ...{ path, mine, theirs, keep: null, params: {} },
+    label: 'admin.content.field.sections' as const,
+  });
+  const view = {
+    ...{ who: 'Ada', when: 'vandaag', changes: [] },
+    choices: [choice('sectionIds', 's1 s2', null), choice('title.nl', 's1', 's2')],
+  };
+  const known = { authors: [], sections: [{ id: 's1', title: 'Stad en land' }] };
+  expect(namedChoices(view, known).choices.map(({ mine, theirs }) => [mine, theirs])).toEqual([
+    ['Stad en land, s2', null],
+    ['s1', 's2'],
+  ]);
 });
 
 describe('applyChoices', () => {

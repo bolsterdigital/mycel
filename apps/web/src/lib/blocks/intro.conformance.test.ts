@@ -203,7 +203,7 @@ async function page(
               {
                 publishedAt: '2026-10-30T23:30:00.000Z',
                 authors: ['Sam de Vries', 'Noor Aziz', 'Lena Bos'],
-                section: 'Wonen',
+                sections: [{ name: 'Wonen', href: '/sections/wonen' }, { name: 'Stad' }],
               },
               locale,
               'Europe/Amsterdam'
@@ -417,17 +417,17 @@ describe('the two article headers (#105)', () => {
   }
 
   it('has no meta line without anything to say, and leaves out what is missing', () => {
-    expect(renderMeta({ publishedAt: null, authors: [], section: null }, 'nl', 'UTC')).toBeNull();
-    expect(renderMeta({ publishedAt: null, authors: ['A'], section: null }, 'nl', 'UTC')).toEqual({
+    expect(renderMeta({ publishedAt: null, authors: [], sections: [] }, 'nl', 'UTC')).toBeNull();
+    expect(renderMeta({ publishedAt: null, authors: ['A'], sections: [] }, 'nl', 'UTC')).toEqual({
       date: null,
       byline: 'door A',
-      section: null,
+      sections: [],
     });
   });
 
   it('keeps a name as text: `$&` in it is no replacement pattern', () => {
     const name = 'Sam $& $` Vries';
-    const meta = renderMeta({ publishedAt: null, authors: [name], section: null }, 'nl', 'UTC');
+    const meta = renderMeta({ publishedAt: null, authors: [name], sections: [] }, 'nl', 'UTC');
     expect(meta?.byline).toBe(`door ${name}`);
     const { body } = render(Credit, {
       props: {
@@ -686,6 +686,10 @@ it('renders a text-only wide article with one section label and no empty series 
     });
     expect(html.match(/<h1/g)).toHaveLength(1);
     expect(html.match(/Wonen/g)).toHaveLength(1);
+    // Every section, in order: a link where it has an address, the dot with the name before it.
+    expect(html).toMatch(
+      /href="\/sections\/wonen"[^>]*>Wonen<\/a>(<!--.*?-->)* ·(<!--.*?-->)*<\/span>(<!--.*?-->|\s)*<span[^>]*>(<!--.*?-->)*Stad/
+    );
     expect(html.indexOf('wide-article-section')).toBeLessThan(html.indexOf('<h1'));
     expect(html.includes('wide-article-series')).toBe(locale === 'nl');
     expect(html).not.toContain('wide-article-image');

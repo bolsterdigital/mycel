@@ -419,6 +419,7 @@ const DOCUMENT_FIELDS: [RegExp, string][] = [
   [/^document\.access\.teaser$/, 'teaser'],
   [/^document\.defaultLocale$/, 'locales'],
   [/^document\.series(\.[\w-]+)?$/, 'series'],
+  [/^document\.sectionIds$/, 'alsoSections'],
   [/^document\.podcast(\.\w+)?$/, 'podcastId'],
   [/^document\.heroAlt(\.[\w-]+)?$/, 'heroAlt'],
   [/^document\.event\.registration\.url$/, 'eventRegistrationUrl'],

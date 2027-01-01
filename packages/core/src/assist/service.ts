@@ -3,7 +3,7 @@
 // revision. Rejected: calling a provider from a use case, which holds an RLS transaction open.
 
 import { z } from 'zod';
-import { ContentDocument, withFirstSection } from '../content/model.js';
+import { ContentDocument, MAX_SECTIONS, sectionInFront } from '../content/model.js';
 import {
   TranslationResult,
   TranslationTargets,
@@ -361,7 +361,10 @@ export const acceptSuggestion = defineUseCase({
       )
         return refuse('conflict', 'stale');
       // Already its first section: nothing to write, the proposal is still taken. Otherwise it
-      // takes the place of the one the editor sees, and the article's other sections stay.
+      // goes in front and the article's own sections stay, so no choice of the editor disappears
+      // without a word; an article that is full makes room first.
+      const sectionIds = sectionInFront(doc.sectionIds, row.value!);
+      if (sectionIds.length > MAX_SECTIONS) return refuse('conflict', 'section-full');
       const revisionId =
         doc.sectionIds[0] === row.value
           ? revision.id
@@ -369,10 +372,7 @@ export const acceptSuggestion = defineUseCase({
               await writeRevision(
                 ctx,
                 item,
-                ContentDocument.parse({
-                  ...doc,
-                  sectionIds: withFirstSection(doc.sectionIds, row.value),
-                }),
+                ContentDocument.parse({ ...doc, sectionIds }),
                 provenance('section')
               )
             ).revision.id;

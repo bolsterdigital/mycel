@@ -175,7 +175,7 @@ export const load: PageServerLoad = async ({ parent, locals, url, params, cookie
           sections: [
             ...new Set([
               ...(view.section ? [view.section] : []),
-              ...items.flatMap((i) => i.sectionIds.slice(0, 1)),
+              ...items.flatMap((i) => i.sectionIds),
             ]),
           ],
         })
@@ -274,7 +274,7 @@ export const load: PageServerLoad = async ({ parent, locals, url, params, cookie
         created: i.createdAt,
         updated: i.updatedAt,
         authors: i.authorIds.map((id) => authorName.get(id) ?? id),
-        section: i.sectionIds[0] ? (sectionName.get(i.sectionIds[0]) ?? i.sectionIds[0]) : null,
+        sections: i.sectionIds.map((id) => sectionName.get(id) ?? id),
         tags: i.tags,
         live:
           siteUrl && p?.publishedRevisionId

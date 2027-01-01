@@ -518,7 +518,7 @@ async function editionNavigation(
  * An article's sections as the public sees them, name and slug, in the editor's order; a section
  * that no longer resolves is left out.
  */
-async function publicSections(
+export async function publicSections(
   ctx: TransactionContext,
   doc: ContentDocument,
   locale: string,
