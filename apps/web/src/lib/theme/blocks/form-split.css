@@ -1,0 +1,70 @@
+/* A form with a title or text of its own (Form.svelte): the words above the form, and beside
+   it from 56rem, five parts to seven. The fields fill their column, so the block ends where the
+   panel does. From 34rem a box to tick at the end and the button share a line as long as the box
+   keeps 16rem of it; a long button goes to the next, whole. Rejected: an area in the grid for that
+   line, which cannot tell a long button from a short one. */
+.form-card:has(> .form-split) {
+  padding: min(2rem, 5cqi);
+}
+.page .form > .form-split {
+  --field-measure: none;
+  display: grid;
+  max-width: none;
+  gap: var(--space-3);
+}
+.page .form.width-full > .form-split {
+  max-width: min(var(--wide-width), 100cqi - 2 * var(--gutter));
+}
+.form-words > * {
+  margin-block: 0;
+  overflow-wrap: break-word;
+}
+.form-words > * + * {
+  margin-block-start: 0.5rem;
+}
+.form-words > p {
+  white-space: pre-line;
+}
+.form-words > :is(h2, h3, h4) {
+  font-size: var(--step-2);
+  line-height: 1.15;
+  text-wrap: balance;
+}
+.form-split .error-summary h2 {
+  font-size: var(--step-1);
+}
+.form-side {
+  min-inline-size: 0;
+}
+@container (min-width: 34rem) {
+  .form-split .signup {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .form-split .signup > * {
+    flex: 0 0 100%;
+    min-inline-size: 0;
+  }
+  .form-split .signup > .field-half {
+    flex-basis: calc((100% - var(--space-3)) / 2);
+  }
+  .form-split .signup > .button {
+    flex: none;
+    align-self: center;
+  }
+  .form-split .signup > .check:has(+ .button) {
+    flex: 1 1 16rem;
+    align-self: center;
+  }
+}
+@container (min-width: 56rem) {
+  .page .form > .form-split {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    column-gap: 3rem;
+    align-items: center;
+  }
+  /* Beside a long form, or one that came back with errors, the middle is far from where it starts. */
+  .page .form > .form-split:has(.field ~ .field ~ .field, .error-summary) {
+    align-items: start;
+  }
+}

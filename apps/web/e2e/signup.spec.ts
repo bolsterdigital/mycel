@@ -60,6 +60,7 @@ import { exerciseRecurring } from './lib/forms/recurring';
 import { exerciseOwnGifts } from './lib/forms/own-gifts';
 import { exerciseMembership } from './lib/forms/membership';
 import { exerciseMollieConnection } from './lib/forms/mollie';
+import { exerciseFormSplit } from './lib/forms/split';
 import { exerciseFundraiser } from './lib/forms/fundraiser';
 import { exerciseFollowByMail } from './lib/mail/follow';
 import { exerciseFollowPodcast } from './lib/mail/follow-podcast';
@@ -99,7 +100,10 @@ test.use({
   },
 });
 
-test('signup page renders from blocks without JavaScript and passes axe', async ({ page }) => {
+test('signup page renders from blocks without JavaScript and passes axe', async ({
+  page,
+  request,
+}) => {
   const response = await page.goto('/probe/signup');
   expect(response?.status()).toBe(200);
   await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
@@ -113,6 +117,7 @@ test('signup page renders from blocks without JavaScript and passes axe', async 
     page.getByRole('contentinfo').getByRole('link', { name: 'Draait op Dreamkit CMS' })
   ).toHaveAttribute('href', 'https://dreamkit.eu');
   await expectNoAxeViolations(page);
+  await exerciseFormSplit(page, request);
 });
 
 test.describe('an English visitor of a page published in Dutch only', () => {

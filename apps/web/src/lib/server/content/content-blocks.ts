@@ -431,6 +431,8 @@ export type TextRest =
       variant: string;
       /** Absent on the legacy `signup-form`, which has no variant. */
       variantFrom?: string;
+      /** The block's own words; absent on the legacy `signup-form`, which has none. */
+      words?: { title: string; titleFrom: string; body: string; bodyFrom: string };
       /** The reference field: what the screen cannot resolve before the save. */
       idFrom: string;
       /** The reference was not looked up: this principal may not read form definitions. */
@@ -654,7 +656,17 @@ export function textRestOf(
     return {
       kind: 'form',
       variant: block.type === 'form' ? block.props.variant : 'default',
-      ...(block.type === 'form' ? { variantFrom: field('variant') } : {}),
+      ...(block.type === 'form'
+        ? {
+            variantFrom: field('variant'),
+            words: {
+              title: local(block.props.title),
+              titleFrom: field(`title.${locale}`),
+              body: local(block.props.body),
+              bodyFrom: field(`body.${locale}`),
+            },
+          }
+        : {}),
       idFrom: field('formId'),
       ...(forms.has(block.props.formId) ? {} : { unread: true as const }),
       form: form

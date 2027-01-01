@@ -41,7 +41,11 @@
 
 {#if podcast}
   <section id={anchor} class="block podcast width-{block.width}">
-    <div class="podcast-panel" class:podcast-bare={!podcast.cover && !model.placeholder}>
+    <div
+      class="podcast-panel"
+      class:podcast-bare={!podcast.cover && !model.placeholder}
+      class:podcast-quiet={!episode}
+    >
       {#if podcast.cover}
         <div class="podcast-art">
           <Picture
@@ -61,8 +65,8 @@
           ><a href={href(podcast.href)}>{podcast.title}</a></svelte:element
         >
       </div>
-      <div class="podcast-more">
-        {#if podcast.description}<p class="podcast-description">{podcast.description}</p>{/if}
+      {#if podcast.description}<p class="podcast-description">{podcast.description}</p>{/if}
+      <div class="podcast-latest">
         {#if episode}
           <div class="podcast-episode">
             {#if !episode.restricted}

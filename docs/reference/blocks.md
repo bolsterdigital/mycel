@@ -279,13 +279,15 @@ Examples: `video-youtube`, `video-vimeo-wide`, `video-bunny-stream`, `video-full
 
 Version 1.
 
-| Prop      | Label   | Kind                             | Presence |
-| --------- | ------- | -------------------------------- | -------- |
-| `formId`  | Form id | form reference (id)              | required |
-| `variant` | Variant | one of `default`, `card`         | required |
-| `width`   | Width   | one of `content`, `wide`, `full` | required |
+| Prop      | Label     | Kind                             | Presence |
+| --------- | --------- | -------------------------------- | -------- |
+| `formId`  | Form id   | form reference (id)              | required |
+| `title`   | Title     | localised text                   | optional |
+| `body`    | Body text | localised multi-line text        | optional |
+| `variant` | Variant   | one of `default`, `card`         | required |
+| `width`   | Width     | one of `content`, `wide`, `full` | required |
 
-Examples: `form-default`, `form-card-wide`, `form-full`.
+Examples: `form-default`, `form-card-wide` (With a title and a text, which stand beside the form where the block is wide), `form-full`.
 
 ## `chart` (Chart)
 

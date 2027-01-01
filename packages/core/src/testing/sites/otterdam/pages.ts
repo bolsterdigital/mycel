@@ -130,10 +130,19 @@ export const OTTERDAM_PAGES: ItemDef[] = [
           width: 'content',
         }),
         text({
-          nl: [p('Elke maand een korte brief over wat we zagen, deden en nog willen doen.')],
-          en: [p('A short letter every month about what we saw, did and still want to do.')],
+          nl: [p('Geen tijd om mee te gaan? Dan lees je achteraf hoe het was.')],
+          en: [p('No time to come along? Then read afterwards how it went.')],
         }),
-        block('signup-form', { formId: r.form('nieuwsbrief') }),
+        block('form', {
+          formId: r.form('nieuwsbrief'),
+          title: { nl: 'Blijf op de hoogte', en: 'Stay informed' },
+          body: {
+            nl: 'Elke maand een korte brief over wat we zagen, deden en nog willen doen.',
+            en: 'A short letter every month about what we saw, did and still want to do.',
+          },
+          variant: 'card',
+          width: 'wide',
+        }),
         text({
           nl: [p('Je kunt je altijd weer afmelden, met één klik onderaan elke brief.')],
           en: [p('You can always unsubscribe, with one click at the bottom of every letter.')],

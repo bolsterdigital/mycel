@@ -945,29 +945,44 @@ export const BLOCK_DEFINITIONS = {
   ),
 
   // A reference to an existing form definition: no copied fields or consent texts, no second
-  // form engine (ADR 004 rule 6).
+  // form engine (ADR 004 rule 6). `title` and `body` say what someone signs up for and belong to this
+  // place, not to the form, which may stand on several pages. Optional, so the version stays 1.
   form: define({
     version: 1,
     props: z
       .object({
         formId: Uuid,
+        title: localized(ShortText).optional(),
+        body: localized(BodyText).optional(),
         variant: z.enum(FORM_VARIANTS).default('default'),
         width: Width.default('content'),
       })
       .strict(),
     fields: [
       { key: 'formId', kind: 'reference', to: 'form' },
+      textField('title', { localized: true, optional: 'omit' }),
+      textField('body', { localized: true, multiline: true, optional: 'omit' }),
       choice('variant', FORM_VARIANTS),
       choice('width', WIDTHS),
     ],
     variants: { variant: FORM_VARIANTS, width: WIDTHS },
-    localized: () => [],
+    localized: (p) => [...present(['title'], p.title), ...present(['body'], p.body)],
     references: (p) => [{ type: 'form', refId: p.formId }],
     examples: [
       { name: 'form-default', props: { formId: EXAMPLE_IDS.form } },
       {
         name: 'form-card-wide',
-        props: { formId: EXAMPLE_IDS.form, variant: 'card', width: 'wide' },
+        note: 'With a title and a text, which stand beside the form where the block is wide.',
+        props: {
+          formId: EXAMPLE_IDS.form,
+          title: { nl: 'Blijf op de hoogte', en: 'Stay informed' },
+          body: {
+            nl: 'Elke maand een korte brief over wat we zagen en deden.',
+            en: 'A short letter every month about what we saw and did.',
+          },
+          variant: 'card',
+          width: 'wide',
+        },
       },
       { name: 'form-full', props: { formId: EXAMPLE_IDS.form, width: 'full' } },
     ],

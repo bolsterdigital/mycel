@@ -52,7 +52,7 @@
   .field
   :is(input:not([type='checkbox'], [type='radio'], [type='hidden']), textarea, select) {
   width: 100%;
-  max-inline-size: 40ch;
+  max-inline-size: var(--field-measure, 40ch);
   min-width: 0;
   font: inherit;
   min-height: var(--tap);
@@ -63,7 +63,7 @@
   color: var(--color-body-fg);
 }
 .signup .field textarea {
-  max-inline-size: 70ch;
+  max-inline-size: var(--field-measure, 70ch);
 }
 @supports (field-sizing: content) {
   .signup .field textarea {

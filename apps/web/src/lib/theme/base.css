@@ -37,6 +37,7 @@
 @import './blocks/media-stage.css' layer(components);
 @import './blocks/episode.css' layer(components);
 @import './blocks/podcast.css' layer(components);
+@import './blocks/form-split.css' layer(components);
 @import './blocks/chart.css' layer(components);
 @import './site-chrome.css' layer(components);
 @import './chrome/announcement.css' layer(components);
