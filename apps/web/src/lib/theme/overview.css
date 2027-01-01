@@ -393,9 +393,15 @@
    its title takes the marker; nothing inverts, because there is no panel to invert. A line
    separates the rows. The whole row is the title's link, as on a card. The square gives way on a
    narrow screen with large text, so the title keeps most of the line.
+   A row measures itself: beside the lead it is a third of the block, and there its title and its
+   image are smaller than in a row under the lead, so a headline does not run over seven lines of
+   two words and four rows do not stretch the lead's panel.
    Rejected: a card per story with a summary (three small cards competed with the lead, and no
    news site in the comparison of 2027-01 gives a small story a summary) and the title alone on
    a surface (a reader recognises a story by its picture). */
+.overview-opening .overview-item:not(:first-child) {
+  container-type: inline-size;
+}
 .overview-opening .recent-story {
   --card-image-ratio: 1;
   --overview-card-fg: var(--color-body-fg);
@@ -418,7 +424,7 @@
   box-sizing: border-box;
   height: auto;
   min-block-size: 44px;
-  padding-block: var(--space-2);
+  padding-block: var(--recent-story-start, var(--space-2)) var(--space-2);
 }
 .overview-opening .recent-story:not(:has(> :is(.campaign-card-image, .card-placeholder))) {
   grid-template-columns: minmax(0, 1fr);
@@ -443,9 +449,19 @@
   gap: calc(0.75 * var(--space-1));
   min-inline-size: 0;
 }
+/* The text's own size in a row of about 350 px or wider (a phone, a laptop), 16 px where that is
+   18 px in a row of 250 px, and never under nine tenths of it, so it still grows with the text
+   size. */
 .overview-opening .recent-story .overview-card-title {
-  font-size: var(--step-0);
+  font-size: clamp(0.89 * var(--step-0), 0.6 * var(--step-0) + 2.05cqi, var(--step-0));
   line-height: 1.25;
+}
+/* Where the image gave way the title has the whole row, so a word under ten letters fits a line
+   and is not hyphenated there either ("no-vember" at 200% text on a phone). */
+.overview-opening .recent-story .overview-card-title a {
+  hyphenate-limit-chars: 10 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
 }
 .overview-opening .recent-story > .card-placeholder {
   border-radius: var(--radius);
@@ -466,8 +482,9 @@
   .overview-opening .overview-item:not(:first-child) {
     grid-column: 2;
   }
-  /* The first row starts on the lead's upper edge. */
-  .overview-opening .overview-item:nth-child(2) .recent-story {
-    padding-block-start: 0;
+  /* The first row starts on the lead's upper edge. Set on the item, which this query of the
+     block still reaches: the row inside it answers to the item's own width. */
+  .overview-opening .overview-item:nth-child(2) {
+    --recent-story-start: 0px;
   }
 }

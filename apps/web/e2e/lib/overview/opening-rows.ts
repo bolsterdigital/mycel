@@ -2,7 +2,8 @@
 // with a title, a date and a small square of the story's image, or of the site's placeholder when
 // it has none; no summary and no surface of their own. Pointed at, a row zooms its image and marks
 // its title, and nothing inverts. On a phone with its text at 200% the square gives way to the
-// title.
+// title, and a word under ten letters is not hyphenated there. A row measures itself: beside the
+// lead on a narrower laptop its title and its image are smaller than on a wide one.
 // On the same page, in the frame layout: a heading of the page is a step under what it was and
 // still clearly above a card's title, and the credit under the lead is as small as under any
 // other image.
@@ -21,6 +22,7 @@ import { asOwner, withInvoker } from '../invoker';
 import { NARROW, layoutGate, setTextSize } from '../layout';
 import { isA11y } from '../project';
 
+const NEWSLETTER = 'Nieuwsbrief november: tien bruggen voor de winter';
 const LONG = 'Faunapassages voor otters en andere dieren langs de drukste wegen van de stad';
 
 /** A front page in the frame layout with an opening, a heading, an image and a row of cards, on a
@@ -62,7 +64,7 @@ async function seedOpeningRows(page: Page): Promise<string> {
     };
     // Oldest first: the opening lists by first publication, newest first.
     await article('zesde', 'Het zesde verhaal past er niet meer bij');
-    await article('vijfde', 'Een dag met een vrijwilliger', { lead: { nl: 'Kort erover.' } });
+    await article('vijfde', NEWSLETTER, { lead: { nl: 'Kort erover.' } });
     // For members with its lead as the teaser: publishing asks for that lead.
     await article('leden', 'Alleen voor leden', {
       access: { level: 'members' },
@@ -131,7 +133,7 @@ export async function exerciseOpeningRows(page: Page, { paint, zoomOf }: CardMea
     'Nieuwe bomen langs de singel',
     LONG,
     'Alleen voor leden',
-    'Een dag met een vrijwilliger',
+    NEWSLETTER,
   ]);
   await expect(rows.locator('time.overview-date')).toHaveCount(4);
   await expect(rows.locator('.overview-excerpt')).toHaveCount(0);
@@ -159,6 +161,9 @@ export async function exerciseOpeningRows(page: Page, { paint, zoomOf }: CardMea
     })
   );
   expect(Math.abs(boxes[0]!.y - lead.y)).toBeLessThan(1);
+  // The first title itself stands on that edge, not a row's inset under it.
+  const firstText = (await rows.first().locator('.recent-story-text').boundingBox())!;
+  expect(Math.abs(firstText.y - lead.y)).toBeLessThan(1);
   for (const box of boxes) {
     expect(box.x).toBeGreaterThan(lead.x + lead.width);
     expect(box.bottom).toBeLessThanOrEqual(lead.y + lead.height + 1);
@@ -195,6 +200,21 @@ export async function exerciseOpeningRows(page: Page, { paint, zoomOf }: CardMea
   expect(await fontSize(page, '.lead-story .credit')).toBeLessThan(
     await fontSize(page, '.lead-story .overview-excerpt')
   );
+
+  // A row measures itself: a third of a narrower block gives a smaller title and a smaller image.
+  const measures = async () => ({
+    title: await fontSize(page, '.recent-story .overview-card-title'),
+    image: (await picture.boundingBox())!.width,
+    beside: (await rows.first().boundingBox())!.x > lead.x,
+  });
+  const wide = await measures();
+  await page.setViewportSize({ width: 900, height: 900 });
+  const slim = await measures();
+  expect(slim.beside).toBe(true);
+  expect(slim.title).toBeLessThan(wide.title);
+  expect(slim.title).toBeGreaterThanOrEqual(0.89 * wide.title - 0.1);
+  expect(slim.image).toBeLessThan(wide.image);
+  await page.setViewportSize({ width: 1280, height: 900 });
 
   // A heading of a frame page: under 47 px on a laptop and under 28 px on a phone, where it was
   // until 2027-01, and clearly above the title of a card on both.
@@ -236,6 +256,23 @@ export async function exerciseOpeningRows(page: Page, { paint, zoomOf }: CardMea
       ),
     };
   });
+  // The title has the whole row there, so "november" stays whole: only a word of ten letters or
+  // more is hyphenated.
+  const broken = await rows.evaluateAll((all) =>
+    all.flatMap((r) => {
+      const text = r.querySelector('.overview-card-title a')!.firstChild as Text;
+      return [...text.data.matchAll(/\p{L}+/gu)]
+        .filter((word) => word[0].length < 10)
+        .filter((word) => {
+          const range = document.createRange();
+          range.setStart(text, word.index);
+          range.setEnd(text, word.index + word[0].length);
+          return range.getClientRects().length > 1;
+        })
+        .map((word) => word[0]);
+    })
+  );
+  expect(broken).toEqual([]);
   expect(narrow.share).toBeGreaterThan(0.99);
   expect(narrow.height).toBeGreaterThanOrEqual(44);
   expect(narrow.inside).toBe(true);
