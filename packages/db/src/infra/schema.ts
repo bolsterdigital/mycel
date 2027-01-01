@@ -103,6 +103,8 @@ export interface Database extends AssistTables {
     integrations_version: Generated<number>;
     mail_sender: Json<unknown> | null;
     mail_sender_version: Generated<number>;
+    paywall: Json<unknown> | null;
+    paywall_version: Generated<number>;
   };
   connection_intents: {
     id: string;

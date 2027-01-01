@@ -593,6 +593,7 @@ export const admin = {
   'admin.audit.op.analytics.settings.update': 'Statistics setting changed',
   'admin.audit.op.integration.settings.update': 'Integrations changed',
   'admin.audit.op.mailing.sender.update': 'Newsletter sender changed',
+  'admin.audit.op.site.paywall.update': 'Paywall changed',
   'admin.audit.op.site.retention.update': 'Retention terms changed',
   'admin.audit.op.site.theme.update': 'House style changed',
   'admin.audit.op.reader.signin.request': 'Sign-in link requested',

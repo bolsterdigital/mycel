@@ -315,7 +315,13 @@ export type PageLayout = (typeof PAGE_LAYOUTS)[number];
 /** How many sections an article stands in at most (ADR 012 rule 1, amended 2026-12-28). */
 export const MAX_SECTIONS = 5;
 
-function documentSchemas<B extends typeof Block | typeof BlockInput>(block: B) {
+const DocumentAccess = Access.prefault({ level: 'public' });
+const NewDocumentAccess = Access.optional();
+
+function documentSchemas<
+  B extends typeof Block | typeof BlockInput,
+  A extends typeof DocumentAccess | typeof NewDocumentAccess,
+>(block: B, access: A) {
   const base = {
     title: localized(z.string().min(1).max(200)),
     defaultLocale: Locale,
@@ -342,7 +348,7 @@ function documentSchemas<B extends typeof Block | typeof BlockInput>(block: B) {
     lead: localized(z.string().min(1).max(1000)).optional(),
     // Zod 4 defaults return directly; prefault keeps parsing the nested defaults as Zod 3 did.
     seo: Seo.prefault({}),
-    access: Access.prefault({ level: 'public' }),
+    access,
     /**
      * `false` hides the site's pre-footer zone on this item (a campaign landing page, a thank-you
      * page); absent shows it. Not part of the document header (ADR 025). Rejected: `true` as a
@@ -406,6 +412,11 @@ function documentSchemas<B extends typeof Block | typeof BlockInput>(block: B) {
       corrections: z.array(Correction).max(100).default([]),
       delivery: Delivery.prefault({}),
       /**
+       * `false` keeps the site's paywall message off this article, and out of the count of free
+       * ones (ADR 050 rule 4). Only on an open article, so nobody reads it as "this one is open".
+       */
+      paywall: z.literal(false).optional(),
+      /**
        * How this article's document header looks (ADR 025 rule 3); absent reads as `standard`, so
        * old revisions need no conversion. Only on an article: a page's strict schema refuses it.
        */
@@ -424,18 +435,34 @@ function documentSchemas<B extends typeof Block | typeof BlockInput>(block: B) {
  * characters (TS7056); sixteen use cases carry a document, which was close to half of that.
  * Rejected: `z.ZodType<ContentDocument>` as for `Block`, which would lose the schema's own methods.
  */
-type StoredDocument = ReturnType<typeof documentSchemas<typeof Block>>;
-type SentDocument = ReturnType<typeof documentSchemas<typeof BlockInput>>;
+type StoredDocument = ReturnType<typeof documentSchemas<typeof Block, typeof DocumentAccess>>;
+type SentDocument = ReturnType<typeof documentSchemas<typeof BlockInput, typeof DocumentAccess>>;
+type NewDocument = ReturnType<typeof documentSchemas<typeof BlockInput, typeof NewDocumentAccess>>;
 export interface ContentDocumentSchema extends StoredDocument {}
 export interface ContentDocumentInputSchema extends SentDocument {}
+export interface NewDocumentInputSchema extends NewDocument {}
 
 /** A stored revision's document: every block has its id. */
-export const ContentDocument: ContentDocumentSchema = documentSchemas(Block);
+export const ContentDocument: ContentDocumentSchema = documentSchemas(Block, DocumentAccess);
 export type ContentDocument = z.infer<typeof ContentDocument>;
 
 /** A document as a caller sends it: new blocks may omit their id. */
-export const ContentDocumentInput: ContentDocumentInputSchema = documentSchemas(BlockInput);
+export const ContentDocumentInput: ContentDocumentInputSchema = documentSchemas(
+  BlockInput,
+  DocumentAccess
+);
 export type ContentDocumentInput = z.infer<typeof ContentDocumentInput>;
+
+/**
+ * A document as `content.item.create` takes it: without `access` the site's paywall setting says
+ * how it starts (ADR 050 rule 3), so here an access nobody named stays absent. Every other write
+ * replaces a whole document, where absent means public.
+ */
+export const NewDocumentInput: NewDocumentInputSchema = documentSchemas(
+  BlockInput,
+  NewDocumentAccess
+);
+export type NewDocumentInput = z.infer<typeof NewDocumentInput>;
 
 type DocumentShape = ContentDocumentInput;
 
@@ -560,12 +587,17 @@ function eventIssues(
 }
 
 function accessIssues(doc: DocumentShape): { path: (string | number)[]; message: string }[] {
+  // A new document that names none is checked once it has one (`newArticleAccess`, `finalize`).
+  const access: Access | undefined = doc.access;
+  if (!access) return [];
   const issues: { path: (string | number)[]; message: string }[] = [];
-  const { level, tierIds, teaser } = doc.access;
+  const { level, tierIds, teaser } = access;
   if (level === 'tier' && !tierIds)
     issues.push({ path: ['access', 'tierIds'], message: 'content.access.tier-ids-required' });
   if (level !== 'tier' && tierIds)
     issues.push({ path: ['access', 'tierIds'], message: 'content.access.tier-ids-unexpected' });
+  if (doc.type === 'article' && doc.paywall === false && level !== 'public')
+    issues.push({ path: ['paywall'], message: 'content.paywall.on-closed' });
   // A paywall boundary only means something as the marker teaser, and then exactly once at the
   // top of the tree; nested boundaries would make "everything above" ambiguous.
   const topLevel = doc.blocks.filter((b) => b.type === 'paywall').length;

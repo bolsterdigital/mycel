@@ -262,7 +262,7 @@ describe.skipIf(skip)('tenant export and import', () => {
     await seedPayment(operatorDb, admin, email);
     await seedNavigation(invoker, admin);
     await seedEvent(invoker, admin);
-    await seedAccess(invoker, admin, email);
+    await seedAccess(invoker, uow, admin, email);
     await seedEdition(invoker, uow, admin);
     await seedSiteFont(operatorDb, t.id);
   }

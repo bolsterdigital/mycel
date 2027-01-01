@@ -541,6 +541,23 @@ describe('documentFrom(valuesOf(doc))', () => {
     });
   });
 
+  it('keeps an open article out of the paywall message, until it is closed (ADR 050 rule 4)', () => {
+    const out = (level: string) =>
+      ContentDocumentInput.parse(
+        documentFrom(
+          {
+            ...article,
+            paywall: false,
+            access: { level: 'public', teaser: 'lead' },
+          } as ContentDocument,
+          { ...valuesOf(article), level, teaser: 'lead', tiersShown: '1', tierIds: [] },
+          '2026-10-23'
+        )
+      );
+    expect(out('public')).toMatchObject({ paywall: false });
+    expect(out('members')).not.toHaveProperty('paywall');
+  });
+
   it('removes a dropped locale everywhere, blocks included', () => {
     const v = { ...valuesOf(article), locales: ['nl'] };
     const out = ContentDocumentInput.parse(documentFrom(article, v, '2026-10-23'));

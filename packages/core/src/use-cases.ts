@@ -170,6 +170,7 @@ import {
   updateItem,
   updateSlug,
 } from './content/service.js';
+import { getPaywall, updatePaywall } from './content/paywall/service.js';
 import { duplicateItem } from './content/duplicate/service.js';
 import { listPresence, updatePresence } from './content/presence/service.js';
 import { requestContentReview, withdrawContentReview } from './content/review/review.js';
@@ -500,6 +501,8 @@ export const useCases = {
   removeSendingDomain,
   getMailSender,
   updateMailSender,
+  getPaywall,
+  updatePaywall,
   testAutomation,
   getSupporter,
   listSupporters,

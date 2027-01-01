@@ -64,7 +64,7 @@ export async function slugHeld(
   return forwards !== null && forwards !== itemId;
 }
 
-const titleOf = (document: ContentDocumentInput): string =>
+const titleOf = (document: Pick<ContentDocumentInput, 'title' | 'defaultLocale'>): string =>
   document.title[document.defaultLocale] ?? Object.values(document.title)[0] ?? '';
 
 /**
@@ -74,7 +74,7 @@ const titleOf = (document: ContentDocumentInput): string =>
  */
 export async function freeSlug(
   ctx: TransactionContext,
-  document: ContentDocumentInput
+  document: Pick<ContentDocumentInput, 'type' | 'title' | 'defaultLocale'>
 ): Promise<string> {
   return firstFreeSlug(ctx, document.type, slugFromTitle(titleOf(document)) || document.type);
 }

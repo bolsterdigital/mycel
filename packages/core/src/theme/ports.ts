@@ -8,6 +8,7 @@ import type { BrandAsset, BrandKind } from './assets.js';
 import type { Theme } from './contrast.js';
 import type { SiteRetention, SiteRetentionInput } from '../ops/retention.js';
 import type { MailSender } from '../mailing/domain/sender.js';
+import type { Paywall } from '../content/paywall/model.js';
 import type { SiteChrome, SiteGeneral, SiteImages } from './settings.js';
 import type { SiteFont, SiteFontFamilyInput, SiteFontRole, SiteFontStyle } from './site-fonts.js';
 
@@ -25,6 +26,9 @@ export interface SiteSettingsRepository {
   /** Who the site's newsletters are from (`mailing/domain/sender.ts`). */
   mailSender(): Promise<{ version: number; value: MailSender }>;
   updateMailSender(baseVersion: number, value: MailSender): Promise<number | null>;
+  /** How the site asks readers to sign up or pay (`content/paywall/model.ts`). */
+  paywall(): Promise<{ version: number; value: Paywall }>;
+  updatePaywall(baseVersion: number, value: Paywall): Promise<number | null>;
 }
 
 export interface BrandProcessor {

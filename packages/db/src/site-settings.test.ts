@@ -19,6 +19,8 @@ import {
   DEFAULT_GENERAL,
   DEFAULT_IMAGES,
   DEFAULT_INTEGRATIONS,
+  DEFAULT_PAYWALL,
+  Paywall,
 } from '@mycel/core';
 import { connectVisits, createDb, createUnitOfWork, uuidv7Ids } from './index.js';
 import type { Database } from './infra/schema.js';
@@ -215,6 +217,49 @@ describe.skipIf(skip)('site settings conformance', () => {
         .execute();
     });
     expect(await get(a)).toEqual({ version: 1, value: nobody });
+  });
+  it('keeps the paywall per tenant, lets one of two writers win, and fails when unreadable (ADR 050)', async () => {
+    const get = (tenantId: string) =>
+      invoker.run(useCases.getPaywall, systemPrincipal(tenantId, 'test'), {});
+    expect(await get(a)).toEqual({ version: 0, value: DEFAULT_PAYWALL });
+    const hard = Paywall.parse({ form: 'hard', newArticles: { level: 'members' } });
+    const writes = await Promise.allSettled(
+      [1, 2].map(() =>
+        invoker.run(useCases.updatePaywall, systemPrincipal(a, 'test'), {
+          baseVersion: 0,
+          paywall: hard,
+        })
+      )
+    );
+    expect(writes.map((w) => w.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(await get(a)).toEqual({ version: 1, value: hard });
+    expect(await get(b)).toEqual({ version: 0, value: DEFAULT_PAYWALL });
+    const article = (tenantId: string) =>
+      invoker.run(useCases.createItem, systemPrincipal(tenantId, 'test'), {
+        document: {
+          type: 'article',
+          title: { nl: 'Stuk' },
+          defaultLocale: 'nl',
+          locales: ['nl'],
+          blocks: [],
+        },
+      });
+    expect((await article(a)).revision.document.access.level).toBe('members');
+    expect((await article(b)).revision.document.access.level).toBe('public');
+    const write = (paywall: unknown) =>
+      owner.transaction().execute(async (trx) => {
+        await enterTenant(trx, a);
+        await trx
+          .updateTable('site_settings')
+          .set({ paywall: JSON.stringify(paywall) })
+          .where('tenant_id', '=', a)
+          .execute();
+      });
+    // Never read as `none`: new articles would start open on a site that closes them.
+    await write({ ...hard, form: 'later' });
+    await expect(get(a)).rejects.toThrow();
+    await expect(article(a)).rejects.toThrow();
+    await write(hard);
   });
   it('keeps the measurement setting per tenant, off by default and off when unreadable (#12)', async () => {
     const principal = systemPrincipal(a, 'test');

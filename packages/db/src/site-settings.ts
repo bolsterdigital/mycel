@@ -1,5 +1,5 @@
 // The row stays tenant scoped under forced RLS. Every setting on it (theme, chrome, general,
-// images, retention, mail sender, analytics, integrations, logo, font) is a value with its own version, written through one compare-and-set (`writeVersioned`). A
+// images, retention, mail sender, paywall, analytics, integrations, logo, font) is a value with its own version, written through one compare-and-set (`writeVersioned`). A
 // column that was never written is null and reads as the current default, so the first write of
 // one setting does not freeze the defaults of the others (TODO #53). Rejected: read, then
 // unconditional update; and one upsert per setting, which drifted into three copies.
@@ -15,9 +15,11 @@ import {
   DEFAULT_GENERAL,
   DEFAULT_IMAGES,
   DEFAULT_MAIL_SENDER,
+  DEFAULT_PAYWALL,
   DEFAULT_RETENTION,
   DEFAULT_THEME,
   MailSender,
+  Paywall,
   SiteChrome,
   SiteGeneral,
   SiteImages,
@@ -41,6 +43,7 @@ type VersionColumn =
   | 'analytics_version'
   | 'integrations_version'
   | 'mail_sender_version'
+  | 'paywall_version'
   | 'logo_version'
   | 'font_version';
 
@@ -105,6 +108,8 @@ const settingsRow = (db: Kysely<Database>, tenantId: string) =>
         'integrations_version',
         'mail_sender',
         'mail_sender_version',
+        'paywall',
+        'paywall_version',
         'logo_width',
         'logo_height',
         'logo_version',
@@ -196,6 +201,19 @@ export function siteSettingsRepository(
     updateMailSender: (baseVersion, value) =>
       writeVersioned(db, tenantId, 'mail_sender_version', baseVersion, {
         mail_sender: JSON.stringify(value),
+      }),
+    async paywall() {
+      const row = await settingsRow(db, tenantId);
+      // A stored value this version cannot read fails. Reading it as `none` would start new
+      // articles open on a site that closes them, and nobody would see it happen.
+      return {
+        version: row?.paywall_version ?? 0,
+        value: row?.paywall == null ? DEFAULT_PAYWALL : Paywall.parse(row.paywall),
+      };
+    },
+    updatePaywall: (baseVersion, value) =>
+      writeVersioned(db, tenantId, 'paywall_version', baseVersion, {
+        paywall: JSON.stringify(value),
       }),
   };
 }
