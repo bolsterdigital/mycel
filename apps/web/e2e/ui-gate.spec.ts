@@ -1514,8 +1514,9 @@ test.describe('admin-shell', () => {
     await login(page, '/admin/probe', author);
     const nav = page.getByRole('navigation', { name: 'Site navigation' });
     await expect(nav.getByRole('link', { name: 'Pages' })).toBeVisible();
-    await expect(nav.getByRole('link', { name: 'Manage' })).toHaveCount(0);
-    await expect(nav.getByRole('link', { name: 'Team' })).toHaveCount(0);
+    // By address: to a role a link in a closed panel is not there, whoever looks.
+    await expect(nav.locator('a[href$="/forms"]')).toHaveCount(1);
+    await expect(nav.locator('a[href$="/leden"]')).toHaveCount(0);
     expect(
       await nav
         .locator('.ui-navgroup')
