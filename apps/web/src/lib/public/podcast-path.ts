@@ -34,9 +34,6 @@ export const episodeEmbedPath = (itemId: string, locale: string): string =>
 export const podcastCoverPath = (slug: string, fingerprint: string): string =>
   `/_podcast/cover/${slug}/${fingerprint}.jpg`;
 
-/** The part of a podcast's page that says where to follow it, for a link that lands there. */
-export const PODCAST_FOLLOW_ID = 'follow-podcast';
-
 /** The play action of an episode's own MP3: a same-site POST that answers with a grant. */
 export const episodePlayPath = (itemId: string, locale: string): string =>
   `/_podcast/${itemId}/${locale}/play`;

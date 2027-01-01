@@ -238,9 +238,8 @@ export interface RenderEpisodeAudio {
 /** A podcast on a page with its newest episode (the `podcast` block); paths are site-root paths. */
 export interface RenderPodcast {
   title: string;
-  /** The podcast's page, and the part of it that says where to follow. */
+  /** The podcast's page. */
   href: string;
-  follow: string;
   description: string | null;
   /** Decorative: the name beside it says what it is. */
   cover: RenderImage | null;

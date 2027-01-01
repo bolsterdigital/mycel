@@ -28,9 +28,15 @@ export async function exerciseFeaturedPodcast(page: Page) {
   const name = panel.getByRole('heading', { level: 2, name: 'Langs de rivier' });
   await expect(name.getByRole('link')).toHaveAttribute('href', '/probe/podcasts/e2e-rivier');
   await expect(panel.locator('.podcast-facts')).toContainText('seizoen 2, afl. 12');
-  await panel.getByRole('link', { name: 'Volg in je podcastapp' }).click();
-  await expect(page).toHaveURL(/\/podcasts\/e2e-rivier#follow-podcast$/);
-  await expect(page.locator('#follow-podcast')).toBeInViewport();
+  const way = panel.getByRole('link', { name: 'Naar de aflevering: De otter op bezoek' });
+  await expect(way).toHaveAttribute('href', EPISODE);
+  await panel.getByRole('link', { name: 'Alle afleveringen' }).click();
+  await expect(page).toHaveURL(/\/podcasts\/e2e-rivier$/);
+  // The panel itself is the way to the episode: a click on the cover, which is no link.
+  await page.goto(WIDE);
+  const art = (await panel.locator('.podcast-art').boundingBox())!;
+  await page.mouse.click(art.x + art.width / 2, art.y + art.height / 2);
+  await expect(page).toHaveURL(new RegExp(`${EPISODE}$`));
 
   if (!isA11y()) {
     await page.goto(WIDE);
@@ -66,6 +72,9 @@ export async function exerciseFeaturedPodcast(page: Page) {
     await expect
       .poll(() => player.evaluate((audio: HTMLAudioElement) => audio.duration))
       .toBeGreaterThan(20);
+    // Under a player the panel is no link, so a click beside the controls keeps the sound.
+    await panel.locator('.podcast-art').click();
+    await expect(player).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`${WIDE}$`));
   }
   await layoutGate(page, 'podcast-playing', 'main');
@@ -82,6 +91,12 @@ export async function exerciseFeaturedPodcast(page: Page) {
         const box = (await cover.boundingBox())!;
         expect(Math.abs(box.width - box.height), `${example} at ${width}`).toBeLessThan(1);
       }
+      // The links stand off what is above them: a heavier rule once took that room away unseen.
+      const above = (await panel.locator('.podcast-links').evaluate((links) => {
+        const before = links.previousElementSibling;
+        return before && links.getBoundingClientRect().top - before.getBoundingClientRect().bottom;
+      }))!;
+      expect(above, `${example} at ${width}`).toBeGreaterThanOrEqual(12);
       await shot(page, `${example}-${width}`);
     }
   }

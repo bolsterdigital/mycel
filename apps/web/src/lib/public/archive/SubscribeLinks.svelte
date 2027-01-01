@@ -11,14 +11,11 @@
     feed = null,
     support = null,
     locale,
-    id = undefined,
   }: {
     links: readonly { kind: Section['links'][number]['kind']; url: string; label: string | null }[];
     feed?: string | null;
     support?: { url: string; label: string | null } | null;
     locale: string;
-    /** Where a link to this row lands. */
-    id?: string;
   } = $props();
   const t = $derived(ui(locale));
   const away = 'M7 17 17 7M7 7h10v10';
@@ -44,7 +41,7 @@
 </script>
 
 {#if row.length}
-  <nav {id} class="actions section-subscribe" aria-label={t('public.sections.subscribe')}>
+  <nav class="actions section-subscribe" aria-label={t('public.sections.subscribe')}>
     {#each row as link, i (i)}
       <a class="button secondary" href={link.href}>
         <svg

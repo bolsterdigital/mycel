@@ -1,14 +1,14 @@
 <!-- One podcast on a page: its cover whole and square, its name and text, its newest episode with a
-     play button, and the ways to all episodes and to a podcast app. The button is a link to the
-     episode's page, so it works without JavaScript; `/_site/episode-audio.js` makes it the play
+     play button, and two ways on: to the episode's page, which the whole panel leads to, and to all
+     episodes. The button is a link to the episode's page, so it works without JavaScript; `/_site/episode-audio.js` makes it the play
      action of `EpisodeAudio` and puts the browser's own player in its place. The page carries that
      action and never an address of the file (ADR 046 rule 7). An episode for members has no button,
-     because nobody hears it here; its title leads to what it says to a visitor. A podcast that is
+     because nobody hears it here; its page says so to a visitor. A podcast that is
      off renders nothing.
      The name is the block's heading and the kicker above it is no heading. Rejected: the form of
      the episode's page in the HTML (without JavaScript it leaves the page for a bare player, where
-     a visitor who has not met the episode yet is better off on its page), and logos of Apple and
-     Spotify, which the podcast's own page names. -->
+     a visitor who has not met the episode yet is better off on its page), and a way to follow in an app:
+     there is one per service, and they stand as named buttons on both pages this block leads to. -->
 <script lang="ts">
   import { fill, ui } from '../../i18n/index.js';
   import CardPlaceholder from './CardPlaceholder.svelte';
@@ -95,13 +95,31 @@
                     ><time datetime={episode.duration.iso}>{episode.duration.label}</time></span
                   >{/if}
               </p>
-              <p class="podcast-episode-title"><a href={href(episode.href)}>{episode.title}</a></p>
+              <p class="podcast-episode-title">{episode.title}</p>
             </div>
           </div>
         {/if}
         <p class="podcast-links">
-          <a href={href(podcast.href)}>{t('block.podcast.all')}</a>
-          {#if episode}<a href={href(podcast.follow)}>{t('block.podcast.follow')}</a>{/if}
+          {#if episode}
+            <a
+              class="podcast-way"
+              href={href(episode.href)}
+              aria-label={fill(t('block.podcast.episode.title'), { title: episode.title })}
+              >{t('block.podcast.episode')}<svg
+                viewBox="0 0 24 24"
+                width="20"
+                height="20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path d="M5 12h14M13 6l6 6-6 6" />
+              </svg></a
+            >
+          {/if}
+          <a class:podcast-way={!episode} href={href(podcast.href)}>{t('block.podcast.all')}</a>
         </p>
       </div>
     </div>

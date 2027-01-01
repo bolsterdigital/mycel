@@ -11,7 +11,6 @@
   import StructuredData from '#lib/components/public/StructuredData.svelte';
   import FollowForm from '#lib/public/follow/FollowForm.svelte';
   import SubscribeLinks from '#lib/public/archive/SubscribeLinks.svelte';
-  import { PODCAST_FOLLOW_ID } from '#lib/public/podcast-path.js';
   import { episodePosition } from '#lib/public/episode-position.js';
   import { fill, ui } from '../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
@@ -62,7 +61,6 @@
       <p>{fill(t('public.podcasts.maker'), { name: data.maker })}</p>
       {#if podcast.description}<p class="lead">{podcast.description}</p>{/if}
       <SubscribeLinks
-        id={PODCAST_FOLLOW_ID}
         links={podcast.links}
         feed={data.feed}
         support={podcast.support}

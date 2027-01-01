@@ -6,7 +6,7 @@
 // not the podcast's cover.
 import { contentPath, type Block, type FeaturedPodcast } from '@mycel/core';
 import { fill, ui } from '../../i18n/index.js';
-import { PODCAST_FOLLOW_ID, episodePlayPath, podcastPath } from '../public/podcast-path.js';
+import { episodePlayPath, podcastPath } from '../public/podcast-path.js';
 import type { RenderBlock, RenderImage, RenderPodcast } from './model.js';
 import { overviewWhen } from './overview-when.js';
 import { durationMinutes, isoDuration } from './recording.js';
@@ -66,7 +66,6 @@ export function renderPodcast(
     podcast: {
       title: podcast.title,
       href,
-      follow: `${href}#${PODCAST_FOLLOW_ID}`,
       description: showDescription ? podcast.description : null,
       cover: deps.cover,
       episode: podcast.episode && renderEpisode(podcast.episode, deps),
