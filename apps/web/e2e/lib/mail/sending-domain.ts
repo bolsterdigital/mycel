@@ -25,6 +25,7 @@ const COPY = {
     submit: 'Instellen',
     added: 'is ingesteld als verzenddomein',
     unverified: 'nog niet geverifieerd',
+    intro: 'Zet deze records bij de DNS-provider',
     missing: 'nog niet gevonden',
     found: 'gevonden',
     check: 'DNS controleren',
@@ -43,6 +44,7 @@ const COPY = {
     submit: 'Set up',
     added: 'is set up as the sending domain',
     unverified: 'not verified yet',
+    intro: 'Add these records at the DNS provider',
     missing: 'not found yet',
     found: 'found',
     check: 'Check DNS',
@@ -124,12 +126,14 @@ export async function exerciseSendingDomain(page: Page, project: string) {
   await expect(card.getByText(copy.unverified)).toBeVisible();
   await expect(card.getByRole('heading', { level: 4 })).toHaveCount(4);
   await expect(card.getByText(copy.missing, { exact: true })).toHaveCount(4);
+  await expect(card.getByText(copy.intro)).toBeVisible();
   await expect(card.getByText(`_dmarc.${domain}`, { exact: true })).toBeVisible();
   if (isA11y()) await expectNoAxeViolations(page, { label: 'sending domain, not verified' });
 
   await card.getByRole('button', { name: copy.check }).click();
   await expect(page.getByRole('status')).toContainText(`${domain} ${copy.verified}`);
   await expect(card.getByText(copy.found, { exact: true })).toHaveCount(4);
+  await expect(card.getByText(copy.intro)).toHaveCount(0);
   await expect(section.getByText(new RegExp(`${copy.from} \\S+@${domain}`))).toBeVisible();
   await expect(card.getByText(copy.ceiling)).toBeVisible();
 
@@ -143,6 +147,10 @@ export async function exerciseSendingDomain(page: Page, project: string) {
   await page.setViewportSize(NARROW);
   await setTextSize(page, '200%');
   await card.locator('summary', { hasText: copy.remove }).click();
+  // A value broken over lines gets no hyphen: someone who types it over would type that too.
+  const values = card.locator('.ui-copy-value');
+  await expect(values).toHaveCount(8);
+  for (const value of await values.all()) await expect(value).toHaveCSS('hyphens', 'none');
   if (isA11y()) {
     await layoutGate(page, 'sending domain actions', 'main');
     await expectNoAxeViolations(page, { label: 'sending domain, verified' });

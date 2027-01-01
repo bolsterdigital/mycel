@@ -271,7 +271,9 @@ A site that needs a domain of its own and has none verified starts nothing and i
 
 **Bounces and complaints.** `mail.outcomes` reads every site's account beside TEM. A bounce counts only when AhaSend classifies it as `InvalidRecipient`, `BadDomain` or `InactiveMailbox`. A complaint is a suppression with the reason `FBL Complaint Report`; it names the address and not the mail, so it is counted at the last mail this account sent there before it.
 
-**Not proven yet**, because it takes a verified domain: a real send, what a template mark (`{{ }}`) in the text of a newsletter does, and the listing of a bounce and a complaint. The tests for messages and suppressions follow AhaSend's published schema.
+**Measured with a real send (2027-01-01, the try server).** Gmail passes SPF, DKIM and DMARC, both for the site's own domain. A template mark in the text (`{{ name }}`, `{% if x %}`) arrives as typed, except `{{unsubscribe_url}}`: AhaSend puts its own unsubscribe link there, and Mycel does not hear of a reader who uses that one. The link and the `List-Unsubscribe` header of Mycel arrive unchanged. An address that does not exist is listed within seconds as `Bounced` with `InvalidRecipient`. The content is not kept. Who got which mail is kept for 14 days, not the 30 Mycel asks for, so a complaint that comes later finds no mail and is not counted; AhaSend itself sends nothing more to that address.
+
+**Not proven yet**: the listing of a complaint, which no test address produces. Its tests follow AhaSend's published schema.
 
 ## Welcome series
 

@@ -2374,6 +2374,7 @@
     min-width: 0;
     padding: var(--space-1);
     font-family: ui-monospace, monospace;
+    hyphens: none; /* An inserted hyphen reads as part of the key or the DNS value. */
     overflow-wrap: anywhere;
     user-select: all;
     color: var(--color-surface-fg);
@@ -2382,8 +2383,7 @@
     border-radius: var(--radius);
   }
 
-  /* A value to copy elsewhere (CopyField): its label above it, the value and button as in
-     KeyReveal, at the type size of the surrounding text. */
+  /* CopyField: a label above the value and button of KeyReveal, in the size of the text around it. */
   .ui-copy-field {
     display: grid;
     grid-template-columns: minmax(0, 1fr);

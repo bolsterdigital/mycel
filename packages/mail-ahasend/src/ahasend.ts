@@ -32,7 +32,10 @@ export const MARKETING_DAILY_MAX = 100;
 /** The exact reason of a suppression that a reader's complaint made. */
 export const COMPLAINT_REASON = 'FBL Complaint Report';
 
-/** How long AhaSend keeps who got which mail, in days: its maximum, for late complaints. */
+/**
+ * How long AhaSend is asked to keep who got which mail, in days: the maximum of its API, for late
+ * complaints. The plan decides what it gives: 14 days on 2027-01-01, without an error.
+ */
 const METADATA_DAYS = 30;
 
 /**
