@@ -16,10 +16,10 @@ import { layoutGate, setTextSize, type TextSize } from '../layout';
 
 const SLUG = 'grid-frame-v1';
 
-/** The columns of a row of cards, and of four people beside each other. */
+/** The columns of a row of cards, and of a grid of people. */
 const COLUMNS: Record<TextSize, Record<number, [cards: number, people: number]>> = {
-  '100%': { 320: [1, 1], 768: [2, 2], 1440: [3, 4] },
-  '200%': { 320: [1, 1], 768: [1, 1], 1440: [2, 2] },
+  '100%': { 320: [1, 1], 768: [2, 4], 1440: [3, 5] },
+  '200%': { 320: [1, 1], 768: [1, 1], 1440: [2, 3] },
 };
 
 const both = (nl: string, en: string) => ({ nl, en });
@@ -105,7 +105,6 @@ export async function seedFramePage(request: APIRequestContext, source: Block[])
           block('people', 'people-grid', {
             source: 'selection',
             people: people.map((p) => ({ personId: p.id })),
-            columns: '4',
           }),
         ],
       } as never,
@@ -141,7 +140,8 @@ const frameProblems = (page: Page, line: { left: number; right: number }) =>
   }, line);
 
 /** The width an image's `sizes` promises against the width it has. Under 400 px the gutter is less
- *  than the 1rem of `sizes`, so a promise may stay 3% short there. */
+ *  than the 1rem of `sizes`, so a promise may stay 3% short there. A landscape portrait fills its
+ *  square from the height, so the width it is drawn at is the square's times its ratio. */
 export const sizesProblems = (page: Page) =>
   page.evaluate(() =>
     [...document.querySelectorAll<HTMLImageElement>('main img[sizes]')].flatMap((img) => {
@@ -154,7 +154,9 @@ export const sizesProblems = (page: Page) =>
       document.body.append(probe);
       const promised = probe.getBoundingClientRect().width;
       probe.remove();
-      const has = img.parentElement!.parentElement!.getBoundingClientRect().width;
+      const ratio = Number(img.getAttribute('width')) / Number(img.getAttribute('height'));
+      const cut = img.closest('.person-photo') ? Math.min(2, Math.max(1, ratio)) : 1;
+      const has = img.parentElement!.parentElement!.getBoundingClientRect().width * cut;
       return promised < has * 0.97 - 2 || promised > has * 1.15 + 2
         ? [`${img.closest('[id]')?.id}: ${rule[2]} is ${promised}, shown at ${has}`]
         : [];
@@ -184,7 +186,7 @@ export async function expectFramePage(page: Page, width: number, size: TextSize)
         );
     const [ofCards, ofPeople] = COLUMNS[size][width]!;
     expect(await columns('.overview-cards .overview-items')).toEqual(Array(4).fill(ofCards));
-    expect(await columns('.people-grid')).toEqual([ofPeople]);
+    expect(await columns('.people-grid > ul')).toEqual([ofPeople]);
     await layoutGate(page, `frame ${prefix}${width}px ${size}`, 'main');
   }
   await expectNoAxeViolations(page);

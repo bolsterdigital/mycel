@@ -331,7 +331,6 @@ const CASES: Record<string, () => void> = {
       source: 'group',
       groupId: GROUP,
       people: [],
-      columns: '4',
       showRole: true,
       showBio: false,
       showContact: true,
@@ -344,16 +343,22 @@ const CASES: Record<string, () => void> = {
       source: 'selection',
       groupId: null,
       people: [{ personId: PERSON(3) }, { personId: PERSON(1) }],
-      columns: '4',
       showRole: true,
       showBio: true,
       showContact: false,
     });
     expect(picked.notes).toEqual([{ code: 'people.missing', detail: '8' }]);
-    // Without a mode Wings shows every entry of the kind, by title.
+    // Without a mode Wings shows every entry of the kind, by title; its columns are left out.
     expect(
       only(run('<!-- wp:wings/people-organizations-grid {"columns":1} /-->').mapped).props
-    ).toMatchObject({ people: [{ personId: PERSON(2) }, { personId: PERSON(1) }], columns: '2' });
+    ).toEqual({
+      source: 'selection',
+      groupId: null,
+      people: [{ personId: PERSON(2) }, { personId: PERSON(1) }],
+      showRole: true,
+      showBio: false,
+      showContact: true,
+    });
     expect(
       run(
         '<!-- wp:wings/people-organizations-grid {"displayMode":"category","selectedCategory":"9"} /-->'

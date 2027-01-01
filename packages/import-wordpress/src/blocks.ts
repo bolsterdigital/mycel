@@ -390,14 +390,14 @@ function hero(block: WpBlock, ctx: MapContext): Mapped {
 /**
  * A Wings people grid as a `people-grid` (MY-281): a category becomes the person group made from
  * it, a selection keeps its order, and "all" is every imported entry of that kind. A card in Wings
- * shows a role, an organisation's description and the social links; `showName` and `showImage`
- * have no counterpart, because a Mycel card always names its person.
+ * shows a role, an organisation's description and the social links; `showName`, `showImage` and
+ * `columns` have no counterpart: a Mycel card always names its person, and the grid takes as many
+ * beside each other as fit.
  */
 function peopleGrid(block: WpBlock, ctx: MapContext): Mapped {
   const a = block.attrs;
   const organisations = a.contentType === 'organizations';
   const look = {
-    columns: String(Math.min(4, Math.max(2, Math.round(Number(a.columns) || 4)))),
     showRole: true,
     showBio: organisations,
     showContact: a.showSocialMedia !== false,

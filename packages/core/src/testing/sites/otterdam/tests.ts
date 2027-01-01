@@ -309,7 +309,6 @@ function images(r: SiteRefs): BlockInput[] {
       source: 'group',
       groupId: r.group('team'),
       people: [],
-      columns: '4',
       showRole: true,
       showBio: false,
       showContact: false,

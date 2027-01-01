@@ -111,8 +111,8 @@ test.describe('content-blocks', () => {
     const next = (await width.inputValue()) === 'wide' ? 'Volle breedte' : 'Breed';
     await width.selectOption({ label: next });
     await (await block(page, 9)).getByLabel('Breedte').selectOption('wide');
-    // A reference-only grid or overview edits a choice (columns, number), as does a campaign card
-    // (no text of its own, ADR 033 rule 4); other added types edit their first text field or textarea.
+    // A reference-only overview edits a choice (its number), as does a campaign card (no text of its
+    // own, ADR 033 rule 4), and a people grid a box; other added types edit their first text field.
     const first = (at: Locator) => at.locator('input[type="text"], textarea').first();
     /** Fills that field; a gallery has it in the dialog of its first photo, which the tile opens. */
     const write = async (at: Locator, value: string) => {
@@ -122,8 +122,8 @@ test.describe('content-blocks', () => {
       await first(at).fill(value);
       if (inDialog) await photo.getByRole('button', { name: 'Klaar', exact: true }).click();
     };
-    const gridColumns = (at: Locator) =>
-      at.locator('select[name$=".columns"], select[name$=".limit"]');
+    const limit = (at: Locator) => at.locator('select[name$=".limit"]');
+    const bio = (at: Locator) => at.locator('input[type="checkbox"][name$=".showBio"]');
     // A block with a reference and choices only: its variant, or the width of a featured podcast.
     const choice = (at: Locator) =>
       at.locator('select[name$=".variant"], select[name$=".width"]').first();
@@ -135,7 +135,8 @@ test.describe('content-blocks', () => {
         : `Blok ${n} ${stamp}`;
     for (let n = 13; n <= BLOCK_TYPES.length; n++) {
       const at = await block(page, n);
-      if (await gridColumns(at).count()) await gridColumns(at).selectOption('4');
+      if (await limit(at).count()) await limit(at).selectOption('4');
+      else if (await bio(at).count()) await bio(at).uncheck();
       else if (!(await first(at).count())) await choice(at).selectOption(await other(at));
       else await write(at, await text(at, n));
     }
@@ -148,7 +149,8 @@ test.describe('content-blocks', () => {
       );
     for (let n = 13; n <= BLOCK_TYPES.length; n++) {
       const at = await block(page, n);
-      if (await gridColumns(at).count()) await expect(gridColumns(at)).toHaveValue('4');
+      if (await limit(at).count()) await expect(limit(at)).toHaveValue('4');
+      else if (await bio(at).count()) await expect(bio(at)).not.toBeChecked();
       else if (!(await first(at).count())) await expect(choice(at)).toHaveValue(await other(at));
       else await expect(first(at)).toHaveValue(await text(at, n));
     }

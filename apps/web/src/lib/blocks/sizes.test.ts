@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isTall, sizesOf, stageFit } from './sizes.js';
+import { isTall, PERSON_PAGE_SIZES, portraitSizes, sizesOf, stageFit } from './sizes.js';
 
 const of = (ratio: number) => ({ width: Math.round(ratio * 1000), height: 1000 });
 
@@ -27,5 +27,28 @@ describe('an image on the stage of a carousel', () => {
       '(min-width: 40rem) calc(0.445 * 100vw), calc(0.667 * 100vw)'
     );
     expect(wide(of(3), false)).toBe(wide(of(3 / 2), false));
+  });
+});
+
+describe('the square portrait of a person', () => {
+  const { grid, rows } = sizesOf(undefined).people;
+
+  it('asks for the width of the square for a square or standing photo', () => {
+    for (const ratio of [1, 2 / 3]) {
+      expect(portraitSizes(rows, of(ratio))).toBe('4.5rem');
+      expect(portraitSizes(grid, of(ratio))).toBe(grid);
+    }
+  });
+
+  it('asks for the width a landscape photo is cut from, up to twice the square', () => {
+    expect(portraitSizes(rows, of(3 / 2))).toBe('calc(1.50 * 4.5rem)');
+    expect(portraitSizes(PERSON_PAGE_SIZES, of(4))).toBe(
+      '(min-width: 42.7rem) calc(2.00 * 8.5rem), calc(2.00 * 5.5rem)'
+    );
+    expect(portraitSizes(grid, of(3 / 2))).toBe(
+      '(min-width: 72rem) calc(1.50 * 12.4rem), (min-width: 57.1rem) calc(1.50 * 17.5vw), ' +
+        '(min-width: 45.4rem) calc(1.50 * 21.5vw), (min-width: 33.6rem) calc(1.50 * 29vw), ' +
+        'calc(1.50 * 4.5rem)'
+    );
   });
 });

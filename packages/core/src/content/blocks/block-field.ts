@@ -11,9 +11,9 @@
  * and empty can mean different things (a credit override of nothing versus the asset's credit).
  * A `caption` is a localised text where an absent locale inherits the asset's caption and an
  * empty one hides it. A new form selects a `choice` on `initial` when the schema's default is not
- * the first option; an `optional` choice may be absent from stored props and reads as that same
- * value. `blocks.conformance.test.ts` requires one entry for every key of every props schema,
- * nested ones included.
+ * the first option, and ticks a `boolean` with it when the default is on; an `optional` choice may
+ * be absent from stored props and reads as that same value. `blocks.conformance.test.ts` requires
+ * one entry for every key of every props schema, nested ones included.
  */
 export type BlockField = (
   | {
@@ -36,7 +36,7 @@ export type BlockField = (
       optional?: 'null' | 'omit';
     }
   | { key: string; kind: 'choice'; options: readonly string[]; initial?: string; optional?: 'omit' }
-  | { key: string; kind: 'boolean'; optional?: 'omit' }
+  | { key: string; kind: 'boolean'; initial?: true; optional?: 'omit' }
   | { key: string; kind: 'date' }
   | { key: string; kind: 'actions'; min: number; max: number }
   | { key: string; kind: 'group'; optional?: 'omit' | 'null'; fields: readonly BlockField[] }

@@ -62,8 +62,8 @@ export async function seedAnchors(slug: string) {
           {
             id: 'team',
             type: 'people-grid' as const,
-            version: 1 as const,
-            props: { source: 'group' as const, groupId: team.id, columns: '3' as const },
+            version: 2 as const,
+            props: { source: 'group' as const, groupId: team.id },
           },
         ],
       ],

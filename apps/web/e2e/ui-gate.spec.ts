@@ -1098,14 +1098,14 @@ test.describe('blocks-registry', () => {
     expect(teaserMarkdown).not.toContain('social.example.org');
   });
 
-  test('people grids respect column choices, small text layouts and image budgets', async ({
+  test('people stand five beside each other, in rows beside a bio, without a panel', async ({
     page,
   }) => {
     onlyA11y();
     for (const [name, columns] of [
       ['selection', 2],
-      ['group', 3],
-      ['compact', 4],
+      ['group', 5],
+      ['compact', 5],
     ] as const) {
       for (const width of [320, 1440]) {
         await page.setViewportSize({ width, height: 900 });
@@ -1113,18 +1113,20 @@ test.describe('blocks-registry', () => {
         await setTextSize(page, width === 320 ? '200%' : '100%');
         await layoutGate(page, `people-grid-${name}-${width}`, 'main');
         const tracks = await page
-          .locator('.people-grid')
+          .locator('.people-grid > ul')
           .evaluate((node) => getComputedStyle(node).gridTemplateColumns.split(' ').length);
         expect(tracks).toBe(width === 320 ? 1 : columns);
         for (const card of await page.locator('.person-card').all()) {
           const box = await card.boundingBox();
           expect(box!.width).toBeLessThanOrEqual(width === 320 ? 320 : railPx(WIDE_REM) / columns);
-          await expect(card).toHaveCSS('border-top-style', 'solid');
+          await expect(card).toHaveCSS('border-inline-start-width', '0px');
+          await expect(card).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
         }
-        for (const portrait of await page
-          .locator('.person-card:not(.person-card-organisation) img')
-          .all()) {
-          await expect(portrait).toHaveCSS('aspect-ratio', '3 / 2');
+        // A portrait is small beside text, and on a grid never wider than a fifth of the rail.
+        for (const photo of await page.locator('.person-photo').all()) {
+          const box = (await photo.boundingBox())!;
+          expect(box.width).toBeCloseTo(box.height, 0);
+          expect(box.width).toBeLessThanOrEqual(width === 320 ? 80 : columns === 2 ? 72 : 218);
         }
         for (const img of await page.locator('.person-card img').all()) {
           await img.scrollIntoViewIfNeeded();

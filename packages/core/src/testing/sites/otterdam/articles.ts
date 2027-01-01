@@ -478,7 +478,6 @@ export const OTTERDAM_ARTICLES: ItemDef[] = [
         source: 'selection',
         groupId: null,
         people: [{ personId: r.person('leerlingen') }, { personId: r.person('pieter') }],
-        columns: '2',
         showRole: true,
         showBio: false,
         showContact: false,
