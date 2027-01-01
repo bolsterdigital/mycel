@@ -257,10 +257,10 @@ export interface MailEdition {
   /** Confirmed members left out because mail to their address is blocked. */
   skipped: number;
   /**
-   * The list whose confirmed members are left out, because they are told by another edition of the
-   * same announcement (follow.ts); null for any other edition.
+   * The lists whose confirmed members are left out, because they are told by another edition of the
+   * same announcement (follow.ts); empty for any other edition.
    */
-  exceptList: string | null;
+  exceptLists: string[];
   sentAt: Date;
   /** The last supporter id the delivery handled; null before the first. */
   deliveredThrough: string | null;
@@ -272,7 +272,7 @@ export interface MailEdition {
 /** An edition without its mail, for a list of what an item was sent as. */
 export type MailEditionSummary = Omit<
   MailEdition,
-  'locales' | 'deliveredThrough' | 'exceptList'
+  'locales' | 'deliveredThrough' | 'exceptLists'
 > & {
   locales: Pick<MailEditionLocale, 'locale' | 'subject'>[];
 };
@@ -297,8 +297,8 @@ export interface MailEditionsRepository {
   setSchedule(schedule: EditionSchedule): Promise<void>;
   clearSchedule(itemId: string): Promise<void>;
   insert(
-    edition: Omit<MailEdition, 'deliveredThrough' | 'completedAt' | 'exceptList'> &
-      Partial<Pick<MailEdition, 'exceptList'>>
+    edition: Omit<MailEdition, 'deliveredThrough' | 'completedAt' | 'exceptLists'> &
+      Partial<Pick<MailEdition, 'exceptLists'>>
   ): Promise<void>;
   get(id: string): Promise<MailEdition | null>;
   /** Whether this tenant sent the edition, without reading its mail. */
@@ -379,7 +379,7 @@ export interface MailFollow {
 /** Why an announcement sent nothing. */
 export type MailFollowSkip = 'monthly_limit' | 'no_recipients' | 'no_sending_domain';
 
-/** One article announced to the followers of its section or its podcast: once for each, ever. */
+/** One article announced to the followers of one of its sections or its podcast: once for each, ever. */
 export interface MailFollowAnnouncement {
   itemId: string;
   target: FollowTarget;
@@ -396,7 +396,7 @@ export interface MailFollowsRepository {
   save(follow: MailFollow): Promise<void>;
   /** Whether the article was announced before, to any followers, sent or skipped. */
   announced(itemId: string): Promise<boolean>;
-  /** Record an announcement; false when this kind of follower was told before (once is once). */
+  /** Record an announcement; false when these followers were told before (once is once). */
   announce(announcement: MailFollowAnnouncement): Promise<boolean>;
   /** The latest announcement of a section or podcast, sent or skipped. */
   latest(target: FollowTarget): Promise<MailFollowAnnouncement | null>;

@@ -165,7 +165,7 @@ export interface TenantStore {
   mailFollows: Map<string, MailFollow>;
   /** `sending_domains` (0111): at most one per tenant; `MemoryStore.sendingDomainOwner` keeps it unique. */
   sendingDomain: import('../../mailing/domain/ports.js').SendingDomainRow | null;
-  /** The announcements of both (0097, 0126), keyed by `<kind>:<itemId>`. */
+  /** The announcements of both (0126, 0133), keyed by item and what was followed. */
   mailFollowAnnouncements: Map<string, MailFollowAnnouncement>;
   /** `site_visibility` (0117). */
   visibility: SiteVisibility;

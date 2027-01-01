@@ -14,8 +14,8 @@
 //
 // Members are read from the projection at the start of each run, so someone who unsubscribed
 // or was erased before their turn gets nothing; the claim itself checks the erasure register
-// again. An edition can name a list whose members it leaves out (`exceptList`): the followers of a
-// podcast get its announcement and not that of the section the episode stands in as well (follow.ts).
+// again. An edition can name lists whose members it leaves out (`exceptLists`): who follows two
+// sections of an article, or its podcast too, gets the first announcement only (follow.ts).
 // Whoever's address bounced or whose reader complained is not in that page (outcomes/service.ts).
 // Each message carries the recipient's own unsubscribe link and the RFC 8058 headers
 // (unsubscribe.ts). The address is never stored: `mail.reconcile` rebuilds a message from the
@@ -214,7 +214,7 @@ export async function deliverEdition(
     const members = await ctx.supporters.members(edition.list, {
       after: edition.deliveredThrough,
       limit: room,
-      except: edition.exceptList,
+      except: edition.exceptLists,
     });
     if (own && !own.firstBulkAt && members.length) await ctx.sendingDomain.startWarmUp(started);
     const recipients = [];

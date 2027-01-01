@@ -534,7 +534,7 @@ describe.skipIf(skip)('tenant export and import', () => {
     const targetBlobs = new MemoryBlobStore();
     const legacy = () => ({
       ...{ operatorDb, targetDb: target.db!, invoker, blobs, targetBlobs, root: scratch.dir },
-      ...{ run, by, platform: otherPlatform },
+      ...{ run, by, uow, platform: otherPlatform },
     });
     it.for([
       ['with an authors table, ids and internal addresses intact', checkLegacyPeopleImport],

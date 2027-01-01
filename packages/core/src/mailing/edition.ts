@@ -418,7 +418,7 @@ export async function sendEditionNow(
 /**
  * Store an edition, publish `mailing.edition.sent` with its id and plan its delivery, in the
  * caller's transaction: a send, and the announcement of a followed section or podcast (follow.ts),
- * which can leave out the members of another list.
+ * which can leave out the members of other lists.
  */
 export async function storeEdition(
   ctx: TransactionContext,
@@ -428,11 +428,11 @@ export async function storeEdition(
     list: string;
     recipients: number;
     skipped: number;
-    exceptList?: string | null;
+    exceptLists?: string[];
     made: MailEditionLocale[];
   }
 ): Promise<Date> {
-  const { id, itemId, list, recipients, skipped, exceptList = null, made } = edition;
+  const { id, itemId, list, recipients, skipped, exceptLists = [], made } = edition;
   const now = ctx.clock.now();
   await ctx.mailEditions.insert({
     id,
@@ -440,7 +440,7 @@ export async function storeEdition(
     list,
     recipients,
     skipped,
-    exceptList,
+    exceptLists,
     sentAt: now,
     locales: made,
   });

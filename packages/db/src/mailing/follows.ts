@@ -1,5 +1,6 @@
 // Following a section (0097) or a podcast (0126) by mail as mycel_app under RLS: one follow per
-// section or podcast, and per article at most one announcement for each of the two. The tables have
+// section or podcast, and per article at most one announcement for each section (0133) and one for
+// its podcast. The tables have
 // one shape and differ in the column that names what is followed, so both go through one set of
 // queries. Rejected: a repository per pair of tables, the same five queries twice.
 import { sql, type Kysely, type Selectable } from 'kysely';
@@ -79,7 +80,7 @@ export function mailFollowsRepository(
         insert into ${sql.table(ANNOUNCEMENTS[target.kind])}
           (tenant_id, item_id, ${sql.ref(COLUMN[target.kind])}, edition_id, skipped, announced_at)
         values (${tenantId}, ${itemId}, ${target.id}, ${editionId}, ${skipped}, ${announcedAt})
-        on conflict (tenant_id, item_id) do nothing returning item_id`.execute(trx);
+        on conflict do nothing returning item_id`.execute(trx);
       return rows.length > 0;
     },
     async latest({ kind, id }) {
