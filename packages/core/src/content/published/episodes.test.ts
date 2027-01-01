@@ -124,8 +124,8 @@ describe('previous and next episode (ADR 046 rule 5)', () => {
       title: { nl: 'Achtergrond' },
     });
     await episode('een', of(show));
-    await episode('artikel', { sectionId, blocks: [] });
-    await episode('twee', { ...of(show), sectionId });
+    await episode('artikel', { sectionIds: [sectionId], blocks: [] });
+    await episode('twee', { ...of(show), sectionIds: [sectionId] });
     expect(await pair('twee')).toEqual(['een', null]);
     expect((await read('artikel')).episodes).toBeUndefined();
 

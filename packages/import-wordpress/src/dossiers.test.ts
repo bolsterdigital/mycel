@@ -33,7 +33,7 @@ describe('Wings dossiers (MY-290)', () => {
     expect(item(planned, 601).document).toMatchObject({
       dossiers: [{ itemId: water }],
       showDossier: false,
-      sectionId: placeholder('section', 1),
+      sectionIds: [placeholder('section', 1)],
     });
     expect(item(planned, 602).document).toMatchObject({ dossiers: [{ itemId: water }] });
     expect(item(planned, 602).document.showDossier).toBeUndefined();

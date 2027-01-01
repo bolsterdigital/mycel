@@ -18,8 +18,8 @@
 //
 // Authors and the section are picked from a bounded page of the site's directory, which need not
 // hold what the document already has. So the edit page lists the document's
-// own authors first, in its order, resolved one by one, and its section even when the page lacks
-// it (`withAssigned`); and `documentFrom` keeps the order of the authors that stay, adding new
+// own authors first, in its order, resolved one by one, and its first section even when the page
+// lacks it (`withAssigned`); and `documentFrom` keeps the order of the authors that stay, adding new
 // ones after them. A save that only changes the title then keeps both. Rejected: a hidden field
 // with the ids the form did not show (a second source of truth that a stale form gets wrong too),
 // and loading the whole directory (unbounded).
@@ -29,6 +29,7 @@ import {
   ARTICLE_PROFILES,
   canonicalTag,
   localizedFields,
+  withFirstSection,
   type Actor,
   type ContentDocument,
   type EventDetails,
@@ -285,7 +286,7 @@ export function valuesOf(doc: ContentDocument): FormValues {
         v[`profile.${profile}.${key}`] = doc.presentation?.overrides?.[profile]?.[key] ?? '';
     v.headerLayout = doc.presentation?.header ?? 'standard';
     v.authorIds = [...doc.authorIds];
-    v.sectionId = doc.sectionId ?? '';
+    v.sectionId = doc.sectionIds[0] ?? '';
     Object.assign(v, podcastValues(doc));
     v.tags = doc.tags.join(', ');
     if (doc.delivery.email) {
@@ -574,7 +575,8 @@ export function documentFrom(
     type: 'article',
     ...(series ? { series } : {}),
     authorIds: keepOrder(doc.authorIds, many(v, 'authorIds')),
-    sectionId: one(v, 'sectionId') || null,
+    // The form shows the first section; the others an import or the API wrote stay.
+    sectionIds: withFirstSection(doc.sectionIds, one(v, 'sectionId') || null),
     ...podcastFrom(doc.podcast, v),
     tags: one(v, 'tags')
       .split(',')

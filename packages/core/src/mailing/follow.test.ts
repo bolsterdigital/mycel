@@ -57,7 +57,7 @@ describe('mailing.follow', () => {
       document: {
         ...pageDocument({ title: { nl: title, en: `${title} (en)` } }),
         type: 'article' as const,
-        sectionId,
+        sectionIds: sectionId ? [sectionId] : [],
         lead: { nl: `Over ${title}`, en: `About ${title}` },
         ...over,
       },
@@ -184,6 +184,20 @@ describe('mailing.follow', () => {
     uow.store.outbox.splice(0);
   });
 
+  it("tells only the followers of an article's first section", async () => {
+    await follow();
+    await join('lezer@example.org');
+    clock.advance(1000);
+    const second = await article('Tweede plaats', vandaag, { sectionIds: [vandaag, revolte] });
+    await publish(second.item.id, second.revision.id, ['nl']);
+    await settle();
+    expect(subjects()).toEqual([]);
+    const first = await article('Eerste plaats', revolte, { sectionIds: [revolte, vandaag] });
+    await publish(first.item.id, first.revision.id, ['nl']);
+    await settle();
+    expect(subjects()).toEqual(['lezer@example.org De Revolte: Eerste plaats']);
+  });
+
   it('announces a new article once, as an edition with a short mail per locale', async () => {
     await join('ada@example.org');
     await join('bob@example.org', { locale: 'en' });
@@ -225,7 +239,7 @@ describe('mailing.follow', () => {
       document: {
         ...pageDocument({ title: { nl: 'Eerste aflevering, verbeterd', en: 'First' } }),
         type: 'article' as const,
-        sectionId: revolte,
+        sectionIds: [revolte],
       },
     });
     await publish(item.id, saved.revision.id, ['nl']);

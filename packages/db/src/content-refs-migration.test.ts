@@ -15,7 +15,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ContentDocument, documentReferences } from '@mycel/core';
+import { ContentDocument, documentReferences, upgradeStoredDocument } from '@mycel/core';
 import { runSuffix } from '@mycel/core/testing';
 import { uuidv7 } from './index.js';
 import { requireDatabase, migrateSchema } from './testing.js';
@@ -181,7 +181,7 @@ describe.skipIf(skip)('migration 0017 backfill', () => {
       );
     }
     for (const item of f.items) {
-      ContentDocument.parse(item.document);
+      ContentDocument.parse(upgradeStoredDocument(item.document));
       const rev = uuidv7();
       revisions.push(rev);
       await client.query(`select set_config('app.tenant_id', $1, true)`, [item.tenant]);
@@ -224,7 +224,9 @@ describe.skipIf(skip)('migration 0017 backfill', () => {
              where revision_id = $1`,
           [revisions[i]]
         );
-        const want = documentReferences(ContentDocument.parse(item.document)).map((r) => ({
+        const want = documentReferences(
+          ContentDocument.parse(upgradeStoredDocument(item.document))
+        ).map((r) => ({
           tenant_id: item.tenant,
           block_id: r.blockId,
           type: r.type,

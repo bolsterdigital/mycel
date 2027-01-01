@@ -156,8 +156,8 @@ export interface SearchEntry {
   /** What a visitor without access may match on; null for a public revision. */
   teaser: string[] | null;
   access: { level: Access['level']; tierIds: string[] };
-  /** The section the revision names, for the section filter; null for a page and without one. */
-  sectionId: string | null;
+  /** The sections the revision names, for the section filter; empty for a page. */
+  sectionIds: string[];
   /** The article's presentation profile, for the kind filter (`searchKind`); null for a page. */
   profile: string | null;
 }
@@ -194,7 +194,7 @@ export function searchEntry(doc: ContentDocument, locale: string): SearchEntry |
     ...tokenSets(doc, locale),
     teaser,
     access: { level, tierIds: [...tierIds] },
-    sectionId: article?.sectionId ?? null,
+    sectionIds: [...(article?.sectionIds ?? [])],
     profile: (article && articleProfile(article)) ?? null,
   };
 }
@@ -439,9 +439,9 @@ export const findPublished = defineUseCase({
     // A page of results often shares a section: read each one once.
     const sections = new Map<string, ReturnType<typeof publicSection>>();
     const sectionOf = (doc: ContentDocument) => {
-      if (doc.type !== 'article' || !doc.sectionId) return null;
+      if (doc.type !== 'article' || !doc.sectionIds.length) return null;
       // Its name falls back to the item's default locale, so that is part of the key.
-      const key = `${doc.sectionId}:${doc.defaultLocale}`;
+      const key = `${doc.sectionIds.join()}:${doc.defaultLocale}`;
       if (!sections.has(key)) sections.set(key, publicSection(ctx, doc, locale));
       return sections.get(key)!;
     };

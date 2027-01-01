@@ -430,7 +430,7 @@ describe.skipIf(skip)('content operations conformance', () => {
           signup('f', formA),
         ],
         authorIds: [author.id],
-        sectionId: section.id,
+        sectionIds: [section.id],
       },
     });
     let revision = created.revision;

@@ -33,7 +33,7 @@ const HEADINGS: Record<ReportCode, string> = {
   'item.scheduled': 'Scheduled items (imported as draft)',
   'item.slug-changed': 'Addresses changed (old → new)',
   'item.parent-flattened': 'Child pages (parent not kept)',
-  'item.section-extra': 'Extra categories (only the first is the section)',
+  'item.section-extra': 'Categories past the first five (an article has at most five sections)',
   'item.tag-invalid': 'Tags refused',
   'item.excerpt-too-long': 'Excerpts over 500 characters (not used as description)',
   'dossier.unlinked': 'Dossiers without a landing page (membership not kept)',

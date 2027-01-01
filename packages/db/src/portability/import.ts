@@ -161,6 +161,15 @@ const verifiedManifest = (dir: string): Promise<ExportManifest> =>
     [...EXPORT_ORDER, 'authors', ...RETIRED_TABLES]
   );
 
+/**
+ * Whether the archive's search index has this version's shape. 0055 made the table and 0132 gave
+ * its rows the sections; an index without them is rebuilt from the imported publication rows.
+ * Rejected: copying its `section_id` into the list (`DERIVED`), a second path to keep for rows that
+ * are derived data anyway.
+ */
+const searchIndexTravels = (manifest: ExportManifest): boolean =>
+  manifest.tables['content_search']?.columns.includes('section_ids') ?? false;
+
 /** The `occurred_at` range of the exported events, for their partitions. */
 async function eventRange(dir: string, manifest: ExportManifest) {
   const entry = manifest.tables['events'];
@@ -352,7 +361,7 @@ async function importDirectory(dir: string, options: ImportOptions): Promise<Imp
       for (const table of EXPORT_ORDER) {
         const entry =
           manifest.tables[table] ?? (table === 'people' ? manifest.tables['authors'] : undefined);
-        if (!entry && table === 'content_search') continue; // rebuilt below
+        if (table === 'content_search' && !searchIndexTravels(manifest)) continue; // rebuilt below
         if (!entry) {
           lines.push(`${table}: not in the export (older schema), 0 rows`);
           continue;
@@ -375,12 +384,12 @@ async function importDirectory(dir: string, options: ImportOptions): Promise<Imp
               : '')
         );
       }
-      // An archive from before 0055 has no search index; the site search would find none of its
-      // published pages until their next save. Built here from the imported publication rows,
+      // An archive from before 0055 has no search index, one from before 0132 an older one;
+      // the site search would find none of its published pages until their next save. Built here from the imported publication rows,
       // as `mycel search rebuild` does for a tenant already on this installation.
-      if (!manifest.tables['content_search']) {
+      if (!searchIndexTravels(manifest)) {
         const index = await rebuildSearchIndex(trx, tenantId);
-        lines.push(`content_search: not in the export (older schema), rebuilt, ${index.rows} rows`);
+        lines.push(`content_search: older schema, rebuilt, ${index.rows} rows`);
       }
       for (const table of RETIRED_TABLES) {
         const entry =
@@ -604,6 +613,7 @@ async function compare(
     const expected =
       manifest.tables[table] ?? (table === 'people' ? manifest.tables['authors'] : undefined);
     if (!expected) continue;
+    if (table === 'content_search' && !searchIndexTravels(manifest)) continue; // rebuilt
     if (table === 'tenant_hostnames') {
       const exported: string[] = [];
       for await (const line of linesOf(join(dir, expected.file))) {

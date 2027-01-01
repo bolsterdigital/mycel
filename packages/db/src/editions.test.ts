@@ -55,10 +55,10 @@ describe.skipIf(skip)('newsletter editions in Postgres (ADR 042)', () => {
       await sql`
         insert into content_search
           (tenant_id, item_id, revision_id, locale, title, body, teaser, access_level, tier_ids,
-           section_id, profile)
+           profile)
         select i.tenant_id, i.id, l.published_revision_id, l.locale,
                array_to_tsvector(array['ouderij']), array_to_tsvector(array['ouderij']), null,
-               'public', '{}'::uuid[], null, 'edition'
+               'public', '{}'::uuid[], 'edition'
         from content_items i join content_item_locales l on l.item_id = i.id
         where i.tenant_id = ${tenant.id} and i.slug = 'by-mail'`.execute(owner);
       const visitor = anonymousPrincipal(tenant.id, ['content:read']);
@@ -111,11 +111,11 @@ describe.skipIf(skip)('newsletter editions in Postgres (ADR 042)', () => {
         });
         return item.id;
       };
-      const piece = await item('stuk', { sectionId: section, lead: { nl: 'Zo begint het.' } });
+      const piece = await item('stuk', { sectionIds: [section], lead: { nl: 'Zo begint het.' } });
       const editionId = await item('editie', {
         profile: 'edition',
         delivery: DELIVERY,
-        sectionId: section,
+        sectionIds: [section],
         blocks: [{ type: 'stories', version: 1, props: { stories: [{ itemId: piece }] } }],
       });
 

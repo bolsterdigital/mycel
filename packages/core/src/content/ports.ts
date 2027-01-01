@@ -91,7 +91,7 @@ export interface OfferedLocale {
 /**
  * One published locale of an item, as the public list (`content.published.list`) reads it:
  * the publication pointer and the few fields a sitemap or feed decides on, never a document.
- * `noindex`, `sectionId` and `access` are those of the published revision, not of a later draft.
+ * `noindex`, `sectionIds` and `access` are those of the published revision, not of a later draft.
  */
 export interface PublishedEntry {
   itemId: string;
@@ -108,7 +108,8 @@ export interface PublishedEntry {
   noindex: boolean;
   /** The published revision's canonical URL when it points elsewhere; null for its own address. */
   canonical: string | null;
-  sectionId: string | null;
+  /** In the editor's order; empty for a page. */
+  sectionIds: string[];
   access: 'public' | 'members' | 'tier';
   archiveSlugs?: Record<string, string>;
 }
@@ -125,7 +126,8 @@ export interface PublishedEntry {
 export interface PublishedCardFilter {
   locale: string;
   type?: ContentType | undefined;
-  sectionId?: string | undefined;
+  /** Articles that stand in at least one of these sections, each once. */
+  sectionIds?: readonly string[] | undefined;
   /** Articles whose published revision joins this podcast as `kind` (ADR 046 rule 2). */
   podcast?: { id: string; kind: PodcastLinkKind } | undefined;
   dossierId?: string | undefined;

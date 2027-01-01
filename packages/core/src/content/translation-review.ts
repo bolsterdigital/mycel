@@ -76,7 +76,7 @@ function unprojectedText(doc: ContentDocument): Map<string, string> {
     'locales',
     'access',
     'authorIds',
-    'sectionId',
+    'sectionIds',
     'podcast',
   ])
     delete root[key];

@@ -254,7 +254,7 @@ describe('GET /v1/sites/{tenant}/sections/{slug}', () => {
       'one',
       doc('Leden', {
         type: 'article',
-        sectionId: section.id,
+        sectionIds: [section.id],
         lead: { nl: 'Introductie' },
         access: { level: 'members', teaser: 'lead' },
       })

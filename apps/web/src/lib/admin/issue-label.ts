@@ -20,7 +20,7 @@ const FIELD_LABELS: Record<string, UiKey> = {
   'featured.title': 'admin.content.field.featuredTitle',
   'featured.description': 'admin.content.field.featuredDescription',
   authorIds: 'admin.content.field.authors',
-  sectionId: 'admin.content.field.section',
+  sectionIds: 'admin.content.field.section',
   podcast: 'admin.podcast.article',
   access: 'admin.content.field.level',
   locales: 'admin.content.new.locales',

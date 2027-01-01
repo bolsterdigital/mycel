@@ -35,6 +35,7 @@ import {
   ContentDocumentInput,
   contentPath,
   Locale,
+  MAX_SECTIONS,
   OVERVIEW_LIMITS,
   PersonInput,
   Tags,
@@ -727,15 +728,16 @@ export function plan(xml: string, options: PlanOptions = {}): ImportPlan {
     if (dossiers.length && post.meta._hide_dossier_section === '1') document.showDossier = false;
     if (type === 'article') {
       const author = personRef(post.creator);
-      const [first, ...extra] = post.categories.filter((c) => !NO_SECTION.has(c.slug));
-      for (const c of extra) report.push({ code: 'item.section-extra', ...at, detail: c.slug });
+      const categories = post.categories.filter((c) => !NO_SECTION.has(c.slug));
+      for (const c of categories.slice(MAX_SECTIONS))
+        report.push({ code: 'item.section-extra', ...at, detail: c.slug });
       const tags: string[] = [];
       for (const tag of post.tags)
         if (Tags.safeParse([tag.name]).success) tags.push(tag.name);
         else report.push({ code: 'item.tag-invalid', ...at, detail: tag.name });
       Object.assign(document, {
         authorIds: author ? [author] : [],
-        sectionId: first ? sectionRef(first.slug) : null,
+        sectionIds: categories.slice(0, MAX_SECTIONS).flatMap((c) => sectionRef(c.slug) ?? []),
         tags,
         ...(cover && { presentation: { header: 'cover' } }),
       });

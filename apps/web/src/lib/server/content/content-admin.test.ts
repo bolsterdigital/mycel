@@ -559,12 +559,27 @@ describe('authors and section on a save', () => {
     string,
     string,
   ];
-  const doc = ContentDocument.parse({ ...article, authorIds: [b, a, c], sectionId: d });
+  const doc = ContentDocument.parse({ ...article, authorIds: [b, a, c], sectionIds: [d] });
 
   it('keeps the order of the document when the form posts another', () => {
     const v = { ...valuesOf(doc), authorIds: [a, b, c] };
     const out = documentFrom(doc, v, '2026-10-23');
-    expect(out.type === 'article' && [out.authorIds, out.sectionId]).toEqual([[b, a, c], d]);
+    expect(out.type === 'article' && [out.authorIds, out.sectionIds]).toEqual([[b, a, c], [d]]);
+  });
+
+  it('writes the first section and keeps the ones the form does not show', () => {
+    const three = ContentDocument.parse({ ...article, sectionIds: [a, b, c] });
+    const saved = (sectionId?: string) => {
+      const v = { ...valuesOf(three), ...(sectionId === undefined ? {} : { sectionId }) };
+      const out = documentFrom(three, v, '2026-10-23');
+      return out.type === 'article' && out.sectionIds;
+    };
+    expect(valuesOf(three).sectionId).toBe(a);
+    expect(saved()).toEqual([a, b, c]);
+    expect(saved(d)).toEqual([d, b, c]);
+    // One it already had further on moves to the front; none leaves the others.
+    expect(saved(c)).toEqual([c, b]);
+    expect(saved('')).toEqual([b, c]);
   });
 
   it('drops an unticked author and adds a new one after the others', () => {

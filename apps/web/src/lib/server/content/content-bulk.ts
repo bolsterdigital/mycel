@@ -47,7 +47,11 @@ export async function prepareListBulk(
         operation: {
           kind: 'save',
           publish: false,
-          document: { ...revision.document, sectionId: String(form.get('section')) || null },
+          // The chosen section replaces the whole list, so the result is the same for every row.
+          document: {
+            ...revision.document,
+            sectionIds: [form.get('section')].filter(Boolean).map(String),
+          },
         },
       });
     } else {

@@ -18,7 +18,7 @@ export const load: PageServerLoad = async ({ parent, params, locals, url }) => {
     ...new Set(
       plan.items.flatMap((slot) => {
         const doc = slot.preview.candidate;
-        return doc?.type === 'article' && doc.sectionId ? [doc.sectionId] : [];
+        return doc?.type === 'article' ? doc.sectionIds : [];
       })
     ),
   ];

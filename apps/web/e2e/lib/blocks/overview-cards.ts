@@ -58,7 +58,7 @@ export async function seedOverviewCards(page: Page): Promise<string> {
           locales: ['nl'],
           title: { nl: title },
           lead: { nl: `Kort over ${title.toLowerCase()}.` },
-          sectionId: section.id,
+          sectionIds: [section.id],
           ...(featuredImageId ? { featuredImageId, heroImageId: featuredImageId } : {}),
           blocks: [],
         },

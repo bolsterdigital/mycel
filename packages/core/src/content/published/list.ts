@@ -4,7 +4,7 @@
 // saved after publication, an unpublished locale or a pin that has not run yet changes no
 // representation (ADR 018 rule 9).
 //
-// A row is a pointer plus what a representation decides on: `noindex`, the section and the
+// A row is a pointer plus what a representation decides on: `noindex`, the sections and the
 // access level of the published revision. No title, lead or block leaves through here: a feed
 // that needs text asks `content.published.get` per row, which applies the access rule. Restricted
 // rows are listed with their level, so a sitemap may name the URL (ADR 018) and a feed can leave
@@ -39,7 +39,8 @@ export const PublishedListEntry = z.object({
   noindex: z.boolean(),
   /** Set: the item's canonical address is elsewhere, so sitemaps and feeds leave it out. */
   canonical: z.string().nullable(),
-  sectionId: z.string().guid().nullable(),
+  /** In the editor's order; empty for a page. */
+  sectionIds: z.array(z.string().guid()),
   access: z.enum(['public', 'members', 'tier']),
 });
 export type PublishedListEntry = z.infer<typeof PublishedListEntry>;
@@ -112,7 +113,7 @@ export const listPublished = defineUseCase({
         updatedAt: r.updatedAt.toISOString(),
         noindex: r.noindex || Boolean(r.closesOn && r.closesOn < today),
         canonical: r.canonical,
-        sectionId: r.sectionId,
+        sectionIds: r.sectionIds,
         access: r.access,
       })),
       next: rows.length > limit ? publishedCursor(page.at(-1)!) : null,

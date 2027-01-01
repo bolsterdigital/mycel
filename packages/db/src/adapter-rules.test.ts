@@ -199,7 +199,7 @@ async function observeListing(invoker: Invoker, admin: Principal, clock: FakeClo
   };
   const volledig = await write('volledig', {
     authorIds: [sam.id],
-    sectionId: buurt.id,
+    sectionIds: [buurt.id],
     tags: ['Buurt Nieuws'],
   });
   const oud = await write('oud', { authorIds: [sam.id, noor.id], tags: ['zee'] });
@@ -263,7 +263,7 @@ async function observeListing(invoker: Invoker, admin: Principal, clock: FakeClo
     listed: {
       translations: listed.items[0]?.translations,
       authors: listed.items[0]?.authorIds.length,
-      section: listed.items[0]?.sectionId === buurt.id,
+      section: listed.items[0]?.sectionIds.join() === buurt.id,
       tags: listed.items[0]?.tags,
     },
     listedBehind: (await list({ slug: 'achter' })).items[0]?.translations,
@@ -464,7 +464,7 @@ async function observePublishedList(
     locales: ['nl'],
     title: { nl: 'Leden' },
     lead: { nl: 'Alleen voor leden.' },
-    sectionId: buurt.id,
+    sectionIds: [buurt.id],
     access: { level: 'members' },
     blocks: [],
   });
@@ -532,7 +532,7 @@ async function observePublishedList(
     article: {
       type: article.type,
       access: article.access,
-      inSection: article.sectionId === buurt.id,
+      inSection: article.sectionIds.join() === buurt.id,
     },
     draftKeepsPublished: {
       revision: twoRow.revisionId === twee.latestRevisionId,

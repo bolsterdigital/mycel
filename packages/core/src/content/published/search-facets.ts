@@ -2,7 +2,7 @@
 // hits, the sort orders them, and the facets say how many hits each kind and each section holds.
 //
 // One rule for every adapter, here. A hit's kind follows from its type and the article's
-// presentation profile (`searchKind`), its section from the revision (`SearchEntry.sectionId`),
+// presentation profile (`searchKind`), its sections from the revision (`SearchEntry.sectionIds`),
 // its period from the publication date the result shows. A facet counts the hits of the same
 // question under every other filter: the kinds ignore the kind filter and the sections ignore the
 // section filter, so each count says what one click on that facet would show. The period has no
@@ -72,7 +72,7 @@ export function searchSince(period: SearchPeriod, now: Date): Date {
 /** The facet fields of one matching hit. */
 export interface FacetRow {
   kind: SearchKind;
-  sectionId: string | null;
+  sectionIds: readonly string[];
   publishedAt: Date;
 }
 
@@ -84,11 +84,15 @@ export function passesSearchFilter(
 ): boolean {
   if (filter.since && row.publishedAt.getTime() < filter.since.getTime()) return false;
   if (ignore !== 'kind' && filter.kind && row.kind !== filter.kind) return false;
-  if (ignore !== 'section' && filter.sectionId && row.sectionId !== filter.sectionId) return false;
+  if (ignore !== 'section' && filter.sectionId && !row.sectionIds.includes(filter.sectionId))
+    return false;
   return true;
 }
 
-/** How many hits each kind and each section holds; a section without hits is absent. */
+/**
+ * How many hits each kind and each section holds; a section without hits is absent. An article in
+ * three sections counts in each of them and once in its kind.
+ */
 export interface SearchFacets {
   kinds: Record<SearchKind, number>;
   sections: { sectionId: string; count: number }[];
@@ -100,8 +104,8 @@ export function searchFacetsOf(rows: readonly FacetRow[], filter: SearchFilter):
   const sections = new Map<string, number>();
   for (const row of rows) {
     if (passesSearchFilter(row, filter, 'kind')) kinds[row.kind] += 1;
-    if (row.sectionId && passesSearchFilter(row, filter, 'section'))
-      sections.set(row.sectionId, (sections.get(row.sectionId) ?? 0) + 1);
+    if (passesSearchFilter(row, filter, 'section'))
+      for (const id of row.sectionIds) sections.set(id, (sections.get(id) ?? 0) + 1);
   }
   return {
     kinds,

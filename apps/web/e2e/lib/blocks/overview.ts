@@ -52,7 +52,7 @@ export async function exerciseOverview(page: Page) {
           locales: ['nl'],
           title: { nl: `${title} ${suffix}` },
           lead: { nl: `Kort over ${title.toLowerCase()}.` },
-          ...(sectionId ? { sectionId } : {}),
+          ...(sectionId ? { sectionIds: [sectionId] } : {}),
           blocks: [],
         },
       });

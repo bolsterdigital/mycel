@@ -1729,7 +1729,7 @@ test.describe('content-list-rows', () => {
           ...over,
         },
       });
-    await write('Volledig', { authorIds: [author.id], sectionId: section.id, tags: [word] });
+    await write('Volledig', { authorIds: [author.id], sectionIds: [section.id], tags: [word] });
     await write('Achter', { title: { nl: `Achter ${word}` } });
     await write('Alleen', { locales: ['nl'], title: { nl: `Alleen ${word}` } });
 

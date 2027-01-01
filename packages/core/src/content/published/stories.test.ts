@@ -122,8 +122,8 @@ describe('newsletter editions and their pieces (ADR 042)', () => {
     const section = (
       await invoker.run(useCases.createSection, admin, { slug: 'stad', title: { nl: 'Stad' } })
     ).id;
-    await published('gewoon', { sectionId: section });
-    await published('editie', { profile: 'edition', delivery: DELIVERY, sectionId: section });
+    await published('gewoon', { sectionIds: [section] });
+    await published('editie', { profile: 'edition', delivery: DELIVERY, sectionIds: [section] });
     expect(await listed('article')).toEqual(['gewoon']);
     expect(await listed('edition')).toEqual(['editie']);
     const feed = await invoker.run(useCases.getFeed, visitor, { locale: 'nl' });

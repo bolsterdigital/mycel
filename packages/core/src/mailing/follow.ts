@@ -247,11 +247,14 @@ export const testFollow = defineUseCase({
 
 type Announceable = { locale: string; revisionId: string; doc: ContentDocument };
 
-/** Whether `doc` is what the followers of `target` asked to hear of. */
+/**
+ * Whether `doc` is what the followers of `target` asked to hear of. Of an article's sections only
+ * the first tells its followers: one announcement per article and target kind (0097).
+ */
 const concerns = (doc: ContentDocument, { kind, id }: FollowTarget): boolean =>
   doc.type === 'article' &&
   (kind === 'section'
-    ? doc.sectionId === id
+    ? doc.sectionIds[0] === id
     : doc.podcast?.kind === 'episode' && doc.podcast.podcastId === id);
 
 /**
@@ -373,8 +376,8 @@ async function announce(
     if (podcast?.enabled)
       told = await tell(ctx, deps, tenant, event, item, { kind: 'podcast', id: podcast.id }, null);
   }
-  if (doc.sectionId)
-    await tell(ctx, deps, tenant, event, item, { kind: 'section', id: doc.sectionId }, told);
+  const [section] = doc.sectionIds;
+  if (section) await tell(ctx, deps, tenant, event, item, { kind: 'section', id: section }, told);
 }
 
 /** An edition stored for the followers of one target, which the next one takes into account. */

@@ -683,7 +683,7 @@ test.describe('article-writing', () => {
     const {
       type: _type,
       authorIds: _authors,
-      sectionId: _section,
+      sectionIds: _sections,
       tags: _tags,
       corrections: _corrections,
       delivery: _delivery,
@@ -2070,7 +2070,7 @@ test.describe('bulk section', () => {
     await expect(page.getByText('Rubriek wijzigen: Bulk section', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Bevestigen en eerste item verwerken' }).click();
     const saved = await callApi(request, 'content.item.get', { itemId: item.id });
-    expect(saved.revision.document.sectionId).toBe(section.id);
+    expect(saved.revision.document.sectionIds).toEqual([section.id]);
     expect(
       saved.item.publication.every(
         (p: { publishedRevisionId: string | null }) => !p.publishedRevisionId
@@ -2078,7 +2078,7 @@ test.describe('bulk section', () => {
     ).toBe(true);
     await page.getByRole('button', { name: 'Run stoppen en eerste item herstellen' }).click();
     const restored = await callApi(request, 'content.item.get', { itemId: item.id });
-    expect(restored.revision.document.sectionId).toBeNull();
+    expect(restored.revision.document.sectionIds).toEqual([]);
     await withInvoker(async (invoker) =>
       invoker.run(useCases.publishItem, systemPrincipal(await tenantId(), 'e2e'), {
         itemId: item.id,

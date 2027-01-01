@@ -114,7 +114,7 @@ export async function exerciseFollowByMail(page: Page, project: string) {
         title: { nl: headline },
         lead: { nl: 'Over de macht en wie haar tegenspreekt.' },
         access: { level: 'public' },
-        sectionId,
+        sectionIds: [sectionId],
         blocks: [],
       },
     });
@@ -142,7 +142,7 @@ export async function exerciseFollowByMail(page: Page, project: string) {
         title: { nl: `${headline} (gecorrigeerd)` },
         lead: { nl: 'Over de macht en wie haar tegenspreekt.' },
         access: { level: 'public' },
-        sectionId,
+        sectionIds: [sectionId],
         blocks: [],
       },
     });

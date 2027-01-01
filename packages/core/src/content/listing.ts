@@ -148,7 +148,7 @@ export function matchesItemDocument(doc: ContentDocument, filter: ItemFilter): b
   if (!filter.authorId && !filter.sectionId && !filter.tag) return true;
   if (doc.type !== 'article') return false;
   if (filter.authorId && !doc.authorIds.includes(filter.authorId)) return false;
-  if (filter.sectionId && doc.sectionId !== filter.sectionId) return false;
+  if (filter.sectionId && !doc.sectionIds.includes(filter.sectionId)) return false;
   return !filter.tag || doc.tags.includes(filter.tag);
 }
 
