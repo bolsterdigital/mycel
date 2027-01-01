@@ -265,8 +265,15 @@ export function layoutProblems(page: Page, within = 'body'): Promise<string[]> {
       if (!l.checkVisibility() || l.closest('.ui-visually-hidden')) continue;
       const box = l.closest(card)!.getBoundingClientRect();
       const range = document.createRange();
-      range.selectNodeContents(l);
-      if (range.getBoundingClientRect().right > box.right + 1)
+      // The same goes for hidden words inside it: a date has its whole form beside the short one.
+      const reach = (n: Node): number => {
+        if (n instanceof Element && n.matches('.ui-visually-hidden')) return -Infinity;
+        range.selectNode(n);
+        // An element answers for its own box: a range around it takes in the hidden words as well.
+        const own = (n instanceof Element ? n : range).getBoundingClientRect().right;
+        return Math.max(own, ...[...n.childNodes].map(reach));
+      };
+      if (Math.max(...[...l.childNodes].map(reach)) > box.right + 1)
         out.push(`past its card: ${l.textContent?.trim()}`);
     }
     // A heading in a card or panel sets its own distance; the margin of a heading in the flow

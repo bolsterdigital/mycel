@@ -9,13 +9,12 @@
   const t = $derived(ui(data.locale));
   const base = $derived(`/admin/${data.tenant.slug}`);
   const now = new Date();
-  const when = (iso: string) =>
-    formatWhen(iso, {
-      locale: data.locale,
-      zone: data.timeZone,
-      now,
-      relative: data.dateFormat !== 'absolute',
-    }).text;
+  const dates = $derived({
+    locale: data.locale,
+    zone: data.timeZone,
+    now,
+    relative: data.dateFormat !== 'absolute',
+  });
   const views = $derived(
     (['all', 'draft', 'scheduled', 'sent'] as const).map((view) => ({
       href: view === 'all' ? '?' : `?view=${view}`,
@@ -31,23 +30,21 @@
             ? 'admin.newsletter.editions.delivering'
             : 'admin.newsletter.editions.sent',
           e.sent.recipients,
-          { when: when(e.sent.at) }
+          // "Since" wants a moment: "since 20 minutes ago" is no sentence.
+          { when: (e.sent.delivering ? formatMoment : formatWhen)(e.sent.at, dates).text }
         )
       : e.schedule && !e.schedule.failure
         ? fill(t('admin.newsletter.schedule.planned'), {
-            at: formatMoment(e.schedule.at, {
-              locale: data.locale,
-              zone: data.scheduleZone,
-              now,
-              relative: data.dateFormat !== 'absolute',
-            }).text,
+            at: formatMoment(e.schedule.at, { ...dates, zone: data.scheduleZone }).text,
             zone: data.scheduleZone,
           })
         : e.schedule?.failure
           ? t(`admin.newsletter.schedule.failure.${e.schedule.failure}`)
           : e.status === 'published'
             ? t('admin.newsletter.editions.publishedNotSent')
-            : fill(t('admin.newsletter.editions.draft'), { when: when(e.updatedAt) });
+            : fill(t('admin.newsletter.editions.draft'), {
+                when: formatWhen(e.updatedAt, dates).text,
+              });
 </script>
 
 <svelte:head><title>{t('admin.newsletter.nav.editions')} · {data.tenant.name}</title></svelte:head>
