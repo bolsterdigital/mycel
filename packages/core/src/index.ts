@@ -228,6 +228,7 @@ export * from './mailing/images.js';
 export * from './mailing/outcomes/service.js';
 export * from './mailing/domain/model.js';
 export * from './mailing/domain/ports.js';
+export * from './mailing/domain/sender.js';
 export * from './mailing/domain/service.js';
 export * from './content/publication/first-published.js';
 export * from './operators/model.js';

@@ -581,6 +581,12 @@ export function memorySite(
         s.siteRetention = { version: baseVersion + 1, value: SiteRetention.parse(value) };
         return s.siteRetention.version;
       },
+      mailSender: async () => structuredClone(s.mailSender),
+      updateMailSender: async (baseVersion, value) => {
+        if (s.mailSender.version !== baseVersion) return null;
+        s.mailSender = { version: baseVersion + 1, value: structuredClone(value) };
+        return s.mailSender.version;
+      },
     },
     brandAssets: {
       get: async (kind) => structuredClone(kind === 'logo' ? s.brandLogo : s.brandFont),

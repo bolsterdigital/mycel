@@ -163,6 +163,7 @@ export const STORAGE = {
     copies: [
       FREE_TEXT('chrome', ['site.chrome.update']),
       FREE_TEXT('general', ['site.general.update']),
+      FREE_TEXT('mail_sender', ['mailing.sender.update']),
     ],
     retention: SITE_KEPT,
   },

@@ -288,8 +288,17 @@ describe('mailing.automation', () => {
     });
     await waits('none');
     uow.bulkMail.sendsFrom = 'site';
+    await invoker.run(useCases.updateMailSender, admin, {
+      baseVersion: 0,
+      sender: { name: 'Ada', localPart: 'ada', replyTo: 'ada@example.org' },
+    });
     await tick();
-    expect(mailer.sent.map((m) => m.from.email)).toEqual(['noreply@post.example.org']);
+    expect(mailer.sent.map(({ from, replyTo }) => ({ from, replyTo }))).toEqual([
+      {
+        from: { email: 'ada@post.example.org', name: 'Ada' },
+        replyTo: { email: 'ada@example.org' },
+      },
+    ]);
   });
 
   it('refuses an unknown, unpublished or restricted item and two steps on one day', async () => {

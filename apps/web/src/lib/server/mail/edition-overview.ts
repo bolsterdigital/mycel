@@ -12,7 +12,7 @@ import {
   type NewsletterOutcome,
   type NewsletterTenant,
 } from './newsletter.js';
-import { sendingDomainOf } from './sender.js';
+import { newsletterFrom } from './sender.js';
 
 export async function readEdition(principal: Principal, itemId: string, revisionId?: string) {
   if (!isUuid(itemId)) refuse(404);
@@ -73,7 +73,7 @@ export async function overviewOf(
   }
   // Core refuses the send of a site that may send none; the preview needs no sender, so that
   // reason is asked here.
-  const sending = await sendingDomainOf(principal);
+  const sending = await newsletterFrom(principal, tenant);
   return {
     item,
     revisionId: revision.id,
@@ -108,7 +108,9 @@ export async function overviewOf(
       recipients !== null &&
       recipients > 0,
     sender: sending.sender,
-    ownSender: sending.route === 'own',
+    from: sending.from,
+    replyTo: sending.mail.value.replyTo,
+    canSetSender: can(principal, 'tenant:admin'),
     dailyMax: sending.dailyMax,
   };
 }

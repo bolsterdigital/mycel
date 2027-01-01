@@ -43,7 +43,8 @@ import { receivesBulk } from './outcomes/audience.js';
 import { ingest, toSupporterEvent } from '../supporters/service.js';
 import { siteUrl } from '../tenants/url.js';
 import type { ConfirmationMailDeps } from './confirmation.js';
-import { bulkRoute, bulkSender, siteSender } from './domain/model.js';
+import { bulkRoute } from './domain/model.js';
+import { newsletterSender, newsletterTestSender } from './domain/sender.js';
 import {
   AUTOMATION_MAIL_SUBSCRIBER,
   signupLocale,
@@ -451,7 +452,7 @@ export function automationMailSource(
       const item = await ctx.content.get(p.itemId);
       if (!automation?.enabled || !supporter || !item) return null;
       if (!receivesBulk(supporter, automation.list)) return null;
-      const sender = bulkSender(deps.from.email, ctx.bulkMail, await ctx.sendingDomain.get());
+      const sender = await newsletterSender(ctx, deps.from, tenant, await ctx.sendingDomain.get());
       const step = sender && (await renderStep(ctx, deps, tenant, item, p.locale));
       if (!step) return null;
       return { list: automation.list, supporter, sender, ...step };
@@ -465,7 +466,7 @@ export function automationMailSource(
       locale: p.locale,
     });
     const message: MailMessage = {
-      from: { email: found.sender, name: tenant.name },
+      ...found.sender,
       to: { email: found.supporter.email },
       subject: found.subject,
       ...withUnsubscribeUrl(found.rendered, link.url),
@@ -531,7 +532,7 @@ export function automationTestMailSource(
       const step = await renderStep(ctx, deps, tenant, item, locale);
       if (!step?.subject) return null;
       return {
-        from: siteSender(deps.from, tenant),
+        ...(await newsletterTestSender(ctx, deps.from, tenant)),
         to: { email: member.email },
         subject: testSubject(locale, step.subject),
         ...withUnsubscribeUrl(step.rendered, `${step.siteUrl}${UNSUBSCRIBE_PATH}`),

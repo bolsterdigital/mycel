@@ -193,6 +193,29 @@ describe.skipIf(skip)('site settings conformance', () => {
       value: { submissionMonths: 24, readerActivityDays: 90 },
     });
   });
+  it("keeps who a site's newsletters are from per tenant, and sends on when it is unreadable", async () => {
+    const principal = systemPrincipal(a, 'test');
+    const nobody = { name: null, localPart: null, replyTo: null };
+    const get = (tenant: string) =>
+      invoker.run(useCases.getMailSender, systemPrincipal(tenant, 'test'), {});
+    expect(await get(a)).toEqual({ version: 0, value: nobody });
+    const sender = { name: 'Ada', localPart: 'ada', replyTo: 'ada@example.org' };
+    const update = () =>
+      invoker.run(useCases.updateMailSender, principal, { baseVersion: 0, sender });
+    expect(await update()).toEqual({ version: 1, value: sender });
+    await expect(update()).rejects.toMatchObject({ code: 'conflict' });
+    expect(await get(a)).toEqual({ version: 1, value: sender });
+    expect(await get(b)).toEqual({ version: 0, value: nobody });
+    await owner.transaction().execute(async (trx) => {
+      await enterTenant(trx, a);
+      await trx
+        .updateTable('site_settings')
+        .set({ mail_sender: JSON.stringify({ ...sender, localPart: 'a b' }) })
+        .where('tenant_id', '=', a)
+        .execute();
+    });
+    expect(await get(a)).toEqual({ version: 1, value: nobody });
+  });
   it('keeps the measurement setting per tenant, off by default and off when unreadable (#12)', async () => {
     const principal = systemPrincipal(a, 'test');
     const none = { plausibleDomain: null, arrivals: false };

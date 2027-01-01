@@ -13,7 +13,7 @@ import NotSending from '../../admin/email-preview/NotSending.svelte';
 import { overviewOf } from './edition-overview.js';
 import { followPanel } from './follow.js';
 import { newsletterPanel } from './newsletter.js';
-import { sendingBlocked } from './sender.js';
+import { sendingBlocked, typedLocalPart } from './sender.js';
 import { welcomeDetail } from './welcome.js';
 
 const state = vi.hoisted(() => ({ runtime: {} as object }));
@@ -126,6 +126,15 @@ describe('an installation that sends no newsletters', () => {
     uow.bulkMail.sendsFrom = 'installation';
     const on = { siteRefusal: null, sender: 'news@host.example', ready: true, recipients: 1 };
     expect(await read()).toMatchObject(on);
+    const named = { from: 'Probe <news@host.example>', replyTo: null };
+    expect(await read()).toMatchObject(named);
+    await invoker.run(useCases.updateMailSender, admin, {
+      baseVersion: 0,
+      sender: { name: 'Ada', localPart: 'ada', replyTo: 'ada@example.org' },
+    });
+    // The part before the @ waits for a domain of the site's own.
+    const chosen = { from: 'Ada <news@host.example>', replyTo: 'ada@example.org' };
+    expect(await read()).toMatchObject(chosen);
   });
 
   it('says so above the followers of a section and above a welcome series', async () => {
@@ -167,4 +176,11 @@ describe('the note', () => {
     expect(note).not.toContain('role=');
     expect(render(NotSending, { props: { why: null, locale } }).body).not.toContain('<p>');
   });
+});
+
+it('reads the part before the @ from a whole address of the site, and leaves another to core', () => {
+  expect(typedLocalPart('Ada@Post.example.org', 'post.example.org')).toBe('Ada');
+  expect(typedLocalPart('ada', 'post.example.org')).toBe('ada');
+  expect(typedLocalPart('ada@elsewhere.example', 'post.example.org')).toBe('ada@elsewhere.example');
+  expect(typedLocalPart('', 'post.example.org')).toBeNull();
 });

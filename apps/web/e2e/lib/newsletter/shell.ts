@@ -1,5 +1,5 @@
 // The newsletter's own environment (ADR 042 rule 4): from the site admin's menu to
-// Editions, the newsletter menu in place of the site's (Editions, Lists, Subscribers, Site admin),
+// Editions, the newsletter menu in place of the site's (Editions, Lists, Subscribers, Settings, Site admin),
 // a list's row to its subscribers, and "New edition" to a draft in the editor; all native links,
 // details and one form post, so the no-JS project walks the same path at 320 CSS px. A member
 // without `supporters:read` sees Editions only and is refused Lists. Layout and axe of the three
@@ -47,6 +47,7 @@ export async function exerciseNewsletterShell(page: Page) {
     'Edities',
     'Lijsten',
     'Abonnees',
+    'Instellingen',
     'Sitebeheer',
   ]);
   await expect(menu(page).getByRole('link', { name: 'Edities' })).toHaveAttribute(

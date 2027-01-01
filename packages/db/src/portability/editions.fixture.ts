@@ -162,6 +162,13 @@ export async function seedEditionSchedule(
       createdAt: new Date(),
     })
   );
+  await uow.run(admin, (ctx) =>
+    ctx.siteSettings.updateMailSender(0, {
+      name: 'Probe news',
+      localPart: 'news',
+      replyTo: 'reply@example.org',
+    })
+  );
   if (db)
     await createSiteMailAccounts(db, '10'.repeat(32)).save(admin.tenantId, {
       accountId: 'account',

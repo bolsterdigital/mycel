@@ -194,20 +194,6 @@
   .ui-choices {
     max-inline-size: var(--field-width);
   }
-  /* A unit after its control ("px"), on the same line while both fit. */
-  .ui-unit {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-0);
-  }
-  .ui-unit > :first-child {
-    flex: 0 1 var(--field-width);
-    min-inline-size: 0;
-  }
-  .ui-unit-suffix {
-    color: var(--color-muted-fg);
-  }
   /* The drop zone may wrap: at 320 CSS px and 200% text the browser's button and its "no file
      chosen" line cannot share one row, and a clipped button label fails the UI gate. */
   .ui-field input.ui-filedrop {
@@ -2056,6 +2042,8 @@
 
   .ui-settings {
     display: grid;
+    /* Not as wide as the longest word, which can be an address: it breaks inside its section. */
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-3);
   }
   .ui-settings-section,

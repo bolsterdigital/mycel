@@ -20,6 +20,8 @@ export interface MailAddress {
 export interface MailMessage {
   from: MailAddress;
   to: MailAddress;
+  /** Where an answer goes; absent is `from`. Never in `headers`: a provider has its own field. */
+  replyTo?: MailAddress;
   subject: string;
   text: string;
   html: string;

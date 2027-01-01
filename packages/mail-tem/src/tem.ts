@@ -111,8 +111,13 @@ export function buildTemRequestBody(
     html: message.html,
     project_id: projectId,
   };
-  if (message.headers && Object.keys(message.headers).length > 0)
-    body['additional_headers'] = Object.entries(message.headers).map(([key, value]) => ({
+  // TEM has no field for a reply address; its documentation sets it as an additional header.
+  const headers = {
+    ...message.headers,
+    ...(message.replyTo && { 'Reply-To': message.replyTo.email }),
+  };
+  if (Object.keys(headers).length > 0)
+    body['additional_headers'] = Object.entries(headers).map(([key, value]) => ({
       key,
       value,
     }));

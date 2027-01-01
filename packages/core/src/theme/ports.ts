@@ -7,6 +7,7 @@ import type { z } from 'zod';
 import type { BrandAsset, BrandKind } from './assets.js';
 import type { Theme } from './contrast.js';
 import type { SiteRetention, SiteRetentionInput } from '../ops/retention.js';
+import type { MailSender } from '../mailing/domain/sender.js';
 import type { SiteChrome, SiteGeneral, SiteImages } from './settings.js';
 import type { SiteFont, SiteFontFamilyInput, SiteFontRole, SiteFontStyle } from './site-fonts.js';
 
@@ -21,6 +22,9 @@ export interface SiteSettingsRepository {
   updateImages(baseVersion: number, value: SiteImages): Promise<number | null>;
   retention(): Promise<{ version: number; value: SiteRetention }>;
   updateRetention(baseVersion: number, value: SiteRetentionInput): Promise<number | null>;
+  /** Who the site's newsletters are from (`mailing/domain/sender.ts`). */
+  mailSender(): Promise<{ version: number; value: MailSender }>;
+  updateMailSender(baseVersion: number, value: MailSender): Promise<number | null>;
 }
 
 export interface BrandProcessor {

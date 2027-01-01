@@ -5,7 +5,7 @@
 // most the tenant's `mail.bulk_per_minute` attempts per minute, counted over every edition of the
 // tenant, and plans itself again a minute later until the list is done. A site's own sending
 // domain in its first days adds a ceiling per 24 hours (domain/model.ts); an edition larger than
-// that leaves over several days. Without an address to send from (`bulkSender`) nothing goes
+// that leaves over several days. Without an address to send from (`newsletterSender`) nothing goes
 // out and the edition waits.
 //
 // Bulk never waits in front of transactional mail (rule 9): the outbox carries one event per
@@ -46,7 +46,8 @@ import {
   testSubject,
   type EditionTestProps,
 } from './edition.js';
-import { bulkSender, dailyCeiling, siteSender } from './domain/model.js';
+import { dailyCeiling } from './domain/model.js';
+import { newsletterSender, newsletterTestSender, type SenderFields } from './domain/sender.js';
 import { withUnsubscribeUrl } from './email.js';
 import { receivesBulk } from './outcomes/audience.js';
 import type { MailEdition, MailEditionLocale, MailMessage } from './ports.js';
@@ -98,7 +99,7 @@ export function editionLocaleFor(
 
 async function recipientMessage(
   deps: EditionMailDeps,
-  site: { tenant: TenantInfo; primaryHostname: string | null; sender: string },
+  site: { tenant: TenantInfo; primaryHostname: string | null; sender: SenderFields },
   edition: MailEdition,
   recipient: { supporter: SupporterProjection; signup: string | null }
 ): Promise<MailMessage> {
@@ -112,7 +113,7 @@ async function recipientMessage(
     locale: mail.locale,
   });
   return {
-    from: { email: site.sender, name: tenant.name },
+    ...site.sender,
     to: { email: recipient.supporter.email },
     subject: mail.subject,
     ...withUnsubscribeUrl(mail, link.url),
@@ -142,11 +143,12 @@ export function editionMailSource(deps: EditionMailDeps): MailSource {
     const access = await deps.access(event.tenantId);
     const principal = systemPrincipal(event.tenantId, EDITION_SUBSCRIBER, access);
     if (access.status === 'suspended' || !entitled(principal, 'mailing.enabled')) return null;
+    const tenant = await tenantOf(deps, event.tenantId);
     const found = await deps.uow.run(principal, async (ctx) => {
       const edition = await ctx.mailEditions.get(event.id);
       const supporter = await ctx.supporters.getProjectionById(supporterId);
       if (!edition || !supporter || !receivesBulk(supporter, edition.list)) return null;
-      const sender = bulkSender(deps.from.email, ctx.bulkMail, await ctx.sendingDomain.get());
+      const sender = await newsletterSender(ctx, deps.from, tenant, await ctx.sendingDomain.get());
       if (!sender) return null;
       return {
         edition,
@@ -157,7 +159,6 @@ export function editionMailSource(deps: EditionMailDeps): MailSource {
       };
     });
     if (!found) return null;
-    const tenant = await tenantOf(deps, event.tenantId);
     return recipientMessage(deps, { tenant, ...found }, found.edition, found);
   };
 }
@@ -182,11 +183,12 @@ export async function deliverEdition(
   if (access.status === 'suspended' || !entitled(principal, 'mailing.enabled') || perMinute < 1)
     return later(DAY);
 
+  const tenant = await tenantOf(deps, tenantId);
   const batch = await deps.uow.run(principal, async (ctx) => {
     const edition = await ctx.mailEditions.get(editionId);
     if (!edition || edition.completedAt) return null;
     const domain = await ctx.sendingDomain.get();
-    const sender = bulkSender(deps.from.email, ctx.bulkMail, domain);
+    const sender = await newsletterSender(ctx, deps.from, tenant, domain);
     // The domain went, or lost its verification, after the send: wait for it like a suspension.
     if (!sender) return { wait: DAY };
     const since = (ms: number) =>
@@ -234,7 +236,6 @@ export async function deliverEdition(
   if (!batch) return {};
   if ('wait' in batch) return later(batch.wait);
 
-  const tenant = await tenantOf(deps, tenantId);
   let last: string | null = null;
   let cut = false;
   let refused = false;
@@ -295,7 +296,7 @@ export function editionTestMailSource(deps: EditionMailDeps): MailSource {
           store: true,
         });
         return {
-          from: siteSender(deps.from, p.site),
+          ...(await newsletterTestSender(ctx, deps.from, p.site)),
           to: { email: member.email },
           subject: testSubject(p.locale, mail.subject),
           ...editionForViewing(mail, p.site),

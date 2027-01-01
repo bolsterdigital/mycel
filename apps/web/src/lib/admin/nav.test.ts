@@ -80,11 +80,17 @@ describe('the newsletter menu', () => {
   const newsletter = (pathname: string, capabilities: string[] = ['tenant:admin']) =>
     newsletterEntries({ base, pathname, capabilities, t });
 
-  it('lists Editions, Lists and Subscribers and marks the screen and what is below it', () => {
+  it('lists Editions, Lists, Subscribers and Settings and marks the screen and what is below it', () => {
     expect(newsletter(`${base}/nieuwsbrief/lijsten`)).toEqual([
       { href: `${base}/nieuwsbrief/edities`, label: 'Editions', icon: 'newspaper', current: false },
       { href: `${base}/nieuwsbrief/lijsten`, label: 'Lists', icon: 'list', current: true },
       { href: `${base}/nieuwsbrief/abonnees`, label: 'Subscribers', icon: 'users', current: false },
+      {
+        href: `${base}/nieuwsbrief/instellingen`,
+        label: 'Settings',
+        icon: 'settings',
+        current: false,
+      },
     ]);
     const below = newsletter(`${base}/nieuwsbrief/edities/0198c0de-0000-7000-8000-000000000001`);
     expect(below.filter((e) => e.current).map((e) => e.label)).toEqual(['Editions']);

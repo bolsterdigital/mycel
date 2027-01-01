@@ -425,17 +425,20 @@
       {#if !notOffered}<section id="sender" aria-label={t('admin.newsletter.overview.sender')}>
           <Fold
             label={t('admin.newsletter.overview.sender')}
-            current={data.sender || undefined}
+            current={data.from || undefined}
             open={!data.sender}
           >
             {#if data.sender}
-              <p class="ui-hint">
-                {t(
-                  data.ownSender
-                    ? 'admin.newsletter.overview.senderOwn'
-                    : 'admin.newsletter.overview.senderHint'
-                )}
+              <p>
+                {fill(t('admin.newsletter.overview.replies'), {
+                  replyTo: data.replyTo ?? data.sender,
+                })}
               </p>
+              {#if data.canSetSender}<p>
+                  <a href="/admin/{data.tenant.slug}/nieuwsbrief/instellingen"
+                    >{t('admin.newsletter.overview.senderChange')}</a
+                  >
+                </p>{/if}
             {:else}
               <p>{t('admin.newsletter.overview.senderMissing')}</p>
               <p>

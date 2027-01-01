@@ -54,6 +54,11 @@ describe('TemMailer', () => {
         { key: 'X-Mycel-Send-Key', value: 'mailing.confirmation:evt-1' },
       ],
     });
+    await mailer.send({ ...message, replyTo: { email: 'ada@example.net' } }, 'evt-2');
+    expect(JSON.parse(String(calls[1]?.init.body)).additional_headers).toContainEqual({
+      key: 'Reply-To',
+      value: 'ada@example.net',
+    });
   });
 
   it('lists by mail_rcpt, subject and window without a status filter, and says null on doubt', async () => {

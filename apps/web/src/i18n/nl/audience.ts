@@ -505,7 +505,31 @@ export const audience: Partial<Record<UiKey, string>> = {
   'admin.newsletter.nav.editions': 'Edities',
   'admin.newsletter.nav.lists': 'Lijsten',
   'admin.newsletter.nav.subscribers': 'Abonnees',
+  'admin.newsletter.nav.settings': 'Instellingen',
   'admin.newsletter.nav.site': 'Sitebeheer',
+  'admin.newsletter.settings.intro':
+    'Van wie je nieuwsbrief komt en waar antwoorden van lezers aankomen.',
+  'admin.newsletter.settings.now':
+    'Lezers zien als afzender: {from}. Hun antwoord gaat naar {replyTo}.',
+  'admin.newsletter.settings.name': 'Naam',
+  'admin.newsletter.settings.name.hint':
+    'De naam in de inbox van de lezer. Zonder naam staat daar de naam van de site: {site}.',
+  'admin.newsletter.settings.name.invalid': 'Deze naam kan niet. Typ hem op één regel.',
+  'admin.newsletter.settings.address': 'Afzenderadres',
+  'admin.newsletter.settings.address.hint':
+    'Alleen het deel voor de @. Het geldt zodra het verzenddomein is geverifieerd.',
+  'admin.newsletter.settings.address.invalid':
+    'Dit adres kan niet. Gebruik letters en cijfers, met hooguit een punt, streepje of plusteken ertussen.',
+  'admin.newsletter.settings.replyTo': 'Antwoordadres',
+  'admin.newsletter.settings.replyTo.hint':
+    'Kies een mailbox die iemand leest. Zonder antwoordadres gaan antwoorden naar het afzenderadres, en daar leest misschien niemand mee.',
+  'admin.newsletter.settings.replyTo.invalid': 'Vul een geldig mailadres in als antwoordadres.',
+  'admin.newsletter.settings.save': 'Afzender opslaan',
+  'admin.newsletter.settings.saved':
+    'De afzender is opgeslagen. Hij geldt voor elke nieuwsbrief die vanaf nu uitgaat.',
+  'admin.newsletter.settings.conflict':
+    'Een ander heeft de afzender intussen gewijzigd. Je invoer staat er nog; controleer hem en sla opnieuw op.',
+  'admin.newsletter.settings.domain': 'Verzenddomein bekijken bij Domeinen',
   'admin.newsletter.editions.intro': 'Alle edities van de nieuwsbrief, de nieuwste eerst.',
   'admin.newsletter.editions.views': 'Toon',
   'admin.newsletter.editions.view.all': 'Alle',
@@ -567,8 +591,8 @@ export const audience: Partial<Record<UiKey, string>> = {
   'admin.newsletter.overview.web': 'Webversie',
   'admin.newsletter.overview.send': 'Bekijken en versturen',
   'admin.newsletter.overview.sender': 'Afzender',
-  'admin.newsletter.overview.senderHint': 'De huidige verzendafzender van de installatie.',
-  'admin.newsletter.overview.senderOwn': 'Het verzenddomein van deze site.',
+  'admin.newsletter.overview.replies': 'Antwoorden van lezers gaan naar {replyTo}.',
+  'admin.newsletter.overview.senderChange': 'Afzender en antwoordadres instellen',
   'admin.newsletter.overview.skipped.one':
     '{n} bevestigde abonnee krijgt niets, omdat mail terugkwam of als ongewenst is gemeld.',
   'admin.newsletter.overview.skipped.other':

@@ -295,8 +295,8 @@ export function navEntries(input: {
 /**
  * The newsletter's own menu (ADR 042 rule 4): its screens below `/admin/<tenant>/`, in
  * the order of the newsletter's work. The shell shows this menu instead of the site's on every
- * route under `nieuwsbrief/`, on the same session and capabilities. Insights and Settings join
- * when they have something to show; the menu never offers an empty screen.
+ * route under `nieuwsbrief/`, on the same session and capabilities. Insights joins
+ * when it has something to show; the menu never offers an empty screen.
  * Rejected: a third group in the site's menu (the newsletter would stay a corner of the site
  * admin, which is what ADR 042 rule 4 moves it out of) and "Campaigns" for the editions (in Mycel
  * a campaign is a petition or an action, which you put in an edition).
@@ -324,6 +324,13 @@ export const NEWSLETTER: readonly (NavScreen & { icon: IconName })[] = [
     needs: 'supporters:read',
     hint: 'admin.newsletter.subscribers.intro',
     icon: 'users',
+  },
+  {
+    path: 'nieuwsbrief/instellingen',
+    label: 'admin.newsletter.nav.settings',
+    needs: 'tenant:admin',
+    hint: 'admin.newsletter.settings.intro',
+    icon: 'settings',
   },
 ];
 

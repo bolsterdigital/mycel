@@ -3,7 +3,8 @@
 // newsletters leave from now, the dialog sets a domain up, the card lists the records the mail
 // provider asks for with "not found yet", a check finds them (the console mailer pretends, as
 // docs/reference/mail.md says), the screen then names the site's own sender and the ceiling of a
-// new domain, and removing asks first. A site of its own per project: a site has one sending
+// new domain, and removing asks first. In between the newsletter's settings say who it is from: the
+// name, the part before the @ of that domain and the reply address, with a refusal at its field. A site of its own per project: a site has one sending
 // domain, and a verified one changes where the newsletters of every other test on site probe
 // leave from. Which records make a domain verified, what a missing one does and the daily
 // ceiling are core records (`mailing/domain/service.test.ts`); the table's RLS and the one owner
@@ -36,6 +37,14 @@ const COPY = {
     remove: 'Verwijderen',
     confirm: 'Ja, verwijderen',
     removed: 'is verwijderd',
+    settings: 'Instellingen',
+    sees: 'Lezers zien als afzender:',
+    name: 'Naam',
+    address: 'Afzenderadres',
+    reply: 'Antwoordadres',
+    save: 'Afzender opslaan',
+    saved: 'De afzender is opgeslagen',
+    wrong: 'Dit adres kan niet',
   },
   en: {
     title: 'Sending domain for newsletters',
@@ -55,6 +64,14 @@ const COPY = {
     remove: 'Remove',
     confirm: 'Yes, remove',
     removed: 'was removed',
+    settings: 'Settings',
+    sees: 'Readers see this sender:',
+    name: 'Name',
+    address: 'Sender address',
+    reply: 'Reply address',
+    save: 'Save sender',
+    saved: 'The sender is saved',
+    wrong: 'This address is not possible',
   },
 } as const;
 
@@ -137,6 +154,10 @@ export async function exerciseSendingDomain(page: Page, project: string) {
   await expect(section.getByText(new RegExp(`${copy.from} \\S+@${domain}`))).toBeVisible();
   await expect(card.getByText(copy.ceiling)).toBeVisible();
 
+  await chooseSender(page, slug, domain);
+  await page.goto(`/admin/${slug}/domeinen`);
+  await expect(section.getByText(`${copy.from} ada@${domain}`)).toBeVisible();
+
   // A ceiling the hoster set does not grow, so the card no longer says until when it holds.
   await dailyCeiling(id, 100);
   await page.reload();
@@ -162,4 +183,43 @@ export async function exerciseSendingDomain(page: Page, project: string) {
   await card.getByRole('button', { name: `${copy.confirm}: ${domain}` }).click();
   await expect(page.getByRole('status')).toContainText(`${domain} ${copy.removed}`);
   await expect(section.getByRole('button', { name: copy.setUp })).toBeVisible();
+}
+
+/** Who the newsletter is from: a refused address keeps what was typed, a good one is shown back. */
+async function chooseSender(page: Page, slug: string, domain: string) {
+  const copy = COPY[flowLanguage()];
+  await page.goto(`/admin/${slug}/nieuwsbrief/instellingen`);
+  await expect(page.getByRole('heading', { level: 1, name: copy.settings })).toBeVisible();
+  const field = (label: string) => page.getByLabel(label, { exact: true });
+  await field(copy.name).fill('Ada Lovelace');
+  await field(copy.address).fill('ada @');
+  await field(copy.reply).fill('ada@example.org');
+  await page.getByRole('button', { name: copy.save }).click();
+  await expect(page.getByRole('alert')).toContainText(copy.wrong);
+  await expect(field(copy.address)).toHaveAttribute('aria-invalid', 'true');
+  await expect(field(copy.address)).toHaveValue('ada @');
+  await expect(field(copy.name)).toHaveValue('Ada Lovelace');
+
+  // The whole address, as somebody who overlooks the domain beside the field types it.
+  await field(copy.address).fill(`Ada@${domain}`);
+  await page.getByRole('button', { name: copy.save }).click();
+  await expect(page.getByRole('status')).toContainText(copy.saved);
+  await expect(field(copy.address)).toHaveValue('ada');
+  await expect(
+    page.getByText(`${copy.sees} Ada Lovelace <ada@${domain}>.`, { exact: false })
+  ).toContainText('ada@example.org');
+
+  if (!isA11y()) return;
+  const size = page.viewportSize()!;
+  await expectNoAxeViolations(page, { label: 'newsletter settings' });
+  await page.screenshot({ path: test.info().outputPath('newsletter-settings.png') });
+  await page.setViewportSize(NARROW);
+  await setTextSize(page, '200%');
+  await layoutGate(page, 'newsletter settings', 'main');
+  await expectNoAxeViolations(page, { label: 'newsletter settings, narrow' });
+  await page.screenshot({
+    path: test.info().outputPath('newsletter-settings-320-200.png'),
+    fullPage: true,
+  });
+  await page.setViewportSize(size);
 }
