@@ -1572,7 +1572,9 @@ test.describe('article-writing', () => {
         page.getByRole('status').filter({ hasText: 'Ter publicatie aangeboden in nl.' })
       ).toContainText('Ter publicatie aangeboden in nl.');
       await openPublication(page);
-      await expect(card).toContainText(/Ter publicatie aangeboden op \d{4}-\d{2}-\d{2}/);
+      await expect(card).toContainText(
+        /Ter publicatie aangeboden op \d{1,2} [a-z]+ \d{4} om \d{2}:\d{2}/
+      );
       await expect(card).toContainText('Notitie: Graag vóór vrijdag');
       await expectNoAxeViolations(page);
       expect(await offers()).toEqual([expect.objectContaining({ detail: 'Een artikel' })]);

@@ -5,7 +5,7 @@
   import { page } from '$app/state';
   import FollowByMail from '#lib/admin/follow/FollowByMail.svelte';
   import { followPosted } from '#lib/admin/follow/posted.js';
-  import { formatWhen } from '#lib/admin/format.js';
+  import { formatFull } from '#lib/admin/format.js';
   import CoverFields from '#lib/admin/sections/CoverFields.svelte';
   import LinkSlots from '#lib/admin/sections/LinkSlots.svelte';
   import { Field, FormPage, Notice, Fold } from '#lib/admin/ui/index.js';
@@ -42,14 +42,11 @@
       <Notice tone="error">
         {t(form.error)}
         {#if form.conflictAt}
-          {@const when = formatWhen(form.conflictAt, {
-            locale: data.locale,
-            zone: data.timeZone,
-            relative: false,
-          })}
           <p>
             {t('admin.sections.lastChanged')}
-            <time datetime={when.iso}>{when.text}</time>
+            <time datetime={form.conflictAt}
+              >{formatFull(form.conflictAt, { locale: data.locale, zone: data.timeZone })}</time
+            >
           </p>
         {/if}
       </Notice>

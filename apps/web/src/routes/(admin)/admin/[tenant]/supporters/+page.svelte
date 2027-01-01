@@ -15,6 +15,7 @@
     OverviewPage,
     Select,
     Table,
+    Moment,
   } from '#lib/admin/ui/index.js';
   import { formatWhen } from '#lib/admin/format.js';
   import { fill, plural, ui } from '../../../../../i18n/index.js';
@@ -136,11 +137,8 @@
                   </li>{/each}
               </ul>{:else}{t('admin.supporters.noLists')}{/if}</td
           >
-          <td data-label={t('admin.supporters.firstSeen')} class="time"
-            ><time datetime={first.iso} title={first.full}>{first.text}</time></td
-          >
-          <td data-label={t('admin.supporters.lastActivity')} class="time"
-            ><time datetime={last.iso} title={last.full}>{last.text}</time></td
+          <td data-label={t('admin.supporters.firstSeen')} class="time"><Moment at={first} /></td>
+          <td data-label={t('admin.supporters.lastActivity')} class="time"><Moment at={last} /></td
           ></tr
         >
       {/each}{/snippet}

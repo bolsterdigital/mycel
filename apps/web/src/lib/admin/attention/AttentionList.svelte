@@ -7,7 +7,7 @@
 <script lang="ts">
   import type { AttentionItem } from '@mycel/core';
   import { formatWhen } from '../format.js';
-  import { Badge, Row, Rows } from '../ui/index.js';
+  import { Badge, Row, Rows, Moment } from '../ui/index.js';
   import { ui } from '../../../i18n/index.js';
   import { attentionHref, attentionText } from './words.js';
 
@@ -40,7 +40,7 @@
 {#snippet isNew()}<Badge tone="info">{t('admin.attention.new')}</Badge>{/snippet}
 {#snippet since(item: AttentionItem)}
   {@const at = formatWhen(item.since, { locale, zone: timeZone, now, relative })}
-  <time datetime={at.iso} title={at.full}>{at.text}</time>
+  <Moment {at} />
 {/snippet}
 
 {#if rows}

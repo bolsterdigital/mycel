@@ -8,6 +8,7 @@
      Rejected: a chart (the table answers "how many on which day" for a keyboard, a screen reader
      and a phone alike, and a chart beside it would be a second thing to keep right). -->
 <script lang="ts">
+  import { dateLocale } from '@mycel/core';
   import {
     FilterBar,
     PageHeader,
@@ -27,7 +28,7 @@
   const people = (n: number) => plural(t, 'admin.visits.count', n, { n: number.format(n) });
   /** A day as a person says it; the year only when the period has two. */
   const dayLabel = $derived.by(() => {
-    const format = new Intl.DateTimeFormat(data.locale, {
+    const format = new Intl.DateTimeFormat(dateLocale(data.locale), {
       weekday: 'short',
       day: 'numeric',
       month: 'long',

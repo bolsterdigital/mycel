@@ -7,7 +7,7 @@
   import '#lib/admin/navigation/menu-list.css';
   import { page } from '$app/state';
   import NavigationPreview from '#lib/admin/navigation/NavigationPreview.svelte';
-  import { formatWhen } from '#lib/admin/format.js';
+  import { formatMoment } from '#lib/admin/format.js';
   import {
     Actions,
     Badge,
@@ -26,7 +26,7 @@
   const locale = $derived(data.previewLocale);
   const title = $derived(fill(t('admin.navigation.preview.title'), { locale }));
   const when = (iso: string) =>
-    formatWhen(iso, {
+    formatMoment(iso, {
       locale: data.locale,
       zone: data.timeZone,
       relative: data.dateFormat !== 'absolute',

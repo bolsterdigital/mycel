@@ -15,9 +15,10 @@
     Select,
     SubNav,
     Table,
+    Moment,
   } from '#lib/admin/ui/index.js';
   import { donationTabs, paymentStatus, paymentTone } from '#lib/admin/donations/giving.js';
-  import { formatWhen } from '#lib/admin/format.js';
+  import { formatDay } from '#lib/admin/format.js';
   import { formatMoney } from '#lib/money.js';
   import { ui } from '../../../../../i18n/index.js';
   import type { PageProps } from './$types';
@@ -27,7 +28,7 @@
   const base = $derived(`/admin/${data.tenant.slug}/donations`);
   const now = new Date();
   const when = (iso: string) =>
-    formatWhen(iso, {
+    formatDay(iso, {
       locale: data.locale,
       zone: data.timeZone,
       now,
@@ -141,9 +142,7 @@
                 'admin.donations.noGiver'
               )}{/if}</td
           >
-          <td data-label={t('admin.donations.date')} class="time"
-            ><time datetime={at.iso} title={at.full}>{at.text}</time></td
-          ></tr
+          <td data-label={t('admin.donations.date')} class="time"><Moment {at} /></td></tr
         >
       {/each}{/snippet}
   </Table>

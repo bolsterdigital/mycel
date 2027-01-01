@@ -20,9 +20,10 @@
     StatusLine,
     Table,
     Fold,
+    Moment,
   } from '#lib/admin/ui/index.js';
   import { actorLabel } from '#lib/admin/audit-words.js';
-  import { formatBytes, formatWhen } from '#lib/admin/format.js';
+  import { formatBytes, formatMoment } from '#lib/admin/format.js';
   import { fill, ui, type UiKey, refusalCopy } from '../../../../../i18n/index.js';
   import type { PageProps } from './$types';
 
@@ -35,7 +36,7 @@
 
   const now = $derived(new Date(data.now));
   const when = (iso: string) =>
-    formatWhen(iso, {
+    formatMoment(iso, {
       locale: data.locale,
       zone: data.timeZone,
       now,
@@ -124,7 +125,7 @@
           status: status(building),
         })}
         {t('admin.export.building.asked')}
-        <time datetime={asked.iso} title={asked.full}>{asked.text}</time>
+        <Moment at={asked} />
         · {who(building.requestedBy)}
       </p>
       <p>{t('admin.export.building.next')}</p>
@@ -139,8 +140,7 @@
     <Section id="latest" title={t('admin.export.latest.title')} locale={data.locale}>
       <p>
         {t('admin.export.latest.made')}
-        <time datetime={made.iso} title={made.full}>{made.text}</time
-        >{#if latest.sizeBytes !== null}{' · '}{formatBytes(
+        <Moment at={made} />{#if latest.sizeBytes !== null}{' · '}{formatBytes(
             latest.sizeBytes,
             data.locale
           )}{/if}{#if latest.expiresAt}{' · '}{fill(t('admin.export.until'), {
@@ -179,9 +179,7 @@
           {#each data.exports as item (item.id)}
             {@const asked = when(item.requestedAt)}
             <tr data-export={item.id}>
-              <td data-label={t('admin.export.col.asked')}
-                ><time datetime={asked.iso} title={asked.full}>{asked.text}</time></td
-              >
+              <td data-label={t('admin.export.col.asked')}><Moment at={asked} /></td>
               <td data-label={t('admin.export.field.by')}>{who(item.requestedBy)}</td>
               <td data-label={t('admin.export.field.status')}
                 ><Badge tone={TONE[item.status] ?? 'neutral'}>{status(item)}</Badge></td

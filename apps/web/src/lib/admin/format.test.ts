@@ -1,80 +1,99 @@
-// formatWhen (#87): every rung of the relative ladder at a fixed `now`, in both admin locales and
-// in two zones, because the calendar day ("today", "yesterday") is the operator's, not the
-// server's.
+// The forms of a date at a fixed `now`, in both admin locales: every boundary of the rule
+// (a minute, an hour, midnight, seven days, the turn of the year, summer time) and a reader in
+// another zone, because the calendar day is the operator's, not the server's.
 import { describe, expect, it } from 'vitest';
-import { formatPlanned, formatWhen } from './format.js';
+import { formatDay, formatFull, formatMoment, formatWhen, type When } from './format.js';
 
-// Friday 30 October 2026, 14:05 in Amsterdam (CET, UTC+1).
-const now = new Date('2026-10-30T13:05:00Z');
-const ams = (iso: string, locale = 'nl') =>
-  formatWhen(iso, { locale, zone: 'Europe/Amsterdam', now }).text;
+const zone = 'Europe/Amsterdam';
+const now = new Date('2026-12-29T15:00:00+01:00');
+type Form = typeof formatWhen;
+const plain = (w: When) => w.text.replace(/[\u2009\u202f\u00a0]/g, ' ');
+const both = (form: Form, iso: string, at = now) =>
+  ['nl', 'en'].map((locale) => plain(form(iso, { locale, zone, now: at })));
 
-describe('formatWhen', () => {
-  it('climbs from just now to minutes, today, yesterday and the weekday', () => {
-    expect(ams('2026-10-30T13:04:30Z')).toBe('zojuist');
-    expect(ams('2026-10-30T12:50:00Z')).toBe('15 minuten geleden');
-    expect(ams('2026-10-30T08:12:00Z')).toBe('vandaag 09:12');
-    expect(ams('2026-10-29T08:12:00Z')).toBe('gisteren 09:12');
-    expect(ams('2026-10-27T15:30:00Z')).toBe('dinsdag 16:30');
+describe('formatWhen: how long ago', () => {
+  it.each([
+    ['2026-12-29T14:59:01+01:00', 'zojuist', 'just now'],
+    ['2026-12-29T14:59:00+01:00', '1 minuut geleden', '1 minute ago'],
+    ['2026-12-29T14:00:01+01:00', '59 minuten geleden', '59 minutes ago'],
+    ['2026-12-29T14:00:00+01:00', '1 uur geleden', '1 hour ago'],
+    ['2026-12-29T00:00:00+01:00', '15 uur geleden', '15 hours ago'],
+    ['2026-12-28T23:59:00+01:00', 'gisteren', 'yesterday'],
+    ['2026-12-27T23:59:00+01:00', 'eergisteren', '2 days ago'],
+    ['2026-12-23T00:00:00+01:00', '6 dagen geleden', '6 days ago'],
+    ['2026-12-22T23:59:00+01:00', '22 dec', '22 Dec'],
+    ['2025-12-22T09:00:00+01:00', '22 dec 2025', '22 Dec 2025'],
+  ])('%s', (iso, nl, en) => expect(both(formatWhen, iso)).toEqual([nl, en]));
+
+  it('counts minutes over midnight within the hour, and the calendar day after it', () => {
+    const night = new Date('2026-12-29T00:20:00+01:00');
+    expect(both(formatWhen, '2026-12-28T23:50:00+01:00', night)[0]).toBe('30 minuten geleden');
+    expect(both(formatWhen, '2026-12-28T23:00:00+01:00', night)[0]).toBe('gisteren');
   });
 
-  it('gives a short date after a week, with the year only outside this one', () => {
-    expect(ams('2026-10-12T10:00:00Z')).toBe('12 okt');
-    expect(ams('2025-10-12T10:00:00Z')).toBe('12 okt 2025');
-    expect(ams('2026-10-12T10:00:00Z', 'en')).toBe('Oct 12');
-    expect(ams('2025-10-12T10:00:00Z', 'en')).toBe('Oct 12, 2025');
+  it('stays relative over the turn of the year, and names the old year after a week', () => {
+    const january = new Date('2027-01-02T12:00:00+01:00');
+    expect(both(formatWhen, '2026-12-30T12:00:00+01:00', january)[0]).toBe('3 dagen geleden');
+    expect(both(formatWhen, '2026-12-20T12:00:00+01:00', january)[0]).toBe('20 dec 2026');
   });
 
-  it('speaks English in the English admin', () => {
-    expect(ams('2026-10-30T13:04:30Z', 'en')).toBe('just now');
-    expect(ams('2026-10-30T12:04:00Z', 'en')).toBe('today 1:04 PM');
-    expect(ams('2026-10-29T08:12:00Z', 'en')).toBe('yesterday 9:12 AM');
+  it('takes the day from the zone of the reader, also in the night of summer time', () => {
+    const late = '2026-12-29T04:00:00Z';
+    expect(formatWhen(late, { locale: 'en', zone: 'America/New_York', now }).text).toBe(
+      'yesterday'
+    );
+    const summer = new Date('2026-03-29T12:00:00+02:00');
+    expect(both(formatWhen, '2026-03-28T12:30:00+01:00', summer)).toEqual([
+      'gisteren',
+      'yesterday',
+    ]);
   });
 
-  it('takes the calendar day from the zone, not the server', () => {
-    // 23:30 UTC on the 29th is already the 30th in Amsterdam, still the 29th in UTC.
-    const late = '2026-10-29T23:30:00Z';
-    expect(ams(late)).toBe('vandaag 00:30');
-    expect(formatWhen(late, { locale: 'nl', zone: 'UTC', now }).text).toBe('gisteren 23:30');
-  });
-
-  it('names a scheduled moment tomorrow', () => {
-    expect(ams('2026-10-31T08:00:00Z')).toBe('morgen 09:00');
-  });
-
-  it('keeps the instant and the full date for <time>, and is absolute on request', () => {
-    const w = formatWhen('2026-10-12T10:00:00Z', { locale: 'nl', zone: 'Europe/Amsterdam', now });
-    expect(w.iso).toBe('2026-10-12T10:00:00.000Z');
-    expect(w.full).toBe('maandag 12 oktober 2026 om 12:00');
-    expect(
-      formatWhen('2026-10-30T12:50:00Z', {
-        locale: 'nl',
-        zone: 'Europe/Amsterdam',
-        now,
-        relative: false,
-      }).text
-    ).toBe('30 okt 2026, 13:50');
+  it('never shows a weekday or a time of day, whatever the age', () => {
+    for (let hours = 0; hours < 24 * 20; hours++) {
+      const iso = new Date(now.getTime() - hours * 3_600_000).toISOString();
+      for (const text of both(formatWhen, iso)) expect(text).not.toMatch(/\d:\d\d|dag \d|day \d/);
+    }
   });
 });
 
-describe('formatPlanned', () => {
-  const planned = (iso: string, locale = 'nl', relative = true) =>
-    formatPlanned(iso, { locale, zone: 'Europe/Amsterdam', now, relative }).text;
+describe('formatMoment: day and time', () => {
+  it.each([
+    ['2026-12-29T14:05:00+01:00', 'vandaag 14:05', 'today 14:05'],
+    ['2026-12-28T09:12:00+01:00', 'gisteren 09:12', 'yesterday 09:12'],
+    ['2026-12-30T09:00:00+01:00', 'morgen 09:00', 'tomorrow 09:00'],
+    ['2026-12-27T14:05:00+01:00', '27 dec, 14:05', '27 Dec, 14:05'],
+    ['2025-12-22T14:05:00+01:00', '22 dec 2025, 14:05', '22 Dec 2025, 14:05'],
+    ['2027-01-04T09:00:00+01:00', '4 jan 2027, 09:00', '4 Jan 2027, 09:00'],
+  ])('%s', (iso, nl, en) => expect(both(formatMoment, iso)).toEqual([nl, en]));
+});
 
-  it('keeps the time however far away the moment is', () => {
-    expect(planned('2026-10-30T19:00:00Z')).toBe('vandaag 20:00');
-    expect(planned('2026-10-31T08:00:00Z')).toBe('morgen 09:00');
-    expect(planned('2026-11-14T19:00:00Z')).toBe('14 nov, 20:00');
-    expect(planned('2027-01-14T19:00:00Z')).toBe('14 jan 2027, 20:00');
-    expect(planned('2027-01-14T19:00:00Z', 'en')).toBe('Jan 14, 2027, 8:00 PM');
+describe('formatDay and formatFull', () => {
+  it('writes the same short date in every row, with the year', () => {
+    expect(both(formatDay, '2026-12-29T14:59:30+01:00')).toEqual(['29 dec 2026', '29 Dec 2026']);
+    expect(both(formatDay, '2026-12-22T14:05:00+01:00')).toEqual(['22 dec 2026', '22 Dec 2026']);
   });
 
-  it('says the same of a moment that has passed, without counting back', () => {
-    expect(planned('2026-10-30T12:50:00Z')).toBe('vandaag 13:50');
-    expect(planned('2026-10-27T15:30:00Z')).toBe('27 okt, 16:30');
+  it('writes the whole moment, with the weekday for a plan', () => {
+    const iso = '2027-01-04T09:00:00+01:00';
+    expect(formatFull(iso, { locale: 'nl', zone })).toBe('4 januari 2027 om 09:00');
+    expect(formatFull(iso, { locale: 'en', zone })).toBe('4 January 2027 at 09:00');
+    expect(formatFull(iso, { locale: 'nl', zone, weekday: true })).toBe(
+      'maandag 4 januari 2027 om 09:00'
+    );
+    expect(formatFull(iso, { locale: 'en', zone, weekday: true })).toMatch(
+      /^Monday,? 4 January 2027 at 09:00$/
+    );
   });
+});
 
-  it('is absolute on request, like the other dates', () => {
-    expect(planned('2026-10-31T08:00:00Z', 'nl', false)).toBe('31 okt 2026, 09:00');
-  });
+it('keeps the instant and the whole date for <time>, and is absolute on request in every form', () => {
+  for (const form of [formatWhen, formatMoment, formatDay]) {
+    const w = form('2026-12-28T09:12:00+01:00', { locale: 'nl', zone, now, relative: false });
+    expect(w).toEqual({
+      text: '28 dec 2026, 09:12',
+      iso: '2026-12-28T08:12:00.000Z',
+      full: '28 december 2026 om 09:12',
+    });
+  }
 });

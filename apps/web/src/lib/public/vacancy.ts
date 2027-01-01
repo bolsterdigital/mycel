@@ -1,5 +1,6 @@
 // The HTML facts and markdown use the same localised labels and range formatting. The JSON-LD
 // carries the underlying numbers and dates, so crawlers never need to parse display strings.
+import { longDate } from '@mycel/core';
 import type { Overview, PublishedItem } from '@mycel/core';
 import { ui } from '../../i18n/index.js';
 import { zonedIso } from './structured-data.js';
@@ -27,11 +28,7 @@ export function vacancyCardText(
   const t = ui(locale);
   const hours = v.hours && range(locale, v.hours, new Intl.NumberFormat(locale).format);
   const deadline = v.closesOn
-    ? t('vacancy.closesOn') +
-      ' ' +
-      new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }).format(
-        new Date(v.closesOn)
-      )
+    ? t('vacancy.closesOn') + ' ' + longDate(new Date(v.closesOn), locale)
     : t('vacancy.ongoing');
   return [v.employer ?? site, v.location, hours && t('vacancy.hours') + ': ' + hours, deadline]
     .filter(Boolean)
@@ -42,8 +39,7 @@ export function vacancyFacts(v: Vacancy, site: string, locale: string) {
   const t = ui(locale);
   const number = new Intl.NumberFormat(locale);
   const money = new Intl.NumberFormat(locale, { style: 'currency', currency: v.currency });
-  const date = (d: Date) =>
-    new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }).format(d);
+  const date = (d: Date) => longDate(d, locale);
   const deadline = v.closesOn ? new Date(v.closesOn + 'T00:00:00Z') : null;
   if (deadline && v.closed) deadline.setUTCDate(deadline.getUTCDate() + 1);
   const facts = [

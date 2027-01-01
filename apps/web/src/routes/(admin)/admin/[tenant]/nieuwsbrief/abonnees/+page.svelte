@@ -6,7 +6,15 @@
      count stands in the heading of the table. An address opens the person in Supporters, where
      their history is. -->
 <script lang="ts">
-  import { Badge, Field, FilterBar, OverviewPage, Select, Table } from '#lib/admin/ui/index.js';
+  import {
+    Badge,
+    Field,
+    FilterBar,
+    OverviewPage,
+    Select,
+    Table,
+    Moment,
+  } from '#lib/admin/ui/index.js';
   import { formatWhen } from '#lib/admin/format.js';
   import { plural, ui } from '../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
@@ -114,8 +122,7 @@
                 >{t('admin.supporters.pending')}</Badge
               >{/if}</td
           >
-          <td data-label={t('admin.supporters.firstSeen')} class="time"
-            ><time datetime={first.iso} title={first.full}>{first.text}</time></td
+          <td data-label={t('admin.supporters.firstSeen')} class="time"><Moment at={first} /></td
           ></tr
         >
       {/each}{/snippet}

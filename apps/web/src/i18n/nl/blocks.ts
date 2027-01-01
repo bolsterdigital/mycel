@@ -59,7 +59,7 @@ export const blocks: Partial<Record<UiKey, string>> = {
   'admin.block.new.before': 'voor blok {n}',
   'admin.block.new.after': 'na blok {n}',
   'admin.block.new.conflict':
-    '{who} heeft om {when} een nieuwere revisie opgeslagen. Wat je typte staat hieronder nog; voeg opnieuw in om het blok aan die revisie toe te voegen.',
+    '{who} heeft op {when} een nieuwere revisie opgeslagen. Wat je typte staat hieronder nog; voeg opnieuw in om het blok aan die revisie toe te voegen.',
   'admin.block.new.submit': 'Blok invoegen',
   'admin.block.remove.short': 'Verwijderen',
   'admin.block.duplicate': 'Dupliceren',

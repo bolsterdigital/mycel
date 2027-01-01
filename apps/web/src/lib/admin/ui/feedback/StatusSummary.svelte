@@ -10,6 +10,7 @@
      three marks are all in the markup and the tone class shows one, so the refresh script, which
      only changes that class and the heading, changes the mark with it. -->
 <script lang="ts">
+  import Moment from '../display/Moment.svelte';
   import type { Snippet } from 'svelte';
   import type { When } from '../../format.js';
   import Icon from '../Icon.svelte';
@@ -52,7 +53,7 @@
     >
     <p class="ui-status-summary-checked">
       {checkedLabel}
-      <time datetime={checked.iso} title={checked.full}>{checked.text}</time>
+      <Moment at={checked} />
     </p>
   </div>
   {#if items.length}

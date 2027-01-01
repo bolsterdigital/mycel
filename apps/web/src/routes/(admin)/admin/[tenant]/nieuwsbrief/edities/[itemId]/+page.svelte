@@ -1,6 +1,7 @@
 <!-- A compact checklist and independent native forms for an edition. The preview is from the
      existing sandboxed mail frame; a narrow page has the ordinary preview link instead. -->
 <script lang="ts">
+  import { formatFull } from '#lib/admin/format.js';
   import { editionWorkspacePath } from '#lib/editor/edition/path.js';
   import { enhance } from '$app/forms';
   import { onMount, tick } from 'svelte';
@@ -46,11 +47,11 @@
   const scheduled = $derived(data.schedule && !data.schedule.failure);
   const scheduleTime = $derived(
     data.schedule
-      ? new Intl.DateTimeFormat(data.locale, {
-          dateStyle: 'medium',
-          timeStyle: 'short',
-          timeZone: data.scheduleZone,
-        }).format(new Date(data.schedule.at))
+      ? formatFull(data.schedule.at, {
+          locale: data.locale,
+          zone: data.scheduleZone,
+          weekday: true,
+        })
       : ''
   );
   const saved = $derived(form && 'saved' in form ? form.saved : null);

@@ -47,8 +47,7 @@ const EVENT = {
   title: { nl: 'Bewonersavond', en: 'Neighbours evening' },
   name: {
     nl: 'Agenda Bewonersavond Kom ook zaterdag 14 maart, 19:30 uur',
-    // `Intl` puts a narrow space of its own before PM.
-    en: /^Event Neighbours evening Join us Saturday, March 14, 7:30\sPM$/,
+    en: /^Event Neighbours evening Join us Saturday 14 March, 19:30$/,
   },
 };
 

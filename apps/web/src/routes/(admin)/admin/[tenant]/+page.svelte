@@ -10,7 +10,7 @@
      link to the items in the content locale. "Usage and limits" shows the usage the
      tenant home showed, with its suspended notice; the settings show the same list. -->
 <script lang="ts">
-  import { Button, DashboardWidget, Notice, PageHeader } from '#lib/admin/ui/index.js';
+  import { Button, DashboardWidget, Notice, PageHeader, Moment } from '#lib/admin/ui/index.js';
   import UsageList from '#lib/admin/UsageList.svelte';
   import AttentionList from '#lib/admin/attention/AttentionList.svelte';
   import FirstSteps from '#lib/admin/dashboard/FirstSteps.svelte';
@@ -18,7 +18,7 @@
   import GiftSummary from '#lib/admin/dashboard/GiftSummary.svelte';
   import VisitBrief from '#lib/admin/dashboard/VisitBrief.svelte';
   import VisitStatus from '#lib/admin/dashboard/VisitStatus.svelte';
-  import { formatWhen } from '#lib/admin/format.js';
+  import { formatMoment, formatWhen } from '#lib/admin/format.js';
   import { fill, refusalCopy, ui, type UiKey } from '../../../../i18n/index.js';
   import type { PageProps } from './$types';
 
@@ -26,8 +26,12 @@
   const t = $derived(ui(data.locale));
   // The admin renders on the server only (csr = false), so `now` is the moment of the request.
   const now = new Date();
-  const when = (iso: string, relative: boolean) =>
-    formatWhen(iso, { locale: data.locale, zone: data.timeZone, now, relative });
+  const dates = $derived({
+    locale: data.locale,
+    zone: data.timeZone,
+    now,
+    relative: data.dateFormat !== 'absolute',
+  });
   const attention = $derived(typeof data.attention === 'object' ? data.attention : null);
   /** The newest few on the dashboard; the page lists them all. */
   const WAITING = 5;
@@ -48,7 +52,7 @@
           <a href="/admin/{data.tenant.slug}/content/{row.id}"
             >{row.title || t('admin.content.untitled')}</a
           >
-          <time datetime={at.iso} title={at.full}>{at.text}</time>
+          <Moment {at} />
         </li>
       {/each}
     </ul>
@@ -91,7 +95,7 @@
       <DashboardWidget id="dash-recent" title={t('admin.dashboard.recent')} locale={data.locale}>
         {@render items(
           content.recent,
-          (row) => when(row.updated, data.dateFormat !== 'absolute'),
+          (row) => formatWhen(row.updated, dates),
           'admin.dashboard.recent.none'
         )}
       </DashboardWidget>
@@ -102,7 +106,7 @@
       >
         {@render items(
           content.scheduled,
-          (row) => when(row.scheduledFor ?? row.updated, false),
+          (row) => formatMoment(row.scheduledFor ?? row.updated, dates),
           'admin.dashboard.scheduled.none'
         )}
       </DashboardWidget>

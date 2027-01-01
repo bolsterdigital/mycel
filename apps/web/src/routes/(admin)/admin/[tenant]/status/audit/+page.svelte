@@ -14,8 +14,9 @@
     OverviewPage,
     Select,
     Table,
+    Moment,
   } from '#lib/admin/ui/index.js';
-  import { formatWhen } from '#lib/admin/format.js';
+  import { formatMoment } from '#lib/admin/format.js';
   import { actorKindKey, actorLabel, operationKey, resultKey } from '#lib/admin/audit-words.js';
   import { fill, ui } from '../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
@@ -26,7 +27,7 @@
 
   const now = $derived(new Date(data.now));
   const when = (iso: string) =>
-    formatWhen(iso, {
+    formatMoment(iso, {
       locale: data.locale,
       zone: data.timeZone,
       now,
@@ -163,9 +164,7 @@
             >{t(resultKey(row.result))}{#if row.exportedRows !== undefined}
               · {fill(t('admin.forms.exportRows'), { n: row.exportedRows })}{/if}</td
           >
-          <td data-label={t('admin.audit.col.when')} class="time"
-            ><time datetime={at.iso} title={at.full}>{at.text}</time></td
-          >
+          <td data-label={t('admin.audit.col.when')} class="time"><Moment {at} /></td>
         </tr>
       {/each}
     {/snippet}

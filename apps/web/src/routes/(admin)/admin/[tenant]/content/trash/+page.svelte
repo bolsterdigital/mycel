@@ -1,7 +1,7 @@
 <!-- The trash of pages and articles: what can come back, and one action per row, since each
      restore is its own decision about an address. The form is native. -->
 <script lang="ts">
-  import { Button, Notice, OverviewPage, RowActions, Table } from '#lib/admin/ui/index.js';
+  import { Button, Notice, OverviewPage, RowActions, Table, Moment } from '#lib/admin/ui/index.js';
   import { formatWhen } from '#lib/admin/format.js';
   import { fill, refusalCopy, ui } from '../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
@@ -99,9 +99,7 @@
           <td data-label={t('admin.content.type.legend')}
             >{t(`admin.content.type.${item.type}` as const)}</td
           >
-          <td data-label={t('admin.content.trash.deleted')}
-            ><time datetime={deleted.iso} title={deleted.full}>{deleted.text}</time></td
-          >
+          <td data-label={t('admin.content.trash.deleted')}><Moment at={deleted} /></td>
           <td class="ui-row-actions-cell"><RowActions>{@render restore(item)}</RowActions></td>
         </tr>
       {/each}

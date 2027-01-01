@@ -3,8 +3,8 @@
      languages, merged with a change made at the same time, restored from an older version. A
      plain table of links; restoring happens on the version's own page, after looking at it. -->
 <script lang="ts">
-  import { formatWhen } from '#lib/admin/format.js';
-  import { OverviewPage, Table } from '#lib/admin/ui/index.js';
+  import { formatMoment } from '#lib/admin/format.js';
+  import { OverviewPage, Table, Moment } from '#lib/admin/ui/index.js';
   import { fill, ui } from '../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
 
@@ -13,7 +13,7 @@
   const base = $derived(`/admin/${data.tenant.slug}/navigation`);
   const title = $derived(t('admin.navigation.revisions'));
   const when = (iso: string) =>
-    formatWhen(iso, {
+    formatMoment(iso, {
       locale: data.locale,
       zone: data.timeZone,
       relative: data.dateFormat !== 'absolute',
@@ -64,9 +64,7 @@
         {@const w = when(r.createdAt)}
         <tr>
           <td data-label={t('admin.navigation.column.when')}
-            ><a href="{base}/revisions/{r.id}"
-              ><time datetime={w.iso} title={w.full}>{w.text}</time></a
-            ></td
+            ><a href="{base}/revisions/{r.id}"><Moment at={w} /></a></td
           >
           <td data-label={t('admin.navigation.column.notes')}>{notes(r)}</td>
         </tr>

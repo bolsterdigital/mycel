@@ -30,6 +30,7 @@
     Select,
     Table,
     ViewSwitch,
+    Moment,
   } from '#lib/admin/ui/index.js';
   import { formatBytes, formatWhen } from '#lib/admin/format.js';
   import AdminScript from '#lib/admin/trusted/AdminScript.svelte';
@@ -388,9 +389,7 @@
             <td class="numeric">{size(m.sizeBytes)}</td>
             <td>{usage(m.usageCount)}</td>
             <td>{access(m.access)}</td>
-            <td class="time"
-              ><time datetime={moment.iso} title={moment.full}>{moment.text}</time></td
-            >
+            <td class="time"><Moment at={moment} /></td>
           </tr>
         {/each}
       {/snippet}

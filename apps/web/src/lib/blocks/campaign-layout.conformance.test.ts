@@ -221,7 +221,7 @@ describe('a campaign landing page (ADR 038)', () => {
         if (phase === 'closed')
           expect(html).toContain(locale === 'nl' ? 'Nog geen handtekeningen' : 'No signatures yet');
         if (phase === 'upcoming')
-          expect(html).toContain(locale === 'nl' ? '1 december 2026' : 'December 1, 2026');
+          expect(html).toContain(locale === 'nl' ? '1 december 2026' : '1 December 2026');
         expect(html).not.toMatch(/\sstyle=|<style/);
       });
 });

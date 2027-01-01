@@ -29,7 +29,7 @@ A worksheet, not a reading medium. A calm warm-grey ground, white fields with a 
 
 **Links.** A link in running text is underlined. A row, tile or menu item that is recognisably navigation is not: its place, its shape and a visible sign such as a chevron say so at rest. Colour or hover alone is not enough. The title of a table row is such navigation: bold, first among the facts of its row and as wide as its cell, it has no line at rest, one under the pointer and the focus outline under the keyboard. The same holds for a column heading that sorts, a breadcrumb, the way back from an item, and a `link` button beside the title, in a row, in the heading of a table or in a group of buttons. A `link` button that stands alone in the content keeps its line.
 
-**Words.** Every label comes from the i18n catalogues in every admin locale. Verbs for what the system does, status in words, relative dates with the full date as `title`. Never a revision id, a UTC time or a raw operation name. Help that is noise after one reading waits behind an ⓘ.
+**Words.** Every label comes from the i18n catalogues in every admin locale. Verbs for what the system does, status in words, dates as [Moment](#moment) says. Never a revision id, a UTC time or a raw operation name. Help that is noise after one reading waits behind an ⓘ.
 
 **Icons** come from [`icons.ts`](../../apps/web/src/lib/admin/ui/icons.ts) and support a label; they do not replace it. Two places have icons without a word beside them, because they are the same on every screen: the collapsed menu, and in the [bar](#bar) the bell, the account and the button that collapses the menu. There the word is the accessible name and stands beside or under the icon while the pointer or the focus is on it; Escape takes it away. On a phone they have their words.
 
@@ -217,6 +217,23 @@ A list with nothing in it. Chosen: the full form everywhere, with an icon, a tit
 - **Do** say what will appear here and what it is good for. **Don't** leave a list at "Nothing here yet", or show the same action in the header as well.
 - **Catalogue**: `_ui#ui-cards`.
 - **In the code: component yes, screens partly.** Only campaigns, connections and menus fill in icon, sentence and action.
+
+## Moment
+
+A date or a time. Chosen: the place decides the form (owner's rule, 2026-12-29). Rejected: one form everywhere, which put "Thursday 19:46" in a list where only the day counts.
+
+| Place                                                               | Form                                  | Function in `lib/admin/format.ts`                      |
+| ------------------------------------------------------------------- | ------------------------------------- | ------------------------------------------------------ |
+| A list whose rows have a screen of their own; a status line         | "3 days ago", from a week on "22 Dec" | `formatWhen`                                           |
+| A log, a history, what is planned, a list whose rows have no screen | "yesterday 09:12", "22 Dec, 14:05"    | `formatMoment`                                         |
+| A table read by comparing dates: gifts, paid until                  | "22 Dec 2026" in every row            | `formatDay`                                            |
+| The screen of one item, a sentence                                  | "22 December 2026 at 14:05"           | `formatFull`, with `weekday` where a plan is confirmed |
+
+- `Moment` draws the first three: the short form for the eye, the whole date as `title` and as hidden words for a screen reader.
+- The preference "Always the full date" wins over the short forms.
+- The day is that of the operator's zone. Plain English is European English (`dateLocale` in core), on the site and in mail as well.
+- **Don't** write a month in digits, or "ago" on a public page: a cached page makes it untrue.
+- **Catalogue**: `_ui#ui-table`.
 
 ## Status line
 

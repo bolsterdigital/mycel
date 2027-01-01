@@ -55,6 +55,7 @@
     WritingSheet,
     Fold,
     InsertPoint,
+    Moment,
   } from '#lib/admin/ui/index.js';
   import { BLOCK_ICONS } from '#lib/admin/block-presentation.js';
   import SavePattern from '#lib/admin/patterns/SavePattern.svelte';
@@ -550,9 +551,7 @@
             >
             <th scope="row"><a href="#ui-table">{row.name}</a></th>
             <td class="numeric">{size(row.size)}</td>
-            <td class="time"
-              ><time datetime={changed.iso} title={changed.full}>{changed.text}</time></td
-            >
+            <td class="time"><Moment at={changed} /></td>
           </tr>
         {/each}
       {/snippet}

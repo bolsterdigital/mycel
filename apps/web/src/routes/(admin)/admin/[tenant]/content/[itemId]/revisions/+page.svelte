@@ -5,7 +5,7 @@
      comparison stands above the list while it is asked for, with the same action in sight. -->
 <script lang="ts">
   import RevisionChanges from '#lib/admin/revisions/RevisionChanges.svelte';
-  import { formatPlanned } from '#lib/admin/format.js';
+  import { formatMoment } from '#lib/admin/format.js';
   import {
     Actions,
     Badge,
@@ -15,6 +15,7 @@
     RowActions,
     Section,
     Table,
+    Moment,
   } from '#lib/admin/ui/index.js';
   import { fill, refusalCopy, ui } from '../../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
@@ -27,7 +28,7 @@
   const title = $derived(t('admin.content.revisions'));
   const now = new Date();
   const when = (iso: string) =>
-    formatPlanned(iso, {
+    formatMoment(iso, {
       locale: data.locale,
       zone: data.timeZone,
       now,
@@ -148,7 +149,7 @@
         {@const latest = r.id === data.item.latest}
         <tr>
           <th scope="row">
-            <time datetime={at.iso} title={at.full}>{at.text}</time>
+            <Moment {at} />
             <RowActions menu={t('admin.content.row.menu')} name={label(r)}
               >{@render rowActions(r)}</RowActions
             >
@@ -203,7 +204,7 @@
 
 <style>
   /* A day and its time are one word here: the rows of a list of versions differ in nothing else. */
-  time {
+  th :global(time) {
     white-space: nowrap;
   }
 </style>

@@ -3,7 +3,7 @@
      the order a visitor meets them (caption, the work shown, its origin; the focal point folded
      away, skill cms-inrichting) and download and delete as one action group at the end. -->
 <script lang="ts">
-  import { CREDIT_KINDS, LICENCE_CODES, creditKind, pickAny } from '@mycel/core';
+  import { CREDIT_KINDS, LICENCE_CODES, creditKind, pickAny, dateLocale } from '@mycel/core';
   import {
     Actions,
     Button,
@@ -49,7 +49,7 @@
     { term: t('admin.media.size'), value: size(m.sizeBytes) },
     {
       term: t('admin.media.uploaded'),
-      value: new Intl.DateTimeFormat(data.locale, { dateStyle: 'long' }).format(
+      value: new Intl.DateTimeFormat(dateLocale(data.locale), { dateStyle: 'long' }).format(
         new Date(m.createdAt)
       ),
     },

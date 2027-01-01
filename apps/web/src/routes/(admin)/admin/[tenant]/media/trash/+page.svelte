@@ -2,8 +2,8 @@
      bring back. A table, like every list of equal things; the bulk form is native. -->
 <script lang="ts">
   import BulkResults from '#lib/admin/media/BulkResults.svelte';
-  import { Actions, Button, Notice, OverviewPage, Table } from '#lib/admin/ui/index.js';
-  import { formatBytes, formatWhen } from '#lib/admin/format.js';
+  import { Actions, Button, Notice, OverviewPage, Table, Moment } from '#lib/admin/ui/index.js';
+  import { formatBytes, formatDay, formatWhen } from '#lib/admin/format.js';
   import { fill, refusalCopy, ui } from '../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
 
@@ -13,8 +13,12 @@
   const done = $derived(form?.results ? { action: form.action, results: form.results } : null);
   const number = (n: number) => new Intl.NumberFormat(data.locale).format(n);
   const now = new Date();
-  const when = (iso: string, relative: boolean) =>
-    formatWhen(iso, { locale: data.locale, zone: data.timeZone, now, relative });
+  const dates = $derived({
+    locale: data.locale,
+    zone: data.timeZone,
+    now,
+    relative: data.dateFormat !== 'absolute',
+  });
 </script>
 
 <svelte:head><title>{t('admin.media.trash.title')} · {data.tenant.name}</title></svelte:head>
@@ -74,8 +78,8 @@
   >
     {#snippet rows()}
       {#each data.items as file (file.id)}
-        {@const deleted = when(file.deletedAt, data.dateFormat !== 'absolute')}
-        {@const until = when(file.restorableUntil, false)}
+        {@const deleted = formatWhen(file.deletedAt, dates)}
+        {@const until = formatDay(file.restorableUntil, dates)}
         <tr id="trash-{file.id}">
           <th scope="row">
             {file.filename}
@@ -101,12 +105,8 @@
           <td class="numeric" data-label={t('admin.media.size')}
             >{formatBytes(file.sizeBytes, data.locale)}</td
           >
-          <td data-label={t('admin.media.trash.deleted')}
-            ><time datetime={deleted.iso} title={deleted.full}>{deleted.text}</time></td
-          >
-          <td data-label={t('admin.media.trash.until')}
-            ><time datetime={until.iso} title={until.full}>{until.text}</time></td
-          >
+          <td data-label={t('admin.media.trash.deleted')}><Moment at={deleted} /></td>
+          <td data-label={t('admin.media.trash.until')}><Moment at={until} /></td>
         </tr>
       {/each}
     {/snippet}

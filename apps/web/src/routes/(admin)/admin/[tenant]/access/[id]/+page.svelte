@@ -13,8 +13,9 @@
     Section,
     Select,
     Table,
+    Moment,
   } from '#lib/admin/ui/index.js';
-  import { formatWhen } from '#lib/admin/format.js';
+  import { formatDay } from '#lib/admin/format.js';
   import { perInterval } from '#lib/admin/donations/giving.js';
   import { ui } from '../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
@@ -27,7 +28,7 @@
     cents === undefined ? '' : (cents / 100).toFixed(cents % 100 ? 2 : 0);
   const now = new Date();
   const day = (iso: string) =>
-    formatWhen(iso, {
+    formatDay(iso, {
       locale: data.locale,
       zone: data.timeZone,
       now,
@@ -193,10 +194,9 @@
                     ></td
                   >
                   <td data-label={t('admin.tiers.members.until')}
-                    >{#if m.paidThrough}{@const at = day(m.paidThrough)}<time
-                        datetime={at.iso}
-                        title={at.full}>{at.text}</time
-                      >{:else}{t('admin.giving.status.pending')}{/if}{#if m.cancelAtPeriodEnd}
+                    >{#if m.paidThrough}{@const at = day(m.paidThrough)}<Moment {at} />{:else}{t(
+                        'admin.giving.status.pending'
+                      )}{/if}{#if m.cancelAtPeriodEnd}
                       <Badge tone="warning">{t('admin.tiers.members.stops')}</Badge>{/if}</td
                   ></tr
                 >

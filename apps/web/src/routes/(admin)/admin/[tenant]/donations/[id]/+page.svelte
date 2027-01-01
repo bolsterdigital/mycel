@@ -10,8 +10,9 @@
     PageHeader,
     Section,
     Table,
+    Moment,
   } from '#lib/admin/ui/index.js';
-  import { formatWhen } from '#lib/admin/format.js';
+  import { formatMoment } from '#lib/admin/format.js';
   import { paymentStatus } from '#lib/admin/donations/giving.js';
   import { formatMoney } from '#lib/money.js';
   import { fill, refusalCopy, ui } from '../../../../../../i18n/index.js';
@@ -28,7 +29,7 @@
   );
   const now = new Date();
   const when = (iso: string) =>
-    formatWhen(iso, {
+    formatMoment(iso, {
       locale: data.locale,
       zone: data.timeZone,
       now,
@@ -123,9 +124,7 @@
         {#each data.ledger as entry (entry.id)}
           {@const at = when(entry.at)}
           <tr>
-            <th scope="row" data-label={t('admin.donations.date')}
-              ><time datetime={at.iso} title={at.full}>{at.text}</time></th
-            >
+            <th scope="row" data-label={t('admin.donations.date')}><Moment {at} /></th>
             <td data-label={t('admin.donations.status')}>{paymentStatus(t, entry.status)}</td>
             <td data-label={t('admin.donations.ledger.source')}>
               {t(`admin.giving.cause.${entry.cause}`)}{#if entry.who}

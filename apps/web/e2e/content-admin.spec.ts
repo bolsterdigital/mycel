@@ -1341,7 +1341,7 @@ test.describe('content-admin', () => {
     await expect(page).toHaveURL(`${edit}?done=schedule&locale=nl`);
     await publicationButton(page, 'Ingepland', 'rest');
     await openPublication(page);
-    await expect(nl).toContainText('Ingepland voor 2030-01-04 09:00');
+    await expect(nl).toContainText('Ingepland voor vrijdag 4 januari 2030 om 09:00');
 
     // Edited after planning: the pin stays on the old revision until the editor moves it.
     await closePublication(page);
@@ -1355,7 +1355,7 @@ test.describe('content-admin', () => {
     await expect(page).toHaveURL(`${edit}?saved`);
     await publicationButton(page, 'Publiceren…', 'action');
     await openPublication(page);
-    await expect(nl).toContainText('Ingepland voor 2030-01-04 09:00');
+    await expect(nl).toContainText('Ingepland voor vrijdag 4 januari 2030 om 09:00');
     await openPublication(page);
     await expect(nl).toContainText('Je bewerkt een nieuwere revisie');
     await expectNoAxeViolations(page);
@@ -1365,7 +1365,7 @@ test.describe('content-admin', () => {
       .click();
     await expect(page).toHaveURL(`${edit}?done=repin&locale=nl`);
     await openPublication(page);
-    await expect(nl).toContainText('Ingepland voor 2030-01-04 09:00');
+    await expect(nl).toContainText('Ingepland voor vrijdag 4 januari 2030 om 09:00');
     await expect(nl).not.toContainText('Je bewerkt een nieuwere revisie');
 
     // A time in the past is core's refusal, worded in the panel's terms.

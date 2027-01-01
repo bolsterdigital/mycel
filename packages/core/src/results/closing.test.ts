@@ -239,8 +239,8 @@ describe('the closing report', () => {
     const origin = new URL(uow.platform.platformOrigin).origin;
     expect(mailer.sent[0]?.stream).toBe('transactional');
     expect(text('admin@example.org')).toContain('29 signatures\n- 29% of the goal of 100');
-    expect(text('admin@example.org')).toContain('From December 8, 2026 to December 9, 2026');
-    expect(text('admin@example.org')).toContain('Best day: 17 on December 9, 2026');
+    expect(text('admin@example.org')).toContain('From 8 December 2026 to 9 December 2026');
+    expect(text('admin@example.org')).toContain('Best day: 17 on 9 December 2026');
     expect(text('admin@example.org')).toContain(
       `${origin}/admin/probe/campaigns/${campaignId}/result`
     );

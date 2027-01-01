@@ -1,7 +1,15 @@
 <script lang="ts">
   import { pickAny } from '@mycel/core';
-  import { PageHeader, Actions, Button, Table, Select, Field } from '#lib/admin/ui/index.js';
-  import { formatWhen } from '#lib/admin/format.js';
+  import {
+    PageHeader,
+    Actions,
+    Button,
+    Table,
+    Select,
+    Field,
+    Moment,
+  } from '#lib/admin/ui/index.js';
+  import { formatMoment } from '#lib/admin/format.js';
   import { ui, fill } from '../../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
   let { data }: PageProps = $props();
@@ -77,16 +85,14 @@
       ]}
     >
       {#snippet rows()}{#each data.page.submissions as row (row.id)}
-          {@const at = formatWhen(row.createdAt, {
+          {@const at = formatMoment(row.createdAt, {
             locale: data.locale,
             zone: data.timeZone,
             relative: data.dateFormat !== 'absolute',
           })}
           <tr
             ><th scope="row" data-label={t('admin.donations.date')}
-              ><a href="{data.base}/{row.id}"
-                ><time datetime={row.createdAt} title={at.full}>{at.text}</time></a
-              ></th
+              ><a href="{data.base}/{row.id}"><Moment {at} /></a></th
             >
             <td data-label={t('admin.supporters.email')}>{row.email}</td>
             <td data-label={t('admin.forms.values')}

@@ -8,7 +8,7 @@
 // Rejected: the membership buttons the brief names for later (change, pause, cancel): until the
 // ledger offers them (ADR 005) the page states the access and offers nothing that pretends to.
 
-import { pickAny, useCases, type Principal, type ReaderAccount } from '@mycel/core';
+import { pickAny, useCases, type Principal, type ReaderAccount, dateLocale } from '@mycel/core';
 import { fill, plural, ui } from '../../../i18n/index.js';
 import { runtime } from '../runtime.js';
 import { sitePath, type Site } from '../site.js';
@@ -36,8 +36,8 @@ export async function readerAccountView(
   const t = ui(locale);
   const account: ReaderAccount = await invoker.run(useCases.getReaderAccount, reader, {});
   const { timeZone } = (await invoker.run(useCases.getSiteGeneral, readerVisitor(site), {})).value;
-  const day = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone });
-  const moment = new Intl.DateTimeFormat(locale, {
+  const day = new Intl.DateTimeFormat(dateLocale(locale), { dateStyle: 'long', timeZone });
+  const moment = new Intl.DateTimeFormat(dateLocale(locale), {
     dateStyle: 'long',
     timeStyle: 'short',
     timeZone,

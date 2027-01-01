@@ -33,8 +33,12 @@ describe('admin time', () => {
   it('round-trips through the form value and names the zone only when asked', () => {
     const at = new Date('2026-11-02T08:15:00Z');
     expect(fromLocalInput(localInput(at, AMS), AMS)).toEqual(at);
-    expect(localLabel(at, AMS)).toBe('2026-11-02 09:15');
-    expect(localLabel(at, 'Asia/Tokyo', true)).toBe('2026-11-02 17:15 (Asia/Tokyo)');
+    expect(localLabel(at.toISOString(), { locale: 'nl', zone: AMS, named: false })).toBe(
+      '2 november 2026 om 09:15'
+    );
+    expect(
+      localLabel(at.toISOString(), { locale: 'nl', zone: 'Asia/Tokyo', named: true, weekday: true })
+    ).toBe('maandag 2 november 2026 om 17:15 (Asia/Tokyo)');
   });
 });
 

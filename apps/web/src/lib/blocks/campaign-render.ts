@@ -2,6 +2,7 @@
 // rules 2 and 5): when a not yet open campaign opens, in the site's words, and the landing page's
 // campaign as its layout shows it. Apart from resolve.ts, which stands at its size ceiling.
 
+import { longDate } from '@mycel/core';
 import type { CampaignPhase, LandingCampaign } from '@mycel/core';
 import type { RenderForm, RenderLanding } from './model.js';
 
@@ -26,8 +27,7 @@ export function opensOf(
   timeZone: string
 ): RenderLanding['opens'] {
   if (phase !== 'upcoming' || !opensAt) return null;
-  const label = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone });
-  return { iso: opensAt, label: label.format(new Date(opensAt)) };
+  return { iso: opensAt, label: longDate(new Date(opensAt), locale, timeZone) };
 }
 
 export function renderLanding(

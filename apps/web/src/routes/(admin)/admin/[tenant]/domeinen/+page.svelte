@@ -41,14 +41,13 @@
     PageHeader,
     Section,
   } from '#lib/admin/ui/index.js';
-  import { formatWhen } from '#lib/admin/format.js';
+  import { formatFull } from '#lib/admin/format.js';
   import { fill, plural, ui, refusalCopy } from '../../../../../i18n/index.js';
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
   const t = $derived(ui(data.locale));
 
-  const when = (iso: string | null) => (iso ? `${iso.slice(0, 16).replace('T', ' ')} UTC` : null);
   const failed = $derived(form && 'error' in form ? form : null);
   const done = $derived(form && 'done' in form && form.done ? form : null);
   const verifies = $derived(form && 'verifies' in form ? form.verifies : []);
@@ -63,8 +62,7 @@
   });
 
   const sendingCheck = $derived(form && 'sendingCheck' in form ? form.sendingCheck : null);
-  const moment = (iso: string) =>
-    formatWhen(iso, { locale: data.locale, zone: data.timeZone, relative: false }).text;
+  const moment = (iso: string) => formatFull(iso, { locale: data.locale, zone: data.timeZone });
   const PURPOSE = {
     dkim: 'admin.domains.sending.purpose.dkim',
     return_path: 'admin.domains.sending.purpose.return_path',
@@ -486,7 +484,7 @@
         ? t('admin.domains.checks.none')
         : fill(
             t(h.checkFailures > 0 ? 'admin.domains.checks.failing' : 'admin.domains.checks.ok'),
-            { when: when(h.lastCheckedAt) ?? '', n: h.checkFailures }
+            { when: h.lastCheckedAt ? moment(h.lastCheckedAt) : '', n: h.checkFailures }
           )}
     </p>
   {/if}

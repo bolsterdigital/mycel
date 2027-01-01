@@ -9,6 +9,7 @@
 // Rejected: `Intl`'s compact notation ("3.2K"), which is no plain language, and one bar component
 // that formats for itself (its rules would only be testable through HTML).
 
+import { dateLocale } from '@mycel/core';
 import type { AnnouncementKind, ResolvedAnnouncement } from '@mycel/core';
 import { fill, plural, ui, type PluralKey, type Ui, type UiKey } from '../../i18n/index.js';
 import type { CampaignTally } from '../campaign-count.js';
@@ -117,7 +118,7 @@ function dateOf(startsAt: string, t: Ui): AnnouncementDate {
   // It is the site's own clock already: read and written as UTC, no zone moves it.
   const at = new Date(`${startsAt}:00Z`);
   const part = (options: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat(t.lang, { ...options, timeZone: 'UTC' }).format(at);
+    new Intl.DateTimeFormat(dateLocale(t.lang), { ...options, timeZone: 'UTC' }).format(at);
   const time = part({ timeStyle: 'short' });
   const date = part({ weekday: 'long', day: 'numeric', month: 'long' });
   return {
