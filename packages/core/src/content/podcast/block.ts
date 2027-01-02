@@ -27,7 +27,7 @@ export const podcastDefinition: BlockDefinition<typeof PodcastProps, 1> = {
   fields: [
     { key: 'podcastId', kind: 'reference', to: 'podcast' },
     { key: 'width', kind: 'choice', options: PODCAST_WIDTHS, initial: 'wide' },
-    { key: 'showDescription', kind: 'boolean' },
+    { key: 'showDescription', kind: 'boolean', initial: true },
   ],
   variants: { width: PODCAST_WIDTHS },
   localized: () => [],

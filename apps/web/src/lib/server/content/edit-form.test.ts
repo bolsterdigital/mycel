@@ -87,7 +87,7 @@ function inputsOf(
       case 'choice':
         return [other(n, f.options)];
       case 'boolean':
-        return [[n, 'on']];
+        return [[n, f.initial ? '' : 'on']];
       case 'actions':
         return Array.from({ length: f.max }, (_, i): [string, string][] => [
           ...locales.map((l): [string, string] => [`${n}.${i}.label.${l}`, 'x']),
@@ -370,6 +370,11 @@ describe('the one edit form', () => {
     const image = pendingBlock('image', 'end', null, [])!;
     const picked = { ...pendingView(image, ['nl']).values, 'new.p.mediaId': 'm1' };
     expect(pendingUntouched(image, postedValues(picked), LOCALES)).toBe(false);
+    // A box that starts ticked, as the schema has it: posting it unticked is input.
+    const team = pendingBlock('people-grid', 'end', null, [])!;
+    const { 'new.p.showRole': role, ...unticked } = pendingView(team, ['nl']).values;
+    expect(role).toBe('on');
+    expect(pendingUntouched(team, postedValues(unticked), LOCALES)).toBe(false);
   });
 
   it('starts the edition overview choices as articles or upcoming events', () => {

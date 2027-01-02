@@ -80,7 +80,7 @@ export async function exerciseImagePlacement(page: Page) {
       blocks: [
         {
           type: 'people-grid',
-          version: 1,
+          version: 2,
           props: { source: 'selection', people: [{ personId: person.id }] },
         },
         {

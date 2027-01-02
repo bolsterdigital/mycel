@@ -49,7 +49,7 @@ export async function loadPersonPage(site: Site, slug: string, locale: string, o
       )
     ).hero;
   const timeZone = (await invoker.run(useCases.getSiteGeneral, reader, {})).value.timeZone;
-  const portrait = await image(result.person.imageId);
+  const portrait = await image(result.person.imageId, result.person.imagePlacement);
   const articles = await Promise.all(
     result.articles.map(async (article) => ({
       ...article,
@@ -59,6 +59,8 @@ export async function loadPersonPage(site: Site, slug: string, locale: string, o
       ),
       image: await image(article.featuredImageId, article.featuredPlacement),
       date: overviewWhen({ event: null, date: article.firstPublishedAt }, locale, timeZone).date,
+      summary: article.lead,
+      restricted: article.access !== 'public',
       recording: cardRecording(article.recording, locale),
     }))
   );
@@ -80,6 +82,7 @@ export async function loadPersonPage(site: Site, slug: string, locale: string, o
     portrait,
     placeholder: await cardPlaceholder(site, sitePath(site, '')),
     articles,
+    total: new Intl.NumberFormat(locale).format(result.total),
     base: sitePath(site, ''),
     // In the view, so its ETag knows the bar this page shows, or its absence (ADR 045 rule 10).
     announcement: await siteBar(site, locale, { path }),

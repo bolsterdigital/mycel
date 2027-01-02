@@ -155,7 +155,7 @@ function fieldValues(
       out[name] = typeof value === 'string' ? value : (field.initial ?? field.options[0] ?? '');
       return;
     case 'boolean':
-      if (value === true) out[name] = 'on';
+      if (value === true || (value === undefined && field.initial)) out[name] = 'on';
       return;
     case 'actions': {
       const actions = Array.isArray(value) ? (value as Props[]) : [];

@@ -16,6 +16,7 @@ import { Locale } from '../i18n/locale.js';
 import { BLOCK_DEFINITIONS, type BlockDefinition, type LocalField } from './block-types.js';
 import { CtaV1Props, CtaV2Props, CtaV3Props } from './blocks/cta-schema.js';
 import { setsRowsWide } from './blocks/row.js';
+import { PeopleGridV1Props } from './people/grid-block.js';
 import type { RichTextDoc } from './rich-text.js';
 
 export * from './block-types.js';
@@ -167,6 +168,16 @@ const GalleryV1 = z
   })
   .strict();
 
+const PeopleGridV1 = z
+  .object({
+    id: BlockId.optional(),
+    name: BlockNamePatch.optional(),
+    type: z.literal('people-grid'),
+    version: z.literal(1),
+    props: PeopleGridV1Props,
+  })
+  .strict();
+
 /** Upgrade historical blocks for revision and pattern reads without rewriting stored content. */
 export function upgradeBlockVersions(document: unknown): unknown {
   if (!document || typeof document !== 'object' || !('blocks' in document)) return document;
@@ -190,6 +201,11 @@ export function upgradeBlockVersions(document: unknown): unknown {
         const old = GalleryV1.parse(block);
         const variant = old.props.variant === 'row' ? 'carousel' : 'grid';
         return { ...old, version: 2, props: { ...old.props, variant } };
+      }
+      if (value.type === 'people-grid' && value.version === 1) {
+        const old = PeopleGridV1.parse(block);
+        const { columns: _, ...props } = old.props;
+        return { ...old, version: 2, props };
       }
       return block;
     }),

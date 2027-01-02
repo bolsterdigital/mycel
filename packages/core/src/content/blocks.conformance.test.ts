@@ -78,7 +78,12 @@ function localeKeysOf(value: unknown, out: string[][] = []): string[][] {
 
 describe('block registry', () => {
   it('lists every type once and gives each its current version and examples', () => {
-    const versioned: Partial<Record<BlockType, number>> = { faq: 2, cta: 4, gallery: 2 };
+    const versioned: Partial<Record<BlockType, number>> = {
+      faq: 2,
+      cta: 4,
+      gallery: 2,
+      'people-grid': 2,
+    };
     expect(new Set(BLOCK_TYPES).size).toBe(BLOCK_TYPES.length);
     for (const type of BLOCK_TYPES) {
       expect(BLOCK_DEFINITIONS[type].version).toBe(versioned[type] ?? 1);
@@ -194,6 +199,45 @@ describe('gallery v1 read conversion', () => {
     expect(() => upgradeBlockVersions({ blocks: [old({ variant: 'carousel' })] })).toThrow();
     const row = { ...old({ variant: 'row' }), version: 2 };
     expect(ContentDocument.safeParse({ ...docOf([]), blocks: [row] }).success).toBe(false);
+  });
+});
+
+describe('people-grid v1 read conversion', () => {
+  const person = EXAMPLE_IDS.item;
+  const old = (props: object = {}) => ({
+    id: 'people-legacy',
+    name: { nl: 'De redactie' },
+    type: 'people-grid',
+    version: 1,
+    props: { source: 'selection', people: [{ personId: person }], ...props },
+  });
+
+  it.each([
+    ['a stored choice', { columns: '4', showBio: false, showRole: false }, false, false],
+    ['the old defaults', {}, true, true],
+  ])('drops the columns of %s and keeps what it shows', (_name, props, showBio, showRole) => {
+    const before = { ...docOf([]), blocks: [old(props)] };
+    const bytes = JSON.stringify(before);
+    const upgraded = upgradeBlockVersions(before);
+    const [block] = ContentDocument.parse(upgraded).blocks;
+    expect(block).toMatchObject({
+      id: 'people-legacy',
+      name: { nl: 'De redactie' },
+      version: 2,
+      props: { people: [{ personId: person }], showBio, showRole, showContact: false },
+    });
+    expect(block?.props).not.toHaveProperty('columns');
+    expect(blockReferenceRows([block!])).toEqual([
+      { blockId: 'people-legacy', type: 'person', refId: person },
+    ]);
+    expect(upgradeBlockVersions(upgraded)).toEqual(upgraded);
+    expect(JSON.stringify(before)).toBe(bytes);
+  });
+
+  it('refuses a column count nobody could store and one in the new version', () => {
+    expect(() => upgradeBlockVersions({ blocks: [old({ columns: '5' })] })).toThrow();
+    const late = { ...old({ columns: '3' }), version: 2 };
+    expect(ContentDocument.safeParse({ ...docOf([]), blocks: [late] }).success).toBe(false);
   });
 });
 
@@ -324,6 +368,22 @@ describe('field descriptions (brief content-editor § B)', () => {
             (d.variants as Record<string, readonly string[]>)[f.key]
           );
     }
+  });
+
+  it('starts a new form on the defaults of the schema', () => {
+    const differ = BLOCK_TYPES.flatMap((type) => {
+      const shape = shapeOf(BLOCK_DEFINITIONS[type].props)!;
+      return BLOCK_DEFINITIONS[type].fields.flatMap((f) => {
+        if (f.kind !== 'choice' && f.kind !== 'boolean') return [];
+        const unset = shape[f.key]!.safeParse(undefined);
+        const shown = f.kind === 'choice' ? (f.initial ?? f.options[0]) : (f.initial ?? false);
+        // A prop without a default is the editor's to choose, and an omitted one reads as unset.
+        return !unset.success || unset.data === undefined || unset.data === shown
+          ? []
+          : [`${type}.${f.key} shows ${shown}, stores ${String(unset.data)}`];
+      });
+    });
+    expect(differ).toEqual([]);
   });
 });
 

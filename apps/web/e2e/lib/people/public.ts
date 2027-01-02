@@ -15,6 +15,19 @@ export async function exercisePublicPeople(page: Page) {
     await expect(page.locator('html')).toHaveAttribute('lang', locale);
     await expect(page.locator('h1')).toHaveText('Sam de Vries');
     expect(await page.locator('main img').count()).toBeGreaterThanOrEqual(2);
+    // A small square portrait beside the name, then a line and what they wrote, with its feed.
+    const boxOf = async (selector: string) => (await page.locator(selector).boundingBox())!;
+    const [portrait, name] = [await boxOf('.person-portrait'), await boxOf('h1')];
+    expect([portrait.width, portrait.height, name.x - portrait.x]).toEqual([136, 136, 164]);
+    await expect(page.locator('main h2')).toHaveText(/^(Artikelen|Articles) [1-9]\d*$/);
+    const follow = locale === 'nl' ? 'Volg via RSS' : 'Follow via RSS';
+    await expect(page.getByRole('link', { name: follow })).toHaveAttribute(
+      'href',
+      (await page
+        .locator('link[rel="alternate"][type="application/rss+xml"]')
+        .last()
+        .getAttribute('href'))!
+    );
     const body = await response!.text();
     expect(body).not.toMatch(/(?<!public-)sam@probe\.test/);
     expect(body).toContain('public-sam@probe.test');
@@ -36,6 +49,8 @@ export async function exercisePublicPeople(page: Page) {
       await page.setViewportSize(NARROW);
       await setTextSize(page, '200%');
       await layoutGate(page, `profile-${locale}-320-200`, 'main');
+      const above = await boxOf('.person-portrait');
+      expect(above.y + above.height).toBeLessThan((await boxOf('h1')).y);
       await expectNoAxeViolations(page);
       await page.screenshot({
         path: test.info().outputPath(`profile-${locale}-320-200.png`),

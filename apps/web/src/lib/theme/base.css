@@ -39,6 +39,7 @@
 @import './blocks/podcast.css' layer(components);
 @import './blocks/form-split.css' layer(components);
 @import './blocks/membership-plan.css' layer(components);
+@import './blocks/people.css' layer(components);
 @import './blocks/chart.css' layer(components);
 @import './site-chrome.css' layer(components);
 @import './chrome/announcement.css' layer(components);
@@ -355,7 +356,7 @@
     inline-size: 3rem;
     block-size: 3rem;
     object-fit: cover;
-    border-radius: 50%;
+    border-radius: var(--radius);
     vertical-align: middle;
     margin-inline-end: 0.5em;
   }

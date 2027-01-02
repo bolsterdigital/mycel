@@ -34,7 +34,21 @@ const BELOW_WIDE = `(min-width: 64rem) calc(100vw - ${2 * GUTTER_REM.max}rem), $
 // at most 31% and 46% of it.
 const CARDS_BELOW = `(min-width: 57.6rem) 31vw, (min-width: 37.9rem) 46vw, ${NARROW}`;
 
-const PEOPLE_BELOW = `(min-width: 33.6rem) 47vw, ${NARROW}`;
+/** A person's portrait is a square: small beside the text of a row, larger on their own page
+ *  (theme/blocks/people.css). */
+export const PORTRAIT_REM = { row: 4.5, page: 8.5, pageNarrow: 5.5 } as const;
+export const PERSON_PAGE_SIZES = `(min-width: 42.7rem) ${PORTRAIT_REM.page}rem, ${PORTRAIT_REM.pageNarrow}rem`;
+/** A landscape photo fills the square from its height, so its file is wider than the square: by its
+ *  ratio, up to twice, or a face is a third too soft on a sharp screen. */
+export const portraitSizes = (sizes: string, photo: { width: number; height: number }) => {
+  const ratio = Math.min(2, photo.width / photo.height);
+  return ratio <= 1
+    ? sizes
+    : sizes
+        .split(', ')
+        .map((step) => step.replace(/\S+$/, (length) => `calc(${ratio.toFixed(2)} * ${length})`))
+        .join(', ');
+};
 
 /** The shape of an image in a row, which decides how wide its box is (theme/blocks/row.css). */
 export type RowShape = 'landscape' | 'square' | 'portrait';
@@ -135,11 +149,17 @@ function sizesOn(wideRem: number) {
       wide: `${from} ${((wideRem - 3) / 3).toFixed(1)}rem, ${CARDS_BELOW}`,
       full: '(min-width: 54rem) 33vw, (min-width: 35.5rem) 50vw, 100vw',
     },
-    // A people grid's cards are narrower at their smallest, 15rem, so four stand on the wide rail.
+    // The portraits of a people grid: three beside each other from a grid of 31.5rem, four from
+    // 42.5rem, five from 53.5rem, and rows with a small one below that and beside a bio.
     people: {
-      '2': `${from} ${((wideRem - 1.5) / 2).toFixed(1)}rem, ${PEOPLE_BELOW}`,
-      '3': `${from} ${((wideRem - 3) / 3).toFixed(1)}rem, (min-width: 51.2rem) 31vw, ${PEOPLE_BELOW}`,
-      '4': `${from} ${((wideRem - 4.5) / 4).toFixed(1)}rem, (min-width: 68.5rem) 24vw, (min-width: 51.2rem) 31vw, ${PEOPLE_BELOW}`,
+      rows: `${PORTRAIT_REM.row}rem`,
+      grid: [
+        `${from} ${((wideRem - 6) / 5).toFixed(1)}rem`,
+        '(min-width: 57.1rem) 17.5vw',
+        '(min-width: 45.4rem) 21.5vw',
+        '(min-width: 33.6rem) 29vw',
+        `${PORTRAIT_REM.row}rem`,
+      ].join(', '),
     },
     // The lead story of an opening: two thirds of the rail beside the headlines, once the block
     // has room for two columns (overview.css), else the whole rail.
