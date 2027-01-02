@@ -1,7 +1,7 @@
 <!-- A mail as it would arrive, and where its words come from. -->
 <script lang="ts">
   import type { ResolvedFormMail } from '@mycel/core';
-  import { ui } from '../../../i18n/index.js';
+  import { ui } from '../../../../i18n/index.js';
 
   let { copy, locale }: { copy: ResolvedFormMail; locale: string } = $props();
   const t = $derived(ui(locale));

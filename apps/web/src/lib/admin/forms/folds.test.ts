@@ -9,8 +9,8 @@ import { render } from 'svelte/server';
 import type { FormDefinition, FormField, FormMailAction, FormMailTemplate } from '@mycel/core';
 import Condition from './Condition.svelte';
 import Feeds from './Feeds.svelte';
-import Mail from './Mail.svelte';
-import NotificationEditor from './NotificationEditor.svelte';
+import Mail from './mail/Mail.svelte';
+import NotificationEditor from './mail/NotificationEditor.svelte';
 
 const both = (nl: string, en: string) => ({ nl, en });
 const fields: FormField[] = [

@@ -4,9 +4,9 @@
      (NotificationEditor.svelte). Folded are the templates, which most forms have none of, and a
      condition. -->
 <script lang="ts">
-  import '../navigation/menu-list.css';
-  import { Actions, Button, Checkbox, Field, Fold, Notice, RowAction } from '../ui/index.js';
-  import { fill, ui } from '../../../i18n/index.js';
+  import '../../navigation/menu-list.css';
+  import { Actions, Button, Checkbox, Field, Fold, Notice, RowAction } from '../../ui/index.js';
+  import { fill, ui } from '../../../../i18n/index.js';
   import {
     JOINING_KINDS,
     pickAny,
@@ -14,11 +14,11 @@
     type FormMailState,
     type FormMailAction,
   } from '@mycel/core';
-  import AdminScript from '../trusted/AdminScript.svelte';
-  import { settingsDestination, type SettingsDraft } from './settings-navigation.js';
-  import Condition from './Condition.svelte';
-  import CopyFields from './CopyFields.svelte';
-  import { conditionText } from './field-list.js';
+  import AdminScript from '../../trusted/AdminScript.svelte';
+  import { settingsDestination, type SettingsDraft } from '../settings-navigation.js';
+  import Condition from '../Condition.svelte';
+  import CopyFields from '../CopyFields.svelte';
+  import { conditionText } from '../field-list.js';
 
   let {
     form,

@@ -3,8 +3,8 @@
   import { page } from '$app/state';
   import { Actions, Button, Icon, Notice, Section } from '#lib/admin/ui/index.js';
   import { settingsContext, settingsDestination } from '#lib/admin/forms/settings-navigation.js';
-  import MailCopy from '#lib/admin/forms/MailCopy.svelte';
-  import NotificationEditor from '#lib/admin/forms/NotificationEditor.svelte';
+  import MailCopy from '#lib/admin/forms/mail/MailCopy.svelte';
+  import NotificationEditor from '#lib/admin/forms/mail/NotificationEditor.svelte';
   import { ui, refusalCopy } from '../../../../../../../../../i18n/index.js';
   import SettingsFrame from '../../SettingsFrame.svelte';
   import type { PageProps } from './$types';

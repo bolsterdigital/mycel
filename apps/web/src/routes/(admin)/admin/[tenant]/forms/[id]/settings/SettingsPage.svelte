@@ -4,10 +4,10 @@
   import { formDefinitionName, pick } from '@mycel/core';
   import { Actions, Button, Field, Section } from '#lib/admin/ui/index.js';
   import { mailEditor, settingsContext } from '#lib/admin/forms/settings-navigation.js';
-  import Mail from '#lib/admin/forms/Mail.svelte';
+  import Mail from '#lib/admin/forms/mail/Mail.svelte';
   import CopyFields from '#lib/admin/forms/CopyFields.svelte';
-  import MailCopy from '#lib/admin/forms/MailCopy.svelte';
-  import SampleFields from '#lib/admin/forms/SampleFields.svelte';
+  import MailCopy from '#lib/admin/forms/mail/MailCopy.svelte';
+  import SampleFields from '#lib/admin/forms/mail/SampleFields.svelte';
   import SettingsFrame from './SettingsFrame.svelte';
   import { ui } from '../../../../../../../i18n/index.js';
   import type { PageProps } from '../$types';

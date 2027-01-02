@@ -1,7 +1,7 @@
 <!-- An answer to try for each field of a form: what the preview of its mail fills in. -->
 <script lang="ts">
   import { pickAny, type FormDefinition } from '@mycel/core';
-  import { Checkbox, Field } from '../ui/index.js';
+  import { Checkbox, Field } from '../../ui/index.js';
 
   let {
     form,

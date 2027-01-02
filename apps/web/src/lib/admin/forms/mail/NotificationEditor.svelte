@@ -13,14 +13,22 @@
     type FormMailAction,
     type FormMailState,
   } from '@mycel/core';
-  import { Actions, Button, Checkbox, ConfirmAction, Field, Fieldset, Fold } from '../ui/index.js';
-  import { ui } from '../../../i18n/index.js';
-  import AdminScript from '../trusted/AdminScript.svelte';
-  import Condition from './Condition.svelte';
-  import CopyFields from './CopyFields.svelte';
+  import {
+    Actions,
+    Button,
+    Checkbox,
+    ConfirmAction,
+    Field,
+    Fieldset,
+    Fold,
+  } from '../../ui/index.js';
+  import { ui } from '../../../../i18n/index.js';
+  import AdminScript from '../../trusted/AdminScript.svelte';
+  import Condition from '../Condition.svelte';
+  import CopyFields from '../CopyFields.svelte';
   import SampleFields from './SampleFields.svelte';
-  import TextLanguage from './panel/TextLanguage.svelte';
-  import type { SettingsDraft } from './settings-navigation.js';
+  import TextLanguage from '../panel/TextLanguage.svelte';
+  import type { SettingsDraft } from '../settings-navigation.js';
 
   let {
     form,
