@@ -81,7 +81,7 @@ ADR 047. A site is open when its own setting (`tenant.visibility.get` and `.upda
 ADR 047 rules 5 to 7 and 11. A member of the team opens a site, closed or open, with a pass. Every link to the site in the admin begins one:
 
 1. `/_pass` on the site sets a cookie with a secret (30 minutes) and redirects to `/admin/<slug>/pass?state=<hash of the secret>`. A browser whose pass stands goes straight to the page.
-2. The admin requires the ordinary login and membership and redirects to `/_pass/enter?code=…` on the site's primary hostname. The code works once, for one minute. On an open site whoever is not signed in as a member goes back without a code, so to the page itself, and meets no login.
+2. The admin requires the ordinary login and membership and redirects to `/_pass/enter?code=…` on the site's primary hostname. The code works once, for one minute. On an open site whoever is not signed in as a member goes back without a code, so to the page itself, and meets no login. A member whose login lacks the second step this site asks for is told so, as on any screen of the admin.
 3. The site exchanges code and secret for the pass cookie (`__Host-mycel_view`, 12 hours), empties what this browser had cached of it (`Clear-Site-Data`) and returns to the page the member asked for.
 
 Answers to a pass holder are `private, no-store`: on a closed site all of them, on an open one its pages, since nothing else asks for the pass there. A pass ends with the membership and with the operator's erasure; five per operator and site, the oldest goes first. Over plain HTTP, in development, the cookies have no `__Host-` prefix, and in the path form they are limited to the site's own path.

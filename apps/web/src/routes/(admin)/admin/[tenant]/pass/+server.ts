@@ -5,16 +5,24 @@
 //
 // An open site refuses nobody, so there is no login in front of it either. The admin's links to the
 // site lead here, and a member who passes one on sends its reader to the page, not to a login:
-// without a session and a membership the way goes back to the site, without a code. Rejected: telling
-// a member from a reader on the site's address (it knows nobody, and the admin sends no referrer).
+// without a session and a membership the way goes back to the site, without a code. A member whose
+// login has a step too few for this site is told so, as on any screen (ADR 015 rule 10). Rejected:
+// telling a member from a reader on the site's address (it knows nobody, and the admin sends no
+// referrer).
 //
 // A GET that writes: it is the redirect of a login, like the OIDC callback, and what a foreign page
 // could cause with it is a code nobody can use. Not a use case, like a session (rule 7), so a
 // suspended site stays viewable.
 
 import { redirect } from '@sveltejs/kit';
-import { SITE_PASS_PATH, SITE_PASS_STATE, issueSitePassCode, siteIsOpen } from '@mycel/core';
-import { adminMediaPrincipal, requireTenantPrincipal } from '#lib/server/admin/admin.js';
+import {
+  SITE_PASS_PATH,
+  SITE_PASS_STATE,
+  issueSitePassCode,
+  operatorAccess,
+  siteIsOpen,
+} from '@mycel/core';
+import { requireTenantPrincipal } from '#lib/server/admin/admin.js';
 import { refuse } from '#lib/server/http/refuse.js';
 import { runtime } from '#lib/server/runtime.js';
 import { absoluteSiteUrl, adminSiteUrls } from '#lib/server/site.js';
@@ -23,11 +31,12 @@ import type { RequestHandler } from './$types';
 const ENTER = `${SITE_PASS_PATH}/enter`;
 
 /** For whoever is no signed-in member: the way back to this site while it is open, else null. */
-async function backToOpenSite(locals: App.Locals, slug: string): Promise<string | null> {
-  if (await adminMediaPrincipal(locals, slug)) return null;
+async function backToOpenSite({ session }: App.Locals, slug: string): Promise<string | null> {
   const rt = runtime();
   const tenant = await rt.tenants.findBySlug(slug);
   if (!tenant) return null;
+  if (session && (await operatorAccess(rt.identity, session, tenant.id)) !== 'not_a_member')
+    return null;
   const access = await rt.identity.tenantAccess(tenant.id);
   return siteIsOpen(access) ? absoluteSiteUrl({ tenant, form: 'hostname', access }, ENTER) : null;
 }

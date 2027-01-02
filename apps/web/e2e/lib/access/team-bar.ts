@@ -210,12 +210,14 @@ export async function exerciseTeamBar(page: Page, browser: Browser) {
     expect(await answer(outside.request, url, sent)).toEqual(before);
   expect(before.html).not.toContain('site-strip');
 
-  // Whoever was sent the admin's own link to the page gets the page.
-  const reader = await outside.newPage();
-  await reader.goto(`${site.origin}/_pass?return=${encodeURIComponent(PATH.nl)}`);
-  await expect(reader).toHaveURL(url);
-  await expect(reader.getByRole('heading', { level: 1, name: COPY.nl.title })).toBeVisible();
-  await expect(barOf(reader, 'nl')).toHaveCount(0);
+  // Whoever follows the admin's own link gets the page: the reader it was sent to, and who is
+  // logged in but no longer of this team. (A member with a login step too few: second-step.ts.)
+  for (const reader of [await outside.newPage(), page]) {
+    await reader.goto(`${site.origin}/_pass?return=${encodeURIComponent(PATH.nl)}`);
+    await expect(reader).toHaveURL(url);
+    await expect(reader.getByRole('heading', { level: 1, name: COPY.nl.title })).toBeVisible();
+    await expect(barOf(reader, 'nl')).toHaveCount(0);
+  }
   await outside.close();
 }
 
