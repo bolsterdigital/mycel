@@ -224,32 +224,53 @@ describe('theme tokens', () => {
     }
   });
 
-  it('keeps a caption readable on the page, lighter than muted text where there is room', () => {
-    for (const theme of Object.values(THEME_PRESETS)) {
-      const css = themeCss(resolveTheme({ ...theme }));
-      const [, caption] = /--color-caption-fg: (#[a-f0-9]{6});/i.exec(css)!;
-      const [, muted] = /--color-muted-fg: (#[a-f0-9]{6});/i.exec(css)!;
-      const [, page] = /--color-body-bg: (#[a-f0-9]{6});/i.exec(css)!;
-      expect(contrastRatio(caption!, page!)).toBeGreaterThanOrEqual(4.5);
-      expect(contrastRatio(caption!, page!)).toBeLessThanOrEqual(contrastRatio(muted!, page!));
-    }
+  // Measured with apca-w3 (not a dependency: its licence), so both caption colours are held to Lc 75.
+  it('gives a caption the quietest colour that still reads as small text', () => {
+    const caption = (role: 'body' | 'surface', start: string, text: string, background: string) => {
+      const theme = structuredClone(DEFAULT_THEME);
+      theme.palettes.light[role] = { foreground: text, background };
+      if (role === 'body') theme.palettes.light.muted = { foreground: start, background };
+      const name = role === 'body' ? 'caption-fg' : 'surface-caption-fg';
+      return new RegExp(`--color-${name}: (#[a-f0-9]{6});`, 'i').exec(themeCss(theme))![1];
+    };
+    // On the page it starts from the muted colour. Lc 80.7, and 79.5 where muted itself stops at
+    // 72.6; then three dark pages: Lc -76.7, -77.3 and -76.7, where muted stops at -61.1, -50.3
+    // and -73.8 and the caption was -40.4, -35.2 and -48.1 until 2027-01.
+    for (const [start, text, page, colour] of [
+      ['#55555c', '#1b1b1f', '#ffffff', '#616167'],
+      ['#505050', '#111111', '#e5e5e5', '#3e3e3e'],
+      ['#b4b4bb', '#f2f2f0', '#16161a', '#cfcfd2'],
+      ['#94a3b8', '#e2e8f0', '#0f1b2a', '#c9d2de'],
+      ['#c7cad1', '#f4f5f4', '#141312', '#cccfd5'],
+    ] as const)
+      expect(caption('body', start, text, page), `${start} on ${page}`).toBe(colour);
+    // On a surface it starts from the text: Lc 80.2, -78.2 and -77.6. The last text stops at Lc
+    // 71.6 itself (4.5:1, which a theme may have), so its caption has that colour and no less.
+    for (const [text, surface, colour] of [
+      ['#1b1b1f', '#f3f3f0', '#515153'],
+      ['#f2f2f0', '#24242a', '#d5d5d4'],
+      ['#e2e8f0', '#16263a', '#ced5de'],
+      ['#767676', '#ffffff', '#767676'],
+    ] as const)
+      expect(caption('surface', text, text, surface), `${text} on ${surface}`).toBe(colour);
   });
 
-  it('softens the video caption on its surface in both palettes and keeps AA contrast', () => {
-    const boundary = structuredClone(DEFAULT_THEME);
-    boundary.palettes.light.surface = { foreground: '#767676', background: '#ffffff' };
-    for (const theme of [DEFAULT_THEME, ...Object.values(THEME_PRESETS), boundary]) {
-      const css = themeCss(theme);
-      const palettes = css.split(':root {').slice(1);
-      for (const [index, mode] of (['light', 'dark'] as const).entries()) {
-        const { foreground, background } = theme.palettes[mode].surface;
-        const caption = /--color-surface-caption-fg: (#[a-f0-9]{6});/i.exec(palettes[index]!)![1]!;
-        expect(contrastRatio(caption, background)).toBeGreaterThanOrEqual(4.5);
-        expect(contrastRatio(caption, background)).toBeLessThanOrEqual(
-          contrastRatio(foreground, background)
-        );
-        if (contrastRatio(foreground, background) > 5) expect(caption).not.toBe(foreground);
-      }
+  it('keeps a caption quieter than the text and at AA, on page and surface, light and dark', () => {
+    for (const theme of themes) {
+      const palettes = themeCss(theme).split(':root {').slice(1);
+      for (const [index, mode] of (['light', 'dark'] as const).entries())
+        for (const [name, role] of [
+          ['caption-fg', 'body'],
+          ['surface-caption-fg', 'surface'],
+        ] as const) {
+          const { foreground, background } = theme.palettes[mode][role];
+          const caption = new RegExp(`--color-${name}: (#[a-f0-9]{6});`).exec(
+            palettes[index]!
+          )![1]!;
+          const ratio = contrastRatio(caption, background);
+          expect(ratio, `${mode} ${name}`).toBeGreaterThanOrEqual(4.5);
+          expect(ratio, `${mode} ${name}`).toBeLessThan(contrastRatio(foreground, background));
+        }
     }
   });
 

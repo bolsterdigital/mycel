@@ -33,7 +33,7 @@ export function chartImageColours(theme: Pick<ResolvedTheme, 'palettes'>): Chart
   return {
     surface,
     ink,
-    muted: captionForeground(p.muted.foreground, surface),
+    muted: captionForeground(p.muted.foreground, p.body),
     line: mixColours(surface, ink, CHART_LINE_INK),
     grid: mixColours(surface, ink, CHART_GRID_INK),
     slots: chartColours(p),

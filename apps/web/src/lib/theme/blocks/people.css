@@ -108,8 +108,7 @@
   text-wrap: balance;
   hyphens: manual;
 }
-/* Smaller and lighter than the name, in the same ink: the caption colour reads at this size on none
-   of the themes measured (Lc 35 to 72 where small text needs 75). */
+/* Smaller and lighter than the name, in the same ink. */
 .person-card .person-role {
   margin-block-start: 0.1875rem;
   font-size: 0.875rem;
