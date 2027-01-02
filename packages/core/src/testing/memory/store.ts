@@ -11,7 +11,7 @@ import type { PresenceEntry } from '../../content/presence/model.js';
 
 import type { AuditEntry } from '../../audit/model.js';
 import type { SiteVisibility } from '../../visibility/model.js';
-import type { NewSitePass } from '../../visibility/ports.js';
+import type { NewSitePass, SitePass } from '../../visibility/ports.js';
 import type { Announcement } from '../../announcements/model.js';
 import type { NavigationRevision } from '../../navigation/ports.js';
 import type { AssistSettings, AssistSuggestion } from '../../assist/ports.js';
@@ -175,8 +175,8 @@ export interface TenantStore {
   visibility: SiteVisibility;
   /** `visit_connections` (0120), without the encryption. */
   visitConnection: { site: string; key: string } | null;
-  /** `site_passes` (0117), keyed by id. */
-  sitePasses: Map<string, NewSitePass & { tokenHash: string | null }>;
+  /** `site_passes` (0117, 0137), keyed by id. */
+  sitePasses: Map<string, NewSitePass & SitePass & { tokenHash: string | null }>;
   /** `site_starter` (0119): the site's one row. */
   starter: import('../../starter/model.js').StarterRecord | null;
   /** `launch_steps` (0085), keyed by step id. */

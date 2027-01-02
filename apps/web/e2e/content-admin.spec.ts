@@ -1075,7 +1075,7 @@ test.describe('content-admin', () => {
     await expect(card(page, 'nl').getByRole('button', { name: /publiceren/i })).toHaveCount(0);
     await expect(card(page, 'nl').getByRole('link', { name: /Bekijk op de site/ })).toHaveAttribute(
       'href',
-      new RegExp(`/${slug}$`)
+      new RegExp(`%2F${slug}$`)
     );
     await expectNoAxeViolations(page);
     expect((await request.get(`${SITE}/${slug}`)).status()).toBe(200);

@@ -25,6 +25,8 @@ const MARK_DAYS = 365;
 const SHEET = 0.75;
 /** The boundary counts as reached when it has come up to this share of the window. */
 const REACHED = 0.7;
+/** How long, in ms, the message waits for the page's fonts before it is measured without them. */
+const FONTS = 3000;
 
 /** @typedef {{ month: string, read: string[], closedAt: number, joined: number, paid: number }} PaywallRecord */
 
@@ -143,6 +145,28 @@ function afterConsent(start) {
   watch.observe(banner, { attributes: true, attributeFilter: ['hidden'] });
 }
 
+/**
+ * Once the page has its stylesheet and its fonts. Safari runs a module before the stylesheet is
+ * there, and a fallback font can make the message a line or two higher; measured then, a message
+ * that fits as a sheet would stand in the text. A font that does not come holds nothing back: after
+ * `FONTS` the page is measured as it stands.
+ * Rejected: `document.fonts.ready` alone. In Safari it is fulfilled before a font has begun to load,
+ * so the state is asked again each frame.
+ */
+async function drawn() {
+  for (const link of document.querySelectorAll('head link[rel="stylesheet"]'))
+    if (!link.sheet)
+      await new Promise((done) => {
+        link.addEventListener('load', done, { once: true });
+        link.addEventListener('error', done, { once: true });
+      });
+  // A font starts to load when something is laid out in it.
+  void document.body.offsetHeight;
+  const until = performance.now() + FONTS;
+  do await new Promise(requestAnimationFrame);
+  while (document.fonts.status === 'loading' && performance.now() < until);
+}
+
 function message(band) {
   const main = band.parentElement;
   const wall = band.querySelector('.wall');
@@ -229,7 +253,8 @@ function message(band) {
     return true;
   }
 
-  function startClosable() {
+  async function startClosable() {
+    await drawn();
     close.hidden = false;
     close.addEventListener('click', closeIt);
     // Measured before anyone gets there, so a message in the text never pushes what is being read.
@@ -249,7 +274,15 @@ function message(band) {
       if (!wanted()) return away();
       state = 'open';
       if (!asSheet()) return;
-      document.addEventListener('keydown', (event) => event.key === 'Escape' && closeIt());
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') return closeIt();
+        // Who only scrolled has no focus yet, and Tab would start at the top of the page: away from
+        // the message, which that closes. It starts in the message instead.
+        if (event.key !== 'Tab' || event.shiftKey || state !== 'open') return;
+        if (document.activeElement !== document.body || !wall.matches(':popover-open')) return;
+        event.preventDefault();
+        close.focus();
+      });
       document.addEventListener('click', (event) => wall.contains(event.target) || closeIt());
       document.addEventListener('focusin', (event) => wall.contains(event.target) || closeIt());
       addEventListener('resize', () => {

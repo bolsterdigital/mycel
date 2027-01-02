@@ -198,6 +198,8 @@ describe('which first steps a site has', () => {
       run(useCases.updateSiteVisibility, admin, { visibility });
     await set('public');
     expect(await standing()).not.toHaveProperty('view');
+    await view();
+    expect(await standing()).not.toHaveProperty('view');
     await set('closed');
     await view();
     await set('public');

@@ -11,6 +11,8 @@ h3,
 h4,
 h5,
 h6 {
+  /* A theme's own heading colour, checked on page and surface; without one the text's. */
+  color: var(--color-heading, inherit);
   font-family: var(--font-heading);
   font-weight: var(--heading-weight);
   /* A theme in capitals transforms the case, never the text or its accessible name. */
@@ -20,6 +22,24 @@ h6 {
   margin-block: 0;
   overflow-wrap: break-word;
   hyphens: auto;
+}
+/* On every other background nobody measured that colour, so a heading there is in the text colour
+   of its panel. A new panel with a colour of its own joins this list. Rejected: naming where a
+   heading does take the colour instead, which a new block would forget and nobody would see. */
+:is(
+  .cta-band,
+  .callout-warning,
+  .faq-accordion summary,
+  .page-split-panel,
+  .page-cover,
+  .campaign-action,
+  .cards-filled .cards-item,
+  .podcast-panel,
+  .plan-note,
+  .error-summary,
+  .site-footer
+) {
+  --color-heading: initial;
 }
 /* The two large steps set tighter (Dreamkit's entry title, 1.1): at 1.2 a two-line h2 reads
    as two headings. Balanced lines are an enhancement; a browser without it wraps greedily. */

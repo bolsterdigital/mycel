@@ -102,7 +102,7 @@
       >{/if}
   {/snippet}
   {#if !person}<input type="hidden" name="kind" value={data.kind} />{/if}
-  <input type="hidden" name="contentLocale" value={value('contentLocale', data.contentLocale)} />
+  <input type="hidden" name="contentLocale" value={value('contentLocale', data.editLocale)} />
   <input
     type="hidden"
     name="baseUpdatedAt"
@@ -147,7 +147,7 @@
       maxlength={200}
       label={t('admin.people.role')}
       locale={data.locale}
-      value={value('role', person?.role?.[data.contentLocale])}
+      value={value('role', person?.role?.[data.editLocale])}
     />
     <Field
       id="person-organisation"
@@ -163,7 +163,7 @@
     locale={data.locale}
   >
     {#snippet control(attributes)}<textarea {...attributes} name="bio" rows="6" maxlength="5000"
-        >{value('bio', person?.bio?.[data.contentLocale])}</textarea
+        >{value('bio', person?.bio?.[data.editLocale])}</textarea
       >{/snippet}
   </Field>
   <Fieldset legend={t('admin.people.contact')} collapsed={!form?.error}>

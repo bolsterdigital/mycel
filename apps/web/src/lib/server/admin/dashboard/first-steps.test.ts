@@ -67,15 +67,6 @@ describe('the first steps on the dashboard', () => {
     expect((await links())['signature']).toBe(`/admin/wilg/content/${petition.id}`);
   });
 
-  it('lead to the site itself once anybody may enter', async () => {
-    const { links, run, admin, uow, me } = await site();
-    await uow.run(admin, (ctx) => ctx.starter.keepSteps(['view'], new Date()));
-    await run(useCases.updateSiteVisibility, admin, { visibility: 'public' });
-    const { view, signature } = await links(me, { site: `${ORIGIN}/`, pass: null });
-    expect(view).toBe(`${ORIGIN}/`);
-    expect(signature).toBe(`${ORIGIN}/petitie`);
-  });
-
   it('get their moment from whoever looks first, once', async () => {
     const { dashboard, invite, kept, run, me } = await site();
     await dashboard();

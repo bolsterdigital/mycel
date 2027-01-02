@@ -38,8 +38,8 @@ export async function dashboardSteps(
     work: string;
     /** Where "View the site" leads (the layout's `viewSite`). */
     site: string | null;
-    /** On a closed site the address that lets a member in (`viewClosedSite`). */
-    pass: string | null;
+    /** The address that arranges the view pass (the layout's `sitePass`). */
+    pass: string;
   }
 ): Promise<DashboardStep[] | null> {
   // On a suspended site nobody can take a step, and keeping one is refused.

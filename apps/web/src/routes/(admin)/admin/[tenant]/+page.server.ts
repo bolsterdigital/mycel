@@ -28,7 +28,7 @@ export const load: PageServerLoad = async ({ parent, locals }) => {
     contentLocale: work,
     timeZone,
     viewSite,
-    viewClosedSite,
+    sitePass,
     locale,
   } = await parent();
   const { invoker } = runtime();
@@ -74,7 +74,7 @@ export const load: PageServerLoad = async ({ parent, locals }) => {
     locale,
     work,
     site: viewSite,
-    pass: viewClosedSite,
+    pass: sitePass,
   });
   return { usage, content, activity, gifts, visits, firstSteps };
 };

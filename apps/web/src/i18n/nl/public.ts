@@ -270,6 +270,13 @@ export const publicSite: Partial<Record<UiKey, string>> = {
   'site.closed.retry':
     'Inloggen om de site te bekijken is niet gelukt. Probeer het opnieuw in deze browser.',
   'site.closed.view': 'Inloggen en bekijken',
+  'site.team.landmark': 'Balk voor het team',
+  'site.team.edit': 'Bewerk deze pagina',
+  'site.team.edit.short': 'Bewerk',
+  'site.team.admin': 'Naar het beheer',
+  'site.team.admin.short': 'Beheer',
+  'site.team.note': 'Alleen jij ziet deze balk',
+  'site.team.hide': 'Verberg',
   'site.suspended.title': 'Deze site staat stil',
   'site.suspended.body': 'Je kunt deze site nog lezen, maar hij neemt voorlopig niets nieuws aan.',
   'block.callout.info': 'Informatie',

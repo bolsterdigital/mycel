@@ -139,7 +139,7 @@ async function listRows(
 }
 
 export const load: PageServerLoad = async ({ parent, locals, url, params, cookies }) => {
-  const { tenant, contentLocale: work, timeZone, viewClosedSite } = await parent();
+  const { tenant, contentLocale: work, timeZone, sitePass } = await parent();
   const principal = locals.principal!;
   const multi = tenant.locales.length > 1;
   const others = tenant.locales.filter((l) => l !== work);
@@ -279,7 +279,7 @@ export const load: PageServerLoad = async ({ parent, locals, url, params, cookie
         tags: i.tags,
         live:
           siteUrl && p?.publishedRevisionId
-            ? throughPass(siteUrl(contentPath(i, work, tenant.defaultLocale)), viewClosedSite)
+            ? throughPass(siteUrl(contentPath(i, work, tenant.defaultLocale)), sitePass)
             : null,
         // What the live page does not show yet, or there is no live page: the latest revision.
         preview:

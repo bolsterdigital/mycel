@@ -1,4 +1,4 @@
-// A site's visibility and its view passes over Postgres (0117, ADR 047), in the tenant's
+// A site's visibility and its view passes over Postgres (0117, 0137, ADR 047), in the tenant's
 // transaction under RLS. Redeeming a code is one conditional update, so of two requests with the
 // same code one finds the row. The two lookups that run before a tenant context exists are not
 // here: `createSiteDirectory` and `tenantAccess` join the setting to what they already read.
@@ -69,14 +69,22 @@ export function sitePassRepository(trx: Kysely<Database>, tenantId: string): Sit
         .executeTakeFirst();
       return r.numUpdatedRows > 0n;
     },
-    async stands(tokenHash, at) {
+    async standing(tokenHash, at) {
       const r = await trx
         .selectFrom('site_passes')
-        .select('id')
+        .select('bar_hidden')
         .where('token_hash', '=', tokenHash)
         .where('expires_at', '>', at)
         .executeTakeFirst();
-      return r !== undefined;
+      return r ? { barHidden: r.bar_hidden } : null;
+    },
+    async setBarHidden(tokenHash, barHidden, at) {
+      await trx
+        .updateTable('site_passes')
+        .set({ bar_hidden: barHidden })
+        .where('token_hash', '=', tokenHash)
+        .where('expires_at', '>', at)
+        .execute();
     },
   };
 }

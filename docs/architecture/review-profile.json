@@ -38,6 +38,7 @@
         "apps/web/src/lib/server/public/closed/**",
         "apps/web/src/routes/(public)/[tenant]/_pass/**",
         "apps/web/src/routes/(admin)/admin/[tenant]/pass/**",
+        "apps/web/src/routes/(admin)/admin/[tenant]/edit/**",
         "packages/core/src/connections/**",
         "packages/core/src/attention/**",
         "packages/core/src/launch/**",

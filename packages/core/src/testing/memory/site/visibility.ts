@@ -11,9 +11,12 @@ export const memorySiteVisibility = (s: TenantStore): SiteVisibilityRepository =
   },
 });
 
+const standingRow = (s: TenantStore, tokenHash: string, at: Date) =>
+  [...s.sitePasses.values()].find((p) => p.tokenHash === tokenHash && p.expiresAt > at);
+
 export const memorySitePasses = (s: TenantStore): SitePassRepository => ({
   async insert(pass) {
-    s.sitePasses.set(pass.id, { ...pass, tokenHash: null });
+    s.sitePasses.set(pass.id, { ...pass, tokenHash: null, barHidden: false });
   },
   async prune(operatorId, keep) {
     const newest = [...s.sitePasses.values()]
@@ -33,6 +36,12 @@ export const memorySitePasses = (s: TenantStore): SitePassRepository => ({
     Object.assign(row, { tokenHash, expiresAt });
     return true;
   },
-  stands: async (tokenHash, at) =>
-    [...s.sitePasses.values()].some((p) => p.tokenHash === tokenHash && p.expiresAt > at),
+  async standing(tokenHash, at) {
+    const row = standingRow(s, tokenHash, at);
+    return row ? { barHidden: row.barHidden } : null;
+  },
+  async setBarHidden(tokenHash, barHidden, at) {
+    const row = standingRow(s, tokenHash, at);
+    if (row) row.barHidden = barHidden;
+  },
 });
