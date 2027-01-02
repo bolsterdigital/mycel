@@ -121,6 +121,7 @@
    A touch under the scale's own step, which beside a heading of the page read as a second
    heading. */
 .overview-card .overview-card-title {
+  color: var(--overview-card-title, inherit);
   font-size: clamp(var(--step-0), 0.5rem + 4.5cqi, 0.94 * var(--step-1));
   line-height: 1.18;
   text-wrap: pretty;
@@ -252,6 +253,7 @@
    not at the card: the card stays as it is and the link shows its own hover (search.css). */
 @media (hover: hover) {
   .overview-card:hover:not(:has(a:not(.overview-card-title a):hover)) {
+    --overview-card-title: var(--overview-card-hover-title, currentColor);
     --overview-card-kicker: currentColor;
     --overview-card-meta: var(--overview-card-hover-meta, currentColor);
     --overview-card-line: var(--overview-card-hover-line, transparent);
@@ -268,6 +270,7 @@
 /* Only the title's link: a link of the card's own text (a search result's moment) shows its own
    ring and leaves the card as it is. */
 .overview-card:has(.overview-card-title a:focus-visible) {
+  --overview-card-title: var(--overview-card-hover-title, currentColor);
   --overview-card-kicker: currentColor;
   --overview-card-meta: var(--overview-card-hover-meta, currentColor);
   --overview-card-line: var(--overview-card-hover-line, transparent);
@@ -446,8 +449,10 @@
   color: var(--overview-card-meta, var(--color-surface-caption-fg));
 }
 .overview-opening .lead-story .overview-card-title {
-  font-size: clamp(var(--step-1), 4.5cqi, var(--step-3));
-  line-height: 1.08;
+  /* On a narrow scale (1.18) the third step is hardly larger than a card's title, so the lead has a
+     floor under its largest size. */
+  font-size: clamp(var(--step-1), 1rem + 3.5cqi, max(var(--step-3), 2.4 * var(--step-0)));
+  line-height: 1.05;
 }
 .overview-opening .lead-story .overview-excerpt {
   max-inline-size: 44rem;
@@ -473,6 +478,8 @@
 }
 .overview-opening .recent-story {
   --card-image-ratio: 1;
+  --overview-card-title: var(--color-heading, currentColor);
+  --overview-card-hover-title: var(--color-heading, currentColor);
   --overview-card-fg: var(--color-body-fg);
   --overview-card-bg: transparent;
   --overview-card-meta: var(--color-caption-fg);

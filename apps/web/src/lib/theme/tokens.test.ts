@@ -23,6 +23,7 @@ import {
   resolveTheme,
   type CardHover,
   type CardStyle,
+  type Palette,
   type ResolvedTheme,
 } from '@mycel/core';
 import { describe, expect, it } from 'vitest';
@@ -729,6 +730,114 @@ describe('page transitions (MY-269)', () => {
       const off = themeCss({ ...theme, pageTransitions: 'off' });
       expect(off).not.toContain('view-transition');
       expect(off).toBe(themeCss(theme).replace(`${PAGE_TRANSITION_RULE}\n`, ''));
+    }
+  });
+});
+
+// A heading colour and a pair for one panel. What overview.css, headings.css and
+// page-split.css make of these lines is measured in a browser (e2e/lib/overview/brand-colours.ts).
+describe('heading colour and panel pairs', () => {
+  const NAVY = { foreground: '#ffffff', background: '#10233f' };
+  const withPalettes = (
+    light: Partial<Palette>,
+    dark: Partial<Palette> = {},
+    rest: Partial<ResolvedTheme> = {}
+  ): ResolvedTheme => ({
+    ...DEFAULT_THEME,
+    ...rest,
+    palettes: {
+      light: { ...DEFAULT_THEME.palettes.light, ...light },
+      dark: { ...DEFAULT_THEME.palettes.dark, ...dark },
+    },
+  });
+  /** The lines a theme adds to the same theme without the new fields, and that it drops none. */
+  const added = (theme: ResolvedTheme, base: ResolvedTheme = DEFAULT_THEME) => {
+    const lines = themeCss(theme).split('\n');
+    let at = 0;
+    const before = themeCss(base).split('\n');
+    const extra = lines.filter((l) => (l === before[at] ? (at++, false) : true));
+    expect(at, 'every line of before, in order').toBe(before.length);
+    return extra.map((l) => l.trim());
+  };
+
+  it('leaves the stylesheet of a theme without them as it was', () => {
+    for (const theme of themes)
+      expect(themeCss(theme)).not.toMatch(
+        /--color-heading|--lead-story|--split-header|overview-card-(hover-)?title|\.overview/
+      );
+  });
+
+  it('names the heading colour in both modes, and on a card only where the card keeps its panel', () => {
+    expect(added(withPalettes({ heading: '#1f4f8f' }, { heading: '#9cc3f5' }))).toEqual([
+      '--color-heading: #1f4f8f;',
+      '--overview-card-title: var(--color-heading);',
+      '--color-heading: #9cc3f5;',
+    ]);
+    // The mode without one takes the other's away instead of inheriting it.
+    expect(added(withPalettes({ heading: '#1f4f8f' }))).toContain('--color-heading: initial;');
+    for (const cardStyle of CARD_STYLES)
+      for (const cardHover of CARD_HOVERS) {
+        const css = themeCss(withPalettes({ heading: '#1f4f8f' }, {}, { cardStyle, cardHover }));
+        const label = `${cardStyle}, ${cardHover}`;
+        expect(css.includes('--overview-card-title:'), label).toBe(cardStyle !== 'primary');
+        expect(css.includes('--overview-card-hover-title:'), label).toBe(
+          cardStyle !== 'primary' && (cardHover === 'line' || cardHover === 'image')
+        );
+      }
+  });
+
+  it('gives the split header its own pair, and turns a button round that would vanish in it', () => {
+    expect(added(withPalettes({ splitHeader: NAVY }))).toEqual([
+      '--split-header-fg: #ffffff;',
+      '--split-header-bg: #10233f;',
+      '--split-header-action-fg: initial;',
+      '--split-header-action-bg: initial;',
+      ...['fg', 'bg', 'action-fg', 'action-bg'].map((name) => `--split-header-${name}: initial;`),
+    ]);
+    const { primary } = DEFAULT_THEME.palettes.light;
+    expect(added(withPalettes({ splitHeader: primary }))).toEqual(
+      expect.arrayContaining([
+        `--split-header-action-fg: ${primary.background};`,
+        `--split-header-action-bg: ${primary.foreground};`,
+      ])
+    );
+  });
+
+  it('sets the lead story apart in the modes that have a pair, whatever style the cards have', () => {
+    const rule = '.overview-opening .overview-item:first-child {';
+    const query = (theme: ResolvedTheme) => {
+      const lines = themeCss(theme).split('\n');
+      return lines[lines.indexOf(rule) - 1];
+    };
+    expect(query(withPalettes({ leadStory: NAVY }))).toBe(
+      '@media not (prefers-color-scheme: dark) {'
+    );
+    expect(query(withPalettes({}, { leadStory: NAVY }))).toBe(
+      '@media (prefers-color-scheme: dark) {'
+    );
+    expect(query(withPalettes({ leadStory: NAVY }, { leadStory: NAVY }))).toBe('}');
+    for (const cardStyle of CARD_STYLES)
+      for (const cardHover of CARD_HOVERS) {
+        const css = themeCss(withPalettes({ leadStory: NAVY }, {}, { cardStyle, cardHover }));
+        const [root, lead] = css.split(rule) as [string, string];
+        const block = lead.slice(0, lead.indexOf('}'));
+        const names = [...block.matchAll(/(--overview-card-[a-z-]+):/g)].map((m) => m[1]!);
+        expect(new Set(names).size, 'one line each').toBe(names.length);
+        // Nothing of the site's other cards reaches the story: each of their lines is answered,
+        // but for the image's shape and its zoom, which every card of a site shares.
+        const others = [...root.matchAll(/(--overview-card-[a-z-]+):/g)].map((m) => m[1]!);
+        expect(names, `${cardStyle}, ${cardHover}`).toEqual(
+          expect.arrayContaining(
+            others.filter((n) => !['--overview-card-ratio', '--overview-card-zoom'].includes(n))
+          )
+        );
+        expect(block).toContain('--overview-card-bg: var(--lead-story-bg);');
+      }
+    // Its facts and its kicker are as readable on it as on any card.
+    const css = themeCss(withPalettes({ leadStory: NAVY }));
+    for (const name of ['meta', 'kicker']) {
+      const colour = new RegExp(`--lead-story-${name}: (#[0-9a-f]{6});`).exec(css)![1]!;
+      expect(contrastRatio(colour, NAVY.background), name).toBeGreaterThanOrEqual(4.5);
     }
   });
 });

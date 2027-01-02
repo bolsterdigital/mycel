@@ -24,6 +24,7 @@
 import {
   BRAND_LIMITS,
   CAMPAIGN_THEME_ROLES,
+  PANEL_THEME_ROLES,
   CHART_COLOURS,
   THEME_ROLES,
   can,
@@ -434,6 +435,13 @@ export const actions: Actions = {
       const ctaBackground = text(data, `${mode}.ctaHighlight.background`);
       if (ctaForeground || ctaBackground)
         palette['ctaHighlight'] = { foreground: ctaForeground, background: ctaBackground };
+      for (const role of PANEL_THEME_ROLES) {
+        const foreground = text(data, `${mode}.${role}.foreground`);
+        const background = text(data, `${mode}.${role}.background`);
+        if (foreground || background) palette[role] = { foreground, background };
+      }
+      const heading = text(data, `${mode}.heading`);
+      if (heading) palette['heading'] = heading;
       const fill = text(data, `${mode}.campaignProgressFill`);
       if (fill) palette['campaignProgressFill'] = fill;
       // MY-324 PR C: an empty chart colour is derived, so only filled ones post; a code that is

@@ -117,6 +117,48 @@ describe('contrast arithmetic', () => {
   });
 });
 
+describe('a colour for headings and for one panel', () => {
+  const failing = (theme: ThemeInput) => {
+    const parsed = Theme.safeParse(theme);
+    return parsed.success ? [] : parsed.error.issues.map((issue) => issue.path.join('.'));
+  };
+
+  it('takes a heading colour that reads on page and surface, and refuses one that is too light', () => {
+    expect(failing(withLight({ heading: '#1f4f8f' }))).toEqual([]);
+    expect(failing(withLight({ heading: '#8fb3dd' }))).toEqual(['palettes.light.heading']);
+    // 4.54 on the white page, under 4.5 on the surface of #f3f3f0: both count, as for a link.
+    const report = checkTheme(withLight({ heading: '#767676' }));
+    expect(
+      report.pairs.filter((p) => p.role.startsWith('heading')).map((p) => [p.role, p.passes])
+    ).toEqual([
+      ['heading-on-body', true],
+      ['heading-on-surface', false],
+    ]);
+    // Each palette on its own: the light one's blue does not read on the dark page.
+    const both = { light: { ...light, heading: '#1f4f8f' }, dark: { ...dark, heading: '#1f4f8f' } };
+    expect(failing({ version: THEME_VERSION, palettes: both })).toEqual(['palettes.dark.heading']);
+  });
+
+  it.each(['leadStory', 'splitHeader'] as const)(
+    'checks the pair of %s, text and focus',
+    (role) => {
+      const navy = { foreground: '#ffffff', background: '#10233f' };
+      expect(failing(withLight({ [role]: navy }))).toEqual([]);
+      expect(failing(withLight({ [role]: { ...navy, foreground: '#3a5175' } }))).toEqual([
+        `palettes.light.${role}`,
+      ]);
+      const roles = checkTheme(withLight({ [role]: navy })).pairs.map((p) => p.role);
+      expect(roles).toContain(`focus-on-${role}`);
+      expect(ThemeInput.safeParse(withLight({ [role]: 'primary' } as never)).success).toBe(false);
+    }
+  );
+
+  it('reports nothing for a theme without them', () => {
+    const roles = checkTheme(DEFAULT_THEME).pairs.map((p) => p.role);
+    expect(roles.filter((r) => /heading|leadStory|splitHeader/.test(r))).toEqual([]);
+  });
+});
+
 describe('checkTheme', () => {
   it('passes the default theme and every preset, with AAA body text reported', () => {
     for (const theme of [DEFAULT_THEME, ...Object.values(THEME_PRESETS)]) {

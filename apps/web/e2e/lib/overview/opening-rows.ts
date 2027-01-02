@@ -21,13 +21,14 @@ import { expectNoAxeViolations } from '../axe';
 import { asOwner, withInvoker } from '../invoker';
 import { NARROW, layoutGate, setTextSize } from '../layout';
 import { isA11y } from '../project';
+import { exerciseBrandColours } from './brand-colours';
 
 const NEWSLETTER = 'Nieuwsbrief november: tien bruggen voor de winter';
 const LONG = 'Faunapassages voor otters en andere dieren langs de drukste wegen van de stad';
 
 /** A front page in the frame layout with an opening, a heading, an image and a row of cards, on a
- *  site of its own with six articles besides the lead; its path. */
-async function seedOpeningRows(page: Page): Promise<string> {
+ *  site of its own with six articles besides the lead. */
+async function seedOpeningRows(page: Page) {
   const slug = `rows-${randomUUID().slice(0, 8)}`;
   const tenant = await asOwner((owner) =>
     testTenant(owner, slug, {
@@ -102,7 +103,7 @@ async function seedOpeningRows(page: Page): Promise<string> {
     } as never);
     await publish(home.item.id, home.revision.id);
   });
-  return `/${slug}/voorpagina`;
+  return { path: `/${slug}/voorpagina`, principal, imageId: image.id };
 }
 
 const fontSize = (page: Page, selector: string) =>
@@ -119,7 +120,8 @@ interface CardMeasures {
 }
 
 export async function exerciseOpeningRows(page: Page, { paint, zoomOf }: CardMeasures) {
-  const path = await seedOpeningRows(page);
+  const site = await seedOpeningRows(page);
+  const { path } = site;
   const opening = page.locator('.overview-opening');
   const rows = opening.locator('.recent-story');
   const row = (title: string) => rows.filter({ hasText: title });
@@ -278,4 +280,5 @@ export async function exerciseOpeningRows(page: Page, { paint, zoomOf }: CardMea
   expect(narrow.inside).toBe(true);
   if (isA11y()) await expectNoAxeViolations(page, { label: 'opening rows', dark: true });
   await setTextSize(page, '16px');
+  await exerciseBrandColours(page, site);
 }

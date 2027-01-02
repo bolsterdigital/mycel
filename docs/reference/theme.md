@@ -55,6 +55,14 @@ Each palette can set `chart`, the chart block's colours (MY-324): `series1`, `se
 
 Each palette can also set `campaignForm` and `campaignProgress` as optional foreground/background pairs, and `campaignProgressFill` as an optional colour. Site → Theme edits them. The landing page and full campaign card share these colours. Without overrides the form uses `surface` (or `primary` when surface and body have the same background), the counter and track use `body`, and the fill uses the counter foreground. The form and counter text require 4.5:1, the form focus indicator 3:1, and the fill 3:1 against its track. The form's submit button keeps the primary pair.
 
+Three more optional fields colour what a visitor meets first; Site → Theme edits them, and a theme without them has exactly the stylesheet it had:
+
+- `heading`: one colour for headings and the titles of cards, on `body` and `surface` only. Inside a panel of another colour (a call to action, a warning, a filled card, the header and footer) a heading has that panel's text colour, and so has the title of a `primary` card. A card that changes its panel under the pointer takes the title along. The list of panels is in `apps/web/src/lib/theme/type/headings.css`; a new block with a background of its own joins it.
+- `leadStory`: a foreground/background pair for the large story of an overview with the layout `opening`. That one card stands in its own pair whatever `cardStyle` says, and answers the pointer as `cardHover` says, with its own two colours.
+- `splitHeader`: a pair for the text panel of a page with the split header, `accent` until it is set. The button keeps the primary pair, turned around where the panel has the same background.
+
+Each palette has its own: a pair set only in `light` leaves the dark mode as it was.
+
 ## Contrast
 
 `checkTheme` reports per mode:
@@ -62,6 +70,8 @@ Each palette can also set `campaignForm` and `campaignProgress` as optional fore
 - every role pair: 4.5:1 required; `body` also reports whether it reaches 7:1 (`aaa`), which is not required;
 - `link-on-body` and `link-on-surface`: 4.5:1 (the renderer keeps links underlined);
 - `focus-on-<role>` for all six role backgrounds: 3:1. The indicator is two bands: the ring in `focus` and, in its 2 px gap, a halo in whichever body colour stands furthest from `focus` (`--color-focus-halo`). On `body` the ring itself must reach 3:1, so `focus` stays a real choice; on every other role the better of the two bands counts and is the one reported, so a dark footer can stand beside a light primary colour (MY-272);
+- `heading-on-body` and `heading-on-surface`, where the palette has a `heading`: 4.5:1, each failing one an issue at `palettes.<mode>.heading`;
+- `leadStory` and `splitHeader`, where set: 4.5:1, and `focus-on-leadStory` and `focus-on-splitHeader`: 3:1, by the better band as above;
 - per card accent, `cardAccents.<i>` (its text on the filled card, and its button, which is the pair inverted): 4.5:1, and `focus-on-cardAccents.<i>`: 3:1, by the better band as above.
 
 Ratios are WCAG 2.2 relative luminance, compared unrounded; the report rounds to two decimals. Each failing colour gets one issue, its path (`palettes.dark.link`) and `theme.contrast.too-low`.
@@ -95,6 +105,9 @@ Only a chosen colour refuses: `theme.chart.contrast-too-low` at its path (`palet
 | captions, credits, facts  | `--color-caption-fg` on body, `--color-surface-caption-fg` on surface: the muted colour, or the surface's text, as quiet as 12 to 14 px text may be (`captionForeground`: at least Lc 75 and 4.5:1, at most a quarter of the way to the background). One that is too faint, as most dark `muted`, moves towards the text |
 | `primary` as small text   | `--color-kicker-fg` on body, `--color-surface-kicker-fg` on surface: the small heading above a card's title. The primary colour where 12 px text reads in it (`kickerForeground`: at least Lc 75 and 4.5:1), else the text colour of the pair; on a `primary` card it is the card's text                                 |
 | Campaign colours          | `--campaign-form-{fg,bg}`, `--campaign-progress-{fg,bg,fill}`                                                                                                                                                                                                                                                            |
+| `heading`                 | `--color-heading`, and `--overview-card-title` and `--overview-card-hover-title` on `:root`; only where a palette has one                                                                                                                                                                                                |
+| `leadStory`               | `--lead-story-{fg,bg,meta,kicker}` and one rule on `.overview-opening .overview-item:first-child` that points the `--overview-card-*` properties at them, in a media query where one mode has the pair; only where set                                                                                                   |
+| `splitHeader`             | `--split-header-{fg,bg}` and `--split-header-action-{fg,bg}`; only where set                                                                                                                                                                                                                                             |
 | `cardAccents`             | `--card-1-*` to `--card-4-*` (`fg`, `bg`, `bar`): one slot per card position, the accents taken round; `action-row.css` maps `:nth-child(k)` onto slot k                                                                                                                                                                 |
 | `bodyFont`, `headingFont` | `--font-body`, `--font-heading`: the family, then the system stack of its category, plus the `@font-face` rules of those two families only                                                                                                                                                                               |
 | `headingWeight`           | `--heading-weight`                                                                                                                                                                                                                                                                                                       |
