@@ -209,9 +209,11 @@ export async function exerciseReadingSupport(page: Page, locale: 'nl' | 'en') {
   expect(html).not.toContain(privateLine);
   const gate = page.locator('.reader-gate');
   await expect(gate).toBeVisible();
+  // The last readable lines are whole for who gets there; the band darkens them after that
+  // (`../paywall/message.ts`).
   await expect(page.getByText(publicOpening[locale], { exact: true })).toHaveCSS(
     'mask-image',
-    /linear-gradient/
+    'none'
   );
   if (isA11y()) {
     await setTextSize(page, '200%');
@@ -220,7 +222,7 @@ export async function exerciseReadingSupport(page: Page, locale: 'nl' | 'en') {
       path: test.info().outputPath(`subscriber-interview-${locale}-320-200.png`),
     });
   }
-  await expect(gate.getByRole('link').first()).toHaveAttribute('href', `/probe${signupPath}`);
+  await expect(gate.locator('.button')).toHaveAttribute('href', `/probe${signupPath}`);
   await expect(page.getByRole('link', { name: resume, exact: true })).toHaveCount(0);
   const json = await page.request.get(
     `${requireApi()}/v1/sites/probe/content/article/${slug}?locale=${locale}`
