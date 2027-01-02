@@ -403,6 +403,8 @@ export async function buildAndSubmit(page: Page, locale: string) {
     });
   }
 
+  await changeKind(page, principal, formId, adminPath, locale);
+
   // Ticked by the visitor below, and still nobody is on a list: this kind signs no one up.
   await page.goto(adminPath);
   await selectType(page, locale, 'consent');
@@ -849,6 +851,46 @@ async function longList(
       await landsOnGeneral(page, adminPath);
     }
   }
+}
+
+/** The kind of a form that only keeps answers changes under "General"; the rest stays as it was. */
+async function changeKind(
+  page: Page,
+  principal: Principal,
+  id: string,
+  adminPath: string,
+  locale: string
+) {
+  const stored = async () =>
+    (await withInvoker((i) => i.run(useCases.getFormForAuthoring, principal, { id }))).form;
+  const before = await stored();
+  const kinds = page.locator('#form-settings [name="kind"]');
+  await page.goto(adminPath);
+  await expect(kinds).toHaveCount(3);
+  await expect(page.locator('#form-settings [value="other"]')).toBeChecked();
+  for (const kind of ['rsvp', 'other'] as const) {
+    await page.locator(`#form-settings [value="${kind}"]`).check();
+    await page
+      .locator('#form-settings form')
+      .first()
+      .locator('button:not([popovertarget])')
+      .click();
+    await expect(page.locator('main').getByRole('status').first()).toBeVisible();
+    await expect(page.locator(`#form-settings [value="${kind}"]`)).toBeChecked();
+    expect(await stored()).toEqual({ ...before, kind });
+  }
+  await page
+    .locator('#form-settings')
+    .screenshot({ path: test.info().outputPath(`form-general-${locale}-1280.png`) });
+  await page.setViewportSize(NARROW);
+  await setTextSize(page, '200%');
+  await layoutGate(page, 'general settings of a form at 320px / 200%', '#form-settings');
+  await expectNoAxeViolations(page);
+  await page
+    .locator('#form-settings')
+    .screenshot({ path: test.info().outputPath(`form-general-${locale}-320-200.png`) });
+  await setTextSize(page, '100%');
+  await page.setViewportSize({ width: 1280, height: 900 });
 }
 
 /** "General" stands below the frame, which grows to the form in it while the page loads. The tab on
