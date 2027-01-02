@@ -15,6 +15,11 @@
 // Rejected: an inline message on the same page for "sent" or "withdrawn" (a refresh would post
 // again; both redirect).
 //
+// This page is also where a browser learns that its reader signed in, and whether they hold a paid
+// tier (ADR 050 rule 6): a mark in the page for `static/_site/paywall.js`, on a site whose open
+// articles ask for something. The message there links here with `?from=` the article, and the page
+// leads back to it, before signing in and after.
+//
 // A reader's own podcast addresses (ADR 048, podcast/reader-feeds.ts) are the one answer that is not a
 // redirect: the address is a secret that belongs in no URL, so it stands only in the answer to the
 // form that asked for it, which is `no-store` like the rest. Renewing and ending first ask, on a
@@ -41,6 +46,8 @@ import {
   signinOutcomePath,
 } from '#lib/server/public/reader.js';
 import { runtime } from '#lib/server/runtime.js';
+import { plainSitePath } from '#lib/server/public/content-route.js';
+import { hasSoftPaywall, recordKey } from '#lib/server/public/paywall/offers.js';
 import { readerAccountView } from '#lib/server/public/reader-account.js';
 import {
   endReaderFeed,
@@ -80,6 +87,7 @@ function copy(site: Site, request: Request, locals: App.Locals) {
     labels: {
       title: t('reader.title'),
       accountTitle: t('reader.account.title'),
+      from: t('reader.from'),
       lastSeen: t('reader.account.lastSeen'),
       access: t('reader.account.access'),
       accessNone: t('reader.account.access.none'),
@@ -156,6 +164,7 @@ export const load: PageServerLoad = async ({ url, request, locals, cookies, setH
   }
   const suspended = site.access.status === 'suspended';
   const path = sitePath(site, READER_PATH);
+  const from = plainSitePath(url.searchParams.get('from'));
   // A suspended site changes nothing (ADR 015 rule 7), so it offers no address to make or end.
   const feeds = reader && account && !suspended ? await readerFeeds(site, reader, locale) : [];
   const asked = url.searchParams.get('ask');
@@ -183,11 +192,21 @@ export const load: PageServerLoad = async ({ url, request, locals, cookies, setH
     },
     signoutAction: `${sitePath(site, READER_PATH)}?/signout`,
     givingHref: sitePath(site, '/my-giving'),
+    from: from ? sitePath(site, from) : null,
+    mark:
+      account && (await hasSoftPaywall(site))
+        ? { key: recordKey(site), kind: account.access.some((a) => a.paid) ? 'paid' : 'reader' }
+        : null,
     // A suspended site stays readable but changes nothing (ADR 015 rule 7): no form to post.
     form:
       reader || suspended
         ? null
-        : await formModel(site, safeReturnPath(url.searchParams.get('return'))),
+        : await formModel(
+            site,
+            from
+              ? `${READER_PATH}?${new URLSearchParams({ from })}`
+              : safeReturnPath(url.searchParams.get('return'))
+          ),
     suspended: suspended && !reader,
   };
 };

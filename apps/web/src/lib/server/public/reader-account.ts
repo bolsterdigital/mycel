@@ -18,7 +18,7 @@ export interface ReaderAccountView {
   email: string;
   lastSeen: string | null;
   sessionEnds: string;
-  access: { name: string; status: string; standing: boolean }[];
+  access: { name: string; status: string; standing: boolean; paid: boolean }[];
   lists: { list: string; label: string; button: string }[];
   withdrawAction: string;
   /** The list a withdrawal just ended, when it is no longer on the account. */
@@ -53,6 +53,8 @@ export async function readerAccountView(
     access: account.access.map((entry) => ({
       name: pickAny(entry.name, locale, site.tenant.defaultLocale) ?? '',
       standing: entry.standing,
+      // Whatever gave it: a tier held as a gift counts as held (ADR 050 rule 6).
+      paid: entry.standing && entry.kind === 'paid',
       status: !entry.standing
         ? fill(t('reader.account.access.ended'), { date: at(entry.until!, day) })
         : entry.until

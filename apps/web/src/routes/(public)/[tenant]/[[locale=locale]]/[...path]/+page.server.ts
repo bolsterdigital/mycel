@@ -271,6 +271,9 @@ export const load: PageServerLoad = async ({
         }
       : null,
     gate: view.gate,
+    // A tag manager and a field for an address never share a page (docs/reference/integrations.md):
+    // there the message leads to the page with the form.
+    message: consent && view.message ? { ...view.message, signup: null } : view.message,
     intro,
     corrections: view.corrections,
     dropCap: view.dropCap,

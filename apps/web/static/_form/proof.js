@@ -9,6 +9,8 @@
 // campaign never hashes an unused challenge. Digests run concurrently within each batch. Yielding between
 // batches keeps the form responsive.
 //
+// `solve` is exported for a form that gets its challenge later (`static/_site/paywall.js`).
+//
 // A plain file in `static/`, served from the site's own origin, so `script-src 'self'` covers it
 // without a nonce or a new CSP exception. Rejected: a Vite-built client entry, which with
 // `csr = false` would need a hand-wired asset import for one dependency-free module, and a Web
@@ -20,7 +22,7 @@ const WAIT_MS = 2000;
 const hex = (buffer) =>
   Array.from(new Uint8Array(buffer), (b) => b.toString(16).padStart(2, '0')).join('');
 
-async function solve({ algorithm, challenge, salt, maxNumber, signature }) {
+export async function solve({ algorithm, challenge, salt, maxNumber, signature }) {
   const encoder = new TextEncoder();
   for (let start = 0; start <= maxNumber; start += BATCH) {
     const end = Math.min(start + BATCH, maxNumber + 1);

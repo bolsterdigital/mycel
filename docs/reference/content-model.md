@@ -97,7 +97,15 @@ How a site asks its readers to sign up or pay is one value of the site ([ADR 050
 - **What a form needs.** `closable` and `metered` are refused while the site has nothing to offer: no signup form (with `mailing.enabled`), no tier that sells and no published closed article. `none` is never refused for what the rest of the value names.
 - **`paywall: false`** on an open article keeps the message off it and leaves it out of the free ones. It is refused on a closed article (`content.paywall.on-closed`); the edit screen drops it when an editor closes the article.
 
-The message itself and its screen in the admin are not built yet.
+**The message on an open article.** `paywallOffers` (`content/paywall/offers.ts`) says what works now: the newsletter form, the subscription with its prices and whether it can be paid, and signing in. `apps/web/src/lib/server/public/paywall/message.ts` makes one message of it, the same for everyone, so an article stays in the shared cache and the message is in its `ETag`. Nothing there, and nothing in the browser, decides who may read: a soft form leaves the text public.
+
+- **Where it shows.** On an open article, not on one with `paywall: false`, a page or a newsletter edition. It stands after the text in the HTML; without JavaScript it stays there and nothing is counted. `static/_site/paywall.js` moves it to the paragraph boundary about a third into the text, as a sheet from the bottom (`closable`) or in place of the rest of the article (`metered`).
+- **What the browser keeps.** One `localStorage` entry per site, `mycel-paywall:<base path>`: the month, the ids read this month (never more than `freeArticles`), when the message was closed (30 days) and the marks `joined` and `paid` (a year each). Nothing of it is sent. `joined` opens the message of `closable` and of `opensWith: newsletter`; `opensWith: subscription` takes `paid` only.
+- **Who sets a mark.** The message after a signup, the thank-you page of that form, and `/reader` for a signed-in reader: `paid` with a standing grant on a paid tier, else `joined`, which also takes `paid` back. The message links to `/reader?from=<article>`, which leads back.
+- **The signup.** A form with only an address and its consent stands in the message without a token. `GET /_forms/<id>/message` gives the token, the proof-of-work challenge and the time to wait; the script holds an earlier submit until then and posts to the same address. Any other form, and every offer outside the message, links to `/_forms/<id>`. Both answer only for the form the setting names, with `no-store`.
+- **The wall on a closed article** is the same card with the site's `wall` words (for a visitor; a signed-in reader without the tier reads why), the subscription first and the newsletter last.
+
+The screen in the admin is not built yet.
 
 ### Access tiers and grants
 

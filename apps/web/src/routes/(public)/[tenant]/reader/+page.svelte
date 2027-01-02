@@ -24,6 +24,7 @@
 <svelte:head>
   <title>{data.account ? labels.accountTitle : labels.title}</title>
   {#if data.form}<script type="module" src="/_form/proof.js"></script>{/if}
+  {#if data.mark}<script type="module" src="/_site/paywall.js"></script>{/if}
   {#if shown}<script type="module" src="/_site/copy-address.js"></script>{/if}
 </svelte:head>
 
@@ -43,6 +44,10 @@
   {:else if data.account}
     {@const account = data.account}
     <h1>{labels.accountTitle}</h1>
+    {#if data.mark}
+      <span hidden data-paywall-mark={data.mark.kind} data-key={data.mark.key}></span>
+    {/if}
+    {#if data.from}<p><a class="button" href={data.from}>{labels.from}</a></p>{/if}
     {#if account.withdrawn}
       <p role="status">{labels.withdrawn.replace('{list}', account.withdrawn)}</p>
     {/if}

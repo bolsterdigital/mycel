@@ -5,6 +5,7 @@
 import { contentPath, isUuid, pick, t as core } from '@mycel/core';
 import { confirmationBack, readConfirmation } from '#lib/server/public/forms/confirmation.js';
 import { newsletterLinks } from '#lib/server/public/archive/newsletter.js';
+import { hasSoftPaywall, recordKey, siteNewsletter } from '#lib/server/public/paywall/offers.js';
 import { localeOf } from '#lib/server/public/content-route.js';
 import { NO_STORE } from '#lib/server/http/http-cache.js';
 import { refuse } from '#lib/server/http/refuse.js';
@@ -31,8 +32,10 @@ export const load: PageServerLoad = async ({ locals, params, url, setHeaders }) 
       title: t('thanks.heading'),
       lines: [thanks],
       links: [{ href: back, label: t('thanks.back') }],
+      mark: null,
     };
   const { all } = await newsletterLinks(site, form.list, locale);
+  const newsletter = (await siteNewsletter(site))?.id === form.id && (await hasSoftPaywall(site));
   const edition = placement.type === 'article' && 'archiveSlugs' in placement;
   return {
     title: t('thanks.signup.title'),
@@ -45,5 +48,7 @@ export const load: PageServerLoad = async ({ locals, params, url, setHeaders }) 
       { href: back, label: t(edition ? 'thanks.backToEdition' : 'thanks.back') },
       ...(all && all.href !== back ? [all] : []),
     ],
+    // This browser signed up for the newsletter of the site's paywall message (ADR 050 rule 6).
+    mark: newsletter ? recordKey(site) : null,
   };
 };

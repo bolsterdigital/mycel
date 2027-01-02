@@ -1,0 +1,364 @@
+/* The card with which a site asks a reader to sign up or pay (ADR 050, Wall.svelte), in three
+   places: in the text on a light page, in a dark band where the text stops, and as a sheet from the
+   bottom edge over the darkened article. Every colour is a mix of the theme's own pairs, so a dark
+   theme keeps its contrast. The card is its own container: in a narrow one the same parts stand at
+   the start of the line and the field and its button each take a row.
+
+   The band darkens the last readable lines by a scroll-driven animation: not at all until the top
+   of the band is halfway up the window, so whoever gets there reads them at full contrast, and
+   again after scrolling back. A browser without those timelines shows the band without that dusk,
+   and with reduced motion or forced colours there is no dark at all. Rejected: a script for it,
+   because the wall on a closed article has none, and a fixed gradient, which makes the last lines
+   unreadable before anyone has read them. */
+.wall-band {
+  --wall-ink: color-mix(in srgb, var(--color-body-fg) 90%, var(--color-primary-bg));
+  position: relative;
+  clear: both;
+  margin-block: var(--space-4);
+  padding-inline: var(--gutter);
+}
+.wall {
+  --wall-line: color-mix(in srgb, var(--color-surface-fg) 16%, var(--color-surface-bg));
+  --wall-field: color-mix(in srgb, var(--color-surface-fg) 62%, var(--color-surface-bg));
+  container-type: inline-size;
+  position: relative;
+  inline-size: min(100%, var(--content-width));
+  margin-inline: auto;
+  overflow: clip;
+  color: var(--color-surface-fg);
+  background: var(--color-surface-bg);
+  border-radius: 1rem;
+  font-size: var(--step-0);
+  line-height: 1.5;
+  text-align: center;
+  hyphens: manual;
+}
+.wall :is(h2, p, ul) {
+  margin: 0;
+}
+.wall a:not(.button) {
+  color: inherit;
+  font-weight: 600;
+}
+.wall-strip,
+.wall-others,
+.wall-close,
+.wall form {
+  font-size: var(--step--1);
+}
+.wall-strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0 0.5rem;
+  min-block-size: var(--tap);
+  padding: 0.125rem 1rem;
+  background: var(--color-surface-band-bg);
+}
+.wall :is(.wall-strip, .wall-others) a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--tap);
+}
+.wall-in {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  inline-size: min(100%, 31rem);
+  margin-inline: auto;
+  padding: 2.5rem 1.5rem 2.25rem;
+}
+.wall-logo {
+  inline-size: auto;
+  max-inline-size: min(10rem, 100%);
+  block-size: 2.5rem;
+  margin-block-end: 1.125rem;
+  object-fit: contain;
+}
+.wall-mark {
+  inline-size: 3.25rem;
+  block-size: 3.25rem;
+  border-radius: 50%;
+  object-fit: cover;
+  outline: 1px solid var(--wall-line);
+}
+.wall h2 {
+  font-size: clamp(1.625rem, 1.1rem + 2.6cqi, 2.125rem);
+  line-height: 1.12;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+  outline: none;
+}
+.wall .wall-text {
+  max-inline-size: 27rem;
+  margin-block-start: 0.75rem;
+  white-space: pre-line;
+}
+.wall .wall-go {
+  inline-size: 100%;
+  margin-block-start: 1.75rem;
+}
+.wall-go .button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  inline-size: min(100%, 22rem);
+  min-block-size: 3.25rem;
+  margin-inline: auto;
+  text-align: center;
+  text-wrap: balance;
+  hyphens: none;
+}
+.wall form {
+  display: grid;
+  gap: 0.5rem;
+  inline-size: 100%;
+  margin-block-start: 1.75rem;
+  text-align: start;
+}
+.wall [hidden] {
+  display: none;
+}
+.wall form > label {
+  font-weight: 600;
+}
+.wall-row {
+  display: flex;
+  gap: 0.375rem;
+  padding: 0.3125rem;
+  background: var(--color-body-bg);
+  border: 1.5px solid var(--wall-field);
+  border-radius: calc(var(--radius) + 0.3125rem);
+}
+.wall-row input {
+  flex: 1 1 8rem;
+  min-inline-size: 0;
+  min-block-size: var(--tap);
+  padding: 0 0.75rem;
+  color: var(--color-body-fg);
+  background: none;
+  border: 0;
+  border-radius: var(--radius);
+  font: inherit;
+  font-size: var(--step-0);
+}
+.wall-row input::placeholder {
+  color: color-mix(in srgb, var(--color-body-fg) 78%, var(--color-body-bg));
+  opacity: 1;
+}
+.wall-row .button {
+  min-block-size: var(--tap);
+  margin: 0;
+  white-space: nowrap;
+}
+.wall-consent {
+  display: flex;
+  gap: 0.625rem;
+  align-items: start;
+  margin-block-start: 0.375rem;
+}
+.wall-consent input {
+  flex: none;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  margin: 0;
+  accent-color: var(--color-primary-bg);
+}
+.wall-consent label {
+  padding-block: 0.05em;
+}
+.wall-status:empty {
+  display: none;
+}
+.wall .wall-others {
+  display: grid;
+  justify-items: center;
+  inline-size: 100%;
+  margin-block-start: 1.5rem;
+  padding: 0.5rem 0 0;
+  border-block-start: 1px solid var(--wall-line);
+  list-style: none;
+}
+.wall-others li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0 0.4em;
+}
+.wall-close {
+  position: absolute;
+  inset-block-start: 0.625rem;
+  inset-inline-end: 0.625rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: var(--tap);
+  padding: 0 0.75rem;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: var(--radius);
+  font: inherit;
+  font-size: var(--step--1);
+  font-weight: 600;
+  cursor: pointer;
+}
+.wall-strip + .wall-close {
+  inset-block-start: calc(var(--tap) + 0.5rem);
+}
+.wall-close:is(:hover, :active) {
+  background: var(--color-surface-band-bg);
+}
+.wall-close:active {
+  translate: 0 1px;
+}
+.wall-close svg {
+  flex: none;
+  inline-size: 1rem;
+  block-size: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+@container (max-width: 30rem) {
+  .wall-in {
+    justify-items: start;
+    padding: 1.25rem min(1.25rem, 6cqi) 1rem;
+    text-align: start;
+  }
+  .wall-logo {
+    margin-block-end: 0.875rem;
+  }
+  .wall-mark {
+    inline-size: 2.5rem;
+    block-size: 2.5rem;
+  }
+  .wall .wall-go,
+  .wall form {
+    margin-block-start: 1.125rem;
+  }
+  .wall-go .button {
+    inline-size: 100%;
+  }
+  .wall-row {
+    display: grid;
+    gap: 0.5rem;
+    padding: 0;
+    background: none;
+    border: 0;
+  }
+  .wall-row input {
+    min-block-size: 3rem;
+    background: var(--color-body-bg);
+    border: 1.5px solid var(--wall-field);
+  }
+  .wall-row .button {
+    inline-size: 100%;
+    min-block-size: 3rem;
+    white-space: normal;
+  }
+  .wall .wall-others {
+    justify-items: start;
+    margin-block-start: 1.125rem;
+  }
+  .wall-others li {
+    justify-content: start;
+  }
+  /* The way out comes first and above the title, so a long title never runs under it. */
+  .wall-close,
+  .wall-strip + .wall-close {
+    position: static;
+    margin: 0.375rem 0.375rem -0.5rem auto;
+    display: flex;
+  }
+}
+
+/* A script will place the message, or leave it out: nothing shows before it has. */
+@media (scripting: enabled) {
+  .paywall:not([data-on]) {
+    display: none;
+  }
+}
+.paywall-cut {
+  display: none !important;
+}
+
+@media (prefers-reduced-motion: no-preference) and (not (forced-colors: active)) {
+  .wall-band[data-dark] {
+    margin-block: 0 var(--space-4);
+    padding-block: 0 clamp(2.5rem, 6cqi, 4.5rem);
+    background: var(--wall-ink);
+    view-timeline: --wall block;
+    /* The shadow of the card stays in the band; the dusk stands above it. */
+    clip-path: inset(-20rem 0 0);
+  }
+  .wall-band[data-dark] .wall {
+    inline-size: min(100%, 36rem);
+    box-shadow: 0 1.5rem 4rem rgb(0 0 0 / 0.35);
+  }
+  .wall-band[data-dark]::before {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 100%;
+    block-size: min(13rem, 36svh);
+    pointer-events: none;
+    opacity: 0;
+    background: linear-gradient(
+      to bottom,
+      transparent 0%,
+      color-mix(in srgb, var(--wall-ink) 6%, transparent) 25%,
+      color-mix(in srgb, var(--wall-ink) 20%, transparent) 50%,
+      color-mix(in srgb, var(--wall-ink) 48%, transparent) 72%,
+      color-mix(in srgb, var(--wall-ink) 80%, transparent) 90%,
+      var(--wall-ink) 100%
+    );
+    animation: wall-dusk linear both;
+    animation-timeline: --wall;
+    animation-range: cover 50svh cover 80svh;
+  }
+}
+@keyframes wall-dusk {
+  to {
+    opacity: 1;
+  }
+}
+
+/* The sheet: a manual popover, so it is above everything and the browser draws the dark. */
+.wall[popover] {
+  position: fixed;
+  inset: auto 0 0;
+  inline-size: 100%;
+  max-inline-size: none;
+  block-size: fit-content;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 1.25rem 1.25rem 0 0;
+  box-shadow: 0 -1.5rem 4rem rgb(0 0 0 / 0.28);
+}
+.wall[popover]::backdrop {
+  background: color-mix(in srgb, var(--color-body-fg) 90%, var(--color-primary-bg));
+  opacity: 0.8;
+  pointer-events: none;
+}
+.wall[popover] .wall-close {
+  inset-inline-end: max(0.625rem, var(--gutter) - 0.75rem);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wall[popover]:popover-open {
+    transition: translate 450ms cubic-bezier(0.2, 0.7, 0.2, 1);
+    @starting-style {
+      translate: 0 100%;
+    }
+  }
+  .wall[popover]:popover-open::backdrop {
+    transition: opacity 450ms ease-out;
+    @starting-style {
+      opacity: 0;
+    }
+  }
+}

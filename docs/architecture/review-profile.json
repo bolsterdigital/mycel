@@ -110,6 +110,7 @@
         "apps/web/src/lib/server/public/campaigns/**",
         "apps/web/src/lib/server/public/announcement/**",
         "apps/web/src/lib/server/public/giving/**",
+        "apps/web/src/lib/server/public/paywall/**",
         "apps/web/src/lib/server/public/has-form*",
         "apps/web/src/lib/server/public/old-address*",
         "apps/web/src/lib/server/public/share-card.ts",

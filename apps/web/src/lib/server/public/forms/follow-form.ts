@@ -65,7 +65,10 @@ export function followVisit<V extends { follow: unknown; announcement: unknown }
   return { ...view, announcement: followed ? null : view.announcement, followed, recovery };
 }
 
-/** The post of that form; `here` is the page's own path within the site. */
+/**
+ * The post of that form; `here` is the page's own path within the site, `keep` what its address
+ * holds on to when it thanks.
+ */
 export async function followPost(
   site: Site,
   locale: string,
@@ -75,13 +78,14 @@ export async function followPost(
     getClientAddress,
     cookies,
     url,
-  }: Pick<RequestEvent, 'request' | 'getClientAddress' | 'cookies' | 'url'>
+  }: Pick<RequestEvent, 'request' | 'getClientAddress' | 'cookies' | 'url'>,
+  keep = ''
 ) {
   const data = await request.formData();
   const clientAddress = getClientAddress();
   const submitted = await submitPublicForm({ site, locale, data, here, clientAddress });
   if ('failure' in submitted) return submitted.failure;
-  if (thanked(submitted.result)) redirect(303, `${sitePath(site, here)}?followed`);
+  if (thanked(submitted.result)) redirect(303, `${sitePath(site, here)}?followed${keep}`);
   const failure = refusedPost(submitted, data, locale);
   if (failure.status === 400) recover(site.tenant.id, url, cookies, failure.data);
   return failure;

@@ -54,17 +54,14 @@
   display: none;
 }
 
-/* The excerpt is made from the next rendered prose block. The hard gate follows
-   the server's teaser, so it only ever shades content the visitor already received. */
+/* The excerpt is made from the next rendered prose block. */
 .reading-preview {
   clear: both;
   max-block-size: 3lh;
   overflow: clip;
 }
 @media not (forced-colors: active) {
-  .reading-preview,
-  .page > .rich-text:has(~ .reader-gate):not(:has(~ .rich-text ~ .reader-gate)) > :last-child,
-  .page:has(> .reader-gate):not(:has(> .block.rich-text)) .lead {
+  .reading-preview {
     mask-image: linear-gradient(to bottom, #000 max(0px, 100% - 1.65lh), transparent);
   }
 }
