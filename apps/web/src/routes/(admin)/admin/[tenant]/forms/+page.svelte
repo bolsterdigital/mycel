@@ -4,7 +4,6 @@
   import {
     Actions,
     Button,
-    Choices,
     Field,
     Icon,
     Notice,
@@ -14,6 +13,7 @@
     Table,
     Moment,
   } from '#lib/admin/ui/index.js';
+  import KindChoice from '#lib/admin/forms/KindChoice.svelte';
   import { formatWhen } from '#lib/admin/format.js';
   import { fill, ui, refusalCopy } from '../../../../../i18n/index.js';
   import type { PageProps } from './$types';
@@ -42,15 +42,6 @@
     { key: 'actions', label: t('admin.forms.rowActions') },
   ]);
 </script>
-
-{#snippet kindLabel(option: { value: string; label: string })}
-  <span class="ui-choice-about">
-    <span>{option.label}</span>
-    <span class="ui-hint"
-      >{t(`admin.forms.kind.${option.value.split(':')[0] as FormKind}.about`)}</span
-    >
-  </span>
-{/snippet}
 
 <svelte:head><title>{t('admin.forms.title')} · {data.tenant.name}</title></svelte:head>
 <main class="page admin">
@@ -108,15 +99,7 @@
         required
         maxlength={200}
       />
-      <Choices
-        id="kind"
-        name="kind"
-        legend={t('admin.forms.kind')}
-        locale={data.locale}
-        options={kindOptions}
-        selected={['contact']}
-        optionLabel={kindLabel}
-      />
+      <KindChoice id="kind" locale={data.locale} options={kindOptions} selected="contact" />
       <Actions><Button>{t('admin.forms.create')}</Button></Actions>
     </form>
   </Section>

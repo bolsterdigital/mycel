@@ -33,6 +33,8 @@ export async function authorForm(page: Page, locale: string) {
     )!.updatedAt!;
   const created = await lastEdit();
   const settings = page.locator('#form-settings form').first();
+  // A newsletter form keeps its kind: another one has other fields and another consent.
+  await expect(settings.locator('[name="kind"]')).toHaveCount(0);
   const version = settings.locator('[name="version"]');
   const before = await version.inputValue();
   await settings.locator('button').click();
