@@ -10,11 +10,16 @@ import { asOwner, withInvoker } from '../invoker';
 import { layoutGate, setTextSize } from '../layout';
 import { isA11y } from '../project';
 
+// The optional colours of the theme form besides the card accents; the panels' own colours
+// only make the trip through the form here (`overview/brand-colours.ts` paints them).
 const colours = {
   light: {
     campaignForm: { foreground: '#142338', background: '#9ad7ee' },
     campaignProgress: { foreground: '#16263b', background: '#f5f7fa' },
     campaignProgressFill: '#304865',
+    heading: '#1f4f8f',
+    leadStory: { foreground: '#ffffff', background: '#10233f' },
+    splitHeader: { foreground: '#ffffff', background: '#3a1030' },
   },
   dark: {
     campaignForm: { foreground: '#e7fbff', background: '#164b58' },
@@ -27,12 +32,11 @@ const colourField = (page: Page, field: string) =>
   page.locator(`input[type="text"][name="light.${field}"]`);
 
 export async function enterCampaignThemeColours(page: Page) {
-  const { campaignForm, campaignProgress, campaignProgressFill } = colours.light;
-  for (const side of ['foreground', 'background'] as const) {
-    await colourField(page, `campaignForm.${side}`).fill(campaignForm[side]);
-    await colourField(page, `campaignProgress.${side}`).fill(campaignProgress[side]);
-  }
-  await colourField(page, 'campaignProgressFill').fill(campaignProgressFill);
+  for (const [field, value] of Object.entries(colours.light))
+    if (typeof value === 'string') await colourField(page, field).fill(value);
+    else
+      for (const side of ['foreground', 'background'] as const)
+        await colourField(page, `${field}.${side}`).fill(value[side]);
 }
 
 export async function expectCampaignThemeColours(page: Page, palette: Palette) {

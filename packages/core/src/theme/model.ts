@@ -126,6 +126,9 @@ const RolePair = z.object({ foreground: ThemeColor, background: ThemeColor }, un
 
 export const CAMPAIGN_THEME_ROLES = ['campaignForm', 'campaignProgress'] as const;
 
+/** The optional pairs of one large panel each. */
+export const PANEL_THEME_ROLES = ['leadStory', 'splitHeader'] as const;
+
 /** At most as many accents as an action row has cards; one is a row in one colour. */
 export const CARD_ACCENTS_MAX = 4;
 
@@ -142,6 +145,21 @@ export const Palette = z
       campaignForm: RolePair.optional(),
       campaignProgress: RolePair.optional(),
       campaignProgressFill: ThemeColor.optional(),
+      /**
+       * Headings and card titles on body and surface; absent, a heading is in the text
+       * colour of whatever it stands on. On any other background it always is, like a link.
+       * Rejected: a colour per heading level (nobody asked, and six pairs to check).
+       */
+      heading: ThemeColor.optional(),
+      /**
+       * The large story of an editorial opening and the panel of a split page header,
+       * each as a pair of its own, so a site can set one dark while its cards stay light. Absent,
+       * the story is a card like the others (`cardStyle`) and the panel is `accent`. Rejected: a
+       * reference to a role, as the site header has (`chrome`): a site whose roles are all light
+       * had to darken one, and everything else in that role with it.
+       */
+      leadStory: RolePair.optional(),
+      splitHeader: RolePair.optional(),
       /** Link text on body and surface; links in running text stay underlined (#8c). */
       link: ThemeColor,
       /** The focus indicator on every role background. */

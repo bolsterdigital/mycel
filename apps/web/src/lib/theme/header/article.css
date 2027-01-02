@@ -15,7 +15,7 @@
 }
 .wide-article-heading > h1 {
   hyphens: manual;
-  color: var(--color-link);
+  color: var(--color-heading, var(--color-link));
 }
 .wide-article-section,
 .wide-article-series {

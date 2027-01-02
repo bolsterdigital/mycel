@@ -1,8 +1,8 @@
 // The one contrast check of a theme (ADR 013 rule 1, WCAG 2.2): `site.theme.check` reports it and
 // `Theme` refuses on it, so the editor's explanation and the write can never disagree. The chart
 // colours have a check of their own beside it (`chart-palette.ts`, MY-324), reported per mode. Every
-// text pair needs 4.5:1; body text at 7:1 is reported as AAA, not required. Links need 4.5:1 on
-// body and surface, the focus indicator 3:1 on every role background it can appear on. Ratios are
+// text pair needs 4.5:1; body text at 7:1 is reported as AAA, not required. Links and a chosen heading
+// colour need 4.5:1 on body and surface, the focus indicator 3:1 on every role background it can appear on. Ratios are
 // compared unrounded; only the report rounds.
 //
 // The focus indicator is two bands (MY-272): the ring in the theme's `focus` colour and, inside
@@ -17,6 +17,7 @@
 import { z } from 'zod';
 import {
   CAMPAIGN_THEME_ROLES,
+  PANEL_THEME_ROLES,
   THEME_MODES,
   THEME_RANGES,
   THEME_ROLES,
@@ -46,7 +47,7 @@ export function focusHalo(p: Palette): string {
 
 export const ThemePairReport = z.object({
   mode: z.enum(THEME_MODES),
-  /** A role (`primary`), a card accent (`cardAccents.0`), or `link-on-<role>` / `focus-on-<role>`. */
+  /** A role (`primary`), a card accent (`cardAccents.0`), or `link-on-`, `heading-on-` and `focus-on-<role>`. */
   role: z.string(),
   /** Rounded to two decimals for display; `passes` used the exact value. */
   ratio: z.number(),
@@ -144,6 +145,18 @@ function paletteReport(mode: ThemeMode, p: Palette): ThemePairReport[] {
     ...(['body', 'surface'] as const).map((r) =>
       pair(`link-on-${r}`, p.link, p[r].background, TEXT_CONTRAST)
     ),
+    ...(['body', 'surface'] as const).flatMap((r) =>
+      p.heading ? [pair(`heading-on-${r}`, p.heading, p[r].background, TEXT_CONTRAST)] : []
+    ),
+    ...PANEL_THEME_ROLES.flatMap((role) => {
+      const colours = p[role];
+      return colours
+        ? [
+            pair(role, colours.foreground, colours.background, TEXT_CONTRAST),
+            focusPair(`focus-on-${role}`, colours.background, false),
+          ]
+        : [];
+    }),
     ...THEME_ROLES.map((r) => focusPair(`focus-on-${r}`, p[r].background, r === 'body')),
     ...CAMPAIGN_THEME_ROLES.flatMap((role) => {
       const colours = p[role];

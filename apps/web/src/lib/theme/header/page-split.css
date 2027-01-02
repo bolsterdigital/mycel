@@ -1,8 +1,8 @@
 /* The split page header (ADR 025, amended 2026-11-23): title, lead and one button in a panel on
-   the accent pair, the image beside it, edge to edge like the cover. Two columns from a 56rem
+   the accent pair or the theme's own pair for it (`splitHeader`), the image beside it, edge to edge like the cover. Two columns from a 56rem
    container, so a narrow preview frame stacks them as a phone does: the panel first, because the
-   title is the page's h1 and the first thing read, the image under it. The panel is the accent
-   pair the theme check validates; the button keeps its own primary pair on it.
+   title is the page's h1 and the first thing read, the image under it. Either pair is one the
+   theme check validates; the button keeps its own primary pair on it.
    Apart from base.css because that file stands at its size ceiling (gate file-size). Imported in
    layer `components`, where the cover and the page's column rule (`.page > *`) live: in `base`
    that later layer won and squeezed the header into the text column.
@@ -23,8 +23,8 @@
 .page-split {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  color: var(--color-accent-fg);
-  background: var(--color-accent-bg);
+  color: var(--split-header-fg, var(--color-accent-fg));
+  background: var(--split-header-bg, var(--color-accent-bg));
 }
 .page-split-panel {
   display: grid;
@@ -39,7 +39,7 @@
   max-inline-size: min(100%, 20ch);
   color: inherit;
   font-size: clamp(var(--step-2), 1.125rem + 3cqi, 2.75rem);
-  line-height: 1.08;
+  line-height: 1.02;
   overflow-wrap: anywhere;
   text-wrap: balance;
 }
@@ -48,9 +48,13 @@
   max-inline-size: min(100%, 42ch);
   font-family: var(--font-body);
   font-size: var(--step-1);
-  line-height: 1.5;
+  line-height: 1.38;
   overflow-wrap: anywhere;
   text-wrap: pretty;
+}
+.page:not(.admin) .page-split-panel .button:not(.secondary) {
+  --action-base-fg: var(--split-header-action-fg, var(--color-primary-fg));
+  --action-base-bg: var(--split-header-action-bg, var(--color-primary-bg));
 }
 .page-split-panel .page-event {
   display: grid;

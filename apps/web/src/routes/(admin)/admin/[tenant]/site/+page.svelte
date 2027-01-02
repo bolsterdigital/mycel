@@ -36,6 +36,7 @@
     THEME_MODES,
     THEME_ROLES,
     CAMPAIGN_THEME_ROLES,
+    PANEL_THEME_ROLES,
   } from '@mycel/core';
   import {
     Actions,
@@ -562,6 +563,13 @@
                 <td></td>
               </tr>
             {/each}
+            {#each PANEL_THEME_ROLES as role (role)}
+              {@render optionalRole(
+                `${mode}.${role}`,
+                t(`admin.site.role.${role}`),
+                data.theme.value.palettes[mode][role]
+              )}
+            {/each}
             {#each CAMPAIGN_THEME_ROLES as role (role)}
               {@render optionalRole(
                 `${mode}.${role}`,
@@ -569,24 +577,23 @@
                 data.theme.value.palettes[mode][role]
               )}
             {/each}
-            <tr>
-              <th scope="row">{t('admin.site.role.campaignProgressFill')}</th>
-              <td data-label={t('admin.site.foreground')}>
-                <ColorField
-                  id="site-{mode}-campaignProgressFill"
-                  name="{mode}.campaignProgressFill"
-                  label={t('admin.site.role.campaignProgressFill')}
-                  hideLabel
-                  locale={data.locale}
-                  value={value(
-                    `${mode}.campaignProgressFill`,
-                    data.theme.value.palettes[mode].campaignProgressFill ?? ''
-                  )}
-                />
-              </td>
-              <td></td>
-              <td></td>
-            </tr>
+            {#each ['campaignProgressFill', 'heading'] as const as key (key)}
+              <tr>
+                <th scope="row">{t(`admin.site.role.${key}`)}</th>
+                <td data-label={t('admin.site.foreground')}>
+                  <ColorField
+                    id="site-{mode}-{key}"
+                    name="{mode}.{key}"
+                    label={t(`admin.site.role.${key}`)}
+                    hideLabel
+                    locale={data.locale}
+                    value={value(`${mode}.${key}`, data.theme.value.palettes[mode][key] ?? '')}
+                  />
+                </td>
+                <td></td>
+                <td></td>
+              </tr>
+            {/each}
             {@render optionalRole(
               `${mode}.ctaHighlight`,
               t('admin.site.role.ctaHighlight'),
