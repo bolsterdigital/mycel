@@ -105,7 +105,11 @@ How a site asks its readers to sign up or pay is one value of the site ([ADR 050
 - **The signup.** A form with only an address and its consent stands in the message without a token. `GET /_forms/<id>/message` gives the token, the proof-of-work challenge and the time to wait; the script holds an earlier submit until then and posts to the same address. Any other form, and every offer outside the message, links to `/_forms/<id>`. Both answer only for the form the setting names, with `no-store`.
 - **The wall on a closed article** is the same card with the site's `wall` words (for a visitor; a signed-in reader without the tier reads why), the subscription first and the newsletter last.
 
-The screen in the admin is not built yet.
+**The screen in the admin** (`admin/[tenant]/paywall`, under Manage, for `content:publish`). Beside each form stands who can read the text. Only what the chosen form uses is read from the post (`lib/server/access/paywall.ts`), so the rest stays for when the site goes back to it. `site.paywall.get` also answers `available`: whether a newsletter can be offered, and the subscription with whether it can be paid now. The screen offers the lead as the only start of a new article, because an article made in the admin starts without blocks; a teaser of blocks that a key has set stays.
+
+**Closing and opening existing articles** is a bulk plan from the article list (`close` and `open` in `lib/server/content/content-bulk.ts`), never a side effect of the setting. `articleReadBy` makes the document: closing gives the access of `newArticles`, or `members` while the site chose none; what is closed already keeps its own readers, and an edition stays as it is. What is published in the locale of the plan is published along, since a saved draft closes nothing for a visitor; an article with unpublished changes waits for an editor. A plan publishes one locale: it names the others where the article is still published as it was.
+
+`content.item.list` takes `access: open | closed`, over what is published: one open locale makes an article open, and a draft or an edition is neither. The screen counts with it.
 
 ### Access tiers and grants
 

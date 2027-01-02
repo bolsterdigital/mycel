@@ -4,7 +4,7 @@ import { redirect } from '@sveltejs/kit';
 import { can, ContentType, pickAny, useCases } from '@mycel/core';
 import { act, loaded, orNull } from '#lib/server/admin/admin-actions.js';
 import { listPath, listViewFrom } from '#lib/server/content/content-list.js';
-import { droppedSections, nextBulkSlot } from '#lib/server/content/content-bulk.js';
+import { accessChange, droppedSections, nextBulkSlot } from '#lib/server/content/content-bulk.js';
 import { runtime } from '#lib/server/runtime.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -40,6 +40,7 @@ export const load: PageServerLoad = async ({ parent, params, locals, url }) => {
   return {
     sections,
     dropped,
+    access: plan.items.map((slot) => accessChange(slot, plan.locale)),
     step: `${url.pathname}?${url.searchParams}&/step`,
     back: listPath(params.tenant, type, listViewFrom(url.searchParams, type)),
     plan,

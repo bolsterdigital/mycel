@@ -177,6 +177,7 @@ export function contentRepository(trx: Trx, tenantId: string): ContentRepository
         authorId,
         sectionId,
         tag,
+        access,
         updatedFrom,
         updatedBefore,
       } = filter;
@@ -199,6 +200,15 @@ export function contentRepository(trx: Trx, tenantId: string): ContentRepository
         matches.push(
           sql<boolean>`(i.slug ilike ${like} or exists (
             select 1 from jsonb_each_text(i.title) t where t.value ilike ${like}))`
+        );
+      }
+      if (access) {
+        const open = sql<boolean>`coalesce(r.document->'access'->>'level', 'public') = 'public'`;
+        matches.push(
+          sql<boolean>`i.profile is distinct from 'edition' and (
+            select bool_or(${open}) from content_item_locales l
+            join content_revisions r on r.id = l.published_revision_id
+            where l.item_id = i.id) = ${access === 'open'}`
         );
       }
       if (updatedFrom) matches.push(sql<boolean>`i.updated_at >= ${updatedFrom}`);

@@ -1,6 +1,12 @@
 // The list freezes explicit visible rows, never a query to execute later. Each POST advances
 // one registry slot; rejected: a web execution loop that loses durable progress on disconnect.
-import { useCases, UseCaseError, type ContentDocument, type Principal } from '@mycel/core';
+import {
+  articleReadBy,
+  useCases,
+  UseCaseError,
+  type ContentDocument,
+  type Principal,
+} from '@mycel/core';
 import type { z } from 'zod';
 import { runtime } from '../runtime.js';
 
@@ -28,19 +34,40 @@ export async function prepareListBulk(
 ) {
   const selected = selectedRows(form, visible);
   const kind = String(form.get('operation'));
-  if (!['publish', 'unpublish', 'section'].includes(kind))
+  if (!['publish', 'unpublish', 'section', 'open', 'close'].includes(kind))
     throw new UseCaseError('invalid_input', 'Invalid operation');
   const { invoker } = runtime();
+  const locale = String(form.get('locale'));
+  const reading = kind === 'open' || kind === 'close';
+  const newArticles = reading
+    ? (await invoker.run(useCases.getPaywall, principal, {})).value.newArticles
+    : null;
   const items: z.infer<typeof useCases.createBulk.output>['items'][number]['selection'][] = [];
   for (const row of selected) {
     const baseRevisionId = String(form.get(`base-${row.id}`));
-    if (kind === 'section') {
-      const { revision } = await invoker.run(useCases.getItem, principal, {
+    if (kind === 'section' || reading) {
+      const { item, revision } = await invoker.run(useCases.getItem, principal, {
         itemId: row.id,
         revisionId: baseRevisionId,
       });
       if (revision.document.type !== 'article')
         throw new UseCaseError('invalid_input', 'Articles only');
+      if (reading) {
+        const document = articleReadBy(
+          revision.document,
+          kind === 'open' ? 'open' : 'closed',
+          newArticles
+        );
+        // A saved draft closes nothing for a visitor, so what is live is published along; the plan
+        // waits for an editor when it has unpublished changes. A draft stays one.
+        const live = item.publication.some((p) => p.locale === locale && p.publishedRevisionId);
+        items.push({
+          itemId: row.id,
+          baseRevisionId,
+          operation: { kind: 'save', publish: live && document !== revision.document, document },
+        });
+        continue;
+      }
       items.push({
         itemId: row.id,
         baseRevisionId,
@@ -63,7 +90,7 @@ export async function prepareListBulk(
       });
     }
   }
-  return invoker.run(useCases.createBulk, principal, { locale: String(form.get('locale')), items });
+  return invoker.run(useCases.createBulk, principal, { locale, items });
 }
 
 /** The sections an article loses by a save, in their order, from the changes its plan froze. */
@@ -77,6 +104,27 @@ export function droppedSections(preview: {
     .filter((c) => /^sectionIds\[\d+\]$/.test(c.path))
     .flatMap(({ before }) => (typeof before === 'string' ? [before] : []))
     .filter((id) => !candidate.sectionIds.includes(id));
+}
+
+/**
+ * Who reads the article after a save that changes it, from the changes its plan froze, and where
+ * else it is published: a plan publishes one locale, and the others keep their readers till then.
+ */
+export function accessChange(
+  slot: {
+    preview: { candidate: ContentDocument | null; changes: readonly { path: string }[] };
+    publication: readonly { locale: string; publishedRevisionId: string | null }[];
+  },
+  locale: string
+): { to: 'open' | 'closed'; elsewhere: string[] } | null {
+  const { candidate, changes } = slot.preview;
+  if (!candidate || !changes.some((c) => /^access(\.|$)/.test(c.path))) return null;
+  return {
+    to: candidate.access.level === 'public' ? 'open' : 'closed',
+    elsewhere: slot.publication
+      .filter((p) => p.publishedRevisionId && p.locale !== locale)
+      .map((p) => p.locale),
+  };
 }
 
 /** Only pending or explicitly retryable effects need a request. Success is never repeated. */

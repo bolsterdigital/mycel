@@ -58,8 +58,10 @@ export const SHARDS = [
  * runs inside the one of a podcast.
  * From 837 to 838 for a browser that never asks before unsaved input goes: one flow over the edit
  * screen and the settings, by a link and by a form, which no other run does without `beforeunload`.
+ * From 838 to 839 for the paywall in the admin: one flow, each form and each refusal, and closing
+ * articles in bulk, on a site of its own.
  */
-export const MAX_RUNS = 838;
+export const MAX_RUNS = 839;
 
 /** The Playwright arguments for shard `plan`, counted from one; null when there is no such shard. */
 export const specsOf = (plan) =>

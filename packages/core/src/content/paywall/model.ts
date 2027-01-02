@@ -11,7 +11,7 @@
 import { z } from 'zod';
 import { localized } from '../../i18n/locale.js';
 import { allBlocks, type BlockInput } from '../blocks.js';
-import type { Access, NewDocumentInput } from '../model.js';
+import type { Access, ContentDocument, NewDocumentInput } from '../model.js';
 
 export const PAYWALL_FORMS = ['none', 'closable', 'metered', 'hard'] as const;
 export const PaywallForm = z.enum(PAYWALL_FORMS);
@@ -89,9 +89,39 @@ export function newArticleAccess(
   const { form, newArticles } = paywall;
   if (form !== 'hard' || !newArticles || doc.type !== 'article' || doc.profile === 'edition')
     return { level: 'public', teaser: 'lead' };
-  const { teaser, ...who } = newArticles;
+  return closedAccess(newArticles, blocks);
+}
+
+/** These readers and this teaser on an article with these blocks; the rules are the ones above. */
+function closedAccess(
+  { teaser, ...who }: NonNullable<Paywall['newArticles']>,
+  blocks: readonly BlockInput[]
+): Access {
   if (allBlocks(blocks).some((b) => b.type === 'paywall')) return { ...who, teaser: 'marker' };
   if (teaser === 'lead') return { ...who, teaser };
   const shown = Math.min(teaser.blocks, blocks.length - 1);
   return { ...who, teaser: shown > 0 ? { blocks: shown } : 'lead' };
+}
+
+type ArticleDocument = Extract<ContentDocument, { type: 'article' }>;
+
+/**
+ * An existing article closed or opened by hand (rule 3): a proposal for a save, never a side effect
+ * of the setting. Closing gives the access the site chose for new articles, or every signed-in
+ * reader while it chose none. What is closed already keeps its own readers, because the site's
+ * choice can be wider than they are. An edition stays as it is: a closed one cannot be mailed.
+ */
+export function articleReadBy(
+  doc: ArticleDocument,
+  who: 'open' | 'closed',
+  newArticles: Paywall['newArticles']
+): ArticleDocument {
+  const closed = doc.access.level !== 'public';
+  if (doc.profile === 'edition' || closed === (who === 'closed')) return doc;
+  // The boundary stays where it was: a `paywall` block is refused without its `marker` teaser.
+  if (who === 'open') return { ...doc, access: { level: 'public', teaser: doc.access.teaser } };
+  // `paywall: false` keeps a message off an open article and is refused on a closed one (rule 4).
+  const { paywall: _off, ...rest } = doc;
+  const access = closedAccess(newArticles ?? { level: 'members', teaser: 'lead' }, doc.blocks);
+  return { ...rest, access };
 }

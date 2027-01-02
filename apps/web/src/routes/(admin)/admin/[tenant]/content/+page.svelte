@@ -98,9 +98,11 @@
       ? t(`admin.content.list.status.${data.view.status}` as const)
       : chip.name === 'translation' && data.view.translation
         ? t(`admin.content.list.locale.${data.view.translation}` as const)
-        : chip.name === 'from' || chip.name === 'to'
-          ? dayText(chip.value)
-          : chip.value;
+        : chip.name === 'access' && data.view.access
+          ? t(`admin.content.list.access.${data.view.access}` as const)
+          : chip.name === 'from' || chip.name === 'to'
+            ? dayText(chip.value)
+            : chip.value;
   /** The sentence about the examples, around how many there are on the whole site. */
   const examplesLeft = $derived(t('admin.content.examples.left').split('{count}'));
   // The filters behind the fold stay in view while one of them is on.
@@ -233,6 +235,21 @@
     label={t('admin.content.list.to')}
     locale={data.locale}
   />
+  {#if data.type === 'article'}
+    <Select
+      id="content-access"
+      name="access"
+      size="m"
+      value={data.view.access ?? ''}
+      options={[
+        { value: '', label: t('admin.content.list.access.all') },
+        { value: 'open', label: t('admin.content.list.access.open') },
+        { value: 'closed', label: t('admin.content.list.access.closed') },
+      ]}
+      label={t('admin.content.list.access')}
+      locale={data.locale}
+    />
+  {/if}
   {#if data.multi}
     <Select
       id="content-translation"
@@ -555,6 +572,12 @@
             : []),
           ...(data.type === 'article' && data.canWrite
             ? [{ value: 'section', label: t('admin.content.bulk.section') }]
+            : []),
+          ...(data.type === 'article' && data.canWrite && data.canPublish
+            ? [
+                { value: 'close', label: t('admin.content.bulk.access.closed') },
+                { value: 'open', label: t('admin.content.bulk.access.open') },
+              ]
             : []),
         ]}
       />

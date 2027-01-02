@@ -2,7 +2,7 @@
 // screen sits where, under which label and for which capability, and the shell only renders it.
 // Two entries hold the rarer screens: Manage (who and what runs the site: team, domains,
 // connections, status) and Settings (how the site looks and works). Each lists its screens under
-// native disclosures, including while you are elsewhere. Manage has fifteen of them, too many for
+// native disclosures, including while you are elsewhere. Manage has sixteen of them, too many for
 // one list to find something in, so they stand in three groups by whom the work is about: the
 // people who follow the site, the site with its team, and the technique under it. The same groups
 // head the overview page of Manage. Addresses do not move: API access, AI assistance and usage stay
@@ -89,6 +89,12 @@ export const MANAGE: NavSection = {
           label: 'admin.nav.tiers',
           needs: 'content:publish',
           hint: 'admin.manage.hint.tiers',
+        },
+        {
+          path: 'paywall',
+          label: 'admin.nav.paywall',
+          needs: 'content:publish',
+          hint: 'admin.manage.hint.paywall',
         },
       ],
     },

@@ -2,6 +2,7 @@
      success. Shared table and action primitives retain native no-JS and narrow-screen behaviour. -->
 <script lang="ts">
   import { Actions, Button, Notice, OverviewPage, Table } from '#lib/admin/ui/index.js';
+  import { languageIn } from '#lib/admin/announcements/words.js';
   import { fill, ui } from '../../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
   let { data, form }: PageProps = $props();
@@ -12,6 +13,8 @@
     | NonNullable<PageProps['data']['report']['items'][number]['apply']>['status']
     | PageProps['data']['plan']['items'][number]['preview']['status']
     | 'pending';
+  // A plan does one thing, so a row it leaves alone says nothing of a section either.
+  const reading = $derived(data.access.some(Boolean));
   const columns = ['item', 'operation', 'preview', 'apply', 'undo'] as const;
   const label = (s: State) => t(`admin.content.bulk.state.${s}` as const);
 </script>
@@ -67,8 +70,20 @@
           </th>
 
           <td data-label={t('admin.content.bulk.column.operation')}
-            >{t(`admin.content.bulk.operation.${slot.selection.operation.kind}` as const)}
-            {#if slot.selection.operation.kind === 'save' && slot.preview.candidate?.type === 'article'}
+            >{t(
+              slot.selection.operation.kind === 'save' && slot.selection.operation.publish
+                ? 'admin.content.bulk.operation.savePublish'
+                : (`admin.content.bulk.operation.${slot.selection.operation.kind}` as const)
+            )}
+            {#if data.access[ordinal]}
+              {@const { to, elsewhere } = data.access[ordinal]}
+              <p>{t(`admin.content.bulk.access.${to}` as const)}</p>
+              {#if elsewhere.length}<p>
+                  {fill(t('admin.content.bulk.access.elsewhere'), {
+                    languages: elsewhere.map((l) => languageIn(t, l)).join(', '),
+                  })}
+                </p>{/if}
+            {:else if !reading && slot.selection.operation.kind === 'save' && slot.preview.candidate?.type === 'article'}
               <p>
                 {t('admin.content.bulk.section')}: {slot.preview.candidate.sectionIds
                   .map((id) => data.sections[id])

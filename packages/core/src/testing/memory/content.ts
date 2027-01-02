@@ -5,7 +5,13 @@ import { matchesVacancyFilters } from '../../content/vacancy/filters.js';
 import { teaserBlocks } from '../../content/access/projection.js';
 import { allBlocks, blockReferences } from '../../content/blocks.js';
 import { documentReferences, type Revision } from '../../content/model.js';
-import { compareItems, matchesItemDocument, matchesItemFilter } from '../../content/listing.js';
+import {
+  compareItems,
+  matchesItemDocument,
+  matchesItemFilter,
+  matchesPublishedAccess,
+  type ItemFilter,
+} from '../../content/listing.js';
 import { comparePublished } from '../../content/published/list.js';
 import {
   compareHits,
@@ -371,6 +377,17 @@ function matchesEditionState(
   );
 }
 
+/** The filters over what is published and sent, which the document alone does not answer. */
+function matchesPublication(s: TenantStore, item: ItemRecord, filter: ItemFilter): boolean {
+  const published = item.publication.flatMap(
+    (p) => s.revisions.get(p.publishedRevisionId ?? '')?.document ?? []
+  );
+  return (
+    matchesPublishedAccess(published, filter) &&
+    matchesEditionState(s, item.id, filter.editionSent, filter.editionScheduled)
+  );
+}
+
 export function memoryContent(s: TenantStore): ContentRepository {
   const insertRevision = (r: Revision) => {
     s.revisions.set(r.id, structuredClone(r));
@@ -395,7 +412,7 @@ export function memoryContent(s: TenantStore): ContentRepository {
           matchesItemFilter(i, filter) &&
           latest &&
           matchesItemDocument(latest.document, filter) &&
-          matchesEditionState(s, i.id, filter.editionSent, filter.editionScheduled)
+          matchesPublication(s, i, filter)
         );
       });
       // Found by id alone: the item a page continues after may no longer match the filter. In

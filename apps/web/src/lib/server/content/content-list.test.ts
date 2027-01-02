@@ -57,6 +57,7 @@ describe('listViewFrom', () => {
       from: '',
       to: '',
       translation: null,
+      access: null,
       sort: 'updated',
       dir: 'desc',
       page: 1,
