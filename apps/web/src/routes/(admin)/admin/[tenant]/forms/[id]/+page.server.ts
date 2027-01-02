@@ -14,7 +14,7 @@ import {
   settingsDestination,
   type SettingsDraft,
 } from '#lib/admin/forms/settings-navigation.js';
-import { fieldDraft, fieldDestination } from '#lib/server/forms/draft.js';
+import { fieldDraft, fieldDestination, untouched } from '#lib/server/forms/draft.js';
 import { randomUUID } from 'node:crypto';
 import { can, useCases, UseCaseError, notFound, type Principal } from '@mycel/core';
 import { act, loaded, text } from '#lib/server/admin/admin-actions.js';
@@ -125,12 +125,15 @@ export const actions = {
       });
       const id = text(data, 'fieldId');
       const old = form.fields.find((f) => (f.id ?? f.name) === id);
-      const decision = text(data, 'decision');
-      const target = text(data, 'pending');
-      if (current.destination || decision === 'stay') return { draft: current };
       const { defaultLocale, locales } = await formTenant(event.params.tenant);
-      const lang = event.locals.lang;
-      const labelLocale = lang && locales.includes(lang) ? lang : defaultLocale;
+      const nothingLost = !!current.destination && untouched(data, form, defaultLocale);
+      const decision = nothingLost ? 'discard' : text(data, 'decision');
+      const target = nothingLost ? current.destination : text(data, 'pending');
+      if ((current.destination && !nothingLost) || decision === 'stay') return { draft: current };
+      // The next field opens in the language this one was written in.
+      const labelLocale = [text(data, 'currentPreview'), event.locals.lang, defaultLocale].find(
+        (lang) => lang && locales.includes(lang)
+      );
       const follow = decision === 'save' || decision === 'discard';
       const step = follow && /^(duplicate|remove|up|down):/.test(target);
       const save = decision !== 'discard';
@@ -138,31 +141,6 @@ export const actions = {
       if (save || step) {
         if (text(data, 'version') !== version || (save && id && !old))
           throw new UseCaseError('conflict', 'form changed');
-        if (data.has('previewHelp')) return { draft: current };
-        if (data.has('applyHelp') || data.has('restoreHelp')) {
-          const apply = data.has('applyHelp');
-          const language = text(data, apply ? 'applyHelp' : 'restoreHelp');
-          if (
-            (old?.type ?? text(data, 'type')) !== 'url' ||
-            !locales.includes(language) ||
-            !/^(nl|en)(-|$)/.test(language)
-          )
-            throw new UseCaseError('invalid_input', 'help language');
-          const values = current.values;
-          for (const [key, backup, next] of [
-            ['help.', 'previousHelp.', ui(language)('admin.forms.linkExample')],
-            ['helpMode.', 'previousMode.', 'own'],
-          ] as const) {
-            if (apply) {
-              values[backup + language] = values[key + language] ?? '';
-              values[key + language] = next;
-            } else {
-              values[key + language] = values[backup + language] ?? '';
-              delete values[backup + language];
-            }
-          }
-          return { draft: current };
-        }
         if (data.has('optionStep')) {
           const type = old?.type ?? text(data, 'type');
           if (type !== 'choice' && type !== 'multiple-choice')
@@ -174,7 +152,7 @@ export const actions = {
         if (save) {
           data.set('command', 'field');
           value = updateDefinition(data, form, defaultLocale);
-          if (!old && target === 'settings') returnId = fieldKey(value.fields.at(-1)!);
+          if (!old) returnId = fieldKey(value.fields.at(-1)!);
         }
         if (step) {
           const movement = new FormData();

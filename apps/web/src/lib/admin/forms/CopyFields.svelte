@@ -1,4 +1,6 @@
-<!-- Localised plain text stays separate from executable templates; blank overrides inherit. -->
+<!-- Localised plain text stays separate from executable templates; blank overrides inherit. Under a
+     TextLanguage (`switched`) one language shows at a time, so a label does not name it, and an
+     empty box shows in grey the text of the default language that a visitor reads instead. -->
 <script lang="ts">
   import { ui } from '../../../i18n/index.js';
   import { Button, Field, Fold } from '../ui/index.js';
@@ -13,6 +15,7 @@
     requiredLocale,
     insert = [],
     editable = true,
+    switched,
   }: {
     prefix: string;
     id: string;
@@ -24,25 +27,40 @@
     requiredLocale?: string | undefined;
     insert?: { label: string; code: string }[];
     editable?: boolean;
+    /** The language an empty text follows, on a form with a TextLanguage. */
+    switched?: string | undefined;
   } = $props();
   const t = $derived(ui(locale));
 </script>
 
-{#each locales as lang (lang)}
+{#each locales as lang, place (lang)}
+  {#if switched}<div data-copy={place}>{@render field(lang)}</div>{:else}{@render field(lang)}{/if}
+{/each}
+
+{#snippet field(lang: string)}
+  {@const follows =
+    switched && lang !== switched && value[lang] !== '' ? (value[switched] ?? '') : undefined}
   <Field
     id="{id}-{lang}"
-    label={`${label} (${lang})`}
+    label={switched ? label : `${label} (${lang})`}
     {locale}
     name="{prefix}.{lang}"
     value={value[lang] ?? ''}
     required={lang === requiredLocale}
   >
     {#snippet control(attrs)}
-      {#if multiline}<textarea {...attrs} name="{prefix}.{lang}" rows="4" readonly={!editable}
-          >{value[lang] ?? ''}</textarea
+      {#if multiline}<textarea
+          {...attrs}
+          name="{prefix}.{lang}"
+          lang={switched && lang}
+          placeholder={follows}
+          rows={switched ? 2 : 4}
+          readonly={!editable}>{value[lang] ?? ''}</textarea
         >{:else}<input
           {...attrs}
           name="{prefix}.{lang}"
+          lang={switched && lang}
+          placeholder={follows}
           value={value[lang] ?? ''}
           readonly={!editable}
         />{/if}
@@ -70,7 +88,7 @@
       </ul>
     </Fold>
   {/if}
-{/each}
+{/snippet}
 
 <style>
   .token-list {

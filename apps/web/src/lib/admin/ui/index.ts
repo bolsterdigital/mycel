@@ -53,6 +53,8 @@ export { default as OperatorAvatar } from './OperatorAvatar.svelte';
 export { default as NavGroup } from './nav/NavGroup.svelte';
 export { default as Notice } from './feedback/Notice.svelte';
 export { default as OverviewPage } from './page/OverviewPage.svelte';
+export { default as Panel } from './page/Panel.svelte';
+export { default as PanelPage } from './page/PanelPage.svelte';
 export { default as PageHeader } from './page/PageHeader.svelte';
 export { default as FilterBar } from './list/FilterBar.svelte';
 export { default as FilterChips } from './nav/FilterChips.svelte';

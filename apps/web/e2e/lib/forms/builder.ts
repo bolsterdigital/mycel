@@ -14,6 +14,27 @@ import { layoutGate, NARROW, setTextSize } from '../layout';
 import { forwarded, login } from '../login';
 import { authorMail, expectMailDelivery, mailFixture } from './mail';
 
+/** Show the texts of one language in the panel; those of the others stay in the form, unseen. */
+export const readIn = (panel: Locator, lang: string) =>
+  panel.locator(`.text-language label:has([value="${lang}"])`).click();
+
+/** Write the same text in both languages of the site, the default one last, so it is the one shown. */
+export async function writeBoth(panel: Locator, name: string, nl: string, en: string) {
+  for (const [lang, text] of [
+    ['en', en],
+    ['nl', nl],
+  ] as const) {
+    await readIn(panel, lang);
+    await panel.locator(`[name="${name}.${lang}"]`).fill(text);
+  }
+}
+
+/** The fold with the width and the longest answer, opened if it is not. */
+async function openSize(panel: Locator) {
+  const fold = panel.locator('[data-field-group="size"]');
+  if ((await fold.getAttribute('open')) === null) await fold.locator('summary').click();
+}
+
 async function formFixture(page: Page, locale: string, kind: 'contact' | 'other' = 'contact') {
   const slug = `form-builder-${crypto.randomUUID().slice(0, 12)}`;
   const email = `${slug}@probe.test`;
@@ -39,10 +60,7 @@ async function formFixture(page: Page, locale: string, kind: 'contact' | 'other'
   const adminPath = new URL(page.url()).pathname;
   const formId = adminPath.split('/').pop()!;
   const editor = page.locator('#edit-field');
-  const label = async (nl: string, en: string) => {
-    await editor.locator('[name="label.nl"]').fill(nl);
-    await editor.locator('[name="label.en"]').fill(en);
-  };
+  const label = (nl: string, en: string) => writeBoth(editor, 'label', nl, en);
   const save = async () => {
     await editor.locator('button[name="command"][value="field"]:visible').click();
     await expect(page.locator('[role="alert"]')).toHaveCount(0);
@@ -54,6 +72,7 @@ async function formFixture(page: Page, locale: string, kind: 'contact' | 'other'
   await page.locator('#form-add-field a[href^="?newField=text&"]').click();
   await expect(editor.locator('[name="name"], [name="id"], [name="min"]')).toHaveCount(0);
   await label('Naam', 'Name');
+  await openSize(editor);
   await editor.locator('[name="maxLength"]').fill('80');
   await save();
 
@@ -136,17 +155,18 @@ export async function recoverField(page: Page, locale: string) {
   await tile.press('Enter');
   await label('Onderwerp', 'Subject');
   await save();
+  await setTextSize(page, '100%');
+  await page.setViewportSize({ width: 1280, height: 900 });
   await page.locator('a[href^="?field=naam&"]').click();
+  await besideTheList(page, editor);
   const help = (lang: string) => editor.locator(`[name="help.${lang}"]`);
   const version = editor.locator('[name="version"]');
   const original = await version.inputValue();
   const limit = editor.locator('[name="maxLength"]');
   const switchField = page.locator('button[value="field:email"]');
   const decision = (value: string) => editor.locator(`[name="decision"][value="${value}"]`);
-  await editor.locator('#help-mode-nl-own').check();
-  await editor.locator('#help-mode-en-own').check();
-  await help('nl').fill('Je volledige naam');
-  await help('en').fill('Use your full name');
+  await writeBoth(editor, 'help', 'Je volledige naam', 'Use your full name');
+  await openSize(editor);
   await limit.fill('-1');
   await limit.press('Enter');
   const summary = page.locator('#field-response');
@@ -180,27 +200,23 @@ export async function recoverField(page: Page, locale: string) {
     .locator('main')
     .screenshot({ path: test.info().outputPath(`field-editor-${locale}-320-200.png`) });
   await decision('stay').press('Enter');
-  await expect(editor.locator(`[name="label.${locale}"]`)).toBeFocused();
+  await expect(editor.locator('[name="label.nl"]')).toBeFocused();
+  await setTextSize(page, '100%');
+  await page.setViewportSize({ width: 1280, height: 900 });
   await expect(limit).toHaveValue('-1');
-  // Another language of the preview leaves what was typed alone. The script changes the frame and
-  // nothing else; without it the server asks first, as before every other way out of the field.
-  const english = page.locator('button[name="leave"][value="preview:en"]');
-  const shown = page.frameLocator('[data-form-preview]').locator('html');
-  await expect(shown).toHaveAttribute('lang', 'nl');
-  await english.click();
-  if (test.info().project.name === 'a11y') {
-    await expect(shown).toHaveAttribute('lang', 'en');
-    await expect(decision('save')).toHaveCount(0);
-    await expect(limit).toHaveValue('-1');
-    await limit.press('Enter');
-    await expect(english).toHaveAttribute('aria-pressed', 'true');
-    await expect(shown).toHaveAttribute('lang', 'en');
-  } else {
-    await decision('stay').click();
-    await expect(limit).toHaveValue('-1');
-    await english.click();
-    await decision('save').click();
-  }
+  // The other language shows its own text and preview, and asks nothing about the draft.
+  await readIn(editor, 'en');
+  await expect(help('en')).toBeVisible();
+  await expect(help('nl')).toBeHidden();
+  await expect(page.locator('[data-form-preview="nl"]')).toBeHidden();
+  const english = page.frameLocator('[data-form-preview="en"]');
+  await expect(english.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(english.locator('[data-form-field]')).toHaveCount(1);
+  if (test.info().project.name === 'a11y')
+    await expect(english.locator('p[id$="-help"]')).toHaveText('Use your full name');
+  await expect(decision('save')).toHaveCount(0);
+  await expect(limit).toHaveValue('-1');
+  await limit.press('Enter');
   await expect(summary.locator('[role="alert"]')).toBeVisible();
   await expect(help('en')).toHaveValue('Use your full name');
   await limit.fill('80');
@@ -214,11 +230,14 @@ export async function recoverField(page: Page, locale: string) {
   const base = await version.inputValue();
   const other = await page.context().newPage();
   await other.goto(page.url());
+  await openSize(other.locator('#edit-field'));
   await other.locator('[name="maxLength"]').fill('81');
   await other.locator('#field-editor button[value="field"]:visible').click();
   await expect(other.locator('#field-editor')).toHaveCount(0);
   await other.close();
+  await readIn(editor, 'en');
   await help('en').fill('Local draft');
+  await openSize(editor);
   await limit.press('Enter');
   await expect(summary.locator('[role="alert"]')).toBeVisible();
   await expect(version).toHaveValue(base);
@@ -233,7 +252,9 @@ export async function recoverField(page: Page, locale: string) {
   await expect(limit).toHaveValue('81');
   await expect(help('en')).toHaveValue('Use your full name');
   const removedVersion = await version.inputValue();
+  await readIn(editor, 'en');
   await help('en').fill('Draft from the removed field');
+  await openSize(editor);
   const dependent = await page.context().newPage();
   await dependent.goto(adminPath + '?field=onderwerp');
   const mode = dependent.locator('#edit-active-mode');
@@ -281,8 +302,10 @@ export async function recoverField(page: Page, locale: string) {
   await expect(version).toHaveValue(removedVersion);
   await expect(summary).toBeFocused();
   await expect(help('en')).toHaveAttribute('readonly');
+  await openSize(editor);
   await limit.press('Enter');
   await expect(help('en')).toHaveValue('Draft from the removed field');
+  await page.setViewportSize(NARROW);
   await setTextSize(page, '200%');
   await layoutGate(page, 'removed field draft at 320px / 200%', 'main');
   await expectNoAxeViolations(page);
@@ -317,8 +340,7 @@ export async function buildAndSubmit(page: Page, locale: string) {
       await onChoice.click();
       await expect(editor.locator('[name="label.en"]')).toHaveValue('Subject');
     }
-    await editor.locator(`[name="option.${index}.nl"]`).fill(nl!);
-    await editor.locator(`[name="option.${index}.en"]`).fill(en!);
+    await writeBoth(editor, `option.${index}`, nl!, en!);
   }
   await editor.locator('[name="optionStep"][value="up:2"]').click();
   await page.locator('button[value="field:email"]').click();
@@ -326,7 +348,7 @@ export async function buildAndSubmit(page: Page, locale: string) {
   await expect(editor.locator('[name="option.1.en"]')).toHaveValue('Other');
   await page.setViewportSize(NARROW);
   await setTextSize(page, '200%');
-  await layoutGate(page, 'form option actions at 320px / 200%', '#form-fields');
+  await layoutGate(page, 'form option actions at 320px / 200%', '#field-editor');
   for (const control of await editor.locator('button[name="optionStep"]').all()) {
     const box = await control.boundingBox();
     expect(box?.width).toBeGreaterThanOrEqual(44);
@@ -343,7 +365,7 @@ export async function buildAndSubmit(page: Page, locale: string) {
   await save();
   await page.locator('a[href^="?field=onderwerp&"]').click();
   await setTextSize(page, '200%');
-  await layoutGate(page, 'saved choice field at 320px / 200%', '#form-fields');
+  await layoutGate(page, 'saved choice field at 320px / 200%', '#field-editor');
   await expectNoAxeViolations(page);
   await page.goto(adminPath);
 
@@ -469,6 +491,32 @@ export async function buildAndSubmit(page: Page, locale: string) {
   await asOwner((db) => closeTenantWork(db, [tenant.id]));
 }
 
+/** The panel of a field on a wide screen: the list stays beside it with the open row marked, Close
+ *  and Save are in sight however long the field is, and a row opens without a question as long as
+ *  nothing changed. Escape closes it where a script runs. */
+async function besideTheList(page: Page, editor: Locator) {
+  const row = (name: string) => page.locator(`#form-field-${name}`);
+  await expect(row('naam')).toHaveAttribute('aria-current', 'true');
+  await expect(row('naam')).toBeInViewport({ ratio: 1 });
+  await page.locator('button[value="field:onderwerp"]').click();
+  await expect(editor.locator('[name="fieldId"]')).toHaveValue('onderwerp');
+  await expect(row('onderwerp')).toHaveAttribute('aria-current', 'true');
+  await editor.locator('details').last().locator('summary').click();
+  for (const control of ['[value="close"]', 'footer button'])
+    await expect(editor.locator(control)).toBeInViewport({ ratio: 1 });
+  const [list, panel] = [
+    (await row('onderwerp').boundingBox())!,
+    (await page.locator('#field-editor').boundingBox())!,
+  ];
+  expect(list.x + list.width).toBeLessThanOrEqual(panel.x);
+  if (test.info().project.name === 'a11y') await page.keyboard.press('Escape');
+  else await editor.locator('[value="close"]').click();
+  await expect(editor).toHaveCount(0);
+  await expect(row('onderwerp')).toBeFocused();
+  await row('naam').click();
+  await expect(editor.locator('[name="fieldId"]')).toHaveValue('naam');
+}
+
 async function reorderFields(page: Page, locale: string, adminPath: string) {
   const nl = locale === 'nl';
   const name = page.locator('#form-field-naam');
@@ -518,12 +566,10 @@ async function reorderFields(page: Page, locale: string, adminPath: string) {
   await expect(name).toBeFocused();
   await expect(name).toHaveCSS('outline-style', 'solid');
   await page.keyboard.press('Enter');
-  await expect(page.locator(`#edit-field [name="label.${locale}"]`)).toBeFocused();
-  await expect(
-    page.locator('#edit-field').locator('xpath=ancestor::li[1]').locator('.form-field-row')
-  ).toHaveCount(0);
+  await expect(page.locator('#edit-field [name="label.nl"]')).toBeFocused();
+  // On a phone the panel stands in the place of the list. Nothing changed, so nothing is asked.
+  await expect(section).toBeHidden();
   await page.locator('#edit-field [value="close"]').press('Enter');
-  await page.locator('#edit-field [value="discard"]').press('Enter');
   await expect(name).toBeFocused();
   await page.locator('#form-reorder').press('Enter');
   await expect(page.locator('#form-reorder-done')).toBeFocused();
@@ -659,36 +705,25 @@ export async function localizedHelp(page: Page, locale: string) {
   await label('Foto', 'Photo');
   const nl = editor.locator('[name="help.nl"]');
   const en = editor.locator('[name="help.en"]');
-  const inherit = editor.locator('#help-mode-en-inherit');
-  const none = editor.locator('#help-mode-en-none');
-  await expect(nl).toHaveValue('');
-  await expect(inherit).toBeChecked();
-  await inherit.press('ArrowDown');
-  await expect(editor.locator('#help-mode-en-own')).toBeFocused();
-  await en.fill('Original');
-  const apply = editor.locator('[name="applyHelp"][value="nl"]');
-  await apply.hover();
-  await expect(apply).toHaveCSS('text-decoration-line', 'underline');
-  await page.mouse.down();
-  await expect(apply).toHaveCSS('translate', '0px 1px');
-  await page.mouse.up();
   const source = 'Plak de link naar je foto of video.';
-  await expect(nl).toHaveValue(source);
-  await expect(en).toHaveValue('Original');
-  await editor.locator('[name="applyHelp"][value="en"]').press('Enter');
-  await expect(en).toHaveValue('Paste the link to your photo or video.');
+  await expect(nl).toHaveValue('');
+  await expect(editor.locator('q:visible')).toHaveText(source);
+  await nl.fill(source);
+  await readIn(editor, 'en');
+  // An empty text follows the default language, and the box says which words that gives.
+  if (test.info().project.name === 'a11y') {
+    await expect(en).toHaveAttribute('placeholder', source);
+    const sample = page.frameLocator('[data-form-preview="en"]').locator('p[id$="-help"]');
+    await expect(sample).toHaveText(source);
+    await en.fill('Original');
+    await expect(sample).toHaveText('Original');
+  }
+  await en.fill('Original');
   await page.setViewportSize(NARROW);
   await setTextSize(page, '200%');
-  await layoutGate(page, 'suggestions and restore at 320px / 200%', '#field-editor');
+  await layoutGate(page, 'texts of a field at 320px / 200%', '#field-editor');
   await expectNoAxeViolations(page);
-  await editor
-    .locator('#help-en')
-    .screenshot({ path: test.info().outputPath(`help-${locale}-320-200.png`) });
-  await editor.locator('[name="restoreHelp"][value="en"]').press('Enter');
-  await expect(en).toHaveValue('Original');
-  await editor.locator('[name="previewHelp"]').press('Enter');
-  await expect(editor.locator('#help-preview')).toContainText('Original');
-  await expect(editor.locator('#help-preview')).toContainText(source);
+  await editor.screenshot({ path: test.info().outputPath(`help-${locale}-320-200.png`) });
   await save();
   await withInvoker(async (invoker) => {
     const { item, revision } = await invoker.run(useCases.createItem, principal, {
@@ -730,15 +765,23 @@ export async function localizedHelp(page: Page, locale: string) {
           field.type === 'text' || field.type === 'url' ? { ...field, layout: 'half' } : field
         )
       );
+    // Empty on purpose comes from an older definition or another front; saving the field keeps it.
+    if (mode === 'none')
+      await revise(principal, formId, (fields) =>
+        fields.map((field) =>
+          field.type === 'url' ? { ...field, help: { ...field.help, en: '' } } : field
+        )
+      );
     await page.goto(adminPath + '?field=foto&previewLocale=en');
-    if (mode === 'own') await expect(en).toHaveValue('Original');
-    else {
-      await (mode === 'inherit' ? inherit : none).check();
-      if (mode === 'inherit')
-        await expect(editor.locator('#help-en .source')).toContainText(source);
+    await expect(en).toHaveValue(mode === 'none' ? '' : 'Original');
+    if (mode !== 'own') {
+      await en.fill('');
+      await editor.locator('[name="required"]').setChecked(mode === 'none');
       await save();
       await page.goto(adminPath + '?field=foto&previewLocale=en');
-      await expect(mode === 'inherit' ? inherit : none).toBeChecked();
+      await expect(en).toHaveValue('');
+      if (mode === 'inherit') await expect(en).toHaveAttribute('placeholder', source);
+      else await expect(en).not.toHaveAttribute('placeholder');
     }
     for (const lang of ['nl', 'en']) {
       await page.goto(adminPath + '?previewLocale=' + lang);

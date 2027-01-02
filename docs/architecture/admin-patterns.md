@@ -311,6 +311,19 @@ What few people change, behind one press on the spot it is about. Chosen: a surf
 - **Catalogue**: `_ui#ui-fold`.
 - **In the code: yes.**
 
+## Panel
+
+One item of a list, open beside that list. For items someone works through one after another, where the order and the neighbours matter: the fields of a form. An item that is opened on its own, or that holds long texts in several languages, gets a page.
+
+- **Component**: [`PanelPage`](../../apps/web/src/lib/admin/ui/page/PanelPage.svelte) for the screen and [`Panel`](../../apps/web/src/lib/admin/ui/page/Panel.svelte) for what is in it: a head with the kind, the name and Close, the fields, and a foot with Save.
+- From 48rem the panel takes the right side, from the bar to the foot of the window; its fields scroll, its head and foot stay. Below that it stands in the place of the list, and the page scrolls. At 200% text on a phone and in a low window head and foot scroll along.
+- It lies over nothing, so there is no focus trap. The open row has `aria-current`, the selected surface and a bar at its edge. Closing and saving bring the focus back to that row.
+- Another row opens at once when nothing changed. Otherwise the panel asks first, at its top: save, stay or discard.
+- Texts in several languages have one choice of language in the head. All of them are in the form, and switching needs no script and loses nothing.
+- **Do** put what most people change in sight and the rest in a [fold](#fold) that says how it stands. **Don't** put a preview of the whole list in the panel; show the one item.
+- **Catalogue**: `_ui/panel`.
+- **In the code: on the fields of a form.**
+
 ## Leaving with something unsaved
 
 Whoever leaves a screen with unsaved input is asked first. The browser does that, in its own words. On an iPad or iPhone it never does, so there the admin asks. Not chosen: the same question in every browser, because only the browser's own also comes with Back, reloading and closing the tab.
@@ -340,7 +353,7 @@ The photos of a gallery as the editor arranges them. Chosen: a grid to look at a
 
 ## Screens without a page pattern
 
-`OverviewPage`, `DetailPage`, `SettingsPage`, `FormPage`, `EditPage` and `SystemState` each own a header and an order. These screens place their parts themselves and move to a pattern when they are next rebuilt: the dashboard, the detail screens of a supporter, a donation, a connection, a form and a submission, the list of forms, the campaign result, status, visits, notifications, launch, export, domains, management, the revisions of an item, the send screens of the newsletter and the overview of an edition, `media/video`, `media/create`, the submissions of a form, the preview and a single revision of a menu, and `content/[itemId]/assist` and `content/[itemId]/email`.
+`OverviewPage`, `DetailPage`, `SettingsPage`, `FormPage`, `EditPage` and `SystemState` each own a header and an order. These screens place their parts themselves and move to a pattern when they are next rebuilt: the dashboard, the detail screens of a supporter, a donation, a connection and a submission, the list of forms, the campaign result, status, visits, notifications, launch, export, domains, management, the revisions of an item, the send screens of the newsletter and the overview of an edition, `media/video`, `media/create`, the submissions of a form, the preview and a single revision of a menu, and `content/[itemId]/assist` and `content/[itemId]/email`.
 
 ## What proves it
 

@@ -1,5 +1,6 @@
 // Named destinations keep draft posts tied to the current form and its return context.
 import { JOINING_KINDS, type FormDefinition, type FormMailState } from '@mycel/core';
+import { fieldGroups } from './field-list.js';
 
 export function mailEditor(
   form: FormDefinition,
@@ -38,9 +39,8 @@ export function settingsContext(
   if (field) params.set('field', field);
   const lang = query.get('previewLocale');
   if (lang && locales.includes(lang)) params.set('previewLocale', lang);
-  const groups = query.get('groups');
-  if (field && groups && ['none', 'conditions', 'advanced', 'conditions,advanced'].includes(groups))
-    params.set('groups', groups);
+  const groups = fieldGroups(query.get('groups'));
+  if (field && groups) params.set('groups', groups);
   return params;
 }
 

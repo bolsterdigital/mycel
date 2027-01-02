@@ -1,0 +1,60 @@
+/* The choice of a language in a panel and what it shows (TextLanguage.svelte): `data-copy` is the
+   place of a text's language in the list of the site. A selector cannot take that number from the
+   page, so there is one line per place; a ninth language shows beside the chosen one.
+   Rejected: a <style> written per page, which the CSP refuses. */
+@layer tokens, base, components;
+@layer components {
+  form:has(.text-language > label:nth-of-type(1) > :checked) [data-copy]:not([data-copy='0']),
+  form:has(.text-language > label:nth-of-type(2) > :checked) [data-copy]:not([data-copy='1']),
+  form:has(.text-language > label:nth-of-type(3) > :checked) [data-copy]:not([data-copy='2']),
+  form:has(.text-language > label:nth-of-type(4) > :checked) [data-copy]:not([data-copy='3']),
+  form:has(.text-language > label:nth-of-type(5) > :checked) [data-copy]:not([data-copy='4']),
+  form:has(.text-language > label:nth-of-type(6) > :checked) [data-copy]:not([data-copy='5']),
+  form:has(.text-language > label:nth-of-type(7) > :checked) [data-copy]:not([data-copy='6']),
+  form:has(.text-language > label:nth-of-type(8) > :checked) [data-copy]:not([data-copy='7']) {
+    display: none;
+  }
+  .text-language {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-0);
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .text-language > label {
+    position: relative;
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 0.4em;
+    min-block-size: var(--tap);
+    min-inline-size: var(--tap);
+    padding: 0 var(--space-1);
+    border-block-end: 0.1875rem solid transparent;
+    font-weight: 400;
+    cursor: pointer;
+  }
+  .text-language > label:hover {
+    background: var(--status-neutral-bg);
+  }
+  .text-language > label:has(:checked) {
+    font-weight: 700;
+    border-block-end-color: var(--color-primary-bg);
+  }
+  .text-language > label:has(:focus-visible) {
+    outline: 3px solid var(--color-focus);
+    outline-offset: -2px;
+  }
+  .text-language small {
+    font-size: var(--step--1);
+    font-weight: 400;
+  }
+  .text-language small::before {
+    content: '(';
+  }
+  .text-language small::after {
+    content: ')';
+  }
+}

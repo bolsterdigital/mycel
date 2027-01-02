@@ -20,10 +20,13 @@
     MetaList,
     Notice,
     OverviewPage,
+    Panel,
+    PanelPage,
     BlockCard,
     Icon,
     BlockSummary,
     PageHeader,
+    RowAction,
     SettingsPage,
     SettingsSection,
     SystemState,
@@ -125,6 +128,43 @@
       </CardGrid>
     {/if}
   </OverviewPage>
+{:else if data.pattern === 'panel'}
+  <PanelPage>
+    <PageHeader {title} locale={data.locale} {breadcrumb} />
+    <ul class="ui-menu">
+      {#each files as file, i (file)}
+        <li class="ui-menu-item">
+          <RowAction
+            title={file}
+            href="{here}#ui-panel-sample"
+            aria-current={i === 0 ? 'true' : undefined}
+          />
+        </li>
+      {/each}
+    </ul>
+    {#snippet panel()}
+      <form class="ui-panel" method="post" action="?/save">
+        <input type="hidden" name="section" value="panel" />
+        <Panel id="ui-panel-sample" kind={t('admin.media.filename')} title={files[0]!}>
+          {#snippet close()}
+            <Button variant="link" href="{catalogue}#ui-patterns"
+              ><Icon name="x" />{t('admin.ui.pattern.panel.close')}</Button
+            >
+          {/snippet}
+          {#snippet foot()}
+            <Actions><Button>{t('admin.content.edit.save')}</Button></Actions>
+          {/snippet}
+          <Field
+            id="ui-panel-name"
+            name="name"
+            label={t('admin.media.filename')}
+            locale={data.locale}
+            value={files[0]}
+          />
+        </Panel>
+      </form>
+    {/snippet}
+  </PanelPage>
 {:else if data.pattern === 'detail'}
   <DetailPage
     title={files[0]!}

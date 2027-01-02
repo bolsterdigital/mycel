@@ -256,7 +256,7 @@ test.describe('ui-gate', () => {
 test.describe('admin-ui', () => {
   const email = 'ui-catalogue@probe.test';
   const editor = 'ui-catalogue-editor@probe.test';
-  const PATTERNS = ['overview', 'detail', 'edit', 'settings', 'form', 'states'] as const;
+  const PATTERNS = ['overview', 'detail', 'edit', 'settings', 'form', 'panel', 'states'] as const;
 
   test.beforeAll(async () => {
     const probe = await tenantId();

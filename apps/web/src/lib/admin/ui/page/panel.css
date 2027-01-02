@@ -1,0 +1,133 @@
+/* A list with one item open beside it (PanelPage.svelte, Panel.svelte; admin-patterns.md, Panel).
+   On a narrow screen the page itself scrolls under a head and a foot that stay: a box that scrolls
+   inside a page is hard to use with a finger and a keyboard on the screen. Beside the list the
+   fields scroll in the panel, so the list stays where it is. */
+@layer tokens, base, components;
+@layer components {
+  .admin-workspace .page.admin.ui-panel-page {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0;
+  }
+  .ui-panel-list {
+    display: none;
+  }
+  .admin-workspace .page.admin > .ui-panel {
+    container-type: inline-size;
+    min-inline-size: 0;
+    max-inline-size: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    color: var(--color-surface-fg);
+    background: var(--color-surface-bg);
+  }
+  .ui-panel-body {
+    display: flex;
+    flex-direction: column;
+    min-block-size: calc(100dvh - var(--bar-height));
+  }
+  .ui-panel-body > :is(header, footer) {
+    position: sticky;
+    z-index: 1;
+    flex: none;
+    background: var(--color-surface-bg);
+  }
+  .ui-panel-body > header {
+    inset-block-start: var(--bar-covers, 0px);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 0 var(--space-1);
+    padding: var(--space-1) var(--space-1) var(--space-0) min(var(--space-2), 5cqi);
+    border-block-end: var(--border-width) solid var(--color-border);
+  }
+  .ui-panel-body > footer {
+    inset-block-end: 0;
+    padding: var(--space-1) min(var(--space-2), 5cqi);
+    border-block-start: var(--border-width) solid var(--color-border);
+  }
+  .ui-panel-body > footer .ui-actions-host {
+    margin-block: 0;
+  }
+  .ui-panel-name > * {
+    margin: 0;
+    overflow-wrap: break-word;
+  }
+  .ui-panel-name > p {
+    font-size: var(--step--1);
+    color: var(--color-muted-fg);
+  }
+  .ui-panel-name > h2 {
+    font-size: var(--step-1);
+    line-height: 1.25;
+  }
+  .ui-panel-extra {
+    grid-column: 1 / -1;
+  }
+  .ui-panel-fields {
+    flex: 1;
+    align-content: start;
+    padding: var(--space-2) min(var(--space-2), 5cqi);
+  }
+  /* What gets the focus stands between the head and the foot, not under one of them. */
+  .ui-panel-fields :is(input, select, textarea, button, summary, a, [tabindex]) {
+    scroll-margin-block: 9rem 6rem;
+  }
+  /* The field the address names keeps what stands above it in sight, such as a preview, as long as
+     it is itself in the upper half of the window. */
+  .ui-panel-fields :target {
+    scroll-margin-block-start: min(30rem, 50dvh);
+  }
+  /* The open row: a surface and a bar at its edge, so the colour does not say it alone. */
+  .ui-panel-list .ui-menu-item:has([aria-current]) {
+    color: var(--color-selected-fg);
+    background: var(--color-selected-bg);
+    border-color: var(--color-primary-bg);
+    box-shadow: inset 0.25rem 0 0 var(--color-primary-bg);
+  }
+  @container (width < 16rem) {
+    .ui-panel-body > header {
+      grid-template-columns: minmax(0, 1fr);
+      justify-items: start;
+    }
+    .ui-panel-body > :is(header, footer) {
+      position: static;
+    }
+  }
+  @media (min-width: 48rem) {
+    .admin-workspace .page.admin.ui-panel-page {
+      grid-template-columns: minmax(0, 3fr) minmax(min(20rem, 50%), 2fr);
+    }
+    .ui-panel-list {
+      display: block;
+      min-inline-size: 0;
+      padding: var(--space-2) var(--space-3) var(--space-3);
+    }
+    .admin-workspace .page.admin > .ui-panel {
+      border-inline-start: var(--border-width) solid var(--color-border-strong);
+    }
+  }
+  @media (min-width: 48rem) and (min-height: 24rem) {
+    .ui-panel-body {
+      position: sticky;
+      inset-block-start: var(--bar-covers, 0px);
+      block-size: calc(100dvh - var(--bar-height));
+    }
+    .ui-panel-body > :is(header, footer) {
+      position: static;
+    }
+    .ui-panel-fields {
+      min-block-size: 0;
+      overflow: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
+    }
+  }
+  @media (max-height: 23.99rem) {
+    .ui-panel-body > :is(header, footer) {
+      position: static;
+    }
+  }
+}

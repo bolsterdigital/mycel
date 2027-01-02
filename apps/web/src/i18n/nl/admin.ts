@@ -869,6 +869,8 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.ui.pattern.edit': 'Bewerkpagina',
   'admin.ui.pattern.settings': 'Instellingen',
   'admin.ui.pattern.form': 'Formulierpagina',
+  'admin.ui.pattern.panel': 'Lijst met een paneel',
+  'admin.ui.pattern.panel.close': 'Sluiten',
   'admin.ui.pattern.states': 'Systeemstaten',
   'admin.ui.pattern.settings.general': 'Naam en talen',
   'admin.ui.pattern.settings.generalHint':

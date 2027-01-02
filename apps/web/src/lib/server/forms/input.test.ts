@@ -1,8 +1,8 @@
 // Native predicate decoding is typed and bounded; locale edits preserve unoffered locales.
-import { fieldDraft, fieldDestination } from './draft.js';
+import { fieldDraft, fieldDestination, untouched } from './draft.js';
 import { describe, it, expect } from 'vitest';
 import { fieldInput, predicate, localizedInput, updateDefinition } from './input.js';
-import { FormDefinition } from '@mycel/core';
+import { FormDefinition, type FormField } from '@mycel/core';
 import { conditionalProbeForm } from '@mycel/core/testing';
 const data = (values: Record<string, string>) => {
   const form = new FormData();
@@ -196,24 +196,82 @@ it('keeps refused controls independent of validation and never redirects to post
   expect(fieldDestination('https://outside.test', '/forms/id', 'naam', 'nl')).toBe(
     '/forms/id?previewLocale=nl#form-fields'
   );
-  expect(fieldDestination('preview:en', '/forms/id', 'naam', 'nl')).toBe(
-    '/forms/id?field=naam&previewLocale=en#public-form-preview'
+  expect(fieldDestination('settings', '/forms/id', 'naam', 'nl', 'nl', 'size,advanced')).toBe(
+    '/forms/id/settings/confirmations?previewLocale=nl&field=naam&groups=size%2Cadvanced'
+  );
+  expect(fieldDestination('settings', '/forms/id', 'naam', 'nl', 'nl', 'x')).toContain(
+    'groups=conditions%2Csize%2Cadvanced'
   );
 });
 
-it('leaves unoffered help intact and distinguishes suppression from inheritance', () => {
+it('reads an empty help text as following the default language, and keeps one left empty on purpose', () => {
   const field = fieldInput(
     data({
       type: 'text',
       'label.nl': 'Naam',
       'help.nl': 'Bron',
       'help.de': 'Quelle',
-      'help.en': 'Old',
+      'help.en': '',
     })
   );
-  const edit = (mode: string) =>
-    fieldInput(data({ 'helpMode.en': mode, 'help.en': 'New' }), field).help;
-  expect(edit('inherit')).toEqual({ nl: 'Bron', de: 'Quelle' });
-  expect(edit('none')).toEqual({ nl: 'Bron', de: 'Quelle', en: '' });
-  expect(edit('own')).toEqual({ nl: 'Bron', de: 'Quelle', en: 'New' });
+  expect(field.help).toEqual({ nl: 'Bron', de: 'Quelle' });
+  const edit = (stored: FormField, en: string) => fieldInput(data({ 'help.en': en }), stored).help;
+  expect(edit(field, 'New')).toEqual({ nl: 'Bron', de: 'Quelle', en: 'New' });
+  const silent = { ...field, help: { nl: 'Bron', en: '' } };
+  expect(edit(silent, '')).toEqual({ nl: 'Bron', en: '' });
+  expect(edit(silent, 'New')).toEqual({ nl: 'Bron', en: 'New' });
+});
+
+describe('leaving a field', () => {
+  const form = {
+    fields: [
+      { name: 'email', type: 'email', label: { nl: 'E' }, required: true },
+      {
+        required: false,
+        type: 'textarea',
+        name: 'zag',
+        label: { en: 'Seen', nl: 'Gezien' },
+        help: { nl: 'Regel een\nregel twee', en: '' },
+        activeWhen: { op: 'present', fieldId: 'email' },
+      },
+    ],
+  } as unknown as FormDefinition;
+  const shown = {
+    fieldId: 'zag',
+    type: 'textarea',
+    leave: 'field:email',
+    'label.nl': 'Gezien',
+    'label.en': 'Seen',
+    'help.nl': 'Regel een\r\nregel twee',
+    'help.en': '',
+    requiredControl: '1',
+    'active.mode': 'atom',
+    'active.0.field': 'email',
+    'active.0.op': 'present',
+    inactivePolicy: '',
+    maxLength: '',
+  };
+  const lost = (change: Record<string, string>) =>
+    !untouched(data({ ...shown, ...change }), form, 'nl');
+
+  it('asks nothing when the field is as it was stored', () => {
+    expect(lost({})).toBe(false);
+    expect(lost({ leave: '', step: 'remove:email' })).toBe(false);
+  });
+  it('asks after any change, also one that cannot be saved', () => {
+    expect(lost({ 'label.en': 'Spotted' })).toBe(true);
+    expect(lost({ required: 'on' })).toBe(true);
+    expect(lost({ 'active.mode': '' })).toBe(true);
+    expect(lost({ 'active.0.field': '' })).toBe(true);
+    expect(lost({ fieldId: 'gone' })).toBe(true);
+  });
+  it('asks about a new field once something is typed in it', () => {
+    const fresh = { fieldId: '', 'label.nl': '', 'label.en': '', 'help.nl': '', 'active.mode': '' };
+    expect(lost(fresh)).toBe(false);
+    expect(lost({ ...fresh, 'label.nl': 'Naam' })).toBe(true);
+    expect(lost({ ...fresh, 'option.0.nl': 'Ja' })).toBe(true);
+    expect(lost({ ...fresh, required: 'on' })).toBe(true);
+    // Its words are proposed, so they are in the form before anyone typed.
+    expect(lost({ ...fresh, type: 'name-consent' })).toBe(true);
+  });
 });

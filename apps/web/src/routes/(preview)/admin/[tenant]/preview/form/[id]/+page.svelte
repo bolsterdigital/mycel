@@ -16,7 +16,7 @@
   <title>{ui(data.admin)('admin.forms.publicPreview')}</title>
 </svelte:head>
 
-<main class="page">
+<main class={['page', data.alone && 'alone']}>
   <Form
     form={data.form}
     variant="default"
@@ -26,3 +26,19 @@
     preview=""
   />
 </main>
+
+<style>
+  /* One field of it, in the panel of that field: no button and no room around it. */
+  .alone {
+    padding: 1rem;
+  }
+  .alone :global(:is(.block, form, fieldset.preview)) {
+    max-inline-size: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .alone :global(button[type='submit']) {
+    display: none;
+  }
+</style>

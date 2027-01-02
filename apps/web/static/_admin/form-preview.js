@@ -1,12 +1,8 @@
-// Progressive enhancement for the preview beside a form's list of fields, which is a document of
-// its own in a frame. Two things a page without this script does less well:
-// - The frame is as tall as the form in it, so only the page scrolls. Without the script it has a
-//   fixed height and scrolls inside.
-// - While a field is open, another language changes the frame alone and what was typed stays where
-//   it is. The field posts the language with its next save (`currentPreview`). Without the script
-//   the same button posts the field, which asks first what to do with the input.
-// Rejected: a message from the frame with its height (the preview runs no script) and a new `src`
-// for the language (one more step in the history, so Back would not leave the page).
+// Progressive enhancement for a form previewed in the builder, which is a document of its own in a
+// frame: the whole form beside the list of its fields, or one field in its panel, a frame per
+// language. The frame is as tall as what is in it, so only the page scrolls. Without the script it
+// has a fixed height and scrolls inside.
+// Rejected: a message from the frame with its height (the preview runs no script).
 //
 // The first height is set in the frame's own `load`, which the page waits for. Until the page has
 // loaded, the browser holds it at the target of its address (`#form-settings` stands below the
@@ -14,10 +10,10 @@
 // of nine fields then pushed that section out of the window. When the height changes later (in
 // WebKit a letter is sometimes ready only then), the target stays where it stands on the screen.
 // Rejected: going to the target again after each change, which pulls back an editor who scrolled.
-const frame = document.querySelector('[data-form-preview]');
-
-if (frame instanceof HTMLIFrameElement) {
+for (const frame of document.querySelectorAll('iframe[data-form-preview]')) {
   const size = (form) => {
+    // A frame that does not show has no width to measure in.
+    if (!frame.offsetWidth) return;
     const border = frame.offsetHeight - frame.clientHeight;
     frame.style.blockSize = `${Math.ceil(form.getBoundingClientRect().height) + border}px`;
   };
@@ -39,20 +35,4 @@ if (frame instanceof HTMLIFrameElement) {
   };
   frame.addEventListener('load', fit);
   fit();
-
-  const languages = document.querySelectorAll('button[name="leave"][value^="preview:"]');
-  for (const button of languages)
-    button.addEventListener('click', (event) => {
-      event.preventDefault();
-      const locale = button.value.slice('preview:'.length);
-      const address = new URL(frame.src);
-      address.searchParams.set('locale', locale);
-      // The document that leaves measures 0 in WebKit and Firefox. A frame that follows it shortens
-      // the page for one rendering, and the page loses its place.
-      observer.disconnect();
-      frame.contentWindow.location.replace(address);
-      button.form.elements.namedItem('currentPreview').value = locale;
-      for (const other of languages)
-        other.setAttribute('aria-pressed', other === button ? 'true' : 'false');
-    });
 }

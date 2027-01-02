@@ -860,6 +860,8 @@ export const admin = {
   'admin.ui.pattern.edit': 'Edit page',
   'admin.ui.pattern.settings': 'Settings',
   'admin.ui.pattern.form': 'Form page',
+  'admin.ui.pattern.panel': 'List with a panel',
+  'admin.ui.pattern.panel.close': 'Close',
   'admin.ui.pattern.states': 'System states',
   'admin.ui.pattern.settings.general': 'Name and languages',
   'admin.ui.pattern.settings.generalHint':
