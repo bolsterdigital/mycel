@@ -417,6 +417,15 @@ export async function exercisePaywallMessage(page: Page, project: string): Promi
   // With everything a site can offer it is still a sheet in Safari on the smallest iPhone in use.
   await forget(page);
   // The fonts come late here, and the fallback makes it a few lines higher: that is not measured.
+  // Nor in Safari, which says `ready` before a font has begun to load; this browser says it too now.
+  const early = await page.addInitScript(() => {
+    Object.defineProperty(document.fonts, 'ready', { get: () => Promise.resolve(document.fonts) });
+    const show = HTMLElement.prototype.showPopover;
+    HTMLElement.prototype.showPopover = function (...args) {
+      this.dataset.fonts ??= document.fonts.status;
+      show.apply(this, args);
+    };
+  });
   await page.setViewportSize({ width: 375, height: 629 });
   await page.route('**/*.woff2', async (route) => {
     await new Promise((done) => setTimeout(done, 800));
@@ -424,7 +433,9 @@ export async function exercisePaywallMessage(page: Page, project: string): Promi
   });
   await cdp.send('Network.clearBrowserCache');
   await page.goto(at('drie'));
-  await page.evaluate(() => document.fonts.ready);
+  // Its button is there from the moment the message is measured.
+  await expect(wall.locator('.wall-close')).not.toHaveAttribute('hidden');
+  await expect(wall).toHaveAttribute('data-fonts', 'loaded');
   await readOn(page);
   await expect(wall).toBeVisible();
   await expect(wall).toHaveAttribute('popover', 'manual');
@@ -432,6 +443,7 @@ export async function exercisePaywallMessage(page: Page, project: string): Promi
   await page.waitForTimeout(600);
   await page.screenshot({ path: test.info().outputPath('paywall-closable-phone.png') });
   await page.unroute('**/*.woff2');
+  await early.dispose();
   await page.setViewportSize({ width: 1280, height: 900 });
 
   // `metered`, opened by the newsletter: the free article, then the limit.
