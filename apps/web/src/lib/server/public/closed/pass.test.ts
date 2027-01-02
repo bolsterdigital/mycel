@@ -1,10 +1,10 @@
-// The site's half of a view pass (ADR 047 rule 5) over the memory adapter: the names and flags of
-// the cookies, the whole way from the first cookie to a standing pass, and the paths it may come
-// back to. The locks of the pass itself (once, one minute, five per operator) are core's
-// (`visibility/visibility.test.ts`); the admin's half and the browser are the e2e flow
-// (`e2e/lib/access/closed-site.ts`).
+// The site's half of a view pass (ADR 047 rules 5 and 11) over the memory adapter: the names and
+// flags of the cookies, the whole way from the first cookie to a standing pass, the bar it can put
+// away, and the paths it may come back to. The locks of the pass itself (once, one minute, five per
+// operator) are core's (`visibility/visibility.test.ts`); the admin's half and the browser are the
+// e2e flows (`e2e/lib/access`).
 
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_ACCESS,
   Invoker,
@@ -17,7 +17,14 @@ import { MemoryUnitOfWork, TENANT } from '@mycel/core/testing';
 import type { Cookies } from '@sveltejs/kit';
 import { RUNTIME_KEY } from '../../../runtime-key.js';
 import type { Site } from '../../site.js';
-import { beginPass, enterPass, holdsPass, passCookie, returnPathOf } from './pass.js';
+import {
+  beginPass,
+  enterPass,
+  passCookie,
+  returnPathOf,
+  setTeamBar,
+  standingPass,
+} from './pass.js';
 
 const site = (form: Site['form']): Site => ({
   tenant: { id: TENANT, slug: 'dicht', name: 'Dicht', defaultLocale: 'nl', locales: ['nl'] },
@@ -79,20 +86,33 @@ describe('from start to pass', () => {
   it('ends on the page asked for, with a pass this site honours', async () => {
     const mine = browser();
     const state = await beginPass(mine.cookies, host, url, '/en/about.html?a=1');
-    expect(await holdsPass(mine.cookies, host, url)).toBe(false);
-    expect(await enterPass(mine.cookies, host, url, await issue(state))).toBe('/en/about.html?a=1');
+    expect(await standingPass(mine.cookies, host, url)).toBeNull();
+    expect(await enterPass(mine.cookies, host, url, await issue(state))).toEqual({
+      entered: true,
+      returnTo: '/en/about.html?a=1',
+    });
     expect([...mine.jar.keys()]).toEqual(['__Host-mycel_view']);
-    expect(await holdsPass(mine.cookies, host, url)).toBe(true);
+    expect(await standingPass(mine.cookies, host, url)).toEqual({ barHidden: false });
+  });
+
+  it('remembers the page without a code that works, for a site that is open anyway', async () => {
+    const mine = browser();
+    await beginPass(mine.cookies, host, url, '/en/about.html?a=1');
+    const back = { entered: false, returnTo: '/en/about.html?a=1' };
+    expect(await enterPass(mine.cookies, host, url, '')).toEqual(back);
+    expect(await enterPass(mine.cookies, host, url, 'made-up')).toEqual(back);
+    expect(await standingPass(mine.cookies, host, url)).toBeNull();
   });
 
   it('is worth nothing in a browser that did not begin, or began itself', async () => {
     const mine = browser();
     const code = await issue(await beginPass(mine.cookies, host, url, '/'));
     const theirs = browser();
-    expect(await enterPass(theirs.cookies, host, url, code)).toBeNull();
+    const refused = { entered: false, returnTo: '/' };
+    expect(await enterPass(theirs.cookies, host, url, code)).toEqual(refused);
     await beginPass(theirs.cookies, host, url, '/');
-    expect(await enterPass(theirs.cookies, host, url, code)).toBeNull();
-    expect(await holdsPass(theirs.cookies, host, url)).toBe(false);
+    expect(await enterPass(theirs.cookies, host, url, code)).toEqual(refused);
+    expect(await standingPass(theirs.cookies, host, url)).toBeNull();
   });
 
   it('does not take the start cookie, or anything made up, for a pass', async () => {
@@ -100,7 +120,21 @@ describe('from start to pass', () => {
     await beginPass(mine.cookies, host, url, '/');
     const [secret] = mine.jar.get('__Host-mycel_view_start')!.split('.');
     mine.jar.set('__Host-mycel_view', secret!);
-    expect(await holdsPass(mine.cookies, host, url)).toBe(false);
+    expect(await standingPass(mine.cookies, host, url)).toBeNull();
+  });
+
+  it('puts the bar away and back in this browser alone, and never without a pass', async () => {
+    const [mine, theirs, visitor] = [browser(), browser(), browser()];
+    for (const { cookies } of [mine, theirs])
+      await enterPass(cookies, host, url, await issue(await beginPass(cookies, host, url, '/')));
+    const asked = vi.spyOn(uow, 'run');
+    await setTeamBar(visitor.cookies, host, url, { hidden: true });
+    expect(asked).not.toHaveBeenCalled();
+    await setTeamBar(mine.cookies, host, url, { hidden: true });
+    expect(await standingPass(mine.cookies, host, url)).toEqual({ barHidden: true });
+    expect(await standingPass(theirs.cookies, host, url)).toEqual({ barHidden: false });
+    await setTeamBar(mine.cookies, host, url, { hidden: false });
+    expect(await standingPass(mine.cookies, host, url)).toEqual({ barHidden: false });
   });
 });
 

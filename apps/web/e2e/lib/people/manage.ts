@@ -83,9 +83,13 @@ export async function exercisePeople(page: Page, request: APIRequestContext) {
     return slug;
   });
   await page.goto(`${base}/${personId}`);
-  await expect(view).toHaveAttribute('href', new RegExp(`(/en)?/people/${slug}$`));
+  await expect(view).toHaveAttribute('href', new RegExp(`(%2Fen)?%2Fpeople%2F${slug}$`));
   await expect(view).toHaveAttribute('target', '_blank');
   await measure(page, 'person-form-view');
+  // From the English page on the site the form opens in English, and the bar says so.
+  await page.goto(`${base}/${personId}?locale=en`);
+  await expect(page.getByRole('button', { name: 'en', exact: true, pressed: true })).toBeVisible();
+  await expect(view).toHaveAttribute('href', new RegExp(`%2Fen%2Fpeople%2F${slug}$`));
   await page.goto(`${base}/groups/new`);
   await page.locator('#group-name').fill(`Team ${unique}`);
   await page.locator(`#member-${personId}`).check();

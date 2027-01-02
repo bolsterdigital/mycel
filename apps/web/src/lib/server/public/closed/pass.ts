@@ -1,5 +1,5 @@
-// The site's side of a view pass (ADR 047 rules 5 to 7): two cookies and the questions asked of
-// them. The rules of the pass itself are core's (`visibility/pass.ts`).
+// The site's side of a view pass (ADR 047 rules 5 to 7 and 11): two cookies and the questions asked
+// of them. The rules of the pass itself are core's (`visibility/pass.ts`).
 //
 //   `mycel_view_start`  the secret of the browser that began, with the path to come back to; short.
 //   `mycel_view`        the pass, for the pass's own time.
@@ -21,9 +21,12 @@ import {
   SITE_PASS_START_TTL_MS,
   anonymousPrincipal,
   redeemSitePassCode,
+  readIn,
   safeReturnPath,
-  sitePassStands,
+  setSitePassBar,
+  standingSitePass,
   startSitePass,
+  type SitePass,
 } from '@mycel/core';
 import { runtime } from '../../runtime.js';
 import { sitePath, siteTenant, type Site } from '../../site.js';
@@ -86,31 +89,56 @@ export async function beginPass(
   return state;
 }
 
-/** Turn the code into a pass next to this browser's secret; the path to go to, or null. */
+/**
+ * Turn the code into a pass next to this browser's secret. `returnTo` is the page it began for,
+ * also when there is no pass in it: on an open site that page opens either way.
+ */
 export async function enterPass(
   cookies: Cookies,
   site: Site,
   url: URL,
   code: string
-): Promise<string | null> {
+): Promise<{ entered: boolean; returnTo: string }> {
   const start = passCookie(site, url, START);
   const [secret, ...rest] = (cookies.get(start.name) ?? '').split('.');
-  if (!secret || !code) return null;
+  const returnTo = returnPathOf(site, rest.join('.'));
+  if (!secret || !code) return { entered: false, returnTo };
   const pass = await runtime().uow.run(anonymousPrincipal(siteTenant(site), []), (ctx) =>
     redeemSitePassCode(ctx, code, secret)
   );
-  if (!pass) return null;
+  if (!pass) return { entered: false, returnTo };
   cookies.delete(start.name, start.options);
   const { name, options } = passCookie(site, url, PASS);
   cookies.set(name, pass.token, { ...options, expires: pass.expiresAt });
-  return returnPathOf(site, rest.join('.'));
+  return { entered: true, returnTo };
 }
 
-/** Whether this request carries a standing pass; asked on every request to a closed site. */
-export async function holdsPass(cookies: Cookies, site: Site, url: URL): Promise<boolean> {
-  const token = cookies.get(passCookie(site, url, PASS).name);
-  if (!token) return false;
-  return runtime().uow.run(anonymousPrincipal(siteTenant(site), []), (ctx) =>
-    sitePassStands(ctx, token)
+const passToken = (cookies: Cookies, site: Site, url: URL): string | undefined =>
+  cookies.get(passCookie(site, url, PASS).name);
+
+/** The pass this browser holds, while it stands. Without its cookie the database is not asked. */
+export async function standingPass(
+  cookies: Cookies,
+  site: Site,
+  url: URL
+): Promise<SitePass | null> {
+  const token = passToken(cookies, site, url);
+  if (!token) return null;
+  return readIn(runtime().uow, anonymousPrincipal(siteTenant(site), []), (ctx) =>
+    standingSitePass(ctx, token)
+  );
+}
+
+/** Put the team's bar away for this browser, or bring it back. Without a pass nothing happens. */
+export async function setTeamBar(
+  cookies: Cookies,
+  site: Site,
+  url: URL,
+  shown: { hidden: boolean }
+): Promise<void> {
+  const token = passToken(cookies, site, url);
+  if (!token) return;
+  await runtime().uow.run(anonymousPrincipal(siteTenant(site), []), (ctx) =>
+    setSitePassBar(ctx, token, shown)
   );
 }

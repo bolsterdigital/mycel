@@ -129,7 +129,7 @@ const prefixed = (values: Record<string, string>, prefix: string): Record<string
   Object.fromEntries(Object.entries(values).map(([k, v]) => [`${prefix}${k}`, v]));
 
 export const load: PageServerLoad = async ({ parent, locals, params, url, cookies, request }) => {
-  const { tenant, viewClosedSite } = await parent();
+  const { tenant, sitePass } = await parent();
   const principal = locals.principal!;
   const { zone, site } = await adminTimeZone(locals);
   const dates = { locale: langOf(locals), zone, named: zone !== site };
@@ -192,7 +192,7 @@ export const load: PageServerLoad = async ({ parent, locals, params, url, cookie
     headerItems(doc)
   );
   const canWrite = can(principal, 'content:write');
-  const viewLink = await itemLinks(principal, tenant, item, viewClosedSite);
+  const viewLink = await itemLinks(principal, tenant, item, sitePass);
   const refs = await editorReferences(principal, doc.blocks, read, tenant, dates.locale);
   rememberListFromReferer(cookies, request.headers.get('referer'), url, params.tenant, item.type);
   return {

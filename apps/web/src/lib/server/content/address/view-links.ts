@@ -1,9 +1,10 @@
 // Where a link in the admin opens the site ("View the site", "View on the site"). An address nobody
 // can open is no link: a locale that is not live has none, nor has a zone, which only shows inside
-// other pages. A closed site answers 403 at its own addresses (ADR 047), so there the link goes
-// through the view pass, which sends a browser that already holds one straight on.
-// Rejected: the pass inside `adminSiteUrls`, whose addresses also go into mail and feeds, where a
-// reader would land on the login of an admin they are no member of.
+// other pages. Each goes through the view pass (ADR 047), which sends a browser that already holds
+// one straight on: a closed site answers 403 without it, and an open one shows no way back to the
+// edit screen. Who receives such a link and is no member gets the page itself on an open site.
+// Rejected: the pass inside `adminSiteUrls`, whose addresses also go into mail and feeds: those are
+// for readers, who should see the address of the page.
 
 import {
   FRONT_PAGE,
@@ -19,9 +20,9 @@ import { adminSiteUrls } from '../../site.js';
 
 type Tenant = Pick<TenantInfo, 'slug' | 'defaultLocale'>;
 
-/** `url`, an address of the site, as a member opens it; `pass` is the layout's `viewClosedSite`. */
-export const throughPass = (url: string, pass: string | null): string =>
-  pass ? `${pass}?return=${encodeURIComponent(new URL(url).pathname)}` : url;
+/** `url`, an address of the site, as a member opens it; `pass` is the layout's `sitePass`. */
+export const throughPass = (url: string, pass: string): string =>
+  `${pass}?return=${encodeURIComponent(new URL(url).pathname)}`;
 
 /** The locales an item can be opened in on the site. */
 const viewable = (item: Pick<ContentItem, 'profile' | 'publication'>): string[] =>
@@ -34,7 +35,7 @@ export async function itemLinks(
   principal: Principal,
   tenant: Tenant,
   item: ContentItem,
-  pass: string | null
+  pass: string
 ): Promise<(locale: string) => string | null> {
   const live = viewable(item);
   if (!live.length) return () => null;

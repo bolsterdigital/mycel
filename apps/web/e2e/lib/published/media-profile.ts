@@ -9,6 +9,7 @@
 import { randomUUID } from 'node:crypto';
 import { EXAMPLE_IDS, systemPrincipal, useCases } from '@mycel/core';
 import { expect, test, type Page } from '@playwright/test';
+import { dockedAboveTeamBar } from '../access/team-bar';
 import { expectNoAxeViolations } from '../axe';
 import { routeFixtureCdn } from '../integrations/managed-video';
 import { tenantId, withInvoker } from '../invoker';
@@ -331,4 +332,5 @@ export async function exerciseMediaProfile(page: Page) {
   await expect(stage.getByRole('radio', { name: 'Below' })).toBeChecked();
   await exerciseWatchOrListen(page, { path: path('nl'), asked, size });
   await membersRecording(page, slug);
+  await dockedAboveTeamBar(page, `/en/articles/${slug}`);
 }

@@ -15,22 +15,25 @@ import { adminSiteUrls } from '#lib/server/site.js';
 import { throughPass } from '#lib/server/content/address/view-links.js';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ parent, locals, params, url }) => {
-  const { tenant, contentLocale, viewClosedSite } = await parent();
+export const load: PageServerLoad = async ({ parent, locals, params, url, cookies }) => {
+  const { tenant, sitePass } = await parent();
   const principal = locals.principal!;
   if (!can(principal, 'content:write')) refuse(403);
   const person =
     params.id === 'new'
       ? null
       : await loaded(runtime().invoker.run(useCases.getPerson, principal, { personId: params.id }));
-  // "View on the site" (MY-265): only when the site serves the page, in the admin's content locale.
+  // The language on the form: the one a link asked for, else the admin's content locale.
+  const editLocale = contentLocale(cookies, tenant, url.searchParams.get('locale'));
+  // "View on the site" (MY-265): only when the site serves the page, in the language on the form.
   const sitePath = person
-    ? await personSitePath(principal, person, contentLocale, tenant.defaultLocale)
+    ? await personSitePath(principal, person, editLocale, tenant.defaultLocale)
     : null;
   return {
     person,
+    editLocale,
     siteHref: sitePath
-      ? throughPass((await adminSiteUrls(principal, tenant.slug))(sitePath), viewClosedSite)
+      ? throughPass((await adminSiteUrls(principal, tenant.slug))(sitePath), sitePass)
       : null,
     kind:
       person?.kind ?? (url.searchParams.get('kind') === 'organisation' ? 'organisation' : 'person'),
@@ -47,16 +50,13 @@ export const actions: Actions = {
   default: async ({ request, locals, url, params, cookies }) => {
     const { principal, tenant } = await requireTenantPrincipal(locals, url, params.tenant);
     const data = await request.formData();
+    const locale = contentLocale(cookies, tenant, String(data.get('contentLocale') ?? ''));
     try {
       const current =
         params.id === 'new'
           ? undefined
           : await runtime().invoker.run(useCases.getPerson, principal, { personId: params.id });
-      const input = personFields(
-        data,
-        contentLocale(cookies, tenant, String(data.get('contentLocale') ?? '')),
-        current
-      );
+      const input = personFields(data, locale, current);
       const { kind, ...rest } = input;
       const saved = current
         ? await runtime().invoker.run(useCases.updatePerson, principal, {
@@ -69,7 +69,9 @@ export const actions: Actions = {
             kind,
             slug: personSlug(data),
           });
-      redirect(303, `/admin/${tenant.slug}/people/${saved.id}?saved=1`);
+      // Back to the language that was saved; the admin's own needs no mention.
+      const other = locale === contentLocale(cookies, tenant) ? '' : `&locale=${locale}`;
+      redirect(303, `/admin/${tenant.slug}/people/${saved.id}?saved=1${other}`);
     } catch (e) {
       const { status, body } = failureOf(refusalOf(e), 'save', {
         conflict: 'admin.people.conflict',

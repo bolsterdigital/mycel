@@ -126,7 +126,7 @@ export const handle: Handle = async (input) => {
     }
     const open = !!event.locals.site && siteIsOpen(event.locals.site.access);
     if (kind === 'public' && open) applySpeculationRules(response);
-    if (event.locals.closed === 'viewing') privateView(response);
+    if (event.locals.pass) privateView(response);
     // A site's page only: the catalog is about what a visitor of that page could read by machine.
     if (
       kind === 'public' &&

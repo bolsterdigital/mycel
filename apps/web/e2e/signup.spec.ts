@@ -57,6 +57,7 @@ import { exerciseRestrictedArticle } from './lib/published/restricted';
 import { exerciseReadingSupport } from './lib/access/reading-support';
 import { exerciseClosedSite } from './lib/access/closed-site';
 import { exerciseSecondStep } from './lib/access/second-step';
+import { exerciseTeamBar } from './lib/access/team-bar';
 import { exerciseDonation } from './lib/forms/donation';
 import { exerciseRecurring } from './lib/forms/recurring';
 import { exerciseOwnGifts } from './lib/forms/own-gifts';
@@ -1018,6 +1019,18 @@ test.describe('a site that is not public', () => {
   }, testInfo) => {
     test.setTimeout(60_000);
     await exerciseClosedSite(page, browser, testInfo.project.name);
+  });
+});
+
+// ADR 047 rule 11: the bar that takes a member from a page of an open site to its edit screen.
+test.describe('the team on its own site', () => {
+  test.use({ locale: flowLocale });
+  test('a page opened from the admin leads back to its edit screen, and no visitor notices', async ({
+    page,
+    browser,
+  }) => {
+    test.setTimeout(60_000);
+    await exerciseTeamBar(page, browser);
   });
 });
 

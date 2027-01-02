@@ -1,7 +1,8 @@
 // From the admin to the site in one click, from the bar: every screen to the front page, and an edit
-// screen to what it edits, in the language being edited, where that is live. On a closed site the
-// same link goes through the view pass. A site of its own per project, since it closes.
-// Which address belongs to which item, language and kind of site is proven over the memory adapter
+// screen to what it edits, in the language being edited, where that is live. Every one goes through
+// the view pass, which lets its holder onto a closed site and shows the team's bar on any
+// (`../access/team-bar.ts`). A site of its own per project, since it closes.
+// Which address belongs to which item and language is proven over the memory adapter
 // (`lib/server/content/address/view-links.test.ts`); here the links are followed.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { systemPrincipal, useCases } from '@mycel/core';
@@ -130,7 +131,7 @@ export async function exerciseSiteLinks(page: Page) {
   await page.goto(`${admin}/content/${about.id}?locale=en`);
   await expect(page.locator('#title\\.en')).toHaveValue('Over ons (en)');
   await expect(toItem).toHaveCount(0);
-  await expect(toSite).toHaveAttribute('href', `${site.origin}/`);
+  await expect(toSite).toHaveAttribute('href', `${site.origin}/_pass?return=%2F`);
   const { id: itemId, latestRevisionId: revisionId } = site.draft;
   await page.goto(`${admin}/content/${itemId}`);
   await expect(page.locator('#title\\.nl')).toHaveValue('Komt later');
@@ -141,8 +142,6 @@ export async function exerciseSiteLinks(page: Page) {
   await page.locator('summary', { hasText: copy.close }).click();
   await page.getByRole('button', { name: copy.confirm }).click();
   await expect(page.getByRole('status')).toContainText(copy.isClosed);
-  await page.goto(admin);
-  await expect(toSite).toHaveAttribute('href', `${site.origin}/_pass`);
   await page.goto(`${admin}/content?type=page&q=over`);
   // In the row's menu at this width, which is closed: found by its name, not by its role.
   await expect(page.locator(`a[aria-label="${item.row}"]`).first()).toHaveAttribute(

@@ -1,8 +1,9 @@
-// A closed site against Postgres (0117, ADR 047): what the memory store cannot prove. The setting
-// reaches both lookups that run before a tenant context exists; a code is redeemed once under
-// concurrency; the foreign key ends a pass with the membership under forced RLS, for a removed
-// member and for an erased operator; another site sees neither; an export carries the setting and
-// no pass; and the janitor reaches only what is long over.
+// A closed site against Postgres (0117, 0137, ADR 047): what the memory store cannot prove. The
+// setting reaches both lookups that run before a tenant context exists; a code is redeemed once
+// under concurrency; the foreign key ends a pass with the membership under forced RLS, for a removed
+// member and for an erased operator; another site sees no pass and cannot change one, and the role
+// of the fronts changes nothing of it but what a pass may; an export carries the setting and no
+// pass; and the janitor reaches only what is long over.
 //
 // Skips without DATABASE_URL, APP_DATABASE_URL and AUTH_DATABASE_URL; in CI that is a failure.
 
@@ -14,7 +15,8 @@ import {
   buildRegistry,
   issueSitePassCode,
   redeemSitePassCode,
-  sitePassStands,
+  setSitePassBar,
+  standingSitePass,
   startSitePass,
   systemPrincipal,
   useCases,
@@ -88,8 +90,10 @@ describe.skipIf(skip)('closed site conformance', () => {
   };
   const redeem = (c: { code: string; secret: string }) =>
     uow.run(anonymousPrincipal(site.id, []), (ctx) => redeemSitePassCode(ctx, c.code, c.secret));
-  const stands = (token: string, tenantId = site.id) =>
-    uow.run(anonymousPrincipal(tenantId, []), (ctx) => sitePassStands(ctx, token));
+  const standing = (token: string, tenantId = site.id) =>
+    uow.run(anonymousPrincipal(tenantId, []), (ctx) => standingSitePass(ctx, token));
+  const stands = async (token: string, tenantId = site.id) =>
+    (await standing(token, tenantId)) !== null;
 
   it('reaches the site directory and the identity store, from creation on', async () => {
     const seen = async () => [
@@ -110,6 +114,23 @@ describe.skipIf(skip)('closed site conformance', () => {
     expect(made).toHaveLength(1);
     expect(await stands(made[0]!.token)).toBe(true);
     expect(await stands(made[0]!.token, other)).toBe(false);
+  });
+
+  it('keeps the bar put away on that pass, out of reach of another site', async () => {
+    const viewer = await member('bar');
+    const [mine, elsewhere] = [
+      (await redeem(await code(viewer)))!.token,
+      (await redeem(await code(viewer)))!.token,
+    ];
+    const hide = (hidden: boolean, tenantId = site.id) =>
+      uow.run(anonymousPrincipal(tenantId, []), (ctx) => setSitePassBar(ctx, mine, { hidden }));
+    const both = () => Promise.all([mine, elsewhere].map((token) => standing(token)));
+    await hide(true, other);
+    expect(await both()).toEqual([{ barHidden: false }, { barHidden: false }]);
+    await hide(true);
+    expect(await both()).toEqual([{ barHidden: true }, { barHidden: false }]);
+    await hide(false);
+    expect(await standing(mine)).toEqual({ barHidden: false });
   });
 
   it('ends a pass with the membership and with an erased operator', async () => {
