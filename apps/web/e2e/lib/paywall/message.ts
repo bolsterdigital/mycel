@@ -18,6 +18,7 @@ import { asOwner, withInvoker } from '../invoker';
 import { NARROW, layoutGate, setTextSize } from '../layout';
 import { forwarded } from '../login';
 import { isA11y } from '../project';
+import { shareCardOf } from '../published/share-cards';
 
 const PUBLIC_CACHE = 'public, max-age=60, stale-while-revalidate=600';
 const CLOSED = 'SENTINEL-CLOSED';
@@ -228,6 +229,9 @@ export async function exercisePaywallMessage(page: Page, project: string): Promi
   const end = (name: string) => page.getByText(`SLOT van ${name}.`);
   await page.context().setExtraHTTPHeaders(forwarded());
   await page.setViewportSize({ width: 1280, height: 900 });
+
+  // The worker draws the card of a new article in its own time, and the card moves the ETag.
+  await shareCardOf(page.request, at('een'));
 
   // One page for everyone, in the shared cache, whatever the form; closed text is in none.
   for (const paywall of [
