@@ -284,8 +284,8 @@ function palette(p: Palette, chrome: ResolvedTheme['chrome']): string[] {
     `--color-primary-active-bg: ${active.background};`
   );
   lines.push(
-    `--color-caption-fg: ${captionForeground(p.muted.foreground, p.body.background)};`,
-    `--color-surface-caption-fg: ${captionForeground(p.surface.foreground, p.surface.background)};`,
+    `--color-caption-fg: ${captionForeground(p.muted.foreground, p.body)};`,
+    `--color-surface-caption-fg: ${captionForeground(p.surface.foreground, p.surface)};`,
     `--color-kicker-fg: ${kickerForeground(p.primary.background, p.body)};`,
     `--color-surface-kicker-fg: ${kickerForeground(p.primary.background, p.surface)};`,
     `--color-surface-band-bg: ${bandBackground(p.surface)};`,

@@ -79,7 +79,7 @@ A person has one portrait everywhere (`apps/web/src/lib/theme/blocks/people.css`
 - **With the biography on** it is a row per person: a portrait of 4.5rem, the text beside it, a line between two rows, two columns from 48rem. Under 31.5rem every people grid has such rows, because two portraits beside each other are large again there.
 - **A person's page** is in the frame layout of a section: a portrait of 8.5rem beside the role, the name, the biography at reading width and the links, or of 5.5rem above them on a phone; then a line and the articles as cards.
 
-The name is the link, stretched over the portrait, and underlined: in one team some have a page and some do not. Role, biography and contact links are in the ink of the text, since neither the caption colour nor the link colour reads at 14px on every theme (under Lc 75 in APCA).
+The name is the link, stretched over the portrait, and underlined: in one team some have a page and some do not. Biography and contact links are in the ink of the text: the link colour does not read at 14px on every theme (under Lc 75 in APCA). The role is in that ink too, lighter and smaller than the name.
 
 ## Galleries
 

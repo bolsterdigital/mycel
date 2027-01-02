@@ -475,14 +475,12 @@
   --card-image-ratio: 1;
   --overview-card-fg: var(--color-body-fg);
   --overview-card-bg: transparent;
-  /* The date is the one fact of a row, at the size of a caption: the muted colour, a step darker
-     than the caption colour a card's facts line has. */
-  --overview-card-meta: var(--color-muted-fg);
+  --overview-card-meta: var(--color-caption-fg);
   --overview-card-image-radius: var(--radius);
   --overview-card-line: transparent;
   --overview-card-hover-fg: var(--color-body-fg);
   --overview-card-hover-bg: transparent;
-  --overview-card-hover-meta: var(--color-muted-fg);
+  --overview-card-hover-meta: var(--color-caption-fg);
   --overview-card-hover-line: transparent;
   --overview-card-mark-fg: var(--color-primary-fg);
   --overview-card-mark-bg: var(--color-primary-bg);
