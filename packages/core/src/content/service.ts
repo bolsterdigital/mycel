@@ -487,7 +487,7 @@ export const updateItem = defineUseCase({
   name: 'content.item.update',
   kind: 'command',
   description:
-    'Save a new revision of an item, never changing what is published. When baseRevisionId is not the latest revision, the document is merged with what was saved since, per field, locale and block id; the result signals the merge even when it writes no revision; a new revision records the merge, and a value both changed differently fails with conflict naming each path (text inside one rich-text block is one value). While an item has its placeholder slug and was never published, a save that gives it a title moves the slug to that title.',
+    'Save a new revision of an item, never changing what is published. The document replaces the whole previous one: without `access` it is public, also when the article started closed, so send the `access` of the revision you read. When baseRevisionId is not the latest revision, the document is merged with what was saved since, per field, locale and block id; the result signals the merge even when it writes no revision; a new revision records the merge, and a value both changed differently fails with conflict naming each path (text inside one rich-text block is one value). While an item has its placeholder slug and was never published, a save that gives it a title moves the slug to that title.',
   requires: 'content:write',
   input: z.object({
     itemId: ItemId,
