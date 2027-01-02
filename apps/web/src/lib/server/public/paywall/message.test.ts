@@ -49,12 +49,21 @@ const plain = (text: string | undefined) => text?.replace(/\s/g, ' ');
 
 describe('the message on an open article', () => {
   it('puts the newsletter first, with its form in place, and the subscription under it', () => {
-    const { primary, others, signup, strip } = message({});
+    const { primary, others, signup } = message({});
     expect(primary?.href).toMatch(/\/_forms\/f1\?from=%2Farticles%2Feen$/);
     expect(signup).toMatchObject({ formId: 'f1', page: '/articles/een' });
     expect(signup?.action).toMatch(/\/_forms\/f1\/message$/);
-    expect(others.map((o) => plain(o.label))).toEqual(['Word lid vanaf € 5 per maand']);
-    expect(strip?.href).toMatch(/\/reader\?from=%2Farticles%2Feen$/);
+    expect(others.map((o) => plain(o.label))).toEqual(['Word lid vanaf € 5 per maand', 'Log in']);
+  });
+
+  it('offers signing in on top at the limit, and under the line where one can close it', () => {
+    const reader = /\/reader\?from=%2Farticles%2Feen$/;
+    const closable = message({});
+    expect(closable.strip).toBeNull();
+    expect(closable.others.at(-1)?.href).toMatch(reader);
+    const metered = message({ form: 'metered' });
+    expect(metered.strip?.href).toMatch(reader);
+    expect(metered.others.map((o) => o.href)).toEqual([expect.stringMatching(/\/word-lid$/)]);
   });
 
   it('turns that around where only a subscription opens the article, and says so', () => {

@@ -9,7 +9,7 @@
 
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { systemPrincipal, useCases, type Paywall } from '@mycel/core';
 import { testTenant } from '@mycel/db/testing';
 import { signInHere } from '../access/reader-signin';
@@ -121,6 +121,14 @@ const mailsTo = (address: string) => {
     .filter((mail) => mail.to.email === address).length;
 };
 
+interface Walk {
+  at: (name: string) => string;
+  set: (paywall: Partial<Paywall>) => Promise<void>;
+  email: string;
+  origin: string;
+  formId: string;
+}
+
 /** Axe and the layout at three sizes, with a picture of each. */
 async function look(page: Page, label: string) {
   const picture = async (size: string) => {
@@ -212,6 +220,126 @@ async function darkensThePage(page: Page, label: string) {
   await page.emulateMedia({ colorScheme: null });
 }
 
+/** Tabs on until `target` has the focus, and sees to it that the focus shows there. */
+async function tabTo(page: Page, target: Locator, most = 40) {
+  for (let i = 0; i < most; i++) {
+    await page.keyboard.press('Tab');
+    const ring = await target.evaluate(
+      (el) => {
+        if (el !== document.activeElement) return null;
+        const { outlineStyle, outlineWidth } = getComputedStyle(el);
+        return (
+          el.matches(':focus-visible') && outlineStyle !== 'none' && parseFloat(outlineWidth) > 0
+        );
+      },
+      undefined,
+      { timeout: 3_000 }
+    );
+    if (ring === null) continue;
+    expect(ring, `a visible focus on ${target}`).toBe(true);
+    return;
+  }
+  throw new Error(`Tab never reached ${target}`);
+}
+
+/** Reads on with the keyboard alone, until `done`. */
+async function pageDown(page: Page, done: () => Promise<boolean>) {
+  for (let i = 0; i < 12 && !(await done()); i++) {
+    await page.keyboard.press('PageDown');
+    await page.evaluate(
+      () => new Promise((next) => requestAnimationFrame(() => setTimeout(next, 50)))
+    );
+  }
+}
+
+/**
+ * Each form with the keyboard alone, in a browser that asks for less motion: the sheet is there or
+ * not, no form has a moving dark, and every offer and every way out is reached with Tab.
+ */
+async function byKeyboard(
+  page: Page,
+  { at, set, email }: Pick<Walk, 'at' | 'set' | 'email'>
+): Promise<void> {
+  const wall = page.locator('.wall');
+  const close = wall.getByRole('button', { name: 'Verder lezen' });
+  const login = wall.getByRole('link', { name: 'Log in' });
+  const noDark = async () => {
+    const band = page.locator('.wall-band');
+    expect(
+      await band.evaluate((el) => [
+        getComputedStyle(el).backgroundColor,
+        getComputedStyle(el, '::before').animationName,
+      ])
+    ).toEqual(['rgba(0, 0, 0, 0)', 'none']);
+  };
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+
+  await set({ form: 'closable' });
+  const sheet = async (name: string) => {
+    await forget(page);
+    await page.goto(at(name));
+    await pageDown(page, () => wall.isVisible());
+    await expect(wall).toBeVisible();
+    await expect(wall).toHaveAttribute('popover', 'manual');
+  };
+  await sheet('een');
+  const durations = await wall.evaluate((el) => [
+    getComputedStyle(el).transitionDuration,
+    getComputedStyle(el, '::backdrop').transitionDuration,
+  ]);
+  expect(durations).toEqual(['0s', '0s']);
+  // The first Tab of someone who only scrolled goes into the message, not to the top of the page.
+  await tabTo(page, close, 1);
+  await page.keyboard.press('Enter');
+  await expect(wall).toBeHidden();
+  await expect(page.locator('p:focus')).toHaveText(/^Alinea \d/);
+  // Through every offer, and past the last one it is gone.
+  await sheet('twee');
+  await tabTo(page, close, 1);
+  await tabTo(page, wall.getByLabel('E-mailadres'), 1);
+  await tabTo(page, wall.getByRole('button', { name: 'Aanmelden' }), 1);
+  await tabTo(page, wall.getByRole('checkbox'), 1);
+  await tabTo(page, wall.getByRole('link', { name: /^(Word lid|Bekijk het)/ }), 1);
+  await tabTo(page, login, 1);
+  await page.keyboard.press('Tab');
+  await expect(wall).toBeHidden();
+  await sheet('drie');
+  await tabTo(page, close, 1);
+  await page.keyboard.press('Escape');
+  await expect(wall).toBeHidden();
+
+  // At the limit: the way in, and a signup without a pointer.
+  await forget(page);
+  await set({ form: 'metered', opensWith: 'newsletter' });
+  await page.goto(at('een'));
+  const counted = () =>
+    page.evaluate(() => Object.values(localStorage).some((kept) => /"read":\[".+?"\]/.test(kept)));
+  await pageDown(page, counted);
+  await page.goto(at('twee'));
+  await expect(wall).toBeVisible();
+  await noDark();
+  await tabTo(page, login);
+  await tabTo(page, wall.getByLabel('E-mailadres'), 1);
+  await page.keyboard.type(email);
+  await tabTo(page, wall.getByRole('checkbox'), 2);
+  await page.keyboard.press('Space');
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Enter');
+  await expect(wall.getByRole('heading', { name: 'Kijk in je mailbox' })).toBeFocused();
+  await expect(page.getByText('SLOT van twee.')).toBeVisible();
+
+  // On a closed article, whatever the form.
+  await set({ form: 'hard', newArticles: { level: 'members', teaser: 'lead' } });
+  await page.goto(at('besloten'));
+  await noDark();
+  await tabTo(page, login);
+  await tabTo(page, wall.getByRole('link', { name: /^(Word lid|Bekijk het)/ }), 1);
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/word-lid$/);
+  await page.emulateMedia({ reducedMotion: null });
+  await forget(page);
+}
+
 const forget = (page: Page) => page.evaluate(() => localStorage.clear());
 
 export async function exercisePaywallMessage(page: Page, project: string): Promise<void> {
@@ -286,6 +414,25 @@ export async function exercisePaywallMessage(page: Page, project: string): Promi
   await readOn(page);
   await wall.getByRole('button', { name: 'Verder lezen' }).click();
   await expect(wall).toBeHidden();
+  // With everything a site can offer it is still a sheet in Safari on the smallest iPhone in use.
+  await forget(page);
+  // The fonts come late here, and the fallback makes it a few lines higher: that is not measured.
+  await page.setViewportSize({ width: 375, height: 629 });
+  await page.route('**/*.woff2', async (route) => {
+    await new Promise((done) => setTimeout(done, 800));
+    await route.continue();
+  });
+  await cdp.send('Network.clearBrowserCache');
+  await page.goto(at('drie'));
+  await page.evaluate(() => document.fonts.ready);
+  await readOn(page);
+  await expect(wall).toBeVisible();
+  await expect(wall).toHaveAttribute('popover', 'manual');
+  await expect(wall.getByRole('link')).toHaveText([/^(Word lid|Bekijk het)/, 'Log in']);
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: test.info().outputPath('paywall-closable-phone.png') });
+  await page.unroute('**/*.woff2');
+  await page.setViewportSize({ width: 1280, height: 900 });
 
   // `metered`, opened by the newsletter: the free article, then the limit.
   await forget(page);
@@ -348,6 +495,8 @@ export async function exercisePaywallMessage(page: Page, project: string): Promi
   await darkensThePage(page, 'closed');
   await look(page, 'wall');
 
+  await byKeyboard(page, { at, set, email: `toets-${email}` });
+
   // A browser that keeps nothing: every article is the first one.
   await page.addInitScript(() =>
     Object.defineProperty(window, 'localStorage', {
@@ -363,22 +512,7 @@ export async function exercisePaywallMessage(page: Page, project: string): Promi
 }
 
 /** Without JavaScript: nothing is counted or covered, and the newsletter is a page of its own. */
-async function withoutScript(
-  page: Page,
-  {
-    at,
-    set,
-    email,
-    origin,
-    formId,
-  }: {
-    at: (name: string) => string;
-    set: (paywall: Partial<Paywall>) => Promise<void>;
-    email: string;
-    origin: string;
-    formId: string;
-  }
-) {
+async function withoutScript(page: Page, { at, set, email, origin, formId }: Walk) {
   await set({ form: 'metered' });
   await page.goto(at('een'));
   await page.goto(at('twee'));

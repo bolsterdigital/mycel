@@ -1,7 +1,7 @@
 <!-- The card with which a site asks a reader to sign up or pay (ADR 050): the message on an open
      article (`PaywallMessage.svelte`) and the wall on a closed one (`ReaderGate.svelte`) are this
-     one card, so they look like one thing. A line on top for who is a member already, the site's
-     logo, one title, one sentence, one button or the signup form, and under a line what else there
+     one card, so they look like one thing. A line on top for who is a member already, or the way
+     out of a message one can close, the site's logo, one title, one sentence, one button or the signup form, and under a line what else there
      is. Every offer is a link of its own with words; only the button is a button, so nothing has to
      fit in a row. -->
 <script lang="ts">
@@ -36,8 +36,8 @@
       <a href={card.strip.href} rel="nofollow">{card.strip.label}</a>
     </p>
   {/if}
-  {@render top?.()}
   <div class="wall-in">
+    {@render top?.()}
     {#if card.logo}
       <img
         class={['wall-logo', mark && 'wall-mark']}

@@ -212,9 +212,6 @@
   font-weight: 600;
   cursor: pointer;
 }
-.wall-strip + .wall-close {
-  inset-block-start: calc(var(--tap) + 0.5rem);
-}
 .wall-close:is(:hover, :active) {
   background: var(--color-surface-band-bg);
 }
@@ -232,7 +229,9 @@
 }
 @container (max-width: 30rem) {
   .wall-in {
-    justify-items: start;
+    display: block;
+    /* Safari aligns the children of a block by this too. */
+    justify-items: normal;
     padding: 1.25rem min(1.25rem, 6cqi) 1rem;
     text-align: start;
   }
@@ -274,12 +273,26 @@
   .wall-others li {
     justify-content: start;
   }
-  /* The way out comes first and above the title, so a long title never runs under it. */
-  .wall-close,
-  .wall-strip + .wall-close {
+  /* The way out shares the row of the logo, and the title starts under both. With large text or a
+     wide logo the logo drops to a row of its own; a float does that without measuring either. */
+  .wall-close {
     position: static;
-    margin: 0.375rem 0.375rem -0.5rem auto;
+    float: inline-end;
+    margin-block-start: -0.125rem;
+    margin-inline-end: max(-0.75rem, -3.6cqi);
+  }
+  .wall h2 {
+    clear: both;
+  }
+  /* The other offers of that message share a row too: without their lead-in they read as well, and
+     the sheet keeps to three quarters of a phone (`SHEET` in paywall.js). */
+  .wall-close ~ .wall-others {
     display: flex;
+    flex-wrap: wrap;
+    gap: 0 1.5rem;
+  }
+  .wall-close ~ .wall-others li:not(:only-child) > span {
+    display: none;
   }
 }
 
