@@ -4,8 +4,8 @@
 //
 // The chrome and its footer credit (ADR 015 rule 5) come from `chromeModel`, which the item
 // previews share, so the layout only renders what it is given. So does the theme
-// stylesheet (brief #8c § 3): its hashed path and the fonts to preload. On a content path the
-// chrome's language is the path's locale (brief #8c § 8), so a cached page never depends on
+// stylesheet (brief #8c § 3): its hashed path and the fonts to preload. On a path with a language
+// in it that is the chrome's too (brief #8c § 8), so a cached page never depends on
 // Accept-Language; elsewhere (`confirm`) it is negotiated like the page itself. The browser's
 // `theme-color` per mode is the theme's `body` background, and the icon is the site's own logo
 // (the chrome's); a site without a logo links an empty icon, so the browser makes no request
@@ -19,7 +19,7 @@
 // rule 4). It keeps the page's own words in the visitor's language.
 import { aiPolicy, negotiateLocale } from '@mycel/core';
 import { chromeModel } from '#lib/server/public/chrome.js';
-import { localeOf } from '#lib/server/public/content-route.js';
+import { hasLocaleInPath, localeOf } from '#lib/server/public/content-route.js';
 import { feedLinks } from '#lib/server/public/text/feed.js';
 import { sitePath } from '#lib/server/site.js';
 import {
@@ -34,8 +34,11 @@ import type { LayoutServerLoad } from './$types';
 
 export const csr = false;
 
-/** The routes whose language is in the path: content, profiles, section archives and site search. */
-const CONTENT_ROUTE =
+/**
+ * The routes that name the site's own feeds in their head. A podcast's page names only the podcast's:
+ * an app that is given the page looks there for what to subscribe to.
+ */
+const FEEDS_ROUTE =
   /\/\[\[locale=locale\]\]\/(?:\[\.\.\.path\]|(?:people|sections)\/\[slug\]|search)$/;
 
 export const load: LayoutServerLoad = async ({ locals, request, params, route, setHeaders }) => {
@@ -69,8 +72,7 @@ export const load: LayoutServerLoad = async ({ locals, request, params, route, s
     touchIcon: logo.active ? sitePath(site, iconPath(logo.version, colors.light, 180)) : null,
     tdmReservation: aiPolicy(general.aiUse).tdmReservation,
   };
-  // A content path has its language in the address; anything else depends on the visitor's.
-  const localeInPath = CONTENT_ROUTE.test(route.id ?? '');
+  const localeInPath = hasLocaleInPath(route.id);
   if (!localeInPath) setHeaders({ vary: 'accept-language' });
   const locale = localeInPath
     ? (localeOf(params.locale, site.tenant) ?? site.tenant.defaultLocale)
@@ -82,7 +84,9 @@ export const load: LayoutServerLoad = async ({ locals, request, params, route, s
   // A page that loads sets this itself; one that fails still gets `lang` from here.
   locals.lang ??= locale;
   // The site's feeds in the page's language, so a reader finds them from any content page.
-  const feeds = localeInPath ? feedLinks(site, locale, '/', site.tenant.name) : [];
+  const feeds = FEEDS_ROUTE.test(route.id ?? '')
+    ? feedLinks(site, locale, '/', site.tenant.name)
+    : [];
   return {
     theme,
     locale,

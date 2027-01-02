@@ -226,9 +226,9 @@ export async function exercisePodcast(page: Page) {
   await expect(page.locator('#podcastNumber')).toHaveValue('3');
   await publish(itemId);
 
-  for (const [prefix, name, label, episode] of [
-    ['', 'Abonneren', 'Podcastfeed', 'Vis & otter'],
-    ['/en', 'Subscribe', 'Podcast feed', 'Fish & otter'],
+  for (const [prefix, name, label, episode, credit] of [
+    ['', 'Abonneren', 'Podcastfeed', 'Vis & otter', 'Draait op'],
+    ['/en', 'Subscribe', 'Podcast feed', 'Fish & otter', 'Runs on'],
   ] as const) {
     await page.goto(`/probe${prefix}/podcasts`);
     await page.locator('main').getByRole('link', { name: title }).click();
@@ -241,6 +241,10 @@ export async function exercisePodcast(page: Page) {
     await expect(
       page.locator('.archive-articles').getByRole('link', { name: episode })
     ).toBeVisible();
+    // The whole page is in the language of its address, whatever the browser asks for.
+    await expect(page.getByRole('contentinfo')).toContainText(credit);
+    const answer = await page.request.get(page.url());
+    expect(answer.headers()['vary'] ?? '').not.toContain('accept-language');
     if (isA11y()) await narrowGate(page, `podcast-page${prefix.replace('/', '-')}-320-200`);
   }
 

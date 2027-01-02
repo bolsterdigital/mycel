@@ -1,5 +1,14 @@
+import { readdirSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { localeOf, parseContentPath, plainSitePath, thanksPath } from './content-route.js';
+import {
+  hasLocaleInPath,
+  localeOf,
+  parseContentPath,
+  plainSitePath,
+  thanksPath,
+} from './content-route.js';
 
 describe('parseContentPath', () => {
   it('reads pages, the homepage, articles and thank-you pages', () => {
@@ -81,5 +90,29 @@ describe('plainSitePath', () => {
       '/a b',
     ])
       expect(plainSitePath(asked)).toBeNull();
+  });
+});
+
+describe('hasLocaleInPath', () => {
+  // Held against the pages on disk: a new one has its language in the address, or is named here.
+  it('holds for every page of a site but the ones a personal link or a choice leads to', () => {
+    const root = fileURLToPath(new URL('../../../routes', import.meta.url));
+    const pages = readdirSync(`${root}/(public)`, { recursive: true, encoding: 'utf8' })
+      .filter((file) => file.endsWith('+page.svelte'))
+      .map((file) => `/(public)/${dirname(file)}`);
+    expect(pages.filter((id) => !hasLocaleInPath(id)).sort()).toEqual(
+      [
+        '_consent',
+        'confirm',
+        'confirm/[outcome]',
+        'my-giving',
+        'my-giving/[token]',
+        'reader',
+        'reader/signin',
+        'reader/signin/[outcome]',
+        'unsubscribe',
+      ].map((page) => `/(public)/[tenant]/${page}`)
+    );
+    expect(hasLocaleInPath(null)).toBe(false);
   });
 });
