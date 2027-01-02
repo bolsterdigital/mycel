@@ -20,21 +20,36 @@ export const mailDraft = (data: FormData, old?: FormMailAction) => ({
 
 /**
  * Whether leaving a mail editor loses nothing: saving it would change nothing in what is stored, or
- * it adds a notification nobody typed in. Input that cannot be saved counts as a change.
+ * it adds a part nobody typed in. Input that cannot be saved counts as a change. Comparing what
+ * saving gives is not enough for a part that is not there yet: opt-in copy whose box is not ticked
+ * is thrown away on saving, and the words on the screen with it.
  */
 export function mailUntouched(data: FormData, saved: FormMailSettings, formId: string): boolean {
-  if (text(data, 'command') === 'action' && !text(data, 'id'))
+  const config = saved.forms.find((entry) => entry.formId === formId) ?? { ...OFF, formId };
+  const command = text(data, 'command');
+  const id = text(data, 'id');
+  const parts: Record<string, () => unknown> = {
+    action: () => config.actions.find((action) => action.id === id),
+    receipt: () => config.actions.find((action) => action.kind === 'receipt'),
+    confirmation: () => config.confirmation,
+    template: () => saved.templates.find((template) => template.id === id),
+  };
+  const part = parts[command];
+  if (part && !part())
     return (
-      checked(data, 'enabled') &&
+      // Only a new notification starts switched on.
+      checked(data, 'enabled') === (command === 'action') &&
       !text(data, 'when.mode') &&
       ![...data].some(
-        ([key, value]) => /^(recipient$|templateId$|subject\.|text\.)/.test(key) && value !== ''
+        ([key, value]) => /^((id|recipient|templateId)$|subject\.|text\.)/.test(key) && value !== ''
       )
     );
+  // The switch of the opt-in copy counts by itself, because without words it holds nothing.
+  if (command === 'confirmation' && !checked(data, 'enabled')) return false;
   const own = (value: FormMailSettings) =>
     canonical({
       templates: [...value.templates].sort((a, b) => (a.id < b.id ? -1 : 1)),
-      form: filled(value.forms.find((entry) => entry.formId === formId) ?? { ...OFF, formId }),
+      form: filled(value.forms.find((entry) => entry.formId === formId) ?? config),
     });
   try {
     return own(changeFormMail(saved, formId, data)) === own(saved);
