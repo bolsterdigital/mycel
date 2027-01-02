@@ -1,8 +1,8 @@
 // A closed site over the memory adapter (ADR 047): the two layers, the right that only going
 // public needs, and the view pass with its three locks (one use, one minute, the browser that
-// began), its bound per operator and its end with the membership. `packages/db/src/visibility/`
-// holds Postgres to the same pass and to the cascade; which routes a closed site refuses is
-// `apps/web/src/lib/server/public/closed/`.
+// began), its bound per operator, its end with the membership and the bar its holder can put away.
+// `packages/db/src/visibility/` holds Postgres to the same pass and to the cascade; which routes a
+// closed site refuses is `apps/web/src/lib/server/public/closed/`.
 
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_ACCESS, type EntitlementsDocument } from '../entitlements/model.js';
@@ -19,7 +19,8 @@ import {
   SITE_PASS_TTL_MS,
   issueSitePassCode,
   redeemSitePassCode,
-  sitePassStands,
+  setSitePassBar,
+  standingSitePass,
   startSitePass,
 } from './pass.js';
 
@@ -107,7 +108,8 @@ describe('view pass', () => {
   const issue = (state: string) => uow.run(admin(), (ctx) => issueSitePassCode(ctx, member, state));
   const redeem = (code: string, secret: string) =>
     uow.run(visitor(), (ctx) => redeemSitePassCode(ctx, code, secret));
-  const stands = (token: string) => uow.run(visitor(), (ctx) => sitePassStands(ctx, token));
+  const standing = (token: string) => uow.run(visitor(), (ctx) => standingSitePass(ctx, token));
+  const stands = async (token: string) => (await standing(token)) !== null;
   async function pass() {
     const { secret, state } = await startSitePass();
     return (await redeem((await issue(state))!, secret))!.token;
@@ -153,6 +155,25 @@ describe('view pass', () => {
     await invoker.run(useCases.removeMember, admin(), { operatorId: member });
     expect(await stands(token)).toBe(false);
     expect(await issue((await startSitePass()).state)).toBeNull();
+  });
+
+  it('puts the bar away on one pass and brings it back, while that pass stands', async () => {
+    const hide = (token: string, hidden: boolean) =>
+      uow.run(visitor(), (ctx) => setSitePassBar(ctx, token, { hidden }));
+    const mine = await pass();
+    const elsewhere = await pass();
+    expect(await standing(mine)).toEqual({ barHidden: false });
+    await hide(mine, true);
+    await hide('made-up', true);
+    expect(await Promise.all([mine, elsewhere].map(standing))).toEqual([
+      { barHidden: true },
+      { barHidden: false },
+    ]);
+    await hide(mine, false);
+    expect(await standing(mine)).toEqual({ barHidden: false });
+    clock.advance(SITE_PASS_TTL_MS);
+    await hide(mine, true);
+    expect(await standing(mine)).toBeNull();
   });
 
   it('is there for a suspended site, and refuses a state that is no hash', async () => {

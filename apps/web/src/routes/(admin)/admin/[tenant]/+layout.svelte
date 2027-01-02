@@ -78,6 +78,8 @@
   /** Set by an edit screen: where its item opens on the site, null while it is not live. */
   const itemView = $derived((page.data as { itemView?: string | null }).itemView);
   const editing = $derived(itemView !== undefined);
+  /** Set by a screen that was asked for in another language than the admin's own (`?locale=`). */
+  const editLocale = $derived((page.data as { editLocale?: string | null }).editLocale);
   const has = (capability: (typeof data.capabilities)[number]) =>
     data.capabilities.includes(capability) || data.capabilities.includes('tenant:admin');
 
@@ -93,7 +95,7 @@
     path,
     siteName: data.tenant.name,
     siteLocale: data.tenant.defaultLocale,
-    closed: !!data.viewClosedSite,
+    closed: data.closed,
     view: itemView
       ? { href: itemView, item: true }
       : data.viewSite
@@ -102,7 +104,7 @@
     content:
       data.tenant.locales.length > 1 && !editing
         ? {
-            current: data.contentLocale,
+            current: editLocale ?? data.contentLocale,
             locales: data.tenant.locales,
             back: path + page.url.search,
           }

@@ -3,6 +3,7 @@
   import SiteAnnouncement from '#lib/components/SiteAnnouncement.svelte';
   import SiteFooter from '#lib/components/SiteFooter.svelte';
   import SiteHeader from '#lib/components/SiteHeader.svelte';
+  import TeamBar from '#lib/components/TeamBar.svelte';
   import { languageLinks } from '#lib/public/language-links.js';
   import { page } from '$app/state';
   import { ui } from '../../i18n/index.js';
@@ -81,10 +82,21 @@
 <div id="public-main" data-page-transitions={data.theme?.transitions ? '' : undefined}>
   {@render children()}
 </div>
-{#if data.chrome}<SiteFooter
-    chrome={data.chrome}
+{#snippet footer(chrome: NonNullable<typeof data.chrome>)}<SiteFooter
+    {chrome}
     credit={data.credit}
     locale={data.locale}
     {current}
     consentHref={page.data.consent?.choiceHref ?? null}
-  />{/if}
+  />{/snippet}
+{#if data.chrome && !data.team}{@render footer(data.chrome)}{:else if data.chrome && data.team}
+  <!-- A branch of its own, not a second choice after the footer: that would leave its empty marker
+       in every page, and a visitor's page is to the byte what it is without the bar (ADR 047
+       rule 11). For the same reason this comment stands here: above the choice it adds a space. -->
+  {@render footer(data.chrome)}
+  <TeamBar
+    bar={data.team}
+    opened={!page.error && (page.data.view ?? 'item') === 'item'}
+    locale={data.locale}
+  />
+{/if}

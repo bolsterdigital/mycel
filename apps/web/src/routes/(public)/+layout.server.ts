@@ -17,8 +17,12 @@
 // A route that stays open on a closed site (a confirmation, leaving a newsletter) has none of
 // this: no name, menu, logo or colours, because those are what the site filled in (ADR 047
 // rule 4). It keeps the page's own words in the visitor's language.
+//
+// `team` is the bar under the page for who views the site with a pass, and null for everybody else
+// (ADR 047 rule 11).
 import { aiPolicy, negotiateLocale } from '@mycel/core';
 import { chromeModel } from '#lib/server/public/chrome.js';
+import { teamBar } from '#lib/server/public/closed/bar.js';
 import { localeOf } from '#lib/server/public/content-route.js';
 import { feedLinks } from '#lib/server/public/text/feed.js';
 import { sitePath } from '#lib/server/site.js';
@@ -38,10 +42,13 @@ export const csr = false;
 const CONTENT_ROUTE =
   /\/\[\[locale=locale\]\]\/(?:\[\.\.\.path\]|(?:people|sections)\/\[slug\]|search)$/;
 
-export const load: LayoutServerLoad = async ({ locals, request, params, route, setHeaders }) => {
+/** What a page of no site, or of a site that shows nothing of itself, goes without. */
+const BARE = { credit: null, theme: null, chrome: null, feeds: [], siteHead: null, team: null };
+
+export const load: LayoutServerLoad = async (event) => {
+  const { locals, request, params, route, setHeaders } = event;
   const site = locals.site;
-  if (!site)
-    return { credit: null, theme: null, chrome: null, locale: 'en', feeds: [], siteHead: null };
+  if (!site) return { ...BARE, locale: 'en' };
   if (locals.closed === 'open-route') {
     setHeaders({ vary: 'accept-language' });
     const locale = negotiateLocale(
@@ -50,7 +57,7 @@ export const load: LayoutServerLoad = async ({ locals, request, params, route, s
       site.tenant.defaultLocale
     );
     locals.lang ??= locale;
-    return { credit: null, theme: null, chrome: null, locale, feeds: [], siteHead: null };
+    return { ...BARE, locale };
   }
   const [{ hash, preload, colors, transitions }, { logo }, general] = await Promise.all([
     siteTheme(site),
@@ -83,11 +90,9 @@ export const load: LayoutServerLoad = async ({ locals, request, params, route, s
   locals.lang ??= locale;
   // The site's feeds in the page's language, so a reader finds them from any content page.
   const feeds = localeInPath ? feedLinks(site, locale, '/', site.tenant.name) : [];
-  return {
-    theme,
-    locale,
-    feeds,
-    siteHead: head,
-    ...(await chromeModel(site, locale, sitePath(site, ''))),
-  };
+  const [chrome, team] = await Promise.all([
+    chromeModel(site, locale, sitePath(site, '')),
+    teamBar(event, site),
+  ]);
+  return { theme, locale, feeds, siteHead: head, ...chrome, team };
 };

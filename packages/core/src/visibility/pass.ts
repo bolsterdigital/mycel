@@ -1,4 +1,5 @@
-// The view pass to a closed site (ADR 047 rules 5 to 7), as steps over the transaction context.
+// The view pass of a site's team (ADR 047 rules 5 to 7 and 11), as steps over the transaction
+// context. A closed site opens for it; an open one only shows its holder the team's bar.
 //
 //   1. the site's address starts it: a secret stays in that browser, its hash goes to the admin;
 //   2. the admin, for a signed-in member, issues a code bound to that hash, good for one minute;
@@ -21,7 +22,8 @@ import type { TransactionContext } from '../ports.js';
 import '../starter/ports.js';
 import { sha256Hex } from '../util/digest.js';
 import { randomToken } from '../util/token.js';
-import './ports.js';
+import { siteIsOpen } from './model.js';
+import type { SitePass } from './ports.js';
 
 const MINUTE_MS = 60_000;
 export const SITE_PASS_CODE_TTL_MS = MINUTE_MS;
@@ -80,11 +82,24 @@ export async function redeemSitePassCode(
     { tokenHash: await sha256Hex(token), at, expiresAt }
   );
   if (!redeemed) return null;
-  // Somebody of the team saw the site. The pass is gone in a day, so this is the one moment to keep
-  // it for the first steps of a site that came filled (starter/steps.ts); any other keeps nothing.
-  await ctx.starter.keepSteps(['view'], at);
+  // Somebody of the team got past the door. The pass is gone in a day, so this is the one moment to
+  // keep it for the first steps of a site that came filled (starter/steps.ts); any other keeps
+  // nothing, and an open site has no such step.
+  const visibility = await ctx.siteVisibility.get();
+  if (!siteIsOpen({ entitlements: ctx.principal.entitlements, visibility }))
+    await ctx.starter.keepSteps(['view'], at);
   return { token, expiresAt };
 }
 
-export const sitePassStands = async (ctx: TransactionContext, token: string): Promise<boolean> =>
-  ctx.sitePasses.stands(await sha256Hex(token), ctx.clock.now());
+/** The pass with this token while it stands, or null. */
+export const standingSitePass = async (
+  ctx: TransactionContext,
+  token: string
+): Promise<SitePass | null> => ctx.sitePasses.standing(await sha256Hex(token), ctx.clock.now());
+
+/** Put the team's bar away for as long as this pass lasts, or bring it back. */
+export const setSitePassBar = async (
+  ctx: TransactionContext,
+  token: string,
+  { hidden }: { hidden: boolean }
+): Promise<void> => ctx.sitePasses.setBarHidden(await sha256Hex(token), hidden, ctx.clock.now());

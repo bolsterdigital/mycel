@@ -74,15 +74,19 @@ The slug in a site's catalog is no secret: the platform hostname `<slug>.<domain
 
 ## A closed site
 
-ADR 047. A site is open when its own setting (`tenant.visibility.get` and `.update`, on the Domains screen) is `public` and the hoster's entitlement `public_site` is on; both come with the hostname lookup above, so a change reaches another web process within its thirty seconds. On a site that is not open, `closedSite` (`apps/web/src/lib/server/public/closed/gate.ts`) answers every request on the site's address with one fixed page: `403`, `no-store`, `noindex`, nothing of the site in it. What stays open is the list in `closed/routes.ts`, held against the routes on disk by `routes.test.ts`. The public read API answers `404`.
+ADR 047. A site is open when its own setting (`tenant.visibility.get` and `.update`, on the Domains screen) is `public` and the hoster's entitlement `public_site` is on; both come with the hostname lookup above, so a change reaches another web process within its thirty seconds. On a site that is not open, `closedSite` (`apps/web/src/lib/server/public/closed/gate.ts`) answers every request on the site's address with one fixed page: `403`, `no-store`, `noindex`, nothing of the site in it. What stays open is the list in `closed/routes.ts`, held against the routes on disk by `routes.test.ts`. The public read API answers `404`. A check that watches a closed site from outside should expect `403`. The team views the site with the pass below.
 
-A member of the team views the site with a pass:
+## The view pass and the team's bar
 
-1. `/_pass` on the site sets a cookie with a secret (30 minutes) and redirects to `/admin/<slug>/pass?state=<hash of the secret>`.
-2. The admin requires the ordinary login and membership and redirects to `/_pass/enter?code=…` on the site's primary hostname. The code works once, for one minute.
-3. The site exchanges code and secret for the pass cookie (`__Host-mycel_view`, 12 hours) and returns to the page the member asked for.
+ADR 047 rules 5 to 7 and 11. A member of the team opens a site, closed or open, with a pass. Every link to the site in the admin begins one:
 
-Answers to a pass holder are `private, no-store`. A pass ends with the membership and with the operator's erasure; five per operator and site, the oldest goes first. Over plain HTTP, in development, the cookies have no `__Host-` prefix, and in the path form they are limited to the site's own path. A check that watches a closed site from outside should expect `403`.
+1. `/_pass` on the site sets a cookie with a secret (30 minutes) and redirects to `/admin/<slug>/pass?state=<hash of the secret>`. A browser whose pass stands goes straight to the page.
+2. The admin requires the ordinary login and membership and redirects to `/_pass/enter?code=…` on the site's primary hostname. The code works once, for one minute. On an open site whoever is not signed in as a member goes back without a code, so to the page itself, and meets no login.
+3. The site exchanges code and secret for the pass cookie (`__Host-mycel_view`, 12 hours), empties what this browser had cached of it (`Clear-Site-Data`) and returns to the page the member asked for.
+
+Answers to a pass holder are `private, no-store`: on a closed site all of them, on an open one its pages, since nothing else asks for the pass there. A pass ends with the membership and with the operator's erasure; five per operator and site, the oldest goes first. Over plain HTTP, in development, the cookies have no `__Host-` prefix, and in the path form they are limited to the site's own path.
+
+Under a page its holder has the team's bar (`closed/bar.ts`, `TeamBar.svelte`, `static/_site/site-strip.css`). "Edit this page" leads to `/admin/<slug>/edit?path=<address on the site>`, which looks up what the site shows there and redirects to its edit screen, or to the dashboard. "Hide" posts to `/_pass/hide`; the bar then stays away for the rest of that pass, or until the next link from the admin. A page without a pass has nothing of this in it. With a shared cache in front of a site a member may get the copy it kept for visitors, which has no bar.
 
 ## The API over HTTP and MCP
 
