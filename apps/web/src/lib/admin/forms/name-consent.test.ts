@@ -10,6 +10,7 @@ import { fieldInput } from '../../server/forms/input.js';
 import Definition from './Definition.svelte';
 import FieldEditor from './FieldEditor.svelte';
 import { fieldMove } from './field-list.js';
+import { availableTypes } from './field-types.js';
 
 // The editor reads only the address of the page, which no test server gives it.
 vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/') } }));
@@ -60,15 +61,16 @@ it('stands empty on the site, and ticked only after the visitor’s own post', (
 });
 
 describe('the form builder', () => {
-  const list = (fields: FormField[], campaign: boolean, newType: string | null = null) =>
+  const list = (fields: FormField[], campaign: boolean, nameMissing = false) =>
     render(Definition, {
       props: {
         ...shared,
         form: form(fields),
-        campaign,
+        available: availableTypes(form(fields), campaign),
         editable: true,
         selected: null,
-        newType,
+        editing: false,
+        nameMissing,
         reorder: false,
         moved: null,
         moveError: null,
@@ -84,9 +86,8 @@ describe('the form builder', () => {
   });
 
   it('asks for a text field first when there is none', () => {
-    const body = list([email], true, 'name-consent');
+    const body = list([email], true, true);
     expect(body).toContain('Voeg eerst een tekstveld toe');
-    expect(body).not.toContain('id="field-editor"');
   });
 
   it('proposes the words, asks which field holds the name, and has no “required”', () => {

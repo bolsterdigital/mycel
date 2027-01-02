@@ -4,7 +4,7 @@ import { login } from '../login';
 import { layoutGate, setTextSize, NARROW } from '../layout';
 import { expectNoAxeViolations } from '../axe';
 import { asOwner, withInvoker } from '../invoker';
-import { selectType } from './builder';
+import { selectType, writeBoth } from './builder';
 import { testTenant, closeTenantWork } from '@mycel/db/testing';
 import { uuidv7 } from '@mycel/db';
 import { systemPrincipal, useCases } from '@mycel/core';
@@ -51,8 +51,7 @@ export async function authorForm(page: Page, locale: string) {
   await page.locator(`a[href="/admin/${slug}/forms/${formId}"]`).click();
   await selectType(page, locale, 'text');
   const field = page.locator('#edit-field');
-  await field.locator('[name="label.nl"]').fill('Onderwerp');
-  await field.locator('[name="label.en"]').fill('Topic');
+  await writeBoth(field, 'label', 'Onderwerp', 'Topic');
   await field.locator('button[name="command"][value="field"]:visible').click();
   await exerciseFieldRows(page, locale);
   const formPath = new URL(page.url()).pathname;
@@ -273,7 +272,7 @@ async function exerciseFieldRows(page: Page, locale: string) {
   await expect(mailText).toHaveValue('Draft mail');
   await decision.locator('[value="discard"]').press('Enter');
   await expect(page.locator('#edit-field [name="label.en"]')).toHaveValue('Topic');
-  await expect(english).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#edit-field [name="currentPreview"][value="en"]')).toBeChecked();
   await expect(page.locator('[data-field-group="advanced"]')).toHaveAttribute('open', '');
   const returnPath = page.url();
   await page.goto(confirmPath);
@@ -286,7 +285,6 @@ async function exerciseFieldRows(page: Page, locale: string) {
   await page.goto(returnPath);
 
   await page.locator('#edit-field [value="close"]').click();
-  await page.locator('#edit-field [name="decision"][value="discard"]').click();
   await expect(original).toBeFocused();
   // On a wide screen the actions of a row wait for the pointer or the keyboard. A question opens
   // under them, and neither of them moves away from the pointer.

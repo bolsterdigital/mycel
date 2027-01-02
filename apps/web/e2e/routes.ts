@@ -102,9 +102,16 @@ export const ADMIN_ROUTES: GateRoute[] = [
   // The announcement bar, their second tab: no bar yet, and the form of a new one.
   { path: '/admin/probe/announcements', within: 'main' },
   { path: '/admin/probe/announcements/new', within: 'main' },
-  ...['overview', 'overview?view=list', 'detail', 'edit', 'settings', 'form', 'states'].map(
-    (pattern) => ({ path: `/admin/probe/_ui/${pattern}`, folds: true })
-  ),
+  ...[
+    'overview',
+    'overview?view=list',
+    'detail',
+    'edit',
+    'settings',
+    'form',
+    'panel',
+    'states',
+  ].map((pattern) => ({ path: `/admin/probe/_ui/${pattern}`, folds: true })),
 ];
 
 /** Public routes of the probe site, measured anonymously in Dutch. */

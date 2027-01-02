@@ -62,8 +62,9 @@ export const SHARDS = [
  * articles in bulk, on a site of its own.
  * From 839 to 840 for the team's bar on a site: one flow, from an edit screen to the page and back
  * through the bar, beside what a visitor gets, on a site of its own.
+ * From 840 to 841 for the panel beside a list, a page pattern of its own in the catalogue.
  */
-export const MAX_RUNS = 840;
+export const MAX_RUNS = 841;
 
 /** The Playwright arguments for shard `plan`, counted from one; null when there is no such shard. */
 export const specsOf = (plan) =>

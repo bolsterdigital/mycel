@@ -9,11 +9,13 @@
     locale,
     locales,
     optionAction,
+    switched,
   }: {
     rows: { origin: string; label: Record<string, string> }[];
     locale: string;
     locales: readonly string[];
     optionAction?: string | undefined;
+    switched?: string | undefined;
   } = $props();
   const t = $derived(ui(locale));
 </script>
@@ -29,6 +31,7 @@
           label={t('admin.forms.optionLabel')}
           {locale}
           {locales}
+          {switched}
           value={row.label}
           editable={!!optionAction}
           multiline={!optionAction}

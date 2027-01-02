@@ -5,6 +5,17 @@ import type { ui } from '../../../i18n/index.js';
 
 export type Direction = 'up' | 'down';
 
+/** What stands behind a fold in the panel of a field, in its order there. */
+export const FIELD_GROUPS = ['conditions', 'size', 'advanced'] as const;
+
+/** The folds a post or an address says are open ("conditions,size", or "none"), when it names only
+ *  those there are. */
+export const fieldGroups = (value: string | null | undefined) =>
+  value === 'none' ||
+  value?.split(',').every((group) => (FIELD_GROUPS as readonly string[]).includes(group))
+    ? value
+    : undefined;
+
 export const fieldKey = (field: FormField) => field.id ?? field.name;
 export const fieldRowId = (key: string) => `form-field-${key}`;
 export const fieldMoveId = (key: string, direction: Direction) => `${fieldRowId(key)}-${direction}`;

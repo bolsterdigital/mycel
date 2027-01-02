@@ -4,18 +4,18 @@
   import { page } from '$app/state';
   import { formDefinitionName } from '@mycel/core';
   import {
-    Actions,
-    Button,
     LocaleSwitch,
     Notice,
     PageHeader,
+    PanelPage,
     Section,
     SubNav,
   } from '#lib/admin/ui/index.js';
   import AdminScript from '#lib/admin/trusted/AdminScript.svelte';
   import Definition from '#lib/admin/forms/Definition.svelte';
   import FieldEditor from '#lib/admin/forms/FieldEditor.svelte';
-  import { fieldTypes } from '#lib/admin/forms/field-types.js';
+  import { fieldKey } from '#lib/admin/forms/field-list.js';
+  import { availableTypes, fieldTypes } from '#lib/admin/forms/field-types.js';
   import Settings from '#lib/admin/forms/Settings.svelte';
   import Feeds from '#lib/admin/forms/Feeds.svelte';
   import { ui, refusalCopy } from '../../../../../../i18n/index.js';
@@ -34,146 +34,110 @@
     const shown = draft?.values.currentPreview ?? page.url.searchParams.get('previewLocale');
     return data.tenant.locales.find((locale) => locale === shown) ?? data.contentLocale;
   });
+  const editable = $derived(allowed('content:publish'));
+  const available = $derived(availableTypes(definition, data.definition.campaignId !== null));
   const removed = $derived(
     draft?.values.fieldId &&
-      !definition.fields.some((field) => (field.id ?? field.name) === draft.values.fieldId)
+      !definition.fields.some((field) => fieldKey(field) === draft.values.fieldId)
       ? fieldTypes.find((type) => type === draft.values.type)
       : undefined
   );
-  const editing = $derived(
-    allowed('content:publish') && (!!selected || page.url.searchParams.has('newField'))
+  const index = $derived(definition.fields.findIndex((field) => fieldKey(field) === selected));
+  const wanted = $derived(
+    editable && !selected && definition.fields.length < 64
+      ? available.find((type) => type === page.url.searchParams.get('newField'))
+      : undefined
   );
-  const reorder = $derived(
-    allowed('content:publish') && !editing && page.url.searchParams.get('reorder') === '1'
+  /** That box is about a name, so a text field to ask for it comes first. */
+  const nameMissing = $derived(
+    wanted === 'name-consent' && !definition.fields.some((field) => field.type === 'text')
   );
+  /** What the panel holds: a stored field, a new one, or the draft of one that is gone. */
+  const open = $derived.by(() => {
+    if (removed) return { type: removed, index: definition.fields.length };
+    const field = editable ? definition.fields[index] : undefined;
+    if (field) return { field, type: field.type, index };
+    if (wanted && !nameMissing) return { type: wanted, index: definition.fields.length };
+    return undefined;
+  });
+  const editing = $derived(!!open && !removed);
+  const site = $derived(`/admin/${data.tenant.slug}`);
+  const framed = $derived(`${site}/preview/form/${definition.id}`);
+  const reorder = $derived(editable && !open && page.url.searchParams.get('reorder') === '1');
   const moveError = $derived(reorder && form && 'error' in form ? refusalCopy(t, form) : null);
 </script>
 
 <svelte:head
-  ><title
-    >{t('admin.forms.title')} · {formDefinitionName(
-      definition,
-      data.locale,
-      data.tenant.defaultLocale
-    )}</title
-  ><AdminScript src="/_admin/form-preview.js" /></svelte:head
+  ><title>{t('admin.forms.title')} · {title}</title>{#if !open}<AdminScript
+      src="/_admin/form-preview.js"
+    />{/if}</svelte:head
 >
-<main class="page admin form-workspace">
-  {#if editing && !removed}<button
-      hidden
-      form="field-editor"
-      name="command"
-      value="field"
-      data-default-submit>{t('admin.forms.save')}</button
+<PanelPage class="form-workspace" panel={open ? panel : undefined}>
+  <!-- Enter in the panel saves: a browser takes the first submit button of the form in the document,
+       and the rows of the list, which post it too, stand before the panel. -->
+  {#if editing}<button hidden form="field-editor" name="command" value="field" data-default-submit
+      >{t('admin.forms.save')}</button
     >{/if}
   <PageHeader
     {title}
     locale={data.locale}
-    breadcrumb={editing || removed
-      ? []
-      : [
-          { label: t('admin.forms.title'), href: `/admin/${data.tenant.slug}/forms` },
-          { label: title },
-        ]}
+    breadcrumb={[{ label: t('admin.forms.title'), href: `${site}/forms` }, { label: title }]}
   />
-  {#if removed}
-    <div id="field-response" tabindex="-1">
-      <Notice tone="error" title={t('admin.forms.removedDraft.title')}>
-        <p>{t('admin.forms.removedDraft.help')}</p>
-      </Notice>
-    </div>
-  {:else if draft?.failed && form && 'error' in form}
-    <div id="field-response" tabindex="-1">
-      <Notice tone="error" title={t('error.summary.title')}
-        ><p>
-          {#if draft.invalidLength && form.error !== 'admin.forms.conflict'}<a
-              href="#edit-maxLength">{t('admin.forms.lengthError')}</a
-            >{:else}{refusalCopy(t, form)}{/if}
-        </p></Notice
-      >
-    </div>
-  {:else if form && 'error' in form && form.action !== 'sendTest' && !moveError}<Notice
-      tone="error"
-      title={t('error.summary.title')}><p>{refusalCopy(t, form)}</p></Notice
-    >{:else if form && 'done' in form}<Notice tone="success"><p>{t('admin.forms.saved')}</p></Notice
+  {#if !open && form && 'error' in form && form.action !== 'sendTest' && !moveError}{@render problem()}
+  {:else if form && 'done' in form}<Notice tone="success"><p>{t('admin.forms.saved')}</p></Notice
     >{/if}
-  {#if editing && !removed}
-    <Actions>
-      <Button variant="link" form="field-editor" name="leave" value="inventory"
-        >{t('admin.forms.title')}</Button
-      >
-      {#if data.submissionCount !== null}<Button
-          variant="link"
-          form="field-editor"
-          name="leave"
-          value="submissions">{t('admin.forms.submissions')} ({data.submissionCount})</Button
-        >{/if}
-      <Button variant="link" form="field-editor" name="leave" value="settings"
-        >{t('admin.forms.settings')}</Button
-      >
-    </Actions>
-  {:else if !removed && !reorder}
+  {#if !reorder}
     {#if data.submissionCount !== null}<p>
-        <a href="/admin/{data.tenant.slug}/forms/{definition.id}/submissions"
+        <a href="{site}/forms/{definition.id}/submissions"
           >{t('admin.forms.submissions')} ({data.submissionCount})</a
         >
       </p>{/if}
     <SubNav
       label={t('admin.forms.sections')}
+      draftForm={editing ? 'field-editor' : undefined}
       items={[
-        { href: '#form-fields', current: true, label: t('admin.forms.fields') },
+        { href: '#form-fields', current: true, leave: 'fields', label: t('admin.forms.fields') },
         {
           href:
             page.url.pathname +
             '/settings/confirmations?previewLocale=' +
             encodeURIComponent(previewLocale),
+          leave: 'settings',
           label: t('admin.forms.settings'),
         },
-        { href: '#form-settings', label: t('admin.forms.general') },
+        {
+          href: removed ? page.url.pathname + '#form-settings' : '#form-settings',
+          leave: 'general',
+          label: t('admin.forms.general'),
+        },
       ]}
     />
   {/if}
   <Section id="form-fields" title={t('admin.forms.fields')} locale={data.locale}>
-    <div class="builder">
-      {#if removed}
-        <div id="edit-field">
-          <FieldEditor
-            form={definition}
-            index={definition.fields.length}
-            locale={data.locale}
-            fallback={data.tenant.defaultLocale}
-            locales={data.tenant.locales}
-            version={data.definition.version}
-            type={removed}
-            {draft}
-            {previewLocale}
-            removed
-          />
-        </div>
-      {:else}<div>
-          <Definition
-            form={definition}
-            version={data.definition.version}
-            campaign={data.definition.campaignId !== null}
-            locale={data.locale}
-            fallback={data.tenant.defaultLocale}
-            locales={data.tenant.locales}
-            {selected}
-            newType={selected ? null : page.url.searchParams.get('newField')}
-            {draft}
-            {previewLocale}
-            {reorder}
-            moved={page.url.searchParams.get('moved')}
-            {moveError}
-            editable={allowed('content:publish')}
-          />
-        </div>{/if}
-      {#if !removed}
+    <div class="builder" class:alone={!!open}>
+      <div>
+        <Definition
+          form={definition}
+          version={data.definition.version}
+          {available}
+          locale={data.locale}
+          fallback={data.tenant.defaultLocale}
+          locales={data.tenant.locales}
+          selected={editing ? selected : null}
+          {editing}
+          {nameMissing}
+          {previewLocale}
+          {reorder}
+          moved={page.url.searchParams.get('moved')}
+          {moveError}
+          {editable}
+        />
+      </div>
+      {#if !open}
         <section class="builder-preview" aria-labelledby="public-form-preview">
           <div class="builder-preview-head">
             <h3 id="public-form-preview">{t('admin.forms.publicPreview')}</h3>
             {#if data.tenant.locales.length > 1}
-              <!-- With a field open the choice is one of its destinations, so the draft comes first. -->
               <form method="get" action="#public-form-preview">
                 {#if reorder}<input type="hidden" name="reorder" value="1" />{/if}
                 <LocaleSwitch
@@ -184,16 +148,14 @@
                     state: 'ok',
                     current: locale === previewLocale,
                   }))}
-                  name={editing ? 'leave' : 'previewLocale'}
-                  prefix={editing ? 'preview:' : ''}
-                  form={editing ? 'field-editor' : undefined}
+                  name="previewLocale"
                 />
               </form>
             {/if}
           </div>
           <p class="ui-hint">{t('admin.forms.previewOnly')}</p>
           <iframe
-            src="/admin/{data.tenant.slug}/preview/form/{definition.id}?locale={previewLocale}"
+            src="{framed}?locale={previewLocale}"
             title={t('admin.forms.publicPreview')}
             data-form-preview
           ></iframe>
@@ -201,13 +163,13 @@
       {/if}
     </div>
   </Section>
-  {#if !editing && !removed && !reorder}
+  {#if !open && !reorder}
     <Section id="form-settings" title={t('admin.forms.general')} locale={data.locale}>
       <Settings
         form={definition}
         version={data.definition.version}
         locale={data.locale}
-        editable={allowed('content:publish')}
+        {editable}
       />
       {#if data.feeds}<Feeds
           form={definition}
@@ -220,7 +182,49 @@
         />{/if}
     </Section>
   {/if}
-</main>
+</PanelPage>
+
+{#snippet problem()}
+  {#if form && 'error' in form}
+    <Notice tone="error" title={t('error.summary.title')}
+      ><p>
+        {#if draft?.invalidLength && form.error !== 'admin.forms.conflict'}<a href="#edit-maxLength"
+            >{t('admin.forms.lengthError')}</a
+          >{:else}{refusalCopy(t, form)}{/if}
+      </p></Notice
+    >
+  {/if}
+{/snippet}
+
+{#snippet gone()}
+  <Notice tone="error" title={t('admin.forms.removedDraft.title')}>
+    <p>{t('admin.forms.removedDraft.help')}</p>
+  </Notice>
+{/snippet}
+
+{#snippet panel()}
+  {#if open}
+    <FieldEditor
+      form={definition}
+      field={open.field}
+      index={open.index}
+      type={open.type}
+      locale={data.locale}
+      fallback={data.tenant.defaultLocale}
+      locales={data.tenant.locales}
+      version={data.definition.version}
+      {draft}
+      {previewLocale}
+      removed={!!removed}
+      preview={removed
+        ? undefined
+        : `${framed}?${open.field ? 'field' : 'newField'}=${encodeURIComponent(
+            open.field ? fieldKey(open.field) : open.type
+          )}`}
+      problem={removed ? gone : draft?.failed ? problem : undefined}
+    />
+  {/if}
+{/snippet}
 
 <style>
   .builder {
@@ -253,7 +257,7 @@
     border-radius: var(--radius);
   }
   @media (min-width: 76rem) {
-    .builder {
+    .builder:not(.alone) {
       grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
     }
   }
