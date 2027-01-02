@@ -143,6 +143,23 @@ function afterConsent(start) {
   watch.observe(banner, { attributes: true, attributeFilter: ['hidden'] });
 }
 
+/**
+ * Once the page has its stylesheet and its fonts. Safari runs a module before the stylesheet is
+ * there, and a fallback font can make the message a line or two higher; measured then, a message
+ * that fits as a sheet would stand in the text.
+ */
+async function drawn() {
+  for (const link of document.querySelectorAll('head link[rel="stylesheet"]'))
+    if (!link.sheet)
+      await new Promise((done) => {
+        link.addEventListener('load', done, { once: true });
+        link.addEventListener('error', done, { once: true });
+      });
+  // A font starts to load when something is laid out in it.
+  void document.body.offsetHeight;
+  await document.fonts.ready;
+}
+
 function message(band) {
   const main = band.parentElement;
   const wall = band.querySelector('.wall');
@@ -229,7 +246,8 @@ function message(band) {
     return true;
   }
 
-  function startClosable() {
+  async function startClosable() {
+    await drawn();
     close.hidden = false;
     close.addEventListener('click', closeIt);
     // Measured before anyone gets there, so a message in the text never pushes what is being read.
@@ -249,7 +267,15 @@ function message(band) {
       if (!wanted()) return away();
       state = 'open';
       if (!asSheet()) return;
-      document.addEventListener('keydown', (event) => event.key === 'Escape' && closeIt());
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') return closeIt();
+        // Who only scrolled has no focus yet, and Tab would start at the top of the page: away from
+        // the message, which that closes. It starts in the message instead.
+        if (event.key !== 'Tab' || event.shiftKey || state !== 'open') return;
+        if (document.activeElement !== document.body || !wall.matches(':popover-open')) return;
+        event.preventDefault();
+        close.focus();
+      });
       document.addEventListener('click', (event) => wall.contains(event.target) || closeIt());
       document.addEventListener('focusin', (event) => wall.contains(event.target) || closeIt());
       addEventListener('resize', () => {

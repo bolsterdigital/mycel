@@ -45,7 +45,7 @@ export interface WallCard {
   logo: { src: string; width: number; height: number } | null;
   title: string;
   body: string;
-  /** The line on top for who is a member already. */
+  /** The line on top for who is a member already; a message one can close has it in `others`. */
   strip: WallLink | null;
   /** The one button. */
   primary: WallLink | null;
@@ -153,6 +153,8 @@ export function messageOf(
           }
         : { ...join, lead: t(metered ? 'paywall.or' : 'paywall.or.support') }
     );
+  // A message someone can close keeps its height for the sheet: signing in stands with the others.
+  if (first && login && !metered) others.push(login);
   const own = (words: Paywall['message'], key: 'title' | 'body') =>
     words[key] && pick(words[key], locale, site.tenant.defaultLocale);
   const read = {
@@ -192,7 +194,7 @@ export function messageOf(
     ...(metered ? read : chosen),
     limit: metered ? chosen : null,
     close: t('paywall.close'),
-    strip: first ? login : null,
+    strip: first && metered ? login : null,
     primary,
     others,
     signup: newsletter && first === letter ? wallSignup(site, newsletter, locale, item.here) : null,
