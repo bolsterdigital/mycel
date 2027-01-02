@@ -33,7 +33,10 @@ describe('admin navigation data (#114)', () => {
 
   it('has the screens of Manage in three groups of five, on its own page and on each screen', () => {
     expect(headed(at(`${base}/beheer`)[0])).toEqual([
-      ['Audience', ['Forms', 'Supporters', 'Welcome mails', 'Donations', 'Reader access']],
+      [
+        'Audience',
+        ['Forms', 'Supporters', 'Welcome mails', 'Donations', 'Reader access', 'Paywall'],
+      ],
       ['Site and team', ['Team', 'Domains', 'Launch', 'Usage and limits', 'Export']],
       ['Technical', ['Connections', 'API access', 'AI assistance', 'Status', 'Log']],
     ]);

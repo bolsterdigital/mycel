@@ -118,6 +118,11 @@ export const content = {
   'admin.content.list.chip.from': 'Saved from',
   'admin.content.list.chip.to': 'Saved up to',
   'admin.content.list.chip.translation': 'Translation',
+  'admin.content.list.chip.access': 'Reader access',
+  'admin.content.list.access': 'Reader access',
+  'admin.content.list.access.all': 'Open and closed',
+  'admin.content.list.access.open': 'Published and open',
+  'admin.content.list.access.closed': 'Published and closed',
   'admin.content.list.display': 'Columns',
   'admin.content.list.display.columns': 'Show these columns',
   'admin.content.list.display.per': 'Per page',
@@ -938,6 +943,15 @@ export const content = {
   'admin.content.bulk.column.apply': 'Result',
   'admin.content.bulk.column.undo': 'Restoration',
   'admin.content.bulk.operation.save': 'Save draft',
+  'admin.content.bulk.operation.savePublish': 'Save and publish',
+  'admin.content.bulk.access.closed': 'Close to readers',
+  'admin.content.bulk.access.open': 'Open to everyone',
+  'admin.content.bulk.access.closed.waits':
+    'The published version is still open in this language. It only closes when you publish the article.',
+  'admin.content.bulk.access.open.waits':
+    'The published version is still closed in this language. It only opens when you publish the article.',
+  'admin.content.bulk.access.elsewhere':
+    'Also published in: {languages}. That version only changes when you publish the article there.',
   'admin.content.bulk.operation.publish': 'Publish',
   'admin.content.bulk.operation.unpublish': 'Take offline',
   'admin.content.bulk.state.ready': 'Ready',

@@ -11,7 +11,14 @@ import { Invoker } from '../../invoke.js';
 import { anonymousPrincipal, systemPrincipal } from '../../principal.js';
 import { MemoryUnitOfWork, TENANT, expectCode, principal } from '../../testing/index.js';
 import { buildRegistry, useCases } from '../../use-cases.js';
-import { DEFAULT_PAYWALL, PAYWALL_FORMS, Paywall, newArticleAccess } from './model.js';
+import { ContentDocument } from '../model.js';
+import {
+  DEFAULT_PAYWALL,
+  PAYWALL_FORMS,
+  Paywall,
+  articleReadBy,
+  newArticleAccess,
+} from './model.js';
 
 const UNKNOWN = '01900000-0000-7000-8000-00000000dead';
 const SECRET = 'SENTINEL-CLOSED';
@@ -85,7 +92,7 @@ describe('the paywall setting', () => {
   const HARD = { form: 'hard', newArticles: { level: 'members' } } as const;
 
   it('starts every site at `none`, with open articles', async () => {
-    expect(await stored()).toEqual({ version: 0, value: DEFAULT_PAYWALL });
+    expect(await stored()).toMatchObject({ version: 0, value: DEFAULT_PAYWALL });
     expect(DEFAULT_PAYWALL).toMatchObject({ form: 'none', opensWith: 'newsletter' });
     expect(await accessOf()).toEqual({ level: 'public', teaser: 'lead' });
   });
@@ -265,5 +272,58 @@ describe('the paywall setting', () => {
       });
       expect([whole.gate, whole.blocks.length], form).toEqual([null, 1]);
     }
+  });
+
+  describe('closing and opening an existing article (rule 3)', () => {
+    const article = (over: object = {}) => {
+      const doc = ContentDocument.parse({
+        type: 'article',
+        defaultLocale: 'nl',
+        locales: ['nl'],
+        title: { nl: 'Stuk' },
+        blocks: [text('een', 'Een.'), heading('twee', 'Twee')],
+        ...over,
+      });
+      if (doc.type !== 'article') throw new Error('an article');
+      return doc;
+    };
+    const members = { level: 'members', teaser: { blocks: 5 } } as const;
+
+    it('closes for who the site chose, always with text behind the wall, and drops `paywall: false`', () => {
+      const closed = articleReadBy(article({ paywall: false }), 'closed', members);
+      expect(closed.access).toEqual({ level: 'members', teaser: { blocks: 1 } });
+      expect(closed).not.toHaveProperty('paywall');
+      expect(articleReadBy(article(), 'closed', null).access).toEqual({
+        level: 'members',
+        teaser: 'lead',
+      });
+    });
+    it('opens and closes around a paywall block, each time a document the model takes', () => {
+      const marked = article({
+        blocks: [text('een', 'Een.'), wall, text('twee', 'Twee.')],
+        access: { level: 'tier', tierIds: [UNKNOWN], teaser: 'marker' },
+      });
+      const open = articleReadBy(marked, 'open', null);
+      expect(open.access).toEqual({ level: 'public', teaser: 'marker' });
+      const again = articleReadBy(open, 'closed', members);
+      expect(again.access).toEqual({ level: 'members', teaser: 'marker' });
+      for (const doc of [open, again]) expect(ContentDocument.safeParse(doc).success).toBe(true);
+    });
+    it('leaves alone what is so already, with its own readers, and an edition', () => {
+      const own = article({ access: { level: 'tier', tierIds: [UNKNOWN], teaser: 'lead' } });
+      expect(articleReadBy(own, 'closed', members)).toBe(own);
+      const edition = article({ profile: 'edition' });
+      expect(articleReadBy(edition, 'closed', members)).toBe(edition);
+    });
+  });
+
+  it('says what a message can offer now beside the setting', async () => {
+    const now = async () => (await stored()).available;
+    expect(await now()).toEqual({ newsletter: true, subscription: null });
+    const { id } = await tier('vrienden');
+    expect(await now()).toEqual({
+      newsletter: true,
+      subscription: { tierId: id, payable: false },
+    });
   });
 });

@@ -95,6 +95,100 @@ export const audience: Partial<Record<UiKey, string>> = {
   'admin.tiers.members.until': 'Betaald tot',
   'admin.tiers.members.stops': 'Opgezegd',
   'admin.tiers.members.none': 'Nog geen leden met een lidmaatschap.',
+  'admin.paywall.intro':
+    'Kies hoe je lezers vraagt zich aan te melden of te betalen. Je keuze geldt meteen op de site. Bestaande artikelen gaan er niet door open of dicht.',
+  'admin.paywall.section': 'De vraag aan je lezers',
+  'admin.paywall.form': 'Wat krijgt een lezer te zien?',
+  'admin.paywall.form.none': 'Niets',
+  'admin.paywall.form.none.about':
+    'Er staat geen bericht bij openbare artikelen. Iedereen kan ze helemaal lezen.',
+  'admin.paywall.form.closable': 'Een bericht dat de lezer kan sluiten',
+  'admin.paywall.form.closable.about':
+    'Na een stuk lezen komt er een bericht in beeld. Iedereen kan de tekst lezen, ook zoekmachines, andere software en wie geen JavaScript heeft.',
+  'admin.paywall.form.metered': 'Een bericht na een aantal gratis artikelen',
+  'admin.paywall.form.metered.about':
+    'Zijn de gratis artikelen van de maand op, dan staat het bericht op de plek van de rest van het artikel. De tekst blijft leesbaar voor zoekmachines, andere software en wie geen JavaScript heeft of zijn browser leegmaakt.',
+  'admin.paywall.form.hard': 'Nieuwe artikelen beginnen besloten',
+  'admin.paywall.form.hard.about':
+    'Alleen wie toegang heeft leest de hele tekst. Alle anderen, ook zoekmachines, krijgen alleen het begin. Per artikel kun je dit veranderen.',
+  'admin.paywall.free': 'Gratis artikelen per maand',
+  'admin.paywall.free.hint': 'Van 1 tot en met 20, geteld per browser.',
+  'admin.paywall.free.invalid': 'Kies een heel getal van 1 tot en met 20.',
+  'admin.paywall.opens': 'Wat opent het artikel daarna?',
+  'admin.paywall.opens.newsletter': 'Aanmelden voor de nieuwsbrief is genoeg',
+  'admin.paywall.opens.newsletter.about': 'Inloggen met een gratis account opent het artikel ook.',
+  'admin.paywall.opens.subscription': 'Alleen een abonnement',
+  'admin.paywall.opens.subscription.about':
+    'De nieuwsbrief blijft in het bericht staan, maar opent het artikel niet.',
+  'admin.paywall.notPayable':
+    'Deze site kan nog geen betalingen aannemen. Kies je voor alleen een abonnement, dan wacht een nieuwe lezer na de gratis artikelen tot de volgende maand.',
+  'admin.paywall.noSubscription':
+    'Er is nog geen abonnement om aan te bieden. Daarvoor heb je een betaald toegangsniveau nodig met een prijs en een aanmeldpagina.',
+  'admin.paywall.toTiers': 'Naar de toegangsniveaus',
+  'admin.paywall.level': 'Voor wie is een nieuw artikel?',
+  'admin.paywall.level.members': 'Lezers met een account',
+  'admin.paywall.level.members.about': 'Iedereen kan gratis een account maken.',
+  'admin.paywall.level.tier': 'Lezers van een toegangsniveau',
+  'admin.paywall.level.tier.about': 'Kies hieronder welke niveaus de tekst mogen lezen.',
+  'admin.paywall.tiers': 'Toegangsniveaus',
+  'admin.paywall.tiers.required': 'Kies minstens één toegangsniveau.',
+  'admin.paywall.tiers.unknown': 'Een van de toegangsniveaus bestaat niet meer. Kies opnieuw.',
+  'admin.paywall.starts.lead':
+    'Van een nieuw artikel is alleen de intro openbaar. In het artikel zelf kun je meer laten zien.',
+  'admin.paywall.starts.blocks':
+    'Van een nieuw artikel zijn de eerste blokken openbaar ({n}). Is het artikel daarvoor te kort, dan alleen de intro.',
+  'admin.paywall.newsletter': 'Nieuwsbrief in het aanbod',
+  'admin.paywall.newsletter.hint':
+    'Dit aanmeldformulier staat in het bericht, en als laatste keuze bij een artikel dat niet voor iedereen is.',
+  'admin.paywall.newsletter.none': 'Geen nieuwsbrief aanbieden',
+  'admin.paywall.newsletter.unknown':
+    'Dit formulier bestaat niet meer of is geen aanmeldformulier. Kies een ander.',
+  'admin.paywall.newsletter.off':
+    'Deze site kan geen nieuwsbrief versturen. Het formulier komt daarom niet in beeld.',
+  'admin.paywall.newsletter.make': 'Er is nog geen aanmeldformulier. Maak er een bij Formulieren.',
+  'admin.paywall.toForms': 'Naar de formulieren',
+  'admin.paywall.message': 'Tekst van het bericht',
+  'admin.paywall.wall': 'Tekst bij een artikel dat niet voor iedereen is',
+  'admin.paywall.words.in': '{text} ({language})',
+  'admin.paywall.words.own': 'Eigen tekst',
+  'admin.paywall.words.proposed': 'Standaardtekst',
+  'admin.paywall.words.title': 'Titel',
+  'admin.paywall.words.title.hint': 'Leeg gelaten staat er een passende titel, zoals “{example}”.',
+  'admin.paywall.words.body': 'Tekst',
+  'admin.paywall.words.body.hint':
+    'Leeg gelaten past de tekst bij wat je aanbiedt, zoals “{example}”.',
+  'admin.paywall.save': 'Betaalmuur opslaan',
+  'admin.paywall.saved': 'De betaalmuur is opgeslagen.',
+  'admin.paywall.conflict':
+    'Iemand anders heeft de betaalmuur intussen gewijzigd. Je invoer staat er nog; sla opnieuw op om die te gebruiken.',
+  'admin.paywall.offer.required':
+    'Het bericht heeft nog niets om aan te bieden. Kies een aanmeldformulier voor de nieuwsbrief, of maak een betaald toegangsniveau met een prijs en een aanmeldpagina.',
+  'admin.paywall.articles': 'Openbare en besloten artikelen',
+  'admin.paywall.articles.intro':
+    'Wie een artikel leest, staat bij het artikel zelf. Dit zijn de artikelen die nu gepubliceerd zijn.',
+  'admin.paywall.articles.open.one': '{n} openbaar artikel',
+  'admin.paywall.articles.open.other': '{n} openbare artikelen',
+  'admin.paywall.articles.closed.one': '{n} besloten artikel',
+  'admin.paywall.articles.closed.other': '{n} besloten artikelen',
+  'admin.paywall.articles.open.about': 'Kies er in de lijst een of meer om ze besloten te maken.',
+  'admin.paywall.articles.closed.about': 'Kies er in de lijst een of meer om ze openbaar te maken.',
+  'admin.paywall.articles.how':
+    'Je ziet eerst wat er per artikel verandert en bevestigt dat daarna.',
+  'admin.paywall.articles.how.members': 'Besloten maken geeft toegang aan lezers met een account.',
+  'admin.paywall.articles.how.tier':
+    'Besloten maken geeft toegang aan de lezers die je voor nieuwe artikelen hebt gekozen.',
+  'admin.paywall.privacy': 'Voor je privacyverklaring',
+  'admin.paywall.privacy.intro':
+    'Bij een bericht onthoudt de browser van de bezoeker een paar dingen. Ze blijven in die browser: wij ontvangen ze niet en meten er niets mee.',
+  'admin.paywall.privacy.month': 'Welke artikelen er deze maand gelezen zijn',
+  'admin.paywall.privacy.month.for': 'Tot de volgende maand, om de gratis artikelen te tellen',
+  'admin.paywall.privacy.closed': 'Wanneer het bericht gesloten is',
+  'admin.paywall.privacy.closed.for': '30 dagen, zodat het bericht zo lang wegblijft',
+  'admin.paywall.privacy.joined': 'Dat iemand zich heeft aangemeld of ingelogd',
+  'admin.paywall.privacy.joined.for': 'Een jaar, zodat het bericht wegblijft',
+  'admin.paywall.privacy.paid': 'Dat iemand een abonnement heeft',
+  'admin.paywall.privacy.paid.for': 'Een jaar, zodat artikelen open blijven',
+  'admin.paywall.privacy.where': 'In de browser (localStorage) begint de naam ervan met “{key}”.',
   'admin.people.emptyGroups': 'Nog geen groepen',
   'admin.supporters.title': 'Supporters',
   'admin.supporters.intro': 'Wie zich inschreef of tekende, met de lijsten waarop iemand staat.',

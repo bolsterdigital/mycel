@@ -45,6 +45,10 @@ export type SortDirection = z.infer<typeof SortDirection>;
 /** The most rows a list skips: far past any site's content, and a bound on the scan. */
 export const MAX_LIST_OFFSET = 100_000;
 
+/** Who reads what is published of an item: everybody (`open`) or not everybody (`closed`). */
+export const PublishedAccess = z.enum(['open', 'closed']);
+export type PublishedAccess = z.infer<typeof PublishedAccess>;
+
 /** The fields `content.item.list` takes to narrow and order its answer. */
 export const itemListFields = {
   q: z.string().trim().min(1).max(100).optional(),
@@ -57,6 +61,7 @@ export const itemListFields = {
   sectionId: z.string().guid().optional(),
   // A filter, not a stored tag: a tag no article can have just finds nothing.
   tag: z.string().trim().min(1).max(50).transform(canonicalTag).optional(),
+  access: PublishedAccess.optional(),
   updatedFrom: z.string().datetime({ offset: true }).optional(),
   updatedBefore: z.string().datetime({ offset: true }).optional(),
   translation: z
@@ -89,6 +94,8 @@ export interface ItemFilter {
   sectionId?: string | undefined;
   /** Canonical (`canonicalTag`). */
   tag?: string | undefined;
+  /** By the published revisions, not the latest (`matchesPublishedAccess`). */
+  access?: PublishedAccess | undefined;
   /** Last saved at or after this moment. */
   updatedFrom?: Date | undefined;
   /** Last saved before this moment. */
@@ -150,6 +157,21 @@ export function matchesItemDocument(doc: ContentDocument, filter: ItemFilter): b
   if (filter.authorId && !doc.authorIds.includes(filter.authorId)) return false;
   if (filter.sectionId && !doc.sectionIds.includes(filter.sectionId)) return false;
   return !filter.tag || doc.tags.includes(filter.tag);
+}
+
+/**
+ * The `access` filter, over the revision each published locale shows. One open locale makes the
+ * item open, because somebody can read it there; closed is an item none of whose published locales
+ * is open. A draft is neither, and so is a newsletter edition, which is never closed (ADR 050).
+ */
+export function matchesPublishedAccess(
+  published: readonly ContentDocument[],
+  { access }: ItemFilter
+): boolean {
+  if (!access) return true;
+  const shown = published.filter((doc) => doc.type !== 'article' || doc.profile !== 'edition');
+  if (!shown.length) return false;
+  return shown.some((doc) => doc.access.level === 'public') === (access === 'open');
 }
 
 export interface ItemOrder {

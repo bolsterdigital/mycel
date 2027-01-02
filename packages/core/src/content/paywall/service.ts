@@ -19,6 +19,7 @@ import {
   offeredSubscription,
   offersNewsletter,
 } from './offers.js';
+import { membershipPayable } from '../../money/readiness.js';
 
 async function paywallIssues(ctx: TransactionContext, paywall: Paywall): Promise<Issue[]> {
   if (paywall.form === 'none') return [];
@@ -46,16 +47,33 @@ async function paywallIssues(ctx: TransactionContext, paywall: Paywall): Promise
 const version = z.number().int().nonnegative();
 const PaywallState = z.object({ version, value: Paywall });
 
+/** What a message could offer now besides the form the setting names, for who chooses (rule 8). */
+const PaywallAvailable = z.object({
+  /** The site may send mail, so a signup form can be offered. */
+  newsletter: z.boolean(),
+  /** The tier a message offers, and whether the site can take a payment for it now. */
+  subscription: z.object({ tierId: z.string().guid(), payable: z.boolean() }).nullable(),
+});
+
 export const getPaywall = defineUseCase({
   name: 'site.paywall.get',
   kind: 'query',
   description:
-    "Read how this site asks readers to sign up or pay. `form`: `none`, `closable` (a message a reader can close), `metered` (a message after `freeArticles` open articles in a calendar month) or `hard` (new articles start closed, with `newArticles`). `closable` and `metered` close no text: everybody, search engines included, can read an open article. Who may read an article is that article's own `access`.",
+    "Read how this site asks readers to sign up or pay. `form`: `none`, `closable` (a message a reader can close), `metered` (a message after `freeArticles` open articles in a calendar month) or `hard` (new articles start closed, with `newArticles`). `closable` and `metered` close no text: everybody, search engines included, can read an open article. Who may read an article is that article's own `access`. `available` says what a message can offer now: whether a newsletter can be, and the subscription with whether the site can take a payment for it.",
   requires: 'content:read',
   input: z.object({}).strict(),
-  output: PaywallState,
+  output: PaywallState.extend({ available: PaywallAvailable }),
   examples: [{ input: {} }],
-  handler: async (ctx) => ctx.siteSettings.paywall(),
+  async handler(ctx) {
+    const tier = await offeredSubscription(ctx);
+    return {
+      ...(await ctx.siteSettings.paywall()),
+      available: {
+        newsletter: offersNewsletter(ctx),
+        subscription: tier && { tierId: tier.id, payable: await membershipPayable(ctx) },
+      },
+    };
+  },
 });
 
 export const updatePaywall = defineUseCase({

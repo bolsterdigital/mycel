@@ -223,7 +223,17 @@ describe.skipIf(skip)('site settings conformance', () => {
       uow.run(systemPrincipal(tenant, 'test'), async (ctx) =>
         (await ctx.content.listPublished({ closed: true }, null, 10)).map((row) => row.slug)
       );
-    const make = async (slug: string, level: 'public' | 'members', live = true) => {
+    const listed = async (access: 'open' | 'closed') => {
+      const principal = systemPrincipal(a, 'test');
+      const page = await invoker.run(useCases.listItems, principal, { access, sort: 'title' });
+      return [page.total, ...page.items.map((item) => item.slug)];
+    };
+    const make = async (
+      slug: string,
+      level: 'public' | 'members',
+      live = true,
+      over: object = {}
+    ) => {
       const principal = systemPrincipal(a, 'test');
       const { item, revision } = await invoker.run(useCases.createItem, principal, {
         slug,
@@ -235,10 +245,12 @@ describe.skipIf(skip)('site settings conformance', () => {
           lead: { nl: 'De lead.' },
           blocks: [],
           access: { level },
+          ...over,
         },
       });
       const publication = { itemId: item.id, revisionId: revision.id, locale: 'nl' };
       if (live) await invoker.run(useCases.publishItem, principal, publication);
+      return { item, revision };
     };
     await make('open', 'public');
     await make('concept', 'members', false);
@@ -246,12 +258,39 @@ describe.skipIf(skip)('site settings conformance', () => {
     await make('besloten', 'members');
     expect(await closed(a)).toEqual(['besloten']);
     expect(await closed(b)).toEqual([]);
+    // The list counts the same way: what is published decides, not the draft after it, and an
+    // edition is on neither side (`matchesPublishedAccess`).
+    await make('editie', 'public', true, {
+      profile: 'edition',
+      delivery: { email: { listId: 'nieuws', subject: { nl: 'Nieuws' } } },
+    });
+    expect(await listed('open')).toEqual([1, 'open']);
+    expect(await listed('closed')).toEqual([1, 'besloten']);
+    const { item, revision } = await make('tweetalig', 'public', true, {
+      locales: ['nl', 'en'],
+      title: { nl: 'tweetalig', en: 'bilingual' },
+      lead: { nl: 'De lead.', en: 'The lead.' },
+    });
+    const principal = systemPrincipal(a, 'test');
+    const publish = (revisionId: string, locale: string) =>
+      invoker.run(useCases.publishItem, principal, { itemId: item.id, revisionId, locale });
+    await publish(revision.id, 'en');
+    const next = await invoker.run(useCases.updateItem, principal, {
+      itemId: item.id,
+      baseRevisionId: revision.id,
+      document: { ...revision.document, access: { level: 'members' } } as never,
+    });
+    expect(await listed('closed')).toEqual([1, 'besloten']);
+    await publish(next.revision.id, 'nl');
+    expect(await listed('open')).toEqual([2, 'open', 'tweetalig']);
+    await publish(next.revision.id, 'en');
+    expect(await listed('closed')).toEqual([2, 'besloten', 'tweetalig']);
   });
 
   it('keeps the paywall per tenant, lets one of two writers win, and fails when unreadable (ADR 050)', async () => {
     const get = (tenantId: string) =>
       invoker.run(useCases.getPaywall, systemPrincipal(tenantId, 'test'), {});
-    expect(await get(a)).toEqual({ version: 0, value: DEFAULT_PAYWALL });
+    expect(await get(a)).toMatchObject({ version: 0, value: DEFAULT_PAYWALL });
     const hard = Paywall.parse({ form: 'hard', newArticles: { level: 'members' } });
     const writes = await Promise.allSettled(
       [1, 2].map(() =>
@@ -262,8 +301,8 @@ describe.skipIf(skip)('site settings conformance', () => {
       )
     );
     expect(writes.map((w) => w.status).sort()).toEqual(['fulfilled', 'rejected']);
-    expect(await get(a)).toEqual({ version: 1, value: hard });
-    expect(await get(b)).toEqual({ version: 0, value: DEFAULT_PAYWALL });
+    expect(await get(a)).toMatchObject({ version: 1, value: hard });
+    expect(await get(b)).toMatchObject({ version: 0, value: DEFAULT_PAYWALL });
     const article = (tenantId: string) =>
       invoker.run(useCases.createItem, systemPrincipal(tenantId, 'test'), {
         document: {

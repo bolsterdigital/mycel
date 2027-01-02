@@ -68,7 +68,7 @@ One row over every screen, beside the menu: at its start which site this is, the
 
 ## Menu
 
-The way to every screen of a site, on the left of all of them. Sixteen entries are always in sight; the screens of Manage and Settings open beside the one they belong to. Chosen: a panel over the page with the fifteen screens of Manage in three columns under a heading each, 550 px wide and 260 px high. Not chosen: opening them in the menu itself, which made it 1280 px high and gave it a scrollbar on every laptop, and one list under the other, where the first group starts half a screen above the entry it belongs to.
+The way to every screen of a site, on the left of all of them. Sixteen entries are always in sight; the screens of Manage and Settings open beside the one they belong to. Chosen: a panel over the page with the sixteen screens of Manage in three columns under a heading each, 550 px wide and 260 px high. Not chosen: opening them in the menu itself, which made it 1280 px high and gave it a scrollbar on every laptop, and one list under the other, where the first group starts half a screen above the entry it belongs to.
 
 - **Component**: [`NavGroup`](../../apps/web/src/lib/admin/ui/nav/NavGroup.svelte), a `<details>` per entry with screens under it. Which screens, in which group and for whom is one list, [`nav.ts`](../../apps/web/src/lib/admin/nav.ts), which the page of Manage draws as cards under the same headings.
 - **Tokens**: the panel is a popover, on `--color-surface-bg` with `--color-border-strong`, `--radius-lg` and `--shadow-2`. Where you are is `--color-selected-fg` on `--color-selected-bg`, in the menu and in the panel; the entry whose panel is open is on `--color-muted-bg`.

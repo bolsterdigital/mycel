@@ -454,7 +454,7 @@
       border-radius: var(--radius-lg);
       box-shadow: var(--shadow-2);
     }
-    /* Beside each other, so fifteen screens are seen at once and near their entry; one under the
+    /* Beside each other, so sixteen screens are seen at once and near their entry; one under the
        other they are as high as a laptop screen. Large text puts a group on a next line. */
     .admin-menu .ui-navgroup-screens {
       display: flex;

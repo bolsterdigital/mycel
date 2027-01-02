@@ -27,6 +27,7 @@ import {
   canonicalTag,
   ContentProfile,
   ContentType,
+  PublishedAccess,
   defaultDirection,
   isUuid,
   MAX_LIST_OFFSET,
@@ -91,6 +92,8 @@ export interface ListView {
   /** Last saved up to and including this day; or empty. */
   to: string;
   translation: ListTranslation | null;
+  /** Who reads what is published; articles only, like the three above. */
+  access: PublishedAccess | null;
   sort: ListSort;
   dir: Direction;
   /** From 1. */
@@ -158,6 +161,7 @@ export function listViewFrom(params: URLSearchParams, type: ContentType): ListVi
     from: day(params.get('from')),
     to: day(params.get('to')),
     translation: oneOf(LIST_TRANSLATIONS, params.get('translation')),
+    access: article ? oneOf(PublishedAccess.options, params.get('access')) : null,
     sort,
     dir: oneOf(['asc', 'desc'] as const, params.get('dir')) ?? defaultDirection(sort),
     page: Number.isInteger(page) && page >= 1 ? Math.min(page, LAST_PAGE) : 1,
@@ -175,6 +179,7 @@ export function listParams(view: ListView): URLSearchParams {
     if (value) params.set(name, value);
   }
   if (view.translation) params.set('translation', view.translation);
+  if (view.access) params.set('access', view.access);
   if (view.sort !== DEFAULT_SORT) params.set('sort', view.sort);
   if (view.dir !== defaultDirection(view.sort)) params.set('dir', view.dir);
   if (view.page > 1) params.set('page', String(view.page));
@@ -193,6 +198,7 @@ export const NO_FILTERS = {
   from: '',
   to: '',
   translation: null,
+  access: null,
 } as const satisfies Partial<ListView>;
 
 /** Whether the view narrows the list, whatever the order, the page and the display. */
@@ -255,6 +261,7 @@ export function listInput(
     ...(view.translation && others.length
       ? { translation: { state: view.translation, locales: [...others] } }
       : {}),
+    ...(view.access ? { access: view.access } : {}),
     sort: view.sort,
     direction: view.dir,
     offset: Math.min((view.page - 1) * per, MAX_LIST_OFFSET),

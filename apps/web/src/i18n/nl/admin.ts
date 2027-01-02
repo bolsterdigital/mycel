@@ -10,6 +10,8 @@ export const admin: Partial<Record<UiKey, string>> = {
   // than every other label at the CI font (PR #520). The page keeps admin.welcome.title.
   'admin.nav.welcome': 'Welkomst',
   'admin.manage.hint.tiers': 'Groepen lezers waarvoor besloten items kunnen zijn.',
+  'admin.nav.paywall': 'Betaalmuur',
+  'admin.manage.hint.paywall': 'Hoe de site lezers vraagt zich aan te melden of te betalen.',
   'admin.nav.footer': 'Voettekst',
   'admin.manage.hint.footer': 'De tekst onderaan elke pagina.',
   'admin.title': 'Dreamkit CMS',

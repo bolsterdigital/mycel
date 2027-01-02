@@ -6,6 +6,8 @@ export const admin = {
   'admin.nav.tiers': 'Reader access',
   'admin.nav.welcome': 'Welcome mails',
   'admin.manage.hint.tiers': 'Groups of readers that restricted items can be for.',
+  'admin.nav.paywall': 'Paywall',
+  'admin.manage.hint.paywall': 'How the site asks readers to sign up or pay.',
   'admin.nav.footer': 'Footer text',
   'admin.manage.hint.footer': 'The text at the bottom of every page.',
   'admin.title': 'Dreamkit CMS',

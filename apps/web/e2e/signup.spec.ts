@@ -52,6 +52,7 @@ import { exerciseCampaignActionColours } from './lib/campaigns/action-colours';
 import { exerciseCompactLabels } from './lib/campaigns/labels';
 import { exerciseCampaignLanding, headingOutlineProblems } from './lib/campaigns/landing';
 import { exercisePaywallMessage } from './lib/paywall/message';
+import { exercisePaywallSettings } from './lib/paywall/settings';
 import { exerciseRestrictedArticle } from './lib/published/restricted';
 import { exerciseReadingSupport } from './lib/access/reading-support';
 import { exerciseClosedSite } from './lib/access/closed-site';
@@ -979,6 +980,12 @@ test('a membership: prompt, join, sign-in link, read, cancel, and read through t
   await exerciseMembership(page, testInfo.project.name);
   await exercisePaywallMessage(page, testInfo.project.name);
 });
+
+// ADR 050 rules 3, 8 and 11: the screen where a site chooses its paywall, and closing articles.
+test('the paywall in the admin: each form, each refusal, and closing articles in bulk', async ({
+  page,
+  browser,
+}, testInfo) => exercisePaywallSettings(page, browser, testInfo.project.name));
 
 // MY-258 PR 2: Welcome mails in the admin: two steps, the confirmation to switch on, the test to me.
 test('welcome mails: set two steps, confirm switching on, send the test to me', async ({

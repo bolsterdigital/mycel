@@ -2,6 +2,7 @@
      success. Shared table and action primitives retain native no-JS and narrow-screen behaviour. -->
 <script lang="ts">
   import { Actions, Button, Notice, OverviewPage, Table } from '#lib/admin/ui/index.js';
+  import { languageIn } from '#lib/admin/announcements/words.js';
   import { fill, ui } from '../../../../../../../i18n/index.js';
   import type { PageProps } from './$types';
   let { data, form }: PageProps = $props();
@@ -12,6 +13,11 @@
     | NonNullable<PageProps['data']['report']['items'][number]['apply']>['status']
     | PageProps['data']['plan']['items'][number]['preview']['status']
     | 'pending';
+  // The plan does not store what was asked, so its changes say it: a plan that moves no section, as
+  // one that opens or closes, says nothing of sections, also when it leaves every row alone.
+  const sectioning = $derived(
+    data.plan.items.some((i) => i.preview.changes.some((c) => c.path.startsWith('sectionIds')))
+  );
   const columns = ['item', 'operation', 'preview', 'apply', 'undo'] as const;
   const label = (s: State) => t(`admin.content.bulk.state.${s}` as const);
 </script>
@@ -67,8 +73,21 @@
           </th>
 
           <td data-label={t('admin.content.bulk.column.operation')}
-            >{t(`admin.content.bulk.operation.${slot.selection.operation.kind}` as const)}
-            {#if slot.selection.operation.kind === 'save' && slot.preview.candidate?.type === 'article'}
+            >{t(
+              slot.selection.operation.kind === 'save' && slot.selection.operation.publish
+                ? 'admin.content.bulk.operation.savePublish'
+                : (`admin.content.bulk.operation.${slot.selection.operation.kind}` as const)
+            )}
+            {#if data.access[ordinal]}
+              {@const { to, waits, elsewhere } = data.access[ordinal]}
+              <p>{t(`admin.content.bulk.access.${to}` as const)}</p>
+              {#if waits}<p>{t(`admin.content.bulk.access.${to}.waits` as const)}</p>{/if}
+              {#if elsewhere.length}<p>
+                  {fill(t('admin.content.bulk.access.elsewhere'), {
+                    languages: elsewhere.map((l) => languageIn(t, l)).join(', '),
+                  })}
+                </p>{/if}
+            {:else if sectioning && slot.selection.operation.kind === 'save' && slot.preview.candidate?.type === 'article'}
               <p>
                 {t('admin.content.bulk.section')}: {slot.preview.candidate.sectionIds
                   .map((id) => data.sections[id])

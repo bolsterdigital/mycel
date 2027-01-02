@@ -212,6 +212,7 @@ export const load: PageServerLoad = async ({ parent, locals, url, params, cookie
       from: view.from,
       to: view.to,
       translation: view.translation,
+      access: view.access,
       sort: view.sort,
       dir: view.dir,
     },

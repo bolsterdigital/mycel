@@ -5,7 +5,12 @@ import { describe, expect, it } from 'vitest';
 import { FakeClock, MemoryLogger, MemoryUnitOfWork, adminOf } from '../testing/index.js';
 import { Invoker } from '../invoke.js';
 import { buildRegistry, useCases } from '../use-cases.js';
-import { MAX_TRANSLATION_WALK, TRANSLATION_TOO_BROAD, translationState } from './listing.js';
+import {
+  MAX_TRANSLATION_WALK,
+  TRANSLATION_TOO_BROAD,
+  matchesPublishedAccess,
+  translationState,
+} from './listing.js';
 import { ContentDocument } from './model.js';
 
 describe('translationState', () => {
@@ -180,4 +185,30 @@ describe('the translation filter', () => {
     });
     expect(narrowed.total).toBe(1);
   }, 60_000);
+});
+
+// The same rule in SQL: `packages/db/src/site-settings.test.ts`, beside the paywall.
+describe('who reads what is published', () => {
+  const doc = (level: 'public' | 'members', over: object = {}) =>
+    ContentDocument.parse({
+      type: 'article',
+      title: { nl: 'Stuk' },
+      defaultLocale: 'nl',
+      locales: ['nl'],
+      blocks: [],
+      access: { level },
+      ...over,
+    });
+  const [open, closed] = [doc('public'), doc('members')];
+  it.each([
+    ['a draft is neither', [], false, false],
+    ['open', [open], true, false],
+    ['closed', [closed], false, true],
+    ['one open locale makes it open', [closed, open], true, false],
+    ['an edition is neither', [doc('public', { profile: 'edition' })], false, false],
+  ])('%s', (_, published, isOpen, isClosed) => {
+    expect(matchesPublishedAccess(published, { access: 'open' })).toBe(isOpen);
+    expect(matchesPublishedAccess(published, { access: 'closed' })).toBe(isClosed);
+    expect(matchesPublishedAccess(published, {})).toBe(true);
+  });
 });

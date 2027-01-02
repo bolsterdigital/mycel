@@ -614,7 +614,7 @@ export const listItems = defineUseCase({
   name: 'content.item.list',
   kind: 'query',
   description:
-    'List items a page at a time, newest first unless `sort` orders them; narrow by type, slug, `q` (in a title or the slug), the publication state of `locale`, the author, section or tag of the latest revision, when it was last saved, or where a translation stands; `total` counts every match. The translation filter refuses when more than ' +
+    'List items a page at a time, newest first unless `sort` orders them; narrow by type, slug, `q` (in a title or the slug), the publication state of `locale`, the author, section or tag of the latest revision, who reads what is published (`access`: `open` when a published locale is open to everybody, else `closed`), when it was last saved, or where a translation stands; `total` counts every match. The translation filter refuses when more than ' +
     MAX_TRANSLATION_WALK +
     ' items match the other filters: narrow those first. Each item says where its translations stand, and its latest authors, sections and tags; an item whose latest document cannot be read says none of those and still lists.',
   requires: 'content:read',
