@@ -58,13 +58,29 @@ export async function prepareListBulk(
           kind === 'open' ? 'open' : 'closed',
           newArticles
         );
-        // A saved draft closes nothing for a visitor, so what is live is published along; the plan
-        // waits for an editor when it has unpublished changes. A draft stays one.
-        const live = item.publication.some((p) => p.locale === locale && p.publishedRevisionId);
+        // A visitor reads the published revision, not the latest one: that decides whether there is
+        // anything to publish, also when the latest document is as asked already (closed in another
+        // language, or saved and never published). The plan waits for an editor when there are
+        // unpublished changes. A draft stays one. Rejected: publishing whatever is live, because an
+        // article that is really closed would then say it is published again.
+        const live = item.publication.find((p) => p.locale === locale)?.publishedRevisionId;
+        const published =
+          live && live !== revision.id
+            ? (
+                await invoker.run(useCases.getItem, principal, {
+                  itemId: row.id,
+                  revisionId: live,
+                })
+              ).revision
+            : revision;
         items.push({
           itemId: row.id,
           baseRevisionId,
-          operation: { kind: 'save', publish: live && document !== revision.document, document },
+          operation: {
+            kind: 'save',
+            publish: !!live && isOpen(published.document) !== isOpen(document),
+            document,
+          },
         });
         continue;
       }
@@ -93,6 +109,8 @@ export async function prepareListBulk(
   return invoker.run(useCases.createBulk, principal, { locale, items });
 }
 
+const isOpen = (document: ContentDocument) => document.access.level === 'public';
+
 /** The sections an article loses by a save, in their order, from the changes its plan froze. */
 export function droppedSections(preview: {
   candidate: ContentDocument | null;
@@ -109,18 +127,24 @@ export function droppedSections(preview: {
 /**
  * Who reads the article after a save that changes it, from the changes its plan froze, and where
  * else it is published: a plan publishes one locale, and the others keep their readers till then.
+ * `published` is what visitors read in the plan's locale while the plan waits for an editor. When
+ * that differs, the plan alone changes nothing for them (`waits`), even if the save is empty.
  */
 export function accessChange(
   slot: {
     preview: { candidate: ContentDocument | null; changes: readonly { path: string }[] };
     publication: readonly { locale: string; publishedRevisionId: string | null }[];
   },
-  locale: string
-): { to: 'open' | 'closed'; elsewhere: string[] } | null {
+  locale: string,
+  published: ContentDocument | null
+): { to: 'open' | 'closed'; waits: boolean; elsewhere: string[] } | null {
   const { candidate, changes } = slot.preview;
-  if (!candidate || !changes.some((c) => /^access(\.|$)/.test(c.path))) return null;
+  if (!candidate) return null;
+  const waits = !!published && isOpen(published) !== isOpen(candidate);
+  if (!waits && !changes.some((c) => /^access(\.|$)/.test(c.path))) return null;
   return {
-    to: candidate.access.level === 'public' ? 'open' : 'closed',
+    to: isOpen(candidate) ? 'open' : 'closed',
+    waits,
     elsewhere: slot.publication
       .filter((p) => p.publishedRevisionId && p.locale !== locale)
       .map((p) => p.locale),

@@ -1458,10 +1458,13 @@ test.describe('admin-shell', () => {
     await manage.locator('> a').click();
     await expect(page.getByRole('heading', { level: 1, name: 'Manage' })).toBeVisible();
     await expect(manage.locator('> a')).toHaveAttribute('aria-current', 'page');
-    // Fifteen screens in three groups, under the same headings in the menu and on the page.
+    // Sixteen screens in three groups, under the same headings in the menu and on the page.
     await openScreens(page, 'Manage');
     for (const [group, links] of [
-      ['Audience', ['Forms', 'Supporters', 'Welcome mails', 'Donations', 'Reader access']],
+      [
+        'Audience',
+        ['Forms', 'Supporters', 'Welcome mails', 'Donations', 'Reader access', 'Paywall'],
+      ],
       ['Site and team', ['Team', 'Domains', 'Launch', 'Usage and limits', 'Export']],
       ['Technical', ['Connections', 'API access', 'AI assistance', 'Status', 'Log']],
     ] as const) {
@@ -1470,7 +1473,7 @@ test.describe('admin-shell', () => {
       const part = page.getByRole('main').getByRole('region', { name: group });
       await expect(part.getByRole('link')).toHaveText([...links]);
     }
-    await expect(page.getByRole('main').getByRole('link')).toHaveCount(15);
+    await expect(page.getByRole('main').getByRole('link')).toHaveCount(16);
     await page.getByRole('main').getByRole('link', { name: 'Domains' }).click();
     await expect(manage.locator('a[aria-current="page"]')).toHaveText('Domains');
     await expect(manage.locator('> a')).toHaveAttribute('aria-current', 'true');

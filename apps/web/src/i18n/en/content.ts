@@ -946,6 +946,10 @@ export const content = {
   'admin.content.bulk.operation.savePublish': 'Save and publish',
   'admin.content.bulk.access.closed': 'Close to readers',
   'admin.content.bulk.access.open': 'Open to everyone',
+  'admin.content.bulk.access.closed.waits':
+    'The published version is still open in this language. It only closes when you publish the article.',
+  'admin.content.bulk.access.open.waits':
+    'The published version is still closed in this language. It only opens when you publish the article.',
   'admin.content.bulk.access.elsewhere':
     'Also published in: {languages}. That version only changes when you publish the article there.',
   'admin.content.bulk.operation.publish': 'Publish',

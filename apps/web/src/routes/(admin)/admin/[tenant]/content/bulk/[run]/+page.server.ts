@@ -36,11 +36,23 @@ export const load: PageServerLoad = async ({ parent, params, locals, url }) => {
       })
     )
   );
+  // A plan that waits for an editor leaves the published revision as it is, so the row says who
+  // reads that one. Only those rows are read; a revision never changes, so neither does the report.
+  const published = await Promise.all(
+    plan.items.map(async ({ selection, preview, publication }) => {
+      const revisionId = publication.find((p) => p.locale === plan.locale)?.publishedRevisionId;
+      const { itemId, operation } = selection;
+      if (operation.kind !== 'save' || !operation.publish) return null;
+      if (preview.status !== 'awaiting_editor' || !revisionId) return null;
+      const read = await orNull(invoker.run(useCases.getItem, principal, { itemId, revisionId }));
+      return read?.revision.document ?? null;
+    })
+  );
   const type = ContentType.safeParse(url.searchParams.get('type')).data ?? 'page';
   return {
     sections,
     dropped,
-    access: plan.items.map((slot) => accessChange(slot, plan.locale)),
+    access: plan.items.map((slot, i) => accessChange(slot, plan.locale, published[i]!)),
     step: `${url.pathname}?${url.searchParams}&/step`,
     back: listPath(params.tenant, type, listViewFrom(url.searchParams, type)),
     plan,

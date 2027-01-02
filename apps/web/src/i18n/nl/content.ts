@@ -961,6 +961,10 @@ export const content: Partial<Record<UiKey, string>> = {
   'admin.content.bulk.operation.savePublish': 'Opslaan en publiceren',
   'admin.content.bulk.access.closed': 'Besloten maken',
   'admin.content.bulk.access.open': 'Openbaar maken',
+  'admin.content.bulk.access.closed.waits':
+    'De gepubliceerde versie is in deze taal nog openbaar. Ze wordt pas besloten als je het artikel publiceert.',
+  'admin.content.bulk.access.open.waits':
+    'De gepubliceerde versie is in deze taal nog besloten. Ze wordt pas openbaar als je het artikel publiceert.',
   'admin.content.bulk.access.elsewhere':
     'Ook gepubliceerd in: {languages}. Die versie verandert pas als je het artikel daar publiceert.',
   'admin.content.bulk.operation.publish': 'Publiceren',

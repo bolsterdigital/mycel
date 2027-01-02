@@ -247,7 +247,19 @@ export async function exercisePaywallSettings(page: Page, browser: Browser, proj
   expect(await reads('/en/articles/twee')).toContain(SECRET);
   await page.goto(screen);
   await expect(page.getByRole('link', { name: '1 besloten artikel' })).toBeVisible();
-  await expect(page.getByRole('link', { name: '1 openbaar artikel' })).toBeVisible();
+
+  // Then that language: the latest document is closed already, and the plan still says what a
+  // visitor reads and who has to publish it.
+  await page.getByRole('link', { name: '1 openbaar artikel' }).click();
+  await page.getByLabel('Alles op deze pagina', { exact: true }).check();
+  await page.getByLabel('Handeling').selectOption({ label: 'Besloten maken' });
+  await page.getByLabel('Doeltaal', { exact: true }).selectOption('en');
+  await page.getByRole('button', { name: 'Droogloop voorbereiden' }).click();
+  await expect(row('Artikel twee')).toContainText('Controle door redacteur nodig');
+  await expect(row('Artikel twee')).toContainText('in deze taal nog openbaar');
+  await expect(row('Artikel twee')).not.toContainText('rubriek');
+  if (isA11y())
+    await page.screenshot({ path: test.info().outputPath('paywall-waits.png'), fullPage: true });
 
   const context = await browser.newContext();
   const other = await context.newPage();
