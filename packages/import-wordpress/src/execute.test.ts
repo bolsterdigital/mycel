@@ -6,7 +6,14 @@
 
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { Invoker, buildRegistry, systemPrincipal, useCases } from '@mycel/core';
+import {
+  Invoker,
+  Paywall,
+  anonymousPrincipal,
+  buildRegistry,
+  systemPrincipal,
+  useCases,
+} from '@mycel/core';
 import { MemoryUnitOfWork, TENANT } from '@mycel/core/testing';
 import { execute } from './execute.js';
 import { plan, type ImportPlan, type PlannedItem } from './plan.js';
@@ -223,5 +230,61 @@ describe('execute', () => {
     });
     expect(await doc('kwijt')).toMatchObject({ presentation: { header: 'split' } });
     expect(await doc('kwijt')).not.toHaveProperty('presentation.action');
+  });
+
+  // ADR 050 rule 3: round two replaces the whole document, and a document without `access` is public.
+  it('leaves every article closed on a site whose new articles start closed', async () => {
+    const invoker = new Invoker(buildRegistry(), new MemoryUnitOfWork());
+    const principal = systemPrincipal(TENANT, 'importer');
+    await invoker.run(useCases.updatePaywall, principal, {
+      baseVersion: 0,
+      paywall: Paywall.parse({ form: 'hard', newArticles: { level: 'members' } }),
+    });
+    const article = (ref: string, slug: string, blocks: unknown[]): PlannedItem => {
+      const planned = page(ref, slug, blocks);
+      Object.assign(planned.document, { type: 'article', lead: { nl: 'Samenvatting.' } });
+      return { ...planned, status: 'published' };
+    };
+    const heading = (id: string, text: string) => ({
+      id,
+      type: 'heading',
+      version: 1,
+      props: { text: { nl: text } },
+    });
+    const plan: ImportPlan = {
+      site: { title: 'Proef', url: 'https://example.org' },
+      defaultLocale: 'nl',
+      featuredAsHeader: false,
+      locales: ['nl'],
+      media: [],
+      people: [],
+      groups: [],
+      sections: [],
+      items: [
+        article('00000000-0000-4000-8004-000000000001', 'met-link', [
+          heading('a', 'Alleen voor leden'),
+          linkTo(LATER, 'b'),
+        ]),
+        article(LATER, 'zonder-link', [heading('c', 'Alleen voor leden')]),
+      ],
+      campaigns: [],
+      report: [],
+    };
+    const result = await execute(plan, {
+      invoker,
+      principal,
+      media: () => Promise.resolve({ error: 'none' }),
+    });
+    expect(result.report).toEqual([]);
+    const visitor = anonymousPrincipal(TENANT, ['content:read']);
+    for (const { slug, itemId } of result.items) {
+      const { revision } = await invoker.run(useCases.getItem, principal, { itemId });
+      expect(revision.document.access, slug).toEqual({ level: 'members', teaser: 'lead' });
+      expect(JSON.stringify(revision.document), slug).toContain('Alleen voor leden');
+      const read = await invoker.run(useCases.getPublished, visitor, { type: 'article', slug });
+      expect(read.gate, slug).not.toBeNull();
+      expect(JSON.stringify(read), slug).not.toContain('Alleen voor leden');
+    }
+    expect(result.items.map((i) => i.slug)).toEqual(['met-link', 'zonder-link']);
   });
 });

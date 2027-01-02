@@ -601,6 +601,7 @@ export const admin: Partial<Record<UiKey, string>> = {
   'admin.audit.op.analytics.settings.update': 'Statistiekinstelling gewijzigd',
   'admin.audit.op.integration.settings.update': 'Integraties gewijzigd',
   'admin.audit.op.mailing.sender.update': 'Afzender van de nieuwsbrief gewijzigd',
+  'admin.audit.op.site.paywall.update': 'Betaalmuur gewijzigd',
   'admin.audit.op.site.retention.update': 'Bewaartermijnen gewijzigd',
   'admin.audit.op.site.theme.update': 'Huisstijl gewijzigd',
   'admin.audit.op.reader.signin.request': 'Inloglink aangevraagd',

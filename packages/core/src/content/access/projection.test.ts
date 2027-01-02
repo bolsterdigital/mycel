@@ -4,6 +4,7 @@
 // that starts carrying the body fails here whatever its name is. The same sentinels through the
 // site's HTML and Markdown are apps/web/e2e; RLS and two tenants in Postgres are packages/db.
 // Restricted media come to a reader with access only, as paths signed for one item and locale.
+// All of it runs for every form of the site's paywall, which decides nothing here (ADR 050 rule 1).
 
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Invoker } from '../../invoke.js';
@@ -21,6 +22,7 @@ import { publicItemPath } from '../../mailing/email.js';
 import type { ContentDocument } from '../model.js';
 import { EXAMPLE_PNG } from '../../media/service.js';
 import { readerMediaScope, verifyMediaSignature } from '../../media/signed-paths.js';
+import { PAYWALL_FORMS, Paywall } from '../paywall/model.js';
 import { READER_MEDIA_TTL_MS, teaserBlocks, teaserDocument } from './projection.js';
 
 const OTHER = '01900000-0000-7000-8000-00000000bbbb';
@@ -56,17 +58,20 @@ const HIDDEN = [
 ];
 const hidden = (answer: unknown) => HIDDEN.filter((s) => JSON.stringify(answer).includes(s));
 
-describe('the access projection of a published item', () => {
+describe.each(PAYWALL_FORMS)('the access projection of a published item, paywall `%s`', (form) => {
   let clock: FakeClock;
   let uow: MemoryUnitOfWork;
   let invoker: Invoker;
   const admin = (tenant = TENANT) => systemPrincipal(tenant, 'test');
   const visitor = (tenant = TENANT) => anonymousPrincipal(tenant, ['content:read']);
 
-  beforeEach(() => {
+  beforeEach(async () => {
     clock = new FakeClock();
     uow = new MemoryUnitOfWork({ clock });
     invoker = new Invoker(buildRegistry(), uow);
+    const paywall = Paywall.parse({ form, newArticles: { level: 'members' } });
+    for (const tenant of [TENANT, OTHER])
+      await uow.run(admin(tenant), (ctx) => ctx.siteSettings.updatePaywall(0, paywall));
   });
 
   /** A supporter with an open reader session, as the web front holds it after a sign-in. */

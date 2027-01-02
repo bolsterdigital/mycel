@@ -66,6 +66,7 @@ import {
 import type { OperatorPreferences } from '../../operators/preferences.js';
 import { DEFAULT_RETENTION, type SiteRetention } from '../../ops/retention.js';
 import { DEFAULT_MAIL_SENDER, type MailSender } from '../../mailing/domain/sender.js';
+import { DEFAULT_PAYWALL, type Paywall } from '../../content/paywall/model.js';
 import { DEFAULT_ANALYTICS, type AnalyticsSettings } from '../../analytics/model.js';
 import { DEFAULT_INTEGRATIONS, type IntegrationSettings } from '../../integrations/model.js';
 import type { TenantExportRecord } from '../../tenants/exports.js';
@@ -79,6 +80,7 @@ export interface TenantStore {
   siteImages: { version: number; value: SiteImages };
   siteRetention: { version: number; value: SiteRetention };
   mailSender: { version: number; value: MailSender };
+  paywall: { version: number; value: Paywall };
   analytics: { version: number; value: AnalyticsSettings };
   integrations: { version: number; value: IntegrationSettings };
   brandLogo: { version: number; asset: BrandAsset | null };
@@ -247,6 +249,7 @@ const emptyTenant = (): TenantStore => ({
   siteImages: { version: 0, value: DEFAULT_IMAGES },
   siteRetention: { version: 0, value: DEFAULT_RETENTION },
   mailSender: { version: 0, value: DEFAULT_MAIL_SENDER },
+  paywall: { version: 0, value: DEFAULT_PAYWALL },
   analytics: { version: 0, value: DEFAULT_ANALYTICS },
   integrations: { version: 0, value: DEFAULT_INTEGRATIONS },
   brandLogo: { version: 0, asset: null },

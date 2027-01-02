@@ -535,11 +535,13 @@ export function documentFrom(
     presentation: _presentation,
     series: _series,
     podcast: _podcast,
+    paywall,
     ...article
   } = common as typeof common & {
     presentation?: { header?: 'standard' | 'cover' };
     series?: Partial<Record<string, string>>;
     podcast?: unknown;
+    paywall?: false;
   };
   const header = 'headerLayout' in v ? one(v, 'headerLayout') : doc.presentation?.header;
   const profile = 'articleProfile' in v ? one(v, 'articleProfile') : doc.presentation?.profile;
@@ -575,6 +577,9 @@ export function documentFrom(
     ...(presentation ? { presentation } : {}),
     type: 'article',
     ...(series ? { series } : {}),
+    // Only an open article stays out of the paywall message (ADR 050 rule 4): closing it here drops
+    // the choice, which this form does not show and could not explain.
+    ...(paywall === false && article.access.level === 'public' ? { paywall } : {}),
     authorIds: keepOrder(doc.authorIds, many(v, 'authorIds')),
     sectionIds: sectionsFrom(doc.sectionIds, v),
     ...podcastFrom(doc.podcast, v),

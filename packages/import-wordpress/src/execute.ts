@@ -18,6 +18,7 @@ import {
   resolveTheme,
   slugFromTitle,
   useCases,
+  type Access,
   type Invoker,
   type Principal,
   type UseCaseError,
@@ -251,7 +252,13 @@ export async function execute(
 
   // Round one: every item as a draft; blocks that link to another item and dossier memberships
   // wait for round two.
-  const made: { item: PlannedItem; itemId: string; revisionId: string; later: boolean }[] = [];
+  const made: {
+    item: PlannedItem;
+    itemId: string;
+    revisionId: string;
+    access: Access;
+    later: boolean;
+  }[] = [];
   for (const item of plan.items) {
     const later = placeholders([
       item.document.blocks,
@@ -271,7 +278,13 @@ export async function execute(
         document,
       });
       ids[item.ref] = created.id;
-      made.push({ item, itemId: created.id, revisionId: revision.id, later });
+      made.push({
+        item,
+        itemId: created.id,
+        revisionId: revision.id,
+        access: revision.document.access,
+        later,
+      });
     } catch (error) {
       report.push({
         code: 'item.failed',
@@ -316,7 +329,9 @@ export async function execute(
         const saved = await invoker.run(useCases.updateItem, principal, {
           itemId,
           baseRevisionId: revisionId,
-          document: resolve(item),
+          // The access round one started it with (ADR 050 rule 3): this save replaces the whole
+          // document, and one that names no access is public.
+          document: { ...resolve(item), access: entry.access },
         });
         revisionId = saved.revision.id;
       }

@@ -9,6 +9,7 @@
 // because drafts must never reach a public visitor (the public projection is `public.ts`).
 
 import { assertOneEventPerForm, registrationFormIssues } from './registration/registration.js';
+import { newArticleAccess } from './paywall/model.js';
 import { podcastLinkIssues } from './podcast/link-issues.js';
 import { audioIssue, documentIssue, imageIssue } from './media/reference-issues.js';
 import { z } from 'zod';
@@ -49,6 +50,7 @@ import {
 import {
   ContentDocument,
   ContentDocumentInput,
+  NewDocumentInput,
   ContentItem,
   ContentProfile,
   ContentType,
@@ -406,12 +408,12 @@ export const createItem = defineUseCase({
   name: 'content.item.create',
   kind: 'command',
   description:
-    'Create a page or article as a draft with its first revision; without a slug one is derived from the title in the default locale and made unique; blocks without an id get one, and patternId copies a pattern into the new document.',
+    'Create a page or article as a draft with its first revision; without a slug one is derived from the title in the default locale and made unique; blocks without an id get one, and patternId copies a pattern into the new document. An article that names no `access` starts as `site.paywall.get` says: open, or closed where the form is `hard`; name `access.level` `public` for an open one. Anything else without `access` starts open.',
   requires: 'content:write',
   consumes: null,
   input: z.object({
     slug: Slug.optional(),
-    document: ContentDocumentInput,
+    document: NewDocumentInput,
     patternId: z.string().guid().optional(),
   }),
   output: ItemWithRevision,
@@ -437,10 +439,13 @@ export const createItem = defineUseCase({
       // A copy, not a link: the new document gets its own block ids.
       blocks = pattern.blocks.map(({ id: _id, ...b }) => b as BlockInput);
     }
-    const first =
+    const access =
+      document.access ??
+      newArticleAccess((await ctx.siteSettings.paywall()).value, document, blocks);
+    const first: ContentDocumentInput =
       document.type === 'article' && !document.presentation
-        ? { ...document, presentation: { profile: 'post' as const } }
-        : document;
+        ? { ...document, access, presentation: { profile: 'post' as const } }
+        : { ...document, access };
     const doc = finalize(ctx, first, blocks);
     await assertReferences(ctx, doc);
     await assertOneEventPerForm(ctx, doc, null);
@@ -482,7 +487,7 @@ export const updateItem = defineUseCase({
   name: 'content.item.update',
   kind: 'command',
   description:
-    'Save a new revision of an item, never changing what is published. When baseRevisionId is not the latest revision, the document is merged with what was saved since, per field, locale and block id; the result signals the merge even when it writes no revision; a new revision records the merge, and a value both changed differently fails with conflict naming each path (text inside one rich-text block is one value). While an item has its placeholder slug and was never published, a save that gives it a title moves the slug to that title.',
+    'Save a new revision of an item, never changing what is published. The document replaces the whole previous one: without `access` it is public, also when the article started closed, so send the `access` of the revision you read. When baseRevisionId is not the latest revision, the document is merged with what was saved since, per field, locale and block id; the result signals the merge even when it writes no revision; a new revision records the merge, and a value both changed differently fails with conflict naming each path (text inside one rich-text block is one value). While an item has its placeholder slug and was never published, a save that gives it a title moves the slug to that title.',
   requires: 'content:write',
   input: z.object({
     itemId: ItemId,

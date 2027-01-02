@@ -167,6 +167,58 @@ describe.skipIf(skip)('a key for one site, from the hoster', () => {
     });
   });
 
+  it('sets the form of the paywall, which a key without `content:publish` cannot (ADR 050)', async () => {
+    const site = await newSite('betaalmuur');
+    const { token } = await issue(site);
+    const call = async (key: string, name: string, input: unknown) => {
+      const answer = await send(app, 'POST', `/v1/${name}`, key, input);
+      return [answer.status, (await answer.json()) as Record<string, unknown>] as const;
+    };
+    const ok = async (name: string, input: unknown) => {
+      const [status, body] = await call(token, name, input);
+      expect([name, status, body]).toEqual([name, 200, expect.anything()]);
+      return body;
+    };
+    const tier = await ok('content.access_tier.create', {
+      slug: 'vrienden',
+      kind: 'paid',
+      name: { nl: 'Vrienden' },
+      prices: { month: 500 },
+      signupPath: '/word-lid',
+    });
+    await ok('form.create', { kind: 'membership', tierId: tier.id });
+    const signup = await ok('form.create', { kind: 'signup' });
+    const paywall = { form: 'metered', opensWith: 'subscription', newsletterFormId: signup.id };
+    await ok('site.paywall.update', { baseVersion: 0, paywall });
+    const hard = { form: 'hard', newArticles: { level: 'tier', tierIds: [tier.id] } };
+    await ok('site.paywall.update', { baseVersion: 1, paywall: hard });
+    const made = (await ok('content.item.create', {
+      document: {
+        type: 'article',
+        title: { nl: 'Stuk' },
+        defaultLocale: 'nl',
+        locales: ['nl'],
+        blocks: [],
+      },
+    })) as { revision: { document: { access: unknown } } };
+    expect(made.revision.document.access).toEqual({
+      level: 'tier',
+      tierIds: [tier.id],
+      teaser: 'lead',
+    });
+
+    const own = await rt.invoker.run(useCases.createKey, systemPrincipal(site, 'test'), {
+      name: 'Schrijver',
+      capabilities: ['content:read', 'content:write'],
+    });
+    const open = { baseVersion: 2, paywall: { form: 'none' } };
+    expect((await call(own.token, 'site.paywall.update', open))[0]).toBe(403);
+    expect(await call(own.token, 'site.paywall.get', {})).toMatchObject([
+      200,
+      { version: 2, value: { form: 'hard' } },
+    ]);
+  });
+
   it('makes a petition people can sign: a form, its campaign, and opens it', async () => {
     const { token } = await issue(await newSite('petitie'));
     const call = async <T>(name: string, input: unknown) => {

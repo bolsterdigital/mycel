@@ -21,6 +21,7 @@ import { ARRIVAL, MONEY_STORAGE } from './storage/money.js';
 import { NAVIGATION_STORAGE } from './storage/navigation.js';
 import { PODCAST_STORAGE } from './storage/podcast.js';
 import { SENDING_STORAGE } from './storage/sending.js';
+import { SITE_STORAGE } from './storage/site.js';
 import { VIDEO_STORAGE } from './storage/video.js';
 
 export { OFF_TABLE_STORAGE } from './storage/off-table.js';
@@ -157,16 +158,7 @@ const KEPT = (field: string, subject: Subject, reason: string): Copy => ({
 const IDS_ONLY: readonly Copy[] = [];
 
 export const STORAGE = {
-  site_settings: {
-    category: 'site',
-    owner: 'tenant',
-    copies: [
-      FREE_TEXT('chrome', ['site.chrome.update']),
-      FREE_TEXT('general', ['site.general.update']),
-      FREE_TEXT('mail_sender', ['mailing.sender.update']),
-    ],
-    retention: SITE_KEPT,
-  },
+  ...SITE_STORAGE,
   site_fonts: {
     category: 'site',
     owner: 'tenant',

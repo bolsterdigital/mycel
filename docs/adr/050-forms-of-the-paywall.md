@@ -28,6 +28,8 @@ The danger is in the word "paywall". A message that darkens an open article and 
 
 3. **Hard is written on the article.** With the form `hard` the setting also holds an access level (`members`, or `tier` with its tiers) and a teaser. `content.item.create` copies them onto a new article whose input names no access; from then on they belong to that article. An editor or a key that names `public` gets an open article. Existing articles keep what they have. The admin says how many are open and how many closed, and closing or opening them is a bulk plan that lists them and is carried out by someone with `content:publish`.
 
+   While building it (2027-01-02): a newsletter edition is an article in the model and starts open, because a closed one cannot be mailed (ADR 042). The teaser never puts a whole new article in front of the wall: one of a number of blocks leaves the last block behind it, and an article that arrives with a `paywall` block closes there.
+
 4. **An article can stay out of it.** `paywall: false` on an open article shows no message there and does not count as one of the free articles. The model refuses it on a closed article, so nobody can read it as "this one is open".
 
 5. **The soft message is HTML on the page, the same for everyone.** It is a `section` with a heading, in the page after the article's text. Without JavaScript it stays there as an ordinary block and the whole article is readable. With it, a script moves the section to the paragraph boundary about a third into the text, and when the reader gets there:
