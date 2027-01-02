@@ -20,10 +20,10 @@ import { can, useCases, UseCaseError, notFound, type Principal } from '@mycel/co
 import { act, loaded, text } from '#lib/server/admin/admin-actions.js';
 import { runtime } from '#lib/server/runtime.js';
 import { checked, localizedInput, predicate, updateDefinition } from '#lib/server/forms/input.js';
-import { changeFormMail } from '#lib/server/forms/mail-input.js';
+import { changeFormMail, mailDraft, mailUntouched } from '#lib/server/forms/mail-input.js';
 import { editOptionRows } from '#lib/server/forms/options.js';
-import type { Actions, ServerLoadEvent } from '@sveltejs/kit';
-type FormParams = { tenant: string; id: string };
+import type { Actions, RequestEvent, ServerLoadEvent } from '@sveltejs/kit';
+type FormParams = { tenant: string; id: string; mail?: string };
 const copy = {
   conflict: 'admin.forms.conflict',
   invalid: 'admin.forms.invalid',
@@ -53,15 +53,41 @@ export const load = async ({ parent, locals, params }: ServerLoadEvent<FormParam
   return { definition, mail, feeds, connections, submissionCount, testRequestId };
 };
 const done = () => ({ done: true });
+/** Saves one part of the mail settings and returns the key of the action it wrote. */
 const saveMail = async (p: Principal, id: string, data: FormData) => {
   const state = await run().run(useCases.getFormMailSettings, p, {});
   const baseVersion = Number(text(data, 'version'));
   if (baseVersion !== state.version)
     throw new UseCaseError('conflict', 'forms.mail.version.conflict');
-  await run().run(useCases.updateFormMailSettings, p, {
-    baseVersion,
-    value: changeFormMail(state.value, id, data),
+  const value = changeFormMail(state.value, id, data);
+  await run().run(useCases.updateFormMailSettings, p, { baseVersion, value });
+  const actions = value.forms.find((entry) => entry.formId === id)?.actions ?? [];
+  return text(data, 'id') || (actions.at(-1)?.id ?? '');
+};
+/** The input of a notification's page, which a preview or a test must not lose. */
+const settingsInput = (data: FormData): SettingsDraft => ({
+  fields: Object.fromEntries(
+    [...data].filter((pair): pair is [string, string] => typeof pair[1] === 'string')
+  ),
+  recipients: data.getAll('recipient').map(String),
+  pending: '',
+});
+/** Runs an action from that page and returns its input beside the result, also of a refusal. */
+const trying = async <T extends object>(
+  event: RequestEvent<FormParams>,
+  action: string,
+  messages:
+    typeof copy | (Omit<typeof copy, 'notFound'> & { notFound: 'admin.forms.testMailMissing' }),
+  fn: (p: Principal, data: FormData) => Promise<T>
+) => {
+  let settingsDraft: SettingsDraft | undefined;
+  const result = await act(event, action, messages, (p, data) => {
+    if (text(data, 'command') === 'action') settingsDraft = settingsInput(data);
+    return fn(p, data);
   });
+  if (!settingsDraft) return result;
+  if ('status' in result) return fail(result.status, { ...result.data, settingsDraft });
+  return { ...result, settingsDraft };
 };
 const formTenant = async (slug: string) => {
   const tenant = await runtime().tenants.findBySlug(slug);
@@ -182,9 +208,11 @@ export const actions = {
   settings: async (event) => {
     let settingsDraft: SettingsDraft | undefined;
     const result = await act(event, 'settings', copy, async (p, data) => {
-      const match = /\/settings\/(confirmations|notifications)\/?$/.exec(event.url.pathname);
+      const match = /\/settings\/(confirmations|notifications(?:\/[^/]+)?)\/?$/.exec(
+        event.url.pathname
+      );
       if (!match) throw notFound('form settings');
-      const mail = match[1] === 'notifications';
+      const mail = match[1] !== 'confirmations';
       if (!can(p, mail ? 'mailing:send' : 'content:publish'))
         throw new UseCaseError('forbidden', 'form settings');
       const { form, version } = await run().run(useCases.getFormForAuthoring, p, {
@@ -197,21 +225,26 @@ export const actions = {
       const context = settingsContext(query, field && fieldKey(field), locales);
       const leave = text(data, 'leave');
       const pending = leave || text(data, 'pending');
-      const location = settingsDestination(base, context, pending);
+      let location = settingsDestination(base, context, pending);
+      // Back in the overview the row of this notification is in sight.
+      if (location && pending === 'notifications' && event.params.mail)
+        location += '#mail-' + event.params.mail;
       const decision = text(data, 'decision');
       const draft = {
-        fields: Object.fromEntries(
-          [...data].filter((pair): pair is [string, string] => typeof pair[1] === 'string')
-        ),
-        recipients: data.getAll('recipient').map(String),
+        ...settingsInput(data),
         pending: decision === 'stay' || !location ? '' : pending,
       };
       settingsDraft = draft;
       if (decision === 'discard' && location) return { location };
       if (decision === 'stay') return { settingsDraft: draft };
       if (leave && location) {
+        if (mail) {
+          const state = await run().run(useCases.getFormMailSettings, p, {});
+          return mailUntouched(data, state.value, form.id)
+            ? { location }
+            : { settingsDraft: draft };
+        }
         const unchanged =
-          !mail &&
           text(data, 'version') === version &&
           locales.every(
             (locale) =>
@@ -222,7 +255,12 @@ export const actions = {
       }
       if (mail) {
         if (data.has('remove')) data.set('command', text(data, 'remove'));
-        await saveMail(p, event.params.id, data);
+        const removed = text(data, 'command') === 'removeAction';
+        const saved = await saveMail(p, event.params.id, data);
+        if (event.params.mail && !removed && decision !== 'save') {
+          const own = settingsDestination(base, context, 'notification:' + saved)!;
+          return { location: own + (context.size ? '&' : '?') + 'saved=1' };
+        }
         return {
           location:
             (decision === 'save' && location) ||
@@ -281,7 +319,7 @@ export const actions = {
       return done();
     }),
   sendTest: (event) =>
-    act(
+    trying(
       event,
       'sendTest',
       {
@@ -290,7 +328,7 @@ export const actions = {
       },
       async (p, data) => {
         const { values } = await sample(p, event.params.id, data);
-        const locale = text(data, 'locale');
+        const locale = text(data, 'locale') || text(data, 'currentPreview');
         const testMail = await run().run(useCases.sendFormMailTest, p, {
           formId: event.params.id,
           actionId: text(data, 'mailAction'),
@@ -302,15 +340,24 @@ export const actions = {
       }
     ),
   preview: (event) =>
-    act(event, 'preview', copy, async (p, data) => {
+    trying(event, 'preview', copy, async (p, data) => {
       const { form, values } = await sample(p, event.params.id, data);
+      // The page of a notification previews its own words, in the language they stand in there.
+      const own = text(data, 'command') === 'action';
+      const locale = text(data, 'locale') || text(data, 'currentPreview');
+      const state = own ? await run().run(useCases.getFormMailSettings, p, {}) : null;
+      const old = state?.value.forms
+        .find((entry) => entry.formId === form.id)
+        ?.actions.find((action) => action.id === text(data, 'id'));
       const mail = can(p, 'mailing:read')
         ? await run().run(useCases.previewFormMail, p, {
             formId: form.id,
-            locale: text(data, 'locale'),
+            locale,
             values,
+            ...(own ? { draft: mailDraft(data, old) } : {}),
           })
         : null;
+      if (own) return { preview: { mail, feeds: [] }, sample: { values, locale } };
       const feeds = can(p, 'connections:configure')
         ? await run().run(useCases.getFormFeeds, p, {})
         : null;
@@ -320,10 +367,6 @@ export const actions = {
           ...(await run().run(useCases.testFormFeed, p, { feedId: f.id, values })),
         }))
       );
-      const actionId = text(data, 'mailAction');
-      return {
-        preview: { mail, feeds: results, actionId },
-        sample: { values, locale: text(data, 'locale') },
-      };
+      return { preview: { mail, feeds: results }, sample: { values, locale } };
     }),
 } satisfies Actions<FormParams>;

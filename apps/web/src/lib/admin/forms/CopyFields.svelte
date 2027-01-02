@@ -1,6 +1,7 @@
 <!-- Localised plain text stays separate from executable templates; blank overrides inherit. Under a
      TextLanguage (`switched`) one language shows at a time, so a label does not name it, and an
-     empty box shows in grey the text of the default language that a visitor reads instead. -->
+     empty box shows in grey the words that are used instead: the text of the default language, or
+     `standard` where the site has words of its own in every language. -->
 <script lang="ts">
   import { ui } from '../../../i18n/index.js';
   import { Button, Field, Fold } from '../ui/index.js';
@@ -16,6 +17,7 @@
     insert = [],
     editable = true,
     switched,
+    standard,
   }: {
     prefix: string;
     id: string;
@@ -29,6 +31,7 @@
     editable?: boolean;
     /** The language an empty text follows, on a form with a TextLanguage. */
     switched?: string | undefined;
+    standard?: Record<string, string> | undefined;
   } = $props();
   const t = $derived(ui(locale));
 </script>
@@ -38,8 +41,11 @@
 {/each}
 
 {#snippet field(lang: string)}
-  {@const follows =
-    switched && lang !== switched && value[lang] !== '' ? (value[switched] ?? '') : undefined}
+  {@const follows = standard
+    ? standard[lang]
+    : switched && lang !== switched && value[lang] !== ''
+      ? (value[switched] ?? '')
+      : undefined}
   <Field
     id="{id}-{lang}"
     label={switched ? label : `${label} (${lang})`}

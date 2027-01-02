@@ -267,6 +267,38 @@ describe('form mail actions', () => {
       sources: { subject: 'platform', text: 'platform' },
     });
   });
+  it('previews a notification that is not saved, beside the saved ones, and stores nothing', async () => {
+    const saved = await invoker.run(useCases.getFormMailSettings, admin, {});
+    const preview = (when?: object, text = 'Van {{field:email}}') =>
+      invoker.run(useCases.previewFormMail, admin, {
+        formId: FORM,
+        locale: 'nl',
+        values: { email: 'v@example.org', topic: 'other', contact_only: true },
+        draft: {
+          ...(when ? { when } : {}),
+          template: { override: { text: { nl: text } } },
+        },
+      } as never);
+    expect((await preview()).draft).toEqual({
+      matches: true,
+      copy: {
+        subject: 'Nieuwe formulierinzending',
+        text: 'Van v@example.org',
+        sources: { subject: 'platform', text: 'local' },
+      },
+    });
+    const question = { op: 'equals', fieldId: 'topic', value: 'question' };
+    expect((await preview(question)).draft?.matches).toBe(false);
+    expect((await preview()).actions).toHaveLength(2);
+    await expect(preview({ ...question, fieldId: 'gone' })).rejects.toMatchObject({
+      code: 'invalid_input',
+    });
+    await expect(preview(undefined, '{{field:gone}}')).rejects.toMatchObject({
+      code: 'invalid_input',
+    });
+    expect(await invoker.run(useCases.getFormMailSettings, admin, {})).toEqual(saved);
+    expect(events()).toHaveLength(0);
+  });
   it('keeps recipients private and refuses visitor routing, headers and broken typed references', async () => {
     const publicForm = await invoker.run(
       useCases.getForm,

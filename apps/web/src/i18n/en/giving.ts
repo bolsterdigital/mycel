@@ -331,7 +331,8 @@ export const giving = {
   'admin.forms.whenSend': 'When should this notification go out?',
   'admin.forms.insertField': 'Insert field',
   'admin.forms.sendTestMail': 'Send a test mail to myself',
-  'admin.forms.testMailHint': 'Use sample data. The test goes to your verified account email.',
+  'admin.forms.testMailHint':
+    'The test mail has the saved text with these answers. It goes to your verified account email.',
   'admin.forms.testMail.queued': 'Test mail queued.',
   'admin.forms.testMail.duplicate': 'This request already queued a test mail.',
   'admin.forms.testMail.unverified':
@@ -340,6 +341,11 @@ export const giving = {
   'admin.forms.testMailLimited':
     'The hourly test mail limit has been reached. Try again next hour.',
   'admin.forms.previewNotification': 'Preview',
+  'admin.forms.allNotifications': 'All notifications',
+  'admin.forms.removeNotification': 'Delete notification',
+  'admin.forms.removeNotification.question': 'Delete this notification? Submissions are kept.',
+  'admin.forms.tryNotification':
+    'Fill in answers and see what the mail says. The preview includes what you have not saved yet.',
   'admin.forms.recipients': 'Recipients',
   'admin.forms.confirmation': 'Opt-in confirmation',
   'admin.forms.feeds': 'Feeds',

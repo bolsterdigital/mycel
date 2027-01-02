@@ -7,6 +7,7 @@ import { outlineProblems } from '../admin/outline';
 import { expectNoAxeViolations } from '../axe';
 import { withInvoker } from '../invoker';
 import { layoutGate, NARROW, setTextSize } from '../layout';
+import { readIn, writeBoth } from './panel';
 
 export type MailFixture = ReturnType<typeof mailFixture>;
 export function mailFixture(slug: string) {
@@ -50,26 +51,43 @@ export async function authorMail(
   await receipt.locator('.ui-actions button[type="submit"]').click();
   await expect(page.locator('[role="alert"]')).toHaveCount(0);
 
-  const draft = panel.locator('#mail-new');
-  await draft.locator('a').click();
+  await panel.locator('#mail-new a').click();
+  // A notification has a page of its own, under the same tabs.
+  const own = page.locator('#form-notification');
+  const all = page.locator('button[name="leave"][value="notifications"]');
+  const save = own.locator('#settings-editor .ui-actions button:not([formaction])').first();
+  await expect(page.locator('main .ui-subnav [aria-current="page"]')).toHaveText(
+    locale === 'nl' ? 'Meldingen' : 'Notifications'
+  );
   for (const [index, address] of fixture.team.entries()) {
-    await draft.locator('[name="recipient"]').nth(index).fill(address);
+    await own.locator('[name="recipient"]').nth(index).fill(address);
   }
-  const condition = draft.locator('details:has([name="when.mode"])');
+  const condition = own.locator('details:has([name="when.mode"])');
   await expect(condition.locator('summary')).toContainText(locale === 'nl' ? 'Altijd' : 'Always');
   await condition.locator('summary').click();
-  await draft.locator('[name="when.mode"]').selectOption('atom');
-  await draft.locator('[name="when.0.field"]').selectOption({
+  await own.locator('[name="when.mode"]').selectOption('atom');
+  await own.locator('[name="when.0.field"]').selectOption({
     label: locale === 'nl' ? 'Onderwerp' : 'Subject',
   });
-  await draft.locator('[name="when.0.optionValue"]').selectOption({
+  await own.locator('[name="when.0.optionValue"]').selectOption({
     label: locale === 'nl' ? 'Waarneming' : 'Sighting',
   });
-  await draft.locator('[name="subject.nl"]').fill(fixture.notification);
-  await draft.locator('[name="subject.en"]').fill('Sighting');
-  await draft.locator('[name="text.nl"]').fill('Van {{field:naam}}\n{{answers}}');
-  await draft.locator('button[type="submit"]').click();
+  // An empty text says in grey what the mail gets instead, in its own language.
+  await readIn(own, 'en');
+  await expect(own.locator('[name="subject.en"]')).toHaveAttribute(
+    'placeholder',
+    'New form submission'
+  );
+  await writeBoth(own, 'subject', fixture.notification, 'Sighting');
+  await own.locator('[name="text.nl"]').fill('Van {{field:naam}}\n{{answers}}');
+  // Leaving asks about it, and what was typed is still there.
+  await all.click();
+  await page.locator('#settings-leave [value="stay"]').click();
+  await expect(own.locator('[name="recipient"]').nth(1)).toHaveValue(fixture.team[1]!);
+  await save.click();
+  await expect(page).toHaveURL(/\/notifications\/notification-[a-f0-9-]+\?(.*&)?saved=1/);
   await expect(page.locator('[role="alert"]')).toHaveCount(0);
+  await all.click();
 
   await panel.screenshot({ path: test.info().outputPath(`form-mail-off-${locale}.png`) });
   // The notification is switched on, and the row still says that nothing leaves.
@@ -97,43 +115,54 @@ export async function authorMail(
   await setTextSize(page, '200%');
   await layoutGate(page, 'form mail at rest at 320px / 200%', '#form-notifications');
   await setTextSize(page, '100%');
-  await saved.locator('a[href*="editMail=action"]').click();
-  await expect(saved.locator('[name="recipient"]').nth(1)).toHaveValue(fixture.team[1]!);
-  await expect(saved.locator('[name="subject.en"]')).toHaveValue('Sighting');
+  await saved.locator('a').click();
+  await expect(own.locator('[name="recipient"]').nth(1)).toHaveValue(fixture.team[1]!);
+  await expect(own.locator('[name="subject.en"]')).toHaveValue('Sighting');
 
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.screenshot({
+    path: test.info().outputPath(`form-mail-${locale}-1280.png`),
+    fullPage: true,
+  });
+  await page.setViewportSize(NARROW);
   await setTextSize(page, '200%');
-  await layoutGate(page, 'form mail actions at 320px / 200%', '#form-notifications');
+  await layoutGate(page, 'a notification at 320px / 200%', 'main');
   expect(await outlineProblems(page)).toEqual([]);
-  const group = saved.locator('.ui-actions');
-  for (const action of await group.locator('.ui-button').all()) {
-    const box = await action.boundingBox();
-    expect(box?.width).toBeGreaterThanOrEqual(44);
-    expect(box?.height).toBeGreaterThanOrEqual(44);
-    expect(await action.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-  }
   await expectNoAxeViolations(page);
   const shot = test.info().outputPath(`form-mail-${locale}-320-200.png`);
-  await group.screenshot({ path: shot });
+  await own.screenshot({ path: shot });
   await test.info().attach('form-mail-320-200', { path: shot, contentType: 'image/png' });
 
-  await group.locator('button[value^="preview:"]').click();
-  await page.locator('#settings-leave [value="discard"]').click();
   const sample = page.locator('#form-mail-preview');
-  await sample.locator('[name="locale"]').selectOption('nl');
+  const text = own.locator('[name="text.nl"]');
+  const stored = await text.inputValue();
+  await text.fill('Nog niet opgeslagen: {{field:naam}}');
   await sample.locator('[name="sample.email"]').fill(fixture.matched);
   await sample.locator('[name="sample.naam"]').fill('Ada');
   await sample.locator('[name="sample.onderwerp"]').selectOption('waarneming');
   await sample.locator('[name="sample.wat_zag_je"]').fill('Een otter in de stad');
-  await sample
-    .getByRole('button', {
-      name: locale === 'nl' ? 'Proef zonder verzending' : 'Test without sending',
-      exact: true,
-    })
-    .click();
+  const tryIt = sample.getByRole('button', {
+    name: locale === 'nl' ? 'Proef zonder verzending' : 'Test without sending',
+    exact: true,
+  });
+  await tryIt.click();
+  // The words as typed, which the page still holds.
+  await expect(sample.locator('article')).toContainText('Nog niet opgeslagen: Ada');
+  await expect(text).toHaveValue('Nog niet opgeslagen: {{field:naam}}');
+  await text.fill(stored);
+  await tryIt.click();
   await expect(sample.locator('article')).toContainText('Van Ada');
+  // Everything is as stored again, so leaving asks nothing.
+  await all.click();
+  await expect(saved).toBeInViewport();
+  await saved.locator('a').click();
+  await sample.locator('[name="sample.email"]').fill(fixture.matched);
+  await sample.locator('[name="sample.naam"]').fill('Ada');
+  await sample.locator('[name="sample.onderwerp"]').selectOption('waarneming');
+  await sample.locator('[name="sample.wat_zag_je"]').fill('Een otter in de stad');
 
   await setTextSize(page, '200%');
-  const controls = sample.locator('.ui-actions');
+  const controls = sample.locator('.ui-actions').last();
   await layoutGate(page, 'preview and test mail at 320px / 200%', '#form-mail-preview');
   expect(await controls.locator('.ui-button').allTextContents()).toEqual(
     locale === 'nl'

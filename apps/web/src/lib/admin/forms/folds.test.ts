@@ -9,7 +9,8 @@ import { render } from 'svelte/server';
 import type { FormDefinition, FormField, FormMailAction, FormMailTemplate } from '@mycel/core';
 import Condition from './Condition.svelte';
 import Feeds from './Feeds.svelte';
-import Mail from './Mail.svelte';
+import Mail from './mail/Mail.svelte';
+import NotificationEditor from './mail/NotificationEditor.svelte';
 
 const both = (nl: string, en: string) => ({ nl, en });
 const fields: FormField[] = [
@@ -132,17 +133,44 @@ describe('the notifications of a form', () => {
       },
     }).body;
 
-  it('are rows that open their editor, with the templates in the one fold', () => {
+  const own = (props: Partial<ComponentProps<typeof NotificationEditor>> = {}) =>
+    render(NotificationEditor, {
+      props: {
+        form,
+        state: { version: 1, value: { templates: [template], forms: [] } },
+        post: '?/settings',
+        query: '',
+        locale: 'nl',
+        locales: ['nl', 'en'],
+        fallback: 'nl',
+        shown: 'nl',
+        editable: true,
+        ...props,
+      },
+    }).body;
+
+  it('say in grey what an empty text becomes: the template, or the words of Mycel', () => {
+    const grey = (body: string, name: string) =>
+      new RegExp(`name="${name}"[^>]*placeholder="([^"]*)"`).exec(body)?.[1];
+    expect(grey(own(), 'subject.en')).toBe('New form submission');
+    expect(grey(own(), 'subject.nl')).toBe('Nieuwe formulierinzending');
+    expect(grey(own({ action: notification }), 'subject.en')).toBe('Hi');
+  });
+  it('have no fold in a fold on their own page', () => {
+    for (const action of [undefined, notification])
+      expect(folds(own({ action })).filter(({ depth }) => depth > 1)).toEqual([]);
+  });
+  it('are rows that lead to their page, with the templates in the one fold', () => {
     const body = html('');
     expect(folds(body)).toEqual([
       { label: 'Herbruikbare templates', current: 'news', open: false, depth: 1 },
     ]);
-    expect(body).toMatch(/href="[^"]*editMail=action%3An1#form-notifications"/);
+    expect(body).toMatch(/href="[^"]*\/settings\/notifications\/n1"/);
     expect(body).toContain('Aan · Onderwerp gelijk aan Waarneming');
     // A form that asks for an opt-in and still has a receipt says so in sight.
     expect(body).toMatch(/href="[^"]*editMail=receipt#form-notifications"/);
   });
-  it.each(['confirmation', 'receipt', 'action:n1', 'new', 'template:news', 'template:'])(
+  it.each(['confirmation', 'receipt', 'template:news', 'template:'])(
     'have no fold in a fold while %s is edited',
     (edit) => {
       const found = folds(html(edit));
@@ -152,14 +180,19 @@ describe('the notifications of a form', () => {
     }
   );
   it('offer a template only where there is one', () => {
-    expect(html('action:n1')).toMatch(/<option value="news" selected[^>]*>news/);
+    expect(own({ action: notification })).toMatch(/<option value="news" selected[^>]*>news/);
     const none = { version: 1, value: { templates: [], forms: [] } };
-    expect(html('new', { state: none })).not.toContain('name="templateId"');
+    expect(own({ state: none })).not.toContain('name="templateId"');
   });
   it('show someone who may only read everything there is, in no more than one fold', () => {
     const body = html('', { editable: false });
-    expect(body).toContain('value="desk@example.org"');
+    // An address breaks after its @.
+    expect(body).toMatch(/desk@(<!--.*?-->|<wbr\/?>)*example\.org/);
     expect(body).not.toContain('editMail=');
+    expect(body).not.toContain('notifications/new');
+    const page = own({ action: notification, editable: false });
+    expect(page).toContain('value="desk@example.org"');
+    expect(page).not.toContain('removeAction');
     expect(folds(body).filter(({ depth }) => depth > 1)).toEqual([]);
   });
 });

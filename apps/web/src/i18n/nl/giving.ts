@@ -339,7 +339,7 @@ export const giving: Partial<Record<UiKey, string>> = {
   'admin.forms.insertField': 'Veld invoegen',
   'admin.forms.sendTestMail': 'Stuur mij een testmail',
   'admin.forms.testMailHint':
-    'Gebruik proefgegevens. De test gaat naar het geverifieerde e-mailadres van je account.',
+    'De testmail bevat de opgeslagen tekst met deze antwoorden. Hij gaat naar het geverifieerde e-mailadres van je account.',
   'admin.forms.testMail.queued': 'Testmail staat in de wachtrij.',
   'admin.forms.testMail.duplicate': 'Voor dit verzoek staat al een testmail in de wachtrij.',
   'admin.forms.testMail.unverified':
@@ -348,6 +348,12 @@ export const giving: Partial<Record<UiKey, string>> = {
   'admin.forms.testMailLimited':
     'De limiet voor testmails is bereikt. Probeer het volgend uur opnieuw.',
   'admin.forms.previewNotification': 'Voorbeeld',
+  'admin.forms.allNotifications': 'Alle meldingen',
+  'admin.forms.removeNotification': 'Melding verwijderen',
+  'admin.forms.removeNotification.question':
+    'Deze melding verwijderen? Inzendingen blijven bewaard.',
+  'admin.forms.tryNotification':
+    'Vul antwoorden in en kijk wat er in de mail komt. Het voorbeeld neemt ook wat je nog niet hebt opgeslagen.',
   'admin.forms.recipients': 'Ontvangers',
   'admin.forms.confirmation': 'Opt-inbevestiging',
   'admin.forms.feeds': 'Feeds',

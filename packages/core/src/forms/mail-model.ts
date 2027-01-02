@@ -18,7 +18,7 @@ const Text = z.string().trim().min(1).max(MAX_MAIL_TEXT);
 const Copy = z.object({ subject: localized(Subject), text: localized(Text) }).strict();
 export const FormMailTemplate = Copy.extend({ id: Id }).strict();
 export type FormMailTemplate = z.infer<typeof FormMailTemplate>;
-const TemplateRef = z
+export const FormMailTemplateRef = z
   .object({
     templateId: Id.optional(),
     // A local locale/value overrides only that locale/value, not the whole inherited template.
@@ -40,7 +40,7 @@ export const FormMailAction = z
     when: FieldPredicate.optional(),
     // Notifications use the approved fixed set. Receipts always use the validated email field.
     recipients: z.array(EmailAddress).max(8),
-    template: TemplateRef,
+    template: FormMailTemplateRef,
   })
   .strict()
   .refine((a) => (a.kind === 'notification' ? a.recipients.length > 0 : !a.recipients.length))
@@ -50,7 +50,7 @@ export const FormMailConfig = z
   .object({
     formId: z.string().guid(),
     enabled: z.boolean(),
-    confirmation: TemplateRef.optional(),
+    confirmation: FormMailTemplateRef.optional(),
     actions: z.array(FormMailAction).max(8),
   })
   .strict()
