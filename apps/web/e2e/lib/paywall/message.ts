@@ -175,6 +175,42 @@ async function duskFollowsReading(page: Page) {
   await page.emulateMedia({ reducedMotion: null });
 }
 
+/**
+ * In the light and the dark palette, what stands around the card is no lighter than the page was:
+ * the dark behind the sheet over that page, or the band and with it the end of the dusk. Painted
+ * on a canvas, so the browser does the mixing and any notation of a colour will do. A picture of
+ * both, because axe and a contrast table only see the text in the card.
+ */
+async function darkensThePage(page: Page, label: string) {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    const [before, after] = await page.locator('.wall').evaluate((wall) => {
+      const ink = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+      const paint = (colour: string, opacity = 1) => {
+        ink.globalAlpha = opacity;
+        ink.fillStyle = colour;
+        ink.fillRect(0, 0, 1, 1);
+        return [...ink.getImageData(0, 0, 1, 1).data].slice(0, 3);
+      };
+      const body = paint(getComputedStyle(document.body).backgroundColor);
+      const dark = wall.matches(':popover-open')
+        ? getComputedStyle(wall, '::backdrop')
+        : getComputedStyle(wall.closest('.wall-band')!);
+      return [body, paint(dark.backgroundColor, Number(dark.opacity))];
+    });
+    const light = (rgb: number[]) => Math.max(...rgb);
+    expect(
+      light(after!),
+      `${label}, ${colorScheme}: ${after} around the card on a page of ${before}`
+    ).toBeLessThanOrEqual(light(before!));
+    await page.evaluate(() => new Promise((done) => setTimeout(done, 250)));
+    await page.screenshot({
+      path: test.info().outputPath(`paywall-${label}-${colorScheme}.png`),
+    });
+  }
+  await page.emulateMedia({ colorScheme: null });
+}
+
 const forget = (page: Page) => page.evaluate(() => localStorage.clear());
 
 export async function exercisePaywallMessage(page: Page, project: string): Promise<void> {
@@ -227,6 +263,7 @@ export async function exercisePaywallMessage(page: Page, project: string): Promi
   await expect(wall).toHaveAttribute('popover', 'manual');
   expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
   await page.waitForTimeout(600);
+  await darkensThePage(page, 'sheet');
   await look(page, 'closable');
   await page.goto(at('een'));
   await readOn(page);
@@ -258,6 +295,7 @@ export async function exercisePaywallMessage(page: Page, project: string): Promi
   await expect(end('twee')).toBeHidden();
   await duskFollowsReading(page);
   await wall.scrollIntoViewIfNeeded();
+  await darkensThePage(page, 'limit');
   await look(page, 'metered newsletter');
   // Another tab of the article read for free stays open.
   await page.goto(at('een'));
@@ -303,6 +341,7 @@ export async function exercisePaywallMessage(page: Page, project: string): Promi
   await page.goto(at('besloten'));
   await expect(wall.getByRole('link', { name: /^(Word lid|Bekijk het)/ })).toBeVisible();
   await wall.scrollIntoViewIfNeeded();
+  await darkensThePage(page, 'closed');
   await look(page, 'wall');
 
   // A browser that keeps nothing: every article is the first one.

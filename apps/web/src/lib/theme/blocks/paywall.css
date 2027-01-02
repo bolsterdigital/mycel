@@ -4,14 +4,21 @@
    theme keeps its contrast. The card is its own container: in a narrow one the same parts stand at
    the start of the line and the field and its button each take a row.
 
+   The dark around the card is the one colour that is no pair of the theme: near black with a trace
+   of the main colour. A mix of the text colour is dark on a light page only, and lit the article
+   up in the dark palette. On a dark page the card hardly differs from it, hence the card's line.
+
    The band darkens the last readable lines by a scroll-driven animation: not at all until the top
    of the band is halfway up the window, so whoever gets there reads them at full contrast, and
    again after scrolling back. A browser without those timelines shows the band without that dusk,
    and with reduced motion or forced colours there is no dark at all. Rejected: a script for it,
    because the wall on a closed article has none, and a fixed gradient, which makes the last lines
    unreadable before anyone has read them. */
+.wall-band,
+.wall {
+  --wall-ink: color-mix(in srgb, var(--color-primary-bg) 6%, #000);
+}
 .wall-band {
-  --wall-ink: color-mix(in srgb, var(--color-body-fg) 90%, var(--color-primary-bg));
   position: relative;
   clear: both;
   margin-block: var(--space-4);
@@ -297,7 +304,9 @@
   }
   .wall-band[data-dark] .wall {
     inline-size: min(100%, 36rem);
-    box-shadow: 0 1.5rem 4rem rgb(0 0 0 / 0.35);
+    box-shadow:
+      0 0 0 1px var(--wall-line),
+      0 1.5rem 4rem rgb(0 0 0 / 0.35);
   }
   .wall-band[data-dark]::before {
     content: '';
@@ -338,11 +347,13 @@
   padding: 0;
   border: 0;
   border-radius: 1.25rem 1.25rem 0 0;
-  box-shadow: 0 -1.5rem 4rem rgb(0 0 0 / 0.28);
+  box-shadow:
+    0 0 0 1px var(--wall-line),
+    0 -1.5rem 4rem rgb(0 0 0 / 0.28);
 }
 .wall[popover]::backdrop {
-  background: color-mix(in srgb, var(--color-body-fg) 90%, var(--color-primary-bg));
-  opacity: 0.8;
+  background: var(--wall-ink);
+  opacity: 0.72;
   pointer-events: none;
 }
 .wall[popover] .wall-close {
