@@ -178,6 +178,8 @@ async function duskFollowsReading(page: Page) {
 const forget = (page: Page) => page.evaluate(() => localStorage.clear());
 
 export async function exercisePaywallMessage(page: Page, project: string): Promise<void> {
+  // A site is made, five cards are measured at three sizes, and it runs after the membership flows.
+  test.setTimeout(90_000);
   const { origin, set: save, grantTier, formId } = await site(project);
   // A page a reader has open or cached keeps the old form for at most a minute.
   const cdp = await page.context().newCDPSession(page);
