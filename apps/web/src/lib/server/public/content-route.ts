@@ -59,6 +59,14 @@ export function localeOf(
   return prefix !== site.defaultLocale && site.locales.includes(prefix) ? prefix : null;
 }
 
+/**
+ * Whether the pages of a route have their language in the address. Then the whole page goes by it,
+ * the menu and the footer too, and nothing of it depends on what the browser asks for. The folder
+ * decides and not a list of routes: a list is what the podcast and payment pages were left out of.
+ */
+export const hasLocaleInPath = (routeId: string | null): boolean =>
+  !!routeId?.includes('/[[locale=locale]]/');
+
 /** The thank-you path of an item: `/thanks` for the homepage, else its path plus `/thanks`. */
 export function thanksPath(
   item: { type: ContentType; slug: string },
