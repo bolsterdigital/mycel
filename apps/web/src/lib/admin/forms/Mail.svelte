@@ -1,21 +1,11 @@
 <!-- Private mail settings stay versioned. A contact receipt and subscription opt-in copy
      have separate roles, so turning off a receipt cannot turn off double opt-in. One part is
-     edited at a time and stands in sight; a notification at rest is a navigation row, as a field
-     of the form is. Folded are the templates, which most forms have none of, the condition and
-     the spare places for recipients. Rejected: a fold per notification, a press to find the
-     button that opens it, and folds in there for its condition and its template. -->
+     edited at a time and stands in sight; a notification is a row that leads to its own page
+     (NotificationEditor.svelte). Folded are the templates, which most forms have none of, and a
+     condition. -->
 <script lang="ts">
   import '../navigation/menu-list.css';
-  import {
-    Actions,
-    Button,
-    Checkbox,
-    Field,
-    Fieldset,
-    Fold,
-    Notice,
-    RowAction,
-  } from '../ui/index.js';
+  import { Actions, Button, Checkbox, Field, Fold, Notice, RowAction } from '../ui/index.js';
   import { fill, ui } from '../../../i18n/index.js';
   import {
     JOINING_KINDS,
@@ -73,7 +63,6 @@
       code: `{{field:${field.id ?? field.name}}}`,
     }))
   );
-  const answers = $derived({ label: t('admin.forms.allAnswers'), code: '{{answers}}' });
   /** Whether mail really leaves: an action can be on while the form's mail is off. */
   const leaves = (action: FormMailAction) =>
     t(
@@ -92,9 +81,6 @@
     ].join(' · ');
   const visible = (section: string) => !editable || edit === section;
   const posted = $derived(draft?.fields);
-  const missingAction = $derived(
-    edit.startsWith('action:') && !notifications.some((action) => 'action:' + action.id === edit)
-  );
   const missingTemplate = $derived(
     edit.startsWith('template:') &&
       edit !== 'template:' &&
@@ -180,46 +166,19 @@
   {#if notifications.length}
     <ul class="ui-menu-list" role="list">
       {#each notifications as action (action.id)}
-        {@const section = 'action:' + action.id}
-        {@const title = action.recipients.join(', ')}
         <li id="mail-{action.id}">
-          {#if visible(section)}
-            <div class="ui-menu-item">
-              <h4>
-                {#each title.split(/(?<=@)/) as part, i}{#if i}<wbr />{/if}{part}{/each}
-              </h4>
-              {@render editNotification(action)}
-            </div>
-          {:else}
-            <div class="ui-menu-item navigation">
-              <RowAction {title} {...go('edit:' + section)}>
-                {facts(action)}
-                {#snippet actions()}
-                  <Button
-                    variant="link"
-                    {...go('preview:' + action.id)}
-                    aria-label="{t('admin.forms.previewNotification')}, {title}"
-                    >{t('admin.forms.previewNotification')}</Button
-                  >
-                {/snippet}
-              </RowAction>
-            </div>
-          {/if}
+          <div class="ui-menu-item navigation">
+            <RowAction title={action.recipients.join(', ')} {...go('notification:' + action.id)}
+              >{facts(action)}</RowAction
+            >
+          </div>
         </li>
       {/each}
     </ul>
   {/if}
-  {#if missingAction}
-    {@render editNotification(undefined)}
-  {/if}
-  {#if editable && ((config?.actions.length ?? 0) < 8 || edit === 'new')}
+  {#if editable && (config?.actions.length ?? 0) < 8}
     <div id="mail-new">
-      {#if edit === 'new'}
-        <h4>{t('admin.forms.newAction')}</h4>
-        {@render editNotification(undefined)}
-      {:else}
-        {@render destination('edit:new', t('admin.forms.newAction'))}
-      {/if}
+      {@render destination('notification:new', t('admin.forms.newAction'))}
     </div>
   {/if}
 
@@ -295,12 +254,7 @@
   {#if command}<input type="hidden" name="command" value={command} />{/if}
 {/snippet}
 
-{#snippet copyFields(
-  id: string,
-  value: FormMailAction['template']['override'],
-  allowTokens = true,
-  allAnswers = false
-)}
+{#snippet copyFields(id: string, value: FormMailAction['template']['override'], allowTokens = true)}
   <CopyFields
     id="{id}-subject"
     prefix="subject"
@@ -318,14 +272,14 @@
     {locale}
     {locales}
     value={copy('text', value?.text)}
-    insert={allowTokens ? [...(allAnswers ? [answers] : []), ...tokens] : []}
+    insert={allowTokens ? tokens : []}
     {editable}
     multiline
   />
 {/snippet}
 
-{#snippet reference(id: string, ref?: FormMailAction['template'], allAnswers = false)}
-  {@render copyFields(id, ref?.override, true, allAnswers)}
+{#snippet reference(id: string, ref?: FormMailAction['template'])}
+  {@render copyFields(id, ref?.override)}
   {@const chosen = posted ? posted.templateId : ref?.templateId}
   {#if state.value.templates.length || chosen}
     <Field
@@ -373,78 +327,6 @@
     />
     <Actions><Button disabled={!editable}>{t('admin.forms.save')}</Button></Actions>
   </form>
-{/snippet}
-
-{#snippet editNotification(action?: FormMailAction)}
-  {@const id = action ? `mail-${action.id}` : 'mail-new'}
-  {@const recipients = draft?.recipients ?? action?.recipients ?? []}
-  {@const visible = Math.min(Math.max(2, (action?.recipients.length ?? 0) + 1), 8)}
-  <form {...editor}>
-    {@render base('action')}
-    <input type="hidden" name="id" value={posted?.id ?? action?.id ?? ''} />
-    <Checkbox
-      id="{id}-enabled"
-      name="enabled"
-      label={t('admin.forms.sendNotification')}
-      checked={posted ? posted.enabled === 'on' : (action?.enabled ?? true)}
-      disabled={!editable}
-    />
-    <Fieldset legend={t('admin.forms.recipients')}>
-      {#each Array.from({ length: visible }, (_, index) => index) as index}
-        {@render recipient(id, recipients, index)}
-      {/each}
-      {#if visible < 8 && editable}
-        <Fold
-          label={t('admin.forms.moreRecipients')}
-          open={recipients.slice(visible).some(Boolean)}
-        >
-          {#each Array.from({ length: 8 - visible }, (_, offset) => visible + offset) as index}
-            {@render recipient(id, recipients, index)}
-          {/each}
-        </Fold>
-      {/if}
-    </Fieldset>
-    <Condition
-      fold
-      scope={id}
-      prefix="when"
-      label={t('admin.forms.whenSend')}
-      {locale}
-      {fallback}
-      fields={form.fields}
-      value={action?.when}
-      {posted}
-    />
-    <p class="ui-hint">{t('admin.forms.notificationHint')}</p>
-    {@render reference(id, action?.template, true)}
-    <Actions stack>
-      <Button disabled={!editable}>{t('admin.forms.save')}</Button>
-      {#if action}
-        {@render destination('preview:' + action.id, t('admin.forms.previewNotification'))}
-        <Button
-          name="remove"
-          value="removeAction"
-          formnovalidate
-          disabled={!editable}
-          variant="secondary"
-        >
-          {t('admin.forms.remove')}
-        </Button>
-      {/if}
-    </Actions>
-  </form>
-{/snippet}
-
-{#snippet recipient(id: string, recipients: string[], index: number)}
-  <Field
-    id="{id}-recipient-{index}"
-    name="recipient"
-    type="email"
-    label={`${t('admin.forms.recipientAddress')} ${index + 1}`}
-    {locale}
-    value={recipients[index] ?? ''}
-    readonly={!editable}
-  />
 {/snippet}
 
 <style>

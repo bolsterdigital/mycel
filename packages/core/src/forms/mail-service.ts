@@ -7,12 +7,18 @@ import { defineUseCase } from '../registry.js';
 import { jobKey } from '../jobs/types.js';
 import { intentKey } from '../mailing/send-attempts.js';
 import { exampleId } from '../util/ids.js';
-import { evaluateFields, predicateMatches } from './fields.js';
+import {
+  evaluateFields,
+  FieldPredicate,
+  predicateMatches,
+  validPredicateReferences,
+} from './fields.js';
 import { RawValues } from './model.js';
 import { Locale } from '../i18n/locale.js';
 import {
   FormMailSettings,
   FormMailState,
+  FormMailTemplateRef,
   ResolvedFormMail,
   validMailPredicate,
 } from './mail-model.js';
@@ -72,13 +78,25 @@ export const previewFormMail = defineUseCase({
   kind: 'query',
   requires: 'mailing:read',
   description:
-    'Preview effective action copy and inheritance from validated synthetic values without sending mail.',
-  input: z.object({ formId: z.string().guid(), locale: Locale, values: RawValues }).strict(),
+    'Preview effective action copy and inheritance from validated synthetic values without sending mail. With `draft`, also the copy and condition of a notification that is not saved yet.',
+  input: z
+    .object({
+      formId: z.string().guid(),
+      locale: Locale,
+      values: RawValues,
+      draft: z
+        .object({ when: FieldPredicate.optional(), template: FormMailTemplateRef })
+        .strict()
+        .optional(),
+    })
+    .strict(),
   output: z.object({
     confirmation: ResolvedFormMail.nullable(),
     actions: z.array(
       z.object({ actionId: z.string(), matches: z.boolean(), copy: ResolvedFormMail })
     ),
+    /** `matches` says only whether the condition holds: a draft is neither on nor off. */
+    draft: z.object({ matches: z.boolean(), copy: ResolvedFormMail }).optional(),
   }),
   examples: [
     {
@@ -98,7 +116,18 @@ export const previewFormMail = defineUseCase({
     const { value } = await ctx.formMail.get();
     const config = value.forms.find((f) => f.formId === form.id);
     const byId = mailValues(form, evaluated.values);
+    const { draft } = input;
+    if (draft?.when && !validPredicateReferences(draft.when, form.fields, true))
+      throw new UseCaseError('invalid_input', 'forms.mail.condition.invalid');
     return {
+      ...(draft
+        ? {
+            draft: {
+              matches: !draft.when || predicateMatches(draft.when, byId),
+              copy: resolveFormMail(value, draft.template, form, input.locale, evaluated.values),
+            },
+          }
+        : {}),
       confirmation: config?.confirmation
         ? resolveFormMail(
             value,

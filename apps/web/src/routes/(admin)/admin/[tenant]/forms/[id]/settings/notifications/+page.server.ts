@@ -5,5 +5,4 @@ export const load = loadForm;
 export const actions = {
   settings: shared.settings,
   preview: shared.preview,
-  sendTest: shared.sendTest,
 };

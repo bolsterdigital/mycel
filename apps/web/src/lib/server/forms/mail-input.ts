@@ -2,6 +2,7 @@
 // In particular, toggling delivery must keep copy, recipients, conditions and action IDs.
 import { UseCaseError, type FormMailAction, type FormMailSettings } from '@mycel/core';
 import { text } from '../admin/admin-actions.js';
+import { canonical } from './draft.js';
 import { checked, localizedInput, predicate } from './input.js';
 
 function mailCopy(data: FormData, old?: FormMailAction['template']['override']) {
@@ -10,6 +11,50 @@ function mailCopy(data: FormData, old?: FormMailAction['template']['override']) 
     text: localizedInput(data, 'text', old?.text),
   };
 }
+
+/** What a notification says and when, as typed: the part its preview needs, saved or not. */
+export const mailDraft = (data: FormData, old?: FormMailAction) => ({
+  when: predicate(data, 'when'),
+  template: reference(data, old?.template),
+});
+
+/**
+ * Whether leaving a mail editor loses nothing: saving it would change nothing in what is stored, or
+ * it adds a notification nobody typed in. Input that cannot be saved counts as a change.
+ */
+export function mailUntouched(data: FormData, saved: FormMailSettings, formId: string): boolean {
+  if (text(data, 'command') === 'action' && !text(data, 'id'))
+    return (
+      checked(data, 'enabled') &&
+      !text(data, 'when.mode') &&
+      ![...data].some(
+        ([key, value]) => /^(recipient$|templateId$|subject\.|text\.)/.test(key) && value !== ''
+      )
+    );
+  const own = (value: FormMailSettings) =>
+    canonical({
+      templates: [...value.templates].sort((a, b) => (a.id < b.id ? -1 : 1)),
+      form: filled(value.forms.find((entry) => entry.formId === formId) ?? { ...OFF, formId }),
+    });
+  try {
+    return own(changeFormMail(saved, formId, data)) === own(saved);
+  } catch {
+    return false;
+  }
+}
+
+/** Without the objects that hold nothing: a post gives empty texts where nothing was stored. */
+function filled(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(filled);
+  if (!value || typeof value !== 'object') return value;
+  const kept = Object.entries(value)
+    .map(([key, part]) => [key, filled(part)] as const)
+    .filter(([, part]) => part !== undefined);
+  return kept.length ? Object.fromEntries(kept) : undefined;
+}
+
+/** The mail of a form nobody set up yet. */
+const OFF = { enabled: false, actions: [] };
 
 function reference(data: FormData, old?: FormMailAction['template']) {
   const templateId = text(data, 'templateId');
@@ -31,9 +76,8 @@ export function changeFormMail(saved: FormMailSettings, formId: string, data: Fo
   }
 
   const config = settings.forms.find((entry) => entry.formId === formId) ?? {
+    ...structuredClone(OFF),
     formId,
-    enabled: false,
-    actions: [],
   };
   if (command === 'mailSettings') {
     config.enabled = checked(data, 'enabled');

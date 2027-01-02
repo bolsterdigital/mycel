@@ -10,19 +10,16 @@ export function mailEditor(
 ) {
   const config = mail.value.forms.find((entry) => entry.formId === form.id);
   const joins = JOINING_KINDS.includes(form.kind);
-  if (key === 'delivery' || key === 'new') return key;
+  if (key === 'delivery') return key;
   if (
     draft &&
-    ((draft.fields.command === 'action' && key === 'action:' + draft.fields.id) ||
-      (draft.fields.command === 'template' && key === 'template:' + draft.fields.id) ||
+    ((draft.fields.command === 'template' && key === 'template:' + draft.fields.id) ||
       (draft.fields.command === 'receipt' && key === 'receipt') ||
       (draft.fields.command === 'confirmation' && key === 'confirmation'))
   )
     return key;
   if (key === 'confirmation' && joins) return key;
   if (key === 'receipt' && (!joins || config?.actions.some((item) => item.kind === 'receipt')))
-    return key;
-  if (config?.actions.some((item) => item.kind === 'notification' && key === 'action:' + item.id))
     return key;
   if (key === 'template:' || mail.value.templates.some((item) => key === 'template:' + item.id))
     return key;
@@ -57,16 +54,14 @@ export function settingsDestination(base: string, context: URLSearchParams, targ
     case 'inventory':
       return base.slice(0, base.lastIndexOf('/') + 1) + '#form-' + base.split('/').at(-1);
   }
-  for (const [prefix, parameter, anchor] of [
-    ['edit:', 'editMail', '#form-notifications'],
-    ['preview:', 'mailAction', '#form-mail-preview'],
-  ] as const) {
-    if (target.startsWith(prefix) && target.length > prefix.length) {
-      const query = new URLSearchParams(context);
-      query.set(parameter, target.slice(prefix.length));
-      return base + '/settings/notifications?' + query + anchor;
-    }
-  }
+  const [, kind, key] = /^(edit|notification):(.+)$/.exec(target) ?? [];
+  if (!key) return;
+  // A notification has a page of its own; `new` is the one that is being added.
+  if (kind === 'notification')
+    return `${base}/settings/notifications/${encodeURIComponent(key)}${suffix}`;
+  const query = new URLSearchParams(context);
+  query.set('editMail', key);
+  return `${base}/settings/notifications?${query}#form-notifications`;
 }
 
 export interface SettingsDraft {

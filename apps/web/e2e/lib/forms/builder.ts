@@ -13,21 +13,7 @@ import { asOwner, withInvoker } from '../invoker';
 import { layoutGate, NARROW, setTextSize } from '../layout';
 import { forwarded, login } from '../login';
 import { authorMail, expectMailDelivery, mailFixture } from './mail';
-
-/** Show the texts of one language in the panel; those of the others stay in the form, unseen. */
-export const readIn = (panel: Locator, lang: string) =>
-  panel.locator(`.text-language label:has([value="${lang}"])`).click();
-
-/** Write the same text in both languages of the site, the default one last, so it is the one shown. */
-export async function writeBoth(panel: Locator, name: string, nl: string, en: string) {
-  for (const [lang, text] of [
-    ['en', en],
-    ['nl', nl],
-  ] as const) {
-    await readIn(panel, lang);
-    await panel.locator(`[name="${name}.${lang}"]`).fill(text);
-  }
-}
+import { readIn, writeBoth } from './panel';
 
 /** The fold with the width and the longest answer, opened if it is not. */
 async function openSize(panel: Locator) {

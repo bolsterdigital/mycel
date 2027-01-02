@@ -4,7 +4,8 @@ import { login } from '../login';
 import { layoutGate, setTextSize, NARROW } from '../layout';
 import { expectNoAxeViolations } from '../axe';
 import { asOwner, withInvoker } from '../invoker';
-import { selectType, writeBoth } from './builder';
+import { selectType } from './builder';
+import { writeBoth } from './panel';
 import { testTenant, closeTenantWork } from '@mycel/db/testing';
 import { uuidv7 } from '@mycel/db';
 import { systemPrincipal, useCases } from '@mycel/core';
@@ -394,7 +395,7 @@ async function exerciseFieldRows(page: Page, locale: string) {
 }
 
 async function configureMessages(page: Page) {
-  const ids = [];
+  const ids: string[] = [];
   for (const [id, subject, topic] of [
     ['question', 'Alpha', 'question'],
     ['other', 'Beta', 'other'],
@@ -408,18 +409,22 @@ async function configureMessages(page: Page) {
       await template.locator(`[name="text.${lang}"]`).fill('Hello {{field:onderwerp}}');
     }
     await template.locator('button').click();
-    const action = page.locator('#mail-new');
-    await action.locator('a').click();
+    await page.locator('#mail-new a').click();
+    const action = page.locator('#settings-editor');
     await action.locator('[name="recipient"]').first().fill('team@example.org');
     await action.locator('[name="templateId"]').selectOption(id!);
     await action.locator('details:has([name="when.mode"]) > summary').click();
     await action.locator('[name="when.mode"]').selectOption('atom');
     await action.locator('[name="when.0.field"]').selectOption('onderwerp');
     await action.locator('[name="when.0.value"]').fill(topic!);
-    await action.locator('button[type="submit"]').click();
+    await action.locator('button:not([name]):not([formaction])[type="submit"]').click();
+    await expect(page).toHaveURL(/\/notifications\/notification-[a-f0-9-]+\?(.*&)?saved=1/);
     await expect(page.locator('[role="alert"]')).toHaveCount(0);
-    const saved = page.locator('li[id^="mail-notification-"]').last();
-    ids.push((await saved.getAttribute('id'))!.slice('mail-'.length));
+    // What the template gives stands in grey where the notification has no words of its own.
+    await expect(action.locator('[name="subject.nl"]')).toHaveAttribute('placeholder', subject!);
+    ids.push(new URL(page.url()).pathname.split('/').pop()!);
+    await page.locator('button[name="leave"][value="notifications"]').click();
+    await expect(page.locator(`#mail-${ids.at(-1)}`)).toBeInViewport();
   }
   return ids;
 }

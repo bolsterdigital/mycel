@@ -6,9 +6,9 @@ import { FIELD_GROUPS, fieldGroups, fieldRowId } from '#lib/admin/forms/field-li
 import { text } from '../admin/admin-actions.js';
 import { updateDefinition } from './input.js';
 
-/** A definition as text in which the order of keys and the line ends of a post do not count. */
-const canonical = (form: FormDefinition) =>
-  JSON.stringify(form, (_, value: unknown) =>
+/** Settings as text in which the order of keys and the line ends of a post do not count. */
+export const canonical = (settings: object) =>
+  JSON.stringify(settings, (_, value: unknown) =>
     value && typeof value === 'object' && !Array.isArray(value)
       ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))
       : value
