@@ -25,6 +25,8 @@ const MARK_DAYS = 365;
 const SHEET = 0.75;
 /** The boundary counts as reached when it has come up to this share of the window. */
 const REACHED = 0.7;
+/** How long, in ms, the message waits for the page's fonts before it is measured without them. */
+const FONTS = 3000;
 
 /** @typedef {{ month: string, read: string[], closedAt: number, joined: number, paid: number }} PaywallRecord */
 
@@ -146,7 +148,10 @@ function afterConsent(start) {
 /**
  * Once the page has its stylesheet and its fonts. Safari runs a module before the stylesheet is
  * there, and a fallback font can make the message a line or two higher; measured then, a message
- * that fits as a sheet would stand in the text.
+ * that fits as a sheet would stand in the text. A font that does not come holds nothing back: after
+ * `FONTS` the page is measured as it stands.
+ * Rejected: `document.fonts.ready` alone. In Safari it is fulfilled before a font has begun to load,
+ * so the state is asked again each frame.
  */
 async function drawn() {
   for (const link of document.querySelectorAll('head link[rel="stylesheet"]'))
@@ -157,7 +162,9 @@ async function drawn() {
       });
   // A font starts to load when something is laid out in it.
   void document.body.offsetHeight;
-  await document.fonts.ready;
+  const until = performance.now() + FONTS;
+  do await new Promise(requestAnimationFrame);
+  while (document.fonts.status === 'loading' && performance.now() < until);
 }
 
 function message(band) {
