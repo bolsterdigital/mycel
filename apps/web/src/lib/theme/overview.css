@@ -454,6 +454,14 @@
   font-size: clamp(var(--step-1), 1rem + 3.5cqi, max(var(--step-3), 2.4 * var(--step-0)));
   line-height: 1.05;
 }
+/* On a wide lead the title never runs from edge to edge: it takes four fifths of its line at most
+   and wraps there, so the panel keeps air beside it. A lead on a phone, or with large text, keeps
+   the whole line, which is short already. */
+@container (min-width: 34rem) {
+  .overview-opening .lead-story .overview-card-title {
+    max-inline-size: 80%;
+  }
+}
 .overview-opening .lead-story .overview-excerpt {
   max-inline-size: 44rem;
   margin-block-start: var(--space-1);

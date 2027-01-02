@@ -172,6 +172,13 @@ export async function exerciseOpeningRows(page: Page, { paint, zoomOf }: CardMea
     expect(box.background).toBe('rgba(0, 0, 0, 0)');
   }
 
+  // The lead's title stops at four fifths of its line beside the rows; on a phone it has the whole.
+  const titleShare = () =>
+    opening
+      .locator('.lead-story .overview-card-title')
+      .evaluate((el) => el.getBoundingClientRect().width / el.parentElement!.clientWidth);
+  expect(await titleShare()).toBeLessThanOrEqual(0.8);
+
   // Pointed at: the image zooms in its square, the title takes the primary pair, the row stays
   // on the page's pair.
   const [x, y] = [square.x + square.width / 2, square.y + square.height / 2];
@@ -231,6 +238,7 @@ export async function exerciseOpeningRows(page: Page, { paint, zoomOf }: CardMea
   const phone = await sizes();
   expect(phone.heading).toBeLessThan(28);
   expect(phone.heading).toBeGreaterThan(1.15 * phone.card);
+  expect(await titleShare()).toBeGreaterThan(0.8);
   // Under the lead on a phone, the image still at the end of the line.
   const under = (await rows.first().boundingBox())!;
   const below = (await opening.locator('.lead-story').boundingBox())!;
