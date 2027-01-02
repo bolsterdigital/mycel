@@ -7,55 +7,18 @@
 // for what the rest names, so a site can always switch the message off.
 
 import { z } from 'zod';
-import { entitled } from '../../entitlements/guards.js';
 import { UseCaseError, type Issue } from '../../errors.js';
-import '../../forms/ports.js';
 import type { TransactionContext } from '../../ports.js';
 import { defineUseCase } from '../../registry.js';
-import { MAX_PAGE_SIZE } from '../../util/page-size.js';
-import { sellable, type AccessTier } from '../access/model.js';
 import '../ports.js';
 import '../../theme/ports.js';
 import { isSoft, Paywall } from './model.js';
-
-/** The signup form `id` names, or the issue code that says why it cannot stand in a message. */
-async function newsletterIssue(ctx: TransactionContext, id: string): Promise<string | null> {
-  const form = await ctx.forms.findById(id);
-  if (!form) return 'content.reference.form-unknown';
-  return form.kind === 'signup' ? null : 'site.paywall.newsletter-form.not-signup';
-}
-
-/**
- * The tier the message offers: the first in display order that sells and names the page where
- * (ADR 016, 2026-11-18), or null. Whether that page can take a payment now is another question
- * (`money/readiness.ts`), which changes the words of the offer and not whether there is one.
- */
-export async function offeredSubscription(ctx: TransactionContext): Promise<AccessTier | null> {
-  let first: AccessTier | null = null;
-  let after: string | null = null;
-  do {
-    const page: { rows: AccessTier[]; next: string | null } = await ctx.accessTiers.list(
-      after,
-      MAX_PAGE_SIZE
-    );
-    for (const tier of page.rows)
-      if (sellable(tier) && tier.signupPath && (!first || tier.order < first.order)) first = tier;
-    after = page.next;
-  } while (after);
-  return first;
-}
-
-/** Whether anything published is closed, so that signing in gives a reader something. */
-async function hasClosedItems(ctx: TransactionContext): Promise<boolean> {
-  let after: Parameters<TransactionContext['content']['listPublished']>[1] = null;
-  for (;;) {
-    const rows = await ctx.content.listPublished({}, after, MAX_PAGE_SIZE);
-    if (rows.some((row) => row.access !== 'public')) return true;
-    const last = rows.at(-1);
-    if (!last || rows.length < MAX_PAGE_SIZE) return false;
-    after = last;
-  }
-}
+import {
+  hasClosedItems,
+  newsletterIssue,
+  offeredSubscription,
+  offersNewsletter,
+} from './offers.js';
 
 async function paywallIssues(ctx: TransactionContext, paywall: Paywall): Promise<Issue[]> {
   if (paywall.form === 'none') return [];
@@ -74,7 +37,7 @@ async function paywallIssues(ctx: TransactionContext, paywall: Paywall): Promise
   if (paywall.opensWith === 'subscription' && !subscription)
     issues.push({ path: 'paywall.opensWith', message: 'site.paywall.subscription.required' });
   if (issues.length || !isSoft(paywall.form)) return issues;
-  const signup = formId !== null && entitled(ctx.principal, 'mailing.enabled');
+  const signup = formId !== null && offersNewsletter(ctx);
   if (!signup && !subscription && !(await hasClosedItems(ctx)))
     issues.push({ path: 'paywall.form', message: 'site.paywall.offer.required' });
   return issues;

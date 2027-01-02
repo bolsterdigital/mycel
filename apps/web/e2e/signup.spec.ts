@@ -51,6 +51,7 @@ import { exerciseCardText, exerciseCompactCardColumns } from './lib/campaigns/ca
 import { exerciseCampaignActionColours } from './lib/campaigns/action-colours';
 import { exerciseCompactLabels } from './lib/campaigns/labels';
 import { exerciseCampaignLanding, headingOutlineProblems } from './lib/campaigns/landing';
+import { exercisePaywallMessage } from './lib/paywall/message';
 import { exerciseRestrictedArticle } from './lib/published/restricted';
 import { exerciseReadingSupport } from './lib/access/reading-support';
 import { exerciseClosedSite } from './lib/access/closed-site';
@@ -976,6 +977,7 @@ test('a membership: prompt, join, sign-in link, read, cancel, and read through t
 }, testInfo) => {
   await exerciseUnpaidMembership(page, testInfo.project.name);
   await exerciseMembership(page, testInfo.project.name);
+  await exercisePaywallMessage(page, testInfo.project.name);
 });
 
 // MY-258 PR 2: Welcome mails in the admin: two steps, the confirmation to switch on, the test to me.

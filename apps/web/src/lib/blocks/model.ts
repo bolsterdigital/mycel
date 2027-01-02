@@ -77,6 +77,8 @@ export interface BlockCopy {
     per: Record<'month' | 'year', string>;
     notYet: string;
     notYetText: string;
+    /** With the newsletter to offer. */
+    notYetNewsletter: string;
   };
   /** A campaign card's and a closed campaign form's words (ADR 033 rule 4). */
   campaign: {
@@ -274,6 +276,8 @@ export interface RenderAction {
 export interface MembershipPlan {
   name: string;
   prices: { interval: 'month' | 'year'; amount: string }[];
+  /** The newsletter of the site's paywall setting, in place of joining. */
+  newsletter?: { href: string; label: string };
 }
 
 export interface RenderForm {

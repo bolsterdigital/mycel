@@ -47,6 +47,9 @@
 // Its model is in the digest, and a form in it makes the page an item with a form, as above: a
 // newsletter zone makes every page it stands on `no-store`, which is the price of a timing token.
 //
+// The message of the site's paywall on an open article (ADR 050 rule 7) is in the page for everyone
+// and in the digest; its signup form has no token here, so the article stays cacheable.
+//
 // The announcement bar above the header is in the digest as this page shows it, or its absence
 // (ADR 045 rule 10): one that begins, ends or changes gives every page of the site another tag.
 
@@ -89,7 +92,7 @@ import { sectionPath } from '../../public/section-path.js';
 import { personPath } from '../../public/person-path.js';
 import { ui } from '../../../i18n/index.js';
 import { withArrival } from './forms/arrival.js';
-import { READER_COOKIE, READER_FEEDS_PATH, READER_PATH, readerOfRequest } from './reader.js';
+import { READER_COOKIE, READER_FEEDS_PATH, readerOfRequest } from './reader.js';
 import { ogLocales } from './share-locale.js';
 import { sitePath, siteTenant, siteUrls, type Site } from '../site.js';
 import { brandPath, siteBrand, siteChrome, siteNavigation, siteTheme } from './theme.js';
@@ -103,6 +106,8 @@ import { renderReadMore, type RenderReadMore } from './related/read-more.js';
 import { renderEpisodes, type RenderEpisodes } from './related/episodes.js';
 import { archiveImage } from './archive/archive-cards.js';
 import { withEpisode } from './podcast/episode-intro.js';
+import { closedGate, offerNewsletter, type PublicGate } from './paywall/gate.js';
+import { paywallMessage, type PaywallMessage } from './paywall/message.js';
 
 export interface PublicHead {
   /** The item's own address, or the editor's explicit canonical URL (`seo.canonical`). */
@@ -126,24 +131,6 @@ export interface PublicHead {
   audio: { src: string; type: string } | null;
   /** `og:video` and X's player card: the episode's small player, on the same condition. */
   player: ReturnType<typeof sharedPlayer>;
-}
-
-/**
- * What stands where the body of a restricted item was left out: why, and for a visitor the way
- * to the sign-in page, which comes back to this address; a signed-in reader without the tier is
- * led to their account. When one of the item's tiers sells a membership, `join` leads to its
- * signup page (MY-254 PR 4) and the sign-in or account link moves under it.
- */
-export interface PublicGate {
-  prompt: NonNullable<PublishedItem['gate']>['prompt'];
-  title: string;
-  body: string;
-  /** `href` is the link on this site's pages; `path` the same address from the site's root. */
-  action: { href: string; path: string; label: string } | null;
-  /** Become a member: the tier's signup page. */
-  join: { href: string; path: string; label: string; other: string } | null;
-  /** On an episode: where a member makes a podcast address of their own (ADR 048). */
-  app: { href: string; label: string } | null;
 }
 
 export interface PublicItem {
@@ -179,6 +166,8 @@ export interface PublicItem {
   announcement: AnnouncementBar | null;
   /** Set when the body was left out for this request; the page shows it after the teaser. */
   gate: PublicGate | null;
+  /** The site's message on an open article (ADR 050), or null. */
+  message: PaywallMessage | null;
   /** The item is restricted: every answer at this address varies on the cookie. */
   restricted: boolean;
   /** The reader cookie was read for this answer: never for a shared cache, never a 304. */
@@ -454,7 +443,9 @@ export async function loadPublicItem(
           path: contentPath(item, locale, tenant.defaultLocale),
           itemId: item.id,
         });
-  const gate = item.gate ? gateOf(site, item, locale) : null;
+  const gate = item.gate ? await closedGate(site, item, locale) : null;
+  const message = await paywallMessage(site, item, locale);
+  await offerNewsletter(site, model.blocks, locale);
   const dossiers = renderDossiers(item, locale, tenant.defaultLocale, timeZone);
   const readMore = await renderReadMore(item, source, locale, tenant.defaultLocale, timeZone);
   const episodes = renderEpisodes(item, locale, tenant.defaultLocale);
@@ -475,6 +466,7 @@ export async function loadPublicItem(
     prefooter,
     announcement,
     gate,
+    message,
     restricted,
     personal,
     conversationCountsVisible,
@@ -510,6 +502,7 @@ export async function loadPublicItem(
         prefooter,
         announcement,
         gate,
+        message,
         tracker,
         integrations,
       })
@@ -519,70 +512,6 @@ export async function loadPublicItem(
   // A teaser is another representation of the revision than the item: its own key.
   const etag = `"${item.revisionId}:${locale}${gate ? ':teaser' : ''}:${theme.hash}:${digest}"`;
   return { ...page, etag };
-}
-
-/**
- * The prompt of a cut item in this locale. The sign-in page returns to the item's own path; a
- * reader without the tier is led to their account, where the access they do hold is listed.
- */
-function gateOf(site: Site, item: PublishedItem, locale: string): PublicGate {
-  const t = ui(locale);
-  const { prompt, join: joinPath, payable } = item.gate!;
-  const join = joinPath
-    ? {
-        href: sitePath(site, joinPath),
-        path: joinPath,
-        // Never "become a member" while nobody can (ADR 050 rule 8): the page shows the prices.
-        label: t(payable ? 'reader.gate.join.action' : 'reader.gate.join.see'),
-        other: t(prompt === 'tier' ? 'reader.gate.join.account' : 'reader.gate.join.signin'),
-      }
-    : null;
-  const joinBody = payable ? 'reader.gate.join.body' : 'reader.gate.closed.body';
-  // An episode is also heard in a podcast app, at the member's own address. Not for a reader
-  // whose access does not reach this episode: their address would leave it out as well.
-  const app =
-    item.podcast?.kind === 'episode' && prompt !== 'tier'
-      ? { href: sitePath(site, READER_FEEDS_PATH), label: t('public.podcasts.personal') }
-      : null;
-  if (prompt === 'tier')
-    return {
-      prompt,
-      app,
-      title: t('reader.gate.tier.title'),
-      body: t(join ? joinBody : 'reader.gate.tier.body'),
-      action: {
-        href: sitePath(site, READER_PATH),
-        path: READER_PATH,
-        label: t('reader.gate.tier.action'),
-      },
-      join,
-    };
-  const back = contentPath(item, locale, site.tenant.defaultLocale);
-  const path = `${READER_PATH}?return=${encodeURIComponent(back)}`;
-  return {
-    prompt,
-    app,
-    title: t(
-      !join
-        ? 'reader.gate.signin.title'
-        : payable
-          ? 'reader.gate.join.title'
-          : 'reader.gate.closed.title'
-    ),
-    body: t(
-      join
-        ? joinBody
-        : item.access === 'tier'
-          ? 'reader.gate.signin.tier'
-          : 'reader.gate.signin.members'
-    ),
-    action: {
-      href: sitePath(site, path),
-      path,
-      label: t('reader.gate.signin.action'),
-    },
-    join,
-  };
 }
 
 /**

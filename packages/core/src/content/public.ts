@@ -196,6 +196,8 @@ export const PublishedItem = z.object({
   prefooter: z.literal(false).optional(),
   /** `false` where the item keeps the site's announcement bar off (ADR 045 rule 7). */
   announcement: z.literal(false).optional(),
+  /** `false` where an open article keeps the site's paywall message off (ADR 050 rule 4). */
+  paywall: z.literal(false).optional(),
   /**
    * The dossier boxes under the item (MY-260), in the order of its document; absent when it
    * shows none. Only dossiers published in this locale, each with its public members.
@@ -376,6 +378,7 @@ export const getPublished = defineUseCase({
       effective,
       ...(doc.prefooter === false ? { prefooter: false as const } : {}),
       ...(doc.announcement === false ? { announcement: false as const } : {}),
+      ...(doc.type === 'article' && doc.paywall === false ? { paywall: false as const } : {}),
       ...(dossiers.length ? { dossiers } : {}),
       ...(more.length ? { readMore: more } : {}),
       ...(episodes ? { episodes } : {}),

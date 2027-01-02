@@ -18,21 +18,28 @@ const definition = {
   minFillSeconds: 3,
 } as unknown as FormDefinition;
 
-const html = (payable: boolean, title?: string, locale = 'nl') =>
-  render(Form, {
+const html = (
+  payable: boolean,
+  title?: string,
+  locale = 'nl',
+  newsletter?: { href: string; label: string }
+) => {
+  const form = toRenderForm(
+    {
+      form: definition,
+      membership: {
+        name: { nl: 'Vrienden', en: 'Friends' },
+        prices: { month: 500, year: 5000 },
+        payable,
+      },
+    },
+    locale,
+    'nl'
+  )!;
+  if (newsletter) form.membership!.plan!.newsletter = newsletter;
+  return render(Form, {
     props: {
-      form: toRenderForm(
-        {
-          form: definition,
-          membership: {
-            name: { nl: 'Vrienden', en: 'Friends' },
-            prices: { month: 500, year: 5000 },
-            payable,
-          },
-        },
-        locale,
-        'nl'
-      )!,
+      form,
       variant: 'card',
       width: 'content',
       model: { locale, copy: blockCopy(locale) },
@@ -41,6 +48,7 @@ const html = (payable: boolean, title?: string, locale = 'nl') =>
     },
     // Svelte's markers stand inside an element whose tag is a value.
   } as never).body.replace(/<!--.*?-->/g, '');
+};
 
 describe('a membership form', () => {
   it('shows the prices and nothing to fill in while the site cannot take a payment', () => {
@@ -51,6 +59,14 @@ describe('a membership form', () => {
     expect(body).toMatch(/<strong>€\s50<\/strong> <span>per jaar/);
     expect(body).toMatch(/<h3[^>]*>Je kunt hier nog geen lid worden<\/h3>/);
     expect(html(false, undefined, 'en')).toContain('You cannot become a member here yet');
+  });
+
+  it('offers the newsletter in its place where the site chose one, as a link', () => {
+    const newsletter = { href: '/_forms/1', label: 'Ontvang de nieuwsbrief' };
+    const body = html(false, undefined, 'nl', newsletter);
+    expect(body).toMatch(/<a [^>]*href="\/_forms\/1"[^>]*>Ontvang de nieuwsbrief<\/a>/);
+    expect(body).toContain('dan hoor je het zodra het kan');
+    expect(body).not.toMatch(/<(form|input|button|select|textarea)\b/);
   });
 
   it('puts the name under the title of the block', () => {

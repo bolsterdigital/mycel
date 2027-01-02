@@ -319,7 +319,7 @@ function memoryPublishedList(
   s: TenantStore,
   kept: () => ItemRecord[]
 ): ContentRepository['listPublished'] {
-  return async ({ type, sectionId }, after, limit) => {
+  return async ({ type, sectionId, closed }, after, limit) => {
     const rows: PublishedEntry[] = kept().flatMap((item) => {
       if (item.profile === 'zone') return [];
       if (type && item.type !== type) return [];
@@ -330,6 +330,7 @@ function memoryPublishedList(
         if (doc.type === 'article' && doc.profile === 'edition' && !doc.delivery.web) return [];
         const sectionIds = doc.type === 'article' ? [...doc.sectionIds] : [];
         if (sectionId && !sectionIds.includes(sectionId)) return [];
+        if (closed && doc.access.level === 'public') return [];
         return [
           {
             itemId: item.id,

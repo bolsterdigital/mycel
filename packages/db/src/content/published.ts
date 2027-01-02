@@ -48,7 +48,7 @@ interface Row {
 }
 
 export function listPublished(trx: Kysely<Database>): ContentRepository['listPublished'] {
-  return async ({ type, sectionId }, after, limit) => {
+  return async ({ type, sectionId, closed }, after, limit) => {
     const at = sql`date_trunc('milliseconds', l.published_at)`;
     const position = after
       ? sql`and (${at} < ${after.publishedAt}
@@ -79,6 +79,7 @@ export function listPublished(trx: Kysely<Database>): ContentRepository['listPub
         and (i.profile is distinct from 'edition' or coalesce((r.document#>>'{delivery,web}')::boolean, true))
         ${type ? sql`and i.type = ${type}` : sql``}
         ${sectionId ? standsIn([sectionId]) : sql``}
+        ${closed ? sql`and coalesce(r.document->'access'->>'level', 'public') <> 'public'` : sql``}
         ${position}
       order by ${at} desc, l.item_id asc, l.locale collate "C" asc
       limit ${limit}

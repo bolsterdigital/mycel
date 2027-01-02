@@ -213,6 +213,7 @@ export * from './content/access/service.js';
 export * from './content/access/projection.js';
 export * from './content/paywall/model.js';
 export * from './content/paywall/service.js';
+export { paywallNewsletter, paywallOffers, type PaywallOffers } from './content/paywall/offers.js';
 export * from './supporters/email-key.js';
 export * from './readers/model.js';
 export * from './readers/ports.js';

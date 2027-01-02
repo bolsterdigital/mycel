@@ -37,7 +37,14 @@ import { liveSession } from '../../readers/service.js';
 import '../../supporters/ports.js';
 import { blockReferenceRows } from '../blocks.js';
 import type { ContentDocument } from '../model.js';
-import { accessEndsAt, hasAccess, readerOf, sellable, type ReaderAccess } from './model.js';
+import {
+  TierPrices,
+  accessEndsAt,
+  hasAccess,
+  readerOf,
+  sellable,
+  type ReaderAccess,
+} from './model.js';
 import '../ports.js';
 
 /**
@@ -45,21 +52,27 @@ import '../ports.js';
  * signed in, `tier` for a reader whose grants do not open this item. `join` is the site path where
  * a membership that opens it is sold (MY-254 PR 4): the signup page of the first of the item's
  * tiers that is paid, has a price and names one; absent otherwise. `payable` comes with it: whether
- * that page can take a payment now (ADR 050 rule 8), so the prompt never promises what it cannot.
+ * that page can take a payment now (ADR 050 rule 8), so the prompt never promises what it cannot;
+ * and so do the tier's `prices`, which the prompt names.
  */
 export const AccessGate = z.object({
   prompt: z.enum(['signin', 'tier']),
   join: z.string().optional(),
   payable: z.boolean().optional(),
+  prices: TierPrices.optional(),
 });
 export type AccessGate = z.infer<typeof AccessGate>;
 
-/** The signup page of the first tier of `doc` that sells a membership, if any. */
-async function joinPath(ctx: TransactionContext, doc: ContentDocument): Promise<string | null> {
+/** The signup page and prices of the first tier of `doc` that sells a membership, if any. */
+async function joinOf(
+  ctx: TransactionContext,
+  doc: ContentDocument
+): Promise<{ join: string; prices: TierPrices } | null> {
   if (doc.access.level !== 'tier') return null;
   for (const id of doc.access.tierIds ?? []) {
     const tier = await ctx.accessTiers.get(id);
-    if (tier && sellable(tier) && tier.signupPath) return tier.signupPath;
+    if (tier && sellable(tier) && tier.signupPath)
+      return { join: tier.signupPath, prices: tier.prices };
   }
   return null;
 }
@@ -133,12 +146,12 @@ export async function accessProjection(
     const until = grants && grants < reader.sessionEndsAt ? grants : reader.sessionEndsAt;
     return { document: doc, gate: null, until };
   }
-  const join = await joinPath(ctx, doc);
+  const join = await joinOf(ctx, doc);
   return {
     document: teaserDocument(doc),
     gate: {
       prompt: reader ? 'tier' : 'signin',
-      ...(join ? { join, payable: await membershipPayable(ctx) } : {}),
+      ...(join ? { ...join, payable: await membershipPayable(ctx) } : {}),
     },
     until: null,
   };

@@ -46,6 +46,7 @@ export function blockCopy(locale: string): BlockCopy {
       per: { month: t('forms.membership.per.month'), year: t('forms.membership.per.year') },
       notYet: t('forms.membership.notYet.title'),
       notYetText: t('forms.membership.notYet.text'),
+      notYetNewsletter: t('forms.membership.notYet.newsletter'),
     },
     campaign: {
       kind: {

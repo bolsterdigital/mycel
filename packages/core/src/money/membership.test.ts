@@ -300,7 +300,8 @@ describe('the way in', () => {
       blocks: [],
     } as unknown as ContentDocument;
     const { gate } = await uow.run(visitor, (ctx) => accessProjection(ctx, doc));
-    expect(gate).toEqual({ prompt: 'signin', join: '/word-lid', payable: true });
+    expect(gate).toMatchObject({ prompt: 'signin', join: '/word-lid', payable: true });
+    expect(gate!.prices).toEqual(tier.prices);
   });
 
   it('says on the form and the prompt whether a payment can start now', async () => {

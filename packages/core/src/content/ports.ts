@@ -286,9 +286,14 @@ export interface ContentRepository {
    * One row per published locale of an item outside the trash, newest publication first, then
    * by item id and locale (code-point order) ascending; `after` is the last row of the previous
    * page. The order is core's (`comparePublished`); timestamps compare at millisecond precision.
+   * `closed` keeps only what its published revision closes to a visitor.
    */
   listPublished(
-    filter: { type?: ContentType | undefined; sectionId?: string | undefined },
+    filter: {
+      type?: ContentType | undefined;
+      sectionId?: string | undefined;
+      closed?: true | undefined;
+    },
     after: PublishedPosition | null,
     limit: number
   ): Promise<PublishedEntry[]>;

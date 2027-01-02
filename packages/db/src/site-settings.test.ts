@@ -218,6 +218,36 @@ describe.skipIf(skip)('site settings conformance', () => {
     });
     expect(await get(a)).toEqual({ version: 1, value: nobody });
   });
+  it('finds a published closed article of this tenant, and no draft or open one (ADR 050 rule 8)', async () => {
+    const closed = (tenant: string) =>
+      uow.run(systemPrincipal(tenant, 'test'), async (ctx) =>
+        (await ctx.content.listPublished({ closed: true }, null, 10)).map((row) => row.slug)
+      );
+    const make = async (slug: string, level: 'public' | 'members', live = true) => {
+      const principal = systemPrincipal(a, 'test');
+      const { item, revision } = await invoker.run(useCases.createItem, principal, {
+        slug,
+        document: {
+          type: 'article',
+          defaultLocale: 'nl',
+          locales: ['nl'],
+          title: { nl: slug },
+          lead: { nl: 'De lead.' },
+          blocks: [],
+          access: { level },
+        },
+      });
+      const publication = { itemId: item.id, revisionId: revision.id, locale: 'nl' };
+      if (live) await invoker.run(useCases.publishItem, principal, publication);
+    };
+    await make('open', 'public');
+    await make('concept', 'members', false);
+    expect(await closed(a)).toEqual([]);
+    await make('besloten', 'members');
+    expect(await closed(a)).toEqual(['besloten']);
+    expect(await closed(b)).toEqual([]);
+  });
+
   it('keeps the paywall per tenant, lets one of two writers win, and fails when unreadable (ADR 050)', async () => {
     const get = (tenantId: string) =>
       invoker.run(useCases.getPaywall, systemPrincipal(tenantId, 'test'), {});

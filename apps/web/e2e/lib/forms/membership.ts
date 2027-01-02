@@ -142,9 +142,10 @@ export async function exerciseMembership(page: Page, project: string): Promise<v
   const prompt = page.locator('.reader-gate');
   await expect(prompt.getByRole('heading', { name: 'Word lid om verder te lezen' })).toBeVisible();
   await expect(page.getByText('LEDEN-BODY')).toHaveCount(0);
-  await expect(prompt.getByRole('link', { name: 'Al lid? Log in' })).toBeVisible();
+  await expect(prompt.getByText('Al lid?')).toBeVisible();
+  await expect(prompt.getByRole('link', { name: 'Log in' })).toBeVisible();
   await gate(page, 'membership prompt');
-  await prompt.getByRole('link', { name: 'Word lid' }).click();
+  await prompt.getByRole('link', { name: /^Word lid vanaf €\s5 per maand$/ }).click();
   await expect(page).toHaveURL(`${SITE}/${signup}`);
 
   // The form sells the tier at its price; nobody types an amount.

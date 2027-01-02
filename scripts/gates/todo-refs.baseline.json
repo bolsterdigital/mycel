@@ -207,7 +207,7 @@
   "apps/web/src/lib/server/public/forms/form-submit.ts": 1,
   "apps/web/src/lib/server/public/giving/donation-return.ts": 2,
   "apps/web/src/lib/server/public/giving/own-gifts.ts": 2,
-  "apps/web/src/lib/server/public/public-page.ts": 8,
+  "apps/web/src/lib/server/public/public-page.ts": 7,
   "apps/web/src/lib/server/public/related/dossier-box.ts": 1,
   "apps/web/src/lib/server/public/related/read-more.ts": 1,
   "apps/web/src/lib/server/public/scripts/integrations.ts": 1,

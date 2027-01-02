@@ -17,6 +17,7 @@
   import DossierBox from '#lib/components/public/DossierBox.svelte';
   import ReadMore from '#lib/components/public/ReadMore.svelte';
   import EpisodeNav from '#lib/components/public/EpisodeNav.svelte';
+  import PaywallMessage from '#lib/components/public/PaywallMessage.svelte';
   import ReaderGate from '#lib/components/public/ReaderGate.svelte';
   import ConsentBanner from '#lib/components/public/ConsentBanner.svelte';
   import { placeEmbeds } from '#lib/blocks/embeds.js';
@@ -230,6 +231,7 @@
     {/if}
     {#if data.corrections}<Corrections corrections={data.corrections} />{/if}
     {#if data.gate}<ReaderGate gate={data.gate} />{/if}
+    {#if data.message}<PaywallMessage message={data.message} />{/if}
     {#if data.edition && (data.edition.previous || data.edition.next)}
       <nav
         class="block width-normal edition-neighbours"

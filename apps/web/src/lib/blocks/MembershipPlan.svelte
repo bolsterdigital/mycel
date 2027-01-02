@@ -1,6 +1,7 @@
 <!-- A membership on a site that cannot take a payment now (ADR 050 rule 9): its name, what it
      costs, and that joining is not possible yet, where the form would stand. No field and no
-     button, so nobody learns it after filling one in. Rejected: the form with its fields disabled,
+     button to pay, so nobody learns it after filling one in; a site that chose a newsletter for its
+     paywall offers that here, as a link to its own page. Rejected: the form with its fields disabled,
      which a screen reader walks through for nothing, and the price as a sentence under the form. -->
 <script lang="ts">
   import { headingTag } from './headings.js';
@@ -25,6 +26,9 @@
   </div>
   <div class="plan-note">
     <svelte:element this={headingTag(depth + 1)}>{copy.notYet}</svelte:element>
-    <p>{copy.notYetText}</p>
+    <p>{plan.newsletter ? copy.notYetNewsletter : copy.notYetText}</p>
+    {#if plan.newsletter}
+      <p><a class="button" href={plan.newsletter.href}>{plan.newsletter.label}</a></p>
+    {/if}
   </div>
 </div>
